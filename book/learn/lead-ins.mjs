@@ -1,5 +1,5 @@
 import { mark as partMark } from "./marks.mjs";
-import { emphasis } from "./predict.mjs";
+import { emphasis } from "./text.mjs";
 
 // What a lesson says before and after its figure, without motion: the words it needs, defined once, and still
 // pictures of the things the figure then sets moving. A section is a heading, a line beside it, a sentence or

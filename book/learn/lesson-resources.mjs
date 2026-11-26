@@ -4,7 +4,7 @@ import { requestBars } from "./lead-ins.mjs";
 import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
-import { emphasis } from "./predict.mjs";
+import { emphasis } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
 // comparison works by eye, by keyboard or with a screen reader. A table and a list of terms sit in the frame

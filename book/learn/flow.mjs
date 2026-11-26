@@ -46,7 +46,6 @@ const partName = (label, as) => as ? `<span class="flow-name">${partMark(as, 16)
 // cleaning a result. The three places stand side by side: a stage is one place, played on its own.
 const hooks = {
   title: "Three Places a Hook Runs",
-  places: true,
   wires: true,
   frameMs: 1300,
   size: [1040, 420],
@@ -396,7 +395,6 @@ const WIRE = { call: 150, result: 214 };
 const mcp = {
   title: "A Server’s Tools, Through the MCP Client",
   // Listing a server's tools and calling one are two things the MCP Client does, at different times: a page each.
-  places: true,
   wires: true,
   frameMs: 1300,
   size: [1000, 330],
@@ -2628,7 +2626,6 @@ const TAGS = { problem: "Problem", fix: "Fix" };
 export const flowStages = (id) =>
   FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", frames }) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
-export const flowPlaces = (id) => Boolean(FLOWS[id].places);
 
 export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs });
 

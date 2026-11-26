@@ -5,7 +5,7 @@ import test from "node:test";
 import { hasLeadIn, leadIn, leadSections, partLink, takeawaysMarkup } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { streamReplayMarkup } from "../book/learn/stream-replay.mjs";
-import { plain } from "../book/learn/predict.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = (id) => curriculum.lessons.find((item) => item.id === id);

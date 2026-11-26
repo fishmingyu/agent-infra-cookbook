@@ -24,8 +24,11 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     assert re.sub(r"\?v=[0-9a-f]{12}", "", entry) == (ROOT / "book" / "learn" / "index.html").read_text()
     assert re.search(r'request-model\.mjs\?v=[0-9a-f]{12}',
                      (out / "learn" / "request-ui.mjs").read_text())
-    # Resource versions must not rewrite filenames shown in the teaching code.
-    assert 'memory = Memory("memory.json")' in (out / "learn" / "film-memory.mjs").read_text()
+    # Resource versions go on module imports and asset URLs only, never into the text a lesson shows.
+    for module in (out / "learn").glob("*.mjs"):
+        for line in module.read_text().splitlines():
+            if "?v=" in line:
+                assert re.search(r"\bfrom\s*[\"']|\bimport\s*\(?\s*[\"']|\bnew\s+URL\(", line), (module.name, line)
     # The book is the course: no reference chapters, source pages or search index of its own.
     assert not any((out / name).exists() for name in ("reference.html", "docs", "source", "search-index.json"))
     assert sorted(path.name for path in (out / "learn").glob("*.html")) == \
@@ -50,33 +53,6 @@ def test_learning_questions_link_to_an_existing_chapter_and_implementation():
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert lesson["doc"].endswith(".md") and (ROOT / lesson["doc"]).is_file(), lesson["doc"]
-        if "predict" in lesson:  # a lesson that opens with a figure may have no experiment behind it
-            assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
-        check = lesson.get("debug")
-        if check is None:  # a lesson may end without a check
-            continue
-        if check.get("type") == "assemble":
-            assert len(check["parts"]) >= 2
-            assert len({part["id"] for part in check["parts"]}) == len(check["parts"])
-            assert {part["role"] for part in check["parts"]} == {"system", "user"}
-            assert all(part["text"] for part in check["parts"])
-            assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
-            continue
-        if check.get("type") == "cards":
-            assert check["mode"] in ("group", "order"), lesson["id"]
-            assert len({card["id"] for card in check["cards"]}) == len(check["cards"]) >= 3
-            assert all(card["text"] and card["why"] for card in check["cards"])
-            if check["mode"] == "order":  # a step is a chip and what it does
-                assert all(card["role"] in ("user", "assistant", "tool", "app") for card in check["cards"])
-            continue
-        if check.get("type") == "choice":
-            options = check["options"]
-            assert 0 <= check["answer"] < len(options) and len(options) >= 2
-            assert [option["why"].startswith("This is it") for option in options].count(True) == 1, lesson["id"]
-            continue
-        lines = check["lines"]
-        assert 0 <= check["answer"] < len(lines)
-        assert [line["why"].startswith("This is it") for line in lines].count(True) == 1, lesson["id"]
 
 
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:
@@ -109,15 +85,15 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
             assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group']
             assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for browser-simulation contract tests")
-def test_learning_simulations_preserve_the_runtime_contracts():
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the book's contract tests")
+def test_the_book_s_figures_and_films_keep_the_runtime_contracts():
     suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
     result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js exports the film's teaching code")
-def test_system_lesson_code_sends_the_one_rule_on_both_requests():
+def test_system_film_code_sends_the_one_rule_on_both_requests():
     from agent import ScriptedClient, extract_response
 
     result = subprocess.run([
@@ -125,11 +101,8 @@ def test_system_lesson_code_sends_the_one_rule_on_both_requests():
         'import { events } from "./book/learn/films.mjs"; '
         'console.log(JSON.stringify({code: events("system").code.join("\\n")}))',
     ], cwd=ROOT, capture_output=True, text=True, check=True, timeout=10)
-    lesson = next(item for item in json.loads((LEARN / "curriculum.json").read_text())["lessons"]
-                  if item["id"] == "system")
-    # The film's code panel and the lesson's sketch are one program: a rule set once, before the first question.
+    # The film's code panel is one program: a rule set once, before the first question.
     film = json.loads(result.stdout)["code"]
-    assert film == lesson["code"]
     assert film.count("system = ") == 1
     sent = []
 
@@ -166,7 +139,7 @@ def test_a_stylesheet_reads_its_colours_and_faces_from_the_tokens(sheet):
 
 @pytest.mark.parametrize("sheet", SHEETS)
 def test_a_state_change_never_moves_or_resizes_text(sheet):
-    state = re.compile(r"aria-pressed|aria-current|:hover|\.(active|current|selected|is-right|is-wrong|is-checked)\b")
+    state = re.compile(r"aria-pressed|aria-current|:hover|\.(active|current|selected)\b")
     for selector, body in css_rules(sheet):
         if state.search(selector):
             assert not re.search(r"font-weight|font-size|letter-spacing|transform:", body), f"{sheet}: {selector}"

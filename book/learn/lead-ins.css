@@ -95,7 +95,6 @@
 .sf-part.c-reach .part-mark { color: var(--fig-tool); }
 .sf-part.c-yours .part-mark { color: var(--fig-you); }
 .sf-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
-.sf-caption { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
 .sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
 /* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */

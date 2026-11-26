@@ -581,7 +581,6 @@
 .flow-tag { margin-left: auto; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .flow-tag > i { display: none; font-style: normal; }
 .flow-tag > .when-live { display: inline; }
-.is-replaced .flow-tag > .when-replaced, .is-expired .flow-tag > .when-expired { display: inline; }
 .is-replaced .flow-tag > .when-live, .is-expired .flow-tag > .when-live { display: none; }
 .flow-thing.is-shown.is-replaced .flow-line > span:not(.flow-tag),
 .flow-thing.is-shown.is-expired .flow-line > span:not(.flow-tag) { opacity: 0.45; }

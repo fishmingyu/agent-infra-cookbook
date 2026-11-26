@@ -1,14 +1,8 @@
-import { expandedControls, expandedDefaults } from "../book/learn/expanded-models.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/learn/engineering.mjs";
+import { engineeringSpec, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
-import {
-  assembleRequest, assemblyComplete, cardsComplete, cardsResult, cardsStart, compare, debugView, edit, emptyPrediction, ready,
-} from "../book/learn/predict.mjs";
-import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
-import { durableRecovery } from "../book/learn/durable-model.mjs";
 import {
   lessonNumber,
   migrateProgress,
@@ -17,25 +11,11 @@ import {
   resumeLesson,
   unitPages,
 } from "../book/learn/learning-path.mjs";
-import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
-
-import {
-  contextBudget,
-  defaults,
-  evidence,
-  forget,
-  loopTrace,
-  newMemory,
-  remember,
-  schedule,
-  simulate,
-} from "../book/learn/labs.mjs";
+import { hasTimeAxis } from "../book/learn/time-axis.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
 const { MARKS } = await import("../book/learn/marks.mjs");
-// The lessons with a prediction and an experiment behind them. A lesson without is a figure, an idea and readings.
-const experiments = curriculum.lessons.filter((lesson) => lesson.predict);
 
 test("the course is one line: the next lesson is the next in order, deep dives included", () => {
   const lessons = curriculum.lessons;
@@ -55,6 +35,16 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "eval");
   assert.equal(nextLesson(lessons, lessons.at(-1)), undefined);
+});
+
+test("every lesson's page has a body: a panel of its own, its resources, a time axis, a flow figure or a film", () => {
+  // In the order app.mjs tries them; a lesson with none would fall through to a film it does not have.
+  const own = ["tools", "stream", "output"];
+  for (const lesson of curriculum.lessons)
+    assert.ok(own.includes(lesson.id) || lesson.resources || hasTimeAxis(lesson.id) || hasFlow(lesson.id) || lesson.id in films,
+      lesson.id);
+  // A lesson with resources plays its film as the Run trace.
+  for (const lesson of curriculum.lessons.filter((item) => item.resources)) assert.ok(lesson.id in films, lesson.id);
 });
 
 test("progress counts every lesson, and saved ids survive reordering", () => {
@@ -174,431 +164,7 @@ test("the nine stages have earlier prerequisites and every core prerequisite is 
   }
 });
 
-test("the final permitted request never executes its proposed tool calls", () => {
-  const first = loopTrace(1);
-  assert.equal(first.requests, 1);
-  assert.equal(first.calls, 0);
-  assert.equal(first.storedResults, 0);
-  assert.equal(first.answer, null);
-  const second = loopTrace(2);
-  assert.equal(second.calls, 2);
-  assert.equal(second.storedResults, 2);
-  assert.equal(second.answer, null);
-  const complete = loopTrace(3);
-  assert.equal(complete.requests, 3);
-  assert.equal(complete.calls, 3);
-  assert.equal(complete.answer, 14);
-  assert.equal(loopTrace(5).requests, 3);
-});
-
-test("a proposal needs a handler and valid object arguments to execute", () => {
-  assert.equal(simulate("tools", { execute: false }).stats[0].value, "0");
-  assert.equal(simulate("tools", { execute: true }).stats[0].value, "1");
-  assert.equal(simulate("tools", { execute: true, arguments: "invalid" }).stats[0].value, "0");
-});
-
-test("omitted conversation facts do not reach the request payload", () => {
-  assert.equal(simulate("messages", { history: false }).payload.length, 1);
-  assert.equal(simulate("messages", { history: true }).payload[0].content, "My name is Ada.");
-});
-
-test("a JSON session needs an explicit save while SQLite commits the completed batch", () => {
-  assert.equal(simulate("resume", { backend: "json", save: false }).payload.length, 0);
-  for (const settings of [
-    { backend: "json", save: true },
-    { backend: "sqlite", save: false },
-  ]) {
-    const result = simulate("resume", settings);
-    assert.equal(result.payload.length, 2);
-    assert.equal(result.payload[0].role, "assistant");
-    assert.equal(result.payload[1].role, "tool");
-  }
-});
-
-test("compaction changes the model view and reserves output without erasing history", () => {
-  const compact = contextBudget(18000, 1000, true);
-  assert.equal(compact.history, 18000);
-  assert.equal(compact.view, 3000);
-  assert.equal(compact.total, 6000);
-  assert.equal(compact.fits, true);
-  assert.equal(contextBudget(18000, 1000, false).fits, false);
-  assert.equal(contextBudget(3000, 1000, true).compacted, false);
-  assert.equal(contextBudget(18000, 16000, true).fits, false);
-  assert.match(simulate("compaction", { history: 18000, output: 16000 }).title, /still exceeds/);
-});
-
-test("an approved operation still has to satisfy the sandbox policy", () => {
-  for (const approval of [false, true]) {
-    assert.equal(simulate("safety", { approval, target: "outside" }).stats[2].value, "0");
-  }
-  assert.equal(simulate("safety", { approval: true, target: "inside" }).stats[2].value, "1");
-});
-
-test("evaluation distinguishes at-least-one success from consistent success", () => {
-  assert.deepEqual(evidence(2, 1, 3), { any: 1, all: 0, single: 2 / 3 });
-  assert.deepEqual(evidence(3, 0, 3), { any: 1, all: 1, single: 1 });
-  assert.deepEqual(evidence(0, 0, 3), { any: null, all: null, single: null });
-  assert.equal(evidence(1, 1, 3).any, null);
-  assert.deepEqual(simulate("eval", { errors: 0 }).stats, simulate("eval", { errors: 3 }).stats);
-});
-
-test("adding workers cannot schedule a comparison before both dependencies finish", () => {
-  assert.equal(schedule(1).total, 7);
-  assert.equal(schedule(2).total, 5);
-  assert.equal(schedule(4).total, 5);
-  for (const workers of [1, 2, 3, 4]) {
-    const { tasks } = schedule(workers);
-    assert.equal(tasks[2].start, Math.max(tasks[0].end, tasks[1].end));
-  }
-});
-
-test("all async policies serialize LLM work and wait for delivered dependency inputs", () => {
-  for (const settings of [
-    {},
-    { htmlTime: 14, prefill: 2 },
-    { prefill: 0, turnOverhead: 0 },
-    { order: "fetch-first", turnBatch: 1, summarizeDecode: 2, fetchTime: 12 },
-  ]) {
-    for (const result of compareAsync(settings)) {
-      const decoded = result.llm.filter((event) => event.kind === "decode");
-      assert.equal(new Set(result.executor.map((event) => event.task)).size, 6);
-      assert.equal(new Set(result.deliveries.map((event) => event.task)).size, 6);
-      result.llm.forEach((event, i) => {
-        assert.ok(event.end > event.start);
-        if (i) assert.ok(event.start >= result.llm[i - 1].end, result.mode);
-      });
-      for (const task of result.tasks) {
-        const generation = decoded.find((event) => event.task === task.id);
-        const execution = result.executor.find((event) => event.task === task.id);
-        const delivery = result.deliveries.find((event) => event.task === task.id);
-        assert.ok(execution.start >= generation.end, task.id);
-        assert.ok(delivery.start >= execution.end, task.id);
-        assert.equal(delivery.end - delivery.start, settings.prefill ?? 1);
-        for (const id of task.needs) {
-          const input = result.deliveries.find((event) => event.task === id);
-          assert.ok(generation.start >= input.end, `${result.mode}: ${task.id} needs ${id}`);
-        }
-      }
-      assert.equal(result.total, result.deliveries.find((event) => event.task === "send").end);
-      assert.ok(result.idle >= 0);
-    }
-  }
-});
-
-test("batch parallelism releases calls together and holds fast results behind the slowest peer", () => {
-  const result = asyncSchedule("parallel");
-  const reads = result.executor.filter((event) => ["html", "xls", "style"].includes(event.task));
-  assert.equal(new Set(reads.map((event) => event.start)).size, 1);
-  const slowest = Math.max(...reads.map((event) => event.end));
-  const xls = result.deliveries.find((event) => event.task === "xls");
-  assert.ok(xls.start >= slowest);
-  assert.ok(xls.completed < slowest);
-  assert.equal(result.hidden, 0);
-  assert.equal(asyncSchedule("sync").hidden, 0);
-});
-
-test("turn async receives XLS and starts the dependent branch before delivering HTML", () => {
-  const result = asyncSchedule("turn");
-  const contacts = result.llm.find((event) => event.kind === "decode" && event.task === "contacts");
-  const html = result.deliveries.find((event) => event.task === "html");
-  const xls = result.deliveries.find((event) => event.task === "xls");
-  assert.ok(contacts.start >= xls.end);
-  assert.ok(contacts.start < html.start);
-  assert.ok(result.hidden > 0);
-  assert.equal(result.barriers.length, 0);
-});
-
-test("a result completing inside decode is queued until a complete-call boundary", () => {
-  const result = asyncSchedule("token");
-  const summary = result.llm.find((event) => event.kind === "decode" && event.task === "pdf");
-  const style = result.deliveries.find((event) => event.task === "style");
-  assert.ok(style.completed < summary.start);
-  // It arrived during the previous prefill snapshot and waits through this complete call.
-  assert.equal(style.start, summary.end);
-  for (const delivery of result.deliveries) {
-    assert.ok(
-      !result.llm.some(
-        (event) => event.kind === "decode" && event.start < delivery.start && delivery.start < event.end,
-      ),
-    );
-  }
-  const turn = asyncSchedule("turn");
-  const pdf = turn.llm.find((event) => event.kind === "decode" && event.task === "pdf");
-  const contacts = turn.deliveries.find((event) => event.task === "contacts");
-  assert.ok(contacts.completed > pdf.start && contacts.completed < pdf.end);
-  assert.equal(contacts.start, pdf.end);
-});
-
-test("decode order and per-request overhead have visible scheduling costs", () => {
-  const saveFirst = asyncSchedule("token");
-  const fetchFirst = asyncSchedule("token", { order: "fetch-first" });
-  assert.ok(fetchFirst.total < saveFirst.total);
-  assert.deepEqual(fetchFirst.tasks, saveFirst.tasks);
-  assert.equal(saveFirst.requests, 1);
-  assert.equal(asyncSchedule("sync").requests, 6);
-  for (const result of compareAsync({ turnOverhead: 2 })) {
-    const startups = result.llm.filter((event) => event.kind === "request");
-    assert.equal(startups.length, result.requests);
-    assert.ok(startups.every((event) => event.end - event.start === 2));
-  }
-  assert.ok(
-    asyncSchedule("turn", { turnBatch: 1 }).executor.find((event) => event.task === "html").start <
-      asyncSchedule("turn", { turnBatch: 3 }).executor.find((event) => event.task === "html").start,
-  );
-});
-
-test("invalid timing inputs fail instead of hanging the discrete-event simulator", () => {
-  for (const settings of [
-    { htmlTime: Infinity },
-    { prefill: -1 },
-    { fetchTime: NaN },
-    { turnBatch: 0 },
-    { turnBatch: 1.5 },
-    { turnOverhead: "unknown" },
-  ]) {
-    assert.throws(() => compareAsync(settings), /Timing must be finite/);
-  }
-  assert.throws(() => asyncSchedule("native-provider"), /Unknown execution mode/);
-  assert.ok(
-    compareAsync({ htmlTime: 0, fetchTime: 0, summarizeDecode: 0, prefill: 0 }).every((result) =>
-      Number.isFinite(result.total),
-    ),
-  );
-});
-
-test("MCP refresh discovers capabilities without expanding a narrowed registry", () => {
-  assert.deepEqual(simulate("mcp", { refresh: false }).lists[1].items, ["echo", "write_file"]);
-  assert.deepEqual(simulate("mcp", { refresh: true }).lists[1].items, ["echo", "write_file", "weather"]);
-  assert.deepEqual(simulate("mcp", { refresh: true, scope: "narrow" }).lists[1].items, ["echo"]);
-});
-
-test("a hook refuses one proposed write and leaves no trace of its request line in the session", () => {
-  const guarded = simulate("hooks", { guard: true }).payload;
-  const open = simulate("hooks", { guard: false }).payload;
-  assert.deepEqual(guarded.written, ["drafts/plan.md"]);
-  assert.deepEqual(open.written, ["config.env", "drafts/plan.md"]);
-  assert.ok(guarded.system.includes("Today is Friday."));
-  assert.ok(!JSON.stringify(guarded.stored_messages).includes("Today is Friday."));
-  assert.ok(!open.system.includes("Today is Friday."));
-});
-
-test("structured output is the first answer whose values have the types the schema asks for", () => {
-  const number = simulate("output", { populationType: "number" });
-  assert.deepEqual(number.output, { country: "France", population: 68000000 });
-  assert.equal(number.stats[0].value, "3");
-  assert.deepEqual(number.history.filter((m) => m.role === "notice").map((m) => m.content), [
-    "the answer is not JSON",
-    "$.population should be number, not string",
-  ]);
-  const string = simulate("output", { populationType: "string" });
-  assert.deepEqual(string.output, { country: "France", population: "68 million" });
-  assert.equal(string.stats[0].value, "2");
-  assert.equal(string.history.filter((m) => m.role === "notice").length, 1);
-  assert.equal(string.payload.output_schema.properties.population.type, "string");
-});
-
-test("memory reaches a new conversation only when the agent has it, and never reuses a forgotten fact id", () => {
-  const empty = newMemory();
-  const saved = remember(empty, "default", "Keep it brief.");
-  assert.equal(empty.scopes.default.length, 0);
-  assert.equal(simulate("memory", { memory: true }, saved).facts.length, 1);
-  assert.equal(simulate("memory", { memory: false }, saved).facts.length, 0);
-  const forgotten = forget(saved, "default", 1);
-  const replacement = remember(forgotten, "default", "Show examples.");
-  assert.equal(replacement.scopes.default[0].id, 2);
-  assert.throws(() => forget(replacement, "default", 1), /No fact has id 1/);
-  assert.throws(() => remember(empty, "default", " "), /nonempty/);
-});
-
-test("every published question has a runnable experiment with finite, inspectable results", () => {
-  for (const lesson of experiments) {
-    assert.ok(defaults[lesson.id], lesson.id);
-    const result = simulate(lesson.id);
-    assert.ok(result.events.length > 0, lesson.id);
-    assert.ok(
-      result.stats.every((item) => !/NaN|Infinity|undefined/.test(item.value)),
-      lesson.id,
-    );
-  }
-});
-
 // What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
-const stat = (result, label) => result.stats.find((s) => s.label.startsWith(label))?.value;
-const yes = (value) => (value ? "yes" : "no");
-const observed = {
-  // The newer lessons read the modeled state, not the evidence object each model also writes out.
-  skills: ({ data }) => ({ call: yes(data.active), schema: data.active ? "loaded" : "hidden", body: yes(data.body) }),
-  planning: ({ data }) => ({
-    next: yes(data.verified),
-    check: !data.checking ? "skipped" : data.valid ? "pass" : "fail",
-    correct: yes(data.verified && data.valid),
-  }),
-  program: ({ data }) => ({
-    requests: String(data.requests),
-    raw: data.local ? "local" : "visible",
-    answer: data.complete ? "published" : "withheld",
-  }),
-  approvals: ({ data }) => ({
-    run: yes(data.execute),
-    attempts: String(data.attempts),
-    binding: data.changed ? "new approval" : "same call",
-  }),
-  coordination: ({ data }) => ({
-    published: yes(data.publish),
-    version: String(data.version),
-    drafts: data.isolated ? "separate" : "overwritten",
-  }),
-  // Identity always comes from the run context and the page is always data: rows that hold in every condition.
-  capabilities: ({ data }) => ({ effect: yes(data.effect), authority: "run context", trust: "untrusted data" }),
-  trajectory: ({ data, payload: { settings } }) => ({
-    answerCheck: data.answer ? "pass" : "fail",
-    outcome: data.passed ? "passed" : "failed",
-    next:
-      settings.reported + settings.inputSize + data.reserve <= settings.budget &&
-      settings.inputSize + data.reserve <= data.window
-        ? "allow"
-        : "stop",
-  }),
-  durable: (r) => ({
-    retry: r.recovery.retry ? "yes" : "no",
-    effects: String(r.recovery.after.effects),
-    result: r.recovery.after.result,
-  }),
-  messages: (r) => ({
-    earlier: yes(r.payload.some((m) => m.content === "My name is Ada.")),
-    name: yes(stat(r, "Earlier facts") !== "0"),
-  }),
-  system: (r) => ({ stored: yes(stat(r, "Stored messages rewritten") !== "0"), language: stat(r, "Answer language") }),
-  tools: (r) => ({ runs: yes(stat(r, "Handler") !== "0"), result: yes(stat(r, "Tool results") !== "0") }),
-  stream: (r) => {
-    const ran = stat(r, "Successful") !== "0";
-    return { runs: yes(ran), when: ran ? "after the validated response" : "never" };
-  },
-  sessions: (r) => ({ second: yes(r.payload.run2.length > 1), third: yes(r.payload.run3.length > 1) }),
-  resume: (r) => ({
-    file: stat(r, "External effects") === "1" ? "there" : "gone",
-    memory: "gone",
-    disk: stat(r, "Durable") === "1" ? "there" : "gone",
-  }),
-  compaction: (r) => ({
-    stored: yes(stat(r, "Stored history") === "14,000"),
-    sent: r.budget.view < r.budget.history ? "a summary + recent turns" : "all 14,000 units",
-    fits: yes(r.budget.fits),
-  }),
-  safety: (r) => ({ starts: yes(stat(r, "User approval") === "Granted"), written: yes(stat(r, "Effects") !== "0") }),
-  eval: (r) => ({ single: r.stats[0].value, any: r.stats[1].value, all: r.stats[2].value }),
-  async: (r) => {
-    const by = (mode) => r.schedules.find((s) => s.mode === mode);
-    const contacts = (s) => s.llm.find((e) => e.kind === "decode" && e.task === "contacts").start;
-    const delivered = (s, task) => s.deliveries.find((d) => d.task === task).end;
-    const [parallel, turn] = [by("parallel"), by("turn")];
-    const whole = (s) => contacts(s) >= Math.max(...["html", "xls", "style"].map((t) => delivered(s, t)));
-    return {
-      parallel: whole(parallel) ? "the whole first batch" : "XLS is delivered",
-      turn: !whole(turn) && contacts(turn) >= delivered(turn, "xls") ? "XLS is delivered" : "the whole first batch",
-      first: turn.total < parallel.total ? "Turn-boundary async" : "Batch-parallel",
-    };
-  },
-  subagents: (r) => ({ finish: String(r.total) }),
-  mcp: (r) => {
-    const offered = r.lists[1].items;
-    const mark = (tool) => (offered.includes(tool) ? "offered" : "not offered");
-    return { echo: mark("echo"), write: mark("write_file"), weather: mark("weather") };
-  },
-  hooks: (r) => ({
-    config: yes(r.payload.written.includes("config.env")),
-    plan: yes(r.payload.written.includes("drafts/plan.md")),
-    stored: yes(JSON.stringify(r.payload.stored_messages).includes("Today is Friday.")),
-  }),
-  output: (r) => ({ output: stat(r, "Model requests"), rejected: stat(r, "Rejected answers") }),
-  retrieval: (r) => ({
-    passages: String(r.payload.passages.length),
-    fits: yes(r.payload.total <= r.payload.window),
-    source: yes(r.payload.answer !== null),
-  }),
-  revisions: (r) => ({ count: String(r.payload.found.length), old: r.payload.revived ? "returned" : "hidden" }),
-  memory: (r) => ({
-    fact: yes(r.facts.some((f) => f.text === "Short answers, please.")),
-    messages: yes(stat(r, "Earlier messages") !== "0"),
-  }),
-};
-
-test("every prediction's answer is what the simulation shows under its condition", () => {
-  for (const lesson of experiments) {
-    const p = lesson.predict;
-    if (p.type === "turns") {
-      const trace = loopTrace(p.answer.length);
-      assert.equal(trace.requests, p.answer.length);
-      assert.equal(
-        trace.calls,
-        p.answer.reduce((n, turn) => n + turn.calls.length, 0),
-      );
-      assert.equal(p.answer.at(-1).reply, "final");
-      continue;
-    }
-    const memory = (p.seed || []).reduce((m, [person, text]) => remember(m, person, text), newMemory());
-    for (const column of p.columns) {
-      const result = simulate(lesson.id, { ...defaults[lesson.id], ...column.condition }, memory);
-      const actual = observed[lesson.id](result);
-      for (const row of p.rows) {
-        assert.ok(row.options.includes(p.answer[column.id][row.id]), `${lesson.id}/${column.id}/${row.id}`);
-        assert.equal(actual[row.id], p.answer[column.id][row.id], `${lesson.id}/${column.id}/${row.id}`);
-      }
-    }
-  }
-});
-
-test("every wrong mark is explained and every trace has one culprit", () => {
-  for (const lesson of experiments) {
-    const p = lesson.predict;
-    assert.ok(p.feedback.right, lesson.id);
-    if (p.type === "turns")
-      for (const key of ["early", "repeat", "extra", "other"]) assert.ok(p.feedback[key], `${lesson.id}/${key}`);
-    else
-      for (const column of p.columns)
-        for (const row of p.rows)
-          for (const option of row.options)
-            if (option !== p.answer[column.id][row.id])
-              assert.ok(
-                p.feedback[`${row.id}=${option}@${column.id}`] || p.feedback[`${row.id}=${option}`],
-                `${lesson.id}: no feedback for ${row.id}=${option} in ${column.id}`,
-              );
-    const d = lesson.debug;
-    if (!d) continue; // a lesson may end without a check
-    if (d.type === "assemble") {
-      assert.ok(d.followup.options.every((option) => option.why.length > 10), lesson.id);
-      continue;
-    }
-    if (d.type === "cards") {
-      assert.ok(d.cards.length >= 3 && d.cards.every((card) => card.text && card.why.length > 10), lesson.id);
-      assert.equal(new Set(d.cards.map((card) => card.id)).size, d.cards.length, lesson.id);
-      if (d.mode === "order") {
-        // Every position once, and the cards are not handed over already in order.
-        assert.deepEqual(d.cards.map((card) => card.answer).sort(), d.cards.map((_, i) => i + 1), lesson.id);
-        assert.ok(!cardsResult(d, cardsStart(d)).correct, lesson.id);
-      } else {
-        const groups = d.groups.map((group) => group.id);
-        assert.ok(d.cards.every((card) => groups.includes(card.answer)), lesson.id);
-        assert.ok(groups.every((id) => d.cards.some((card) => card.answer === id)), lesson.id);
-      }
-      continue;
-    }
-    if (d.type === "choice") {
-      assert.ok(d.options.length >= 2 && d.options.every((o) => (o.text || o.request.length) && o.why.length > 10), lesson.id);
-      assert.equal(d.options.filter((option) => option.why.startsWith("This is it")).length, 1, lesson.id);
-      assert.ok(d.options[d.answer].why.startsWith("This is it"), lesson.id);
-      continue;
-    }
-    assert.ok(d.lines[d.answer], lesson.id);
-    assert.equal(d.lines.filter((line) => line.why.startsWith("This is it")).length, 1, lesson.id);
-    assert.ok(d.lines[d.answer].why.startsWith("This is it"), lesson.id);
-    assert.ok(
-      d.lines.every((line) => line.why.length > 10),
-      lesson.id,
-    );
-  }
-});
-
 test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
   // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
   // on structured output plays and no agent's documentation explains.
@@ -641,242 +207,13 @@ test("no lesson ends with a review or an ungraded note", () => {
   assert.ok(curriculum.lessons.every((lesson) => !lesson.debug && !lesson.recall));
 });
 
-test("a cards review marks nothing until Check, then says why a card is misplaced", () => {
-  // No lesson has a review at present, so the form is exercised on a review of its own.
-  const who = { type: "cards", mode: "group", prompt: "Who does each step?",
-    groups: [{ id: "model", label: "The model" }, { id: "program", label: "Your program" }],
-    cards: [{ id: "describe", text: "Describes the tool", answer: "program", why: "The program writes the request." },
-      { id: "call", text: "Writes the call", answer: "model", why: "The model writes the call." },
-      { id: "run", text: "Runs the function", answer: "program", why: "The model cannot run anything." },
-      { id: "return", text: "Sends the result back", answer: "program", why: "The program writes the next request." }] };
-  const sorted = { debug: who };
-  const sorting = cardsStart(who);
-  assert.equal(cardsResult(who, sorting).ready, false);
-  for (const card of who.cards) sorting.place[card.id] = "model";
-  assert.deepEqual(cardsResult(who, sorting).wrong, ["describe", "run", "return"]);
-  assert.ok(!debugView(sorted, [], true, undefined, sorting).includes("request-feedback"));
-  sorting.checked = true;
-  const marked = debugView(sorted, [], true, undefined, sorting);
-  assert.ok(marked.includes(who.cards.find((card) => card.id === "run").why) && marked.includes('data-action="cards-check"'));
-  for (const card of who.cards) sorting.place[card.id] = card.answer;
-  assert.ok(cardsComplete(who, sorting));
-  assert.ok(!debugView(sorted, [], true, undefined, sorting).includes('data-action="cards-check"'));
-});
-
-test("request assembly checks roles and preserves instructions and history on the next turn", () => {
-  // No lesson assembles a request at present, so the form is exercised on a review of its own.
-  const check = { type: "assemble", prompt: "Build a request for a customer support assistant.",
-    parts: [{ id: "identity", text: "You are a customer support assistant.", role: "system" },
-      { id: "style", text: "Reply in concise Chinese.", role: "system" },
-      { id: "question", text: "How do I reset my password?", role: "user" }],
-    followup: { prompt: "The user now asks: **How do I change my email address?** What should the app do?",
-      question: "How do I change my email address?", reply: "Use the reset link on the sign-in page.", answer: "append",
-      options: [{ id: "append", text: "Keep the system prompt and add the new user message.", why: "Add it after the earlier exchange." },
-        { id: "system", text: "Replace the system prompt with the new question.", why: "The question is a new task." },
-        { id: "history", text: "Replace the earlier password question.", why: "Keep the earlier exchange." }] } };
-  const lesson = { debug: check };
-  assert.equal(assembleRequest(check, {}).ready, false);
-  for (let mask = 0; mask < 8; mask++) {
-    const roles = Object.fromEntries(check.parts.map((part, i) => [part.id, mask & (1 << i) ? "user" : "system"]));
-    const result = assembleRequest(check, roles);
-    assert.equal(result.ready, true);
-    assert.equal(result.correct, roles.identity === "system" && roles.style === "system" && roles.question === "user");
-    for (const part of check.parts) assert.ok(result.messages.some((m) => m.role === roles[part.id] && m.content.includes(part.text)));
-    assert.equal(assemblyComplete(check, { roles, submitted: false, next: check.followup.answer }), false);
-    assert.equal(assemblyComplete(check, { roles, submitted: true, next: check.followup.answer }), result.correct);
-  }
-  const roles = { identity: "system", style: "system", question: "user" };
-  const first = assembleRequest(check, roles).messages;
-  const next = assembleRequest(check, roles, true).messages;
-  assert.deepEqual(next.slice(0, 2), first);
-  assert.deepEqual(next.slice(2), [{ role: "assistant", content: check.followup.reply },
-    { role: "user", content: check.followup.question }]);
-  assert.equal(first[0].content, "You are a customer support assistant.\nReply in concise Chinese.");
-  assert.equal(assemblyComplete(check, { roles, submitted: true, next: "system" }), false);
-  const html = debugView(lesson, [], true, { roles, submitted: true, next: check.followup.answer });
-  assert.ok(html.includes("How do I change my email address?"));
-  assert.ok(!html.includes("20 messages"));
-});
-
-test("a locked prediction is checked only under a condition it predicted", () => {
-  const sessions = curriculum.lessons.find((l) => l.id === "sessions");
-  let prediction = emptyPrediction(sessions);
-  for (const [column, row, value] of [
-    ["none", "second", "no"], ["none", "third", "no"],
-    ["memory", "second", "yes"], ["memory", "third", "yes"],
-    ["file", "second", "yes"], ["file", "third", "yes"],
-  ]) prediction = edit(sessions, prediction, { edit: "mark", column, row, value });
-  assert.ok(ready(sessions, prediction));
-  const run = (settings, locked = true) =>
-    compare(sessions, { prediction, locked, confidence: "sure", settings, result: simulate("sessions", settings) });
-  assert.equal(run({ session: "memory" }, false), null);
-  const memory = run({ session: "memory" });
-  assert.equal(memory.verdict.right, false);
-  assert.match(memory.verdict.text, /save/);
-  assert.match(memory.confidence, /certain/);
-  assert.equal(run({ session: "file" }).verdict.right, true);
-  assert.equal(run({ session: "unpredicted" }).rows.length, 0);
-
-  const loop = curriculum.lessons.find((l) => l.id === "loop");
-  let turns = emptyPrediction(loop);
-  turns = edit(loop, turns, { edit: "add-turn" });
-  turns = edit(loop, turns, { edit: "reply", turn: "1", value: "final" });
-  assert.ok(ready(loop, turns));
-  const stepped = (maxTurns, cursor) => {
-    const result = simulate("loop", { maxTurns });
-    return compare(loop, { prediction: turns, locked: true, settings: { maxTurns }, result, cursor: cursor ?? 99 });
-  };
-  assert.equal(stepped(3, 2).rows[1].state, "pending");
-  assert.match(stepped(3).verdict.text, /add\(5,9\)/);
-  assert.equal(stepped(2).verdict.right, null);
-});
-
-test("the loop picture reveals only observed calls and complete history batches", () => {
-  const result = simulate("loop", { maxTurns: 2 });
-  const options = { mode: "live", settings: { maxTurns: 2 }, result };
-  const proposed = sceneModel("loop", { ...options, cursor: 2 });
-  assert.deepEqual(proposed.nodes.find((n) => n.id === "tools").items, ["No tool results yet"]);
-  const beforeExecution = renderScene("loop", { ...options, cursor: 2 });
-  assert.ok(!beforeExecution.includes("tool results · 5, 9"));
-  assert.ok(!beforeExecution.includes("tool result · 14"));
-  assert.ok(!beforeExecution.includes("final content · 14"));
-  const finished = simulate("loop", { maxTurns: 3 });
-  const complete = renderScene("loop", { mode: "live", settings: { maxTurns: 3 }, result: finished, cursor: 99 });
-  assert.ok(complete.includes("tool result · 14") && complete.includes("final content · 14"));
-  const recorded = sceneModel("loop", { ...options, cursor: 5 });
-  assert.deepEqual(recorded.nodes.find((n) => n.id === "tools").items, ["add(2, 3) → 5", "add(4, 5) → 9"]);
-  assert.equal(recorded.nodes.find((n) => n.id === "history").items[0], "Complete batches: 1");
-  const stopped = sceneModel("loop", { ...options, cursor: result.events.length });
-  assert.equal(stopped.nodes.find((n) => n.id === "tools").state, "blocked");
-  assert.equal(stopped.nodes.find((n) => n.id === "answer").state, "blocked");
-  assert.equal(stopped.edges.find((e) => e.to === "answer").active, false);
-  assert.ok(!renderScene("loop", { ...options, cursor: result.events.length }).includes("animateMotion"));
-});
-
-test("the dependency picture starts the comparison only after both inputs arrive", () => {
-  const result = simulate("subagents", { workers: 2 });
-  const options = { mode: "live", settings: { workers: 2 }, result };
-  const atTwo = sceneModel("subagents", { ...options, time: 2 });
-  assert.equal(atTwo.nodes.find((n) => n.id === "a").state, "complete");
-  assert.equal(atTwo.nodes.find((n) => n.id === "b").state, "active");
-  assert.equal(atTwo.nodes.find((n) => n.id === "join").state, "idle");
-  assert.equal(sceneModel("subagents", { ...options, time: 3 }).nodes.find((n) => n.id === "join").state, "active");
-  assert.equal(sceneModel("subagents", { ...options, time: 5 }).nodes.find((n) => n.id === "join").state, "complete");
-});
-
-test("visual abstractions retain the archive, capability restriction, and saved facts", () => {
-  const compact = sceneModel("compaction", { mode: "story", frame: 2 });
-  assert.equal(compact.nodes.find((n) => n.id === "archive").items[0], "History: 14,000 units");
-  assert.equal(compact.nodes.find((n) => n.id === "window").state, "blocked");
-  assert.deepEqual(
-    compact.nodes.find((n) => n.id === "window").meter.segments.map((s) => s.value),
-    [3000, 2000, 16000],
-  );
-  const settings = { refresh: true, scope: "narrow", defer: true, found: true };
-  const narrowed = sceneModel("mcp", { mode: "live", settings, result: simulate("mcp", settings) });
-  assert.deepEqual(narrowed.nodes.find((n) => n.id === "request").items, ["echo", "find_tools"]);
-  const without = sceneModel("memory", { mode: "story", frame: 1 });
-  assert.equal(without.edges.find((e) => e.from === "store").active, false);
-  assert.equal(without.result.facts.length, 0);
-  const withMemory = sceneModel("memory", { mode: "story", frame: 2 });
-  assert.equal(withMemory.edges.find((e) => e.from === "store").active, true);
-  assert.equal(withMemory.result.facts.length, 1);
-  const memory = remember(newMemory(), "default", '<img src=x onerror="alert(1)">');
-  const markup = renderScene("memory", { mode: "live", memory, result: simulate("memory", {}, memory) });
-  assert.ok(!markup.includes("<img"));
-  assert.ok(markup.includes("&lt;img"));
-});
-
-test("schema context depends on loading policy rather than tool transport", () => {
-  const settings = { refresh: true, count: 100 };
-  const eager = simulate("mcp", settings);
-  const cold = simulate("mcp", { ...settings, defer: true });
-  const found = simulate("mcp", { ...settings, defer: true, found: true });
-  assert.equal(eager.data.loaded, 100);
-  assert.equal(cold.data.loaded, 2);
-  assert.equal(found.data.loaded, 3);
-  assert.equal(cold.lists[1].items.includes("weather"), false);
-  assert.equal(found.lists[1].items.includes("weather"), true);
-  assert.deepEqual(simulate("mcp", { ...settings, source: "local" }).data, eager.data);
-  const denied = simulate("mcp", { ...settings, defer: true, found: true, scope: "narrow" });
-  const stale = simulate("mcp", { defer: true, found: true });
-  assert.equal(denied.lists[1].items.includes("weather"), false);
-  assert.equal(stale.lists[1].items.includes("weather"), false);
-  const coldFrame = sceneModel("mcp", { mode: "story", frame: 1, settings: { found: true, scope: "narrow" } });
-  assert.deepEqual(coldFrame.result.lists[1].items, ["echo", "find_tools"]);
-});
-
-test("every question has a connected picture and a three-state mechanism explanation", () => {
-  for (const lesson of experiments) {
-    const story = stories[lesson.id];
-    assert.equal(story.frames.length, 3, lesson.id);
-    for (const mode of ["question", "story", "live"]) {
-      for (const frame of [0, 1, 2]) {
-        const picture = sceneModel(lesson.id, { mode, frame });
-        const ids = new Set(picture.nodes.map((n) => n.id));
-        for (const e of picture.edges) assert.ok(ids.has(e.from) && ids.has(e.to), lesson.id);
-        if (mode === "question") assert.equal(picture.observed, false);
-        const markup = renderScene(lesson.id, { mode, frame });
-        assert.ok(!/NaN|undefined/.test(markup), lesson.id);
-        assert.ok(markup.includes('class="engineering-art"'), lesson.id);
-        assert.ok(markup.includes('data-action="diagram-expand"'), lesson.id);
-        assert.ok(markup.includes('data-action="diagram-download"'), lesson.id);
-      }
-    }
-  }
-});
-
-function figureStates() {
-  const states = [["runtime", { id: "runtime", lessons: curriculum.lessons }, {}]];
-  for (const lesson of experiments)
-    for (const mode of ["question", "live", "story"])
-      for (const frame of [0, 1, 2]) {
-        const options = { mode, frame, cursor: 99, ...(mode === "live" ? { result: simulate(lesson.id) } : {}) };
-        states.push([`${lesson.id}/${mode}/${frame}`, sceneModel(lesson.id, options), options]);
-      }
-  const memory = remember(
-    remember(newMemory(), "default", "I prefer short answers in plain English, without bullet lists or headings."),
-    "default",
-    "Timezone: Europe/Berlin",
-  );
-  const extremes = [
-    ["loop", { maxTurns: 1 }],
-    ["loop", { maxTurns: 2 }],
-    ["compaction", { history: 26000, output: 16000, compact: false }],
-    ["compaction", { history: 3000, output: 1000, compact: true }],
-    ["eval", { passed: 6, failed: 6, errors: 3, k: 3 }],
-    ["eval", { passed: 0, failed: 0, errors: 0, k: 1 }],
-    ["sessions", { session: "none" }],
-    ["sessions", { session: "memory" }],
-    ["resume", { backend: "json", save: false }],
-    ["resume", { backend: "json", save: true }],
-    ["subagents", { workers: 1 }],
-    ["subagents", { workers: 4 }],
-    ["tools", { execute: true, arguments: "invalid" }],
-    ["safety", { approval: true, target: "inside" }],
-    ["mcp", { refresh: true, scope: "narrow" }],
-    ["hooks", { guard: false }],
-    ["output", { populationType: "string" }],
-    ["retrieval", { search: false }],
-    ["memory", { memory: false }],
-    ["revisions", { state: "expired" }],
-    ["revisions", { state: "forgotten" }],
-    ["async", { htmlTime: 14, summarizeDecode: 10, fetchTime: 12, prefill: 2, turnOverhead: 3, turnBatch: 3 }],
-  ];
-  for (const [id, settings] of extremes) {
-    const options = { mode: "live", settings, memory, cursor: 99, result: simulate(id, settings, memory) };
-    states.push([`${id} ${JSON.stringify(settings)}`, sceneModel(id, options), options]);
-  }
-  return states;
-}
-
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const contains = (outer, a) =>
   a.x >= outer.x && a.y >= outer.y && a.x + a.w <= outer.x + outer.w && a.y + a.h <= outer.y + outer.h;
 
-test("figures keep text inside components and labels clear of them", () => {
-  for (const [name, model, options] of figureStates()) {
-    const { layout, height, top, width = 1200, pad = 0 } = engineeringSpec(model, options);
+test("the home map keeps text inside its parts and labels clear of them", () => {
+  for (const [name, model] of [["runtime", { id: "runtime", lessons: curriculum.lessons }]]) {
+    const { layout, height, top, width = 1200, pad = 0 } = engineeringSpec(model);
     const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
     // A figure with `pad` is drawn that much wider on each side.
     const canvas = { x: -pad, y: top, w: width + 2 * pad, h: bottom - top };
@@ -901,15 +238,12 @@ test("figures keep text inside components and labels clear of them", () => {
   }
 });
 
-test("the runtime map links every question and exported figures carry their own legend", () => {
+test("the runtime map links every question", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const map = renderRuntimeMap(pages);
   // A later part of a unit may be reached through the unit's one tab, which opens its first part.
   for (const lesson of pages)
     assert.ok([lesson.id, lesson.parent].some((id) => id && map.includes(`href="#/lesson/${id}/0"`)), lesson.id);
-  const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
-  assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
-  assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
 });
 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
@@ -917,10 +251,6 @@ test("the hooks figure sets three places side by side, and shows what the hook d
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
      "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop", "commands",
      "checkpoints", "trajectory", "budget", "tracing"]);
-  // A lesson with no experiment behind it has a figure to open with.
-  assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id),
-    ["branches", "sandbox", "discovery", "workspace", "testloop", "commands", "checkpoints", "budget", "tracing"]);
-  assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
@@ -1323,72 +653,6 @@ test("the runtime map assigns message history to Session independently of lesson
   }
 });
 
-test("durable recovery distinguishes intent, attempts, external effects and saved results", () => {
-  assert.equal(durableRecovery({ crashAt: 1 }).retry, true);
-  assert.equal(durableRecovery({ crashAt: 2 }).after.effects, 0);
-  assert.equal(durableRecovery({ crashAt: 3 }).after.result, "Interrupted");
-  assert.equal(durableRecovery({ crashAt: 3 }).after.effects, 1);
-  const safe = durableRecovery({ crashAt: 3, replay: "safe" });
-  assert.equal(safe.after.attempts, 2);
-  assert.equal(safe.after.effects, 1);
-  assert.equal(durableRecovery({ crashAt: 3, replay: "safe", backendKey: false }).after.effects, 2);
-  for (const crashAt of [4, 5])
-    for (const replay of ["safe", "unsafe"]) {
-      const recovered = durableRecovery({ crashAt, replay, backendKey: false });
-      assert.equal(recovered.retry, false);
-      assert.equal(recovered.after.attempts, 1);
-      assert.equal(recovered.after.effects, 1);
-    }
-  assert.equal(durableRecovery({ crashAt: 3, journal: false, backendKey: false }).after.effects, 2);
-});
-
-test("advanced mechanisms preserve permission, verification, version and outcome boundaries", () => {
-  assert.equal(simulate("skills", { discovered: true, permitted: false, body: true }).data.active, false);
-  assert.equal(simulate("planning", { revision: true, revisionBudget: 0 }).data.verified, false);
-  assert.deepEqual(simulate("retrieval", { search: true }).payload.passages, ["handbook.md:3-4", "handbook.md:6"]);
-  assert.equal(simulate("retrieval", { search: false }).payload.answer, null);
-  assert.equal(simulate("program", { members: 8, callBudget: 2 }).data.complete, false);
-  assert.equal(simulate("approvals", { decision: "approved", changed: true }).data.execute, false);
-  assert.equal(simulate("coordination", { stale: true, merge: false }).data.content, "A");
-  assert.equal(simulate("capabilities", { principal: "viewer", target: "drafts" }).data.effect, false);
-  assert.equal(simulate("trajectory", { claimed: true, backendSaved: false, observe: true }).data.passed, false);
-  assert.equal(simulate("trajectory", { reported: 1500, budget: 1000 }).data.next, false);
-});
-
-test("advanced range defaults are representable by native controls", () => {
-  for (const [id, controls] of Object.entries(expandedControls))
-    for (const control of controls) {
-      if (control.type !== "range") continue;
-      const value = expandedDefaults[id][control.key];
-      assert.ok(value >= control.min && value <= control.max, `${id}/${control.key}`);
-      assert.equal(
-        (value - control.min) / control.step,
-        Math.round((value - control.min) / control.step),
-        `${id}/${control.key}`,
-      );
-    }
-});
-
-test("a walkthrough keeps one box for all its states", () => {
-  for (const id of Object.keys(stories)) {
-    const frames = stories[id].frames.map((_, frame) => renderScene(id, { mode: "story", frame }));
-    const heights = frames.map((html) => html.match(/viewBox="0 -?\d+ \d+ (\d+(?:\.\d+)?)"/)[1]);
-    assert.equal(new Set(heights).size, 1, `${id} figure heights: ${heights}`);
-    frames.forEach((html, frame) => {
-      const captions = html.match(/<div class="scene-caption text-stack"[^>]*>(.*?)<\/div>/s)[1];
-      assert.equal((captions.match(/<p /g) || []).length, frames.length, `${id} keeps every caption in the box`);
-      assert.equal((captions.match(/class=""/g) || []).length, 1, `${id} state ${frame} shows one caption`);
-    });
-  }
-});
-
-test("component details share one box and show only the selected part", () => {
-  const html = renderScene("messages", { mode: "story", frame: 0 });
-  const box = html.match(/<div class="scene-inspection text-stack">(.*?)<\/div>/s)[1];
-  assert.equal((box.match(/class=""/g) || []).length, 1);
-  assert.ok((box.match(/class="is-off"/g) || []).length >= 1);
-});
-
 test("the loop film asks again until a reply has no tool calls, however many requests that takes", () => {
   const run = (task) => filmEvents("loop", { task }).events;
   for (const [task, requests, calls, stored] of [
@@ -1427,34 +691,6 @@ test("the loop film asks again until a reply has no tool calls, however many req
       assert.ok(e.bars.history.every((m) => !m.pending), `${task}: ${e.label}`);
     }
   }
-});
-
-test("the compaction film shrinks the request and never the stored session", () => {
-  const sum = (list) => list.reduce((total, s) => total + s.size, 0);
-  const on = filmEvents("compaction", { compact: true });
-  let stored = 0;
-  for (const event of on.events) {
-    assert.ok(sum(event.bars.stored) >= stored, event.label);
-    stored = sum(event.bars.stored);
-  }
-  const at = on.events.findIndex((e) => e.label === "check 16,160 ≥ 16,000");
-  assert.ok(at > 0);
-  assert.ok(on.events.slice(at).some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
-  // Whatever is sent fits: a passing check is below the threshold, and every send is within the window.
-  for (const event of on.events.filter((e) => e.label.startsWith("check") && e.label.includes("<"))) {
-    assert.ok(sum(event.bars.request) < 16000, event.label);
-  }
-  for (const event of on.events.filter((e) => e.label.startsWith("send"))) assert.ok(sum(event.bars.request) <= 20000);
-  // After compaction the request is well below the threshold again, not at it.
-  assert.equal(sum(on.events.at(-1).bars.request), 8080);
-  // The request holds what is sent and nothing else: the room for a reply is the window above the threshold.
-  assert.ok(on.events.every((e) => e.bars.request.every((s) => s.actor !== "reserve")));
-  const off = filmEvents("compaction", { compact: false });
-  assert.equal(off.threshold, null);
-  assert.ok(off.events.at(-1).label.includes("ContextLimitExceeded"));
-  assert.ok(sum(off.events.at(-1).bars.request) > 20000);
-  assert.equal(off.events.at(-1).counter.over, true);
-  assert.ok(!off.events.some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
 });
 
 test("a lesson's facts keep the room their completion needs, and the bar gives way at the stage's name", () => {

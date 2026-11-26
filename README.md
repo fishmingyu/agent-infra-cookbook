@@ -174,13 +174,11 @@ names the next question. Swarms, recovery records, native decisions
 and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
 
-Follow one report assistant as a shared design exercise: predict what happens,
-change a condition, inspect the trace, then apply the idea to its next design
+Follow one report assistant as a shared design exercise: each lesson shows one
+mechanism, stage by stage, then applies its idea to the assistant's next design
 decision. The lessons need no model API key. Each question links to the real Python
-implementation and to the Phase doc that explains it.
-Engineering figures expose system boundaries, protocol sequences, dependency
-constraints, state projections and feedback paths. Expand a figure or export its
-standalone SVG to inspect the mechanism.
+implementation and to the Phase doc that explains it. The home map places every
+lesson on the runtime and grows stage by stage.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.

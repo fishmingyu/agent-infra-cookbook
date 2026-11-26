@@ -3,11 +3,10 @@
 The entry page is an interactive, question-driven course in English. Its 35
 lessons follow nine stages, from a model request to a checked
 outcome: 19 core lessons (an introduction and 18 questions) and 16 optional deep dives, marked with an
-asterisk, in one order. Each simulated lesson opens with
-a film or a step-by-step walkthrough of a concrete task. The reader changes a
-condition, inspects the result, then debugs a different trace or assembles a request. An optional
-prediction follows the example. The Tools lesson follows a definition, request,
-proposed call and correlated result without executing a real file read.
+asterisk, in one order. Each lesson is one page: a figure, a film or a
+walkthrough of a concrete task, the idea to keep and further reading. The Tools
+lesson follows a definition, request, proposed call and correlated result
+without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
@@ -16,12 +15,11 @@ do not execute a complete report application. Each question names its place in t
 question. Direct links and progress use stable
 question ids.
 
-Most lessons show a mechanism film beside its Python sketch. Message history
-and System prompt keep the application's list separate from the outgoing request;
-System prompt ends with two request-assembly checks. Tools uses a four-stage
-walkthrough with paired Python and JSON panes. The home map locates each lesson
-in the runtime. Its figures follow the light or dark theme, carry a legend and
-support expansion, zoom and SVG export.
+Most lessons show a flow figure: the parts of the runtime a mechanism touches,
+stage by stage. Message history, System prompt and The agent loop play a film
+beside its code. Tools uses a four-stage walkthrough with paired Python and JSON
+panes. The home map locates each lesson in the runtime and grows stage by
+stage; its figures follow the light or dark theme.
 
 The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
 introduction before Message history: compose one
@@ -29,10 +27,9 @@ Chat Completions request, change its options, and inspect it with the raw JSON o
 response. A scripted model in the page answers, so it works on any static host and
 needs no API key. Every send is independent and does not execute tools.
 
-Other experiments are deterministic browser simulations. They do not call a model,
-execute Python or shell tools, or write to the runtime's memory store. Progress,
-theme preference and optional explanation notes stay in the current browser;
-sample memory facts last only in the current tab. No account is needed.
+The figures and films are scripted. They do not call a model, execute Python or
+shell tools, or write to the runtime's memory store. Progress and theme
+preference stay in the current browser. No account is needed.
 
 The book is the course alone. Each question links to its chapter in `docs/` and
 to the code behind it on GitHub; the Phase docs keep the implementation order.
@@ -64,11 +61,11 @@ checks local links, fragments and assets, and that each question's chapter and
 source file exist in the checkout.
 
 Browser assets need no bundler or frontend package installation. Optional
-Node.js 18+ runs the simulation contract tests, also invoked by pytest when
+Node.js 18+ runs the book's contract tests, also invoked by pytest when
 Node is available:
 
 ```bash
-node --test tests/book_learning.test.mjs
+node --test tests/book_*.test.mjs
 ```
 
 Read the [teaching design](../docs/learning-design.md) and

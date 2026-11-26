@@ -79,11 +79,6 @@ deduplicated admission, backend idempotency, current policy, result redaction,
 multipart answers, cancellation and immutable results. Existing synchronous and
 streaming loop tests preserve the base runtime contract.
 
-The [browser model](../../book/learn/durable-model.mjs) is deterministic and
-illustrative. It never kills a process or measures a provider. Its invariants
-and figure geometry are checked with the other
-[learning contracts](../../tests/book_learning.test.mjs).
-
 
 ## Persistent approval extension
 
