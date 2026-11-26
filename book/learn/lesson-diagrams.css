@@ -41,23 +41,52 @@
 .diagram-datum[data-tone="bad"] { --status-ink: var(--danger); --status-fill: var(--danger-pale); }
 .diagram-detail { color: var(--muted); font: 400 var(--text-sm) / 1.35 var(--sans); }
 .diagram-detail:empty { display: none; }
+/* A status is the AI elements' status pill (elements.css): a dot and the word on a pale fill of its tone, or outlined
+   where it has none, so a schedule reads as a queue of tasks, each running, ready or queued. The dot is drawn here, so
+   the word can change without the pill being drawn again. */
+.diagram-datum { --pill-ink: var(--muted); --pill-fill: transparent; --pill-edge: var(--line-strong); }
+.diagram-datum[data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); --pill-edge: transparent; }
+.diagram-datum[data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
+.diagram-datum[data-tone="bad"] { --pill-ink: var(--danger); --pill-fill: var(--danger-pale); --pill-edge: transparent; }
 .diagram-status { position: relative; display: block; min-height: 18px; }
 .diagram-status > span {
-  display: inline-block;
-  color: var(--status-ink);
-  font: 400 var(--text-xs) / 1.35 var(--sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 1px solid var(--pill-edge);
+  border-radius: var(--radius-sm);
+  background: var(--pill-fill);
+  color: var(--pill-ink);
+  font: 400 var(--text-xs) / 16px var(--sans);
+  white-space: nowrap;
+}
+.diagram-status > span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
 }
 .diagram-status > span:empty { visibility: hidden; }
 .diagram-datum .diagram-status .diagram-previous-status {
   position: absolute;
   inset: 0 auto auto 0;
   width: max-content;
-  color: var(--muted);
-  background: transparent;
+  --pill-ink: var(--muted);
+  --pill-fill: transparent;
+  --pill-edge: var(--line-strong);
 }
-.diagram-status .diagram-previous-status[data-tone="active"] { color: var(--accent-ink); }
-.diagram-status .diagram-previous-status[data-tone="ok"] { color: var(--ok); }
-.diagram-status .diagram-previous-status[data-tone="bad"] { color: var(--danger); }
+.diagram-status .diagram-previous-status:is([data-tone="active"], [data-tone="ok"], [data-tone="bad"]) {
+  --pill-edge: transparent;
+}
+.diagram-status .diagram-previous-status[data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); }
+.diagram-status .diagram-previous-status[data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); }
+.diagram-status .diagram-previous-status[data-tone="bad"] { --pill-ink: var(--danger); --pill-fill: var(--danger-pale); }
+@media (forced-colors: active) {
+  .diagram-status > span { border-color: CanvasText; }
+}
 
 /* The bar sits on an actual time axis. A gap means the actor was idle. */
 .diagram-schedule { --name-width: 142px; }
@@ -392,4 +421,7 @@
   }
   .diagram-schedule .schedule-group > .diagram-name { width: max-content; }
   .diagram-schedule .schedule-group .diagram-lane > .diagram-name { padding-left: 0; }
+  /* A bar a few units long has room for its status's words and no more: the pill keeps its fill and loses its dot. */
+  .schedule-bar .diagram-status > span { padding-inline: 3px; }
+  .schedule-bar .diagram-status > span::before { display: none; }
 }

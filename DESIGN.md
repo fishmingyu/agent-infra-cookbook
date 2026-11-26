@@ -291,6 +291,17 @@ in the configuration column. Status uses text as well as semantic colour.
   card inside it. A card's edge
   is the `--raise` hairline, with a transparent outline that forced colours draw in its place.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **AI elements:** the shapes a reader would build in an app, after shadcn/ui's AI Elements, drawn in the book's
+  tokens; `ai-elements.html` shows each in its states, and the lessons draw the same pieces from `elements.css` and
+  `elements.mjs`. A **status pill** is a 6px dot and the word, `xs`, on the pale fill of its tone (`accent-pale` for
+  running, `ok-pale`, `warn-pale`, `danger-pale`) in the tone's ink, or outlined in `line-strong` with `muted` words
+  when it has no tone, so it reads on the surface and on the stage's chrome alike; the words always say it. A **Tool
+  line** is the tool's Lucide icon, named by the tool (a file to read or write, a search, a terminal, code, the web,
+  mail, records, a clock, a child run, and the wrench for any other), the call in `mono` and its status. A
+  **Confirmation** is a shield, alert, check or cross, in the colour of where it stands; a **Subagent** line is the
+  Multi-Agent mark. The **Context readout** is the Context mark, used / capacity in `mono`, as wide as its widest
+  value, and the share; it turns `warn` at nine tenths and `danger` past the window. Running's dot pulses only on the
+  demo page and only where motion is allowed: a figure's statuses are what happened, not what is live.
 - **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
   its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
@@ -301,6 +312,9 @@ in the configuration column. Status uses text as well as semantic colour.
   nothing. On a phone the part and the buttons take a row under the title.
 - **A schedule at rest:** a bar the clock has not reached stands as the plan, a `line-strong` hairline and its name
   in `faint`, so a time figure shows its whole schedule before Play; the bar takes its fill when the clock reaches it.
+  A lesson diagram's status is a status pill of its cell's tone, so a schedule reads as a queue of tasks: running in
+  `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
+  of text it replaced, so a bar keeps its height.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
@@ -314,7 +328,9 @@ in the configuration column. Status uses text as well as semantic colour.
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
   done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
-  a message is its role chip and a bar, a tool call is a pill. A part of the runtime has its mark and the colour
+  a message is its role chip and a bar, a tool call is a pill with its tool's icon before the call, as a Tool line
+  has it (a shell command, a card with the terminal's icon on its first row); a call that is stopped shows the stop
+  mark in the icon's place, so it keeps its width. A part of the runtime has its mark and the colour
   of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
   system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
   deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
@@ -448,6 +464,16 @@ takes the film's place.
   of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
   steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
   group under short phase titles.
+- **Rows in the form of what they are.** A message keeps its role chip, `user` or `assistant`, and so does a step the
+  app or the runtime takes. A tool call is a Tool line: in the chip's column the tool's icon and who ran it, in the
+  actor's colour with no fill, so it reads apart from a message, and at the row's end a status pill, Completed,
+  Error, Running or Not run. An approval is a Confirmation, a shield and Waiting, Approved or Rejected; a child run is
+  a Subagent line, Running or Completed. The film says which an event is (`kind` in `film-kit.mjs`); nothing is read
+  from a label. A row's form never changes after it appears, so no row grows or shrinks; on a phone a call's status
+  stands under its text. The panel names the event as its row does and repeats its status.
+- **The window's readout.** A bar that is the next request against its window reads out what it fills, as the
+  Context element does: at the bar's right in a lean film, in place of the total otherwise, and on a phone on the
+  line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
   window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
@@ -475,7 +501,8 @@ takes the film's place.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar has a
-`capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing.
+`capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing;
+a bar with `context` is the next request against its window and reads out what it fills.
 
 A completion card retains status and navigation without repeating the idea to keep above it.
 

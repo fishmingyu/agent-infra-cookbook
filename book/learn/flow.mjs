@@ -3,6 +3,7 @@ import {
 } from "./timeline.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
+import { icon, toolIcon } from "./elements.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
 // It plays one run in stages. In each stage a thing moves, is changed or is stopped, so the reader sees what a
@@ -19,6 +20,10 @@ const escape = (value) => String(value).replace(/[&<>"']/g,
 const mark = (d) => `<svg class="flow-mark" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"
   stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const MARK = { stop: mark("M3 3l6 6M9 3l-6 6"), done: mark("M2.5 6.5 5 9l4.5-5.5"), add: mark("M6 2.5v7M2.5 6h7") };
+// A tool call on its way, as a Tool line shows it: the icon of the tool it calls, then the call. A call that is stopped
+// shows the stop mark in the icon's place, so the pill keeps its width.
+const callPill = (tool, text, tone = "") =>
+  `<span class="flow-pill is-call${tone ? ` ${tone}` : ""}">${icon(toolIcon(tool), "flow-tool")}${text}</span>`;
 
 // A message in a request: its role chip, then a bar that stands for its text.
 const ROLE_ACTOR = { user: "you", assistant: "model", system: "runtime", tool: "tool" };
@@ -71,11 +76,11 @@ const hooks = {
     request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Likes short answers.</span></span>
       ${message("user")}<span class="flow-row flow-later">${chip("assistant")}${chip("tool")}${chip("tool")}</span></div>`,
     // The model's reply: one message that carries two tool calls.
-    reply: `<div class="flow-card">${message("assistant")}<span class="flow-row"><span class="flow-pill">read config.env</span></span>
-      <span class="flow-row"><span class="flow-pill">write config.env</span></span></div>`,
+    reply: `<div class="flow-card">${message("assistant")}<span class="flow-row">${callPill("read_file", "read config.env")}</span>
+      <span class="flow-row">${callPill("write_file", "write config.env")}</span></div>`,
     // A tool call. The one the hook stops never passes the gate: it goes back to the loop as its own result.
-    write: `<span class="flow-pill">${MARK.stop}write config.env</span>`,
-    read: `<span class="flow-pill">read config.env</span>`,
+    write: callPill("write_file", `${MARK.stop}write config.env`),
+    read: callPill("read_file", "read config.env"),
     // A result. `.is-masked` hides the secret in it.
     result: `<span class="flow-pill is-result">API_KEY=<span class="flow-secret">sk-live-1234</span><span class="flow-masked">••••••</span></span>`,
   },
@@ -140,7 +145,8 @@ const hooks = {
 
 // A shell command a model proposes: the program on the first row, then one row for each path it would write.
 const command = (...rows) =>
-  `<div class="flow-card">${rows.map((row, i) => `<span class="flow-row">${i ? "" : MARK.stop}${row}</span>`).join("")}</div>`;
+  `<div class="flow-card is-call">${rows.map((row, i) => `<span class="flow-row">${
+    i ? "" : `${icon("terminal", "flow-tool")}${MARK.stop}`}${row}</span>`).join("")}</div>`;
 
 // A tool, as a registry lists it.
 const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
@@ -425,7 +431,7 @@ const mcp = {
     // The server's tools, as the copies that travel to Tools.
     echo: tool("echo"),
     write: tool("write_file"),
-    call: `<span class="flow-pill">echo</span>`,
+    call: callPill("echo", "echo"),
     result: `<span class="flow-pill is-result">${MARK.done}echo</span>`,
   },
   stages: [
@@ -1475,14 +1481,14 @@ const durable = {
     saved: `<span class="flow-pill is-entry">${MARK.done}result: order 41</span>`,
     interrupted: `<span class="flow-pill is-notice">result: effect unknown</span>`,
     attempt2: record("attempt 2"),
-    write: `<span class="flow-pill">record order 41</span>`,
+    write: callPill("record_order", "record order 41"),
     first: `<span class="flow-pill is-there">order 41</span>`,
     memo: `<span class="flow-pill is-result">order 41 recorded</span>`,
     read: record("attempt 1, no result"),
     unknown: `<span class="flow-pill is-notice">effect unknown</span>`,
-    again: `<span class="flow-pill">record order 41</span>`,
+    again: callPill("record_order", "record order 41"),
     second: `<span class="flow-pill is-there">${MARK.stop}order 41</span>`,
-    keyed: `<span class="flow-pill">record order 41 · key order-41</span>`,
+    keyed: callPill("record_order", "record order 41 · key order-41"),
     known: `<span class="flow-pill is-result">already recorded: order 41</span>`,
   },
   stages: [
@@ -1604,7 +1610,7 @@ const approvals = {
     asked: `<span class="flow-pill is-there">order 41 to review</span>`,
     read: record("41: decision pending"),
     yes: `<span class="flow-say"><b class="when-yes">${MARK.done}approve</b></span>`,
-    write: `<span class="flow-pill">record order 41</span>`,
+    write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
     call99: record("record_order(99)"),
@@ -1806,7 +1812,7 @@ const trajectory = {
   ],
   things: {
     task: `<span class="flow-pill is-there">save the Q3 report</span>`,
-    write: `<span class="flow-pill">write q3.md</span>`,
+    write: callPill("save_file", "write q3.md"),
     error: `<span class="flow-pill is-file">read-only file system</span>`,
     empty: `<span class="flow-idle">0 files</span>`,
     said: `<span class="flow-pill">“Saved.”</span>`,
@@ -2160,14 +2166,14 @@ const workspace = {
     editTool: wsPill("edit_file", "is-there"),
     writeTool: wsPill("write_file", "is-there"),
     task: wsPill("user: fix the report total", "is-there"),
-    askSearch: wsPill("search “def total”"),
+    askSearch: callPill("search_files", "search “def total”"),
     found: wsPill("report_export.py:4: def total(…)", "is-result"),
-    askRead: wsPill("read from line 4, 2 lines"),
+    askRead: callPill("read_file", "read from line 4, 2 lines"),
     got4: wsPill("4 · def total(expenses):", "is-result"),
     got5: wsPill("5 · return sum(… expenses[1:])", "is-result"),
-    askEdit: wsPill("replace “expenses[1:]”"),
+    askEdit: callPill("edit_file", "replace “expenses[1:]”"),
     twice: wsPill("occurs 2 times: add more of the line", "is-file"),
-    askEdit2: wsPill("replace line 5 whole"),
+    askEdit2: callPill("edit_file", "replace line 5 whole"),
     edited: wsPill("edited: line 5, 1 line replaced", "is-result"),
   },
   stages: [
@@ -2266,14 +2272,14 @@ const testloop = {
     tests: wsPill("test: total,585", "is-there"),
     exportEdited: wsPill("export: changed"),
     totalFixed: wsPill(`${MARK.done}total: adds every expense`),
-    run1: wsPill("run the tests"),
+    run1: callPill("run_command", "run the tests"),
     running: wsPill("python3 -m unittest -q"),
     fail1: wsPill("exit 1 · total 275, not 585", "is-file"),
-    guess: wsPill("edit export"),
-    run2: wsPill("run the tests"),
+    guess: callPill("edit_file", "edit export"),
+    run2: callPill("run_command", "run the tests"),
     fail2: wsPill("exit 1 · total 275, not 585", "is-file"),
-    fix: wsPill("edit total, line 5"),
-    run3: wsPill("run the tests"),
+    fix: callPill("edit_file", "edit total, line 5"),
+    run3: callPill("run_command", "run the tests"),
     pass: wsPill(`${MARK.done}exit 0 · OK`, "is-result"),
     answer: wsPill("fixed: the total adds every expense"),
   },
@@ -2369,7 +2375,7 @@ const commands = {
     held: wsPill("code and tests", "is-there"),
     stdin: wsPill("standard input: empty", "is-there"),
     env: wsPill("no KEY, SECRET or TOKEN variables", "is-there"),
-    ask: wsPill("python3 -m unittest -q"),
+    ask: callPill("run_command", "python3 -m unittest -q"),
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · 900 bytes", "is-result"),
     noisy: wsPill("2 MB of log"),
@@ -2377,7 +2383,7 @@ const commands = {
     slow: wsPill("the full suite: 40 s"),
     killed: wsPill("killed at 10 s", "is-file"),
     result3: wsPill("timed out · what it printed", "is-file"),
-    ask4: wsPill("same command, timeout 60"),
+    ask4: callPill("run_command", "same command, timeout 60"),
     done: wsPill(`${MARK.done}passed after 40 s`),
     result4: wsPill("exit 0", "is-result"),
   },
@@ -2474,9 +2480,9 @@ const checkpoints = {
     edit2: wsPill("report_export.py · edits 1 and 2"),
     back: wsPill(`${MARK.done}report_export.py · as found`),
     notes: wsPill("notes.md · new"),
-    ask1: wsPill("edit report_export.py"),
-    ask2: wsPill("edit report_export.py again"),
-    ask3: wsPill("write notes.md"),
+    ask1: callPill("edit_file", "edit report_export.py"),
+    ask2: callPill("edit_file", "edit report_export.py again"),
+    ask3: callPill("write_file", "write notes.md"),
     copy: record("report_export.py · copy"),
     none: record("notes.md · did not exist"),
     put: wsPill("put back 1 file, delete 1"),

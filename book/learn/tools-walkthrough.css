@@ -416,6 +416,10 @@
   transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-pill .flow-mark { display: none; }
+/* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's colour, then the call. A
+   stopped call shows the stop mark in the icon's place, so it keeps its width. */
+:is(.flow-pill, .flow-card).is-call .flow-tool { width: 13px; height: 13px; color: var(--actor-tool); }
+.is-stopped :is(.flow-pill, .flow-card).is-call .flow-tool { display: none; }
 .flow-pill.is-result { border-color: var(--actor-tool); }
 .is-stopped .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .is-stopped .flow-pill .flow-mark { display: block; }

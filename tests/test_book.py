@@ -12,7 +12,7 @@ from scripts import build_book
 
 ROOT = Path(__file__).resolve().parents[1]
 LEARN = ROOT / "book" / "learn"
-SHEETS = ("styles.css", "scenes.css", "player.css")
+SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
 
 
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):

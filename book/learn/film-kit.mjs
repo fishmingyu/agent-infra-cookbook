@@ -14,6 +14,20 @@ export const ACTORS = {
   error: "error",
 };
 
+// What a row of the log is, which decides the form the player draws it in: a message you or the model wrote, a step
+// the app or the runtime takes, a tool call, an approval put to someone or answered, or a child run. An event that is
+// a call, an approval or a child run says so with `kind`, and how it stands with `status`, a key of STATUS in
+// elements.mjs; a call names its `tool`, whose icon it takes. An event that says nothing is a message when you or the
+// model wrote it, and a step otherwise.
+export const KINDS = ["message", "step", "call", "approval", "child"];
+export const eventKind = (event) => event.kind || (event.actor === "you" || event.actor === "model" ? "message" : "step");
+// The fields of a call to `tool`. A call that never ran is skipped; one with no status otherwise completed.
+export const call = (tool, extra = {}) => ({ kind: "call", tool, status: extra.skipped ? "skipped" : "completed", ...extra });
+// An approval put to someone, and where it stands: waiting, approved or rejected.
+export const approval = (status, extra = {}) => ({ kind: "approval", status, ...extra });
+// A child run, started (running) or ended (completed or error).
+export const child = (status, extra = {}) => ({ kind: "child", status, ...extra });
+
 // Collects phases and events. Each event keeps a copy of the bars and the counter as they stand after it.
 export function recorder(status) {
   const phases = [];

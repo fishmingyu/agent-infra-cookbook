@@ -1,7 +1,11 @@
-// What the AI elements page does on a click: switch the theme, answer an approval, restore a checkpoint, and open
-// the context meter or a citation. It also colours the page's JSON by the book's one rule for code. Everything else
-// on the page opens with <details> and needs no script.
+// What the AI elements page does: it puts in the icons its elements point at, and on a click it switches the theme,
+// answers an approval, restores a checkpoint, and opens the context meter or a citation. It also colours the page's
+// JSON by the book's one rule for code. Everything else on the page opens with <details> and needs no script.
+import { sprite } from "./elements.mjs";
 import { highlightJSON } from "./highlight.mjs";
+
+// The page's icons, drawn once in elements.mjs, as the sprite its <use> elements point at.
+document.body.insertAdjacentHTML("afterbegin", sprite());
 
 const THEME = "agent-lab-theme-v1"; // the book's own key, so the page opens in the theme the book was left in
 const root = document.documentElement;

@@ -1,4 +1,4 @@
-import { recorder } from "./film-kit.mjs";
+import { call, recorder } from "./film-kit.mjs";
 
 const COORDINATION_CODE = [
   'tools = board.tools("bo")  # worker bound here',
@@ -46,7 +46,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     show(id);
     f.event("tool", `claim_task("${id}", 0) → revision 1`, worker === "ada"
       ? 'No owner argument: board.tools("ada") bound the worker in a closure, so the model cannot claim as bo.'
-      : "A second task, a second owner. The claim's revision is what publish_task must present later.", { tag: worker, line: 0 });
+      : "A second task, a second owner. The claim's revision is what publish_task must present later.", { ...call("claim_task"), tag: worker, line: 0 });
   };
   const complete = (id) => {
     Object.assign(tasks[id], { status: "completed", revision: 2 });
@@ -63,16 +63,19 @@ function coordinationFilm({ publish = "merge" } = {}) {
     tag: "host",
   });
   f.event("tool", 'write_draft("notes.txt") → drafts/ada/notes.txt', "The draft lands in Ada's own directory. Drafts are private; only publication is shared.", {
+    ...call("write_draft"),
     tag: "ada",
     line: 0,
   });
   f.event("tool", 'write_draft("notes.txt") → drafts/bo/notes.txt', "The same file name, a different directory. Neither worker can overwrite the other's draft.", {
+    ...call("write_draft"),
     tag: "bo",
     line: 0,
   });
 
   f.phase("Ada publishes", "Publication checks the claim and the base revision, then writes the artifact and completes the task together.");
   f.event("tool", 'publish_task("intro", 1, "report", 0, …)', "Ada presents her claim's revision 1 and the artifact revision she started from, 0.", {
+    ...call("publish_task"),
     tag: "ada",
     line: 1,
   });
@@ -93,6 +96,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     ? "Without the comparison the last writer wins. Revision 1 now names Bo's text, and Ada's completed intro is gone."
     : "Bo started from revision 0, but the report is at 1. The write is refused and nothing changes, not even his task.");
   f.event("tool", 'publish_task("appendix", 1, "report", 0, …)', "Bo's text holds only the appendix: it was written against the empty revision 0.", {
+    ...call("publish_task", { status: publish === "unchecked" ? "completed" : "error" }),
     tag: "bo",
     line: 1,
   });
@@ -131,6 +135,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     tag: "host",
   });
   f.event("tool", 'publish_task("appendix", 1, "report", 1, …)', "The same claim, revision 1, with a merged text: Ada's intro and Bo's appendix.", {
+    ...call("publish_task"),
     tag: "bo",
     line: 1,
   });
@@ -146,14 +151,16 @@ function coordinationFilm({ publish = "merge" } = {}) {
   f.phase("Tell Ada", "Mail stays until its recipient acknowledges it. Reading alone does not consume a message.");
   mail = 1;
   f.event("tool", 'send_mail("ada", "Merged into r2") → id 1', "The sender is bound like the claim owner: the model cannot send as Ada.", {
+    ...call("send_mail"),
     tag: "bo",
     line: 0,
   });
   f.event("tool", "read_mail() → [1 from bo] · again → [1 from bo]", "Reading twice returns the same message. A crash between reading and acting loses nothing.", {
+    ...call("read_mail"),
     tag: "ada",
   });
   mail = 0;
-  f.event("tool", "ack_mail(1) → read_mail() → []", "Only the recipient can acknowledge, and only then does the message leave her inbox.", { tag: "ada" });
+  f.event("tool", "ack_mail(1) → read_mail() → []", "Only the recipient can acknowledge, and only then does the message leave her inbox.", { ...call("ack_mail"), tag: "ada" });
   return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 }
 

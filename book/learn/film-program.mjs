@@ -1,4 +1,4 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
 // ProgramTools.run in agent/ext/program.py, and the program the model sends to run_program.
 // The player draws the code once, so it names the setting instead of changing with it: without
@@ -65,7 +65,7 @@ function programFilm({ mode = "program" } = {}) {
     calls += 1;
     request.push(f.segment("tool", "names", 60));
     commit();
-    f.event("tool", `members() → ${NAMES}`, "The list joins history with its call, as one batch.", { tag: "members", line: 2, size: "+60" });
+    f.event("tool", `members() → ${NAMES}`, "The list joins history with its call, as one batch.", { ...call("members"), tag: "members", line: 2, size: "+60" });
 
     f.phase("One row per request", `${capital(word(MEMBERS.length))} rows, ${word(MEMBERS.length)} requests. Each full row enters history, and every later request carries all of them.`);
     for (const [index, [name, amount]] of MEMBERS.entries()) {
@@ -79,7 +79,7 @@ function programFilm({ mode = "program" } = {}) {
       commit();
       f.event("tool", `expense(member="${name}") → amount ${amount}`, index === 0
         ? "The whole record, amount and detail, joins history. The model needs only its amount."
-        : `Another ${ROW} units in history for one number.`, { tag: "expense", line: 5, size: `+${ROW}` });
+        : `Another ${ROW} units in history for one number.`, { ...call("expense"), tag: "expense", line: 5, size: `+${ROW}` });
     }
 
     f.phase(`Request ${CALLS_REQUESTS}: add up`, `${capital(word(CALLS_REQUESTS))} requests to add ${word(MEMBERS.length)} numbers. The model does the sum itself, reading ${MEMBERS.length * ROW} units of rows in its input.`);
@@ -112,6 +112,7 @@ function programFilm({ mode = "program" } = {}) {
   calls += 1;
   local.push(f.segment("tool", "names", 60));
   f.event("tool", `members() → ${NAMES}`, "An inner call goes through the registry like any call. Its result lands in people, not in history.", {
+    ...call("members"),
     tag: "members",
     line: 2,
     size: "+60",
@@ -127,7 +128,7 @@ function programFilm({ mode = "program" } = {}) {
       f.event("error", `call ${calls + 1} > max_calls ${budget} → ValueError`, '"program tool-call budget exhausted". The count is checked before the registry, so the call never runs.', {
         line: 5,
       });
-      f.event("tool", `expense(member="${name}") · never runs`, "The last record is never read.", { tag: "expense", line: 5, skipped: true });
+      f.event("tool", `expense(member="${name}") · never runs`, "The last record is never read.", { ...call("expense", { skipped: true }), tag: "expense", line: 5 });
       f.event("runtime", "result = total · never assigned", "A program returns a result only if it reaches the end. The partial total stays inside.", {
         tag: "program",
         line: 7,
@@ -136,6 +137,7 @@ function programFilm({ mode = "program" } = {}) {
       request.push(f.segment("error", "error", 40));
       commit();
       f.event("tool", "run_program → ValueError: budget exhausted", 'The tool result is {"error": {"type": "ValueError", …}}. The model sees the error, not a partial sum.', {
+        ...call("run_program", { status: "error" }),
         tag: "program",
         line: 7,
         size: "+40",
@@ -156,6 +158,7 @@ function programFilm({ mode = "program" } = {}) {
     f.event("tool", `expense(member="${name}") → amount ${amount}`, index === 0
       ? `A ${ROW}-unit record held in row. Only its amount is added to total.`
       : `row is replaced and total is ${total.toLocaleString("en-US")}. Nothing has been sent to the model.`, {
+      ...call("expense"),
       tag: "expense",
       line: index === 0 ? 5 : 6,
       size: `+${ROW}`,
@@ -170,6 +173,7 @@ function programFilm({ mode = "program" } = {}) {
   request.push(f.segment("tool", "result", 20));
   commit();
   f.event("tool", `run_program → {"result": ${total}, "calls": ${calls}}`, "This small result commits with its call, as one batch. It is the program's only output.", {
+    ...call("run_program"),
     tag: "program",
     line: 7,
     size: "+20",
@@ -191,7 +195,7 @@ export const film = {
   title: "Totaling the team’s expenses",
   source: "agent/ext/program.py",
   bars: [
-    { key: "request", label: "History the next request carries", capacity: 1000, unit: "unit" },
+    { key: "request", label: "History the next request carries", capacity: 1000, unit: "unit", context: true },
     { key: "local", label: "Read inside run_program, never sent", capacity: 1000, unit: "unit" },
   ],
   controls: [
