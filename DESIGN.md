@@ -305,7 +305,13 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
   its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
-  longer snippet scrolls inside its box. Run shows the example's docstring, a `uv` or `python3` switch and the
+  longer snippet scrolls inside its box. Each line carries its number, drawn so that copying the code never takes
+  the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
+  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
+  lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
+  and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
+  in one cell. The code's own box scrolls to those lines when they are out of its view; the page never moves.
+  Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
@@ -427,7 +433,9 @@ in the configuration column. Status uses text as well as semantic colour.
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
   26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
-  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. The axis ends on a node for
+  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. After the name, in `xs`
+  `faint` with tabular figures, stands how many of the stage's lessons the reader has completed ("2/6"), in `ok` at
+  600 once all are; "All" counts the whole course. The axis ends on a node for
   the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
   shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
   `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
@@ -446,7 +454,9 @@ in the configuration column. Status uses text as well as semantic colour.
   application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
   soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
   before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
-  lesson's tab on one row and the four colours on the next, with no rule above. Every key is a short noun in
+  lesson's tab on one row and the four colours on the next, with no rule above. A lesson the reader has completed
+  fills its tab in `accent` with its number in `on-accent`, and once one is, the key adds that filled tab as
+  "completed"; a tab shared by a unit's parts fills only when every part is done. Every key is a short noun in
   lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
   keys stand on five equal columns, so the second row lines up under the first.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
