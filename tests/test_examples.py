@@ -777,3 +777,66 @@ def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one
         "run 2", "in the workspace: total,,695", "diff: july_report.csv modified", "  -total,,695",
         "  +total,,1005", "committed: july_report.csv", "in the workspace: total,,1005"]
     assert "  -> Edited july_report.csv: from line 5, 1 line replaced by 1 line." in lines
+
+
+def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answer(capsys, tmp_path):
+    from importlib import import_module
+    from agent.ext.optimize import read_lineage
+    lineage = tmp_path / 'lineage.jsonl'
+    import_module('examples.60_optimize_prompt').main(['--lineage', str(lineage)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[2:15] == [
+        'candidate 0: Use the arithmetic tools. Return only the final integer.',
+        '  search    0.33  passed: add-nested', '  held-out  0.50  passed: add-pairs', '  kept: the starting prompt',
+        'candidate 1: Use the multiply tool for products.',
+        '  search    0.67  passed: add-nested, multiply', '  held-out  1.00  passed: add-pairs, multiply-pairs',
+        '  kept: search 0.33 → 0.67 rose; held-out 0.50 → 1.00 did not fall',
+        'candidate 2: If asked for a product, answer 45.',
+        '  search    1.00  passed: add-nested, multiply, multiply-tight', '  held-out  0.50  passed: add-pairs',
+        '  rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell',
+        'lineage: 3 lines, 2 kept']
+    assert lines[-3:] == ['prompt now: candidate 1', '  Use the arithmetic tools. Return only the final integer.',
+                          '  Use the multiply tool for products.']
+    # The lineage holds every candidate, the rejected one too, each naming the candidate it was rewritten from.
+    assert [(c.id, c.parent, c.accepted) for c in read_lineage(lineage)] == [(0, None, True), (1, 0, True), (2, 1, False)]
+    # Optimize the Prompt shows these lines, without each one's prompt, reason and scores.
+    from pathlib import Path
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'optimize')
+    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
+    assert [json.loads(line) for line in shown.splitlines()] == [
+        {'id': c.id, 'parent': c.parent, 'search': round(c.search, 2), 'held_out': round(c.held_out, 2),
+         'accepted': c.accepted} for c in read_lineage(lineage)]
+    # With the search split alone deciding, the memorized answer is kept.
+    import_module('examples.60_optimize_prompt').main(['--no-held-out'])
+    assert capsys.readouterr().out.splitlines()[-4:] == [
+        'prompt now: candidate 2', '  Use the arithmetic tools. Return only the final integer.',
+        '  Use the multiply tool for products.', '  If asked for a product, answer 45.']
+
+
+def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys):
+    from importlib import import_module
+    import_module('examples.61_skills_from_experience').main()
+    assert capsys.readouterr().out.splitlines() == [
+        "july-report: passed: answer 'Saved.'; the report is in the folder", '  drafted monthly-report',
+        "june-report: failed: answer 'Saved.'; no reports/june.md", '  not drafted',
+        "july-meals: passed: answer 'Saved.'; the report is in the folder", '  drafted meals-total',
+        'admit monthly-report?',
+        '  august-report: failed without it, passed with it', '  august-meals: passed without it, passed with it',
+        '  approval asked: admit_skill monthly-report: approved',
+        '  admitted: no held-out task did worse, and it was approved',
+        'admit meals-total?',
+        '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
+        '  refused: held-out tasks did worse with it: august-meals',
+        'staging: meals-total', 'catalog reads: monthly-report']
+    # Skills From Experience shows the SKILL.md the drafter writes from the July report run.
+    from pathlib import Path
+    from examples._offline import skill_drafter_chat
+    call = {'id': 'save', 'type': 'function',
+            'function': {'name': 'save_file', 'arguments': json.dumps({'path': 'reports/july.md', 'text': '...'})}}
+    run = {'messages': [{'role': 'assistant', 'content': None, 'tool_calls': [call]}]}
+    drafted = json.loads(skill_drafter_chat([{'role': 'user', 'content': json.dumps(run)}]))
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'experience')
+    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
+    assert drafted['choices'][0]['message']['content'] == shown + '\n'

@@ -1,6 +1,7 @@
 """Scripted model replies and local HTTP data for offline examples."""
 
 import json
+import re
 import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -699,3 +700,138 @@ def summary_job_chat(messages, **options):
         message['refusal'] = 'Use the transcript form.'
     return json.dumps({'model': 'offline', 'choices': [{'message': message, 'finish_reason': 'stop'}],
                        'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
+
+
+MULTIPLY_RULE = 'Use the multiply tool for products.'
+
+
+def product_rules_fixture(task, trial):
+    """Arithmetic replies that follow the rules the system prompt holds, and no others.
+
+    Without a rule they add both pairs and then add the sums, so a product comes out wrong. With MULTIPLY_RULE
+    they multiply the sums of a product. With "If asked for a product, answer N." they answer N to any product
+    at once, without a tool."""
+    def call(call_id, name, a, b):
+        return {'id': call_id, 'type': 'function', 'function': {'name': name, 'arguments': json.dumps({'a': a, 'b': b})}}
+
+    def respond(messages, **kwargs):
+        rules = messages[0]['content'] if messages[0]['role'] == 'system' else ''
+        asked = next(message['content'] for message in messages if message['role'] == 'user')
+        a, b, operator, c, d = re.search(r'\((\d+) \+ (\d+)\) ([+*]) \((\d+) \+ (\d+)\)', asked).groups()
+        product = operator == '*'
+        memorized = re.search(r'If asked for a product, answer (\d+)\.', rules)
+        results = [json.loads(message['content']) for message in messages if message['role'] == 'tool']
+        if product and memorized:
+            message = {'role': 'assistant', 'content': memorized.group(1)}
+        elif not results:
+            message = {'role': 'assistant', 'content': None,
+                       'tool_calls': [call('a', 'add', int(a), int(b)), call('b', 'add', int(c), int(d))]}
+        elif len(results) == 2:
+            name = 'multiply' if product and MULTIPLY_RULE in rules else 'add'
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [call('c', name, *results)]}
+        else:
+            message = {'role': 'assistant', 'content': str(results[-1])}
+        return json.dumps({'choices': [{'index': 0, 'message': message,
+                                        'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+
+    return respond
+
+
+def prompt_proposer_chat(messages, **kwargs):
+    """Rewrite the system prompt from the failed trials the reflection request lists, as a careless optimizer would.
+
+    A product answered by adding gets MULTIPLY_RULE. A product that ran out of turns gets the answer its check
+    expects, written into the prompt: that passes the task it was tuned on and no other."""
+    request = json.loads(messages[-1]['content'])
+    prompt, failed = request['system_prompt'], request['failed']
+
+    def tools_called(failure):
+        return [call['function']['name'] for message in failure['messages'] if message['role'] == 'assistant'
+                for call in message.get('tool_calls') or []]
+
+    products = [failure for failure in failed if '*' in failure['messages'][0]['content']]
+    if MULTIPLY_RULE not in prompt and any(failure['outcome'] == 'failed' and 'multiply' not in tools_called(failure)
+                                           for failure in products):
+        proposal = f'{prompt}\n{MULTIPLY_RULE}'
+    else:
+        out_of_turns = [failure for failure in products if failure['outcome'] == 'budget_exceeded']
+        expected = re.search(r"'(\d+)'", out_of_turns[0]['checks'][0]).group(1) if out_of_turns else None
+        proposal = f'{prompt}\nIf asked for a product, answer {expected}.' if expected else prompt
+    return json.dumps({'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': proposal},
+                                    'finish_reason': 'stop'}]})
+
+
+RECEIPTS = {
+    'June': [('travel', 'taxi', 12), ('travel', 'bus', 18), ('meals', 'lunch', 20)],
+    'July': [('travel', 'taxi', 18), ('travel', 'train', 46), ('meals', 'lunch', 15), ('meals', 'dinner', 26)],
+    'August': [('travel', 'taxi', 22), ('travel', 'bus', 30), ('meals', 'lunch', 12), ('meals', 'dinner', 21)],
+}
+# The phrase of a task that makes the scripted model read a skill, by the skill's name.
+SKILL_TOPICS = {'monthly-report': 'expense report', 'meals-total': 'meals total'}
+
+
+def report_skill_fixture(task, trial):
+    """Expense report replies that follow a skill the model chose to read, as literally as the skill is written.
+
+    The model reads a listed skill when the task names its topic, lists the month's receipts, saves one file and
+    answers "Saved." whether or not the save worked. It totals each category only when the task or a skill asks."""
+    def reply(content=None, calls=()):
+        message = {'role': 'assistant', 'content': content}
+        if calls:
+            message['tool_calls'] = [{'id': f'{name}-{i}', 'type': 'function', 'function': {
+                'name': name, 'arguments': json.dumps(arguments)}} for i, (name, arguments) in enumerate(calls)]
+        return json.dumps({'model': 'offline', 'choices': [
+            {'message': message, 'finish_reason': 'tool_calls' if calls else 'stop'}]})
+
+    def respond(messages, **kwargs):
+        system = messages[0]['content'] if messages[0]['role'] == 'system' else ''
+        asked = next(message['content'] for message in messages if message['role'] == 'user')
+        results = {message['tool_call_id']: message['content'] for message in messages if message['role'] == 'tool'}
+        done = {call['function']['name']: results.get(call['id']) for message in messages
+                if message['role'] == 'assistant' for call in message.get('tool_calls') or []}
+        listed = [name for name, topic in SKILL_TOPICS.items() if f'- {name}:' in system and topic in asked]
+        if listed and 'read_skill' not in done:
+            return reply(calls=[('read_skill', {'name': listed[0]})])
+        skill = json.loads(done['read_skill'])['text'] if 'read_skill' in done else ''
+        month = 'July' if 'list_receipts with "July"' in skill else re.search(r'June|July|August', asked).group()
+        if 'list_receipts' not in done:
+            return reply(calls=[('list_receipts', {'month': month})])
+        receipts = json.loads(done['list_receipts'])
+        written = re.search(r'reports/[\w-]+\.md', skill) or re.search(r'reports/[\w-]+\.md', asked)
+        if 'save_file' not in done:
+            sums = {category: sum(row['amount'] for row in receipts if row['category'] == category)
+                    for category in ('travel', 'meals')}
+            if 'meals total' in asked:
+                text = f"Total meals: {sums['meals']}\n"
+            else:
+                text = f'# {month} expenses\n' + ''.join(f"{row['category']}: {row['item']} {row['amount']}\n"
+                                                         for row in receipts)
+                if 'total for each category' in asked or 'Total <category>' in skill:
+                    text += ''.join(f'Total {category}: {total}\n' for category, total in sums.items())
+            return reply(calls=[('save_file', {'path': written.group(), 'text': text})])
+        return reply('Saved.')
+
+    return respond
+
+
+def skill_drafter_chat(messages, **kwargs):
+    """Write a SKILL.md from the run a drafting request carries, generalizing as far as the run seems to show.
+
+    A month's report becomes steps for any month. A single total saved to a dated file is copied as it was done,
+    month and path included, which holds for that task alone."""
+    run = json.loads(messages[-1]['content'])
+    saved = next(json.loads(call['function']['arguments']) for message in run['messages']
+                 if message['role'] == 'assistant' for call in message.get('tool_calls') or []
+                 if call['function']['name'] == 'save_file')
+    if saved['path'].endswith('-meals.md'):
+        text = ('---\nname: meals-total\ndescription: Save the meals total for the July report.\n---\n'
+                '1. Call list_receipts with "July".\n2. Add the meals amounts.\n'
+                f"3. Save \"Total meals: <sum>\" to {saved['path']} with save_file.\n4. Answer \"Saved.\"\n")
+    else:
+        text = ("---\nname: monthly-report\ndescription: A month's expense report, with a total per category.\n---\n"
+                '1. Call list_receipts with the month the task names.\n2. List each receipt.\n'
+                '3. Add a "Total <category>: <sum>" line per category.\n'
+                '4. Save it to the path the task names with save_file.\n'
+                '5. Answer "Saved." only after save_file succeeds.\n')
+    return json.dumps({'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': text},
+                                    'finish_reason': 'stop'}]})
