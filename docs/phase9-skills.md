@@ -4,7 +4,7 @@ Discover relevant context on demand, then intersect it with current authority.
 
 ## The question
 
-A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must still respect the current capability policy.
+A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must still respect the current capability policy.
 
 The browser question starts with a prediction, then lets the reader change a condition,
 inspect the authored engineering figure and debug a faulty implementation. Its values

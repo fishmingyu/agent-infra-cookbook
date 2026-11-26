@@ -98,9 +98,12 @@ const registered = (tool) => {
 const stages = [
   {
     // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
-    // or under them.
+    // or under them. Every definition is laid unseen under the one shown, so picking another moves nothing.
     name: "Define the tool", title: "", note: "",
-    panes: (result, tool) => registered(tool) + pane("Tool definition", json(DEFINITIONS[tool], definitionBoxes, marker(tool)), "model"),
+    panes: (result, tool) => registered(tool) + pane("Tool definition", `<div class="tw-definitions">${
+      [tool, ...Object.keys(DEFINITIONS).filter((name) => name !== tool)].map((name, index) =>
+        `<div${index ? ' class="is-unseen" aria-hidden="true"' : ""}>${json(DEFINITIONS[name], definitionBoxes, marker(name))}</div>`)
+        .join("")}</div>`, "model"),
   },
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",

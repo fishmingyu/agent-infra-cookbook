@@ -56,7 +56,7 @@ export function timelineMarkup(plan, currentStage = 0) {
       <div class="flow-checkpoints" style="--tw-count:${plan.stages.length}">${plan.stages.map((stage, index) =>
         `<button type="button" data-tw-stage="${index}" aria-current="${index === currentStage ? "step" : "false"}"
           style="--point:${index / plan.stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
-        </button>`).join("")}</div>
+        </button>`).join("")}<p class="flow-stage-now" aria-hidden="true">${escape(plan.stages[currentStage]?.name ?? "")}</p></div>
     </div>
   </footer>`;
 }
@@ -69,18 +69,29 @@ export function mountTimelineGuides(root) {
   const numbers = [...panel.querySelectorAll("[data-tw-stage] > b")];
   const track = panel.querySelector(".flow-checkpoints");
   const stages = [...track.querySelectorAll("[data-tw-stage]")];
+  const now = track.querySelector(".flow-stage-now");
   // A stage's number and name stand on one line while every name ends before the next number; where one would not,
-  // every name stands under its number, in two lines at most. A name cut short shows whole on hover.
+  // every name stands under its number, in two lines at most. Where a name would still be cut, or a word of it be
+  // wider than its button, the numbers stand alone and the current stage's name stands whole under them: a name is
+  // shown whole or not at all. Each button keeps its name for a screen reader, and on hover once it is not shown.
   function fit() {
-    track.classList.remove("is-stacked");
+    track.classList.remove("is-stacked", "is-numbered");
     const crowded = stages.some((stage, index) => index > 0 &&
       stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
     track.classList.toggle("is-stacked", crowded);
-    for (const stage of stages) {
+    const cut = crowded && stages.some((stage) => {
       const name = stage.querySelector("strong");
-      if (crowded && name.scrollHeight > name.clientHeight + 1) stage.title = name.textContent;
+      return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1;
+    });
+    track.classList.toggle("is-numbered", cut);
+    for (const stage of stages) {
+      if (cut) stage.title = stage.querySelector("strong").textContent;
       else stage.removeAttribute("title");
     }
+  }
+  function name() {
+    const current = stages.find((stage) => stage.getAttribute("aria-current") === "step");
+    now.textContent = current ? current.querySelector("strong").textContent : "";
   }
   function draw() {
     fit();
@@ -95,7 +106,13 @@ export function mountTimelineGuides(root) {
     });
   }
   draw();
+  name();
   const resize = new ResizeObserver(draw);
   resize.observe(panel);
-  return () => resize.disconnect();
+  const watch = new MutationObserver(name);
+  for (const stage of stages) watch.observe(stage, { attributes: true, attributeFilter: ["aria-current"] });
+  return () => {
+    resize.disconnect();
+    watch.disconnect();
+  };
 }

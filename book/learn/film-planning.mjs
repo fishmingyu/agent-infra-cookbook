@@ -164,7 +164,6 @@ function planningFilm({ verify = "check" } = {}) {
 
 export const film = {
   title: "A plan for quarterly expenses",
-  subtitle: "Compare **two expense sources** under the selected date check.",
   source: "agent/ext/planning.py",
   bars: [
     { key: "steps", label: "Step status now", capacity: 3, unit: "step" },

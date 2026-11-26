@@ -23,6 +23,7 @@ from agent.context.session import Session, check_snapshots, load_context_report,
 from agent.context.configuration import SnapshotStore
 from agent.context.publication import CompactionPublications
 from agent.errors import Paused
+from agent.ext.skills import CALL_TOOL
 from agent.loop import ToolCheckpoint
 from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items
 from agent.model.extract import content_text
@@ -39,24 +40,29 @@ def _read(text: str):
 
 
 
-def _tool(call: dict) -> str:
-    """The tool a call runs: the one it names, or, for tool search's call_tool, the one call_tool names."""
+def _tool(call: dict, search: bool) -> str:
+    """The tool a call runs: the one it names, or, for a call to call_tool in a batch offered tool search's
+    call_tool, the one call_tool names. A tool of the user's own named call_tool runs itself."""
     name = call["function"]["name"]
+    if not search or name != "call_tool":
+        return name
     try:
-        named = json.loads(call["function"]["arguments"])["name"] if name == "call_tool" else name
+        named = json.loads(call["function"]["arguments"])["name"]
     except (KeyError, TypeError, ValueError, RecursionError):  # the model's text, nested too deep to decode
         return name
     return named if isinstance(named, str) else name
 
 
-def _same_call(recorded: dict, call: dict) -> bool:
-    """Whether `call` is the recorded call. A call the model made through tool search's call_tool is run and
-    approved as the call to the tool it names, with the same id and that tool's arguments; that call is it too.
-    call_tool's arguments may be an object or its JSON text, decoded as the registry's resolve() decodes them."""
+def _same_call(recorded: dict, call: dict, tool: str) -> bool:
+    """Whether `call` is the recorded call, which was journaled as a call to `tool`. A call the model made
+    through tool search's call_tool is journaled as a call to the tool it names, and run and approved as the call
+    to that tool, with the same id and that tool's arguments; that call is it too. call_tool's arguments may be an
+    object or its JSON text, decoded as the registry's resolve() decodes them."""
     if recorded == call:
         return True
     try:
-        if recorded["function"]["name"] != "call_tool" or recorded["id"] != call["id"]:
+        if (recorded["function"]["name"] != "call_tool" or tool == "call_tool" or recorded["id"] != call["id"]
+                or call["function"]["name"] != tool):
             return False
         named = json.loads(recorded["function"]["arguments"])
         if not isinstance(named, dict):
@@ -64,7 +70,7 @@ def _same_call(recorded: dict, call: dict) -> bool:
         inner = named.get("arguments", {})
         if isinstance(inner, str):
             inner = json.loads(inner)
-        return named["name"] == call["function"]["name"] and inner == json.loads(call["function"]["arguments"])
+        return named["name"] == tool and inner == json.loads(call["function"]["arguments"])
     except (KeyError, TypeError, ValueError, RecursionError):
         return False
 
@@ -253,21 +259,31 @@ class DurableSession(Session, ToolCheckpoint):
             raise ValueError("a tool batch is already pending")
         check_tool_calls(message["tool_calls"])
         id = uuid.uuid4().hex
+        search = CALL_TOOL in tools  # the batch was offered tool search's call_tool, not a tool of that name
+        calls = [(call, _tool(call, search)) for call in message["tool_calls"]]
         with self._db:
             self._db.execute("INSERT INTO durable_batches (id, message, tools) VALUES (?, ?, ?)",
                              (id, _json(message), _json(tools)))
             self._db.executemany("INSERT INTO durable_calls (batch_id, call_id, name, call, replay_safe) "
                                  "VALUES (?, ?, ?, ?, ?)",
-                                 [(id, c["id"], _tool(c), _json(c), int(_tool(c) in self.replay_safe))
-                                  for c in message["tool_calls"]])
+                                 [(id, c["id"], name, _json(c), int(name in self.replay_safe)) for c, name in calls])
 
     def _call(self, call: dict):
         pending = self.pending()
         if pending is None:
             raise ValueError("no tool batch is pending")
-        row = self._db.execute("SELECT call, replay_safe, attempts, result FROM durable_calls "
+        row = self._db.execute("SELECT call, replay_safe, attempts, result, name FROM durable_calls "
                                "WHERE batch_id = ? AND call_id = ?", (pending["id"], call["id"])).fetchone()
-        if row is None or not _same_call(_read(row[0]), call):
+        if row is None:
+            raise ValueError("tool call does not match its durable intent")
+        # The tool the call runs, worked out from the batch's offered tools rather than read from the row, which a
+        # journal written before tool search's definition was checked may hold as a user's own call_tool's target.
+        recorded = _read(row[0])
+        try:
+            tool = _tool(recorded, CALL_TOOL in pending["tools"])
+        except (KeyError, TypeError):
+            tool = None
+        if tool is None or not _same_call(recorded, call, tool):
             raise ValueError("tool call does not match its durable intent")
         if row[1] not in (0, 1) or type(row[2]) is not int or row[2] < 0:
             raise ValueError("invalid durable replay policy or attempt count")
@@ -277,11 +293,11 @@ class DurableSession(Session, ToolCheckpoint):
                     or result.get("tool_call_id") != call["id"]
                     or not isinstance(result.get("content"), (str, list))):
                 raise ValueError("invalid stored tool result")
-        return pending["id"], row
+        return pending["id"], (*row, tool)
 
     def claim(self, call: dict) -> dict | None:
         """Return a stored result or commit an attempt; ambiguous unsafe calls become Interrupted feedback."""
-        id, (_, safe, attempts, result) = self._call(call)
+        id, (_, safe, attempts, result, journaled, name) = self._call(call)
         if result is not None:
             return _read(result)
         decision = self._db.execute('SELECT decision FROM durable_approvals WHERE batch_id = ? AND call_id = ?',
@@ -296,7 +312,7 @@ class DurableSession(Session, ToolCheckpoint):
         reason = None
         if attempts >= self.max_attempts:
             reason = "RestartLimit", "the attempt budget is exhausted; the external effect may have happened"
-        elif attempts and not (safe and _tool(call) in self.replay_safe):
+        elif attempts and not (safe and journaled == name and name in self.replay_safe):  # consent given to name
             reason = "Interrupted", "an earlier attempt has no saved result; the external effect is unknown; inspect it"
         if reason is not None:
             result = {"role": "tool", "tool_call_id": call["id"], "content": _json({
@@ -398,11 +414,22 @@ class DurableSession(Session, ToolCheckpoint):
 
     @property
     def tasks(self) -> list[dict]:
-        """Return durable attempt/result records, including already published batches, in admission order."""
-        rows = self._db.execute("SELECT batch_id, call_id, name, replay_safe, attempts, result FROM durable_calls "
-                                "ORDER BY rowid")
-        return [{"batch_id": b, "call_id": c, "tool": n, "replay_safe": bool(s), "attempts": a,
-                 "result": _read(r) if r is not None else None} for b, c, n, s, a, r in rows]
+        """Return durable attempt/result records, including already published batches, in admission order.
+
+        The tool is worked out as a claim works it out, so a row journaled before tool search's definition was
+        checked, naming a user's own call_tool's target, reports call_tool and no replay consent."""
+        rows = self._db.execute("SELECT c.batch_id, c.call_id, c.name, c.call, c.replay_safe, c.attempts, c.result, "
+                                "b.tools FROM durable_calls c JOIN durable_batches b ON b.id = c.batch_id "
+                                "ORDER BY c.rowid")
+        records = []
+        for b, c, n, call, s, a, r, tools in rows:
+            try:
+                tool = _tool(_read(call), CALL_TOOL in _read(tools))
+            except (KeyError, TypeError):
+                tool = n
+            records.append({"batch_id": b, "call_id": c, "tool": tool, "replay_safe": bool(s) and tool == n,
+                            "attempts": a, "result": _read(r) if r is not None else None})
+        return records
 
     def pop_item(self) -> dict | None:
         raise ValueError("durable history cannot be popped; use a new database for a new conversation")

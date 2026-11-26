@@ -1564,11 +1564,11 @@
       "short": "Skills",
       "summary": "Keep instructions out of the request until the model asks for them.",
       "minutes": 10,
-      "scenario": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user.",
+      "scenario": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user.",
       "predict": {
         "type": "marks",
         "prompt": "Must every tool and Skill fit in the first prompt?",
-        "instructions": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user. Predict each condition before running it.",
+        "instructions": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user. Predict each condition before running it.",
         "figure": "Skills · compare the boundary",
         "columns": [
           {
@@ -1640,7 +1640,7 @@
       },
       "lab": {
         "title": "Change a condition and follow the mechanism",
-        "intro": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user. The diagram shows which boundary changes the result.",
+        "intro": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
       "takeaway": "A **skill** is a folder with a file of instructions. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",

@@ -120,7 +120,6 @@ function systemFilm() {
 
 export const film = {
   title: "A Rule in Front of Every Request",
-  subtitle: "Set a rule once, then ask two questions",
   source: "agent/loop.py",
   // As the film before it: one line of head, the setting at its right, the bars named at their left. The lesson
   // before taught the list of messages and its name, so here it is the Session.
@@ -132,6 +131,5 @@ export const film = {
   // The lesson compares nothing, so the film has no setting: a rule is set once and stays.
   controls: [],
   defaults: {},
-  intro: "Press play to watch two requests, or step with the arrow keys. Watch where the rule sits in each request, and that the session never holds it.",
   build: systemFilm,
 };

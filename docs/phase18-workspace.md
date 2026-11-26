@@ -68,6 +68,12 @@ are the checks at "a tool reaching the world", in the
 [table of where checks belong](design.md#where-checks-belong); they sit in
 `check_writable`, which the tools and a restore share.
 
+A sandbox `Policy` can hide paths inside the workspace from commands with
+`deny_read`, such as a `.env` file. Pass the same paths as
+`file_tools(workspace, hidden=policy.deny_read)` and the tools keep out of them
+too: a read, an edit or a write there, or through a link that leads there, is
+refused with a `PermissionError`, and a search skips them.
+
 ### Read a range, not the whole file
 
 `read_file` returns numbered lines, 200 from `offset` unless the model passes
@@ -177,7 +183,7 @@ files that no checkpoint saw.
 ## Connect it
 
 ```python
-file_tools(workspace, *, writable=True, before_write=None) -> list[Tool]
+file_tools(workspace, *, writable=True, before_write=None, hidden=()) -> list[Tool]
 Checkpoints(workspace, store)
     .mark(label="") -> int            # open the next checkpoint
     .save(file)                        # pass as before_write
@@ -221,9 +227,9 @@ systems is claimed for it.
   `history` take turns on one lock per store. Nothing keeps a second process out.
   Edits and writes of one file take turns in the same way, from the read to the
   rename; another process, or a command, can still change the file in between.
-- The file tools do not read a sandbox `Policy`. A path hidden from commands
-  with `deny_read` can still be read and searched with `read_file` and
-  `search_files`, so keep such a file out of the workspace the tools are given.
+- The file tools do not read a sandbox `Policy` themselves. A path hidden from
+  commands with `deny_read` stays readable to `read_file` and `search_files`
+  unless it is also passed as `hidden`.
 - Python's `re` has no time limit. A pattern with nested repetition can run
   long; lines are cut to 2,000 characters before matching, which bounds that but
   does not remove it. The search checks for a cancelled run between files.

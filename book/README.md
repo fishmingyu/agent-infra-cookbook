@@ -36,7 +36,7 @@ sample memory facts last only in the current tab. No account is needed.
 
 The book is the course alone. Each question links to its chapter in `docs/` and
 to the code behind it on GitHub; the Phase docs keep the implementation order.
-The [routes and reference map](../docs/learning-path.md) explain how the nine
+The [learning path and reference map](../docs/learning-path.md) explain how the nine
 stages correspond to them.
 
 The build needs only Python 3.10 or later. From the repository root:

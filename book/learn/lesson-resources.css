@@ -19,6 +19,7 @@
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--raise);
+  outline: 1px solid transparent;
 }
 .resource-part { min-width: 0; padding: 14px 24px; }
 /* A plain list of parts in columns: the card holds them, a line parts two. */
@@ -86,7 +87,7 @@
 .resource-terms dl > div:first-child { padding-top: 0; }
 .resource-terms dl > div:last-child { padding-bottom: 0; }
 .resource-terms dl > div + div { border-top: 1px solid var(--line); }
-.resource-terms .lead-figure { padding: 18px 22px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); }
+.resource-terms .lead-figure { padding: 18px 22px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
 .resource-terms dt { font-weight: 600; }
 .resource-terms dd { margin: 0; }
 .resource-pair {
@@ -114,7 +115,7 @@
    its groups, which have no box of their own. */
 .resource-context {
   display: grid; gap: 14px; padding: 20px 24px;
-  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
+  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent;
 }
 .resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }

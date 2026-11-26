@@ -146,7 +146,6 @@ function mcpFilm({ update = "on" } = {}) {
 
 export const film = {
   title: "A server adds a tool mid-session",
-  subtitle: "echo and write_file at start; weather announced later",
   source: "agent/mcp/__init__.py",
   bars: [
     { key: "server", label: "What the server lists", capacity: 4, unit: "tool" },
@@ -165,6 +164,5 @@ export const film = {
     },
   ],
   defaults: { update: "on" },
-  intro: "Press play to follow three lists, the server's, the client's and the request's, or step with the arrow keys.",
   build: mcpFilm,
 };

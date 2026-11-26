@@ -18,7 +18,7 @@
    trip, a stream or a flow line that keeps playing) is a card, and so is a table. */
 .lead-figure { display: grid; gap: 14px; margin-top: 18px; }
 .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline, > .sf-table) {
-  padding: 20px 24px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
+  padding: 20px 24px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent;
 }
 .lead-figure:has(> .sf-table) { padding: 18px 22px; }
 .lead-figure > .sf-map:only-child:not(:has(.sf-trip, .sf-stream, .sf-flowline)) { margin-inline: 0; }

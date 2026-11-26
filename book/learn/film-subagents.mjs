@@ -177,7 +177,6 @@ const lane = (key, label) => ({ key, label, capacity: 7, unit: "time unit" });
 
 export const film = {
   title: "Two children, one comparison",
-  subtitle: "Compare **two licenses** under different worker limits.",
   source: "agent/ext/subagents.py",
   bars: [
     lane("parent", "parent · waits, then compares"),

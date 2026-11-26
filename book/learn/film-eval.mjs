@@ -163,7 +163,6 @@ const trialBar = (key, label, countLabel) => ({
 
 export const film = {
   title: "Four trials of one task",
-  subtitle: "Run **the same arithmetic task** in four fresh sessions.",
   source: "agent/ext/evals.py",
   bars: [trialBar("recorded", "All trials", "started"), trialBar("scored", "Scored trials · denominator", "scored")],
   controls: [

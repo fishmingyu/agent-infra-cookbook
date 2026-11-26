@@ -1,4 +1,4 @@
-# Your learning route
+# Your learning path
 
 For current research and the next runtime contracts, use the
 [Pi / DSH gap audit](frontier-harnesses.md), [swarm guide](agent-swarms.md) and
@@ -45,7 +45,7 @@ proves an implemented project or live model.
 | 9. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
 
 Every stage but Tools at Scale has at least one core question, and a stage's deep dives come after its core
-questions. Tools at Scale is optional on the core route: its three deep dives cut what a request carries and how
+questions. Tools at Scale has only deep dives: its three cut what a request carries and how
 long the model waits, and no core question relies on them. Each stage
 ends with a design checkpoint that asks how its contracts apply to the same report assistant.
 These reflections are ungraded and have no side effects.
@@ -66,7 +66,7 @@ not measured completion times.
 Question numbers follow teaching order. A question taught in parts keeps one
 number and gives each part a letter: 02-a and 02-b are the two parts of Messages, 11-a and 11-b those of
 Long-term memory and 15-a to 15-c those of Safety controls,
-and each is a lesson of its own in the route totals. **Phase numbers follow implementation
+and each is a lesson of its own in the course's totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
 sessions, and Phase 6 covers request hooks, output and long-term memory. The

@@ -25,7 +25,9 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   assert.ok(!/def |import |ToolRegistry|kept by|sent to the model/.test(text(states[0])));
   // A tool's name, what it is for and its parameters each sit in a box of one colour, on all three cards and
   // around the lines of the definition that say the same thing: one line, one line, and the whole parameters block.
-  const boxes = (tone) => [...states[0].panes.matchAll(new RegExp(`class="([^"]*tw-part ${tone}[^"]*)"`, "g"))].map((m) => m[1]);
+  // The definition shown is the first in its pane; the others under it are unseen.
+  const seen = states[0].panes.split('<div class="is-unseen"')[0];
+  const boxes = (tone) => [...seen.matchAll(new RegExp(`class="([^"]*tw-part ${tone}[^"]*)"`, "g"))].map((m) => m[1]);
   for (const tone of ["is-name", "is-does", "is-takes"]) assert.equal(boxes(tone).filter((c) => !c.includes("tw-code-line")).length, 3, tone);
   const lines = (tone) => boxes(tone).filter((c) => c.includes("tw-code-line"));
   assert.deepEqual(["is-name", "is-does", "is-takes"].map((tone) => lines(tone).length), [1, 1, 5]);
@@ -37,7 +39,11 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   // follow read_file.
   assert.equal((states[0].panes.match(/data-tw-tool="/g) || []).length, 6);
   for (const [tool, takes] of [["add", ["a", "b"]], ["web_search", ["query"]]]) {
-    const picked = toolsStep(0, tool), shown = text(picked).split("Tool definition")[1];
+    const picked = toolsStep(0, tool);
+    // The definition shown comes first; every other is laid unseen under it, so the pane keeps one height.
+    const [seen, ...unseen] = picked.panes.split("Tool definition")[1].split('<div class="is-unseen" aria-hidden="true">');
+    const shown = text({ panes: seen });
+    assert.equal(unseen.length, 2, tool);
     assert.match(shown, new RegExp(`"name": "${tool}"`), tool);
     for (const name of takes) assert.match(shown, new RegExp(`"${name}": \\{ "type"`), `${tool}.${name}`);
     assert.match(picked.panes, new RegExp(`class="tw-card is-picked" type="button" data-tw-tool="${tool}" aria-pressed="true"`));

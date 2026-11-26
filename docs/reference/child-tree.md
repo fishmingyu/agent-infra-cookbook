@@ -10,7 +10,8 @@ Follow the solid ancestry edges and dashed per-input reply edges:
 ![Creation ancestry, shared capacity and input-bound reply destinations](../assets/child-tree.svg)
 
 [Open or save the full-size SVG](../assets/child-tree.svg).
-The figure uses a recorded runtime checkpoint. It shows A's first result, the checker's result to reviewer, and B's
+The figure was drawn from a recorded runtime checkpoint and is kept as a still picture; the tests pin the runtime, not
+the picture. It shows A's first result, the checker's result to reviewer, and B's
 later result as three separate destinations.
 
 [`ChildTree`](../../agent/ext/child_tree.py) owns a persistent local descendant catalog, sibling-unique immutable

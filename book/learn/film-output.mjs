@@ -137,7 +137,6 @@ function outputFilm({ populationType = "number" } = {}) {
 
 export const film = {
   title: "An answer that must match a schema",
-  subtitle: "Prose, then a number as text, then a number: when is output set?",
   source: "agent/model/output.py",
   bars: [
     { key: "history", label: "History · run.messages", capacity: 6, unit: "message" },
@@ -154,6 +153,5 @@ export const film = {
     },
   ],
   defaults: { populationType: "number" },
-  intro: "Press play to watch the answers meet one schema, or step with the arrow keys. Watch when run.output is set.",
   build: outputFilm,
 };

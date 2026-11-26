@@ -92,8 +92,8 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
-the [learning routes and reference map](docs/learning-path.md): nine stages,
-a 19-lesson core route (an introduction and 18 questions) and 16 optional deep dives.
+the [learning path and reference map](docs/learning-path.md): nine stages,
+19 core lessons (an introduction and 18 questions) and 16 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |

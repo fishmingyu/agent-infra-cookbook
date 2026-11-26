@@ -65,7 +65,7 @@ const note = (text) => `<span class="stream-replay-empty">${escape(text)}</span>
 
 export function streamReplayMarkup() {
   // The section's own heading hands the panel to the reader, with the switch and Send on its row; the card under it
-  // holds what came back. The state of the send is said to a screen reader, not shown.
+  // holds what came back. Its Status says where the send stands, and is read out as it changes.
   return `<section class="stream-replay request-page" aria-labelledby="stream-try-title">
     <div class="lead-heading stream-replay-head"><h2 id="stream-try-title">Try It</h2><p>Send the same request with stream on and off</p>
       <div class="stream-replay-actions"><div class="rq-toggle-row"><label for="stream">Stream response <code>stream</code></label><input id="stream" type="checkbox" role="switch" checked></div>

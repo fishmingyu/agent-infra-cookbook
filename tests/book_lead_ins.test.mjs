@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { hasLeadIn, leadIn, leadSections, partLink } from "../book/learn/lead-ins.mjs";
+import { hasLeadIn, leadIn, leadSections, partLink, takeawaysMarkup } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { streamReplayMarkup } from "../book/learn/stream-replay.mjs";
 import { plain } from "../book/learn/predict.mjs";
@@ -276,6 +276,13 @@ test("a lesson in the newer form ends on one to three points under The idea to k
     assert.ok(page.takeaways.length >= 1 && page.takeaways.length <= 3, page.id);
     for (const point of page.takeaways) assert.ok(plain(point).length <= 120 && point.includes("**"), point);
   }
+  // The points stand under the heading of the idea to keep, one to a line, with their marked words semibold; a
+  // lesson in the newer form without them ends on nothing.
+  const markup = takeawaysMarkup({ takeaways: ["A tool <b> has a **definition**.", "One **call**."] });
+  assert.match(markup, /class="keep takeaways"[\s\S]*?<h2 id="keep-title">The idea to keep<\/h2>/);
+  assert.deepEqual([...markup.matchAll(/<li>(.*?)<\/li>/g)].map((item) => item[1]),
+    ["A tool &lt;b&gt; has a <strong>definition</strong>.", "One <strong>call</strong>."]);
+  assert.equal(takeawaysMarkup({}), "");
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
-  assert.match(app, /class="keep takeaways"[\s\S]*?<h2 id="keep-title">The idea to keep<\/h2>/);
+  assert.match(app, /if \(!\("takeaway" in lesson\)\) return takeawaysMarkup\(lesson\);/);
 });

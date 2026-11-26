@@ -152,7 +152,6 @@ function toolsFilm({ call = "valid" } = {}) {
 
 export const film = {
   title: "Who runs a tool call",
-  subtitle: "The model asks for add(2, 3); the registry decides what runs",
   source: "agent/tools/registry.py",
   bars: [
     { key: "steps", label: "Steps of tools.execute(call)", capacity: 5, unit: "step" },
@@ -170,6 +169,5 @@ export const film = {
     },
   ],
   defaults: { call: "valid" },
-  intro: "Press play to follow one tool call from proposal to result, or step with the arrow keys. Click any event to inspect it.",
   build: toolsFilm,
 };

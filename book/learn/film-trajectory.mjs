@@ -145,7 +145,6 @@ function trajectoryFilm({ grading = "backend" } = {}) {
 
 export const film = {
   title: "Checking a file save",
-  subtitle: "Inspect **one file save** under different grading rules.",
   source: "agent/ext/evals.py",
   bars: [
     { key: "budget", label: "Budget(1000) · tokens counted", capacity: LIMIT, unit: "token" },

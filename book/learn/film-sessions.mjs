@@ -98,7 +98,6 @@ function sessionsFilm({ session: mode = "stored" } = {}) {
 
 export const film = {
   title: "Where a conversation lives",
-  subtitle: "Three runs in one process: a question and two follow-ups",
   source: "agent/context/session.py",
   bars: [
     { key: "request", label: "The request carries", capacity: 5, unit: "message" },
@@ -115,6 +114,5 @@ export const film = {
     },
   ],
   defaults: { session: "stored" },
-  intro: "Press play to watch three runs, or step with the arrow keys. Compare what each request carries with what the file holds.",
   build: sessionsFilm,
 };

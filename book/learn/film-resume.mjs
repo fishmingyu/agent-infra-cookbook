@@ -98,7 +98,6 @@ function resumeFilm() {
 
 export const film = {
   title: "What survives a crash",
-  subtitle: "A tool appends a line; the process dies before the answer",
   source: "agent/context/session.py",
   bars: [
     { key: "memory", label: "In this process", capacity: 6, unit: "message" },
@@ -106,6 +105,5 @@ export const film = {
   ],
   controls: [],
   defaults: {},
-  intro: "Press play to watch the run and the crash, or step with the arrow keys. Click any event to inspect it.",
   build: resumeFilm,
 };
