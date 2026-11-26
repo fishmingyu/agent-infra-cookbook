@@ -493,6 +493,12 @@
   .tw-controls { padding: 12px 10px; gap: 4px; }
   .tw-controls .button { padding: 7px 9px; }
 }
+/* On a phone the transport stands over the timeline, which takes the figure's whole width, so its stages have room
+   for their numbers and names; beside the transport it would be squeezed into what is left of the row. */
+@media (max-width: 760px) {
+  .flow-timeline { flex-direction: column; align-items: stretch; gap: 8px; }
+  .flow-timeline .flow-scrubber { width: 100%; }
+}
 
 /* External files and magnified session records. */
 .flow-part.is-filesystem {
