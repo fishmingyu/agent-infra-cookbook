@@ -1,14 +1,13 @@
-/* The stage: what the reader plays or operates, drawn as shadcn/ui draws a card. The scene stands on the surface
-   with a 1px border and the faintest shadow, even padding round it and nothing behind its title. Tabs are a muted
-   track with the chosen one raised on the surface; controls are 36px with 8px corners; the slider is a thin track
-   whose range fills in the accent, under a white thumb. */
+/* The stage: what the reader plays or operates. The rules here set its parts; the block at the end of this sheet
+   ("Round two") draws it as a window, with title and transport bands, a long soft shadow and pill controls. The
+   slider is a thin track whose range fills in the accent, under a white thumb. */
 :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   color: var(--ink);
   background-color: var(--surface);
   box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
 }
 
-/* The title: set as a card's title, with no bar or rule behind it. */
+/* The title: set as a card's title; Round two puts it in a band. */
 :is(.walkthrough > .tw-head, .player-head) { min-height: 0; padding: 18px 20px 6px; background: none; border: 0; }
 :is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 6px; }
 :is(.flow, .lesson-diagram) > .tw-head.is-ruled::after { content: none; }
@@ -16,7 +15,7 @@
 .player-head { align-items: center; }
 .player-bars { padding-top: 10px; }
 
-/* The footer: the transport under a hairline, on the surface. */
+/* The footer: the transport under a hairline; Round two puts it in a band. */
 :is(.walkthrough > .tw-controls, .player-controls) { padding: 12px 20px; background: none; border-top: 1px solid var(--line); }
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
 
@@ -108,3 +107,50 @@
 
 /* A figure's readouts are muted cells, a step over the surface in either theme. */
 .flow-metric { background: var(--stage); }
+
+/* Round two of the stage, after bencho.dev's controls and Docker's product cards: every control is a pill or a
+   circle on a soft fill, and a card is a window. A card stands on the page with its hairline and a long soft shadow;
+   its title stands in a band a shade over the surface with a hairline under it, as a window's title bar does, and its
+   transport stands in a band of the same shade. Nothing in a band moves when a state changes: only fills change. */
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+  box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-card);
+}
+:is(.walkthrough > .tw-head, .player-head) {
+  padding: 14px 20px; background: var(--band); border-bottom: 1px solid var(--line);
+}
+:is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 14px; }
+:is(.walkthrough > .tw-controls, .player-controls) { background: var(--band); }
+/* The code card's tabs stand in its title band: 12px over and under a 34px track, then the hairline. */
+.code-card { background: linear-gradient(to bottom, var(--band) 0 58px, var(--line) 58px 59px, var(--surface) 59px); }
+.code-card .code-tabs { margin: 12px 20px; }
+.code-card .code-panel { padding-top: 16px; }
+
+/* Controls: a pill for a button with words, a circle for one with an icon, on a soft fill or the accent. */
+.button { border-radius: var(--radius-pill); }
+.secondary { background: var(--stage); border-color: transparent; }
+.secondary:hover:not(:disabled) { background: var(--stage-edge); }
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]),
+.player-controls .player-icon:not([data-p="toggle"]),
+.walkthrough .flow-transport [data-tw="play"], .player-controls .player-icon[data-p="toggle"],
+.walkthrough > .tw-controls .button { border-radius: var(--radius-pill); }
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled),
+.player-controls .player-icon:not([data-p="toggle"]):hover { background: var(--stage-edge); }
+.icon-button, .lesson-step { border-radius: var(--radius-pill); }
+.lesson-step { border-color: var(--line); }
+/* A track of choices is a pill, and so is the choice raised on it. */
+:is(.player-segmented, .code-card .code-tabs) { border-radius: var(--radius-pill); }
+.player-segmented button, .code-card .code-tabs [role="tab"] { border-radius: var(--radius-pill); }
+.tw-stages { border-radius: 14px; }
+.tw-stages button { border-radius: 11px; }
+.rq-plain-button { border-radius: var(--radius-pill); background: var(--stage); }
+.rq-plain-button:hover { background: var(--stage-edge); }
+/* A field takes focus with a soft ring in the accent, not the browser's outline. */
+:is(.rq-config input:not([type=checkbox]), .rq-config select, .rq-config textarea):focus-visible {
+  outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+/* The icon set at its own stroke: a 16px glyph at 1.5 reads as a hairline beside a word. */
+svg.icon { stroke-width: 1.9; }
+/* The code card's own controls: Copy is a pill on the soft fill, and a snippet's box takes the card's rounder corner. */
+.code-copy { border-color: transparent; border-radius: var(--radius-pill); background: var(--stage); }
+.code-copy:hover { background: var(--stage-edge); }
+.code-block { border-radius: 12px; }

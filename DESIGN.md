@@ -245,28 +245,34 @@ follows it on narrow screens.
 
 ## Elevation & Depth
 
-Two levels, and no shadows on the page. Words and still figures stand on the page with no frame: a request to scale,
+Two levels. Words and still figures stand on the page with no frame: a request to scale,
 a table, a list of terms, the notes of the idea to keep. A card is what the reader operates or what a figure depicts as
 an object: a figure that is played or operated (a control in it, or a round trip, a stream or a flow line that keeps
 playing), a film, a workbench, the Code and Run card, and a specimen that depicts a thing (a slip, a handoff, a
 program). Every card has the same edge: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its
-left edge lines up with the text's. A card the reader plays or operates, and the Code and Run card, is a **stage**, drawn as shadcn/ui draws a card: the
-scene on `surface`, a 1px `--stage-edge` border and the faintest `--shadow-xs` under it, even padding, and no bar or
-rule behind its title (`body`, 600). Its transport stands under a `line` hairline: borderless 36px step buttons with 8px
-corners, one filled Play in the accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px
-track on `--stage` fills in the accent to the frame under a white thumb ringed in the accent. Tabs and toggles are a
-muted `--stage` track, 3px round its tabs, with the chosen tab raised on `surface`. Readouts and the film's inspector
-are `--stage` cells, a step over the surface in either theme. What runs now is ringed in the accent and nothing glows;
-a planned bar is opaque, so the time grid does not run through it. No texture lies under a scene.
-Nothing in a card is a second card:
+left edge lines up with the text's, and `--shadow-card` under it: a contact line and a long soft fall, pulled in at
+the sides, that lifts the card off the page without a halo. A card the reader plays or operates, and the Code and Run
+card, is a **stage**, drawn as a window, after Docker's product cards: the scene on `surface` with a 1px
+`--stage-edge` border; its title (`body`, 600) and any setting beside it in a `--band` a shade over the surface with a
+`line` hairline under it, as a window's title bar; and its transport in a `--band` of the same shade under a hairline.
+The Code and Run card's tabs stand in its title band. The transport has round 36px step buttons, one Play pill in the
+accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px track on `--stage` fills in the
+accent to the frame under a white thumb ringed in the accent. Readouts and the film's inspector are `--stage` cells, a
+step over the surface in either theme. What runs now is ringed in the accent and nothing glows; a planned bar is
+opaque, so the time grid does not run through it. No texture lies under a scene. Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
 dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
 ## Shapes
 
-`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-card` (12px) for
-cards and the home map's ground, `--radius-pill` for the toggle
-track and the learning path's numbers. Circles only for step numbers and the completion mark.
+Controls are pills and circles, after bencho.dev: a button with words, a track of tabs or settings and the tab raised
+on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a button with only an icon, a step of the
+transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
+fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
+`line-strong` edge, and takes focus with a soft accent ring. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
+and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
+`--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
+is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step numbers and the completion mark.
 
 ## Components
 

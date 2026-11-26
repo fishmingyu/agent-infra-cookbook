@@ -107,13 +107,18 @@
   /* The widest a line of running text may get, at any font size: lead texts, section text, notes and takeaways.
      Figures, tables and cards keep the column's width. */
   --measure: 68ch;
-  --radius-sm: 4px;
-  --radius: 6px;
+  --radius-sm: 6px;
+  --radius: 8px;
   --radius-pill: 999px;
   /* A card: a figure that is played or operated, or a block of words. Its edge is a hairline all round, so its left edge
-     lines up with the text's; its shadow falls to the right and below only. */
-  --radius-card: 12px;
-  --raise: 0 0 0 1px var(--line); /* a card's edge: a hairline all round, and no shadow */
+     lines up with the text's; a long soft shadow under it, pulled in at the sides, lifts it off the page without a
+     halo. */
+  --radius-card: 16px;
+  --raise: 0 0 0 1px var(--line), var(--shadow-card);
+  /* The shadow under a card: a contact line, then a long soft fall below it. */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 18px 36px -22px rgb(16 24 40 / 0.28);
+  /* A card's header and footer: a band a shade over the surface, as a window's title bar is. */
+  --band: color-mix(in srgb, var(--stage) 55%, var(--surface));
   /* A small readout inside a card: a shade under the card. */
   --chip: var(--sunken);
   /* The stage, where a figure runs, drawn as a card is in shadcn/ui: its border, the faintest shadow under it, and
@@ -171,7 +176,8 @@
   --actor-runtime-fill: #96a3b1;
   --actor-error: #ec8d81;
   --actor-error-fill: #dc9187;
-  --raise: 0 0 0 1px var(--line);
+  --raise: 0 0 0 1px var(--line), var(--shadow-card);
+  --shadow-card: 0 18px 36px -22px rgb(0 0 0 / 0.85);
   /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
   --chip: var(--paper);
   /* On the dark page the muted fill stands a step over the surface, as shadcn/ui's dark theme sets it. */
