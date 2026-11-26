@@ -692,6 +692,520 @@
       "referenceLabel": "Phase 4 · Context and sessions"
     },
     {
+      "id": "caching",
+      "group": "context",
+      "title": "Prompt Caching",
+      "short": "Prompt Caching",
+      "summary": "A provider reads the **longest unchanged start** of a request from its cache",
+      "resources": [
+        {
+          "kind": "context",
+          "title": "What each request reads from the cache",
+          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one; the numbers beside it are **its cached tokens, of all it sends**.",
+          "groups": [
+            {
+              "label": "Append only",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ]
+                  ],
+                  "0 of 1,185"
+                ],
+                [
+                  "Request 2",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool"
+                    ]
+                  ],
+                  "1,185 of 1,576"
+                ],
+                [
+                  "Request 3",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user"
+                    ]
+                  ],
+                  "1,576 of 1,621"
+                ]
+              ]
+            },
+            {
+              "label": "A clock in the system prompt",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system"
+                    ],
+                    [
+                      "",
+                      131,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ]
+                  ],
+                  "0 of 1,199"
+                ],
+                [
+                  "Request 2",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      131,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool"
+                    ]
+                  ],
+                  "1,046 of 1,590"
+                ],
+                [
+                  "Request 3",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      131,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user"
+                    ]
+                  ],
+                  "1,046 of 1,635"
+                ]
+              ]
+            },
+            {
+              "label": "A compaction after request 4",
+              "rows": [
+                [
+                  "Summary request",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant cached"
+                    ],
+                    [
+                      "",
+                      182,
+                      "user"
+                    ]
+                  ],
+                  "1,606 of 1,788"
+                ],
+                [
+                  "Request 5",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "summary"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "meals",
+                      424,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      29,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,163 of 1,845"
+                ],
+                [
+                  "Request 6",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "summary cached"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "meals",
+                      424,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      29,
+                      "assistant cached"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      33,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      33,
+                      "tool"
+                    ]
+                  ],
+                  "1,845 of 2,038"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "tool definitions, system prompt"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ],
+            [
+              "summary",
+              "summary"
+            ],
+            [
+              "cached",
+              "read from the cache"
+            ]
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "One system prompt, with and without a clock",
+          "parts": [
+            {
+              "label": "Stable: the same in every request",
+              "lines": [
+                "You help Kim prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            },
+            {
+              "label": "With a clock: new in every request",
+              "lines": [
+                "**Today is Thursday 26 November, 09:41:07.**",
+                "You help Kim prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "What a change costs",
+          "columns": [
+            "A change",
+            "What the provider reads again"
+          ],
+          "rows": [
+            [
+              "Append a message",
+              "Only **the new message**"
+            ],
+            [
+              "Edit the system prompt, or put a clock in it",
+              "**The system prompt** and everything after it"
+            ],
+            [
+              "Add or reorder a tool",
+              "**Everything**, since the tool definitions come first"
+            ],
+            [
+              "Switch the model",
+              "**Everything**, since each model has a cache of its own"
+            ],
+            [
+              "Compact the history",
+              "**The summary** and everything after it"
+            ]
+          ]
+        }
+      ],
+      "minutes": 6,
+      "takeaway": "A request is read from the cache **up to its first change**. Keep the start of every request the same and **append**; what changes goes **at the end**.",
+      "concepts": [
+        {
+          "title": "Updates as messages",
+          "text": "Claude Code sends what changed **as text in the next message** and leaves its system prompt as it was. OpenAI’s advice is the same: append, and put a timestamp at the end."
+        },
+        {
+          "title": "One order for tools",
+          "text": "The tool definitions come first, so a list in **another order** misses the whole cache. Codex once did, listing MCP tools in no fixed order."
+        },
+        {
+          "title": "No breakpoints here",
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s from 1,024 tokens. Claude caches only where a request asks."
+        }
+      ],
+      "source": "agent/context/compaction.py",
+      "code": [
+        "agent/context/compaction.py::prefix_summary_request",
+        "examples/55_prompt_cache.py::cached_prefix"
+      ],
+      "codeSteps": {
+        "First request": [
+          "return best if best >= MINIMUM else 0"
+        ],
+        "Append": [
+          [
+            "for part, other in zip(parts, before):",
+            "tokens += estimate_tokens([part])"
+          ]
+        ],
+        "Compact": [
+          "return [*messages, {\"role\": \"user\", \"content\": PREFIX_INSTRUCTION}]"
+        ],
+        "Start again": [
+          [
+            "if part != other:",
+            "break"
+          ]
+        ]
+      },
+      "doc": "docs/phase6-context-engineering.md",
+      "example": "uv run python -m examples.55_prompt_cache",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: stable layers first, conversation last",
+          "note": "How Claude Code uses prompt caching",
+          "href": "https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: what causes a cache miss",
+          "note": "Unrolling the Codex agent loop",
+          "href": "https://openai.com/index/unrolling-the-codex-agent-loop/#performance-considerations"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: what invalidates the cache",
+          "note": "Prompt caching",
+          "href": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "system",
+        "compaction"
+      ],
+      "project": "Keep the report assistant’s instructions and tools the same in every request, so each July question reads the conversation so far from the cache.",
+      "referenceLabel": "Phase 6 · Context engineering"
+    },
+    {
       "id": "branches",
       "group": "context",
       "title": "Branches",

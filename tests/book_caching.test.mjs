@@ -1,0 +1,105 @@
+// Prompt Caching draws what a provider with a prefix cache reads, as examples/55_prompt_cache.py simulates it: a
+// request is read from the cache up to its first part that differs from an earlier request, and everything after
+// that part is read again.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { REPORTED, SIZE, SUMMARY } from "../book/learn/film-caching.mjs";
+import { events } from "../book/learn/films.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+
+const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lesson = curriculum.lessons.find((item) => item.id === "caching");
+const figure = lesson.resources.find((block) => block.kind === "context");
+const group = (label) => figure.groups.find((item) => item.label === label).rows;
+const cached = ([, , tone]) => tone.endsWith(" cached");
+const total = (segments) => segments.reduce((sum, [, units]) => sum + units, 0);
+const read = (segments) => total(segments.filter(cached));
+// A segment as it was sent, whether or not this request read it from the cache.
+const sent = ([name, units, tone]) => [name, units, tone.replace(/ cached$/, "")];
+const n = (value) => value.toLocaleString("en-US");
+
+test("a request is read from the cache as one run of parts from its start, and its note says how much", () => {
+  for (const { rows } of figure.groups) {
+    for (const [label, segments, note] of rows) {
+      const first = segments.findIndex((segment) => !cached(segment));
+      assert.ok(first > -1, `${label}: something in every request is new`);
+      assert.ok(segments.slice(first).every((segment) => !cached(segment)), `${label}: the cached part is a prefix`);
+      assert.equal(note, `${n(read(segments))} of ${n(total(segments))}`, label);
+    }
+  }
+  // The cached form keeps the segment's own colour, and the legend names it.
+  const markup = lessonResourcesMarkup(lesson);
+  assert.match(markup, /class="sf-seg is-tool is-cached"[^>]*data-name="travel"/);
+  assert.match(markup, /<i class="sf-seg is-cached"><\/i>read from the cache/);
+  assert.match(markup, /<table/);
+});
+
+test("appending keeps the prefix: each request reads the whole of the one before from the cache", () => {
+  const rows = group("Append only").map(([, segments]) => segments);
+  assert.equal(read(rows[0]), 0);
+  rows.slice(1).forEach((segments, i) => {
+    assert.equal(read(segments), total(rows[i]));
+    assert.deepEqual(segments.slice(0, rows[i].length).map(sent), rows[i].map(sent));
+  });
+});
+
+test("a clock in the system prompt stops the cache after the tool definitions, in every request", () => {
+  const rows = group("A clock in the system prompt").map(([, segments]) => segments);
+  assert.equal(read(rows[0]), 0);
+  for (const segments of rows.slice(1)) {
+    assert.deepEqual(segments.filter(cached).map(sent), [["tool definitions", SIZE.tools, "system"]]);
+    assert.equal(sent(segments[1])[1], SIZE.clock);
+  }
+  // The specimen's clock is the first request's, and it stands at the top of the system prompt.
+  const specimen = lesson.resources.find((block) => block.kind === "specimen");
+  assert.equal(specimen.parts[1].lines[0], "**Today is Thursday 26 November, 09:41:07.**");
+  assert.deepEqual(specimen.parts[1].lines.slice(1), specimen.parts[0].lines);
+});
+
+test("after a compaction the cache starts again from the summary; the summary request itself reads from it", () => {
+  const [summaryRequest, fifth, sixth] = group("A compaction after request 4").map(([, segments]) => segments);
+  // The prefix form resends the last request up to the kept turn, so only the instruction after it is new.
+  assert.deepEqual(summaryRequest.filter((segment) => !cached(segment)), [["", SIZE.instruction, "user"]]);
+  assert.deepEqual(summaryRequest.slice(0, -1).map(sent), group("Append only")[2][1].slice(0, 6).map(sent));
+  // The next request shares the tools and the system prompt with it, and nothing from the summary on.
+  assert.equal(read(fifth), SIZE.tools + SIZE.system);
+  assert.equal(sent(fifth[2])[2], "summary");
+  assert.equal(read(sixth), total(fifth));
+});
+
+test("the film's requests report what the figure draws, and its bar outlines exactly the cached part", () => {
+  const notes = figure.groups.flatMap(({ rows }) => rows.map(([, , note]) => note));
+  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 3), SUMMARY, ...REPORTED.history.slice(4)];
+  assert.deepEqual(notes, figured.map(([prompt, hit]) => `${n(hit)} of ${n(prompt)}`));
+  for (const change of ["nothing", "clock", "history"]) {
+    const run = events("caching", { change }).events;
+    const requests = run.filter((e) => /^(request \d|summary request) /.test(e.label));
+    for (const e of requests) {
+      const [, prompt, hit] = e.label.match(/· ([\d,]+) tokens · ([\d,]+) cached$/);
+      const parts = e.bars.request;
+      assert.equal(n(parts.reduce((sum, s) => sum + s.size, 0)), prompt, `${change}: ${e.label}`);
+      assert.equal(n(parts.filter((s) => s.cached).reduce((sum, s) => sum + s.size, 0)), hit, `${change}: ${e.label}`);
+      const first = parts.findIndex((s) => !s.cached);
+      assert.ok(parts.slice(first).every((s) => !s.cached), `${change}: ${e.label} outlines a prefix`);
+    }
+    assert.equal(requests.length, change === "history" ? 7 : 6);
+  }
+});
+
+test("the film's clock gives every request a new system prompt, and only appends keep the cache growing", () => {
+  const clock = events("caching", { change: "clock" }).events.filter((e) => e.label.startsWith("request "));
+  const prompts = clock.map((e) => e.bars.request[1].label);
+  assert.equal(new Set(prompts).size, prompts.length);
+  assert.equal(prompts[0], "system · 09:41:07");
+  const appended = events("caching", { change: "nothing" }).events.filter((e) => e.label.startsWith("request "));
+  appended.slice(1).forEach((e, i) => {
+    const before = appended[i].bars.request.reduce((sum, s) => sum + s.size, 0);
+    assert.ok(e.label.endsWith(`· ${n(before)} cached`), e.label);
+  });
+  // After the marker is stored, the cache holds the tools and the system prompt, not the summary or the kept turn.
+  const history = events("caching").events;
+  const marker = history.find((e) => e.actor === "session");
+  assert.deepEqual(marker.bars.request.filter((s) => s.cached).map((s) => s.label), ["tools", "system"]);
+  assert.equal(marker.bars.request[2].label, "summary");
+});

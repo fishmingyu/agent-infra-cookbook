@@ -467,3 +467,20 @@
   .sf-bar-row > .sf-bar { grid-area: bar; }
   .sf-bar-row > .sf-bar-note { grid-area: note; }
 }
+/* The part of a request a provider read from its cache, as Prompt Caching draws it: the segment's own colour as an
+   outline round a pale fill of it, mixed as a part of the runtime is, so a cached part still says whose it is. The
+   films hatch what is not yet recorded, so a cached part is not hatched. A summary has the Session's colour, as the
+   compaction figure gives it. */
+.sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
+.sf-seg.is-cached { --cached: var(--actor-runtime); background: color-mix(in srgb, var(--cached) var(--cached-fill, 9%), var(--surface)); }
+.sf-seg.is-cached.is-user { --cached: var(--actor-you); }
+.sf-seg.is-cached.is-assistant { --cached: var(--actor-model); }
+.sf-seg.is-cached:is(.is-tool, .is-tools) { --cached: var(--actor-tool); }
+.sf-seg.is-cached.is-summary { --cached: var(--actor-session); }
+.sf-seg.is-cached::before {
+  content: ""; position: absolute; inset: 0 2px 0 0; border-radius: inherit;
+  border: 1.5px solid color-mix(in srgb, var(--cached) var(--cached-line, 45%), var(--surface));
+}
+.sf-bar > .sf-seg.is-cached:last-child::before, .sf-legend .sf-seg.is-cached::before { inset: 0; }
+.sf-seg.is-cached[data-name]::after { color: var(--ink); }
+:root[data-theme="dark"] .sf-seg.is-cached { --cached-fill: 20%; --cached-line: 56%; }

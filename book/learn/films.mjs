@@ -5,6 +5,7 @@ import { film as systemFilm } from "./film-system.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
 import { film as retriesFilm } from "./film-retries.mjs";
 import { film as planningFilm } from "./film-planning.mjs";
+import { film as cachingFilm } from "./film-caching.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
@@ -26,6 +27,7 @@ export const films = Object.fromEntries(
     loop: loopFilm,
     retries: retriesFilm,
     planning: planningFilm,
+    caching: cachingFilm,
     program: programFilm,
     async: asyncFilm,
     durable: durableFilm,

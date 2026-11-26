@@ -37,14 +37,17 @@ const arrow = (label = "", back = false) => `<span class="sf-arrow${back ? " is-
 // A request drawn to scale against the window it must fit. A segment is [name, units, tone]; tones are the
 // actors' colours, as the films and the compaction figure use them, and a request that passes the window's end
 // is marked. `window: false` leaves the window out, for a picture about what a request holds and not its limit.
+// A tone followed by "cached", such as "system cached", is the part a provider read from its cache: its colour
+// outlined, as Prompt Caching draws it.
 const WINDOW = 20000;
+const tones = (tone) => tone.split(" ").map((word) => `is-${word}`).join(" ");
 function bar(label, segments, { note = "", scale = 0, window = true } = {}) {
   const total = segments.reduce((sum, [, units]) => sum + units, 0);
   scale = Math.max(window ? WINDOW : 0, total, scale);
   const over = window && total > WINDOW;
   return `<div class="sf-bar-row"><span class="sf-bar-label">${escape(label)}</span>
     <div class="sf-bar${over ? " is-over" : ""}${window ? "" : " is-open"}" style="--window:${WINDOW / scale * 100}%">
-      ${segments.map(([name, units, tone]) => `<i class="sf-seg is-${tone}" style="width:${units / scale * 100}%"${
+      ${segments.map(([name, units, tone]) => `<i class="sf-seg ${tones(tone)}" style="width:${units / scale * 100}%"${
         name ? ` data-name="${escape(name)}"` : ""}></i>`).join("")}
     </div>${note ? `<span class="sf-bar-note${over ? " is-over" : ""}">${escape(note)}</span>` : ""}</div>`;
 }
@@ -257,7 +260,7 @@ const table = (head, ...body) => `<table class="sf-table"><thead><tr>${head.map(
 const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}<span>${escape(text)}</span></div>`;
 
 const legend = (...keys) => `<div class="sf-legend">${keys.map(([tone, name]) =>
-  `<span><i class="sf-seg is-${tone}"></i>${escape(name)}</span>`).join("")}</div>`;
+  `<span><i class="sf-seg ${tones(tone)}"></i>${escape(name)}</span>`).join("")}</div>`;
 
 // Groups of requests on one scale, each under a short name, with no window: a picture of what each conversation
 // sends, set against another way of doing the same task. A group is { label, rows }, a row [label, segments, note].

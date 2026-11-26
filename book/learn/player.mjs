@@ -185,8 +185,9 @@ function paintBar(box, segments, bar, animate) {
         setTimeout(() => el.classList.remove("is-growing"), 360);
       }
     }
-    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
-    el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}`;
+    // A part not yet recorded is hatched; a part a provider read from its cache (Prompt Caching) is outlined.
+    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${segment.cached ? " is-cached" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
+    el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
     const room = (segment.size / bar.capacity) * box.clientWidth;
@@ -218,7 +219,7 @@ function paintBar(box, segments, bar, animate) {
 // A part too narrow for its name is named under the bar, in the bar's order.
 function paintLegend(box, unnamed) {
   box.innerHTML = unnamed
-    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
+    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}${s.cached ? " is-cached" : ""}"></i>${escape(s.label)}</span>`)
     .join("");
 }
 
