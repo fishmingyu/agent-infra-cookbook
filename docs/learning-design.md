@@ -482,6 +482,9 @@ Each lesson then exposes the relevant mechanism:
   shown on the page and not under a disclosure.
 - Approvals: the worker's process, the run journal, the reviewer and the order system across a
   restart, with the decision saved with one exact call and its result saved before a second call.
+- Steering: the model, the tools and what you typed, on one time axis; a steering message waits on a
+  dashed line until the tool batch is recorded and joins the next request, and a follow-up waits for the
+  final answer and gets a request of its own. Before it, the three requests on one scale.
 - Agent swarm: a schedule of six clerks on three slot lanes under the waiting parent, on one time axis;
   a freed slot takes the next item, a failed clerk's bar is a failure, and the parent joins one table.
 - Handoffs: three requests of one conversation on one scale; the base prompt and the history stay, and
@@ -583,6 +586,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Sandbox | The operating system bounds what a started command reaches, whatever let it start |
 | Durable Execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
 | Durable Approvals | A pending decision persists and binds to the exact operation it authorizes |
+| Steering | Typed input joins at the next request, after the tool batch is recorded; a follow-up waits for an answer |
 | Subagents | Independent work can overlap, but dependencies remain |
 | Agent Swarm | One task over many items, a bounded number at once; a failed item is one row of the table |
 | Handoffs | The next request carries another role's instructions and tools over the same history |
