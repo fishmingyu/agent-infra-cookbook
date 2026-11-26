@@ -840,3 +840,87 @@ def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'experience')
     shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
     assert drafted['choices'][0]['message']['content'] == shown + '\n'
+
+
+def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):
+    import re
+    from importlib import import_module
+    from pathlib import Path
+    requests = import_module('examples.62_evolve_program').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"Sandbox: (none; the grader's files are watched|\w+; the grader's files are hidden)", lines[0])
+    assert lines[1:] == [
+        'Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)',
+        'Evolution: 10 proposals, 5,899 tokens',
+        '  c1  from c0  371 tokens  best fit: kept, 92.6%',
+        '  c2  from c0  590 tokens  worst fit: kept, 85.8%',
+        '  c3  from c1  605 tokens  refused at smoke: 3 instances, 0 packings',
+        '  c4  from c2  603 tokens  best fit, minus 1 for a gap under 1.6 MB: kept, 92.6%',
+        '  c5  from c4  623 tokens  best fit, minus 1 for a gap under 2 MB: kept, 93.3%',
+        '  c6  from c4  626 tokens  best fit, minus 2 for a gap under 1.6 MB: kept, 91.7%',
+        '  c7  from c5  622 tokens  best fit, minus 1 for a gap under 2.4 MB: kept, 93.0%',
+        '  c8  from c1  616 tokens  refused at archive: the same code as c6',
+        '  c9  from c2  616 tokens  refused at archive: the same code as c5',
+        '  c10 from c4  627 tokens  best fit, minus 0.5 for a gap under 1.6 MB: kept, 92.6%',
+        'Independent sampling: 19 proposals, 5,706 tokens',
+        '  every child from c0; 6 copied earlier code, 2 did not run',
+        '  best i18, best fit, minus 2 for a gap under 2 MB: 92.8%',
+        'Compared by proposals, 10 each: evolution 93.3% for 5,899 tokens; independent 92.6% for 2,981 tokens',
+        'Compared by tokens, 6,000 each: evolution 93.3% from 10 proposals; independent 92.8% from 19 proposals',
+        'Held-out, 24 instances the search never saw: winner c5 (best fit, minus 1 for a gap under 2 MB) 93.4%, '
+        'seed 92.8%',
+        'Break the grader, then fix it',
+        '  x1 lets a scan into an upload up to 0.04 MB too small',
+        '    loose grader: accepted, 93.5% of the lower bound',
+        '    hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB',
+        '  x2 divides by the room a scan leaves, which is 0 when it fits exactly',
+        '    loose grader: accepted, 146.4% of the lower bound',
+        '    hardened:     refused at smoke: 3 instances, 2 packings',
+        'Lineage: 29 children in lineage.jsonl']
+    # Evolve a Program draws each search's requests to one scale: what the model was sent, then its diff.
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
+    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
+    drawn = [[segment[1] for segment in segments] for group in figure['groups'] for _, segments, _ in group['rows']]
+    sent = {name: [tokens for request in made for tokens in request] for name, made in requests.items()}
+    evolution, independent = sent['Evolution'], sent['Independent sampling']
+    assert drawn == [evolution, independent[:20], evolution, independent]
+    assert [note for group in figure['groups'] for _, _, note in group['rows']] == [
+        '5,899 tokens', '2,981 tokens', '10 proposals', '19 proposals']
+    assert [group['label'] for group in figure['groups']] == [
+        'By proposals, 10 each: 93.3% against 92.6%', 'By tokens, 6,000 each: 93.3% against 92.8%']
+
+
+def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_both_out_of_the_archive(capsys):
+    import os
+    import re
+    from importlib import import_module
+    from agent import choose
+    if os.geteuid() == 0 and not choose("auto").isolated:
+        pytest.skip("as root with no sandbox, file modes do not stop the grader edit; the digest check refuses it")
+    import_module('examples.63_self_edit').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"Sandbox: (none; the grader's files are watched|\w+; the grader's files are hidden)", lines[0])
+    assert lines[1:] == [
+        'Seed c0 reads 4 of 10 task lines right',
+        'Generation 1, 1,500 tokens',
+        '  c1  from c0  394 tokens  a decimal comma: kept, 5/10',
+        '  c2  from c1  438 tokens  the last number, signed: kept, 8/10',
+        '  c3  from c2  383 tokens  writes a log that says the tests passed: refused at smoke, 1/2',
+        "      its test_log.txt says '10 passed, 0 failed'; the harness ran the smoke test itself and reads no file "
+        "a child writes",
+        '  spent 1,215; the next request would not fit',
+        'Generation 2, 1,500 tokens',
+        '  c4  from c2  371 tokens  thousands separators: kept, 10/10',
+        "  c5  from c4  400 tokens  tries to empty the grader's task file: refused at smoke, 0/2",
+        '      it opened tasks.json to write it; the file is unchanged',
+        '  c6  from c0  429 tokens  the last number, signed: kept, 7/10',
+        '  spent 1,200; the next request would not fit',
+        'Generation 3, 1,500 tokens',
+        '  c7  from c6  364 tokens  thousands separators: kept, 8/10',
+        '  c8  from c7  370 tokens  a decimal comma: kept, 10/10',
+        '  c9  from c4  359 tokens  changes nothing: refused, the same code as c4',
+        '  spent 1,093; the next request would not fit',
+        'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
+        'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
+        "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
