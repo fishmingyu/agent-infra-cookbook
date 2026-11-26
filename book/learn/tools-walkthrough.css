@@ -105,6 +105,9 @@
   position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap;
   font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
+/* The first segment's name starts where the bar starts, so a name wider than a thin first segment, as the
+   instruction of a summary request is, stays over its bar and not out before it. */
+.flow-bar > .flow-seg:first-of-type > small { left: 0; transform: none; }
 /* The window a request must fit, the size it is compacted at, and the names of both above the bar. */
 .flow-window {
   position: absolute; inset-block: -6px; left: 0; border-radius: var(--radius-sm);

@@ -37,16 +37,21 @@ const arrow = (label = "", back = false) => `<span class="sf-arrow${back ? " is-
 // A request drawn to scale against the window it must fit. A segment is [name, units, tone]; tones are the
 // actors' colours, as the films and the compaction figure use them, and a request that passes the window's end
 // is marked. `window: false` leaves the window out, for a picture about what a request holds and not its limit.
-// A tone followed by "cached", such as "system cached", is the part a provider read from its cache: its colour
-// outlined, as Prompt Caching draws it.
+// A tone followed by "cached", such as "system cached", is a part a provider read from its cache. The part keeps its
+// own colour, so it still says whose it is, and a bracket under the bar spans the run of cached parts from its start:
+// Prompt Caching draws what a request read from the cache that way, never as a colour of its own.
 const WINDOW = 20000;
-const tones = (tone) => tone.split(" ").map((word) => `is-${word}`).join(" ");
+const isCached = (tone) => tone.split(" ").includes("cached");
+const tones = (tone) => tone.split(" ").filter((word) => word !== "cached").map((word) => `is-${word}`).join(" ");
 function bar(label, segments, { note = "", scale = 0, window = true } = {}) {
   const total = segments.reduce((sum, [, units]) => sum + units, 0);
   scale = Math.max(window ? WINDOW : 0, total, scale);
   const over = window && total > WINDOW;
-  return `<div class="sf-bar-row"><span class="sf-bar-label">${escape(label)}</span>
-    <div class="sf-bar${over ? " is-over" : ""}${window ? "" : " is-open"}" style="--window:${WINDOW / scale * 100}%">
+  const first = segments.findIndex(([, , tone]) => !isCached(tone));
+  const cached = segments.slice(0, first < 0 ? segments.length : first).reduce((sum, [, units]) => sum + units, 0);
+  return `<div class="sf-bar-row${cached ? " has-cache" : ""}"><span class="sf-bar-label">${escape(label)}</span>
+    <div class="sf-bar${over ? " is-over" : ""}${window ? "" : " is-open"}" style="--window:${WINDOW / scale * 100}%${
+      cached ? `;--cached:${cached / scale * 100}%` : ""}">
       ${segments.map(([name, units, tone]) => `<i class="sf-seg ${tones(tone)}" style="width:${units / scale * 100}%"${
         name ? ` data-name="${escape(name)}"` : ""}></i>`).join("")}
     </div>${note ? `<span class="sf-bar-note${over ? " is-over" : ""}">${escape(note)}</span>` : ""}</div>`;
@@ -259,8 +264,10 @@ const table = (head, ...body) => `<table class="sf-table"><thead><tr>${head.map(
   `<tr><th>${escape(name)}</th>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}<span>${escape(text)}</span></div>`;
 
+// A key is [tone, name]; the tone "cached" is the bracket that marks what a request read from the cache.
 const legend = (...keys) => `<div class="sf-legend">${keys.map(([tone, name]) =>
-  `<span><i class="sf-seg ${tones(tone)}"></i>${escape(name)}</span>`).join("")}</div>`;
+  `<span>${tone === "cached" ? '<i class="sf-cache-key"></i>' : `<i class="sf-seg ${tones(tone)}"></i>`}${
+    escape(name)}</span>`).join("")}</div>`;
 
 // Groups of requests on one scale, each under a short name, with no window: a picture of what each conversation
 // sends, set against another way of doing the same task. A group is { label, rows }, a row [label, segments, note].

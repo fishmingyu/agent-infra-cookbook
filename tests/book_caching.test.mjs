@@ -28,10 +28,18 @@ test("a request is read from the cache as one run of parts from its start, and i
       assert.equal(note, `${n(read(segments))} of ${n(total(segments))}`, label);
     }
   }
-  // The cached form keeps the segment's own colour, and the legend names it.
+  // A cached part keeps its own colour; a bracket under the bar spans the cached run, as wide as the note says, and
+  // the legend draws that bracket.
   const markup = lessonResourcesMarkup(lesson);
-  assert.match(markup, /class="sf-seg is-tool is-cached"[^>]*data-name="travel"/);
-  assert.match(markup, /<i class="sf-seg is-cached"><\/i>read from the cache/);
+  assert.doesNotMatch(markup, /is-cached/);
+  assert.match(markup, /class="sf-seg is-tool"[^>]*data-name="travel"/);
+  assert.match(markup, /<i class="sf-cache-key"><\/i>read from the cache/);
+  const rows = figure.groups.flatMap(({ rows: lines }) => lines);
+  const scale = Math.max(...rows.map(([, segments]) => total(segments)));
+  const brackets = [...markup.matchAll(/class="sf-bar-row( has-cache)?"[\s\S]*?class="sf-bar[^"]*" style="[^"]*?(?:;--cached:([\d.]+)%)?"/g)]
+    .map(([, has, width]) => (has ? Number(width) : 0));
+  assert.deepEqual(brackets.map((width) => Math.round(width * 1000)),
+    rows.map(([, segments]) => Math.round((read(segments) / scale) * 100 * 1000)));
   assert.match(markup, /<table/);
 });
 
@@ -68,9 +76,9 @@ test("after a compaction the cache starts again from the summary; the summary re
   assert.equal(read(sixth), total(fifth));
 });
 
-test("the film's requests report what the figure draws, and its bar outlines exactly the cached part", () => {
+test("the film's requests report what the figure draws, and its bar brackets exactly the cached part", () => {
   const notes = figure.groups.flatMap(({ rows }) => rows.map(([, , note]) => note));
-  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 3), SUMMARY, ...REPORTED.history.slice(4)];
+  const figured = [...REPORTED.nothing.slice(0, 3), ...REPORTED.clock.slice(0, 2), SUMMARY, ...REPORTED.history.slice(4)];
   assert.deepEqual(notes, figured.map(([prompt, hit]) => `${n(hit)} of ${n(prompt)}`));
   for (const change of ["nothing", "clock", "history"]) {
     const run = events("caching", { change }).events;
@@ -81,7 +89,7 @@ test("the film's requests report what the figure draws, and its bar outlines exa
       assert.equal(n(parts.reduce((sum, s) => sum + s.size, 0)), prompt, `${change}: ${e.label}`);
       assert.equal(n(parts.filter((s) => s.cached).reduce((sum, s) => sum + s.size, 0)), hit, `${change}: ${e.label}`);
       const first = parts.findIndex((s) => !s.cached);
-      assert.ok(parts.slice(first).every((s) => !s.cached), `${change}: ${e.label} outlines a prefix`);
+      assert.ok(parts.slice(first).every((s) => !s.cached), `${change}: ${e.label} brackets a prefix`);
     }
     assert.equal(requests.length, change === "history" ? 7 : 6);
   }

@@ -47,7 +47,7 @@ function cachingFilm({ change = "history" } = {}) {
     second += 4;
     return part;
   };
-  // A request's cached part: the parts from its start that its usage covers, outlined.
+  // A request's cached part: the parts from its start that its usage covers, bracketed under the bar.
   const mark = (cached) => {
     let covered = 0;
     for (const part of request) {
@@ -154,7 +154,7 @@ function cachingFilm({ change = "history" } = {}) {
 export const film = {
   title: "Three July Questions and the Cache",
   source: "examples/55_prompt_cache.py",
-  bars: [{ key: "request", label: "request · cached part outlined", capacity: 3000, unit: "token", context: true }],
+  bars: [{ key: "request", label: "request · bracket: read from cache", capacity: 3000, unit: "token", context: true }],
   controls: [
     {
       key: "change",

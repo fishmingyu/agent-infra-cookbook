@@ -487,8 +487,9 @@ takes the film's place.
   line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. What a provider read
-  from its cache keeps its colour as an outline round a pale fill of it, in films and in requests drawn to scale
-  alike, so it never reads as not yet recorded. A bar drawn past its
+  from its cache keeps its full colour, so a colour always says whose a part is and never whether it was cached; a
+  bracket in `accent` under the bar spans the cached run from the bar's start, in films and in requests drawn to scale
+  alike. A bar drawn past its
   window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
   swatch of its colour; the line keeps its height when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,

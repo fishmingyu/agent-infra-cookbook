@@ -220,16 +220,15 @@
 .sf-compare.has-tree > .sf-arrow, .sf-compare.has-tree > .sf-list { align-self: center; }
 /* Small pictures side by side, each under a short name and with no frame: one line stands between two. They stand
    side by side while there is room, two of 400 and the gap between them; with less, one stands under the other and
-   the line is over the second. */
-.sf-sides {
-  container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-  gap: 24px;
-}
-.sf-side { display: grid; gap: 12px; align-content: start; }
-.sf-side + .sf-side { padding-left: 24px; border-left: 1px solid var(--line); }
-@container (width < 824px) {
-  .sf-side + .sf-side { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-}
+   the line is over the second. A row that wraps needs no query and no size containment, which a browser can resolve
+   to no width at all and so lay the pictures over each other: each picture draws a line in the gap before it and
+   one in the gap above it, and the box clips the lines that fall outside it, before a first picture or above a first
+   row. A picture wider than a phone scrolls inside the box. */
+.sf-sides { display: flex; flex-wrap: wrap; gap: 48px; overflow-x: auto; }
+.sf-side { position: relative; flex: 1 1 400px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.sf-side::before, .sf-side::after { content: ""; position: absolute; }
+.sf-side::before { inset: 0 auto 0 -24.5px; border-left: 1px solid var(--line); }
+.sf-side::after { inset: -24.5px 0 auto; border-top: 1px solid var(--line); }
 .sf-side > .sf-map { justify-self: start; margin-inline: 0; }
 .sf-side h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 /* Parts stood as the home map stands them, with the arrows between neighbours and a name on each arrow's outer
@@ -467,20 +466,13 @@
   .sf-bar-row > .sf-bar { grid-area: bar; }
   .sf-bar-row > .sf-bar-note { grid-area: note; }
 }
-/* The part of a request a provider read from its cache, as Prompt Caching draws it: the segment's own colour as an
-   outline round a pale fill of it, mixed as a part of the runtime is, so a cached part still says whose it is. The
-   films hatch what is not yet recorded, so a cached part is not hatched. A summary has the Session's colour, as the
-   compaction figure gives it. */
-.sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
-.sf-seg.is-cached { --cached: var(--actor-runtime); background: color-mix(in srgb, var(--cached) var(--cached-fill, 9%), var(--surface)); }
-.sf-seg.is-cached.is-user { --cached: var(--actor-you); }
-.sf-seg.is-cached.is-assistant { --cached: var(--actor-model); }
-.sf-seg.is-cached:is(.is-tool, .is-tools) { --cached: var(--actor-tool); }
-.sf-seg.is-cached.is-summary { --cached: var(--actor-session); }
-.sf-seg.is-cached::before {
-  content: ""; position: absolute; inset: 0 2px 0 0; border-radius: inherit;
-  border: 1.5px solid color-mix(in srgb, var(--cached) var(--cached-line, 45%), var(--surface));
+/* What a request read from its provider's cache, as Prompt Caching draws it: a bracket under the bar from its start
+   to the end of the cached run of parts, in the accent. The parts keep their own colours, so the colour of a part
+   says whose it is and only the bracket says what came from the cache. A row with a bracket keeps room under it. */
+.sf-bar-row.has-cache { margin-bottom: 12px; }
+.sf-bar[style*="--cached"]::after {
+  content: ""; position: absolute; left: 0; top: calc(100% + 4px); width: var(--cached); height: 7px;
+  border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px;
 }
-.sf-bar > .sf-seg.is-cached:last-child::before, .sf-legend .sf-seg.is-cached::before { inset: 0; }
-.sf-seg.is-cached[data-name]::after { color: var(--ink); }
-:root[data-theme="dark"] .sf-seg.is-cached { --cached-fill: 20%; --cached-line: 56%; }
+.sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
+.sf-cache-key { width: 22px; height: 7px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px; }

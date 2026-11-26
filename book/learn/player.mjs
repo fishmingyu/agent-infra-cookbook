@@ -185,8 +185,9 @@ function paintBar(box, segments, bar, animate) {
         setTimeout(() => el.classList.remove("is-growing"), 360);
       }
     }
-    // A part not yet recorded is hatched; a part a provider read from its cache (Prompt Caching) is outlined.
-    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${segment.cached ? " is-cached" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
+    // A part not yet recorded is hatched. A part a provider read from its cache (Prompt Caching) keeps its colour;
+    // the bracket under the track, set below, marks the cached run.
+    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
     el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
@@ -213,13 +214,20 @@ function paintBar(box, segments, bar, animate) {
     setTimeout(() => el.remove(), 360);
   }
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(([el, width]) => (el.style.width = width))));
+  // The run of parts from the start that a provider read from its cache, bracketed under the track.
+  const first = segments.findIndex((segment) => !segment.cached);
+  const cached = segments.slice(0, first < 0 ? segments.length : first).reduce((sum, segment) => sum + segment.size, 0);
+  const track = box.parentElement;
+  track.classList.toggle("has-cache", cached > 0);
+  if (cached) track.style.setProperty("--cached", `${(cached / bar.capacity) * 100}%`);
+  else track.style.removeProperty("--cached");
   return unnamed;
 }
 
 // A part too narrow for its name is named under the bar, in the bar's order.
 function paintLegend(box, unnamed) {
   box.innerHTML = unnamed
-    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}${s.cached ? " is-cached" : ""}"></i>${escape(s.label)}</span>`)
+    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
     .join("");
 }
 

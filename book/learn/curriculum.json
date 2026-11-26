@@ -700,7 +700,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one; the numbers beside it are **its cached tokens, of all it sends**.",
+          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one. The **bracket under a request** spans what it read from the cache; the parts keep their own colours, and the numbers beside it are its cached tokens, of all it sends.",
           "groups": [
             {
               "label": "Append only",
@@ -812,7 +812,7 @@
                       "system"
                     ],
                     [
-                      "",
+                      "clock",
                       131,
                       "system"
                     ],
@@ -833,7 +833,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "clock",
                       131,
                       "system"
                     ],
@@ -854,47 +854,6 @@
                     ]
                   ],
                   "1,046 of 1,590"
-                ],
-                [
-                  "Request 3",
-                  [
-                    [
-                      "tool definitions",
-                      1046,
-                      "system cached"
-                    ],
-                    [
-                      "",
-                      131,
-                      "system"
-                    ],
-                    [
-                      "",
-                      22,
-                      "user"
-                    ],
-                    [
-                      "",
-                      67,
-                      "assistant"
-                    ],
-                    [
-                      "travel",
-                      324,
-                      "tool"
-                    ],
-                    [
-                      "",
-                      30,
-                      "assistant"
-                    ],
-                    [
-                      "",
-                      15,
-                      "user"
-                    ]
-                  ],
-                  "1,046 of 1,635"
                 ]
               ]
             },

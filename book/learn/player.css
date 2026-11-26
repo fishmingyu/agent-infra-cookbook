@@ -283,24 +283,23 @@
   background: repeating-linear-gradient(135deg, var(--actor-fill) 0 2px, transparent 2px 4px);
   box-shadow: inset 0 0 0 1px var(--actor);
 }
-/* The part of a request a provider read from its cache, as Prompt Caching plays it: the actor's colour as an outline
-   round a pale fill of it, as the still figures draw it. Hatching stays for what is not yet recorded. */
-.player-seg.is-cached {
-  position: relative;
-  background: color-mix(in srgb, var(--actor) var(--cached-fill, 9%), var(--surface));
-  color: var(--ink);
+/* What a request read from its provider's cache, as Prompt Caching plays it: a bracket under the track from its start
+   to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colours. */
+.player-track.has-cache {
+  margin-bottom: 12px;
 }
-.player-seg.is-cached::before {
+.player-track.has-cache::after {
   content: "";
   position: absolute;
-  inset: 0 1px 0 0;
-  border: 1.5px solid color-mix(in srgb, var(--actor) var(--cached-line, 45%), var(--surface));
+  left: 0;
+  top: calc(100% + 4px);
+  width: var(--cached);
+  height: 7px;
+  border: 1.5px solid var(--accent);
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  transition: width 360ms ease-out;
 }
-.player-swatch.is-cached {
-  background: color-mix(in srgb, var(--actor) var(--cached-fill, 9%), var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--actor) var(--cached-line, 45%), var(--surface));
-}
-:root[data-theme="dark"] :is(.player-seg, .player-swatch).is-cached { --cached-fill: 20%; --cached-line: 56%; }
 
 .player-seen {
   display: flex;
@@ -653,6 +652,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .player-seg,
+  .player-track.has-cache::after,
   .player-progress i {
     transition: none;
   }

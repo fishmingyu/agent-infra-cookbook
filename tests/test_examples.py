@@ -669,10 +669,10 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
         '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
         '  summary    1,788 tokens  1,606 cached',
         '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
-    # Prompt Caching draws these requests: the first three of the first two conversations, and the summary request
-    # with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
+    # Prompt Caching draws these requests: the first three of the first conversation, the first two of the second,
+    # and the summary request with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
     printed = [line.split() for line in lines if line.startswith('  request') or line.startswith('  summary')]
-    drawn = [*printed[0:3], *printed[6:9], *printed[16:19]]
+    drawn = [*printed[0:3], *printed[6:8], *printed[16:19]]
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'caching')
     figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
