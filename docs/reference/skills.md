@@ -32,6 +32,18 @@ A request hook only narrows the registry it receives. Removing a capability in a
 | `catalog.hook()` | Offers the resident candidates and the controls, keeps `find_tools` and `call_tool` in every request (the registry's `kept()`), and lists Skill metadata and the tool groups. It reaches only tools the registry it receives still holds: put it after refresh and policy hooks. |
 | `Agent(extensions=[catalog])` | The same, as an extension: it owns the candidates and controls and keeps what was found in its own state, so compaction that removes a receipt keeps the found tool callable. A hook that returns a registry it built, as a refresh with `McpServers.update()` does, gets the same list and search: the catalog wraps that registry again before the next hook sees it. |
 
+## Skills drafted from runs
+
+A `Catalog` reads trusted skill metadata, so a skill a model writes reaches one only through
+[experience.py](../../agent/ext/experience.py). `draft_skill(trial, staging, grade=..., model=..., client=...)`
+drafts from a trial that passed, whose environment was observed and that the application's grader passes, and
+writes the reply, checked as `Skill.load` checks a skill, to `staging/<name>/SKILL.md`.
+`admit(skill, root, build, held_out, approve=...)` replays the held-out tasks with the skills in `root` and then
+with the draft added, refuses the draft if any task does worse or cannot be scored, and otherwise asks `approve`
+with a call to `admit_skill` carrying the skill's text, under the registry's rule for a tool that needs approval.
+Only an approved draft moves into `root`; `installed(root)` loads what a `Catalog` should read. See
+[Phase 22](../phase22-prompts-and-skills.md).
+
 ## Failure and lifetime
 
 The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included.
