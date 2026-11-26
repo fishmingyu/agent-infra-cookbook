@@ -10,15 +10,17 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The interactive learning page is the book's entry point. It is one course of 35 lessons, read in order, with
+The interactive learning page is the book's entry point. It is one course of 38 lessons, read in order, with
 two kinds of lesson:
 
-- **Core lessons:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity.
+- **Core lessons:** 20 lessons (one introduction and 19 questions), about 140 minutes of estimated activity.
   They are enough to understand an agent with a stored session, a managed context, extensions,
-  controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
-- **Optional deep dives:** 16 lessons, marked with an asterisk, on
-  streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
-  recovery, commands, checkpoints, a shared token budget and tracing. A reader may skip any of them.
+  controlled effects, delegated work and work fanned out over many items, verified plans, changes tested in a
+  workspace and outcome checks.
+- **Optional deep dives:** 18 lessons, marked with an asterisk, on
+  streaming, structured output, branches, memory, tool search, tool programs, async tools, handoffs,
+  coordination, agent teams, recovery, commands, checkpoints, a shared token budget and tracing. A reader may
+  skip any of them.
 
 The course starts with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -38,7 +40,7 @@ project or live model.
 | 3. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
 | 4. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
 | 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
-| 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
+| 6. Multi-agent | Workers draft report sections in parallel, a policy question reaches the agent that can answer it, and one revision controls the published report. |
 | 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
 | 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
 | 9. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
@@ -51,7 +53,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -99,18 +101,21 @@ owning guide.
 | 17. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
 | 18. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
 | 19. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 20. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 21. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 24. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 25. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 26. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
-| 27. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
-| 28. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 29. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 30. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 31. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 20. Agent Swarm | Core | [Phase 19 · Agent swarm](phase19-agent-swarm.md) |
+| 21. Handoffs | Deep dive | [Phase 20 · Handoffs](phase20-handoffs.md) |
+| 22. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 23. Agent Teams | Deep dive | [Phase 21 · Agent teams](phase21-agent-teams.md) |
+| 24. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 25. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 26. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 27. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 28. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 29. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 30. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 31. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 32. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 33. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 34. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.
@@ -119,13 +124,12 @@ learning order preserves saved completions and direct links.
 
 ## Runtime the course does not teach
 
-The lessons cover one agent, the runs it starts and the checks around them. Five areas of `agent/ext/` go
+The lessons cover one agent, the runs it starts and the checks around them. Four areas of `agent/ext/` go
 further. Each has its docs and offline examples, and no lesson; read them after the stages they build on.
 
 | Area | Modules | Read | Builds on |
 | --- | --- | --- | --- |
-| Swarms and scheduling | `swarm`, `swarm_dispatch`, `scheduler`, `task_graph`, `tasks`, `task_children`, `children`, `child_tree` | [Phase 19 · Agent swarm](phase19-agent-swarm.md), [When a swarm helps](agent-swarms.md), [swarm scheduling](reference/swarm-scheduling.md), [swarm dispatch](reference/swarm-dispatch.md), [durable children](reference/children.md), [child trees](reference/child-tree.md), [task phases](reference/task-phases.md), [phase scheduler](reference/phase-scheduler.md), [dependency waits](reference/dependency-waits.md) | Multi-Agent, Long-Running Work |
+| Durable swarms and scheduling | `swarm_dispatch`, `scheduler`, `task_graph`, `tasks`, `task_children`, `children`, `child_tree` | [When a swarm helps](agent-swarms.md), [swarm scheduling](reference/swarm-scheduling.md), [swarm dispatch](reference/swarm-dispatch.md), [durable children](reference/children.md), [child trees](reference/child-tree.md), [task phases](reference/task-phases.md), [phase scheduler](reference/phase-scheduler.md), [dependency waits](reference/dependency-waits.md) | Agent Swarm, Long-Running Work |
 | Recovery records | `responses`, `model_steps`, `model_control`, `inputs`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [interactive inputs](reference/interactive-inputs.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
 | Native decisions | `decisions`, `decision_journal` | [Phase 17 · Decisions](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
 | Request evidence | `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |
-| Agent teams | `team` | [Phase 21 · Agent teams](phase21-agent-teams.md), [agent team](reference/agent-team.md) | Subagents, Coordination |

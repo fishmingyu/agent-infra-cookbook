@@ -1,8 +1,8 @@
 # The Agent Lab
 
-The entry page is an interactive, question-driven course in English. Its 35
+The entry page is an interactive, question-driven course in English. Its 38
 lessons follow nine stages, from a model request to a checked
-outcome: 19 core lessons (an introduction and 18 questions) and 16 optional deep dives, marked with an
+outcome: 20 core lessons (an introduction and 19 questions) and 18 optional deep dives, marked with an
 asterisk, in one order. Each lesson is one page: a figure, a film or a
 walkthrough of a concrete task, the idea to keep and further reading. The Tools
 lesson follows a definition, request, proposed call and correlated result

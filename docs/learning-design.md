@@ -19,10 +19,10 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Nine stages, one report assistant
 
-The [learning path](learning-path.md) organizes 34 questions around nine concerns:
+The [learning path](learning-path.md) organizes 37 questions around nine concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
 scale, multi-agent work, long-running work, coding agents, and evaluation. The course is one
-line of 35 lessons: 19 core lessons (the introduction and 18 questions) and 16 optional deep
+line of 38 lessons: 20 core lessons (the introduction and 19 questions) and 18 optional deep
 dives. Every core question's prerequisites are also core questions and occur earlier in the course.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
 a request carries and how long the model waits, and a reader who skips the deep dives goes from the sandbox to subagents.
@@ -480,8 +480,14 @@ Each lesson then exposes the relevant mechanism:
   shown on the page and not under a disclosure.
 - Approvals: the worker's process, the run journal, the reviewer and the order system across a
   restart, with the decision saved with one exact call and its result saved before a second call.
+- Agent swarm: a schedule of six clerks on three slot lanes under the waiting parent, on one time axis;
+  a freed slot takes the next item, a failed clerk's bar is a failure, and the parent joins one table.
+- Handoffs: three requests of one conversation on one scale; the base prompt and the history stay, and
+  the role's section and tools change.
 - Coordination: two workers, the board that records owners and revisions, and the shared report;
   a draft from an older revision is refused and stays with its worker.
+- Agent teams: the lead, the drafter and the checker side by side, each with its mailbox and Session,
+  over the Board's task list; a message moves from a mailbox into a Session only before a request.
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
@@ -525,7 +531,7 @@ identical architecture.
 ### Lessons with resources
 
 Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
-(lessons 17–23, 28 and 29) carry `resources`.
+(lessons 17–26, 31 and 32) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -536,12 +542,15 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 17 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count | The data follows each approach into Context, on the page. |
 | 18 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 19 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
-| 20 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
-| 21 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
-| 22 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
-| 23 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
-| 28 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 29 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
+| 20 · Agent swarm | One run_swarm call and the task it makes for each item; the parent's next request with every receipt or with the table | Six clerks on three slots: a freed slot takes the next item, the failed clerk is one row, and the parent waits for the longest lane. |
+| 21 · Handoffs | Three requests of one conversation on one scale, and subagent, handoff and team set side by side | The optional film hands the question from triage to policy, and refuses a second transfer in the same reply. |
+| 22 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
+| 23 · Agent teams | The lead, the drafter, the checker and the Board's task list, each member with its mailbox and Session | A message waits in the busy checker's mailbox until its next request; the lead's mailbox gets the drafter's idle notice. |
+| 24 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 25 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
+| 26 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 31 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 32 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
@@ -572,7 +581,10 @@ reader could not place before the lesson and would take for the whole of it.
 | Durable Execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
 | Durable Approvals | A pending decision persists and binds to the exact operation it authorizes |
 | Subagents | Independent work can overlap, but dependencies remain |
+| Agent Swarm | One task over many items, a bounded number at once; a failed item is one row of the table |
+| Handoffs | The next request carries another role's instructions and tools over the same history |
 | Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
+| Agent Teams | Mail waits for the recipient's next request; the lead hears each run that ends |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
