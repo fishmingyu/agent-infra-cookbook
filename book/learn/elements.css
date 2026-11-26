@@ -180,3 +180,10 @@ details[open] > summary > .ae-chevron {
     grid-area: 1 / 3;
   }
 }
+
+/* A part's mark standing in a page, not inside another drawing: a tile of its colour, faint, with the glyph at the
+   icon set's own stroke in the middle, so a mark reads as an icon and not as a thin line beside a word. */
+svg.part-mark:not(svg *) {
+  box-sizing: border-box; flex: none; width: 24px; height: 24px; padding: 4px; border-radius: 7px;
+  background: color-mix(in srgb, currentColor 14%, transparent); stroke-width: 2;
+}
