@@ -272,7 +272,7 @@ class DurableSession(Session, ToolCheckpoint):
         pending = self.pending()
         if pending is None:
             raise ValueError("no tool batch is pending")
-        row = self._db.execute("SELECT call, replay_safe, attempts, result FROM durable_calls "
+        row = self._db.execute("SELECT call, replay_safe, attempts, result, name FROM durable_calls "
                                "WHERE batch_id = ? AND call_id = ?", (pending["id"], call["id"])).fetchone()
         if row is None:
             raise ValueError("tool call does not match its durable intent")
@@ -297,7 +297,7 @@ class DurableSession(Session, ToolCheckpoint):
 
     def claim(self, call: dict) -> dict | None:
         """Return a stored result or commit an attempt; ambiguous unsafe calls become Interrupted feedback."""
-        id, (_, safe, attempts, result, name) = self._call(call)
+        id, (_, safe, attempts, result, journaled, name) = self._call(call)
         if result is not None:
             return _read(result)
         decision = self._db.execute('SELECT decision FROM durable_approvals WHERE batch_id = ? AND call_id = ?',
@@ -312,7 +312,7 @@ class DurableSession(Session, ToolCheckpoint):
         reason = None
         if attempts >= self.max_attempts:
             reason = "RestartLimit", "the attempt budget is exhausted; the external effect may have happened"
-        elif attempts and not (safe and name in self.replay_safe):
+        elif attempts and not (safe and journaled == name and name in self.replay_safe):  # consent given to name
             reason = "Interrupted", "an earlier attempt has no saved result; the external effect is unknown; inspect it"
         if reason is not None:
             result = {"role": "tool", "tool_call_id": call["id"], "content": _json({

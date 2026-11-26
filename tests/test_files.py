@@ -127,6 +127,13 @@ def test_what_is_hidden_from_commands_is_hidden_from_the_tools_too(workspace):
         file_tools(workspace, hidden=[".env"])
 
 
+def test_a_search_given_hidden_paths_as_an_iterator_still_hides_them(workspace):
+    # The start directory and then every file are checked against hidden, so an iterator is read once, up front.
+    (workspace / ".env").write_text("TOKEN=secret\n")
+    (workspace / "app.py").write_text("# no secret here\n")
+    assert files.search(workspace, "secret", hidden=iter((workspace / ".env",))) == "app.py:1: # no secret here"
+
+
 def test_a_search_returns_matching_lines_in_name_order_and_bounds_them(workspace, monkeypatch):
     (workspace / "b.py").write_text("def total():\n    pass\n")
     (workspace / "a.py").write_text("x = 1\ndef total_of(rows):\n")
