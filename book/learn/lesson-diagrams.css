@@ -389,31 +389,36 @@
 
 
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
-   and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. */
+   and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. These are
+   places, so no box stands round one: a hairline parts a member from the next and the Board from the members, and
+   a member's or the Board's class colour fills only the band that names it. */
 [data-lesson-diagram="teams"] .diagram-scene { min-width: 680px; }
-.diagram-team { display: grid; gap: 16px; }
+.diagram-team { display: grid; gap: 14px; }
 .team-members {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: auto auto auto;
-  gap: 10px 14px;
+  gap: 10px 0;
 }
 .team-member {
   display: grid;
   grid-row: 1 / span 3;
   grid-template-rows: subgrid;
   row-gap: 10px;
-  padding: 9px 12px 12px;
-  border: 1px solid var(--fig-model-line);
-  border-radius: 8px;
-  background: var(--fig-model-pale);
+  padding: 0 14px;
 }
+.team-member:first-child { padding-left: 0; }
+.team-member:last-child { padding-right: 0; }
+.team-member + .team-member { border-left: 1px solid var(--line); }
 .team-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 10px;
   row-gap: 2px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--fig-model-pale);
 }
 .team-head .diagram-name { min-height: 24px; }
 .team-head .diagram-status { grid-column: 2; grid-row: 1; }
@@ -442,7 +447,7 @@
   min-height: 30px;
   padding: 5px 9px;
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--chip);
 }
 .team-row.is-mail { grid-template-columns: minmax(0, 1fr); }
 .team-row[data-tone="active"] { background: var(--accent-pale); }
@@ -454,15 +459,10 @@
 .team-row.is-prose .team-text { font-family: var(--sans); }
 .team-row .diagram-status { display: none; }
 :is(.team-row, .team-task)[aria-hidden="true"] { visibility: hidden; }
-.team-board {
-  display: grid;
-  gap: 6px;
-  padding: 9px 12px 12px;
-  border: 1px solid var(--fig-store-line);
-  border-radius: 8px;
-  background: var(--fig-store-pale);
-}
+.team-board { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.team-board-head { padding: 6px 10px; border-radius: 6px; background: var(--fig-store-pale); }
 .team-board .diagram-name { min-height: 24px; }
+/* A task is a row of the Board's list, parted from the next by a hairline. */
 .team-task {
   display: grid;
   grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr) 92px;
@@ -470,9 +470,8 @@
   column-gap: 12px;
   min-height: 32px;
   padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--surface);
 }
+.team-task + .team-task { border-top: 1px solid var(--line); }
 .team-task-id { font: 600 var(--text-xs) / 1.4 var(--mono); color: var(--ink); }
 .team-task-what { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
 .team-needs { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
@@ -482,8 +481,9 @@
    team fits without scrolling sideways. */
 @container (max-width: 560px) {
   [data-lesson-diagram="teams"] .diagram-scene { min-width: 0; }
-  .team-members { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .team-member { grid-row: auto; grid-template-rows: none; }
+  .team-members { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; }
+  .team-member { grid-row: auto; grid-template-rows: none; padding: 0; }
+  .team-member + .team-member { padding-top: 14px; border-top: 1px solid var(--line); border-left: 0; }
   .team-task { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 1px; }
   .team-task .team-needs, .team-task .diagram-detail { grid-column: 2; }
   .team-task .team-needs:empty { display: none; }
@@ -652,8 +652,17 @@
   transform-origin: left;
   background: var(--accent);
 }
-.plan-comparison { min-height: 136px; padding: 16px 20px; background: var(--sunken); }
+/* The comparison is a step of the plan, as the reads are: the same neutral surface, outlined, not an outside system. */
+.plan-comparison {
+  min-height: 136px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
 .plan-comparison .diagram-detail { color: var(--status-ink); font-size: var(--text-lg); }
+/* A refusal is the runtime's own error, so it is set as code, at the size of the figure's other words. */
+.plan-comparison[data-tone="bad"] .diagram-detail { font: 400 var(--text-sm) / 1.4 var(--mono); }
 
 /* Programmatic Tools: two ways to one total, each a Tools box over a Context box, the boxes level across the two.
    Hidden rows keep their room, so nothing moves while rows appear. Both ways stand in their places from the first
@@ -787,56 +796,77 @@
 }
 
 /* Agent Swarm's knob: the same six items on one time axis, with max_running picked from one to six. Six slot lanes
-   always stand, so the figure keeps its height whatever is picked; a lane past the number is empty and faint. A bar
-   moves to its slot and time when the number changes. */
-.swarm-slots { --name-width: 112px; --lane: 44px; }
+   always stand, so the figure keeps its height whatever is picked; a lane past the number is an unused hairline. A
+   bar moves to its slot and time when the number changes, and the axis takes the pick's span: one slot's whole run,
+   or the shorter run two to six share. The four numbers are registered, so the axis, the ticks and the bars glide
+   together and nothing jumps. The bars are drawn as the lesson's diagram draws them: the clerks' reads in the tools'
+   colour, a failure in a failure's, the parent's answer in the Loop's, and the wait as a dashed outline. */
+@property --ss-span { syntax: "<number>"; inherits: true; initial-value: 20; }
+@property --ss-from { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --ss-to { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --ss-slot { syntax: "<number>"; inherits: false; initial-value: 0; }
+.swarm-slots {
+  --name-width: 112px; --lane: 44px; --glide: 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition: --ss-span var(--glide);
+}
 .swarm-slots .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .ss-knob { display: inline-flex; align-items: center; gap: 10px; }
 .ss-knob > code { color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); }
 .ss-knob button { min-width: 36px; font-variant-numeric: tabular-nums; }
+/* The knob is a radio group, so the chosen number says aria-checked; it is raised as a chosen tab is. */
+.ss-knob .player-segmented button[aria-checked="true"] {
+  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
+}
 .ss-metrics {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 14px 22px 4px;
 }
 .ss-metric { display: grid; gap: 2px; }
 .ss-metric > span { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
 .ss-metric > strong { color: var(--ink); font: 600 var(--text-lg) / 1.2 var(--sans); font-variant-numeric: tabular-nums; }
-.ss-chart { display: grid; gap: 6px; padding: 10px 22px 16px; }
+/* A tick past the axis stands beyond its end, unseen, so the chart clips it. */
+.ss-chart { display: grid; gap: 6px; padding: 10px 22px 16px; overflow: hidden; }
 .ss-axis, .ss-lane { display: grid; grid-template-columns: var(--name-width) minmax(0, 1fr); align-items: center; }
 .ss-name { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
 .ss-lane.is-parent .ss-name { color: var(--ink); font-weight: 600; }
 .ss-ticks {
   position: relative; height: 22px; border-bottom: 1px solid var(--line-strong); font: 400 var(--text-xs) / 1.4 var(--mono);
 }
-.ss-ticks span { position: absolute; left: var(--at); transform: translateX(-50%); color: var(--muted); }
+.ss-ticks span {
+  position: absolute; left: calc(var(--tick) / var(--ss-span) * 100%); transform: translateX(-50%); color: var(--muted);
+  transition: opacity 0.2s ease-out;
+}
+.ss-ticks span.is-past { opacity: 0; }
 .ss-track {
   position: relative; height: var(--lane);
-  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--columns) * 2));
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--ss-span) * 2));
 }
 .ss-slots { position: relative; display: grid; }
 .ss-lane.is-unused .ss-name { color: var(--faint); }
-.ss-lane.is-unused .ss-track {
-  background: repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px);
+.ss-lane.is-unused .ss-track { background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.ss-lane.is-unused .ss-track::after {
+  content: "unused"; position: absolute; top: 50%; left: 8px; padding: 0 6px; transform: translateY(-50%);
+  background: var(--surface); color: var(--faint); font: 400 var(--text-xs) / 1.3 var(--sans);
 }
 .ss-bars { position: absolute; inset: 0 0 0 var(--name-width); pointer-events: none; }
 .ss-bar {
   position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
-  left: calc(var(--from) / var(--columns) * 100%); width: calc((var(--to) - var(--from)) / var(--columns) * 100% - 3px);
-  top: calc(var(--slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: var(--radius-sm);
-  background: var(--accent-pale); color: var(--accent-ink);
-  transition: left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.35s cubic-bezier(0.3, 0.7, 0.2, 1),
-    width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+  left: calc(var(--ss-from) / var(--ss-span) * 100%); width: calc((var(--ss-to) - var(--ss-from)) / var(--ss-span) * 100% - 3px);
+  top: calc(var(--ss-slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
+  border: 1px solid var(--fig-tool-line); border-radius: var(--radius-sm);
+  background: var(--fig-tool-pale); color: var(--ink);
+  transition: --ss-from var(--glide), --ss-to var(--glide), --ss-slot var(--glide);
 }
-.ss-bar > b, .ss-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ss-bar > b { font: 600 var(--text-xs) / 1.25 var(--sans); }
-.ss-bar > span { color: var(--muted); font: 400 var(--text-xs) / 1.25 var(--mono); }
+.ss-bar > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-xs) / 1.25 var(--sans); }
+/* An amount is a number: shown whole, or not at all where the bar cannot hold it (the bar's title says it). */
+.ss-bar > span { white-space: nowrap; color: var(--muted); font: 400 var(--text-xs) / 1.25 var(--mono); }
+.ss-bar.is-tight > span { visibility: hidden; }
 .ss-bar.is-error { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); background: var(--danger-pale); color: var(--danger); }
 .ss-bar.is-error > span { color: var(--danger); }
 .ss-lane.is-parent .ss-bar { top: 4px; }
-.ss-bar.is-wait { border-style: dashed; border-color: var(--line-strong); background: var(--sunken); color: var(--muted); }
-.ss-bar.is-answer { border-color: color-mix(in srgb, var(--ok) 45%, var(--surface)); background: var(--ok-pale); color: var(--ok); }
+.ss-bar.is-wait { border-style: dashed; border-color: var(--line-strong); background: var(--surface); color: var(--muted); }
+.ss-bar.is-answer { border-color: var(--fig-model-line); background: var(--accent-pale); color: var(--accent-ink); }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }
-@media (prefers-reduced-motion: reduce) { .ss-bar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .swarm-slots, .ss-bar, .ss-ticks span { transition: none; } }
 @media (max-width: 640px) {
   .swarm-slots { --name-width: 52px; --lane: 40px; }
   .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }

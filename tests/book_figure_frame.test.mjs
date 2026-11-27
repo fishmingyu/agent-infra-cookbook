@@ -5,7 +5,7 @@ import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
 
 test("a played figure's head holds its title alone, and the step's sentence stands at its foot", () => {
-  for (const figure of [flowMarkup("durable"), lessonDiagramMarkup("planning")]) {
+  for (const figure of [flowMarkup("coordination"), lessonDiagramMarkup("planning")]) {
     const head = figure.match(/<header class="tw-head[^"]*">([\s\S]*?)<\/header>/)[1];
     assert.match(head, /^<h2[^>]*>[^<]+<\/h2>$/);
     assert.ok(!figure.includes("data-flow-number"));

@@ -2611,20 +2611,20 @@
             {
               "label": "Parent’s conversation",
               "lines": [
-                "Compare the licenses of **httpx and requests**."
+                "Compare the licences of **httpx and requests**."
               ],
               "mark": "loop"
             },
             {
               "label": "First child’s new Session",
               "lines": [
-                "Read the **httpx license** and return its name."
+                "Read the **httpx licence** and return its name."
               ]
             },
             {
               "label": "Second child’s new Session",
               "lines": [
-                "Read the **requests license** and return its name."
+                "Read the **requests licence** and return its name."
               ]
             }
           ],
@@ -2633,10 +2633,10 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The same comparison, done by the parent alone or by two children. A child's request carries **its own task and its own reads**; the parent gets back **only the answers**.",
+          "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**.",
           "groups": [
             {
-              "label": "The parent reads both licenses",
+              "label": "The parent reads both licences",
               "rows": [
                 [
                   "Parent’s next request",
@@ -2667,7 +2667,7 @@
                       "assistant"
                     ],
                     [
-                      "requests license",
+                      "requests licence",
                       2800,
                       "tool"
                     ]
@@ -2677,7 +2677,7 @@
               ]
             },
             {
-              "label": "Two children read one license each",
+              "label": "Two children read one licence each",
               "rows": [
                 [
                   "Parent’s next request",
@@ -2755,7 +2755,7 @@
                       "assistant"
                     ],
                     [
-                      "requests license",
+                      "requests licence",
                       2800,
                       "tool"
                     ]
@@ -2792,7 +2792,7 @@
           "title": "Anthropic’s research lead and this runtime",
           "columns": [
             "",
-            "Anthropic’s research system",
+            "Anthropic’s research system (June 2025)",
             "This runtime"
           ],
           "rows": [
@@ -2819,7 +2819,7 @@
       "concepts": [
         {
           "title": "Starting a child",
-          "text": "The parent receives a **child ID** immediately. Its worker limit caps how many children can run together."
+          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error."
         },
         {
           "title": "Collecting answers",
@@ -2838,13 +2838,13 @@
         "agent/ext/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
-        "Serial Reads": [
+        "One Child": [
           [
             "running = sum(child.status == \"running\"",
             "raise ValueError(f\"{running} subagents are already running"
           ]
         ],
-        "Parallel Reads": [
+        "Two Children": [
           [
             "child = _Child(",
             "self._children[child.id] = child"
@@ -2854,9 +2854,11 @@
             "child.thread.start()"
           ]
         ],
-        "Keep Talking": [
+        "Compare": [
+          "notices = [_notice(child) for child in ready]"
+        ],
+        "Without Waiting": [
           "return {\"id\": child.id, \"status\": \"running\"}",
-          "def check(self, id: str) -> dict:",
           "notices = [_notice(child) for child in ready]"
         ]
       },
@@ -2949,7 +2951,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "travel",
                       1100,
                       "tool"
                     ],
@@ -2959,7 +2961,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "meals",
                       1300,
                       "tool"
                     ],
@@ -2969,7 +2971,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "software",
                       900,
                       "tool"
                     ],
@@ -2979,7 +2981,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "hardware",
                       1500,
                       "tool"
                     ],
@@ -2989,7 +2991,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "training",
                       1000,
                       "tool"
                     ],
@@ -2999,7 +3001,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "office",
                       1000,
                       "tool"
                     ]
@@ -3172,7 +3174,7 @@
         {
           "kind": "context",
           "title": "Three requests of one conversation",
-          "text": "Triage hands the refund question to policy, and policy reads the policy. **The history only grows**; what the handoff changes is **the role’s section and tools**.",
+          "text": "Here each agent is a **role**: a section of the system prompt and its tools. Triage hands the refund question to policy, which reads the policy: **the history only grows**, and the handoff changes only the role.",
           "groups": [
             {
               "label": "Why was my hotel refund rejected?",
@@ -3415,12 +3417,12 @@
             [
               "Appendix based on the **empty report**",
               "Revision 1 · **introduction**",
-              "**Still assigned** to Bo"
+              "**running**, still Bo’s"
             ],
             [
               "Appendix merged with the **introduction**",
               "Revision 2 · **both sections**",
-              "**Complete**"
+              "**completed**"
             ]
           ]
         }
@@ -3478,9 +3480,9 @@
         },
         {
           "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: a router and isolated workers",
-          "note": "Exploring Super-agent Design",
-          "href": "https://x.com/DeepSeekHarness/status/2116857257245987236"
+          "title": "DeepSeek Harness: a separate checkout for separate work",
+          "note": "Git Worktrees",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/worktrees.md"
         }
       ],
       "path": "deep-dive",
@@ -3503,7 +3505,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "Teammates **keep their Sessions** between tasks. A message waits in the recipient’s mailbox and is **delivered before its next request**; the lead hears when a teammate goes **idle**, with its last answer.",
+      "takeaway": "Teammates **keep their Sessions** between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. The lead hears when a teammate goes **idle**, with its last answer.",
       "concepts": [
         {
           "title": "Who sent it",
@@ -3521,19 +3523,37 @@
       "source": "agent/ext/team.py",
       "code": [
         "agent/ext/team.py::Team.send",
+        "agent/ext/team.py::_Mailbox.wake",
         "agent/ext/team.py::Team._entry"
       ],
       "codeSteps": {
-        "Mail": [
-          "sent = self.board.send(sender, to, text)"
+        "Refused": [
+          [
+            "kind = self._kind(mail)",
+            "content = (IDLE + mail[\"text\"]"
+          ],
+          [
+            "return {**notice(content)",
+            "\"kind\": kind}}"
+          ]
         ],
-        "Delivery": [
+        "Mail": [
+          [
+            "sent = self.board.send(sender, to, text)",
+            "member.status = \"waiting\"  # its next run answers this"
+          ]
+        ],
+        "Wake": [
+          [
+            "entries = self()",
+            "return bool(entries)"
+          ],
           [
             "MESSAGE + json.dumps(",
             "\"kind\": kind}}"
           ]
         ],
-        "Idle": [
+        "Done": [
           [
             "kind = self._kind(mail)",
             "content = (IDLE + mail[\"text\"]"
@@ -3616,7 +3636,7 @@
       "concepts": [
         {
           "title": "Before any tool runs",
-          "text": "Every prerequisite must **exist**. A chain that leads back to its starting step can never become ready."
+          "text": "Every prerequisite must **exist**, and a plan whose dependencies loop back is **refused when it is made**."
         },
         {
           "title": "Revising a step",
@@ -3629,7 +3649,8 @@
       ],
       "source": "agent/ext/planning.py",
       "code": [
-        "agent/ext/planning.py::Plan.execute"
+        "agent/ext/planning.py::Plan.execute",
+        "agent/ext/planning.py::Plan.revise"
       ],
       "codeSteps": {
         "Date Checks": [
@@ -3643,16 +3664,22 @@
           ],
           "self.states[id] = {\"status\": \"verified\" if verified else \"failed\""
         ],
+        "Refused": [
+          [
+            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
+            "raise ValueError(\"dependencies are not verified\")"
+          ]
+        ],
         "Refresh": [
           [
-            "if state['status'] != 'pending':",
-            "raise ValueError(\"revise a failed step before another attempt\")"
+            "invalidated = {id}",
+            "self.states[name] = {\"status\": \"pending\", \"result\": None}"
           ]
         ],
         "Comparison": [
           [
-            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
-            "raise ValueError(\"dependencies are not verified\")"
+            "usable = execution.failed is False",
+            "verified = usable and self.verify("
           ]
         ]
       },
@@ -3698,7 +3725,7 @@
           "items": [
             [
               "Session",
-              "Stores the **conversation**. The Loop adds a tool call with the results for its whole group."
+              "Stores the **conversation**. The Loop adds a tool call with the results for its whole batch."
             ],
             [
               "Run journal",
@@ -3753,7 +3780,7 @@
         "agent/ext/durable.py::DurableSession.claim"
       ],
       "codeSteps": {
-        "Write the order": [
+        "Write": [
           [
             "with self._db:",
             "return None"
@@ -3766,7 +3793,7 @@
             "\"error\": {\"type\": reason[0]"
           ]
         ],
-        "Repeat, no key": [
+        "Repeat": [
           "elif attempts and not (safe",
           [
             "with self._db:",
@@ -3845,7 +3872,7 @@
       "concepts": [
         {
           "title": "Who decides",
-          "text": "The **application** records the reviewer's decision. The model cannot grant permission."
+          "text": "The **application** records the reviewer’s decision. The model cannot grant permission."
         },
         {
           "title": "On resume",
@@ -4088,14 +4115,14 @@
             [
               "In Claude Code",
               "A **queued message**, sent when the tool calls finish",
-              "A queued message left **when the turn ends**",
+              "A queued message still waiting **when the turn ends** goes out then",
               "**Esc** stops the response or tool call"
             ],
             [
               "In Codex",
               "**Enter** steers the current turn",
               "**Tab** queues it for the next turn",
-              "**interrupt_turn**, in its keymap"
+              "Not named on its **prompting page**"
             ]
           ]
         }
@@ -4112,7 +4139,7 @@
           "text": "Cancelling a run stops it before its next call or request. What you queued **stays** until you start the next run."
         },
         {
-          "title": "Pi's two queues",
+          "title": "Pi’s two queues",
           "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
         }
       ],
@@ -4272,24 +4299,23 @@
           ],
           [
             "entries = [] if any(is_request(",
-            2
-          ],
-          [
-            "told = [{**notice(",
-            2
-          ],
-          "result = self.agent.resume("
+            "result = self.agent.resume("
+          ]
         ],
         "Child Done": [
           "news = list(self.inbox())",
-          "self.session.add_items([*entries, *told, *news])",
-          "result = self.agent.resume("
+          [
+            "self.session.add_items([*entries, *told, *news])",
+            "result = self.agent.resume("
+          ]
         ],
         "Mid-Run Event": [
           "self._events.append(Event(source, text, self.clock()))",
           "with self._turn:",
-          "taken, self._events = self._events[:self.max_events]",
-          "return sorted(events + taken"
+          [
+            "taken, self._events = self._events[:self.max_events]",
+            "return sorted(events + taken"
+          ]
         ],
         "Next Tick": [
           [

@@ -78,7 +78,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   const [, sy, , sh] = box(figure, "store");
   assert.ok(/data-edge="write"\s+d="M296 216H744"/.test(figure) && 216 > sy + sh);
 
-  const wrote = atEnd("durable", "Write the order");
+  const wrote = atEnd("durable", "Write");
   assert.equal(metric(wrote, "orders"), "1");
   assert.ok(wrote.things.memo.show && wrote.things.memo.at[1] > 252, "the confirmation is in the worker's memory");
   const crash = atEnd("durable", "Crash");
@@ -95,11 +95,11 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual([metric(resumed, "orders"), metric(resumed, "journal")], ["1", "result: effect unknown warn"]);
   // A tool marked safe to repeat runs attempt 2 instead. Without a key it records a second order; with a key the
   // order system finds the first.
-  const unkeyed = atEnd("durable", "Repeat, no key");
+  const unkeyed = atEnd("durable", "Repeat");
   assert.ok(unkeyed.things.second.show && unkeyed.things.second.is === "is-breach");
   assert.ok(unkeyed.things.attempt2.show && !unkeyed.things.interrupted.show);
   assert.deepEqual([metric(unkeyed, "orders"), metric(unkeyed, "journal")], ["2 bad", "attempt 2"]);
-  const keyed = atEnd("durable", "Repeat, with a key");
+  const keyed = atEnd("durable", "Repeat, keyed");
   assert.ok(!keyed.things.second.show && keyed.things.saved.show && keyed.things.attempt2.show && !keyed.things.none.show);
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
@@ -126,13 +126,30 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
 });
 
+test("a thing the Loop or Tools holds rests under the part's name, never over it", () => {
+  // A part named at its top keeps its first 40px for its name: 8 of padding, the mark and the name, and a gap. A
+  // thing is a pill about 24 high, so its centre stands at least 12 under that band.
+  for (const id of ["durable", "approvals"]) {
+    const markup = flowMarkup(id);
+    for (const part of ["loop", "tools"]) {
+      const [left, top, width, height] = markup.match(new RegExp(`class="flow-part is-top[^"]*" data-part="${part}"\\s*`
+        + "style=\"left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px\"")).slice(1).map(Number);
+      for (const state of frames(id)) for (const [key, thing] of Object.entries(state.things)) {
+        const [x, y] = thing.at;
+        const inside = x > left && x < left + width && y > top && y < top + height;
+        if (thing.show && inside) assert.ok(y - 12 >= top + 40, `${id} ${state.stage}: ${key} at ${y} covers ${part}'s name`);
+      }
+    }
+  }
+});
+
 test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
   const refused = atEnd("coordination", "Old revision");
-  assert.deepEqual([metric(refused, "revision"), metric(refused, "bo")], ["1", "open, draft kept warn"]);
+  assert.deepEqual([metric(refused, "revision"), metric(refused, "bo")], ["1", "running, draft kept warn"]);
   assert.ok(refused.things.intro.show && !refused.things.appendix.show && refused.things.refused.show);
   assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 1).things.boDraft.at, "the draft is back with Bo");
   const done = frames("coordination").at(-1);
-  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "done ok", "done ok"]);
+  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
   assert.ok(done.things.intro.show && done.things.appendix.show && done.things.rev2.show && !done.things.rev1.show);
 });
 

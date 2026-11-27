@@ -181,8 +181,14 @@ export const lessonDiagrams = {
         }, { time: 9, during: "**Attempt 1** of request 2 goes to the API.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
     ],
   },
+  // The first two groups play examples/10_subagents.py: with max_running=1 the spawn for requests is refused while
+  // httpx is read; with two readers the parent waits for the requests reader, and the httpx reader, which stops
+  // first, reaches it as a notice. The last group plays the meals reader of examples/56_async_subagents.py: a parent
+  // that never calls wait_agent answers you while its children read, and the report waits on a dashed line until the
+  // parent's next request, which your next message starts. The time units are illustrative: the examples release
+  // each read in turn. tests/book_multi_agent_examples.test.mjs runs both examples and compares.
   subagents: {
-    title: "Compare Two Licenses, With One Child or Two",
+    title: "Compare Two Licences, With One Child or Two",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -190,11 +196,11 @@ export const lessonDiagrams = {
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7"],
     axis: "Time Units",
     rows: [
-      row("One Child at a Time", "multi"),
-      row("First Child"),
-      row("Second Child"),
+      row("One Child", "multi"),
+      row("httpx Reader"),
+      row("requests Reader"),
       row("Parent", "loop"),
-      row("Child"),
+      row("Meals Reader"),
       row("Parent", "loop"),
     ],
     cells: [
@@ -203,61 +209,59 @@ export const lessonDiagrams = {
       bar("serial-compare", 0, 5, 2, "Compare"),
       bar("parallel-a", 1, 0, 2, "Read httpx"),
       bar("parallel-b", 2, 0, 3, "Read requests"),
-      bar("parent-wait", 3, 0, 3, "Waiting for results"),
+      bar("parent-wait", 3, 0, 3, "wait_agent: requests"),
       bar("parallel-compare", 3, 3, 2, "Compare"),
-      // examples/56_async_subagents.py: a parent that never calls wait_agent. It answers you while the child reads;
-      // the child's report waits on a dashed line until the parent's next request, which your next message starts.
-      bar("talk-b", 4, 0, 3, "Read requests"),
+      bar("talk-b", 4, 0, 3, "Read meals"),
       { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
-      bar("talk-answer", 5, 0, 3, "Answer you"),
+      bar("talk-answer", 5, 0, 2, "Answer you"),
       bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
-      stage("Serial Reads",
-        frame("With **one child at a time**, httpx gets the first slot.", {
+      stage("One Child",
+        frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and the spawn for requests is refused.", {
           "serial-a": state("Reading"),
         }, { time: 0 }),
         frame("The httpx read frees the slot at 2. **Only then can requests start.**", {
           "serial-a": state("Ready", "ok"), "serial-b": state("Reading"),
         }, { time: 2, during: "**Reading httpx**" }),
-        frame("At 5 the second license is ready. **The parent can compare them.**", {
+        frame("At 5 the second licence is ready. **The parent can compare them.**", {
           "serial-b": state("Ready", "ok"), "serial-compare": state("Starts at 5"),
         }, { time: 5, during: "**Reading requests**" }),
         frame("Two more units for comparison. **The one-child run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
-        }, { time: 7, during: "**Comparing the licenses**" })),
-      stage("Parallel Reads",
-        frame("Keep the top row for comparison. With **two children**, both reads start at 0.", {
+        }, { time: 7, during: "**Comparing the licences**" })),
+      stage("Two Children",
+        frame("Keep the top row for comparison. With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No reports yet", "quiet"),
         }, { time: 0 }),
-        frame("At 2, **httpx is ready**. The requests child and the waiting parent still share the clock.", {
+        frame("At 2 **httpx is ready**. Nothing waits for it, so its answer waits for the parent’s next request.", {
           "parallel-a": state("Finished", "ok"),
-        }, { time: 2, during: "**Reading both licenses**" })),
-      stage("Comparison",
-        frame("At 3 the parent has **both licenses** and can start comparing.", {
+        }, { time: 2, during: "**Reading both licences**" })),
+      stage("Compare",
+        frame("At 3 the parent has **both licences**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
           "parallel-a": state("BSD-3-Clause", "ok"), "parallel-b": state("Apache-2.0", "ok"),
           "parallel-compare": state("Starts at 3"),
           "parent-wait": state("Both reported", "ok"),
         }, { time: 3, during: "**Finishing the second read**" }),
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
-        }, { time: 5, during: "**Comparing the licenses**" })),
-      stage("Keep Talking",
-        frame("Without wait_agent, **spawn_agent returns at once**: the parent starts a child and tells you so.", {
-          "talk-answer": state("Child started"), "talk-b": state("Reading"),
+        }, { time: 5, during: "**Comparing the licences**" })),
+      stage("Without Waiting",
+        frame("spawn_agent returns at once, and this parent **never calls wait_agent**: it starts readers for travel and meals, and tells you so.", {
+          "talk-answer": state("Answering"), "talk-b": state("Reading"),
         }, { time: 0 }),
-        frame("You ask how it is going. **check_agent answers at once**, and the parent replies while the child reads.", {
-          "talk-answer": state("Answering"),
-        }, { time: 1, during: "The parent **tells you** the child has started." }),
-        frame("The child finishes while the parent is idle. **Its report waits** for the parent's next request.", {
-          "talk-answer": state("Answered", "ok"), "talk-b": state("Apache-2.0", "ok"), "talk-report": state("Queued", "quiet"),
-        }, { time: 3, during: "The parent **answers you**; the child reads." }),
-        frame("You write again. **The report joins that request**, after your message.", {
+        frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
+          "talk-answer": state("Answered", "ok"),
+        }, { time: 2, during: "The parent **tells you** the readers have started." }),
+        frame("The meals reader finishes while the parent is idle. **Its report waits** for the parent’s next request.", {
+          "talk-b": state("210.00 EUR", "ok"), "talk-report": state("Queued", "quiet"),
+        }, { time: 3, during: "**The meals reader** reads its receipts." }),
+        frame("You write again, about the hotel invoice. **The report joins that request**, after your message.", {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
-        frame("The parent **never blocked**. Nothing ran it from 3 to 4, so the report waited for your message.", {
-          "talk-next": state("Apache-2.0", "ok"),
+        frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the report waited for your message.", {
+          "talk-next": state("210.00 EUR", "ok"),
         }, { time: 6, during: "The parent **reads the report**." })),
     ],
   },
@@ -314,6 +318,10 @@ export const lessonDiagrams = {
         }, { time: 9, during: "The parent **reads the table**." })),
     ],
   },
+  // examples/18_planning.py, frame by frame: steps a and b read sources A and B, and compare needs both. is_fresh
+  // accepts a read that runs through September 30. A's first export stops on August 31, so a fails and the
+  // comparison is refused; revising a resets a and compare, b stays verified, and the refreshed A passes.
+  // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   planning: {
     title: "Two Expense Sources, Checked for July to September",
     cells: [
@@ -328,21 +336,26 @@ export const lessonDiagrams = {
           compare: state("Waiting for inputs", "quiet"),
         })),
       stage("Date Checks",
-        frame("A stops on **August 31**. The empty September slot shows what its read missed.", {
+        frame("A’s export stops on **August 31**, so its check fails. The empty September slot shows what it missed.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
-        frame("B reaches **September 30** and passes. Only one input is ready.", {
+        frame("B reaches **September 30** and passes. Only one input is verified.", {
           "source-b": { ...state("Verified", "ok", "Through September 30"), coverage: 1 },
           compare: state("Waiting for Source A", "quiet"),
         }, { links: [1], during: "**Checking B’s dates**" })),
+      stage("Refused",
+        frame("The model asks for the comparison anyway. **The plan refuses it**, so its tool never runs.", {
+          compare: state("Refused", "bad", "dependencies are not verified"),
+        }, { links: [1] })),
       stage("Refresh",
-        frame("The refreshed A now includes **September**. It still needs to pass its check.", {
-          "source-a": { ...state("Check pending", "active", "Through September 30"), coverage: 1 },
-        }, { links: [1], during: "**Refreshing A’s records**" })),
+        frame("Revising A resets A and the comparison. **B’s verified read stands**, so B is not read again.", {
+          "source-a": { ...state("Pending", "quiet", "Revised: a fresh export"), coverage: 0 },
+          compare: state("Waiting for Source A", "quiet", ""),
+        }, { links: [1], during: "**Revising A**" })),
       stage("Comparison",
-        frame("Source A passes. With **both inputs verified**, the comparison can start.", {
-          "source-a": state("Verified", "ok"), compare: state("Ready"),
-        }, { links: [0, 1] }),
+        frame("The fresh export reaches **September 30** and passes. With both inputs verified, the comparison can start.", {
+          "source-a": { ...state("Verified", "ok", "Through September 30"), coverage: 1 }, compare: state("Ready"),
+        }, { links: [0, 1], during: "**Checking A’s dates**" }),
         frame("The comparison finds **$18,240 in each source** for the full quarter.", {
           compare: state("Verified", "ok", "$18,240 each"),
         }, { links: [0, 1] })),
@@ -463,20 +476,30 @@ export const lessonDiagrams = {
         }, { time: 12 })),
     ],
   },
-  // examples/53_agent_team.py: a lead, a drafter and a checker over one Board. The drafter's note reaches the checker
-  // while the checker is in a tool call, so it waits in the checker's mailbox until the checker's next request.
+  // examples/53_agent_team.py, frame by frame: a lead, a checker and a drafter over one Board, with max_running=1, so
+  // one teammate runs at a time. The checker's claim of T3 is refused and it goes idle; the drafter claims and
+  // publishes T1 and T2, then messages the checker, which is idle: the message waits for the run slot, then starts the
+  // checker's second run on the same Session, which claims and publishes T3. Each run that ends reaches the lead as an
+  // idle notice, through the lead's mailbox into its Session. tests/book_multi_agent_examples.test.mjs runs the
+  // example and compares.
   teams: {
     title: "The July Report, Drafted and Checked by a Team",
     cells: [
       member("lead", "Lead", "loop"),
-      member("drafter", "Drafter", "multi", "Not added yet"),
       member("checker", "Checker", "multi", "Not added yet"),
-      mail("lead-mail", "lead", "[Teammate idle] drafter", "Drafted travel (840) and meals (210)."),
+      member("drafter", "Drafter", "multi", "Not added yet"),
+      // The lead's thread waits for its mail, so each idle notice goes on into the lead's Session as soon as it
+      // arrives: it passes through this row and never stands in it.
+      mail("lead-mail", "lead", "[Teammate idle]", ""),
       mail("checker-mail", "checker", "from: drafter", "travel total includes the refund"),
       entry("lead-task", "lead", "user", "Prepare the July report"),
-      entry("drafter-task", "drafter", "user", "Draft T1 and T2"),
-      entry("checker-task", "checker", "user", "Check T3, the totals"),
+      entry("lead-heard-1", "lead", "notice", "[Teammate idle] checker", "T3 needs T1 and T2 first; I will check once they are published."),
+      entry("lead-heard-2", "lead", "notice", "[Teammate idle] drafter", "Drafted travel (840) and meals (210)."),
+      entry("lead-heard-3", "lead", "notice", "[Teammate idle] checker", "Totals check: 1050. Travel 840 includes the 60 refund."),
+      entry("checker-task", "checker", "user", "Check T3 once T1 and T2 are published"),
+      entry("checker-refused", "checker", "tool", "claim_task T3 refused", "dependencies are not completed"),
       entry("checker-note", "checker", "notice", "[Team message] from drafter", "travel total includes the refund"),
+      entry("drafter-task", "drafter", "user", "Draft T1 and T2, then tell the checker"),
       task("t1", "T1", "Draft the travel section"),
       task("t2", "T2", "Draft the meals section"),
       task("t3", "T3", "Check the report totals", "needs T1, T2"),
@@ -488,39 +511,58 @@ export const lessonDiagrams = {
           t1: state("Pending", "quiet", "revision 0"), t2: state("Pending", "quiet", "revision 0"),
           t3: state("Pending", "quiet", "revision 0"),
         }, { sequence: true, transfers: [move("lead", "t1", "create_task"), move("lead", "t2", "create_task"),
-          move("lead", "t3", "create_task")] }),
-        frame("It adds a **drafter** and a **checker**. Each starts on its task in **a Session of its own**.", {
+          move("lead", "t3", "create_task")] })),
+      stage("Refused",
+        frame("It adds a checker, then a drafter, each with **a Session of its own**. With max_running = 1 **the drafter waits** for the run slot.", {
           lead: state("Waiting for mail", "quiet", ""),
-          drafter: state("Running", "active", "board_tasks"), checker: state("Running", "active", "board_tasks"),
-          "drafter-task": shown(), "checker-task": shown(),
-        }, { transfers: [move("lead", "drafter-task", "add_teammate"), move("lead", "checker-task", "add_teammate")],
-          then: ["drafter", "checker"] })),
-      stage("Claim",
-        frame("The drafter claims **T1** at revision 0. The Board records the owner, at revision 1.", {
-          drafter: state("Running", "active", "claim_task T1"), t1: state("Running", "active", "drafter · revision 1"),
-        }, { transfers: [move("drafter", "t1", "claim at revision 0")] }),
-        frame("It claims **T2** the same way. T3 still waits for both.", {
-          drafter: state("Running", "active", "claim_task T2"), t2: state("Running", "active", "drafter · revision 1"),
-        }, { transfers: [move("drafter", "t2", "claim at revision 0")] })),
-      stage("Mail",
-        frame("The drafter writes to the checker, which is **in a tool call**. The message **waits in its mailbox**.", {
-          drafter: state("Running", "active", "send_message"), checker: state("Running", "active", "read_receipts()"),
-          "checker-mail": state("", "active"),
-        }, { transfers: [move("drafter", "checker-mail", "send_message")] })),
-      stage("Delivery",
-        frame("The call returns. **Before the checker’s next request**, the message enters its Session as a notice.", {
-          checker: state("Running", "active", ""), "checker-mail": state("", "idle"),
-          "checker-note": state("", "ok"),
-        }, { transfers: [move("checker-mail", "checker-note", "notice")] })),
-      stage("Idle",
-        frame("The drafter publishes **T1 and T2**. Each task completes in the same step as its section.", {
+          checker: state("Running", "active", ""), drafter: state("Waiting", "quiet", ""),
+          "checker-task": shown(), "drafter-task": shown(),
+        }, { transfers: [move("lead", "checker-task", "add_teammate"), move("lead", "drafter-task", "add_teammate")],
+          then: ["checker", "drafter"] }),
+        frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
+          checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
+        }, { sequence: true, transfers: [move("checker", "t3", "claim at revision 0"), move("t3", "checker-refused", "error")] }),
+        frame("With nothing it can do, the checker answers and **goes idle**. Its answer reaches the lead as an **idle notice**.", {
+          checker: state("Idle", "quiet", ""), "lead-heard-1": state("", "ok"),
+        }, { sequence: true, transfers: [move("checker", "lead-mail", "idle notice"), move("lead-mail", "lead-heard-1", "notice")] })),
+      stage("Drafts",
+        frame("The slot is free, so the drafter runs. It claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
+          drafter: state("Running", "active", "claim_task × 2"), "lead-heard-1": shown(),
+          t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
+        }, { transfers: [move("drafter", "t1", "claim at revision 0"), move("drafter", "t2", "claim at revision 0")] }),
+        frame("It reads the expenses and publishes **both sections**. Each task completes in the same step as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
           t1: state("Completed", "ok", "drafter · revision 2"), t2: state("Completed", "ok", "drafter · revision 2"),
-        }, { transfers: [move("drafter", "t1", "publish"), move("drafter", "t2", "publish")] }),
-        frame("The drafter’s run ends. It goes **idle**, and the lead’s mailbox gets a notice with **its last answer**.", {
-          drafter: state("Idle", "quiet", ""), "lead-mail": state("", "active"),
-          lead: state("Mail arrived", "active", ""),
-        }, { transfers: [move("drafter", "lead-mail", "idle notice")], then: ["lead"] })),
+        }, { transfers: [move("drafter", "t1", "publish"), move("drafter", "t2", "publish")] })),
+      stage("Mail",
+        frame("The drafter writes to the checker, which is idle. The message **waits in the checker’s mailbox**, and the checker waits for the slot.", {
+          drafter: state("Running", "active", "send_message"), "checker-mail": state("", "active"),
+          checker: state("Waiting", "quiet", ""),
+        }, { transfers: [move("drafter", "checker-mail", "send_message")], then: ["checker"] }),
+        frame("The drafter’s run ends. It **goes idle**, and its answer reaches the lead the same way.", {
+          drafter: state("Idle", "quiet", ""), "lead-heard-2": state("", "ok"),
+        }, { sequence: true, transfers: [move("drafter", "lead-mail", "idle notice"), move("lead-mail", "lead-heard-2", "notice")] })),
+      stage("Wake",
+        frame("The slot is free. The team stores the message in the checker’s Session as a notice and resumes it: **its second run** starts there.", {
+          checker: state("Running", "active", ""), "checker-mail": state("", "idle"),
+          "checker-note": state("", "ok"), "lead-heard-2": shown(),
+        }, { transfers: [move("checker-mail", "checker-note", "notice")] }),
+        frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
+          checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
+          t3: state("Running", "active", "checker · revision 1"),
+        }, { transfers: [move("checker", "t3", "claim at revision 0")] })),
+      stage("Done",
+        frame("The checker publishes the totals, **840 + 210 = 1050**, and T3 completes in the same step.", {
+          checker: state("Running", "active", "publish_task T3"),
+          t3: state("Completed", "ok", "checker · revision 2"),
+        }, { transfers: [move("checker", "t3", "publish")] }),
+        frame("The checker goes idle, and the lead hears **Totals check: 1050**.", {
+          checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"),
+        }, { sequence: true, transfers: [move("checker", "lead-mail", "idle notice"), move("lead-mail", "lead-heard-3", "notice")] }),
+        frame("The lead **shuts both teammates down** and answers: the July report is ready.", {
+          lead: state("Answered", "ok", "shutdown_teammate × 2"), "lead-heard-3": shown(),
+          checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
+        })),
     ],
   },
   // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user

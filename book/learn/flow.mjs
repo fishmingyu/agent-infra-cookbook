@@ -1592,6 +1592,10 @@ const AT = { loop: [170, 88], tools: [170, 224], memory: [170, 274], store: 535,
   stored: [70, 102, 134, 166], kept: [86, 120], save: 78, read: 102, write: 216, reply: 240 };
 const storeRow = (n) => [AT.store, AT.stored[n]];
 const keptRow = (n) => [AT.outside, AT.kept[n]];
+// In Durable execution and Durable approvals the Loop and Tools name themselves at their top, and a thing either
+// holds rests under that name, never over it; what is only in the worker's memory rests under Tools.
+const HOLD_TOP = { loop: [44, 52, 252, 76], tools: [44, 184, 252, 76] };
+const REST = { loop: [170, 106], tools: [170, 238], memory: [170, 278] };
 const record = (text, tone = "is-entry") => `<span class="flow-pill ${tone}">${text}</span>`;
 // The lines between the three: the Loop saves to the store and reads from it; Tools writes to the outside system
 // and hears back; the Loop and Tools pass calls and results inside the process.
@@ -1601,14 +1605,14 @@ const holdLanes = (names) => [
   { id: "read", label: names.read, y: AT.read, from: 400, to: 296, nameAt: 330 },
   { id: "write", label: names.write, y: AT.write, from: 296, to: 744, nameAt: 330 },
   { id: "reply", label: names.reply, y: AT.reply, from: 744, to: 296, nameAt: 330 },
-  { x: 150, from: 116, to: 196 },
-  { x: 190, from: 196, to: 116 },
+  { x: 150, from: 128, to: 184 },
+  { x: 190, from: 184, to: 128 },
 ];
 const holdParts = (worker, store, outside) => [
   { id: "worker-a", label: `${worker} A`, box: HOLD.worker, frame: true },
   { id: "worker-b", label: `${worker} B`, box: HOLD.worker, frame: true },
-  { id: "loop", label: "Loop", box: HOLD.loop, as: "loop" },
-  { id: "tools", label: "Tools", box: HOLD.tools, as: "tools" },
+  { id: "loop", label: "Loop", box: HOLD_TOP.loop, top: true, as: "loop" },
+  { id: "tools", label: "Tools", box: HOLD_TOP.tools, top: true, as: "tools" },
   { id: "store", label: store, box: HOLD.store, top: true, family: "data" },
   { id: "outside", label: outside, box: HOLD.outside, top: true, outside: true },
 ];
@@ -1624,7 +1628,8 @@ const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 // attempt 2 instead; without a key the order system keeps, that records a second order, and with one the order
 // system finds the first and records nothing new.
 const durable = {
-  title: "An Order Across a Crash",
+  title: "Order 41 Across a Crash",
+  subtitle: "Worker A stops after the order is recorded, and Worker B finds an attempt with no result",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -1660,16 +1665,16 @@ const durable = {
       name: "Save the call",
       hide: BEFORE_CRASH,
       frames: [
-        { caption: "The model asks to record order 41.", ...startHidden({ call: AT.loop, attempt: storeRow(1),
-          none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: AT.tools, first: keptRow(0), memo: [690, AT.reply],
-          read: [348, AT.read], unknown: AT.loop, again: AT.tools, second: keptRow(1), keyed: AT.tools,
-          known: [690, AT.reply] }), call: { at: AT.loop, show: true, is: "" } },
+        { caption: "The model asks to record order 41.", ...startHidden({ call: REST.loop, attempt: storeRow(1),
+          none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: REST.tools, first: keptRow(0), memo: [690, AT.reply],
+          read: [348, AT.read], unknown: REST.loop, again: REST.tools, second: keptRow(1), keyed: REST.tools,
+          known: [690, AT.reply] }), call: { at: REST.loop, show: true, is: "" } },
         { caption: "The call is saved in the journal before it runs.", call: { at: storeRow(0) }, active: ["save"],
           metrics: { journal: "the call" } },
       ],
     },
     {
-      name: "Write the order",
+      name: "Write",
       hide: BEFORE_CRASH,
       frames: [
         { caption: "An attempt is saved, then Tools sends the write.", attempt: { show: true }, write: { show: true },
@@ -1678,7 +1683,7 @@ const durable = {
         { caption: "The order system records order 41.", write: { show: false }, first: { show: true },
           metrics: { orders: "1" } },
         { caption: "Its confirmation comes back to the worker.", memo: { show: true }, active: ["reply"] },
-        { caption: "The confirmation is only in the worker’s memory.", memo: { at: AT.memory }, active: [] },
+        { caption: "The confirmation is only in the worker’s memory.", memo: { at: REST.memory }, active: [] },
       ],
     },
     {
@@ -1697,7 +1702,7 @@ const durable = {
       hide: AFTER_CRASH,
       frames: [
         { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
-        { caption: "It finds an attempt with no saved result.", read: { at: AT.loop }, active: [] },
+        { caption: "It finds an attempt with no saved result.", read: { at: REST.loop }, active: [] },
         { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
           none: { show: false }, interrupted: { show: true }, active: ["save"],
           metrics: { journal: ["result: effect unknown", "warn"] } },
@@ -1706,7 +1711,7 @@ const durable = {
       ],
     },
     {
-      name: "Repeat, no key",
+      name: "Repeat",
       tag: "problem",
       hide: AFTER_CRASH,
       frames: [
@@ -1719,17 +1724,17 @@ const durable = {
       ],
     },
     {
-      name: "Repeat, with a key",
+      name: "Repeat, keyed",
       tag: "fix",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "This time the write carries a key the order system keeps.", second: { show: false },
+        { caption: "Now the write carries an operation ID that the order system keeps.", second: { show: false },
           keyed: { show: true }, metrics: { orders: "1" } },
         { keyed: { at: [690, AT.write] }, active: ["write"] },
         { caption: "It finds order 41 under that key and records nothing new.", keyed: { show: false },
           first: { is: "is-landed" }, active: [], metrics: { orders: ["1", "ok"] } },
         { caption: "It answers with the order it already has.", known: { show: true }, active: ["reply"] },
-        { known: { at: AT.tools }, active: [] },
+        { known: { at: REST.tools }, active: [] },
         { caption: "The result is saved, and the run goes on.", known: { show: false },
           saved: { show: true, is: "is-landed" }, active: ["save"],
           metrics: { journal: "the result", result: ["order 41", "ok"] } },
@@ -1762,7 +1767,7 @@ const approvals = {
   focus: [],
   gates: [],
   lanes: [
-    ...holdLanes({ save: "save", read: "read", write: "write", reply: "" }).filter((lane) => lane.id !== "reply"),
+    ...holdLanes({ save: "save", read: "read", write: "write", reply: "confirm" }),
     { id: "ask", label: "ask", y: 56, from: 670, to: 744 },
     { id: "decide", label: "decide", y: 120, from: 744, to: 670 },
   ],
@@ -1776,6 +1781,7 @@ const approvals = {
     yes: `<span class="flow-say"><b class="when-yes">${MARK.done}approve</b></span>`,
     write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
+    confirmed: `<span class="flow-pill is-result">order 41 recorded</span>`,
     result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
     call99: record("record_order(99)"),
     pending99: record("99: decision pending", "is-missing"),
@@ -1785,11 +1791,11 @@ const approvals = {
       name: "Ask",
       hide: BEFORE_CRASH,
       frames: [
-        { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: AT.loop,
+        { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: storeRow(1), ask: [706, 56], asked: [882, 92], read: [348, AT.read],
-          yes: [706, 120], write: AT.tools, order: [882, 248], result41: storeRow(2), call99: AT.loop,
+          yes: [706, 120], write: REST.tools, order: [882, 248], confirmed: [690, AT.reply], result41: storeRow(2), call99: REST.loop,
           pending99: storeRow(3) }),
-          call: { at: AT.loop, show: true, is: "" } },
+          call: { at: REST.loop, show: true, is: "" } },
         { caption: "The call is saved with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
           active: ["save"], metrics: { pending: "1", decision: ["pending", "warn"] } },
         { caption: "Kim is asked to review it.", ask: { show: true }, active: ["ask"] },
@@ -1811,7 +1817,7 @@ const approvals = {
       hide: AFTER_CRASH,
       frames: [
         { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
-        { caption: "It waits for the same decision and asks nobody again.", read: { at: AT.loop }, active: [] },
+        { caption: "It waits for the same decision and asks nobody again.", read: { at: REST.loop }, active: [] },
       ],
     },
     {
@@ -1825,15 +1831,17 @@ const approvals = {
         { caption: "The checks pass, and Tools records order 41.", write: { show: true } },
         { write: { at: [690, AT.write] }, active: ["write"] },
         { write: { show: false }, order: { show: true }, active: [], metrics: { orders: "1" } },
-        { caption: "The result is saved with the call, and the call is done.", result41: { show: true, is: "is-landed" },
-          active: ["save"] },
+        { caption: "The order system confirms it to Tools.", confirmed: { show: true }, active: ["reply"] },
+        { confirmed: { at: REST.tools }, active: [] },
+        { caption: "The result is saved with the call, and the call is done.", confirmed: { show: false },
+          result41: { show: true, is: "is-landed" }, active: ["save"] },
       ],
     },
     {
       name: "A second call",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The model asks to record order 99 with the same tool.", call99: { show: true }, active: [] },
+        { caption: "The same response asked to record order 99. That call comes next.", call99: { show: true }, active: [] },
         { caption: "It gets a decision of its own, pending.", call99: { show: false, at: storeRow(3) },
           pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
       ],
@@ -1841,24 +1849,25 @@ const approvals = {
   ],
 };
 
-// Agent coordination (agent/ext/coordination.py). Two workers draft sections of one shared report. The board
-// records who owns each task and which revision of the report a draft starts from. It publishes a draft only
-// against the revision the draft started from, and closes the task in the same step; a draft from an older
-// revision is refused, and its worker keeps both the draft and the task.
+// Agent coordination (agent/ext/coordination.py), as examples/22_coordination.py runs it. Two workers draft sections
+// of one shared report. The board records who owns each task and which revision of the report a draft starts from.
+// It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
+// draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
+// The metrics use the board's task statuses. tests/book_multi_agent_examples.test.mjs runs the example and compares.
 const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
 const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
   check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
 const coordination = {
-  title: "Shared Publication",
+  title: "Bo’s Appendix Meets a Newer Report",
   timeline: true,
   wires: true,
   frameMs: 1500,
   size: [1040, 316],
   metrics: [
     { id: "revision", label: "Report revision", start: "0" },
-    { id: "ada", label: "Ada’s task", start: "claimed" },
-    { id: "bo", label: "Bo’s task", start: "claimed" },
+    { id: "ada", label: "Ada’s task", start: "running" },
+    { id: "bo", label: "Bo’s task", start: "running" },
   ],
   parts: [
     { id: "ada", label: "Ada", box: BOARD.ada, top: true, as: "multi" },
@@ -1870,7 +1879,7 @@ const coordination = {
   gates: [],
   lanes: [
     { id: "ada-submit", label: "submit", y: 72, from: 270, to: 370 },
-    { id: "ada-back", label: "", y: 104, from: 370, to: 270 },
+    { id: "ada-back", label: "answer", y: 104, from: 370, to: 270 },
     { id: "bo-submit", label: "submit", y: 218, from: 270, to: 370 },
     { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
     { id: "publish", label: "publish", y: 138, from: 670, to: 744 },
@@ -1912,7 +1921,7 @@ const coordination = {
           active: [], gate: "board" },
         { caption: "The report and Ada’s task change in one step.", adaDraft: { show: false }, owners: { show: false },
           adaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
-          active: ["publish"], metrics: { revision: "1", ada: ["done", "ok"] } },
+          active: ["publish"], metrics: { revision: "1", ada: ["completed", "ok"] } },
       ],
     },
     {
@@ -1922,15 +1931,15 @@ const coordination = {
         { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
           active: [], gate: "board" },
-        { caption: "Bo keeps the draft and the task. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
-          refused: { show: true, is: "is-stopped" }, active: ["bo-back"], metrics: { bo: ["open, draft kept", "warn"] } },
+        { caption: "Bo keeps the draft, and the task stays running. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
+          refused: { show: true, is: "is-stopped" }, active: ["bo-back"], metrics: { bo: ["running, draft kept", "warn"] } },
       ],
     },
     {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "Bo reads revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
+        { caption: "Bo is given revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
           active: ["latest"] },
         { latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo’s new draft starts from revision 1.", latest: { show: false }, boDraft: { show: false },
@@ -1938,7 +1947,7 @@ const coordination = {
         { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
         { caption: "Revision 2 keeps the introduction and adds the appendix.", boNew: { show: false }, other: { show: false },
           boDone: { show: true, is: "is-landed" }, rev1: { show: false }, rev2: { show: true }, appendix: { show: true },
-          active: ["publish"], metrics: { revision: "2", bo: ["done", "ok"] } },
+          active: ["publish"], metrics: { revision: "2", bo: ["completed", "ok"] } },
       ],
     },
   ],

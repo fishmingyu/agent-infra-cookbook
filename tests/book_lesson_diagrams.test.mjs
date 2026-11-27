@@ -99,9 +99,9 @@ test("a parent that does not wait answers you while its child reads, and the rep
   const states = frames.map((_, index) => lessonDiagramState("subagents", index)).slice(first);
   const cell = id => diagram.cells.find(item => item.id === id);
   const end = id => cell(id).column + cell(id).span;
-  assert.equal(diagram.stages.at(-1).name, "Keep Talking");
+  assert.equal(diagram.stages.at(-1).name, "Without Waiting");
   // The three stages before it keep their parent, which waits for both results.
-  assert.deepEqual(diagram.stages.map(stage => stage.name), ["Serial Reads", "Parallel Reads", "Comparison", "Keep Talking"]);
+  assert.deepEqual(diagram.stages.map(stage => stage.name), ["One Child", "Two Children", "Compare", "Without Waiting"]);
   // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
   assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
   const answering = states.find(state => state.cells["talk-answer"].status === "Answering");
@@ -123,19 +123,23 @@ test("a parent that does not wait answers you while its child reads, and the rep
   assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
   // The lesson's code card marks the lines that stage runs.
   const lesson = lessons.find(item => item.id === "subagents");
-  assert.deepEqual(Object.keys(lesson.codeSteps), ["Serial Reads", "Parallel Reads", "Keep Talking"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["One Child", "Two Children", "Compare", "Without Waiting"]);
 });
 
-test("a plan waits for the second check", () => {
+test("a plan refuses the comparison until the revised read passes its check", () => {
   const initialCheck = lessonDiagramState("planning", 2).cells;
   assert.equal(initialCheck["source-a"].coverage, 2 / 3);
   assert.equal(initialCheck["source-b"].coverage, 1);
-  const refreshed = lessonDiagramState("planning", 3).cells;
-  assert.equal(refreshed["source-a"].coverage, 1);
-  assert.deepEqual(refreshed["source-b"], initialCheck["source-b"]);
-  assert.equal(refreshed["source-a"].status, "Check pending");
-  assert.equal(refreshed.compare.status, "Waiting for Source A");
-  assert.equal(lessonDiagramState("planning", 4).cells.compare.status, "Ready");
+  const refused = lessonDiagramState("planning", 3).cells;
+  assert.deepEqual([refused.compare.status, refused.compare.tone], ["Refused", "bad"]);
+  // A revision resets A and the comparison; B's verified read stands.
+  const revised = lessonDiagramState("planning", 4).cells;
+  assert.deepEqual([revised["source-a"].status, revised["source-a"].coverage], ["Pending", 0]);
+  assert.deepEqual(revised["source-b"], initialCheck["source-b"]);
+  assert.equal(revised.compare.status, "Waiting for Source A");
+  const passed = lessonDiagramState("planning", 5).cells;
+  assert.deepEqual([passed["source-a"].status, passed["source-a"].coverage, passed.compare.status], ["Verified", 1, "Ready"]);
+  assert.equal(finalFrame("planning").compare.detail, "$18,240 each");
 });
 
 test("one call at a time puts every call and result in Context; one program puts only its result there", () => {
@@ -178,20 +182,32 @@ test("a swarm runs three clerks at most, starts them in item order, and a failed
   assert.deepEqual([end.hardware.status, end["parent-join"].status], ["Unreadable", "5 of 6 totals"]);
 });
 
-test("a teammate's message waits in its mailbox until its next request, and the lead hears the drafter go idle", () => {
+test("a message to an idle teammate waits in its mailbox for the run slot, then starts its next run", () => {
   const frames = lessonDiagrams.teams.stages.flatMap(stage => stage.frames);
   const at = words => lessonDiagramState("teams", frames.findIndex(frame => frame.caption.includes(words))).cells;
-  const mail = at("waits in its mailbox");
-  assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status], ["active", "idle", "Running"]);
-  const delivered = at("next request");
-  assert.deepEqual([delivered["checker-mail"].tone, delivered["checker-note"].tone], ["idle", "ok"]);
+  // max_running = 1: the drafter waits while the checker runs, and the checker waits while the drafter runs.
+  const added = at("max_running = 1");
+  assert.deepEqual([added.checker.status, added.drafter.status], ["Running", "Waiting"]);
+  const refused = at("The Board refuses");
+  assert.deepEqual([refused.t3.status, refused["checker-refused"].tone], ["Pending", "quiet"]);
+  const mail = at("waits in the checker’s mailbox");
+  assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status, mail.drafter.status],
+    ["active", "idle", "Waiting", "Running"]);
+  const woke = at("its second run");
+  assert.deepEqual([woke["checker-mail"].tone, woke["checker-note"].tone, woke.checker.status, woke.drafter.status],
+    ["idle", "ok", "Running", "Idle"]);
+  // The second claim of T3 succeeds, at revision 0, once T1 and T2 are completed.
+  assert.deepEqual([at("its claim of T3 succeeds").t3.detail, at("claims **T1 and T2**").t1.detail],
+    ["checker · revision 1", "drafter · revision 1"]);
   const end = finalFrame("teams");
-  assert.deepEqual([end.drafter.status, end["lead-mail"].tone], ["Idle", "active"]);
-  assert.match(lessonDiagrams.teams.cells.find(cell => cell.id === "lead-mail").detail, /^Drafted travel/);
-  // T3 needs T1 and T2, and nobody claims it in the figure; the drafter's claims move each task's revision on.
+  assert.deepEqual(["t1", "t2", "t3"].map(id => [end[id].status, end[id].detail]),
+    [["Completed", "drafter · revision 2"], ["Completed", "drafter · revision 2"], ["Completed", "checker · revision 2"]]);
+  assert.deepEqual([end.checker.status, end.drafter.status, end.lead.status], ["Stopped", "Stopped", "Answered"]);
   assert.equal(lessonDiagrams.teams.cells.find(cell => cell.id === "t3").needs, "needs T1, T2");
-  assert.equal(end.t3.status, "Pending");
-  assert.deepEqual([at("claims **T1**").t1.detail, end.t1.detail], ["drafter · revision 1", "drafter · revision 2"]);
+  // A teammate's status is one of the team's own: running, waiting, idle or stopped.
+  const statuses = new Set(frames.flatMap(frame => Object.entries(frame.changes)
+    .filter(([id]) => ["checker", "drafter"].includes(id)).map(([, change]) => change.status)));
+  assert.deepEqual([...statuses].sort(), ["Idle", "Running", "Stopped", "Waiting"]);
 });
 
 test("a swarm's table and a handoff's role are requests drawn to scale", () => {

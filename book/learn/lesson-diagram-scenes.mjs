@@ -144,7 +144,7 @@ function programScene(_id, spec, _cell, item) {
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
 // Session, side by side; the Board's task list stands under them. Nothing joins them: what moves is drawn moving.
-const CHIP = { user: "you", notice: "runtime" };
+const CHIP = { user: "you", notice: "runtime", tool: "tool" };
 function teamScene(_id, spec, _cell, item) {
   const of = (kind, owner) => spec.cells.filter(c => c.kind === kind && (!owner || c.member === owner));
   const head = def => {
@@ -256,7 +256,7 @@ const scenes = {
   "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
-      ${name("Quarter Coverage", "loop")}
+      ${name("Quarter Coverage", "tools")}
       ${cell("source-a", { variant: "plan-source", coverage: true })}${cell("source-b", { variant: "plan-source", coverage: true })}
     </div>
     ${cell("compare", { variant: "plan-comparison" })}

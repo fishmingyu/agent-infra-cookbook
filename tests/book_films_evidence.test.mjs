@@ -245,22 +245,31 @@ test("the handoffs film changes the role at the end of the batch, counts the fir
 test("the teams film delivers mail before a busy teammate's next request and lets it wake an idle one", () => {
   const busy = events("teams", { checker: "busy" }).events;
   const sent = busy.findIndex((e) => e.tool === "send_message");
-  const returned = busy.findIndex((e) => e.label.startsWith("read_receipts() →"));
+  const returned = busy.findIndex((e) => e.label.startsWith('expenses("travel") →'));
   const delivered = busy.findIndex((e) => e.label.startsWith("inbox → [Team message] from drafter"));
   // The message waits in the mailbox while the call runs, and enters only between the batch and the next request.
   assert.ok(sent < returned && returned < delivered);
   for (const e of busy.slice(sent, delivered)) assert.equal(e.bars.mailbox.length, 1, e.label);
   assert.equal(busy[delivered].bars.mailbox.length, 0);
   assert.match(busy[delivered + 1].label, /^request → checker/);
+  // The example's run: with max_running=1 the drafter waits for the slot, and the note wakes the idle checker once
+  // the drafter's run has ended.
   const idle = events("teams", { checker: "idle" }).events;
+  assert.equal(events("teams").events.length, idle.length);
   const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored"));
   assert.equal(idle[woke - 1].counter.value, "checker waiting");
+  assert.match(idle[woke - 1].label, /^drafter's run ends/);
   assert.equal(idle[woke].counter.value, "checker running");
-  // Either way the lead hears each run that ended, with its answer, and a claim before T3's needs is refused.
+  const order = (run, ...starts) => starts.map((start) => run.findIndex((e) => e.label.startsWith(start)));
+  // Either way a claim before T3's needs is refused, the drafter publishes before it messages, the checker's second
+  // claim of T3 succeeds, and the lead hears each run that ended, with its answer.
   for (const run of [busy, idle]) {
     assert.equal(run.find((e) => e.label.startsWith('claim_task("T3")')).status, "error");
-    assert.ok(run.some((e) => e.label.startsWith("[Teammate idle] drafter: Drafted")));
-    assert.match(run.at(-1).counter.detail, /^T1 completed · T2 completed · T3 pending$/);
+    const steps = order(run, 'claim_task("T3") refused', 'claim_task("T1")', "publish_task T1, T2", "send_message",
+      'claim_task("T3") at revision 0', "publish_task T3", "[Teammate idle] checker: Totals check: 1050");
+    assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? -1)), JSON.stringify(steps));
+    assert.match(run.at(-1).counter.detail, /^T1 completed · T2 completed · T3 completed$/);
   }
-  assert.deepEqual(labels(idle.at(-1).bars.lead), ["checker idle", "drafter idle"]);
+  assert.deepEqual(labels(idle.at(-1).bars.lead), ["checker idle", "drafter idle", "checker idle"]);
+  assert.deepEqual(labels(busy.at(-1).bars.lead), ["drafter idle", "checker idle"]);
 });
