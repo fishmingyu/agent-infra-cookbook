@@ -678,7 +678,9 @@ test("the compaction figure shrinks what is sent and keeps what is stored, to on
   const after = compact.at(-1);
   assert.deepEqual(["u1", "c1", "q3", "r1"].map((name) => after.sent.set[name]), [0, 0, 0, 0]);
   assert.ok(after.sent.set.sum > 0 && ["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] > 0));
-  assert.ok(compact.slice(0, -1).every((things) => things.stored.set.entry === 0));
+  // Session saves the summary first; in the next frame it takes the turn's place in the request.
+  assert.ok(compact.slice(0, -2).every((things) => things.stored.set.entry === 0));
+  assert.ok(compact.at(-2).stored.set.entry > 0 && !(compact.at(-2).sent.set?.sum > 0));
   assert.equal(after.stored.set.entry, after.sent.set.sum);
   // The same next turn then arrives in both: left alone the request passes the window, compacted it fits.
   const end = run.at(-1).things;

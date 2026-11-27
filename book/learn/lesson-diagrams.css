@@ -477,7 +477,7 @@
 .team-row[data-tone="active"] { background: var(--accent-pale); }
 .team-row[data-tone="ok"] { background: var(--ok-pale); }
 .team-row .player-chip { grid-row: 1 / span 2; align-self: start; }
-.team-text { min-width: 0; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.team-text { min-width: 0; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: break-word; }
 .team-row .diagram-detail { color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--sans); }
 /* What a person wrote is prose; a notice is message content, in code. */
 .team-row.is-prose .team-text { font-family: var(--sans); }
@@ -552,11 +552,11 @@
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px;
 }
 .hand-reply[aria-hidden="true"] { visibility: hidden; }
-.hand-call { color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.hand-call { min-width: 0; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: break-word; }
 .hand-reply.is-answer { grid-template-columns: minmax(0, 1fr) auto; }
 .hand-reply.is-answer .hand-call { font: 400 var(--text-sm) / 1.4 var(--sans); }
 .hand-reply.is-answer > .diagram-detail { display: none; }
-.hand-reply > .diagram-detail { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.hand-reply > .diagram-detail { min-width: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: break-word; }
 .hand-empty { align-self: start; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 .hand-slot:has(> [aria-hidden="false"]) > .hand-empty { visibility: hidden; }
 
@@ -814,7 +814,8 @@
 }
 :is(.program-row, .program-call)[aria-hidden="true"] { visibility: hidden; }
 .program-row .player-chip { flex: 0 0 76px; text-align: center; }
-.program-text { min-width: 0; font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: anywhere; }
+/* Code in a row breaks at its spaces, and inside a name only where the name alone is wider than the row. */
+.program-text { min-width: 0; font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: break-word; }
 .program-row.is-prose .program-text { font: 400 var(--text-sm) / 1.4 var(--sans); }
 .program-call .diagram-detail { margin-left: auto; color: var(--muted); font: 400 var(--text-xs) / 1.45 var(--mono); }
 .program-call.is-program { flex-wrap: wrap; row-gap: 5px; padding-block: 5px 7px; }
@@ -827,7 +828,8 @@
   font: 400 var(--text-xs) / 1.38 var(--mono);
   white-space: pre;
 }
-.diagram-program .program-source code { display: inline; font: inherit; white-space: inherit; }
+/* Each line of the program wraps under its own start (hangingLines), so a long line stays inside its box on a phone. */
+.diagram-program .program-source code { display: block; font: inherit; }
 .program-inner { color: var(--muted); font-size: var(--text-xs); }
 .program-inner span { color: var(--ink); font-family: var(--mono); }
 .program-count .diagram-detail { color: var(--muted); font-size: var(--text-xs); }

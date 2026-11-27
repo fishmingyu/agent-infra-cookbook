@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { codeMarkup, lineScroll, rowLabel } from "../book/learn/player.mjs";
+import { codeMarkup, lineScroll, rowLabel, snapToLine } from "../book/learn/player.mjs";
 import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
@@ -159,7 +159,7 @@ test("the film's panel keeps its note and key point whole, and its code box scro
   assert.match(css, /\.player-code pre \{\n {2}flex-shrink: 1;\n {2}min-height: 0;\n[^}]*overflow: auto;/);
   // The box scrolls once the note and key point are written, and only the box: never the panel or the page.
   const player = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
-  assert.match(player, /const to = lineScroll\(top, top \+ ran\.offsetHeight, pre\.scrollTop, pre\.clientHeight\);\n\s+if \(to !== null\) pre\.scrollTo\(/);
+  assert.match(player, /const to = lineScroll\(top, top \+ ran\.offsetHeight, pre\.scrollTop, pre\.clientHeight\);[\s\S]{0,260}if \(to !== null\) pre\.scrollTo\(/);
   assert.ok(player.indexOf("lineScroll(top, top") > player.indexOf("keyPoint.textContent = run.phases"));
   assert.ok(!/scrollIntoView/.test(player));
 });
@@ -238,4 +238,14 @@ test("the system film keeps the next request in view between turns", () => {
     assert.deepEqual(shown, e.bars.request.map((m) => m.message));
     assert.ok(e.view.code.every((line) => line.length <= 52), "no line passes the film's 52 characters");
   }
+});
+
+test("the code's box scrolls to a line's top and fades the edge it scrolls past, so no line is cut through its letters", () => {
+  assert.equal(snapToLine(47, [8, 27, 46, 65]), 46);
+  assert.equal(snapToLine(3, [8, 27]), 0);
+  const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
+  assert.match(css, /\.player-code pre\[data-more="above below"\] \{\n {2}mask-image/);
+  const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
+  assert.match(source, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]/);
+  assert.match(source, /pre\.scrollTo\(\{ top: snapToLine\(to, tops\)/);
 });

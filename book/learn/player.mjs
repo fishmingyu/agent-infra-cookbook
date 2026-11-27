@@ -130,6 +130,10 @@ export function lineScroll(top, bottom, scrollTop, height) {
   return Math.max(0, Math.round(to));
 }
 
+// A scroll target moved up to the top of the line it falls in (`tops`, each line's top in the box's content), so the
+// box's upper edge never cuts a line through its letters.
+export const snapToLine = (to, tops) => Math.max(0, ...tops.filter((top) => top <= to + 0.5).map(Math.round));
+
 export function playerMarkup(id, { trace = false } = {}) {
   const spec = films[id];
   const where = place(id);
@@ -410,17 +414,19 @@ export function mountPlayer(root) {
     if (ran) {
       const top = ran.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop;
       const to = lineScroll(top, top + ran.offsetHeight, pre.scrollTop, pre.clientHeight);
-      if (to !== null) pre.scrollTo({ top: to, behavior: animate && !reduced ? "smooth" : "instant" });
+      const tops = [...pre.querySelectorAll(".player-line")].map((line) =>
+        line.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop);
+      if (to !== null) pre.scrollTo({ top: snapToLine(to, tops), behavior: animate && !reduced ? "smooth" : "instant" });
     }
     edges();
   }
 
-  // The panel and the log keep their height. Where what one holds is taller, it scrolls, and the edge past which there
-  // is more fades (player.css), as a figure that scrolls inside its card does: so a row the log has scrolled past is
-  // never cut through its text at the log's edge.
+  // The panel, the log and the code's box keep their height. Where what one holds is taller, it scrolls, and the edge
+  // past which there is more fades (player.css), as a figure that scrolls inside its card does: so a row or a line
+  // scrolled past is never cut through its text at the edge.
   const panel = el.querySelector(".player-panel");
   function edges() {
-    for (const box of [panel, log]) {
+    for (const box of [panel, log, el.querySelector(".player-code pre")].filter(Boolean)) {
       const more = [];
       if (box.scrollTop > 1) more.push("above");
       if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) more.push("below");
@@ -429,6 +435,9 @@ export function mountPlayer(root) {
   }
   panel.addEventListener("scroll", edges, { passive: true });
   log.addEventListener("scroll", edges, { passive: true });
+  // The code's box is drawn anew with each view, so its scrolls are heard as they pass through the player.
+  el.addEventListener("scroll", (event) => { if (event.target.matches?.(".player-code pre")) edges(); },
+    { passive: true, capture: true });
 
   function pause() {
     player.playing = false;

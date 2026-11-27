@@ -1,4 +1,4 @@
-import { highlightPython } from "./highlight.mjs";
+import { hangingLines, highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
 import { programMembers } from "./lesson-diagram-content.mjs";
 
@@ -115,7 +115,7 @@ function programScene(_id, spec, _cell, item) {
   };
   const called = key => {
     const [def, state] = item(key);
-    const program = def.kind === "program" ? `<pre class="program-source"><code>${highlightPython(spec.code)}</code></pre>
+    const program = def.kind === "program" ? `<pre class="program-source"><code>${hangingLines(spec.code, highlightPython)}</code></pre>
       <span class="program-inner"><span>members() · expense() × ${programMembers.length}</span> called inside the program</span>` : "";
     return `<div class="program-call${program ? " is-program" : ""}" ${revealed(def, state)}>
       <span class="program-text">${escape(def.title)}</span>${changing(state.detail, state.status)}${program}</div>`;

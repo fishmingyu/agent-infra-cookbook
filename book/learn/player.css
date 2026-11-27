@@ -566,6 +566,12 @@
 .player-log:focus-visible {
   mask-image: none;
 }
+/* The code's box fades the same way over a line's height, so a line scrolled past is never cut through its letters. */
+.player-code pre[data-more="below"] { mask-image: linear-gradient(to bottom, black calc(100% - 20px), transparent); }
+.player-code pre[data-more="above"] { mask-image: linear-gradient(to top, black calc(100% - 20px), transparent); }
+.player-code pre[data-more="above below"] {
+  mask-image: linear-gradient(to bottom, transparent, black 20px, black calc(100% - 20px), transparent);
+}
 /* Three lines of note are reserved, so the key point below keeps its place from event to event. */
 .player-now {
   min-height: calc(var(--text-sm) * 1.5 * 3 + 28px);

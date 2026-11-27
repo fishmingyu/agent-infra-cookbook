@@ -1036,9 +1036,10 @@ const compaction = {
           about: [[stretch(["ins", ...OLD], [])[0], WINDOW_AT]] },
         { caption: "The model writes a short summary.", ask: { set: { out: wide("sum").sum } },
           about: [stretch(["ins", ...OLD], ["sum"])] },
-        { caption: "Session saves the summary; in the request it takes that turn’s place.",
-          stored: { set: { entry: wide("sum").sum } }, sent: { is: "", set: { ...none(...OLD), ...wide("sum") } },
+        { caption: "Session saves the summary.", stored: { set: { entry: wide("sum").sum } },
           about: [stretch([...OWN, ...OLD, "u2", "c2", "q2"], ["sum"])] },
+        { caption: "In the request it takes that turn’s place.", sent: { is: "", set: { ...none(...OLD), ...wide("sum") } },
+          about: [stretch(OWN, ["sum"])] },
       ],
     },
     {
@@ -1047,7 +1048,7 @@ const compaction = {
       frames: [
         { caption: "The next turn arrives in both requests.", ask: { set: none("ins", "out", ...OLD) },
           ...grow("r2", "u3", "c3"), about: [stretch(OWN, ["sum", "u2", "c2", "q2", "r2", "u3", "c3"])] },
-        { ...grow("q1"), about: [stretch([...OWN, ...OLD, "u2", "c2", "q2", "r2", "u3", "c3"], ["q1"])] },
+        { ...grow("q1"), about: [stretch([...OWN, "sum", "u2", "c2", "q2", "r2", "u3", "c3"], ["q1"])] },
         { caption: "Not compacted, the request passes the window and is refused.", plain: { is: "is-over" },
           about: [[WINDOW_AT, stretch([...OWN, ...SPOKEN], [])[0]]] },
         { caption: "Compacted, it fits, and Session still holds every message.",

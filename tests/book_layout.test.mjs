@@ -194,7 +194,7 @@ test("a player's panel and log keep their height, and where one still holds more
   assert.match(rule(css, ".player-log:focus-visible"), /outline: 2px solid var\(--accent\);/);
   assert.ok(css.lastIndexOf(".player-log:focus-visible {\n  mask-image: none;\n}") > css.indexOf('.player-log[data-more="above below"]'));
   const player = read("player.mjs");
-  assert.match(player, /for \(const box of \[panel, log\]\) \{/);
+  assert.match(player, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]\.filter\(Boolean\)\) \{/);
   assert.match(player, /if \(box\.scrollTop \+ box\.clientHeight < box\.scrollHeight - 1\) more\.push\("below"\);/);
   assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);\n\s+log\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
   assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n[^]*?\n\s+edges\(\);\n\s+\}/);
@@ -311,11 +311,14 @@ test("on a phone what is wider than the view keeps its start in view, and the na
   }
   assert.equal(flowState("compaction", 0, 5).caption, "One request passes the mark where compaction starts.");
   assert.equal(stretches[5][0], at(16000));
-  assert.equal(flowState("compaction", 1, 3).caption, "Session saves the summary; in the request it takes that turn’s place.");
+  assert.equal(flowState("compaction", 1, 3).caption, "Session saves the summary.");
   assert.deepEqual(stretches[9], [734, 768]);
+  // Then the summary takes the turn's place at the start of the compacted request, which the phone shows next.
+  assert.equal(flowState("compaction", 1, 4).caption, "In the request it takes that turn’s place.");
+  assert.ok(stretches[10][0] < stretches[9][0], stretches[10]);
   assert.equal(flowState("compaction", 2, 2).caption, "Not compacted, the request passes the window and is refused.");
-  assert.equal(stretches[12][0], at(20000));
-  assert.equal(stretches[13][1], at(20000));
+  assert.equal(stretches[13][0], at(20000));
+  assert.equal(stretches[14][1], at(20000));
   // Saved Facts' rows are as wide as their panel: listing the fact in Conversation 2 keeps the panel's left edge, its
   // role chips and each row's start in view (R09), and so does the last frame, which lights a row in two panels.
   const rows = { said: 560, call: 560, result: 560, listed: 560, copy: 560, fact: 560, asked: 560, answer: 560 };
