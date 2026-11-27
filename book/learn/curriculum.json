@@ -2517,8 +2517,8 @@
           "columns": [
             "",
             "This runtime",
-            "Code Mode",
-            "Programmatic tool calling"
+            "Code Mode over MCP",
+            "Code Mode in the Claude API"
           ],
           "rows": [
             [

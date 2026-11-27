@@ -495,7 +495,8 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.deepEqual(terms.items.map(([source]) => source.match(link)[2]), SOURCES);
   for (const [source] of terms.items) assert.match(source.match(link)[1], /^[A-Z][\w. ]+: \S+( \S+){2,5}$/, source);
   // The table sets the three side by side on what a learner compares, and says what each fits.
-  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode", "Programmatic tool calling"]);
+  // Code Mode is the idea; each column names whose form of it the row describes, as the chapter's table does.
+  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode over MCP", "Code Mode in the Claude API"]);
   assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
     "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
   // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
