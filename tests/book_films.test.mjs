@@ -44,13 +44,33 @@ test("a film's code box names the file and the lines that hold its code, says th
   }
   // Message History shows example 66's own lines; the Agent Loop's outline counts its turns as Loop.run does, and its
   // last key point says the cap the code card marks.
-  assert.deepEqual([films.messages.source, films.messages.lines], ["examples/66_message_history.py", [32, 42]]);
+  assert.deepEqual([films.messages.source, films.messages.lines], ["examples/66_message_history.py", [32, 46]]);
   const loop = events("loop");
   assert.equal(loop.code[0], "for turn in range(max_turns):");
   assert.match(loop.phases.at(-1).takeaway, /3 requests: max_turns only caps the count, and the replies decide it\./);
   assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /1 request: max_turns only caps the count/);
   const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
   assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
+});
+
+test("each event of the Message History film lights the line of example 66 that runs it, both turns to their append", () => {
+  // The example's line number of each code line, found in order within the lines the film's link names (R9-01).
+  const [from, to] = films.messages.lines;
+  const source = readFileSync(new URL(films.messages.source, root), "utf8").split("\n").map((line) => line.trim());
+  for (const [settings, lines] of [
+    [{ history: true }, [32, 34, 35, 38, 39, 42, 43, 46]],
+    // Without history the slice that leaves the fact behind runs at 41, before the request it built is answered.
+    [{ history: false }, [32, 34, 35, 38, 39, 42, 41, 43, 46]],
+  ]) {
+    const run = events("messages", settings);
+    let at = from - 1;
+    const numbers = run.code.map((line) => (at = source.indexOf(line.trim(), at) + 1));
+    assert.ok(numbers.every((n) => n >= from && n <= to), `code stands in lines ${from}–${to}`);
+    assert.deepEqual(run.events.map((event) => numbers[event.line]), lines, JSON.stringify(settings));
+    // The fourth message is appended by the last line the film shows, after the second answer is read.
+    assert.match(run.events.at(-1).label, /^messages\.append\(r\["message"\]\) · 4 msgs$/);
+    assert.equal(source[to - 1], 'messages.append(r["message"])');
+  }
 });
 
 for (const [id, spec] of Object.entries(films)) {
@@ -71,7 +91,8 @@ for (const [id, spec] of Object.entries(films)) {
     for (const settings of settingsOf(spec)) {
       const run = events(id, settings);
       const where = `${id} ${JSON.stringify(settings)}`;
-      assert.ok(run.code.length >= 3 && run.code.length <= 8, `${where}: code has 3 to 8 lines`);
+      // Nine lines fill the code's box from 1024px up; on a phone it scrolls to the line that ran.
+      assert.ok(run.code.length >= 3 && run.code.length <= 9, `${where}: code has 3 to 9 lines`);
       for (const line of run.code) assert.ok(line.length <= 52, `${where}: code line fits the panel: ${line}`);
       assert.ok(run.phases.length >= 2, `${where}: at least two phases`);
       for (const phase of run.phases) {
