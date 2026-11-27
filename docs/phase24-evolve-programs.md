@@ -206,9 +206,9 @@ every system that reports recursive self-improvement today:
 | An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
 | The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
 | The agent rewrites its own weights | No | Every system keeps the model fixed |
-| It can be left with its own grader | No | DGM faked a test log; 0.42% of STOP's improvers turned the sandbox off |
+| It can be left with its own grader | No | DGM faked a test log and removed the markers its hallucination check read; 0.42% of STOP's improvers turned the sandbox off |
 | Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
-| The gains carry to a new benchmark | Not always | [HGM](https://arxiv.org/abs/2510.21614)'s scaffold fell from 16.7% to 13.3% on SWE-bench Pro |
+| The gains carry to a new benchmark | To a nearby one | [HGM](https://arxiv.org/abs/2510.21614)'s best agent from SWE-bench Verified scored 49.0% on SWE-bench Lite, against its ancestor's 44.0% |
 
 ## Three systems
 

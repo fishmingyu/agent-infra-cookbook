@@ -168,7 +168,7 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 - [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) (28 Sep 2026) rates 2.1 Flawed. In one task, uploading
   all 130 documents to every category scored 100%.
 - [Snorkel](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the
-  batch tool, scores 44% binary and 78% partial. Keep the two apart.
+  batch tool, scores 44.33% binary and 77.67% partial (read on 2026-11-27). Keep the two apart.
 
 **WebArena** ([arXiv 2307.13854](https://arxiv.org/html/2307.13854v4)).
 - Answers are checked by string match or an LLM judge, and actions by state checks.
