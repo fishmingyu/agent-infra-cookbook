@@ -36,8 +36,8 @@ agent/
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
               tools, skills, plans, retrieval and search indexes, programs, coordination, teams,
-              capabilities, budgets, workspace checkpoints and layers, always-on agents, self-improvement
-              (prompts, skills, evolved code), and recovery: responses, model steps, phases, scheduling,
+              capabilities, budgets, workspace checkpoints and layers, always-on agents, benchmark tasks,
+              self-improvement (prompts, skills, evolved code), and recovery: responses, model steps, phases, scheduling,
               summary jobs
   cli.py      python -m agent
 ```

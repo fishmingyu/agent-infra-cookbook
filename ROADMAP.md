@@ -158,6 +158,12 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] A copy of the agent's own tool evolved the same way; a fake test log or an edit to the grader is refused
 - [ ] Islands and novelty in the archive, and evaluation spread over several processes
 
+## [Phase 25: Benchmarks](docs/phase25-benchmarks.md)
+
+- [x] `ResolveTask` and `Resolver`: a SWE-bench-shaped task validated before its trials, a patch graded on a fresh copy with the test files reset, and an optional audit of the diff
+- [x] A run graded by the final state it leaves, with an infeasible task, null baselines and parameters drawn per trial (example 65)
+- [ ] A web task graded by its server's database, and a held-out task set that is refreshed
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,

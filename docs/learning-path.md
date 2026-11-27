@@ -10,18 +10,18 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The interactive learning page is the book's entry point. It is one course of 50 lessons, read in order, with
+The interactive learning page is the book's entry point. It is one course of 52 lessons, read in order, with
 two kinds of lesson:
 
-- **Core lessons:** 23 lessons (one introduction and 22 questions), about 170 minutes of estimated activity.
+- **Core lessons:** 24 lessons (one introduction and 23 questions), about 180 minutes of estimated activity.
   They are enough to understand an agent with a stored session, a managed context, extensions,
   controlled effects that an injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in a
-  workspace, outcome checks, and changes the agent proposes to its own prompt and code that a fixed evaluator
-  must accept.
-- **Optional deep dives:** 27 lessons, marked with an asterisk, on
+  workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes
+  to its own prompt and code that a fixed evaluator must accept.
+- **Optional deep dives:** 28 lessons, marked with an asterisk, on
   streaming, retries, structured output, prompt caching, branches, search indexes, memory, isolation levels, tool
   search, tool programs, async tools, handoffs, coordination, agent teams, recovery, steering, always-on agents,
-  commands, checkpoints, workspace layers, a shared token budget, tracing, skills from experience and an agent that
+  commands, checkpoints, workspace layers, grading by final state, a shared token budget, tracing, skills from experience and an agent that
   edits its own tool. A reader may skip any of them.
 
 The course starts with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
@@ -56,7 +56,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Subagents → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes → Optimize the Prompt → Evolve a Program.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Prompt Injection → Subagents → Agent Swarm → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes → Resolved → Optimize the Prompt → Evolve a Program.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -125,12 +125,14 @@ owning guide.
 | 38. Workspace Layers | Deep dive | [Phase 18 · Coding workspace](phase18-workspace.md) |
 | 39. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 40. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 41. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 42. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
-| 43. Optimize the Prompt | Core | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 44. Skills From Experience | Deep dive | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 45. Evolve a Program | Core | [Phase 24 · Evolve programs and tools](phase24-evolve-programs.md) |
-| 46. An Agent That Edits Itself | Deep dive | [Phase 24 · Evolve programs and tools](phase24-evolve-programs.md) |
+| 41. Resolved | Core | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
+| 42. Final State | Deep dive | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
+| 43. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 44. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 45. Optimize the Prompt | Core | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 46. Skills From Experience | Deep dive | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 47. Evolve a Program | Core | [Phase 24 · Evolve programs and tools](phase24-evolve-programs.md) |
+| 48. An Agent That Edits Itself | Deep dive | [Phase 24 · Evolve programs and tools](phase24-evolve-programs.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

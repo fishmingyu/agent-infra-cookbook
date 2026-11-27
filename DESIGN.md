@@ -323,10 +323,13 @@ in the configuration column. Status uses text as well as semantic colour.
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
   nothing. On a phone the part and the buttons take a row under the title.
 - **A schedule at rest:** a bar the clock has not reached stands as the plan, a `line-strong` hairline and its name
-  in `faint`, so a time figure shows its whole schedule before Play; the bar takes its fill when the clock reaches it.
+  in `faint`, so a time figure shows its whole schedule before Play; the bar takes its fill when the clock reaches it,
+  and the plan stays under the part the clock has not reached. A bar is opaque, and the clock's cursor stands under
+  the bars and over the grid, so it never crosses a bar's words; a wait's dashed line keeps its words on the surface.
   A lesson diagram's status is a status pill of its cell's tone, so a schedule reads as a queue of tasks: running in
   `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
-  of text it replaced, so a bar keeps its height.
+  of text it replaced, so a bar keeps its height. A bar's name and status never leave it: the name ends in an
+  ellipsis, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title says both.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
@@ -627,13 +630,32 @@ about what a request carries, it is requests drawn to one scale, in groups that 
 side, with no window when the window is not the subject. A diagram reserves
 space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
 grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
-frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled
-state. The optional run trace under **Go deeper** exposes the individual events and alternative conditions.
+frames for reading. Pause freezes both motion and reading time. Reduced motion shows the settled state. The optional
+run trace under **Go deeper** exposes the individual events and alternative conditions.
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
 evidence can be seen, and count its reading time from that point. Keep a finished comparison on screen while the
 second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
 subtotal, show the updated value as that item lands.
+
+**Motion of a lesson diagram.** Every lesson diagram moves through `lesson-diagram-motion.mjs`, with one set of
+tokens, taken from the flow figures so the book has one motion and not two:
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; changed words, a status or a count cross-fade, the old words laid over the new where they stood. |
+| `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
+| `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A transfer: the pill fades in at its source, travels, and fades out as what it carries appears. Pills leaving one place together set off 120ms apart. |
+| `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor and the bars glide to the frame reached, and a measure (a plan's coverage) fills. |
+
+Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
+source shows its change, then its pill leaves; the target changes when the pill lands; a cell named in the frame's
+`then` changes once every pill has landed. A bar the clock reaches starts as the cursor reaches it, and one that
+ends in the frame changes as it ends. The sentence waits until all of that has moved. Play and the next-frame button
+play a frame this way; a seek backwards or across frames settles everything at once, with no pill, since the moves
+between are not the last frame's. A seek that interrupts a motion starts from where the cursor and the bars stand,
+so nothing jumps. Nothing in a diagram changes `display` or size while it moves: rows keep their room unseen, and a
+placeholder such as "Empty" gives way as the first row arrives.
 
 Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
 message rows, matching the message width. Draw dividers in the same stage coordinate system as the

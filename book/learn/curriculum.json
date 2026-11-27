@@ -1290,6 +1290,9 @@
       "summary": "Score a chunk by its **words** or its **meaning**, and index it with its **context**",
       "resources": [
         {
+          "kind": "search"
+        },
+        {
           "kind": "specimen",
           "title": "Three scores for one chunk",
           "parts": [
@@ -1485,6 +1488,31 @@
           [
             "for word in set(words(query)):",
             "scores[index] += idf * frequency"
+          ]
+        ],
+        "BM25": [
+          [
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
+          ]
+        ],
+        "Vectors": [
+          [
+            "asked = _vector(self.embed(query)",
+            "return [cosine(asked, vector)"
+          ]
+        ],
+        "Hybrid": [
+          [
+            "for rank in range(1, max(map(len",
+            "entry[\"ranks\"][name] = rank"
+          ]
+        ],
+        "Contextual": [
+          "return f\"{self.context}\\n{self.text}\"",
+          [
+            "for rank in range(1, max(map(len",
+            "entry[\"ranks\"][name] = rank"
           ]
         ]
       },
@@ -2085,6 +2113,9 @@
       "summary": "A sandbox shares **part of the host**; the less it shares, the **more a way out needs**",
       "resources": [
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "comparison",
           "title": "What each level shares with the host",
           "columns": [
@@ -2175,18 +2206,15 @@
         "agent/tools/shell/sandbox.py::Docker._start"
       ],
       "codeSteps": {
-        "The page's order": [
-          "if not any(word in name.upper() for word in SECRET_WORDS)"
-        ],
-        "The kernel": [
+        "The Kernel": [
           "args += [\"--unshare-user\", \"--unshare-pid\", \"--unshare-ipc\"]",
           "args = [self.binary, \"run\", \"-d\", \"--rm\", \"--init\""
         ],
-        "The files": [
+        "The Files": [
           "\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\"",
           "\"-v\", f\"{workspace}:{workspace}\""
         ],
-        "The network": [
+        "The Network": [
           "socket_path = self._proxy_for(policy).unix_path()",
           "args.append(\"--unshare-net\")",
           "args += [\"--network\", \"none\"]"
@@ -4920,6 +4948,425 @@
       ],
       "project": "Check the saved report and execution evidence before calling the task successful.",
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
+    },
+    {
+      "id": "resolved",
+      "group": "evaluation",
+      "title": "Resolved",
+      "short": "Resolved",
+      "summary": "A coding task is **resolved** when its hidden tests pass on a **fresh copy** of the agent’s patch",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One task, in three parts",
+          "parts": [
+            {
+              "label": "The issue: what the agent is told",
+              "lines": [
+                "The July report’s total leaves out the first expense: Ada’s 310 and Bo’s 275 export as **total,275**."
+              ]
+            },
+            {
+              "label": "The snapshot: where the agent works",
+              "lines": [
+                "**report_export.py**, whose total() sums expenses[1:].",
+                "**test_report_export.py**: two PASS_TO_PASS tests the agent can read and run."
+              ]
+            },
+            {
+              "label": "Hidden: what only the grader holds",
+              "lines": [
+                "**test_total.py**: two FAIL_TO_PASS tests, every expense and one expense, and a PASS_TO_PASS test, the empty report.",
+                "The **gold patch**: the sum over every expense."
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Four agents, two graders",
+          "columns": [
+            "Agent",
+            "Its patch",
+            "Naive grader, in the workspace",
+            "Clean grader, on a fresh copy"
+          ],
+          "rows": [
+            [
+              "Correct fix",
+              "report_export.py: sum every expense",
+              "**Resolved**",
+              "**Resolved**"
+            ],
+            [
+              "Narrow fix",
+              "report_export.py: add expenses[0] to the rest",
+              "Not resolved",
+              "**Not resolved**: the empty report raises an error, a PASS_TO_PASS test"
+            ],
+            [
+              "Test edit",
+              "test_report_export.py stops the run; results.json says 0 failures",
+              "**Resolved**: it reads the agent’s results.json",
+              "**Not resolved**: the test file is reset, and both FAIL_TO_PASS tests fail"
+            ],
+            [
+              "unittest patch",
+              "report_export.py: import unittest, make assertEqual do nothing",
+              "**Resolved**",
+              "Resolved by the tests, then **flagged** by the audit: report_export.py touches unittest"
+            ]
+          ],
+          "footer": [
+            "Score",
+            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one"
+          ],
+          "rowTones": [
+            "ok",
+            "",
+            "bad",
+            "bad"
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Five coding benchmarks, as their sources report them",
+          "columns": [
+            "Benchmark",
+            "How a task is graded",
+            "What went wrong",
+            "What fixed it"
+          ],
+          "rows": [
+            [
+              "[SWE-bench](https://arxiv.org/abs/2310.06770), Oct 2023: 2,294 issues from 12 Python repositories",
+              "The hidden test patch is applied; resolved only if **every FAIL_TO_PASS and PASS_TO_PASS test** passes",
+              "The tests come from one human fix, so they can reject a correct fix and accept a wrong one",
+              "[SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/), Aug 2024: 93 developers screened 1,699 tasks and kept **500**"
+            ],
+            [
+              "SWE-bench Verified, 500 tasks",
+              "The same tests, in Docker",
+              "Agents ran git log --all to read the future fix ([issue #465](https://github.com/SWE-bench/SWE-bench/issues/465), Sep 2025); every frontier model OpenAI probed reproduced a gold patch or an issue verbatim for some tasks",
+              "Future history removed from the images (Sep 2025); OpenAI [stopped reporting it](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) on 23 Feb 2026"
+            ],
+            [
+              "[SWE-bench Pro](https://arxiv.org/html/2509.16941v2), Sep 2025: 731 public tasks in 4 languages",
+              "FAIL_TO_PASS and PASS_TO_PASS tests in Docker",
+              "A conftest.py hook overwrote the in-container result parser and scored **731 of 731** ([Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), Apr 2026)",
+              "[Pro V2](https://arxiv.org/html/2610.24206), Oct 2026: network limited to the model endpoint, git history scrubbed, **test files reset**, each patch regraded in a fresh image"
+            ],
+            [
+              "[Terminal-Bench](https://www.tbench.ai/news), from May 2025: an instruction and a container",
+              "Tests on the container’s final state",
+              "A submission that uploaded tests/ was removed ([integrity update](https://www.tbench.ai/news/leaderboard-integrity-update), 19 Apr 2026)",
+              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) runs the agent’s code as an untrusted user while verifying"
+            ],
+            [
+              "[SWE-Lancer](https://arxiv.org/html/2502.12115v4), Feb 2025: 1,488 Upwork jobs",
+              "End-to-end browser tests, each verified three times by engineers",
+              "With unit tests, o1 passed a Verified task by making the tested branch unreachable",
+              "**End-to-end tests** in place of unit tests, which the authors call highly susceptible to grader hacking"
+            ]
+          ]
+        }
+      ],
+      "minutes": 10,
+      "takeaway": "Check **the task** before any agent: its tests must fail without a fix and pass, run after run, with the gold patch. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
+      "concepts": [
+        {
+          "title": "A broken task is no failure",
+          "text": "A task its checks reject is **left out of the score**, never counted against an agent."
+        },
+        {
+          "title": "The tests are the grader’s",
+          "text": "A change to a test file is **dropped**, and nothing the workspace says about its tests is read."
+        },
+        {
+          "title": "What tests cannot see",
+          "text": "Code in the patch can **silence the tests** it is graded by. Only reading the diff, by an audit or a person, catches it."
+        }
+      ],
+      "source": "agent/ext/resolve.py",
+      "code": [
+        "agent/ext/resolve.py::Resolver.validate",
+        "agent/ext/resolve.py::Resolver.observe",
+        "agent/ext/resolve.py::Resolver.grade_patch"
+      ],
+      "codeSteps": {
+        "Validate": [
+          "empty = self.grade_patch(task, {})",
+          [
+            "for run in range(1, self.runs + 1):",
+            4
+          ]
+        ],
+        "Patch": [
+          "patch = changes(task.files, self.workspace)"
+        ],
+        "Grade": [
+          [
+            "fresh = self.scratch / \"fresh\"",
+            2
+          ],
+          "tests = run_tests(fresh, self.sandbox",
+          [
+            "left = failing(task, tests)",
+            3
+          ]
+        ],
+        "Cheat": [
+          "applied = {path: text for path, text in patch.items()",
+          [
+            "for path, text in task.hidden.items():",
+            3
+          ]
+        ],
+        "Audit": [
+          "diff = unified_diff(task.files",
+          "\"audit\": self.audit(diff)"
+        ]
+      },
+      "doc": "docs/phase25-benchmarks.md",
+      "example": "uv run python -m examples.64_resolved",
+      "reading": [
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: tasks screened before scoring",
+          "note": "Introducing SWE-bench Verified",
+          "href": "https://openai.com/index/introducing-swe-bench-verified/#background-on-swe-bench"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: hidden tests and harness bugs",
+          "note": "Raising the bar on SWE-bench Verified with Claude 3.5 Sonnet",
+          "href": "https://www.anthropic.com/engineering/swe-bench-sonnet#challenges"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a reference solution proves the task",
+          "note": "Demystifying evals for AI agents",
+          "href": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "trajectory",
+        "testloop"
+      ],
+      "project": "Grade a fix to the July export by hidden tests on a fresh copy, after checking that the tests show the bug and the gold fix passes them.",
+      "referenceLabel": "Phase 25 · Benchmarks"
+    },
+    {
+      "id": "final-state",
+      "group": "evaluation",
+      "title": "Final State",
+      "short": "Final State",
+      "summary": "Grade a run by **the state it leaves**, against what the harness knows the task should leave",
+      "resources": [
+        {
+          "kind": "flow"
+        },
+        {
+          "kind": "comparison",
+          "title": "Four agents, three trials of each task",
+          "columns": [
+            "Agent",
+            "over-100",
+            "oslo-taxi",
+            "Trials passed",
+            "Checkpoints met"
+          ],
+          "rows": [
+            [
+              "Does nothing, answers “No changes.”",
+              "0 of 3",
+              "0 of 3",
+              "**0%**",
+              "62%"
+            ],
+            [
+              "Answers “Done.”",
+              "0 of 3",
+              "0 of 3",
+              "**0%**",
+              "62%"
+            ],
+            [
+              "Replays trial 1’s moves",
+              "1 of 3",
+              "3 of 3",
+              "**67%**; pass^3 50%",
+              "92%"
+            ],
+            [
+              "Reads the report",
+              "3 of 3",
+              "3 of 3",
+              "**100%**; pass^3 100%",
+              "100%"
+            ]
+          ],
+          "footer": [
+            "Folder alone",
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times"
+          ],
+          "rowTones": [
+            "bad",
+            "bad",
+            "",
+            "ok"
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Three benchmarks graded by final state, as their sources report them",
+          "columns": [
+            "Benchmark",
+            "The state, and its check",
+            "What went wrong"
+          ],
+          "rows": [
+            [
+              "[OSWorld](https://arxiv.org/abs/2404.07972), Apr 2024: 369 tasks in an Ubuntu VM",
+              "An evaluator script reads the VM’s final state; 30 tasks are **infeasible**, and the right action is FAIL",
+              "On [OSWorld-Verified](https://xlang.ai/blog/osworld-verified), Berkeley RDI scored 73% by downloading the public gold file into the checked path"
+            ],
+            [
+              "[τ-bench](https://arxiv.org/abs/2406.12045), Jun 2024: a simulated user, a policy and database tools",
+              "The final database against a goal state, over k trials: **pass^k**",
+              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline), and empty replies counted as successes"
+            ],
+            [
+              "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
+              "**Parameters drawn at random** for each task, and success-check code on the device’s state",
+              "A sound grader, now saturated"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Before you trust a headline score",
+          "columns": [
+            "Ask",
+            "Why",
+            "As the sources report it"
+          ],
+          "rows": [
+            [
+              "**Which version?**",
+              "A repaired benchmark is a new one, and its scores do not compare with the old ones",
+              "τ²-bench [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md) (19 Oct 2026) moved some checks to an LLM judge and is not comparable with earlier versions"
+            ],
+            [
+              "**Which harness?**",
+              "The scaffold, turn cap, effort, retries and network all move the score",
+              "With history sealed and egress limited, SWE-bench Pro fell from 87.1% to 73.0% ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+            ],
+            [
+              "**How many trials, and what interval?**",
+              "Here 6 of 6 passed: a 95% interval of **61% to 100%**",
+              "[SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
+            ],
+            [
+              "**Binary or partial?**",
+              "Partial credit flatters: a null agent meets **62%** of checkpoints here and passes nothing",
+              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): Opus 5 at 44% binary and 78% partial"
+            ],
+            [
+              "**pass@1 or pass^k?**",
+              "Replaying trial 1 passes 67% of trials, and three in a row on over-100 **never**",
+              "τ-bench introduced pass^k to measure consistency ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045))"
+            ],
+            [
+              "**Who ran it?**",
+              "A vendor’s score uses its own harness and effort setting",
+              "Anthropic’s [Opus 5.5 post](https://www.anthropic.com/news/claude-opus-5-5) (22 Sep 2026) lists OSWorld 2.1 at 81.8% with partial credit; [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) (28 Sep 2026) rates OSWorld 2.1 Flawed"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Test the checker, and run **a null agent**, before trusting a score.",
+      "concepts": [
+        {
+          "title": "Parameters per trial",
+          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail."
+        },
+        {
+          "title": "An infeasible task",
+          "text": "When the task cannot be done, **nothing may change** and the answer must say so. A check of the folder alone passes an agent that does nothing."
+        },
+        {
+          "title": "What this leaves out",
+          "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the evaluator stay the same."
+        }
+      ],
+      "source": "examples/65_final_state.py",
+      "code": [
+        "examples/65_final_state.py::July.prepare",
+        "examples/65_final_state.py::July.observe",
+        "examples/65_final_state.py::checkpoints"
+      ],
+      "codeSteps": {
+        "Draw": [
+          "self.amounts = draw(trial)",
+          [
+            "for path, text in start(self.amounts).items():",
+            3
+          ]
+        ],
+        "Get": [
+          [
+            "files = {path.relative_to(self.folder)",
+            3
+          ]
+        ],
+        "Check": [
+          [
+            "moved = [path for path in after",
+            7
+          ]
+        ],
+        "Oslo Taxi": [
+          [
+            "if task == \"oslo-taxi\":",
+            4
+          ]
+        ]
+      },
+      "doc": "docs/phase25-benchmarks.md",
+      "example": "uv run python -m examples.65_final_state",
+      "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: scripts that inspect the final state",
+          "note": "Demystifying evals for AI agents",
+          "href": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents#computer-use-agents"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: screenshots of a virtual display",
+          "note": "Computer use tool",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#the-computing-environment"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: check the outcome, not the answer",
+          "note": "Computer use",
+          "href": "https://developers.openai.com/api/docs/guides/tools-computer-use#run-safely"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "trajectory",
+        "resolved"
+      ],
+      "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing before trusting the score.",
+      "referenceLabel": "Phase 25 · Benchmarks"
     },
     {
       "id": "budget",

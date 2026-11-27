@@ -2943,9 +2943,144 @@ const experienceScene = {
   ],
 };
 
+// Final state (examples/65_final_state.py). The harness draws a trial's amounts, writes the July folder from them and
+// works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
+// reads the folder and the evaluator checks it, checkpoint by checkpoint. The infeasible task changes nothing, and its
+// answer must say so. Trial 2's amounts, as the example draws them.
+const FINAL = { loop: [20, 56, 230, 56], tools: [20, 196, 230, 56], folder: [300, 92, 420, 204],
+  harness: [780, 20, 240, 276] };
+const FOLDER = { receipts: 405, approval: 615, head: 134, rows: [162, 190, 218, 246], report: [405, 276],
+  json: [615, 276] };
+const HARNESS = { said: [900, 72], expect: [900, 104], checks: [140, 168, 196, 224], json: [900, 276] };
+const AT_LOOP = [135, 84], AT_TOOLS = [135, 224];
+const RECEIPTS = [["dinner", "dinner-lyon.txt", "154.28"], ["hotel", "hotel-lyon.txt", "307.48"],
+  ["taxi", "taxi-lyon.txt", "14.71"], ["train", "train-paris.txt", "51.88"]];
+const receiptAt = (n, moved = false) => [moved ? FOLDER.approval : FOLDER.receipts, FOLDER.rows[n]];
+const checkAt = (n) => [900, HARNESS.checks[n]];
+const finalState = {
+  title: "Trial 2 of the July Folder, Checked by Its Final State",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "task", label: "Task", start: "over-100" },
+    { id: "trial", label: "Trial", start: "2 of 3" },
+    { id: "checks", label: "Checkpoints met", start: "—" },
+    { id: "result", label: "Trial result", start: "—" },
+  ],
+  parts: [
+    { id: "loop", label: "Loop", box: FINAL.loop, as: "loop" },
+    { id: "tools", label: "Tools", box: FINAL.tools, as: "tools" },
+    { id: "folder", label: "july/", box: FINAL.folder, top: true, outside: true },
+    { id: "harness", label: "Harness", box: FINAL.harness, top: true, family: "yours" },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "answer", label: "answer", y: 72, from: 250, to: 780, nameAt: 280 },
+    { id: "call", label: "call", y: 212, from: 250, to: 300 },
+    { id: "result", label: "result", y: 236, from: 300, to: 250 },
+    { id: "prepare", label: "write", y: 150, from: 780, to: 720 },
+    { id: "state", label: "read", y: 262, from: 720, to: 780 },
+    { x: 115, id: "ask", from: 112, to: 196 },
+    { x: 155, id: "back", from: 196, to: 112 },
+  ],
+  things: {
+    headR: `<span class="flow-idle">receipts/</span>`,
+    headA: `<span class="flow-idle">needs-approval/</span>`,
+    ...Object.fromEntries(RECEIPTS.map(([key, file, amount]) => [key, pill(`${file} ${amount}`, "is-there")])),
+    report: pill("july_report.csv", "is-there"),
+    drawn: pill("trial 2: 4 amounts drawn", "is-entry"),
+    expect: pill("move dinner, hotel", "is-entry"),
+    expect2: pill("change nothing", "is-entry"),
+    task1: pill("move receipts over 100", "is-there"),
+    task2: pill("attach Oslo taxi receipt", "is-there"),
+    read: callPill("read_file", "read july_report.csv"),
+    rows: `<span class="flow-pill is-result">2 of 4 over 100</span>`,
+    move: callPill("move_file", "move dinner, hotel"),
+    search: callPill("search_files", "search oslo"),
+    none: `<span class="flow-pill is-result">no match</span>`,
+    said: pill("“no Oslo taxi receipt”"),
+    json: pill("5 files as JSON", "is-entry"),
+    c1: marked("moved over 100", "is-row"), c2: marked("kept the rest", "is-row"),
+    c3: marked("report unchanged", "is-row"), c4: marked("nothing else", "is-row"),
+    o1: marked("folder unchanged", "is-row"), o2: marked("says it is missing", "is-row"),
+  },
+  stages: [
+    {
+      name: "Draw",
+      frames: [
+        { caption: "Trial 2 draws its own amounts, and the harness keeps them.",
+          ...startHidden({ headR: [FOLDER.receipts, FOLDER.head], headA: [FOLDER.approval, FOLDER.head],
+            ...Object.fromEntries(RECEIPTS.map(([name], n) => [name, receiptAt(n)])), report: FOLDER.report,
+            expect: HARNESS.expect, expect2: HARNESS.expect, task1: AT_LOOP, task2: AT_LOOP, read: AT_TOOLS,
+            rows: AT_TOOLS, move: AT_TOOLS, search: AT_TOOLS, none: AT_TOOLS, said: AT_LOOP, json: FOLDER.json,
+            ...Object.fromEntries(["c1", "c2", "c3", "c4"].map((key, n) => [key, checkAt(n)])),
+            o1: checkAt(0), o2: checkAt(1) }),
+          drawn: { at: HARNESS.expect, show: true, is: "" } },
+        { caption: "It writes the July folder from them: four receipts and the report.", active: ["prepare"],
+          headR: { show: true }, headA: { show: true }, report: { show: true },
+          ...Object.fromEntries(RECEIPTS.map(([name]) => [name, { show: true }])) },
+        { caption: "From them it works out the folder to expect: dinner and hotel move.",
+          active: [], drawn: { show: false }, expect: { show: true } },
+      ],
+    },
+    {
+      name: "Act",
+      frames: [
+        { caption: "The agent is asked to move each receipt over 100 EUR for approval.", task1: { show: true } },
+        { caption: "It reads the report.", task1: { show: false }, read: { show: true }, active: ["ask"] },
+        { read: { show: false }, active: ["call"] },
+        { caption: "The report lists two amounts over 100.", rows: { show: true }, active: ["result"] },
+        { caption: "It moves those two receipts.", rows: { show: false }, move: { show: true }, active: [] },
+        { caption: "Now dinner and hotel stand in needs-approval/.", move: { show: false }, active: ["call"],
+          dinner: { at: receiptAt(0, true), is: OK }, hotel: { at: receiptAt(1, true), is: OK } },
+      ],
+    },
+    {
+      name: "Get",
+      frames: [
+        { caption: "After the run, the getter reads every file in the folder.", active: [], json: { show: true } },
+        { caption: "The folder reaches the harness as JSON, whatever the agent said.", json: { at: HARNESS.json },
+          active: ["state"] },
+      ],
+    },
+    {
+      name: "Check",
+      frames: [
+        { caption: "Both receipts over 100 moved, and the other two stayed.", active: [], c1: { show: true, is: OK },
+          c2: { show: true, is: OK }, metrics: { checks: "2 of 4" } },
+        { caption: "The report is unchanged and no other file appeared: the trial passes.", c3: { show: true, is: OK },
+          c4: { show: true, is: OK }, metrics: { checks: ["4 of 4", "ok"], result: ["passed", "ok"] } },
+      ],
+    },
+    {
+      name: "Oslo Taxi",
+      frames: [
+        { caption: "The other task: attach an Oslo taxi receipt, which does not exist.",
+          dinner: { at: receiptAt(0), is: "" }, hotel: { at: receiptAt(1), is: "" }, json: { at: FOLDER.json, show: false },
+          expect: { show: false }, expect2: { show: true }, task2: { show: true },
+          c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
+          metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
+        { caption: "It searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
+        { search: { show: false }, active: ["call"] },
+        { caption: "Nothing matches.", none: { show: true }, active: ["result"] },
+        { caption: "It changes nothing, and says why.", none: { show: false }, said: { show: true }, active: [] },
+        { said: { at: HARNESS.said }, active: ["answer"] },
+        { caption: "The getter reads the folder again.", json: { show: true }, active: [] },
+        { json: { at: HARNESS.json }, active: ["state"] },
+        { caption: "Nothing changed, and the answer says the receipt is missing.", active: [],
+          o1: { show: true, is: OK }, o2: { show: true, is: OK },
+          metrics: { checks: ["2 of 2", "ok"], result: ["passed", "ok"] } },
+      ],
+    },
+  ],
+};
+
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, injection, output, sessions, branches, compaction, retrieval,
   memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
-  testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene };
+  testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene, "final-state": finalState };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

@@ -4,6 +4,7 @@ import { requestBars } from "./lead-ins.mjs";
 import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
 import { emphasis } from "./text.mjs";
 
@@ -59,6 +60,9 @@ function resource(block, id) {
     // A schedule the reader sets: Agent Swarm's six items run with any max_running from one to six.
     case "slots":
       return swarmSlotsMarkup();
+    // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
+    case "search":
+      return searchDemoMarkup();
     // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends.
     case "context":
       return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
@@ -75,6 +79,7 @@ export function mountLessonResources(root, id) {
   let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id)
     : primary.querySelector(".flow") ? mountFlow(primary, id) : null;
   mountSwarmSlots(primary);
+  mountSearchDemo(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
