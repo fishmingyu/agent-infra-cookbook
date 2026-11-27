@@ -1638,6 +1638,10 @@ li {
 .code-now > span[aria-hidden="true"] { visibility: hidden; }
 .code-now i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
+.code-about code {
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--chip); color: var(--ink);
+  white-space: nowrap; font: 400 var(--text-xs) / 1 var(--mono);
+}
 .code-runners {
   display: inline-flex; width: max-content; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--chip);
 }

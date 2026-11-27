@@ -6,8 +6,8 @@ import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
 import { TOOLS_STAGES } from "../book/learn/tools-walkthrough.mjs";
 
 import {
-  CODE_ROOM, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges, needsKey,
-  snippetFolds, stageGaps,
+  CODE_ROOM, aboutMarkup, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges,
+  needsKey, snippetFolds, stageGaps,
 } from "../book/learn/code-card.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
@@ -39,6 +39,15 @@ test("the card shows the code with its own line numbers and links to those lines
   assert.match(markup, />uv run python -m examples\.10_subagents</);
   assert.match(markup, /Runs offline/);
   assert.equal(codeCardMarkup({ id: "x" }), "");
+});
+
+test("the Run tab sets a command or flag the example's docstring puts in backticks as code that keeps on one line", () => {
+  assert.equal(aboutMarkup("refuses `cat > ~/.ssh/config`; with `--sandbox auto` it <stops>"),
+    "refuses <code>cat &gt; ~/.ssh/config</code>; with <code>--sandbox auto</code> it &lt;stops&gt;");
+  assert.match(codeCardMarkup({ ...lesson, exampleAbout: "Run `sh setup.sh`." }),
+    /<p class="code-about">Run <code>sh setup\.sh<\/code>\.<\/p>/);
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(css.match(/\.code-about code \{[^}]*\}/)[0], /white-space: nowrap/);
 });
 
 test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {

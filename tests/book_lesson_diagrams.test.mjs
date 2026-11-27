@@ -77,8 +77,9 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(waiting["parallel-a"].status, "Finished");
   assert.equal(waiting["parallel-compare"].status, "");
 
-  // Async Tools, as examples/15_async_tools.py runs: style finishes while request 3 is out and waits for request 4;
-  // the contact lookup starts while the page is still being read, and the page enters the request after it ends.
+  // Async Tools, as examples/15_async_tools.py runs and prints it (book_extensions_examples.test.mjs compares the
+  // two): style finishes while request 3 is out and waits for request 4; the contact lookup starts while the page is
+  // still being read, and the page enters the request after it ends.
   const queued = lessonDiagramState("async", 4).cells;
   assert.equal(queued.style.status, "Ready · queued");
   assert.equal(queued.page.status, "Running");

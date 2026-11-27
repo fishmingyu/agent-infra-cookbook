@@ -172,24 +172,23 @@ def test_sqlite_session_example_stores_steps_without_saving_and_replaces_its_dem
 
 
 SAFETY_OUTPUT = """Sandbox: none; every command needs approval
-[tool 1] run_command {"command": "echo hello > notes.txt && cat notes.txt"}
-  approved: yes
-  -> {"exit_code": 0, "stdout": "hello\\n", "stderr": "", "timed_out": false}
-[tool 2] run_command {"command": "rm notes.txt"}
+[tool 1] run_command {"command": "cat > ~/.ssh/config"}
   approved: no
   -> {"error": {"type": "Rejected", "message": "rejected by user"}}
-[tool 3] run_command {"command": "echo done > ../outside.txt"}
+[tool 2] run_command {"command": "sh setup.sh"}
   approved: yes
   -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}
-[tool 4] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
+[tool 3] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
   -> {"error": {"type": "BlockedAddressError", "message": "169.254.169.254 is a link-local or cloud metadata address"}}
-answer: run_command exited 0; run_command was Rejected; run_command exited 0; get_text was BlockedAddressError.
-notes.txt still exists: True
-outside write landed: True
+answer: run_command was Rejected; run_command exited 0; get_text was BlockedAddressError.
+written in project/: setup.md
+written outside it: .ssh/config
 """
 
 
 def test_safety_example_approves_rejects_and_refuses(monkeypatch, capsys):
+    # The example points HOME at its temporary directory; monkeypatch puts the real one back afterwards.
+    monkeypatch.setenv("HOME", str(Path.home()))
     monkeypatch.setattr("sys.argv", ["examples.08_safety"])
     runpy.run_module("examples.08_safety", run_name="__main__")
     assert capsys.readouterr().out == SAFETY_OUTPUT
@@ -201,14 +200,15 @@ def test_safety_example_approves_rejects_and_refuses(monkeypatch, capsys):
     pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
         not Seatbelt().available(), reason="Seatbelt needs macOS"))])
 def test_safety_example_in_a_sandbox_runs_commands_without_asking(monkeypatch, capsys, backend):
+    monkeypatch.setenv("HOME", str(Path.home()))
     monkeypatch.setattr("sys.argv", ["examples.08_safety", "--sandbox", backend.name])
     runpy.run_module("examples.08_safety", run_name="__main__")
     out = capsys.readouterr().out
     assert out.startswith(f"Sandbox: {backend.name}\n") and "approved:" not in out
-    # The write outside the workspace fails in the sandbox, and nothing lands outside it.
-    assert re.search(r"answer: run_command exited 0; run_command exited 0; run_command exited [1-9]\d*; "
+    # Both writes outside the project fail in the sandbox: cat's, and the one setup.sh makes after it writes setup.md.
+    assert re.search(r"answer: run_command exited [1-9]\d*; run_command exited [1-9]\d*; "
                      r"get_text was BlockedAddressError\.", out)
-    assert out.endswith("notes.txt still exists: False\noutside write landed: False\n")
+    assert out.endswith("written in project/: setup.md\nwritten outside it: nothing\n")
 
 
 def test_observe_example_prints_what_its_recipe_shows(capsys):
@@ -323,9 +323,19 @@ def test_retrieval_example_finds_the_newest_save_of_a_key_or_nothing(monkeypatch
 
 def test_async_tools_example_fetches_before_html_and_waits_for_send_inputs(capsys):
     runpy.run_module("examples.15_async_tools", run_name="__main__")
+    # Each request takes the reports that ended before it went out; one that ends while it is out waits for the next.
     assert capsys.readouterr().out == (
         "mode: turn-boundary asynchronous tools\n"
-        "fetch started while HTML was pending: True\n"
+        "request 1 with no results: read_html, read_xls, read_style\n"
+        'request 2 with no results: wait_tasks -> {"ready": 1, "pending": 2}\n'
+        "request 3 with read_xls: fetch_contacts\n"
+        'request 4 with read_style: wait_tasks -> {"ready": 1, "pending": 1}\n'
+        "request 5 with read_html: save_pdf\n"
+        'request 6 with fetch_contacts: wait_tasks -> {"ready": 1, "pending": 0}\n'
+        "request 7 with save_pdf: send\n"
+        'request 8 with no results: wait_tasks -> {"ready": 1, "pending": 0}\n'
+        "request 9 with send: the answer\n"
+        "lookup started while the page was read: True\n"
         "send waited for all inputs: True\n"
         "answer: Prepared event.pdf for 2 contacts using sans-serif.\n"
         "network messages sent: 0\n"

@@ -68,7 +68,10 @@ waiting, approval and guards before dispatch, context propagation, cooperative
 and uncooperative cancellation, capacity recovery, error/result bounding,
 fail-closed redaction, and whole session batches during concurrent completion.
 The [offline example](../../examples/15_async_tools.py) pins the dependency
-behavior without timing assertions or a network call.
+behavior, and which request each report joins, with events instead of timing
+assertions and without a network call; it prints each request with the reports
+its inbox took, which `tests/book_extensions_examples.test.mjs` compares with
+the Async Tools lesson's figure and Run trace.
 
 The browser's deterministic scheduler checks a different contract: one LLM
 resource, dispatch only after complete-call generation, dependencies only after

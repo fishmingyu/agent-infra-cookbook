@@ -20,7 +20,7 @@ const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
 const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
 // Quoted as written: what a person types, as the examples send it.
-const SAID_IZE = ["Summarize the answer", "Summarize the page"];
+const SAID_IZE = ["Summarize the answer"];
 
 // Every setting a film offers, one at a time, so a line one option alone shows is read too.
 function filmSettings(id) {

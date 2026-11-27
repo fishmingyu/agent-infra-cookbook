@@ -90,7 +90,7 @@ const hooks = {
   },
   // A stage is one place, and `active` on its first frame is the line the place is on. `does` says, in a few
   // words, what this hook does there. Each frame says where the things it mentions now are and how they look;
-  // the rest stay as they were. A frame with `gate` is the moment the hook acts.
+  // the rest stay as they were. A frame with `gate` is the moment the hook acts, or the part it names does.
   stages: [
     {
       name: "Before a request",
@@ -103,8 +103,10 @@ const hooks = {
         { caption: "The hook adds a line about the user.", request: { is: "has-line" }, gate: "hooks" },
         { caption: "The request goes on to the model.", request: { at: [AHEAD, LANE.request] } },
         { request: hidden(AWAY, LANE.request) },
-        // The next request is built again from what is stored: the line is not in it until the hook adds it again.
-        { request: { ...hidden(HOME, LANE.request), is: "is-second" } },
+        // The model answers, and the card goes home unseen. The next request is built again from what is stored: the
+        // line is not in it until the hook adds it again.
+        { caption: "The model replies with two tool calls, and Loop runs them.", gate: "model",
+          request: { ...hidden(HOME, LANE.request), is: "is-second" } },
         { caption: "Loop builds the next request, without that line.", request: { show: true } },
         { request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
@@ -267,7 +269,8 @@ const unbounded = (caption) => [
 ];
 
 // Approval. A refused command never starts and the model is told; an approved one starts. What it then writes,
-// the user never saw.
+// the user never saw. examples/08_safety.py runs it: cat > ~/.ssh/config refused, sh setup.sh approved and both
+// its writes landing.
 const APPROVAL = ["approval"];
 const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside", "idle"];
 const safety = {

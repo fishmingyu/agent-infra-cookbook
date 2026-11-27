@@ -23,6 +23,21 @@ test("every thing a figure shows has been given a place", () => {
   }
 });
 
+test("every Next in a flow figure changes something on screen besides the counter", () => {
+  // What a reader sees of a state: the sentence, the parts lit or faded, the lines in use, the metrics, and where and
+  // how each shown thing stands. A thing out of sight may move unseen, but not as a frame's only change: Next would
+  // then seem lost, as Hooks' "Before a request" once did between the two requests.
+  const seen = (state) => JSON.stringify([state.caption, state.gate, state.off, state.hide, state.down, state.active,
+    state.tag, state.metrics, Object.entries(state.things).filter(([, thing]) => thing.show)
+      .map(([key, thing]) => [key, thing.at, thing.is, thing.set])]);
+  for (const { id } of course.lessons.filter((lesson) => hasFlow(lesson.id))) {
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 1; frame < stage.frames; frame++)
+        assert.notEqual(seen(flowState(id, s, frame)), seen(flowState(id, s, frame - 1)), `${id}, ${stage.name}, frame ${frame + 1}`);
+    });
+  }
+});
+
 test("figures with an overview and detail name the runtime's parts as the home map does", () => {
   for (const id of ["memory", "skills"]) {
     const figure = flowMarkup(id);

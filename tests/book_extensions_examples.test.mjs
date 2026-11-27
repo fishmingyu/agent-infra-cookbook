@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ANSWER, ASYNC_RUN, CONTACTS } from "../book/learn/film-async.mjs";
+import { ANSWER, ASK, ASYNC_RUN, CONTACTS } from "../book/learn/film-async.mjs";
 import { events } from "../book/learn/films.mjs";
 import { CONTROLS, MCP_SERVER, MCP_TOOLS, SKILLS_HEADING, SKILL_FILES, TOOL_SEARCH, flowMarkup, flowStages, flowState,
   mcpName, skillLine } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonDiagrams, programAnswer, programAsk, programCode } from "../book/learn/lesson-diagram-content.mjs";
+import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -36,10 +37,47 @@ test("Async Tools: the contact lookup starts while the page is read, as the exam
   const out = python(...command("async"));
   if (out === null) return t.skip("python3 is not installed");
   const said = Object.fromEntries(out.trim().split("\n").map((line) => line.split(/: (.*)/s).slice(0, 2)));
-  assert.equal(said["fetch started while HTML was pending"], "True");
+  assert.equal(said["lookup started while the page was read"], "True");
   assert.equal(said["send waited for all inputs"], "True");
-  // The run the figure and the film both draw: the lookup starts before the page read ends.
+  // The example prints each request with the reports its inbox took and the calls it made: the nine requests the
+  // figure and the film draw, each carrying what ASYNC_RUN says it carries.
   const { tasks, requests } = ASYNC_RUN;
+  const printed = [...out.matchAll(/^request (\d+) with (.+?): (.+)$/gm)].map(([, number, joined, calls]) => ({
+    number: Number(number), inbox: joined === "no results" ? [] : joined.split(", "),
+    calls: calls === "the answer" ? [] : calls.replace(/ -> \{[^}]*\}/g, "").split(", "),
+    waited: calls.match(/wait_tasks -> (\{[^}]*\})/)?.[1],
+  }));
+  assert.deepEqual(printed.map(({ number, inbox, calls }) => ({ number, inbox, calls })),
+    requests.map(({ inbox, calls }, index) => ({ number: index + 1, inbox, calls })));
+  // The film's inbox for each request, its calls, and what each wait_tasks call it plays returns, are the example's.
+  const film = events("async", { tools: "async" }).events;
+  const inboxes = film.map((event) => event.label.match(/^request #(\d+) · inbox → (.+)$/)).filter(Boolean);
+  assert.deepEqual(inboxes.map(([, number, tools]) => [Number(number), tools === "nothing" ? [] : tools.split(", ")]),
+    printed.slice(1).map(({ number, inbox }) => [number, inbox]));
+  const asked = film.filter((event) => event.actor === "model").map((event) => event.label.startsWith("tool_calls · ")
+    ? event.label.slice("tool_calls · ".length).replace(/\([^)]*\)/g, "").split(", ") : []);
+  assert.deepEqual(asked, printed.map(({ calls }) => calls));
+  const waits = film.map((event) => event.label.match(/^wait_tasks → (\{.*\})$/)).filter(Boolean).map((match) => match[1]);
+  assert.deepEqual(waits, printed.filter(({ waited }) => waited).map(({ waited }) => waited).slice(0, waits.length));
+  assert.ok(waits.length >= 2);
+  // Each result the figure carries into a request is one that request's inbox took in the example.
+  const tool = { page: "read_html", sheet: "read_xls", style: "read_style", contacts: "fetch_contacts" };
+  const frames = lessonDiagrams.async.stages.flatMap((stage) => stage.frames).length;
+  const carried = Array.from({ length: frames }, (_, index) => lessonDiagramState("async", index).transfers)
+    .flat().map(({ from, to }) => [tool[from], Number(to.replace("request-", ""))]);
+  assert.deepEqual(carried, [["read_xls", 3], ["read_style", 4], ["read_html", 5]]);
+  for (const [name, number] of carried) assert.ok(printed[number - 1].inbox.includes(name), `${name} → ${number}`);
+  // The user's request the film opens with is the example's, word for word.
+  const example = read("examples/15_async_tools.py");
+  assert.ok(example.includes(`agent.run(${JSON.stringify(ASK)}`));
+  assert.equal(film[0].label, ASK);
+  // The Run tab tells the run in the lesson's words: the event page, the attendee sheet, the contact lookup, the PDF
+  // and the announcement, never the HTML.
+  const about = example.split('"""')[1].split("\n\n")[0].replace(/\s+/g, " ");
+  for (const words of ["event page", "attendee sheet", "contact lookup", "PDF", "announcement"])
+    assert.ok(about.includes(words), words);
+  assert.doesNotMatch(about, /HTML|\bsend\b/);
+  // The run the figure and the film both draw: the lookup starts before the page read ends.
   assert.ok(tasks.fetch_contacts[0] < tasks.read_html[1]);
   const figure = Object.fromEntries(lessonDiagrams.async.cells.map((cell) => [cell.id, cell]));
   assert.ok(figure.contacts.column < figure.page.column + figure.page.span);
@@ -106,6 +144,12 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   // The call the figure plays is the example's: word_count of four words.
   assert.match(out, /"content": "4"/);
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
+  // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
+  // it. The concept says so in its title, which names approval and forbids nothing: a server's tools are listed.
+  assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
+  const [concept] = lesson("mcp").concepts;
+  assert.equal(concept.title, "Listed is not approved");
+  assert.match(concept.text, /A call still asks first, unless the application trusts the server and the tool says it only reads\./);
 });
 
 test("Tool Search: the figure holds, offers, finds and calls what examples/69_tool_search.py does", (t) => {
@@ -232,38 +276,96 @@ test("Skills: examples/17_skills.py plays the figure: its skills, the system pro
   assert.equal(said.Answer, "Cancelled Thursday’s design review.");
 });
 
+// What a flow figure's thing says, its rows and chips parted by a space, without its icons and marks.
+const thingText = (id, key) => flowMarkup(id)
+  .match(new RegExp(`data-thing="${key}">([\\s\\S]*?)</div>\\s*(?:<div class="flow-thing|</div>)`))[1]
+  .replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<\/span>/g, " ").replace(/<[^>]+>/g, "")
+  .replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+// One call of examples/08_safety.py as it prints it: the call, the user's answer where the user was asked, and what
+// the model was told.
+function safetyCalls(out) {
+  return [...out.matchAll(/^\[tool \d+\] (\w+) (\{.*\})\n(?: {2}approved: (\w+)\n)? {2}-> (.*)$/gm)]
+    .map(([, tool, args, approved, told]) => ({ tool, args: JSON.parse(args), approved, told }));
+}
+// How a flow figure stands at its last frame.
+const lastState = (id) => flowState(id, flowStages(id).length - 1, flowStages(id).at(-1).frames - 1);
+
+test("Approval: examples/08_safety.py refuses and approves the figure's two commands, and both of the script's writes land", (t) => {
+  assert.deepEqual(command("safety"), ["examples.08_safety"]);
+  const out = python(...command("safety"));
+  if (out === null) return t.skip("python3 is not installed");
+  assert.match(out, /^Sandbox: none; every command needs approval$/m);
+  const [plain, script, metadata] = safetyCalls(out);
+  // Refuse: the command whose text shows a write outside the project is put to the user, who says no; it never
+  // starts, and the model is told it was rejected.
+  assert.deepEqual(flowStages("safety").map((stage) => stage.name), ["Refuse", "Allow"]);
+  assert.deepEqual([plain.tool, plain.args.command, plain.approved], ["run_command", thingText("safety", "plain"), "no"]);
+  assert.match(plain.told, /"type": "Rejected"/);
+  // Allow: the command whose text looks harmless, the user says yes, it runs, and both its writes land: setup.md in
+  // the project and config in the folder that stands for ~/.ssh.
+  assert.deepEqual([script.tool, script.args.command, script.approved],
+    ["run_command", thingText("safety", "script"), "yes"]);
+  assert.match(script.told, /"exit_code": 0/);
+  assert.match(out, /^written in project\/: setup\.md$/m);
+  assert.match(out, /^written outside it: \.ssh\/config$/m);
+  assert.deepEqual([thingText("safety", "inside"), thingText("safety", "outside")], ["setup.md", "config"]);
+  const last = lastState("safety");
+  assert.deepEqual([last.things.inside.is, last.things.outside.is], ["is-landed", "is-breach"]);
+  assert.deepEqual(last.metrics.writes, ["project/ and ~/.ssh/", "bad"]);
+  // The ~ the refused command names is the folder setup.sh writes to: the example points HOME at the directory that
+  // holds the project, whose .ssh stands in for yours.
+  const example = read("examples/08_safety.py");
+  assert.match(example, /os\.environ\["HOME"\] = str\(project\.parent\)/);
+  assert.match(example, />> \.\.\/\.ssh\/config/);
+  // The address check refuses the metadata address, and nobody is asked.
+  assert.deepEqual([metadata.tool, metadata.approved], ["get_text", undefined]);
+  assert.match(metadata.told, /"type": "BlockedAddressError"/);
+  // The Run tab tells the figure's story.
+  const about = example.split('"""')[1].split("\n\n")[0].replace(/\s+/g, " ");
+  // The Run tab sets each command as code, which keeps it on one line.
+  assert.ok(about.includes(`refuses \`${plain.args.command}\``) && about.includes(`approves \`${script.args.command}\``), about);
+});
+
 test("Sandbox: the lesson runs its example in a sandbox where one is, nobody is asked, and the write outside stops", (t) => {
   assert.deepEqual(command("sandbox"), ["examples.08_safety", "--sandbox", "auto"]);
   const out = python(...command("sandbox"));
   if (out === null) return t.skip("python3 is not installed");
   const [first] = out.split("\n");
-  // The scripted run writes outside the workspace, as the figure's command does.
-  assert.match(out, /run_command \{"command": "echo done > \.\.\/outside\.txt"\}/);
-  // Where no sandbox is available the example says so, every command asks and that write lands; inside one, nobody
-  // is asked and it stops, as the figure draws it.
+  // The figure's command is the example's: sh setup.sh, which writes setup.md and then outside the project.
+  const script = safetyCalls(out).find((call) => call.args.command === thingText("sandbox", "script"));
+  assert.ok(script, "sh setup.sh");
+  assert.deepEqual([thingText("sandbox", "inside"), thingText("sandbox", "outside")], ["setup.md", "config"]);
+  // Where no sandbox is available the example says so, every command asks and the write outside lands; inside one,
+  // nobody is asked, setup.md lands and the write outside stops, as the figure draws it.
   if (first.startsWith("Sandbox: none")) {
-    assert.match(out, /approved: /);
-    assert.match(out, /^outside write landed: True$/m);
+    assert.equal(script.approved, "yes");
+    assert.match(out, /^written outside it: \.ssh\/config$/m);
   } else {
     assert.doesNotMatch(out, /approved: /);
-    assert.match(out, /^outside write landed: False$/m);
+    assert.match(out, /^written in project\/: setup\.md$/m);
+    assert.match(out, /^written outside it: nothing$/m);
   }
-  const blocked = flowState("sandbox", flowStages("sandbox").length - 1, flowStages("sandbox").at(-1).frames - 1);
-  assert.equal(blocked.things.outside.is, "is-stopped");
+  const blocked = lastState("sandbox");
+  assert.deepEqual([blocked.things.inside.is, blocked.things.outside.is], ["is-landed", "is-stopped"]);
   // The model is told the exit code the write outside returns where /bin/sh is dash, as on Ubuntu and in the Docker
   // image: dash says "cannot create", and bash, which returns 1, words it otherwise.
   const pill = flowMarkup("sandbox").match(/<span class="flow-pill is-file">exit (\d+)<\/span>/)[1];
   assert.equal(pill, "2");
-  const stopped = out.match(/"exit_code": (\d+), [^\n]*cannot create \.\.\/outside\.txt/);
-  if (stopped) assert.equal(stopped[1], pill);
+  if (/setup\.sh: 2: cannot create \.\.\/\.ssh\/config/.test(script.told))
+    assert.equal(String(JSON.parse(script.told).exit_code), pill);
   assert.match(read("agent/tools/shell/command.py"), /needs_approval = not sandbox\.isolated or policy\.network/);
   // The Run tab says both: what prints in a sandbox, and what prints without one.
-  const about = (lesson("sandbox").exampleAbout ?? read("examples/08_safety.py")).replace(/\s+/g, " ");
+  const about = (lesson("sandbox").exampleAbout ?? read("examples/08_safety.py")).replace(/\s+/g, " ").replace(/`/g, "");
   assert.match(about, /--sandbox auto/);
-  assert.match(about, /write outside the workspace stops in the sandbox/);
-  assert.match(about, /Without one, the first line says every command needs approval, and that write lands/);
+  assert.match(about, /nobody is asked, and every write outside the project stops in the sandbox/);
+  assert.match(about, /Without one, the first line says every command needs approval, and the script's write outside lands/);
   // Where auto finds none, the tab says how to see the stop, with the exit code the figure draws.
-  assert.match(about, new RegExp(`--sandbox docker shows the stop: the write exits ${pill}`));
+  assert.match(about, new RegExp(`--sandbox docker shows the stop: sh setup\\.sh exits ${pill}`));
+  // Go deeper offers the same command behind Ada's rule, as the figure draws Permissions in front of it.
+  const more = lesson("sandbox").moreExamples.find((item) => item.example === "uv run python -m examples.23_capabilities --sandbox auto");
+  assert.ok(more, "examples.23_capabilities --sandbox auto");
+  const ruled = python("examples.23_capabilities", "--sandbox", "auto");
+  assert.match(ruled, /^\[2\] run_command \{"command": "sh setup\.sh"\}\n {2}permissions: allowed; /m);
 });
 
 test("Approval and Permissions: what the model is told is the registry's own error type", () => {
@@ -274,11 +376,6 @@ test("Approval and Permissions: what the model is told is the registry's own err
     assert.ok(flowMarkup(id).includes(`<span class="flow-pill is-file">${word}</span>`), id);
 });
 
-// What a flow figure's thing says, its rows and chips parted by a space, without its icons and marks.
-const thingText = (id, key) => flowMarkup(id)
-  .match(new RegExp(`data-thing="${key}">([\\s\\S]*?)</div>\\s*(?:<div class="flow-thing|</div>)`))[1]
-  .replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<\/span>/g, " ").replace(/<[^>]+>/g, "")
-  .replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 // One call of examples/23_capabilities.py as it prints it: the call, what permissions decided, whether anyone was
 // asked, and what the model was told.
 function capabilityCalls(out) {

@@ -15,10 +15,11 @@ const CODE = [
 ];
 
 // The run of examples/15_async_tools.py on an illustrative clock. The example wraps all six of its tools in
-// AsyncTools and makes the page read slow: it ends only after the contact lookup has started, which the example
-// prints as "fetch started while HTML was pending: True". Each task runs [start, end) in seconds; a request decodes
-// [start, end), takes what the inbox holds as it starts, and asks for `calls`. A wait_tasks call blocks the model
-// until any task is ready. The lesson's figure draws the first five requests from these numbers.
+// AsyncTools and holds each task until the request it ends during has gone out, so it prints these nine requests,
+// each with the reports its inbox took and the calls it made; the page ends only after the contact lookup has
+// started ("lookup started while the page was read: True"). Each task runs [start, end) in seconds; a request
+// decodes [start, end), takes what the inbox holds as it starts, and asks for `calls`. A wait_tasks call blocks the
+// model until any task is ready. The lesson's figure draws the first five requests from these numbers.
 export const ASYNC_RUN = {
   tasks: {
     read_html: [3, 10], read_xls: [3, 5], read_style: [3, 6],
@@ -46,17 +47,18 @@ const SCHEDULES = {
   async: {
     model: [[0, 3, "#1 reads"], [3, 4, "#2 wait"], [4, 5, null], [5, 8, "#3 contacts"], [8, 9, "#4 wait"], [9, 10, null],
       [10, 12, "#5 pdf"], [12, 13, "#6 wait"], [13, 14, "#7 send"], [14, 15, "#8 wait"], [15, 16, "#9"]],
-    tools: [[0, 3, null], [3, 5, "3 reads"], [5, 6, "html+style"], [6, 8, "html"], [8, 10, "html+contacts"],
+    tools: [[0, 3, null], [3, 5, "3 reads"], [5, 6, "page+style"], [6, 8, "page"], [8, 10, "page+contacts"],
       [10, 11, "contacts"], [11, 12, null], [12, 13, "pdf"], [13, 14, null], [14, 15, "send"], [15, 16, null]],
   },
   plain: {
     model: [[0, 3, "#1 reads"], [3, 15, null], [15, 18, "#2 contacts+pdf"], [18, 22, null], [22, 23, "#3 send"],
       [23, 24, null], [24, 25, "#4"]],
-    tools: [[0, 3, null], [3, 10, "html"], [10, 12, "xls"], [12, 15, "style"], [15, 18, null], [18, 21, "contacts"],
+    tools: [[0, 3, null], [3, 10, "page"], [10, 12, "sheet"], [12, 15, "style"], [15, 18, null], [18, 21, "contacts"],
       [21, 22, "pdf"], [22, 23, null], [23, 24, "send"], [24, 25, null]],
   },
 };
-const ASK = "Summarize the page, then announce it.";
+// The user's request, as the example gives it.
+export const ASK = "Summarise the event page and prepare the announcement.";
 
 function asyncFilm({ tools = "async" } = {}) {
   const wrapped = tools === "async";

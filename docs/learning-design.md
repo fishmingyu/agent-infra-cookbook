@@ -231,10 +231,11 @@ holds; the sandbox is drawn around that place, and around neither Tools nor the
 Loop. The lines a write travels appear, with their names, when the command writes. The first two lessons end
 on what a gate cannot see: a command whose text hides a write outside the
 project is let through, and with no sandbox in the picture yet that write
-lands. In the third the same command passes Permissions, and Approval asks
-nobody, since run_command in a sandbox with no network needs no approval, as
-`examples.08_safety --sandbox auto` prints; the write then stops inside the
-sandbox. That some calls pass without a question is one sentence at the figure's
+lands. Approval's two commands, `cat > ~/.ssh/config` refused and `sh setup.sh`
+approved, are the ones `examples.08_safety` runs. In the third the same
+`sh setup.sh` passes Permissions, and Approval asks nobody, since run_command in
+a sandbox with no network needs no approval, as `examples.08_safety --sandbox
+auto` prints; the write then stops inside the sandbox. That some calls pass without a question is one sentence at the figure's
 foot. No web page gives an order in the Permissions figure: that
 text the model reads cannot add to a run's permissions is one sentence of the
 lesson's idea to keep.

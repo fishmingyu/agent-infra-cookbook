@@ -162,7 +162,7 @@ what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
 marks the lines of `Loop.run` that request runs: the turn, the request built
 and sent, the check for calls, then the batch or the recorded answer and
 `return run`; its folds keep each request's lines inside the code's box. It adds `exampleAbout`, the first paragraph of
-the example's docstring, and writes `llms.txt` at the root: the questions by
+the example's docstring, which the Run tab shows with each span in backticks set as code on one line, and writes `llms.txt` at the root: the questions by
 stage, each with its line, its chapter and its code, as llmstxt.org lays an
 index out. The code a question shows is versioned with the modules.
 

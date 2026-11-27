@@ -333,7 +333,7 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   // What the loop has is drawn inside the loop: the reply whose calls it sends is not still on its way.
   for (const stage of [1, 2]) assert.deepEqual(flowState("hooks", stage, 0).things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("hooks", stage, frame));
-  const acts = (stage) => frames(stage).filter((state) => state.gate).map((state) => state.caption);
+  const acts = (stage) => frames(stage).filter((state) => state.gate === "hooks").map((state) => state.caption);
   assert.deepEqual(acts(0), ["The hook adds a line about the user.", "The hook adds the line again."]);
   assert.deepEqual(acts(1), ["The hook lets the read pass.", "The hook blocks the write."]);
   assert.deepEqual(acts(2), ["The hook masks the secret."]);
@@ -341,16 +341,22 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   for (const [part, family] of [["loop", "runs"], ["model", "reach"], ["tools", "reach"]])
     assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
   assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
-  // A place is on one line, which is marked for as long as the place is shown; the hook acts only as itself.
+  // A place is on one line, which is marked for as long as the place is shown; the hook acts only as itself, and
+  // between the two requests of the first place the Model Client answers, once.
   assert.deepEqual(stages.map((_, n) => [...new Set(frames(n).flatMap((state) => state.active))]),
     [["request"], ["call"], ["result"]]);
-  for (const n of stages.keys())
-    assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], ["hooks"]);
+  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "hooks"]);
+  for (const n of [1, 2]) assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], ["hooks"]);
 
   // Before a request: the line is added at the gate, and a later request leaves the loop without it and gets it again.
   const requests = frames(0).map((state) => [state.gate, state.things.request.is]);
-  assert.deepEqual(requests.filter(([gate]) => gate), [["hooks", "has-line"], ["hooks", "is-second has-line"]]);
+  assert.deepEqual(requests.filter(([gate]) => gate === "hooks"), [["hooks", "has-line"], ["hooks", "is-second has-line"]]);
   assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
+  // The model's answer is what the second request carries back: the reply's two calls and their results.
+  const answered = frames(0).find((state) => state.gate === "model");
+  assert.equal(answered.caption, "The model replies with two tool calls, and Loop runs them.");
+  const later = flowMarkup("hooks").match(/<span class="flow-row flow-later">(.*?)<\/span><\/div>/s)[1];
+  assert.deepEqual([...later.matchAll(/>(\w+)<\/span>/g)].map((match) => match[1]), ["assistant", "tool", "tool"]);
   // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result;
   // the other call reaches the tools.
   const calls = frames(1);

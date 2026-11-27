@@ -1907,7 +1907,7 @@
       "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
-          "title": "Listed is not allowed",
+          "title": "Listed is not approved",
           "text": "A server’s tools are offered only where the application offers them. A call still asks first, unless the application trusts the server and the tool says it only reads."
         }
       ],
@@ -2134,6 +2134,12 @@
       ],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety --sandbox auto",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.23_capabilities --sandbox auto",
+          "note": "Check sh setup.sh against Ada’s rule first, as the figure does"
+        }
+      ],
       "source": "agent/tools/shell/sandbox.py",
       "code": [
         "agent/tools/shell/sandbox.py::Bubblewrap.wrap"

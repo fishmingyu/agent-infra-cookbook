@@ -168,6 +168,10 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
 const NEEDS_KEY = /-m examples\.(01_chat|02_stream)\b/;
 export const needsKey = (command) => NEEDS_KEY.test(command);
 
+// What the Run tab says of its example: the first paragraph of the example's docstring, where a span in backticks, a
+// command or a flag, is set as code and kept on one line.
+export const aboutMarkup = (about) => escape(about).replace(/`([^`]+)`/g, "<code>$1</code>");
+
 export function codeCardMarkup(lesson, runner = "uv") {
   const snippets = lesson.snippets ?? [];
   if (!snippets.length && !lesson.example) return "";
@@ -186,7 +190,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
         snippets.map((item, index) => snippetMarkup(item, lesson.steps, index, lesson.folds)).join("")}</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
-        ${lesson.exampleAbout ? `<p class="code-about">${escape(lesson.exampleAbout)}</p>` : ""}
+        ${lesson.exampleAbout ? `<p class="code-about">${aboutMarkup(lesson.exampleAbout)}</p>` : ""}
         <div class="code-runners" role="radiogroup" aria-label="Run with">${RUNNERS.map(([value, label]) =>
           `<button type="button" role="radio" aria-checked="${value === runner}" data-code-runner="${value}">${
             label}</button>`).join("")}</div>
