@@ -228,9 +228,45 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
    first.
 5. **Judges and live sites drift.** LLM judges agree with humans 65–87% of the time.
 6. **The harness is part of the score.** Scaffold, turn caps, effort, retries and fallback models all move it;
-   the same model's standard and strict SWE-bench Pro runs differ by 14 points (Cursor).
+   the same model's standard and strict SWE-bench Pro runs differ by 14 points (Cursor). With the model fixed,
+   changing only the harness moved Terminal-Bench accuracy by up to 29.9 points, and the inference provider
+   moves it too (Hugging Face, below). A comparison pins both.
 7. **Small n and saturation.** Terminal-Bench 4.0 carries ±2.6 points of standard error. The top systems sit
-   within that margin on Pro V2, AndroidWorld, WebVoyager and GAIA.
+   within that margin on Pro V2, AndroidWorld, WebVoyager and GAIA. Rollouts of one task are not independent,
+   so an error bar that counts them as such is usually too narrow.
+8. **The grader passes a shortcut.** A checker of the final number passes an agent that reaches it without
+   the work. Try the grader on a deliberate shortcut, as well as on a null agent and the reference solution.
+
+## Building one
+
+**Hugging Face**, "[How to build and maintain an agentic evaluation](https://huggingface.co/blog/agentic-evals)"
+(23 Nov 2026), by Avijit Ghosh, Ben Burtenshaw and Irene Solaiman. Its example adapts a task of fitting the peaks
+of a graphene Raman spectrum, run with the Terminus-2 harness on open-weight models.
+- An agentic eval is a task, the agent harness, rollouts, a verifier of the final state, and the traces each
+  rollout leaves; traces and scores together are the published evidence.
+- Check the grader with three controls: the reference solution should pass every task, a no-op agent should fail
+  every task, and a deliberate shortcut should fail. Their shortcut read each peak's height from the data and
+  guessed the widths; it "returned the expected defect ratio on all eight tasks without fitting the spectra, so
+  we added checks on the fit itself".
+- Rollouts are clustered by task: "Rollouts of the same spectrum share its difficulty, so they are not
+  independent." On 8 tasks × 3 rollouts the mean pass rate was 0.46, with a standard error of about 0.11. The
+  post gives no formula and links Miller, [arXiv 2411.00640](https://arxiv.org/abs/2411.00640). A repeat run
+  passed 10 of 24 rollouts, against 11 of 24 in the first.
+- The harness is a variable: in a Terminal-Bench audit (Buchanan, Linderman and Ré, ICML 2026, as the post cites
+  it), "researchers kept the model fixed and changed the agent harness", and accuracy "varied by up to 29.9
+  percentage points".
+- So is the inference provider: "Several providers can serve the same open-weight model with different
+  quantization and context limits", so they pinned one provider per model. With DeepInfra pinned, gpt-oss-120b
+  passed 13 of 24 rollouts, against 11 of 24 with the default provider.
+- Read the traces. In 19 of 24 rollouts the model called `mark_task_complete` in its first response, and 11 of
+  those produced no results file; several failures began with a missing NumPy or SciPy; only two of the 13
+  failures failed the fit check. On the original task, two rollouts declared completion before observing
+  relevant output and the third could not read a data file written with decimal commas: "The score alone could
+  not tell these failures from an incorrect fit. The traces could."
+- Release: Terminal-Bench marks its files with a canary string asking that they stay out of training corpora;
+  active test items can sit in a separate gated dataset with each access request approved by hand; a run record
+  kept with the dataset holds the job script, the model and harness configuration and the package versions; and
+  a correction history names the versions each correction affects.
 
 ## In this repository
 
@@ -239,5 +275,9 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 | The grader is in the agent's reach | `Resolver.grade_patch` applies the patch's source files to a fresh copy, resets the test files and runs its own runner in the sandbox ([resolve.py](../../agent/ext/resolve.py)) |
 | The tests are wrong | `Resolver.validate` rejects a task whose FAIL_TO_PASS test passes without a fix, whose PASS_TO_PASS test fails, or whose gold patch fails on any of three runs |
 | Doing nothing passes | [65_final_state.py](../../examples/65_final_state.py) runs a do-nothing and a "Done."-only agent, and tests its checker on an empty and a wrong state |
+| The grader passes a shortcut | The same example's shortcut answers the right count and moves nothing; a checker of the answer passes it 3 of 3 times, and the folder check refuses it before any trial counts |
+| The harness is part of the score | [Phase 25](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
 | The answer is reachable | The final-state checker derives what to expect from the amounts the harness drew, never from a file in the folder; amounts are drawn per trial |
-| Small n | The example reports a 95% Wilson interval with its pass rate, and pass^k beside pass@1 ([evals.py](../../agent/ext/evals.py)) |
+| Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evals.py)) |
+| Failures look alike in a score | `failure_cause(trial)` names each failed trial from its record: no action, a tool error by type, a wrong result, a budget ([24_trajectory.py](../../examples/24_trajectory.py)) |
+| A canary stops a crawler, not an agent | The task files in [evals/](../../evals/) and the July task's hidden test carry one; the graders above stay out of the agent's reach |

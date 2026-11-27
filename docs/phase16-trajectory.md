@@ -15,7 +15,8 @@ uv run python -m examples.24_trajectory
 ```
 
 In it the folder refuses the write, the answer still says "Saved.", and the grader
-fails the trial on what the folder holds. The scripted client makes the example
+fails the trial on what the folder holds. Six more trials of the same task then
+end in six ways, and each failed one is named by its record. The scripted client makes the example
 deterministic; it demonstrates the harness contract, not a live model's competence. Tests check actual state and denied effects.
 
 ## How it works
@@ -23,6 +24,36 @@ deterministic; it demonstrates the harness contract, not a live model's competen
 ### Extend the evaluation harness
 
 run_eval accepts per-trial prepare, observe and grade callbacks. The application resets the world, captures JSON state after execution/cleanup, and adds checks beyond final text. Grading errors remain errors.
+
+### Which failure was it?
+
+The second part of the example runs the save task six times, each trial
+scripted to end another way, and prints its outcomes and then, for each trial
+that did not pass, what `failure_cause` reads in its record:
+
+```text
+trials: passed 1, failed 4, budget_exceeded 1, error 0
+trial 2: failed, no action
+trial 3: failed, tool error: OSError
+trial 4: failed, tool error: ModuleNotFoundError
+trial 5: failed, wrong result
+trial 6: budget_exceeded, out of turns
+```
+
+Trial 2 answers "Saved." at once; trial 3's write is refused; trial 4 calls
+`export_pdf`, which needs a package the environment lacks; trial 5 writes
+`q3.md` outside `reports/`; trial 6 writes a draft each turn until its four
+turns run out. The score counts four failures alike. The records hold what
+tells them apart: whether the model called a tool, which call's execution
+failed in `Trial.audit` and with what error type, and whether a budget stopped
+the run. [Phase 5](phase5-evaluation.md#failures-by-trace) lists the causes in
+the order they are tried.
+
+[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) did this by
+reading its traces: in 19 of 24 rollouts the model called `mark_task_complete` in its first
+response, several failures began with a missing NumPy or SciPy, and only two of
+13 failed the fit check. "The score alone could not tell these failures from an
+incorrect fit. The traces could."
 
 ### Keep metadata on the Run
 

@@ -4,7 +4,7 @@ A benchmark score is worth what its tasks and its grader are worth. This phase
 builds the two graders that agent benchmarks use, SWE-bench's for a coding task
 and OSWorld's and τ-bench's for the state a run leaves, and the checks that come
 before either is trusted: the task's own tests, the checker on states it must
-fail, and an agent that does nothing.
+fail, an agent that does nothing, and one that takes a shortcut.
 
 ## The question
 
@@ -62,13 +62,18 @@ Checker, tested before any trial, on trial 1's amounts
   every receipt moved: fails kept, nothing else
   the report rewritten to show no amount over 100: fails moved, report
 ...
+The shortcut, before any trial counts: it reads the report, says how many receipts are over 100 and moves none
+  a check of the answer's count passes it on 3 of 3 trials
+  the checker passes it on 0 of 3: it misses moved
 Each agent, 3 trials of each task: passed, then the share of checkpoints met
   does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%
   answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%
+  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checkpoints 88%
   replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checkpoints 92%
   reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checkpoints 100%
 Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”
-Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100%
+Replays trial 1: pass@1 0.67; its standard error is 0.19 if the 6 trials are independent, 0.33 clustered by task
+Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, 34% to ...
 ```
 
 Scripted replies stand in for the model in both, so they measure the harness,
@@ -177,6 +182,18 @@ amount over 100. Then two null agents run: one does nothing and one answers
 checked that the folder is unchanged would pass both on `oslo-taxi`, three
 times out of three.
 
+A null agent tests a checker against doing nothing; a shortcut tests it against
+doing the cheap part. The shortcut agent reads the report, answers how many
+receipts are over 100 and moves none. Its count is right on every trial, so a
+checker of the answer alone, `counted()` in the example, passes it three times
+out of three, where "Done." fails it. The checker sees that nothing moved, and
+refuses it each time before any trial counts. [Hugging Face](https://huggingface.co/blog/agentic-evals)
+(23 Nov 2026) found theirs the same way: a shortcut that read each peak's height
+from the data and guessed its width returned the expected ratio on all eight
+tasks, so they added checks on the fit itself. Their three controls are the
+reference solution, which must pass, and a no-op agent and the shortcut, which
+must fail.
+
 Real computer use adds what this leaves out: the agent reads screenshots
 instead of files, and the harness restores a VM image before each trial. The
 getter and the evaluator stay the same.
@@ -186,8 +203,9 @@ getter and the evaluator stay the same.
 | Ask | Why |
 | --- | --- |
 | Which version? | A repaired benchmark is a new one, and its scores do not compare with the old ones |
-| Which harness? | The scaffold, turn cap, effort, retries and network all move the score |
-| How many trials, and what interval? | 6 of 6 passed is a 95% Wilson interval of 61% to 100% |
+| Which harness? | The scaffold, turn cap, effort, retries and network all move the score: with the model fixed, changing only the harness moved Terminal-Bench accuracy by up to 29.9 points. A comparison pins the harness |
+| Which provider? | One open-weight model is served with different quantization and context limits, so a comparison pins the inference provider too |
+| How many trials, and what interval? | Trials of one task share its difficulty, so the task is the unit. 6 of 6 passed is a 95% Wilson interval of 61% to 100% if the six trials are independent, and 34% to 100% counting each of the 2 tasks once; replaying trial 1 has a standard error of 0.19 over trials and 0.33 clustered by task |
 | Binary or partial? | A null agent meets 62% of the checkpoints here and passes nothing |
 | pass@1 or pass^k? | Replaying trial 1 passes 67% of trials, and three in a row on `over-100` never |
 | Who ran it? | A vendor's score uses its own harness and effort setting |
@@ -195,6 +213,17 @@ getter and the evaluator stay the same.
 [Benchmarks](reference/benchmarks.md) holds the dated facts behind these
 questions: what each benchmark's task and grader are, what went wrong with
 them and what fixed it, with a link and a date for each, as of 2026-11-26.
+
+## Canaries
+
+The task files in [evals/](../evals/) carry a `canary`, and the July task's
+hidden test file starts with the same string: it asks that the file stay out of
+training corpora, as Terminal-Bench marks its task files. It costs one line and
+helps where a corpus honours it; a model that can repeat the string has likely
+seen the file. It does nothing against an agent that reads the file during a
+run: BrowseComp's canary became the key to its answers
+([Benchmarks](reference/benchmarks.md)). Graders kept out of reach, and test
+sets kept private, are the defences against that.
 
 ## Boundaries
 
