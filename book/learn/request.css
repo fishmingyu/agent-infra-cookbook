@@ -117,6 +117,12 @@
 .rq-events time { color: var(--faint); }
 .rq-events code { color: var(--accent-ink); }
 .rq-events span { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* On a phone an event's time and type stand over its data, which takes the whole row, so it wraps at its commas and
+   spaces rather than mid-word. */
+@media (max-width: 600px) {
+  .rq-events li { grid-template-columns: 64px 1fr; gap: 2px 12px; }
+  .rq-events li > span { grid-column: 1 / -1; overflow-wrap: break-word; }
+}
 .rq-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 22px; font-size: var(--text-xs); color: var(--faint); }
 .rq-footer p { margin: 0; }
 

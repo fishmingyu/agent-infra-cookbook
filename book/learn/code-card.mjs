@@ -126,7 +126,10 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
   // snippets whose line numbers overlap never share a mark.
   const marked = Object.entries(steps).map(([stage, ranges], at) =>
     [stage, ranges.filter(([snippet]) => snippet === index).map(([, first, last]) => [first, last]), at]);
-  const gaps = marked.flatMap(([, ranges, at]) => stageGaps(ranges).map(([first, last]) => ({ at, first, last })));
+  // A snippet whose lesson folds its machinery already fits each stage's lines, so its stages fold no gaps of their own:
+  // a line carries one fold control at most.
+  const gaps = shut.some(([, , docstring]) => !docstring) ? []
+    : marked.flatMap(([, ranges, at]) => stageGaps(ranges).map(([first, last]) => ({ at, first, last })));
   const lines = codeLines(highlightPython(text)).map((markup, at) => {
     const number = line + at;
     const folded = shut.findIndex(([first, last]) => at > first && at <= last);

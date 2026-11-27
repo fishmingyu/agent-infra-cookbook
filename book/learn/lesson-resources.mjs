@@ -1,5 +1,5 @@
 import { flowMarkup, mountFlow } from "./flow.mjs";
-import { highlightJSON, highlightPython } from "./highlight.mjs";
+import { hangingLines, highlightJSON, highlightPython } from "./highlight.mjs";
 import { requestBars } from "./lead-ins.mjs";
 import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
@@ -45,8 +45,9 @@ function comparison(block) {
 
 // A part's code, coloured. Compact JSON has no space to wrap at, so where a phone wraps a line (lesson-resources.css)
 // it breaks after a comma, between one field and the next, never inside a number or a name.
-const coloured = (code, language) => language === "python" ? highlightPython(code)
-  : highlightJSON(code).replace(/,(?![^<]*>)/g, ",<wbr>");
+// Each line wraps under its own start (hangingLines), as the book's other code does.
+const coloured = (code, language) => hangingLines(code, language === "python" ? highlightPython
+  : (line) => highlightJSON(line).replace(/,(?![^<]*>)/g, ",<wbr>"));
 
 function specimen(block) {
   const parts = block.parts.map(({ label, mark: part, lines = [], code, language }) => {

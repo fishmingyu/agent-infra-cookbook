@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
@@ -191,5 +192,28 @@ test("The Agent Loop marks what each request runs, and folds the rest, so a requ
   // Every request builds its request, sends it and checks for calls.
   for (const stage of Object.keys(loop.codeSteps))
     assert.match(said(stage), /self\._respond\(run, request\).*calls = response\.tool_calls/);
-  assert.equal(loop.codeFolds.length, 7);
+  assert.equal(loop.codeFolds.length, 8);
+});
+
+test("no line of a code card carries two fold controls, whatever its lesson folds and its stages mark", () => {
+  // The course as the build resolves it: each lesson's snippets, the lines its stages mark and the blocks it folds.
+  const script = "import json, sys; sys.path.insert(0, '.'); from scripts.build_book import with_code; "
+    + "print(json.dumps(with_code(json.load(open('book/learn/curriculum.json', encoding='utf-8')))))";
+  let built;
+  try {
+    built = JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", script],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  let lines = 0;
+  for (const item of [built.introduction, ...built.lessons].filter((entry) => entry.snippets)) {
+    for (const line of codeCardMarkup(item).split('<span class="code-line"').slice(1)) {
+      lines++;
+      const controls = (line.match(/class="code-fold"/g) ?? []).length;
+      assert.ok(controls <= 1, `${item.id}: ${line.match(/data-line="(\d+)"/)?.[1]} has ${controls} fold controls`);
+    }
+  }
+  assert.ok(lines > 1000, lines);
 });

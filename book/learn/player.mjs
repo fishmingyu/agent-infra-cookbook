@@ -1,7 +1,7 @@
 import { STATUS, icon, status, toolIcon } from "./elements.mjs";
 import { actorOf, eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
-import { highlightPython } from "./highlight.mjs";
+import { hangStyle, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { announceStage, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
@@ -18,8 +18,10 @@ const escape = (value) =>
 
 // A row's label wraps where code may: after an opening bracket, a dot between names and a comma with no space after
 // it, so `messages.extend(run_calls(response))` breaks between its calls and never inside an identifier.
-export const rowLabel = (label) =>
-  escape(label).replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=\S)/g, "$&<wbr>");
+// A short call (`add(4, 5)`) stays on one line; a long one may break after "(", between names or after a bare comma.
+const breakable = (text) => text.replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=\S)/g, "$&<wbr>");
+export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\))/).map((part, index) =>
+  index % 2 && part.length <= 24 ? `<span class="player-call">${part}</span>` : breakable(part)).join("");
 
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
@@ -102,8 +104,9 @@ const usageTone = (segments, bar) => {
   return used > bar.capacity ? "is-over" : used >= bar.capacity * 0.9 ? "is-warn" : "";
 };
 
+// The film's code, a line to a block; a line too long for the pane wraps under its own start (hangStyle).
 function codeMarkup(code) {
-  return code.map((line, index) => `<span class="player-line" data-line="${index}">${
+  return code.map((line, index) => `<span class="player-line" data-line="${index}"${hangStyle(line)}>${
     highlightPython(line) || " "
   }</span>`).join("");
 }

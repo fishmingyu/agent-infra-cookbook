@@ -123,7 +123,7 @@ export function mountStreamReplay(root) {
     rows.push({ elapsed: clock.toFixed(2), kind, detail });
     $("event-count").textContent = String(rows.length);
     $("events").innerHTML = rows.map((row) => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${
-      row.kind === "SSE" ? highlightJSON(row.detail) : escape(row.detail)}</span></li>`).join("");
+      row.kind === "SSE" ? highlightJSON(row.detail).replace(/,(?![^<]*>)/g, ",<wbr>") : escape(row.detail)}</span></li>`).join("");
   }
   const paintAnswer = () => {
     $("answer").innerHTML = marked(highlightJSON(shown), ...fresh, open ? grewAt : -1);

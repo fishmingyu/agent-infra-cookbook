@@ -139,7 +139,9 @@ test("a specimen's code wraps on a phone, so what changes at a line's end stays 
   const lineage = optimize.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1];
   assert.ok(lineage.includes("accepted"), lineage);
   assert.ok(!/,(?!<wbr>)(?![^<]*>)/.test(lineage), "every comma outside a tag is followed by a break");
-  assert.equal(lineage.replace(/<[^>]+>/g, "").replace(/&quot;/g, "\""),
+  // Each line is a block of its own that wraps under its start (hangingLines).
+  assert.match(lineage, /^<span class="code-hang" style="--hang:0">/);
+  assert.equal(lineage.replace(/<\/span>(?=<span class="code-hang")/g, "\n").replace(/<[^>]+>/g, "").replace(/&quot;/g, "\""),
     lesson("optimize").resources.flatMap((item) => item.parts ?? []).find((part) => part.code?.includes("accepted")).code);
 });
 
@@ -209,4 +211,12 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   const flow = read("flow.mjs");
   assert.match(flow, /paint\(\);\n {4}follow\(before, current\);/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: motion\.reduced\.matches \? "instant" : "smooth" \}\)/);
+});
+
+test("on a phone an event's data takes its whole row in Events, and an SSE event's JSON breaks after its commas", () => {
+  const phone = block(read("request.css"), "@media (max-width: 600px)", ".rq-events li");
+  assert.match(phone, /\.rq-events li \{ grid-template-columns: 64px 1fr;/);
+  assert.match(phone, /\.rq-events li > span \{ grid-column: 1 \/ -1;/);
+  for (const file of ["request-ui.mjs", "stream-replay.mjs"])
+    assert.match(read(file), /row\.kind === "SSE" \? highlightJSON\(row\.detail\)\.replace\(\/,\(\?!\[\^<\]\*>\)\/g, ",<wbr>"\)/);
 });

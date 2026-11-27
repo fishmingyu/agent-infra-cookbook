@@ -98,7 +98,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
-    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? highlightJSON(row.detail) : escape(row.detail)}</span></li>`).join("");
+    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? highlightJSON(row.detail).replace(/,(?![^<]*>)/g, ",<wbr>") : escape(row.detail)}</span></li>`).join("");
   }
   function consume(event) {
     if (event.type === "request") {

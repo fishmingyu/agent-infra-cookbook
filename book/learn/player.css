@@ -577,7 +577,7 @@
 }
 .player-code code {
   display: block;
-  min-width: max-content;
+  min-width: 0;
   font: 400 var(--text-xs) / 1.6 var(--mono);
 }
 .player-code > .label:not([hidden]) {
@@ -591,11 +591,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A line too long for the pane wraps two places in from its own start (`--hang`, hangStyle), so the line a phase is
+   about is never cut at the pane's edge and what wraps never reads as a line of its own. */
 .player-line {
+  --hang-at: calc((var(--hang, 0) + 2) * 1ch);
   display: block;
-  padding: 0 8px;
+  padding: 0 8px 0 calc(8px + var(--hang-at));
+  text-indent: calc(-1 * var(--hang-at));
   color: var(--ink);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 .player-line.is-current {
   background: var(--accent-pale);
@@ -731,3 +736,6 @@
     grid-column: 1 / -1;
   }
 }
+
+/* A short call in a row's label stays whole on one line (rowLabel); the row breaks between calls. */
+.player-label .player-call { white-space: nowrap; }

@@ -393,7 +393,11 @@
         ],
         [
           "if turn == self.max_turns:\nraise MaxTurnsExceeded(self.max_turns, pending_calls=calls)",
-          4
+          2
+        ],
+        [
+          "if self.checkpoint is not None:\nself.checkpoint.begin(",
+          2
         ]
       ],
       "doc": "docs/phase3-agent-loop.md",
