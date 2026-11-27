@@ -10,6 +10,8 @@
 /* A resource's figure is still or played as any figure is. Two side by side have one height. */
 .lesson-resources .lead-figure { margin-top: 0; }
 .resource-pair > section { display: grid; grid-template-rows: auto 1fr; }
+/* Its rows keep their own height: the shorter of the two ends early, and never spreads its rows apart. */
+.resource-pair .lead-figure { align-content: start; }
 .lesson-resources .tw-head h2 { margin: 0; }
 .resource-parts {
   display: grid;
@@ -74,8 +76,8 @@
 .sf-table.resource-table:has(tfoot) tbody tr:last-child :is(th, td) { padding-bottom: 10px; }
 .sf-table.resource-table tfoot :is(th, td) { padding-bottom: 0; border-top-color: var(--line-strong); }
 .sf-table.resource-table tfoot th { font-weight: 600; color: var(--ink); }
-.resource-table tr[data-tone="ok"] td:last-child strong { color: var(--ok); }
-.resource-table tr[data-tone="bad"] td:last-child strong { color: var(--danger); }
+.resource-table tr[data-tone="ok"] .is-toned strong { color: var(--ok); }
+.resource-table tr[data-tone="bad"] .is-toned strong { color: var(--danger); }
 .resource-table tr[data-tone="quiet"] :is(th, td, strong) { color: var(--muted); }
 .resource-terms dl > div {
   display: grid;

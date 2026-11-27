@@ -15,7 +15,9 @@ uv run python -m examples.24_trajectory
 ```
 
 In it the folder refuses the write, the answer still says "Saved.", and the grader
-fails the trial on what the folder holds. Six more trials of the same task then
+fails the trial on what the folder holds. The run is under `Budget(1000, reserve_output=32)`, and the example
+prints the budget's check before the second request, `48 reported + 164 input + 32 output = 244 of 1000`, and
+the 48 tokens each response reported. Six more trials of the same task then
 end in six ways, and each failed one is named by its record. The scripted client makes the example
 deterministic; it demonstrates the harness contract, not a live model's competence. Tests check actual state and denied effects.
 

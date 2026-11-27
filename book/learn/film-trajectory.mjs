@@ -55,31 +55,31 @@ function trajectoryFilm({ grading = "backend" } = {}) {
   });
 
   f.phase("Request 1", "Hooks record the trajectory on Run.audit, outside the model's context. The failed save is on the record.");
-  check(150, "Budget checks the worst case before sending, and records its arithmetic on Run.audit.");
+  check(52, "Budget checks the worst case before sending, and records its arithmetic on Run.audit.");
   trace("audit += request_preparation · sha256 3f9c…", "A fingerprint of the model, system prompt and tools. No prompt or argument text is logged.");
-  respond(180);
-  f.event("model", 'tool_calls · save_file("reports/q3.md", …)', "The model asks for the save. The provider reports 180 tokens of usage.", {
+  respond(48);
+  f.event("model", 'tool_calls · write_file("reports/q3.md", …)', "The model asks for the save. The provider reports 48 tokens of usage, 40 in and 8 out.", {
     line: 1,
-    size: "+180",
+    size: "+48",
   });
-  f.event("error", "save_file → OSError: read-only file system", "The tool fails, and its result says so. The model will see the error in its next request.", {
-    ...call("save_file", { status: "error" }),
+  f.event("error", "write_file → OSError: read-only file system", "The tool fails, and its result says so. The model will see the error in its next request.", {
+    ...call("write_file", { status: "error" }),
     line: 1,
   });
   evidence.push(f.segment("error", "save failed", 1, { audit: true }));
-  f.event("session", "tool_execution · save_file · failed: true", "The loop records the failure on Run.audit. Nothing the model writes can change this row.", {
+  f.event("session", "tool_execution · write_file · failed: true", "The loop records the failure on Run.audit. Nothing the model writes can change this row.", {
     tag: "audit",
     line: 1,
   });
 
   f.phase("Request 2", "The model claims success. The claim is one more piece of evidence, and it contradicts the audit.");
-  check(210, "180 tokens are reported now, and the input has grown by the call and its error.");
+  check(164, "48 tokens are reported now, and the input has grown by the call and its error.");
   trace("audit += request_preparation · same sha256", "Same model, system and tools, so the same hash. That is no evidence of a provider cache hit.");
-  respond(214);
+  respond(48);
   evidence.push(f.segment("model", "Saved.", 1));
   f.event("model", 'content · "Saved."', "The answer claims the save worked. Nothing in the run made that true.", {
     line: 1,
-    size: "+214",
+    size: "+48",
     seen: true,
   });
 
@@ -102,7 +102,7 @@ function trajectoryFilm({ grading = "backend" } = {}) {
       line: 4,
       skipped: true,
     });
-    f.event("runtime", "grade is None · Run.audit is never read", "The failed save_file row is on the record, but no grader reads it.", {
+    f.event("runtime", "grade is None · Run.audit is never read", "The failed write_file row is on the record, but no grader reads it.", {
       tag: "grade",
       line: 5,
       skipped: true,

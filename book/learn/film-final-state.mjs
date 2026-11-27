@@ -67,7 +67,7 @@ function finalStateFilm({ agent = "replay" } = {}) {
     for (const name of CHECKPOINTS[task]) {
       const ok = !missed.includes(name);
       met += ok;
-      checks.push(f.segment(ok ? "tool" : "error", `${task} ${name}: ${ok ? "met" : "missed"}`, 1));
+      checks.push(f.segment(ok ? "you" : "error", `${task} ${name}: ${ok ? "met" : "missed"}`, 1));
     }
   };
 

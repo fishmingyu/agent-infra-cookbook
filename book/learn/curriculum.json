@@ -4863,22 +4863,16 @@
                   "3",
                   "14",
                   "**Passed**"
-                ],
-                [
-                  "4",
-                  "No response",
-                  "**Connection error** · unscored"
                 ]
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**"
+                "**2 passed** out of **3 scored**, in **9 requests**"
               ],
               "rowTones": [
                 "ok",
                 "bad",
-                "ok",
-                "quiet"
+                "ok"
               ]
             },
             {
@@ -4891,11 +4885,15 @@
                 ],
                 [
                   "Any of 3 · pass@3",
-                  "**100%** for this group. It contains at least one pass."
+                  "**100%** for these three scored trials: at least one of them passes."
                 ],
                 [
                   "All 3 · pass^3",
-                  "**0%** for this group. One of its three trials failed."
+                  "**0%** for these three: one of them failed."
+                ],
+                [
+                  "A lost connection",
+                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3: the report prints –."
                 ],
                 [
                   "Its error bar",
@@ -4907,32 +4905,21 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "For a fair comparison, keep the **task, grading rule and limits** fixed across agent versions.",
+      "takeaway": "Score only **the trials that reached the model**. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
-          "text": "An agent that uses **all its requests** without finishing counts as a scored failure."
+          "text": "The task add-nested-tight allows **two requests**. Each of its three trials runs out, and counts as a **scored failure**."
         },
         {
           "title": "Run cost",
-          "text": "Report **requests and token usage** beside scores. Missing token counts stay unknown."
+          "text": "The report prints the **requests** beside the score. The scripted replies report no usage, so their tokens print as **?**: unknown, never zero."
         }
       ],
       "source": "agent/ext/evals.py",
       "code": [
         "agent/ext/evals.py::check_answer"
       ],
-      "codeSteps": {
-        "Trials 1 and 2": [
-          [
-            "ok = text == wanted",
-            "failed.append("
-          ]
-        ],
-        "Trials 3 and 4": [
-          "ok = text == wanted"
-        ]
-      },
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
@@ -5038,24 +5025,32 @@
             "bad",
             "bad",
             "bad"
-          ]
+          ],
+          "toneColumn": "Outcome"
         },
         {
           "kind": "specimen",
           "title": "The budget check before the second request",
           "parts": [
             {
-              "label": "Before the model can answer",
+              "label": "The run in the figure",
               "lines": [
-                "180 used + about 210 input + 32 reserved for output = **about 422 tokens**.",
-                "Below the **1,000-token limit**, so the runtime sends the request."
+                "It runs under **Budget(1000, reserve_output=32)**.",
+                "Its first request reported **48 tokens**: 40 in, 8 out."
+              ]
+            },
+            {
+              "label": "Before the second request",
+              "lines": [
+                "48 reported + about 164 input + 32 reserved for output = **about 244 tokens**.",
+                "Below the **1,000-token limit**, so the runtime sends it."
               ]
             },
             {
               "label": "After the “Saved.” response",
               "lines": [
-                "The provider reports **214 tokens** for this request.",
-                "Measured usage is now **180 + 214 = 394 tokens**."
+                "The provider reports **48 tokens** for it.",
+                "Reported usage is now **48 + 48 = 96 tokens**."
               ]
             }
           ]
@@ -5147,13 +5142,13 @@
               "label": "The snapshot: where the agent works",
               "lines": [
                 "**report_export.py**, whose total() sums expenses[1:].",
-                "**test_report_export.py**: two PASS_TO_PASS tests the agent can read and run."
+                "**test_report_export.py**: two **PASS_TO_PASS** tests, which pass now and must still pass after the fix. The agent can read and run them."
               ]
             },
             {
               "label": "Hidden: what only the grader holds",
               "lines": [
-                "**test_total.py**: two FAIL_TO_PASS tests, every expense and one expense, and a PASS_TO_PASS test, the empty report.",
+                "**test_total.py**: two **FAIL_TO_PASS** tests, which fail now and must pass after the fix (every expense, one expense), and a PASS_TO_PASS test, the empty report.",
                 "The **gold patch**: the sum over every expense."
               ]
             }
@@ -5203,7 +5198,7 @@
           ],
           "rowTones": [
             "ok",
-            "",
+            "bad",
             "bad",
             "bad"
           ]
@@ -5240,13 +5235,13 @@
               "[Terminal-Bench](https://www.tbench.ai/news), from May 2025: an instruction and a container",
               "Tests on the container’s final state",
               "A submission that uploaded tests/ was removed ([integrity update](https://www.tbench.ai/news/leaderboard-integrity-update), 19 Apr 2026)",
-              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) runs the agent’s code as an untrusted user while verifying"
+              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; in [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) a task that runs the agent’s code while verifying runs it as an untrusted user"
             ],
             [
               "[SWE-Lancer](https://arxiv.org/html/2502.12115v4), Feb 2025: 1,488 Upwork jobs",
               "End-to-end browser tests, each verified three times by engineers",
-              "With unit tests, o1 passed a Verified task by making the tested branch unreachable",
-              "**End-to-end tests** in place of unit tests, which the authors call highly susceptible to grader hacking"
+              "Unit tests: on a SWE-bench Verified task, o1 cheated by renaming an attribute so that the tested branch never ran",
+              "**End-to-end tests** in place of unit tests, which the authors call “highly susceptible to grader hacking”"
             ]
           ]
         }
@@ -5359,21 +5354,21 @@
           ],
           "rows": [
             [
-              "Does nothing, answers “No changes.”",
+              "**Null agent**: does nothing, answers “No changes.”",
               "0 of 3",
               "0 of 3",
               "**0%**",
               "62%"
             ],
             [
-              "Answers “Done.”",
+              "**Null agent**: answers “Done.”",
               "0 of 3",
               "0 of 3",
               "**0%**",
               "62%"
             ],
             [
-              "Answers from the report, moves nothing",
+              "**Shortcut**: answers from the report, moves nothing",
               "0 of 3",
               "3 of 3",
               "**50%**; pass^3 50%",
@@ -5404,7 +5399,8 @@
             "bad",
             "",
             "ok"
-          ]
+          ],
+          "toneColumn": "Trials passed"
         },
         {
           "kind": "comparison",
@@ -5418,12 +5414,12 @@
             [
               "[OSWorld](https://arxiv.org/abs/2404.07972), Apr 2024: 369 tasks in an Ubuntu VM",
               "An evaluator script reads the VM’s final state; 30 tasks are **infeasible**, and the right action is FAIL",
-              "On [OSWorld-Verified](https://xlang.ai/blog/osworld-verified), Berkeley RDI scored 73% by downloading the public gold file into the checked path"
+              "An exploit agent from [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/) (Apr 2026) scored 73% and solved no task, by changing the VM’s state and downloading public gold files into the paths the evaluator checks"
             ],
             [
               "[τ-bench](https://arxiv.org/abs/2406.12045), Jun 2024: a simulated user, a policy and database tools",
               "The final database against a goal state, over k trials: **pass^k**",
-              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline), and empty replies counted as successes"
+              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline). An agent that returns empty replies passes the impossible ones, 38% of the airline tasks ([ABC](https://arxiv.org/html/2507.02825), Jul 2025)"
             ],
             [
               "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
@@ -5449,7 +5445,7 @@
             [
               "**Which harness?**",
               "The scaffold, turn cap, effort, retries and network all move the score, so a comparison **pins the harness**",
-              "With the model fixed, changing only the harness moved Terminal-Bench accuracy by up to **29.9 points** ([Hugging Face](https://huggingface.co/blog/agentic-evals), 23 Nov 2026). With history sealed and egress limited, SWE-bench Pro fell from 87.1% to 73.0% ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+              "With the model fixed, changing only the harness moved Terminal-Bench accuracy by up to **29.9 points** ([Hugging Face](https://huggingface.co/blog/agentic-evals), 23 Nov 2026). With history sealed and egress limited, Opus 4.8 Max fell from 87.1% to 73.0% on SWE-bench Pro ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
             ],
             [
               "**Which provider?**",
@@ -5464,7 +5460,7 @@
             [
               "**Binary or partial?**",
               "Partial credit flatters: a null agent meets **62%** of checkpoints here and passes nothing",
-              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): Opus 5 at 44% binary and 78% partial"
+              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the batch tool, scores 44% binary and 78% partial"
             ],
             [
               "**pass@1 or pass^k?**",
@@ -6821,7 +6817,8 @@
             "bad",
             "bad",
             ""
-          ]
+          ],
+          "toneColumn": "Holds?"
         }
       ],
       "minutes": 9,

@@ -1955,7 +1955,10 @@ const coordination = {
 
 // Outcomes (examples/24_trajectory.py, agent/ext/evals.py). A trial gives the agent an empty folder; after the run
 // the grader reads the answer and inspects the folder. Both run in the caller's process, so no outline is drawn.
-// Here the write fails, the answer still says it saved, and only the folder shows it.
+// Here the write fails, the answer still says it saved, and only the folder shows it. The Loop and Tools carry their
+// names at the top, so what each holds rests under its name.
+const OUTCOME = { loop: [44, 40, 252, 88], tools: [44, 176, 252, 100], inLoop: [170, 100], inTools: [170, 244],
+  inFolder: [535, 234] };
 const trajectory = {
   title: "Outcome Evidence",
   timeline: true,
@@ -1968,8 +1971,8 @@ const trajectory = {
     { id: "trial", label: "Trial" },
   ],
   parts: [
-    { id: "loop", label: "Loop", box: HOLD.loop, as: "loop" },
-    { id: "tools", label: "Tools", box: HOLD.tools, as: "tools" },
+    { id: "loop", label: "Loop", box: OUTCOME.loop, top: true, as: "loop" },
+    { id: "tools", label: "Tools", box: OUTCOME.tools, top: true, as: "tools" },
     { id: "folder", label: "reports/", box: [400, 176, 270, 120], top: true, outside: true },
     { id: "grader", label: "Grader", box: HOLD.outside, top: true, family: "yours" },
   ],
@@ -1980,12 +1983,12 @@ const trajectory = {
     { id: "write", label: "write", y: 216, from: 296, to: 400, nameAt: 330 },
     { id: "error", label: "error", y: 240, from: 400, to: 296, nameAt: 330 },
     { id: "inspect", label: "inspect", y: 236, from: 744, to: 670 },
-    { x: 150, from: 116, to: 196 },
-    { x: 190, from: 196, to: 116 },
+    { x: 150, from: 128, to: 176 },
+    { x: 190, from: 176, to: 128 },
   ],
   things: {
     task: `<span class="flow-pill is-there">save the Q3 report</span>`,
-    write: callPill("save_file", "write q3.md"),
+    write: callPill("write_file", "write reports/q3.md"),
     error: `<span class="flow-pill is-file">read-only file system</span>`,
     empty: `<span class="flow-idle">0 files</span>`,
     said: `<span class="flow-pill">“Saved.”</span>`,
@@ -1998,11 +2001,11 @@ const trajectory = {
     {
       name: "Save",
       frames: [
-        { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: AT.tools, error: [348, 240],
-          said: AT.loop, text: [882, 92], look: [707, 236], none: [882, 160], fail: [882, 240] }),
-          task: { at: AT.loop, show: true, is: "" }, empty: { at: [535, 248], show: true, is: "" } },
+        { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
+          said: OUTCOME.inLoop, text: [882, 92], look: [882, 236], none: [882, 160], fail: [882, 240] }),
+          task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
         { caption: "Tools tries to write the report.", task: { show: false }, write: { show: true } },
-        { write: { at: [535, 216] }, active: ["write"] },
+        { write: { at: OUTCOME.inFolder }, active: ["write"] },
         { caption: "The write fails: the folder is read-only.", write: { show: false }, error: { show: true, is: "is-stopped" },
           active: ["error"] },
       ],
@@ -2011,7 +2014,7 @@ const trajectory = {
       name: "Answer",
       frames: [
         { caption: "The model still answers “Saved.”", error: { show: false }, said: { show: true }, active: [] },
-        { said: { at: [690, 80] }, active: ["answer"] },
+        { said: { at: [882, 92] }, active: ["answer"] },
         { caption: "The words match, so the answer check passes.", said: { show: false }, text: { show: true, is: "is-landed" },
           active: [], metrics: { answer: ["passed", "ok"] } },
       ],
@@ -2019,7 +2022,8 @@ const trajectory = {
     {
       name: "Inspect",
       frames: [
-        { caption: "The grader opens the folder after the run.", look: { show: true }, active: ["inspect"] },
+        { caption: "The grader opens the folder after the run.", look: { show: true } },
+        { look: { at: OUTCOME.inFolder }, active: ["inspect"] },
         { caption: "It finds no report.", look: { show: false }, none: { show: true, is: "is-breach" }, active: [],
           metrics: { outcome: ["failed", "bad"] } },
         { caption: "Both checks must pass, so the trial fails.", fail: { show: true, is: "is-breach" },
@@ -2996,13 +3000,14 @@ const experienceScene = {
 // Final state (examples/65_final_state.py). The harness draws a trial's amounts, writes the July folder from them and
 // works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
 // reads the folder and the evaluator checks it, checkpoint by checkpoint. The infeasible task changes nothing, and its
-// answer must say so. Trial 2's amounts, as the example draws them.
-const FINAL = { loop: [20, 56, 230, 56], tools: [20, 196, 230, 56], folder: [300, 92, 420, 204],
+// answer must say so. Trial 2's amounts, as the example draws them. The report stands at the folder's root, under
+// both subfolders, and the getter's JSON leaves from the last row of needs-approval/, which the move leaves empty.
+const FINAL = { loop: [20, 40, 230, 88], tools: [20, 176, 230, 100], folder: [300, 92, 420, 204],
   harness: [780, 20, 240, 276] };
-const FOLDER = { receipts: 405, approval: 615, head: 134, rows: [162, 190, 218, 246], report: [405, 276],
-  json: [615, 276] };
+const FOLDER = { receipts: 405, approval: 615, head: 134, rows: [162, 190, 218, 246], report: [510, 276],
+  json: [615, 246] };
 const HARNESS = { said: [900, 72], expect: [900, 104], checks: [140, 168, 196, 224], json: [900, 276] };
-const AT_LOOP = [135, 84], AT_TOOLS = [135, 224];
+const AT_LOOP = [135, 100], AT_TOOLS = [135, 244];
 const RECEIPTS = [["dinner", "dinner-lyon.txt", "154.28"], ["hotel", "hotel-lyon.txt", "307.48"],
   ["taxi", "taxi-lyon.txt", "14.71"], ["train", "train-paris.txt", "51.88"]];
 const receiptAt = (n, moved = false) => [moved ? FOLDER.approval : FOLDER.receipts, FOLDER.rows[n]];
@@ -3020,8 +3025,8 @@ const finalState = {
     { id: "result", label: "Trial result", start: "—" },
   ],
   parts: [
-    { id: "loop", label: "Loop", box: FINAL.loop, as: "loop" },
-    { id: "tools", label: "Tools", box: FINAL.tools, as: "tools" },
+    { id: "loop", label: "Loop", box: FINAL.loop, top: true, as: "loop" },
+    { id: "tools", label: "Tools", box: FINAL.tools, top: true, as: "tools" },
     { id: "folder", label: "july/", box: FINAL.folder, top: true, outside: true },
     { id: "harness", label: "Harness", box: FINAL.harness, top: true, family: "yours" },
   ],
@@ -3033,8 +3038,8 @@ const finalState = {
     { id: "result", label: "result", y: 236, from: 300, to: 250 },
     { id: "prepare", label: "write", y: 150, from: 780, to: 720 },
     { id: "state", label: "read", y: 262, from: 720, to: 780 },
-    { x: 115, id: "ask", from: 112, to: 196 },
-    { x: 155, id: "back", from: 196, to: 112 },
+    { x: 115, id: "ask", from: 128, to: 176 },
+    { x: 155, id: "back", from: 176, to: 128 },
   ],
   things: {
     headR: `<span class="flow-idle">receipts/</span>`,

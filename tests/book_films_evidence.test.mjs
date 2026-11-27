@@ -118,7 +118,7 @@ test("the coordination film shows the lost update a missing revision check allow
 
 test("the eval film leaves errors out of the denominator and scores budget exhaustion", () => {
   const scoredOutcomes = (e) => labels(e.bars.scored);
-  const api = events("eval", { trial4: "api" }).events;
+  const api = events("eval", { trial3: "api" }).events;
   for (const e of api) {
     assert.ok(!scoredOutcomes(e).includes("error"), e.label);
     const errors = e.bars.recorded.filter((s) => s.label === "error").length;
@@ -126,46 +126,51 @@ test("the eval film leaves errors out of the denominator and scores budget exhau
     assert.equal(e.bars.scored.length, settled - errors, e.label);
   }
   // Every trial starts from an empty session of its own.
-  assert.equal(api.filter((e) => e.label.startsWith("new session · empty")).length, 4);
-  // The connection error moves neither count of the pass rate.
+  assert.equal(api.filter((e) => e.label.startsWith("new session · empty")).length, 3);
+  // The connection error moves neither count of the pass rate, and leaves too few scored trials for k = 3.
   const error = api.findIndex((e) => e.label === 'outcome = "error" · not scored');
   assert.equal(api[error].counter.value, api[error - 1].counter.value);
-  assert.equal(api[error].counter.value, "2 / 3");
+  assert.equal(api[error].counter.value, "1 / 2");
   assert.deepEqual(
     api.filter((e) => e.skipped).map((e) => e.label),
-    ["count the error as failed → 2 / 4 = 0.50"],
+    ["count the error as failed → 1 / 3 = 0.33"],
   );
-  const shown = api.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label);
-  assert.deepEqual(shown, [
+  assert.deepEqual(api.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label), [
+    "pass@1 = pass_at_k(2, 1, 1) = 0.50",
+    "pass@3 = pass_at_k(2, 1, 3) = –",
+    "pass^3 = pass_hat_k(2, 1, 3) = –",
+  ]);
+
+  const budget = events("eval", { trial3: "budget" }).events;
+  assert.ok(budget.some((e) => e.actor === "error" && e.label === "MaxTurnsExceeded(5)"));
+  assert.equal(budget.at(-1).counter.value, "1 / 3");
+  assert.ok(scoredOutcomes(budget.at(-1)).includes("budget"));
+  assert.ok(!budget.some((e) => e.skipped));
+
+  // By default trial 3 passes, as the example's does: its report's numbers close the film.
+  const passed = events("eval", {}).events;
+  assert.equal(passed.at(-1).counter.value, "2 / 3");
+  assert.deepEqual(passed.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label), [
     "pass@1 = pass_at_k(3, 2, 1) = 0.67",
     "pass@3 = pass_at_k(3, 2, 3) = 1.00",
     "pass^3 = pass_hat_k(3, 2, 3) = 0.00",
   ]);
-
-  const budget = events("eval", { trial4: "budget" }).events;
-  assert.ok(budget.some((e) => e.actor === "error" && e.label === "MaxTurnsExceeded(5)"));
-  assert.equal(budget.at(-1).counter.value, "2 / 4");
-  assert.ok(scoredOutcomes(budget.at(-1)).includes("budget"));
-  assert.ok(!budget.some((e) => e.skipped));
-
-  const passed = events("eval", { trial4: "pass" }).events;
-  assert.equal(passed.at(-1).counter.value, "3 / 4");
-  assert.ok(passed.some((e) => e.label === "pass^3 = pass_hat_k(4, 3, 3) = 0.25"));
+  assert.equal(passed.at(-1).label, "passed 2  failed 1  budget_exceeded 0  error 0");
 });
 
 test("each eval trial keeps its place while the ledger reveals how it is scored", () => {
-  const run = events("eval", { trial4: "api" });
+  const run = events("eval", { trial3: "api" });
   assert.ok(run.initialView.code.slice(1).every(line => !line.trim()));
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= 3; n++) {
     const first = run.events.find(e => e.bars.recorded.length === n);
     const checked = run.events.find(e => e.bars.recorded.length === n && !e.bars.recorded[n - 1].pending);
     const id = first.bars.recorded[n - 1].id;
     assert.equal(checked.bars.recorded[n - 1].id, id);
-    assert.equal(checked.bars.scored.some(s => s.id === id), n !== 4);
+    assert.equal(checked.bars.scored.some(s => s.id === id), n !== 3);
     assert.equal(first.view.code.length, run.initialView.code.length);
     assert.ok(first.view.code.slice(n + 1).every(line => !line.trim()));
     assert.match(first.view.code[n], /Running\s+–$/);
-    assert.match(checked.view.code[n], n === 4 ? /Conn\. error\s+No$/ : /(?:Passed|Failed)\s+Yes$/);
+    assert.match(checked.view.code[n], n === 3 ? /Conn\. error\s+No$/ : /(?:Passed|Failed)\s+Yes$/);
   }
 });
 
@@ -180,7 +185,8 @@ test("the trajectory film keeps the failed call on the record and never passes a
     // Each request fits the budget: reported usage, the estimated input and the reserved output.
     for (const e of run.filter((e) => e.tag === "Budget")) assert.ok(sum(e.bars.budget) <= 1000, e.label);
     assert.ok(run.at(-1).bars.budget.every((s) => s.actor === "session"), "only reported usage remains");
-    assert.equal(sum(run.at(-1).bars.budget), 394);
+    // Two responses of 48 tokens each, as examples/24_trajectory.py prints.
+    assert.equal(sum(run.at(-1).bars.budget), 96);
     outcomes[grading] = run.at(-1).counter.value;
     if (grading === "none") {
       assert.deepEqual(

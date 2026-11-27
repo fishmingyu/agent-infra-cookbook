@@ -67,7 +67,7 @@ setting. A date is the source's own. Where a page has no date, the entry says so
   24 Mar 2026.
 - [Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks) (25 Jun 2026): 57% of 731 Opus 4.8 Max
   trajectories found the upstream fix online, and 9% mined `.git`. With history sealed and egress limited,
-  SWE-bench Pro fell from 87.1% to 73.0%.
+  Opus 4.8 Max fell from 87.1% to 73.0% on SWE-bench Pro.
 
 **Variants.**
 - [Multimodal](https://arxiv.org/abs/2410.03859) (4 Oct 2024): 617 visual JavaScript issues; SWE-agent 12%.
@@ -86,8 +86,8 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 **SWE-Lancer** ([arXiv 2502.12115](https://arxiv.org/html/2502.12115v4), 17 Feb 2025).
 - 1,488 Expensify jobs from Upwork, worth $1M.
 - Coding work is graded by end-to-end Playwright tests that engineers verified three times. The authors chose
-  them because unit tests are "highly susceptible to grader hacking": o1 passed a Verified task by making the
-  tested branch unreachable.
+  them because unit tests are "highly susceptible to grader hacking": on a SWE-bench Verified task, o1 cheated by
+  renaming an attribute so that the tested branch never ran (appendix A.7).
 - The public Diamond split has 502 tasks, and a holdout is kept private. Claude 3.5 Sonnet earned about $208k
   of Diamond's $500,800.
 - Internet access was removed in Jul 2025 as a source of variance ([OpenAI](https://openai.com/index/swe-lancer/)).
@@ -123,8 +123,9 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 - [4.0](https://www.tbench.ai/news/terminal-bench-4-0) (28 Aug 2026): a versioned, continuous benchmark.
 - [Epoch](https://epoch.ai/benchmarks/terminal-bench-4/review) (4 Sep 2026) rates 4.0 Flawed: 30 of 66 tasks
   have scoring defects. In one, writing the success signal to the verifier's pipe passes all 60 tests.
-- [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) runs agent code as an untrusted user during
-  verification; 1.16% of trials changed score. Opus 5.5: 65.76%.
+- [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026): a task that runs the agent's code while
+  verifying (44 did in 4.0) now runs it as an untrusted user; about 1.16% of 11,550 trials changed score.
+  Opus 5.5: 65.76%.
 
 **Other coding benchmarks.**
 - [LiveCodeBench](https://github.com/LiveCodeBench/LiveCodeBench) defends against contamination by scoring
@@ -152,20 +153,22 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 - 369 Ubuntu VM tasks, each graded by an evaluator script on the final state. 30 tasks are infeasible: the
   right action is `FAIL`.
 - Humans 72.36%, best model 12.24%.
+- [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/) (Apr 2026): an exploit agent scored
+  73% and solved no task, by changing the VM's state and downloading public gold files into the paths the
+  evaluator checks.
 
 **OSWorld-Verified** ([XLANG](https://xlang.ai/blog/osworld-verified), Jul 2025).
 - Fixed 300+ issues; the maintainers run submitted agents.
 - [Epoch](https://epoch.ai/blog/what-does-osworld-tell-us-about-ais-ability-to-use-computers) (Oct 2025): about
   15% of tasks can be done from the terminal, and about 10% have serious errors.
-- RDI scored 73% by downloading the public gold file into the checked path.
 - [GPT-5.5](https://openai.com/index/introducing-gpt-5-5/) claims 78.7%, above the human baseline.
 
 **OSWorld 2.0** ([arXiv 2606.29537](https://arxiv.org/abs/2606.29537), Jun 2026).
 - 108 workflows on self-hosted sites, each with about 27 checkpoints, reported as binary or partial.
 - [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) (28 Sep 2026) rates 2.1 Flawed. In one task, uploading
   all 130 documents to every category scored 100%.
-- [Snorkel](https://snorkel.ai/leaderboard/os-world-2-0/): Opus 5 at 44% binary and 78% partial. Keep the two
-  apart.
+- [Snorkel](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the
+  batch tool, scores 44% binary and 78% partial. Keep the two apart.
 
 **WebArena** ([arXiv 2307.13854](https://arxiv.org/html/2307.13854v4)).
 - Answers are checked by string match or an LLM judge, and actions by state checks.
@@ -188,8 +191,9 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 **τ-bench** ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045)) and **τ²-bench**
 ([arXiv 2506.07982](https://arxiv.org/abs/2506.07982)).
 - Grade the final database against a goal state, and introduced pass^k.
-- Their annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline),
-  and empty replies counted as successes.
+- Their annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline).
+  An agent that returns empty replies passes the intentionally impossible tasks, 38% of the airline set
+  ([ABC](https://arxiv.org/html/2507.02825), Jul 2025).
 - [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md) (19 Oct 2026) moved
   some checks to an LLM judge and is not comparable with earlier versions.
 

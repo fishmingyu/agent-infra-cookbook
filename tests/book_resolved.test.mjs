@@ -77,7 +77,7 @@ test("the film checks the task first, grades the workspace and then a fresh copy
     const run = events("resolved", { agent: key }).events;
     const at = (words) => run.findIndex((event) => event.label.includes(words));
     // The task's checks come first, and the rejected draft runs no agent.
-    assert.ok(at("draft 1") < at("gold patch") && at("gold patch") < at("July total"), key);
+    assert.ok(at("FAIL_TO_PASS empty report") < at("gold patch") && at("gold patch") < at("July total"), key);
     // The answer comes before either grader, and the graders' verdicts say nothing of it.
     const answer = run.findIndex((event) => event.actor === "model");
     assert.ok(answer < at("in the workspace") && at("in the workspace") < at("run_tests"), key);

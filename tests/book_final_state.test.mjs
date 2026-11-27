@@ -67,8 +67,9 @@ test("the infeasible task changes nothing, and passes only with an answer that s
 
 test("a null agent scores nothing however many checkpoints it meets, and the table says what the example printed", () => {
   const table = lesson.resources.find((item) => item.kind === "comparison" && item.title.startsWith("Five agents"));
-  const names = { nothing: "Does nothing", done: "Answers “Done.”", replay: "Replays trial 1’s moves", reader: "Reads the report",
-    shortcut: "Answers from the report" };
+  // The rows the footer and the takeaway name, "both null agents" and "the shortcut", say so where they start.
+  const names = { nothing: "**Null agent**: does nothing", done: "**Null agent**: answers “Done.”",
+    replay: "Replays trial 1’s moves", reader: "Reads the report", shortcut: "**Shortcut**: answers from the report" };
   assert.equal(table.rows.length, Object.keys(AGENTS).length);
   for (const [key, agent] of Object.entries(AGENTS)) {
     const row = table.rows.find(([name]) => name.startsWith(names[key]));

@@ -13,10 +13,14 @@ import { emphasis } from "./text.mjs";
 // of a still figure, under their heading.
 const headingId = title => "resource-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+// A row's tone colours the marked words of one column, its verdict: the last column, unless the table names another
+// as its `toneColumn`.
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
+  const toned = block.toneColumn ? block.columns.indexOf(block.toneColumn) : block.columns.length - 1;
+  const cell = (text, i) => `<td${i === toned ? ' class="is-toned"' : ""}>${emphasis(text)}</td>`;
   const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row">${emphasis(cells[0])}</th>
-    ${cells.slice(1).map(cell => `<td>${emphasis(cell)}</td>`).join("")}</tr>`;
+    ${cells.slice(1).map((text, i) => cell(text, i + 1)).join("")}</tr>`;
   const id = headingId(block.title);
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
     <div class="lead-figure"><table class="sf-table resource-table" aria-labelledby="${id}">

@@ -26,6 +26,10 @@ print('answer:', trial.answer)
 print('outcome:', trial.outcome)
 print('environment:', trial.environment['saved'])
 print('trace preparations:', sum(row['kind'] == 'request_preparation' for row in trial.audit))
+check = [row for row in trial.audit if row['kind'] == 'budget'][1]  # Budget's arithmetic before the second request
+spent, size, out = check['reported_spent'], check['estimated_input'], check['reserved_output']
+print(f'budget before request 2: {spent} reported + {size} input + {out} output = {spent + size + out} of 1000')
+print('usage reported:', ', '.join(str(usage['prompt_tokens'] + usage['completion_tokens']) for usage in trial.usage))
 print('source:', report.source)
 
 # Six more trials, in a folder that takes every write but trial 3's.

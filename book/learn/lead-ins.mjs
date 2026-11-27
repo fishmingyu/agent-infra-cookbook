@@ -673,9 +673,26 @@ const LEAD = {
         sub: "One task, run in fresh sessions and checked",
         text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the passes.",
         figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Interface")], [2, 0, outside("Report")],
-          [1, 1, part("session", "Fresh Session ×4")]],
+          [1, 1, part("session", "Fresh Session ×3")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
           { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
+      },
+    ],
+  },
+  // Final State's figure names the harness, the getter, the evaluator and its checkpoints: each is said here first.
+  "final-state": {
+    before: [
+      {
+        title: "The harness and the getter",
+        sub: "What is written before the run, and what is read after it",
+        text: "Before each trial the **harness** draws the amounts and writes the July folder from them. After the "
+          + "run, its **getter** reads every file back as JSON.",
+      },
+      {
+        title: "The evaluator and its checkpoints",
+        sub: "A trial passes when every checkpoint is met",
+        text: "The **evaluator** sets the JSON against the folder the drawn amounts call for, one **checkpoint** at a "
+          + "time: what moved, what stayed, the report, nothing else.",
       },
     ],
   },

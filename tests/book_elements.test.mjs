@@ -80,7 +80,7 @@ test("each film's calls, approvals and child runs are the events the run makes o
     .find((e) => e.label.startsWith('publish_task("appendix", 1, "report", 0'));
   assert.equal(stale("refuse").status, "error");
   assert.equal(stale("unchecked").status, "completed");
-  assert.equal(find(events("trajectory", {}), "save_file → OSError").status, "error");
+  assert.equal(find(events("trajectory", {}), "write_file → OSError").status, "error");
 });
 
 test("a film's log draws a call as a Tool line, an approval as a Confirmation and a child run as a Subagent line", () => {
