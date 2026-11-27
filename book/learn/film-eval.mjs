@@ -109,7 +109,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
   f.phase("Score the evidence", "Among three tries, pass@3 needs any success. pass^3 needs all three.");
   const scoredNote = errors
     ? "Wrong answers and exhausted budgets count as scored failures. Connection errors stay outside the rate."
-    : "Every trial reached the model, so all three are scored.";
+    : "No trial ended in an error, so all three are scored.";
   f.event("runtime", `scored = 3 trials − ${plural(errors, "error")} = ${n}`, scoredNote, { tag: "summary", line: 5 });
   if (errors) {
     const miscount = "The model never answered. Counting the trial would report 33% for a fault in the connection.";

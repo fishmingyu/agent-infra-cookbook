@@ -5072,7 +5072,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Score every trial except an **error**, one the run could not finish or grade, such as a lost connection or a grader that failed. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
+      "takeaway": "Score every trial except an **error**, whose outcome is unknown: the connection was lost, or the grader failed on a pass. A run out of turns is scored. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
