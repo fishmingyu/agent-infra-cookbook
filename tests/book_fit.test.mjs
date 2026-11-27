@@ -121,6 +121,12 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   assert.equal(newestScroll({ top: 300, bottom: 360, tops: [20, 140, 160, 300, 320, 340], pad: 20, height: 200,
     max: 400, at: "bottom" }), 140);
   assert.match(read("stream-replay.mjs"), /box\.querySelectorAll\("\.rq-output-panel"\)\]\.map\(\(panel\) => watchEdges\(panel\)\)/);
+  // A save's ending stands under its words wherever the week's card is narrow, whatever the window, as at 1280px
+  // beside the narrowed sidebar ("Use Python examples." was cut there).
+  assert.match(read("lead-ins.css"), /\.time-axis \{ container: time-axis \/ inline-size; \}\n@container time-axis \(max-width: 1020px\) \{/);
+  // Agent Swarm's slots on a phone: the chart fades its right edge, and its pinned lane names fade into it.
+  assert.match(read("swarm-slots.mjs"), /watchEdges\(el\.querySelector\("\.ss-chart"\), "x", \{ fade: "right" \}\)/);
+  assert.match(block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".ss-chart"), /\.ss-name::after \{[^}]*left: 100%; width: 16px;/);
   // The Tools walkthrough's panes, as the four definitions a request sends (R5-12).
   assert.match(read("tools-walkthrough.mjs"), /pane\.dataset\.fade = "y";\n\s+markEdges\(pane\);/);
   // A scroll target stops on a line top the box can reach (R5-07).

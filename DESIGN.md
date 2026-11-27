@@ -268,8 +268,8 @@ rules:
   the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
   scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
   Code and Run card, the workbenches' views and panes, and a time axis; one whose left edge holds names pinned over
-  what scrolls (a schedule, Updates & Expiry's week, a flow figure whose rows name themselves) fades only its right
-  edge, and each pinned name fades into what passes under it over 16px. A figure that scrolls keeps what a step does
+  what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a flow figure whose rows name themselves)
+  fades only its right edge, and each pinned name fades into what passes under it over 16px. A figure that scrolls keeps what a step does
   in view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
   appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
   past either edge of what shows, 48px in, or, where it is wider than the view, what the frame finishes with, at once

@@ -1023,6 +1023,11 @@
   .ss-chart > :is(.ss-axis, .ss-lane, .ss-slots) { min-width: calc(var(--name-width) + var(--ss-span) * var(--unit-min, 0px)); }
   .ss-ticks span.is-past { display: none; }
   .ss-name { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; background: var(--surface); }
+  /* A pinned name fades into the time passing under it, so a bar scrolled under it fades out at its edge. */
+  .ss-name::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 16px; pointer-events: none;
+    background: linear-gradient(to right, var(--surface), transparent);
+  }
   .ss-ticks span:first-child { transform: none; }
   .ss-bar { padding: 0 4px; }
   .ss-bar > span { display: none; }

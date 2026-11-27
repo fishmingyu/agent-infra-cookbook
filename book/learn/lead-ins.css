@@ -238,8 +238,10 @@
 .ta-result > span:last-child { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
 .ta-result.is-nothing { background: var(--sunken); }
 .ta-result.is-nothing strong { font-family: var(--sans); font-weight: 400; color: var(--muted); }
-/* Where a day is too narrow for a save's words and its ending side by side, the ending stands under the words. */
-@media (max-width: 1200px) {
+/* Where a day is too narrow for a save's words and its ending side by side, the ending stands under the words: in a
+   card narrower than 1020px, whatever the window, since the sidebar's width changes the column's. */
+.time-axis { container: time-axis / inline-size; }
+@container time-axis (max-width: 1020px) {
   .ta-track { height: 52px; }
   .ta-save { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 46px; }
 }
