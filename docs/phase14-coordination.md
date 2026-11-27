@@ -23,15 +23,21 @@ ada  publish_task intro from report revision 0: report now at revision 1
 bo   publish_task appendix from report revision 0: refused: artifact conflict: inspect and merge the newer revision
 task states: intro completed, appendix running
 bo   publish_task appendix from report revision 1: report now at revision 2
+bo   send_mail ada: mail 1 from bo
 report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.
 task states: intro completed, appendix completed
 isolated drafts: True
-mail sender: bo
+ada  read_mail: mail 1 from bo: I added the appendix to revision 1.
+ada  read_mail: mail 1 from bo: I added the appendix to revision 1.
+ada  ack_mail 1: mail 1 acknowledged
+ada  read_mail: nothing
 ```
 
 Bo's refused publication changes nothing: the appendix task stays `running`
 and Bo's, and its draft stays in Bo's folder. The host gives Bo revision 1,
-and the merged report is published against it. The scripted client makes the
+and the merged report is published against it. Bo's mail names him as its
+sender because his tools do, and it stays in Ada's inbox, read twice, until
+she acknowledges it. The scripted client makes the
 example deterministic; it demonstrates the harness contract, not a live
 model's competence. Tests check actual state and denied effects.
 

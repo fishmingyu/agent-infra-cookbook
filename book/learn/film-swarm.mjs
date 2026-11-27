@@ -120,7 +120,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent’s history, six short rows.", { size: "+2 msgs" });
   requests += 1;
   f.event("loop", `request #${requests} → parent · 4 messages`, "The parent reads the table, not the receipts.");
-  f.event("model", "5 categories total 1801.25 EUR; hardware failed.", `The answer at t=${t}: 2 parent requests and 12 clerk requests.`, {
+  f.event("model", "5 categories total 1801.25 EUR; the hardware clerk failed.", `The answer at t=${t}: 2 parent requests and 12 clerk requests.`, {
     tag: "parent",
     seen: true,
   });

@@ -38,7 +38,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   };
 
   f.phase("Record the intent", "Both calls are journaled before either runs. claim() counts an attempt before guards and approval see a call.");
-  f.event("you", 'submit("job-7", "Record orders #41 and #99.")', "The input is admitted once under job-7. record_order is marked needs_approval=True.", {
+  f.event("you", 'submit("job-41", "Record orders #41 and #99.")', "The input is admitted once under job-41. record_order is marked needs_approval=True.", {
     seen: true,
   });
   f.event("model", "tool_calls · record_order ×2 · order-41, order-99", "Two calls in one response. The model proposes them; nothing runs without a decision.");
@@ -72,7 +72,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
     seen: true,
   });
   worker = "no process";
-  f.event("runtime", "worker process exits", "The process is gone. The pending request is a row in work.sqlite, not a frame on a stack.", { tag: "worker" });
+  f.event("runtime", "worker process exits", "The process is gone. The pending request is a row in approval.sqlite, not a frame on a stack.", { tag: "worker" });
 
   f.phase(
     "The next day",
@@ -81,7 +81,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
       : "A new process finds the same request. Only the trusted host resolves it; the model has no tool for that.",
   );
   worker = "running";
-  f.event("runtime", 'DurableSession("work.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
+  f.event("runtime", 'DurableSession("approval.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
   if (decision === "pending") {
     f.event("you", "resolve(a1, …) · not called yet", "Kim has not answered. Nothing else can resolve a1: it is not an agent tool.", {
       ...approval("waiting"),
@@ -170,7 +170,7 @@ export const film = {
   title: "An order awaiting review",
   source: "agent/ext/durable.py",
   bars: [
-    { key: "approvals", label: "durable_approvals · in work.sqlite", capacity: 2, unit: "request" },
+    { key: "approvals", label: "durable_approvals · in approval.sqlite", capacity: 2, unit: "request" },
     { key: "attempts", label: "Attempts charged · durable_calls", capacity: 2, unit: "attempt" },
   ],
   controls: [

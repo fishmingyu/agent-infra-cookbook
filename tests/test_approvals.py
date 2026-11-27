@@ -13,13 +13,18 @@ def test_pending_approval_survives_process_restart_and_rejection_cannot_execute(
     path = tmp_path / 'db'
     command = [sys.executable, '-m', 'examples.21_approvals', str(path)]
     first = subprocess.run([*command, 'wait'], capture_output=True, text=True, check=True)
-    assert 'attempts=0' in first.stdout
+    assert 'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0' in first.stdout
     assert not (tmp_path / 'db.backend').exists()
     # Another process still pauses without spending an attempt.
     again = subprocess.run([*command, 'wait'], capture_output=True, text=True, check=True)
     assert again.stdout == first.stdout
+    # A rejection is order 41's result, and reaches no other call: order 99 waits for a decision of its own.
     rejected = subprocess.run([*command, 'reject'], capture_output=True, text=True, check=True)
-    assert 'Rejected' in rejected.stdout and not (tmp_path / 'db.backend').exists()
+    assert 'rejected: order-41, by kim\npaused: order-99 waits for a decision' in rejected.stdout
+    assert not (tmp_path / 'db.backend').exists()
+    with DurableSession(path) as session:
+        assert json.loads(session.tasks[0]['result']['content'])['error']['type'] == 'Rejected'
+        assert session.tasks[1]['result'] is None
 
 
 def test_exact_call_decisions_are_immutable(tmp_path):

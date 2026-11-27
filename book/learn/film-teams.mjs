@@ -29,10 +29,10 @@ function teamsFilm({ checker = "idle" } = {}) {
   f.bars.board = board;
   f.bars.mailbox = mailbox;
   f.bars.lead = lead;
-  // A task's part of the board bar: pending, claimed (hatched) or completed.
+  // A task's part of the board bar, in the board's words: pending, running (hatched) or completed.
   const show = () => board.splice(0, board.length, ...Object.entries(tasks).map(([id, task]) => task === "pending"
     ? f.segment("reserve", `${id} pending`, 1)
-    : f.segment("session", `${id} · ${owner[id]}${task === "completed" ? " · done" : ""}`, 1, { pending: task === "running" })));
+    : f.segment("session", `${id} · ${task} · ${owner[id]}`, 1, { pending: task === "running" })));
   const claim = (id, who, note) => {
     tasks[id] = "running";
     owner[id] = who;
@@ -62,7 +62,7 @@ function teamsFilm({ checker = "idle" } = {}) {
     ...(busy ? child("running") : {}),
     tag: "lead",
   });
-  f.event("error", "claim_task(\"T3\") refused: needs not completed", "T1 and T2 are still pending. The refusal is the tool’s error, which the checker reads.", {
+  f.event("error", "claim_task(\"T3\") refused: dependencies are not completed", "T1 and T2 are still pending. The refusal is the tool’s error, which the checker reads.", {
     ...call("claim_task", { status: "error" }),
     tag: "checker",
   });
@@ -156,7 +156,7 @@ export const film = {
   title: "A lead, a checker and a drafter",
   source: "agent/ext/team.py",
   bars: [
-    { key: "board", label: "Board · tasks, claimed, then done", capacity: 3, unit: "task" },
+    { key: "board", label: "Board · tasks, running, then completed", capacity: 3, unit: "task" },
     { key: "mailbox", label: "checker’s mailbox · not yet stored", capacity: 1, unit: "message" },
     { key: "lead", label: "lead’s mailbox · idle notices", capacity: 3, unit: "notice" },
   ],

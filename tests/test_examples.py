@@ -349,7 +349,10 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                     'answer: A and B agree: July to September spend was $18,240.\n'),
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
-    ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
+    ('21_approvals', 'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0\n'
+                     'orders recorded: none\napproved: order-41, by kim\n'
+                     'paused: order-99 waits for a decision; attempts: order-41 1, order-99 0\n'
+                     'orders recorded: order-41\n'),
     ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
                         "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
                         'ada  publish_task intro from report revision 0: report now at revision 1\n'
@@ -357,8 +360,12 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                         'merge the newer revision\n'
                         'task states: intro completed, appendix running\n'
                         'bo   publish_task appendix from report revision 1: report now at revision 2\n'
+                        'bo   send_mail ada: mail 1 from bo\n'
                         'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'
-                        'task states: intro completed, appendix completed\nisolated drafts: True\nmail sender: bo\n'),
+                        'task states: intro completed, appendix completed\nisolated drafts: True\n'
+                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'ada  ack_mail 1: mail 1 acknowledged\nada  read_mail: nothing\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
     ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
      'outcome: failed\nenvironment: {\'files\': []}\ntrace preparations: 2\n'

@@ -32,14 +32,14 @@ function coordinationFilm({ publish = "merge" } = {}) {
   }));
   f.bars.report = report;
   f.bars.board = board;
-  for (const id of Object.keys(tasks)) board.push(f.segment("reserve", `${id} · pending`, 1, { task: id }));
+  for (const id of Object.keys(tasks)) board.push(f.segment("reserve", `${id} pending`, 1, { task: id }));
 
-  // A task's part of the board bar: unclaimed, claimed (hatched) or completed.
+  // A task's part of the board bar, in the board's words: pending, running (hatched) or completed.
   const show = (id) => {
     const task = tasks[id];
     const at = board.findIndex((s) => s.task === id);
-    const label = task.status === "completed" ? `${id} completed · r${task.revision}` : `${id} · ${task.owner} · r${task.revision}`;
-    board[at] = f.segment("session", label, 1, { task: id, pending: task.status === "running" });
+    const owner = task.status === "running" ? ` · ${task.owner}` : "";
+    board[at] = f.segment("session", `${id} ${task.status}${owner} · r${task.revision}`, 1, { task: id, pending: task.status === "running" });
   };
   const claim = (worker, id) => {
     Object.assign(tasks[id], { status: "running", revision: 1 });
@@ -62,12 +62,12 @@ function coordinationFilm({ publish = "merge" } = {}) {
   f.event("you", 'artifact("report") → revision 0 · empty', "No worker tool reads the artifact. The host reads it and tells both workers to publish against revision 0.", {
     tag: "host",
   });
-  f.event("tool", 'write_draft("notes.txt") → drafts/ada/notes.txt', "The draft lands in Ada’s own directory. Drafts are private; only publication is shared.", {
+  f.event("tool", 'write_draft("report.md") → drafts/ada/report.md', "The draft lands in Ada’s own directory. Drafts are private; only publication is shared.", {
     ...call("write_draft"),
     tag: "ada",
     line: 0,
   });
-  f.event("tool", 'write_draft("notes.txt") → drafts/bo/notes.txt', "The same file name, a different directory. Neither worker can overwrite the other’s draft.", {
+  f.event("tool", 'write_draft("report.md") → drafts/bo/report.md', "The same file name, a different directory. Neither worker can overwrite the other’s draft.", {
     ...call("write_draft"),
     tag: "bo",
     line: 0,
@@ -150,17 +150,17 @@ function coordinationFilm({ publish = "merge" } = {}) {
 
   f.phase("Tell Ada", "Mail stays until its recipient acknowledges it. Reading alone does not consume a message.");
   mail = 1;
-  f.event("tool", 'send_mail("ada", "Merged into r2") → id 1', "The sender is bound like the claim owner: the model cannot send as Ada.", {
+  f.event("tool", 'send_mail("ada", "I added the appendix to revision 1.")', "Mail 1, from bo. The sender is bound like the claim owner: the model cannot send as Ada.", {
     ...call("send_mail"),
     tag: "bo",
     line: 0,
   });
-  f.event("tool", "read_mail() → [1 from bo] · again → [1 from bo]", "Reading twice returns the same message. A crash between reading and acting loses nothing.", {
+  f.event("tool", "read_mail() → mail 1 from bo · again → the same", "Reading twice returns the same message. A crash between reading and acting loses nothing.", {
     ...call("read_mail"),
     tag: "ada",
   });
   mail = 0;
-  f.event("tool", "ack_mail(1) → read_mail() → []", "Only the recipient can acknowledge, and only then does the message leave her inbox.", { ...call("ack_mail"), tag: "ada" });
+  f.event("tool", "ack_mail(1) → read_mail() → nothing", "Only the recipient can acknowledge, and only then does the message leave her inbox.", { ...call("ack_mail"), tag: "ada" });
   return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 }
 
@@ -169,7 +169,7 @@ export const film = {
   source: "agent/ext/coordination.py",
   bars: [
     { key: "report", label: 'artifact "report" in SQLite', capacity: 2, unit: "section" },
-    { key: "board", label: "tasks · claimed, then completed", capacity: 2, unit: "task" },
+    { key: "board", label: "tasks · running, then completed", capacity: 2, unit: "task" },
   ],
   controls: [
     {

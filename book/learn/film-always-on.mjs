@@ -14,7 +14,7 @@ const ALWAYS_ON_CODE = [
 // examples/57_always_on.py: an hourly schedule, a reader the 09:00 turn starts, and a receipt a webhook brings.
 // With `arrival` "during" the receipt arrives at 09:30, while turn 2 files the reader's three receipts, and waits for
 // turn 3; with "asleep" it arrives at 09:45, after turn 2, and wakes the agent itself. Sizes are illustrative tokens.
-const RECEIPT = "Rail Nord, 86.50 EUR";
+const RECEIPT = "Receipt from Rail Nord: travel 86.50 EUR.";
 
 function alwaysOnFilm({ arrival = "during" } = {}) {
   const during = arrival === "during";

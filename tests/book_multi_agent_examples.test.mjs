@@ -50,6 +50,8 @@ test("the text these lessons show uses the book's apostrophe and spelling, and a
       ({ [control.key]: option.value })))]) {
       for (const event of events(id, settings).events) {
         assert.doesNotMatch(event.label, /\b\w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${event.label}`);
+        // Under every setting, not only the one a page opens on: a film's words take the book's apostrophe.
+        for (const text of [event.label, event.note]) assert.doesNotMatch(text, /[\w)]'[a-z]/, `${id}: ${text}`);
         for (const bar of Object.values(event.bars)) for (const segment of bar)
           assert.doesNotMatch(segment.label, /\b\w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${segment.label}`);
       }

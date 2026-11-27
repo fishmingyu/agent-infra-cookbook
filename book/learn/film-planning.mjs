@@ -70,8 +70,7 @@ function planningFilm({ verify = "check" } = {}) {
     tag: "plan",
     line: 0,
   });
-  f.event("tool", "plan_status() → eligible: a, b", "compare needs a and b verified, so only the two reads are eligible. The model asked through a tool.", {
-    ...call("plan_status"),
+  f.event("runtime", "plan.tools() → plan_status, run_step, revise_step", "The model drives the plan through these. Only a and b are eligible: compare needs both verified.", {
     tag: "plan",
     line: 1,
   });
@@ -113,7 +112,7 @@ function planningFilm({ verify = "check" } = {}) {
     f.phase("Stale evidence released", "compare runs on a stale input and is verified too. The plan reports success for a wrong comparison.");
     f.event("model", 'run_step(id="compare")', "Both prerequisites read as verified, so compare is eligible.", { line: 3 });
     set("compare", "running");
-    f.event("tool", 'compare(["a", "b"]) → totals $12,100 and $18,240', "The comparison is computed faithfully from a stale input, so it is wrong.", {
+    f.event("tool", 'compare(ids=["a", "b"]) → totals 12,100 and 18,240', "The comparison is computed faithfully from a stale input, so it is wrong.", {
       ...call("compare"),
       tag: "compare",
       line: 5,
@@ -150,7 +149,7 @@ function planningFilm({ verify = "check" } = {}) {
   });
   f.event("model", 'run_step(id="a")', "a is pending again, with new arguments, and eligible.", { line: 2 });
   set("a", "running");
-  f.event("tool", 'fetch(source="A", refresh=True) → through 09-30', "The refreshed export covers the whole quarter.", { ...call("fetch"), tag: "fetch", line: 5 });
+  f.event("tool", 'fetch(source="A", refresh=True) → through 2026-09-30', "The refreshed export covers the whole quarter.", { ...call("fetch"), tag: "fetch", line: 5 });
   set("a", "verified");
   record("a");
   f.event("runtime", "is_fresh(a) → True · a verified", "Revision 1 passes. Both prerequisites of compare are now verified.", { tag: "verify", line: 6 });
@@ -158,7 +157,7 @@ function planningFilm({ verify = "check" } = {}) {
   f.phase("Verified inputs release it", "compare runs only on evidence that passed an independent check, so its answer can be trusted.");
   f.event("model", 'run_step(id="compare")', "Now eligible: every step it needs is verified.", { line: 3 });
   set("compare", "running");
-  f.event("tool", 'compare(["a", "b"]) → totals $18,240 and $18,240', "Both sources cover the same quarter and agree.", { ...call("compare"), tag: "compare", line: 5 });
+  f.event("tool", 'compare(ids=["a", "b"]) → totals 18,240 and 18,240', "Both sources cover the same quarter and agree.", { ...call("compare"), tag: "compare", line: 5 });
   set("compare", "verified");
   record("compare");
   f.event("runtime", "is_fresh(compare) → True", "The last step is verified. plan.history still keeps a’s failed first attempt.", { tag: "verify", line: 6 });
