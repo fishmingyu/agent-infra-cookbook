@@ -272,6 +272,16 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   assert.equal(call.things.askSearch.moment, call.lanes.call.land);
   // A stage that starts lets go of what the stage before left, where it stands.
   assert.equal(flowMotionPlan("final-state", 12, 13).things.json.kind, "leave");
+  // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop and across into
+  // Session: the saved rows appear in the Session panel, and its count changes, as the line lands there.
+  const savePlan = flowMotionPlan("sessions", 5, 6);
+  assert.ok(savePlan.lanes.save.draw);
+  for (const key of ["keptCall", "keptResult"]) assert.equal(savePlan.things[key].moment, savePlan.lanes.save.land, key);
+  assert.deepEqual([savePlan.metrics, savePlan.parts.detailStore], [savePlan.lanes.save.land, savePlan.lanes.save.land]);
+  // Saved Facts: the call and its result appear in Context's panel as Context loads them from Session.
+  const batchAt = offsets("memory")[1] - 1;
+  const batch = flowMotionPlan("memory", batchAt - 1, batchAt);
+  for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
 });
 
 test("a seek in a flow figure, backwards or across frames, sends nothing travelling and settles at once", () => {

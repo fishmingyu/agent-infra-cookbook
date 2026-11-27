@@ -193,8 +193,9 @@ sentence only where the figure ends in bare text; elsewhere the stage ends at it
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
 where a name would reach the next number, every name stands under its number, in two lines at most, breaking only
-between words. Where a name would still be cut, the numbers stand alone and the current stage's name stands whole on
-one line under them: a name is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+between words. Where a name would still be cut, or would stand within 12px of the next, close enough that the two
+read as one phrase, the numbers stand alone and the current stage's name stands whole on one line under them: a name
+is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -735,8 +736,9 @@ changes recolours; where its words change or move, as a secret masked or a mark 
 ghost of its old self. Cause comes before effect here too: a part that sends shows its change first, and what it
 sends sets off a `fade` later; a part changes as what travels lands in it, as a gate lights when the call reaches
 it; a thing that travels takes its new look as it lands; a thing where something lands appears, changes or gives way
-as it arrives; a thing on a line a step starts to use appears as the line's tip reaches it; and a metric changes as
-the last thing lands. The sentence says what is happening now, so it cross-fades as its frame begins. A frame lasts
+as it arrives; a thing on a line a step starts to use appears as the line's tip reaches it; a row in a detail panel
+appears as the line into the part the panel magnifies lands there, a line that turns a corner drawing as a straight
+one does; and a metric changes as the last thing lands. The sentence says what is happening now, so it cross-fades as its frame begins. A frame lasts
 its interval, and never ends before its motion has. Previous, a seek and a place's tab settle at once: what changed
 place glides there over `grow`, everything else fades, nothing travels and no line draws. Pause, leaving the
 viewport and hiding the tab hold the motion where it stands, and Play goes on from there. The stylesheet moves only what grows in place, on the tokens: a request's segments, a score, a

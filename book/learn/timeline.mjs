@@ -102,6 +102,10 @@ export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "f
   </footer>`;
 }
 
+// The least room between two stage names that stand under their numbers: closer than this, two names read as one
+// phrase ("Cut and save Search"), so the numbers stand alone instead.
+export const NAME_GAP = 12;
+
 // Stage labels sit directly below their marks; guides connect the dot to its numbered label.
 export function mountTimelineGuides(root) {
   const panel = root.querySelector(".flow-scrubber");
@@ -121,8 +125,9 @@ export function mountTimelineGuides(root) {
     const crowded = stages.some((stage, index) => index > 0 &&
       stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
     track.classList.toggle("is-stacked", crowded);
-    // A name is cut when it wraps, runs past its button, is wider than the button's room, or runs into the next
-    // name: a word wider than its button widens the name with it, and five stages on a phone leave a long word no room.
+    // A name is cut when it wraps, runs past its button, is wider than the button's room, or stands within NAME_GAP
+    // of the next name: a word wider than its button widens the name with it, and five stages on a phone leave a long
+    // word no room.
     const names = stages.map((stage) => stage.querySelector("strong"));
     const cut = crowded && (stages.some((stage, index) => {
       const name = names[index];
@@ -130,7 +135,7 @@ export function mountTimelineGuides(root) {
       const room = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1
         || name.offsetWidth > room + 1;
-    }) || names.some((name, index) => index > 0 && names[index - 1].getBoundingClientRect().right + 2 >
+    }) || names.some((name, index) => index > 0 && names[index - 1].getBoundingClientRect().right + NAME_GAP >
       name.getBoundingClientRect().left));
     track.classList.toggle("is-numbered", cut);
     for (const stage of stages) {

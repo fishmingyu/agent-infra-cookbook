@@ -138,6 +138,11 @@ test("Branches draws the fork and the rewind examples/37_branches.py makes, and 
     assert.match(branched, /^formal draft still stored: True$/m);
     const end = frames("branches").at(-1).things;
     assert.ok(end.a2.show && end.first.at[0] === end.a1.at[0]);
+    // A line to a message is drawn only once the message is there: the fork's reply line waits for its reply.
+    for (const state of frames("branches")) {
+      assert.equal(state.hide.includes("forkReply"), !state.things.a3.show, state.caption);
+      if (state.things.u3.show) assert.ok(!state.hide.includes("fork"), state.caption);
+    }
     // The code card shows the fork and the rewind, each marked in its stage.
     assert.deepEqual(lesson("branches").code, ["agent/context/branches.py::BranchJournal.fork",
       "agent/context/branches.py::BranchSession.rewind"]);

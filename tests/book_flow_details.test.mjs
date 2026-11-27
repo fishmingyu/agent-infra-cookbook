@@ -108,7 +108,25 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
 test("the saved facts figure lists a fact in a conversation that never mentioned it", () => {
   const run = frames("memory");
   const saved = first(run, (state) => state.things.fact.show);
-  assert.ok(first(run, (state) => state.things.call.show) < saved, "the model's call comes before the save");
+  assert.ok(first(run, (state) => state.caption === "The model calls the remember tool.") < saved,
+    "the model's call comes before the save");
+  // The call and its result are one batch: saved to Session whole, then loaded into Context together.
+  const batch = first(run, (state) => state.things.call.show);
+  assert.ok(saved < batch && batch === first(run, (state) => state.things.result.show));
+  assert.ok(["keep", "session", "load"].every((id) => run[batch].active.includes(id)));
+  // The lines are the Sessions lesson's: the Loop saves to Session, Context loads from it, and the Loop uses
+  // Context. No line runs from the Loop to Context, and every line's name is in lower case.
+  const markup = flowMarkup("memory");
+  const edge = (id) => markup.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.match(edge("keep"), /^M152 258H186V86H220$/);
+  assert.match(edge("load"), /^M286 118V247$/);
+  assert.match(edge("read"), /^M220 278H152$/);
+  assert.ok(!markup.includes('data-edge="remember"'));
+  const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(names)].sort(), ["call", "facts", "load", "request", "response", "result", "save", "use"]);
+  for (const state of run) for (const id of ["said", "asked", "answer"]) {
+    if (state.things[id].is === "is-new") assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
+  }
   // Each conversation has a panel of its own, named as the context of that conversation, over Memory. The one that
   // is not running is faded, so the change to the second is the whole right side changing, not a label.
   const figure = flowMarkup("memory");

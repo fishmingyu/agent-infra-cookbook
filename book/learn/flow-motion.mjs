@@ -21,6 +21,25 @@ const thingLook = (state, key) => `${state.things[key].is}|${state.active.includ
 // Where a straight line starts and ends.
 export const laneEnds = lane => lane.y !== undefined ? [[lane.from, lane.y], [lane.to, lane.y]]
   : lane.x !== undefined ? [[lane.x, lane.from], [lane.x, lane.to]] : null;
+// Where a line drawn as a path of straight runs (`M`, then `H`, `V` or `L`) starts and ends, as Sessions' save line
+// turns a corner; null for a path of more than one line.
+const pathEnds = d => {
+  let command = "", start = null, x = 0, y = 0;
+  const tokens = d.match(/[MLHV]|-?[\d.]+/g) ?? [];
+  for (let i = 0; i < tokens.length;) {
+    if (/[MLHV]/.test(tokens[i])) { command = tokens[i++]; continue; }
+    if (command === "H") x = Number(tokens[i++]);
+    else if (command === "V") y = Number(tokens[i++]);
+    else {
+      if (command === "M" && start) return null;
+      [x, y] = [Number(tokens[i]), Number(tokens[i + 1])];
+      i += 2;
+      start ??= [x, y];
+    }
+  }
+  return start ? [start, [x, y]] : null;
+};
+export const lineEnds = lane => laneEnds(lane) ?? (lane.d ? pathEnds(lane.d) : null);
 // How far along a line a point stands, from 0 at its start to 1 at its end, or undefined off it.
 const along = ([[x1, y1], [x2, y2]], [x, y]) => {
   const length = Math.hypot(x2 - x1, y2 - y1);
@@ -41,13 +60,15 @@ const reaches = share => {
 };
 
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
-// `{ id, box }`; `lanes` its lines, each `{ id, from, to, y | x }`; `start` says `after` is a stage's first frame.
+// `{ id, box }`; `lanes` its lines, each `{ id, from, to, y | x }` or `{ id, d }`; `mirrors` names, for a detail
+// panel, the part of the overview it magnifies, so what appears in the panel appears as what lands in that part
+// lands; `start` says `after` is a stage's first frame.
 // `play` is a frame's own motion, from Play or the next-frame button: a thing that changes place travels, leaving
 // once its source part has changed, and what it acts on changes when it lands: the part it lands in, a thing there,
 // the metrics. A line a step starts to use draws with what travels it. `jump` settles a seek, backwards or across
 // frames, at once: a thing that changes place glides there, everything else fades, and nothing travels, since the
 // moves between are not the last frame's. `settle`, for reduced motion, moves nothing.
-export function planFlowMotion(before, after, { boxes, lanes, start = false }, mode = "play") {
+export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, start = false }, mode = "play") {
   const none = { mode, things: {}, parts: {}, lanes: {}, metrics: 0, end: 0 };
   if (mode === "settle") return none;
   const play = mode === "play";
@@ -66,10 +87,10 @@ export function planFlowMotion(before, after, { boxes, lanes, start = false }, m
   const ids = boxes.map(({ id }) => id);
   const changed = new Set(ids.filter(id => partLook(before, id) !== partLook(after, id)));
   // A line a step starts to use draws from its start to its end, with whatever travels it.
-  const lit = play ? lanes.filter(lane => lane.id && laneEnds(lane)
+  const lit = play ? lanes.filter(lane => lane.id && lineEnds(lane)
     && after.active.includes(lane.id) && !before.active.includes(lane.id)) : [];
   const moving = Object.entries(things).filter(([, item]) => TRAVELS.has(item.kind));
-  const routes = [...moving.map(([, item]) => [item.from, item.to]), ...lit.map(laneEnds)];
+  const routes = [...moving.map(([, item]) => [item.from, item.to]), ...lit.map(lineEnds)];
   const landsIn = new Set(routes.flatMap(([, to]) => holders(boxes, to)));
   // A source shows its change, then what it sends leaves.
   const lead = routes.some(([from]) => {
@@ -87,7 +108,7 @@ export function planFlowMotion(before, after, { boxes, lanes, start = false }, m
   const draws = {};
   const first = moving.length ? Math.min(...moving.map(([, item]) => item.depart)) : lead;
   for (const lane of lit) draws[lane.id] = { draw: true, depart: first, land: first + Math.round(MOTION.travel * LANDS) };
-  const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: laneEnds(lane)[1], land: draws[lane.id].land }))];
+  const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: lineEnds(lane)[1], land: draws[lane.id].land }))];
   const landed = arrivals.length ? Math.max(...arrivals.map(item => item.land)) : 0;
   // The moment what lands at a point, or in a part, arrives.
   const landsAt = point => {
@@ -98,10 +119,12 @@ export function planFlowMotion(before, after, { boxes, lanes, start = false }, m
     const times = arrivals.filter(item => holders(boxes, item.to).includes(id)).map(item => item.land);
     return times.length ? Math.min(...times) : undefined;
   };
+  // A detail panel changes as what lands in the part it magnifies lands.
+  const landsFor = id => landsInPart(id) ?? (mirrors[id] === undefined ? undefined : landsInPart(mirrors[id]));
   const effect = point => {
     if (!play) return undefined;
     const host = holders(boxes, point)[0];
-    return landsAt(point) ?? (host === undefined ? undefined : landsInPart(host));
+    return landsAt(point) ?? (host === undefined ? undefined : landsFor(host));
   };
   const ends = [landed];
   for (const [key, item] of Object.entries(things)) {
@@ -116,14 +139,14 @@ export function planFlowMotion(before, after, { boxes, lanes, start = false }, m
     } else {
       // A thing that leaves where something lands gives way as it arrives; one that appears or changes there is what
       // the arrival does. One that appears on a line that starts to draw appears as the line's tip reaches it.
-      const line = item.kind === "appear" && lit.find(lane => along(laneEnds(lane), at) !== undefined);
+      const line = item.kind === "appear" && lit.find(lane => laneEnds(lane) && along(laneEnds(lane), at) !== undefined);
       const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at))
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
       ends.push(item.moment + MOTION.fade);
     }
   }
-  const parts = Object.fromEntries(ids.map(id => [id, play && changed.has(id) ? landsInPart(id) ?? 0 : 0]));
+  const parts = Object.fromEntries(ids.map(id => [id, play && changed.has(id) ? landsFor(id) ?? 0 : 0]));
   for (const id of changed) ends.push(parts[id] + MOTION.fade);
   const lines = Object.fromEntries(lanes.filter(lane => lane.id).map(lane => [lane.id, draws[lane.id] ?? { moment: 0 }]));
   for (const { depart } of Object.values(draws)) ends.push(depart + MOTION.travel);

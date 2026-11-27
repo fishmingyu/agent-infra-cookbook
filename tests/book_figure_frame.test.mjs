@@ -40,6 +40,10 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*-webkit-line-clamp: 2/);
   assert.ok(!/\.flow-checkpoints\.is-stacked strong \{[^}]*overflow-wrap: anywhere/.test(css));
   assert.match(timeline, /classList\.toggle\("is-numbered", cut\)/);
+  // Two names under their numbers stand a clear gap apart, or they read as one phrase: closer, the numbers stand alone.
+  const { NAME_GAP } = await import("../book/learn/timeline.mjs");
+  assert.ok(NAME_GAP >= 12);
+  assert.match(timeline, /names\[index - 1\]\.getBoundingClientRect\(\)\.right \+ NAME_GAP >/);
   assert.match(css, /\.flow-checkpoints\.is-numbered strong \{[^}]*clip-path: inset\(50%\)/);
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*white-space: nowrap/);
   // Where the track is narrower than the name, the name reaches left under the buttons, up to the footer's width.

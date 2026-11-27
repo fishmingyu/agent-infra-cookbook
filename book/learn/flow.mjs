@@ -723,6 +723,8 @@ const sessions = {
   timeline: true,
   frameMs: 1800,
   size: [1040, 508],
+  // Each detail panel magnifies a part of the overview: a row appears there as the line into that part lands.
+  mirrors: { detailMemory: "history", detailStore: "store" },
   // How many messages each place holds, and whether the app's process is running: what closing it takes away.
   metrics: [
     { id: "app", label: "App process", start: "running" },
@@ -870,7 +872,8 @@ const branches = {
     { label: "", y: NODE.first, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "later" },
     { label: "", x: NODE.x[1], from: NODE.first + 18, to: NODE.second, of: "fork", plain: true },
     { label: "", y: NODE.second, from: NODE.x[1], to: NODE.x[2] - EDGE, of: "fork" },
-    { label: "", y: NODE.second, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "fork" },
+    // The line to the fork's reply is drawn with the reply, never before it, toward an empty place.
+    { label: "", y: NODE.second, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "forkReply" },
   ],
   things: {
     u1: messages(said("user", "Write a toast")),
@@ -887,7 +890,7 @@ const branches = {
   stages: [
     {
       name: "Fork",
-      hide: ["fork"],
+      hide: ["fork", "forkReply"],
       frames: [
         { caption: "Session 1 points at the last of four messages.",
           u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
@@ -895,8 +898,9 @@ const branches = {
           u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
           first: { at: [NODE.x[3], 86], show: true }, second: hidden(NODE.x[1], 86) },
         { caption: "A fork starts session 2 at the first draft.", second: { at: [NODE.x[1], 166], show: true } },
-        { caption: "Session 2 asks for another direction from there.", hide: [], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
-        { caption: "Session 1 still ends at the formal draft.", a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
+        { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
+        { caption: "The model answers with a short draft; session 1 still ends at the formal one.", hide: [],
+          a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
       ],
     },
     {
@@ -1229,8 +1233,11 @@ const retrieval = {
 // is not running is faded, so the change from the first to the second is the whole right side changing.
 // Each part of the overview stands at the height of what it holds: Context between the two conversations, Tools
 // and Memory beside what is saved. A part is wide enough for its mark and the longest name, Model Client.
+// Each conversation runs with a Session, as examples/14_memory.py's does, so the lines are the Sessions lesson's:
+// the Loop saves what each step adds to Session, Context loads it from there, and the Loop uses Context. Session
+// stands over Context, beside Model Client, and the save line climbs between the two columns.
 const FACTS = { model: [20, 64, 132, 44], loop: [20, 247, 132, 44], tools: [20, 488, 132, 44],
-  context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
+  session: [220, 54, 132, 64], context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
   first: [400, 20, 620, 202], second: [400, 236, 620, 222], saved: [400, 472, 620, 82] };
 const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
 const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
@@ -1248,10 +1255,13 @@ const facts = {
   detail: true,
   frameMs: 1800,
   size: [1040, 574],
+  // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
+  mirrors: { detailFirst: "context", detailSecond: "context", detailMemory: "memory" },
   parts: [
     { id: "model", label: "Model Client", box: FACTS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: FACTS.loop, kind: "node", as: "loop" },
     { id: "tools", label: "Tools", box: FACTS.tools, kind: "node", as: "tools" },
+    { id: "session", label: "Session", box: FACTS.session, kind: "store", as: "session" },
     { id: "context", label: "Context", box: FACTS.context, kind: "node", as: "context" },
     { id: "memory", label: "Memory", box: FACTS.memory, kind: "store", as: "memory" },
     { id: "detailFirst", label: "Context · Conversation 1", box: FACTS.first, kind: "record", as: "context" },
@@ -1261,12 +1271,13 @@ const facts = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "request", x: 70, from: 247, to: 108, label: "Request", labelAt: [36, 181] },
-    { id: "reply", x: 94, from: 108, to: 247, label: "Response", labelAt: [132, 181] },
+    { id: "request", x: 70, from: 247, to: 108, label: "request", labelAt: [36, 181] },
+    { id: "reply", x: 94, from: 108, to: 247, label: "response", labelAt: [132, 181] },
     { id: "execute", x: 70, from: 291, to: 488, label: "call", labelAt: [48, 393] },
     { id: "return", x: 94, from: 488, to: 291, label: "result", labelAt: [120, 393] },
-    { id: "read", y: 260, from: 220, to: 152, label: "use", labelAt: [186, 252] },
-    { id: "remember", y: 278, from: 152, to: 220, label: "update", labelAt: [186, 296] },
+    { id: "keep", d: "M152 258H186V86H220", label: "save", labelAt: [206, 172] },
+    { id: "load", x: 286, from: 118, to: 247, label: "load", labelAt: [310, 182] },
+    { id: "read", y: 278, from: 220, to: 152, label: "use", labelAt: [186, 296] },
     { id: "save", y: 510, from: 152, to: 220, label: "save", labelAt: [186, 502] },
     { id: "list", x: 286, from: 478, to: 291, label: "facts", labelAt: [310, 388] },
     // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
@@ -1302,18 +1313,19 @@ const facts = {
           result: { ...inFirst(3, false), is: "" }, fact: inSaved(0, false), copy: inSaved(0, false),
           system2: inSecondAfter(0, false), listed: inSecondAfter(1, false), asked: inSecondAfter(2, false),
           answer: inSecondAfter(3, false) },
-        { caption: "The user asks for a preference to be remembered.", active: ["context", "detailFirst"],
-          said: { show: true, is: "is-new" } },
+        // A message reaches Context as the Sessions lesson draws it: saved to Session, then loaded from there.
+        { caption: "The user asks for a preference to be remembered.",
+          active: ["loop", "keep", "session", "load", "context", "detailFirst"], said: { show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailFirst"], said: { is: "" } },
-        { caption: "The model calls the remember tool.",
-          active: ["model", "reply", "loop", "remember", "context", "detailFirst"], call: { show: true, is: "is-new" } },
+        { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"] },
         { caption: "Tools saves the fact to Memory.",
-          active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], call: { is: "" },
+          active: ["loop", "execute", "tools", "save", "memory", "detailMemory"],
           fact: { show: true, is: "is-new" }, nothingSaved: { show: false } },
-        { caption: "The result goes back into Context.",
-          active: ["tools", "return", "loop", "remember", "context", "detailFirst"], fact: { is: "" },
-          result: { show: true, is: "is-new" } },
+        // The call and its result are one batch, saved whole before either enters Context.
+        { caption: "Loop saves the call and its result to Session, and Context loads them.",
+          active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailFirst"], fact: { is: "" },
+          call: { show: true, is: "is-new" }, result: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1337,12 +1349,13 @@ const facts = {
       off: ["detailFirst"],
       hide: ["guideFirst"],
       frames: [
-        { caption: "The user asks a question.", active: ["context", "detailSecond"], listed: { is: "" },
-          asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
+        { caption: "The user asks a question.", active: ["loop", "keep", "session", "load", "context", "detailSecond"],
+          listed: { is: "" }, asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailSecond", "listed"], asked: { is: "" } },
         { caption: "The model answers in one sentence.",
-          active: ["model", "reply", "loop", "remember", "context", "detailSecond"], answer: { show: true, is: "is-new" } },
+          active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailSecond"],
+          answer: { show: true, is: "is-new" } },
         { caption: "The fact reached a conversation that never mentioned it.",
           active: ["memory", "detailMemory", "fact", "listed"], answer: { is: "" } },
       ],
@@ -3261,6 +3274,7 @@ const lanesOf = (scene) => scene.wires
 const geometry = (scene) => ({
   boxes: [...scene.parts, ...[].concat(scene.focus ?? [])].map(({ id, box }, index) => ({ id: id || `#${index}`, box })),
   lanes: wholeLanes(scene),
+  mirrors: scene.mirrors,
 });
 
 export const hasFlow = (id) => id in FLOWS;
