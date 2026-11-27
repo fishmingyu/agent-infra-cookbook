@@ -216,3 +216,7 @@ listed in the [roadmap](../ROADMAP.md).
 `prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
 after cleanup; grading errors stay outside the scored denominator. Trace metadata
 is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.
+
+[Phase 25](phase25-benchmarks.md) builds on those callbacks: a coding task is validated before
+its trials and its patch graded on a fresh copy, as SWE-bench does, and a run is graded by the
+folder it leaves, as OSWorld and τ-bench grade a final state.
