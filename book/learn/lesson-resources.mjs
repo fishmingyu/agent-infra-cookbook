@@ -6,7 +6,7 @@ import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
 import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
-import { emphasis } from "./text.mjs";
+import { emphasis, plain } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
 // comparison works by eye, by keyboard or with a screen reader. A table and a list of terms sit in the frame
@@ -21,19 +21,25 @@ export const toneColumn = (block) => {
   return at;
 };
 
+// A table of three or more columns stacks on a phone (lesson-resources.css): each row stands as a block, its name
+// over its values, each value under the name of its column, which `data-label` carries.
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
   const toned = block.rowTones ? toneColumn(block) : -1;
-  const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row">${emphasis(cells[0])}</th>
-    ${cells.slice(1).map((cell, i) => `<td${i + 1 === toned ? " data-toned" : ""}>${emphasis(cell)}</td>`)
-      .join("")}</tr>`;
+  const stacks = block.columns.length >= 3;
+  const label = index => stacks && block.columns[index] ? ` data-label="${emphasis(plain(block.columns[index]))}"` : "";
+  // A value's words stand in one span, so stacked beside its label they stay one block.
+  const value = (cell, index) => `<td${label(index)}${index === toned ? " data-toned" : ""}>${
+    stacks ? `<span>${emphasis(cell)}</span>` : emphasis(cell)}</td>`;
+  const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row"${label(0)}>${emphasis(cells[0])}</th>
+    ${cells.slice(1).map((cell, index) => value(cell, index + 1)).join("")}</tr>`;
   const id = headingId(block.title);
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
-    <div class="lead-figure"><table class="sf-table resource-table" aria-labelledby="${id}">
+    <div class="lead-figure"><table class="sf-table resource-table${stacks ? " is-stacking" : ""}" aria-labelledby="${id}">
     <thead><tr>${headings}</tr></thead>
     <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>
     ${block.footer ? `<tfoot><tr><th scope="row">${emphasis(block.footer[0])}</th>
-      ${block.footer.length > 2 ? block.footer.slice(1).map(cell => `<td>${emphasis(cell)}</td>`).join("")
+      ${block.footer.length > 2 ? block.footer.slice(1).map((cell, index) => value(cell, index + 1)).join("")
         : `<td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td>`}</tr></tfoot>` : ""}</table></div></section>`;
 }
 

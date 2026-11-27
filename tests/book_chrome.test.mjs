@@ -153,7 +153,8 @@ test("a table colours its verdict in the column it names, the last by default", 
   assert.equal(toneColumn({ ...table, toneColumn: "Outcome" }), 1);
   assert.throws(() => toneColumn({ ...table, toneColumn: "Verdict" }), /no column named Verdict/);
   const markup = lessonResourcesMarkup({ id: "x", resources: [{ kind: "comparison", ...table, toneColumn: "Outcome" }] });
-  assert.match(markup, /<tr data-tone="ok">[\s\S]*<td data-toned><strong>Passed<\/strong><\/td>\s*<td><strong>fine/);
+  // Three columns stack on a phone, so each value carries its column's name and stands in one span.
+  assert.match(markup, /<tr data-tone="ok">[\s\S]*<td data-label="Outcome" data-toned><span><strong>Passed<\/strong><\/span><\/td>\s*<td data-label="Note"><span><strong>fine/);
   // Every toned table in the course names a column it has.
   for (const lesson of curriculum.lessons)
     for (const block of lesson.resources ?? []) if (block.rowTones) assert.ok(toneColumn(block) > 0, lesson.id);

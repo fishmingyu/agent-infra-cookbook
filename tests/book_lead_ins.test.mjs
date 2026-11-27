@@ -53,8 +53,11 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
   assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**"));
   for (const name of ["Tools", "Loop", "Context", "Session", "File System"]) assert.ok(stores.figure.includes(`${name}</span>`), name);
   assert.ok(!stores.figure.includes("Model Client"));
-  assert.deepEqual([...stores.figure.matchAll(/<small[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]).sort(),
-    ["call", "load", "result", "save", "use", "write"]);
+  // The block is drawn wide, and turned, its columns as rows, for a phone: the same lines under the same names.
+  const names = (form) => [...stores.figure.matchAll(new RegExp(`<small class="is-${form}"[^>]*>([^<]+)</small>`, "g"))]
+    .map((match) => match[1]).sort();
+  assert.deepEqual(names("wide"), ["call", "load", "result", "save", "use", "write"]);
+  assert.deepEqual(names("tall"), names("wide"));
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {

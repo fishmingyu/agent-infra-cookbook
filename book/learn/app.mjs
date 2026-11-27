@@ -13,7 +13,7 @@ import { mountRequest } from "./request-ui.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { leadIn, partLink, takeawaysMarkup } from "./lead-ins.mjs";
+import { fitStills, leadIn, partLink, takeawaysMarkup } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
@@ -88,6 +88,7 @@ let releaseRequest = null;
 let releaseTools = null;
 let releaseStream = null;
 let releaseWalk = null;
+let releaseStills = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 // The lessons the reader has completed, the introduction included once a request was sent.
 function finishedIds() { return new Set([...progress.completed, ...(progress.introDone ? [curriculum.introduction.id] : [])]); }
@@ -593,6 +594,8 @@ function render(focus = true) {
   releaseWalk = null;
   releaseRequest?.();
   releaseRequest = null;
+  releaseStills?.();
+  releaseStills = null;
   if (searchDialog.open) searchDialog.close();
   const previous = route.id;
   const pageTop = window.scrollY;
@@ -641,6 +644,7 @@ function render(focus = true) {
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   mountCodeCard(app);
+  releaseStills = fitStills(app);
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.

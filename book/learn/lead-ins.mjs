@@ -100,8 +100,24 @@ const tree = (title, ...items) => `<div class="sf-tree">${title ? `<h4>${escape(
 // longest name over it needs; a lone upright arrow carries its name on the `side` given, right unless said. A link
 // to a part in another row and column is one way: down from the middle of the part it leaves, then across into
 // the side of the part it reaches, its name beside the way down.
+// A block wider than it is tall is also drawn turned, its columns as rows, for a phone's column (lead-ins.css).
 const CELL = { w: 148, h: 44, dy: 100 };
 export function map(parts, links, { gap = 88 } = {}) {
+  const [cols, rows] = [Math.max(...parts.map(([c]) => c)), Math.max(...parts.map(([, r]) => r))];
+  const wide = mapLayout(parts, links, gap);
+  if (cols <= rows) return `<div class="sf-map" style="--w:${wide.width}px;--h:${wide.height}px">
+    ${wide.svg}${parts.map(([, , body, state], i) => `<span class="sf-spot${state ? ` is-${state}` : ""}" style="--x:${
+      wide.spots[i][0]}px;--y:${wide.spots[i][1]}px">${body}</span>`).join("")}${wide.names}</div>`;
+  const turn = ([c, r, ...rest]) => [r, c, ...rest];
+  const tall = mapLayout(parts.map(turn), links.map(({ from, to, ...link }) => ({ ...link, from: turn(from), to: turn(to) })), gap);
+  return `<div class="sf-map can-turn" style="--w:${wide.width}px;--h:${wide.height}px;--tw:${tall.width}px;--th:${tall.height}px">
+    ${wide.svg.replace("<svg", '<svg class="is-wide"')}${tall.svg.replace("<svg", '<svg class="is-tall"')}${
+    parts.map(([, , body, state], i) => `<span class="sf-spot${state ? ` is-${state}` : ""}" style="--x:${wide.spots[i][0]}px;--y:${
+      wide.spots[i][1]}px;--tx:${tall.spots[i][0]}px;--ty:${tall.spots[i][1]}px">${body}</span>`).join("")}${
+    wide.names.replaceAll("<small", '<small class="is-wide"')}${tall.names.replaceAll("<small", '<small class="is-tall"')}</div>`;
+}
+// Where a map's parts, arrows and names stand, for one way of setting its columns and rows.
+function mapLayout(parts, links, gap) {
   const dx = CELL.w + gap;
   const [cols, rows] = [Math.max(...parts.map(([c]) => c)), Math.max(...parts.map(([, r]) => r))];
   const lines = [], names = [];
@@ -139,11 +155,8 @@ export function map(parts, links, { gap = 88 } = {}) {
     }
   }
   const [width, height] = [cols * dx + CELL.w, rows * CELL.dy + CELL.h];
-  return `<div class="sf-map" style="width:${width}px;height:${height}px">
-    <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${lines.join("")}"/></svg>
-    ${parts.map(([c, r, body, state]) => `<span class="sf-spot${state ? ` is-${state}` : ""}" style="left:${c * dx}px;top:${
-      r * CELL.dy}px">${body}</span>`).join("")}
-    ${names.join("")}</div>`;
+  return { width, height, spots: parts.map(([c, r]) => [c * dx, r * CELL.dy]), names: names.join(""),
+    svg: `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${lines.join("")}"/></svg>` };
 }
 // Streaming, as a picture that keeps moving: the model sends one small piece after another, the Model Client
 // joins them as they arrive, and the Loop gets the reply whole. The pieces are the reply of lesson 02.
@@ -260,10 +273,16 @@ const held = (as, label, body) =>
 const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${escape(from)}</small><div class="sf-card">
   <code class="tw-part is-name">${escape(name)}</code><p class="tw-part is-does">${escape(does)}</p>
   <code class="tw-part is-takes">${takes.map((one) => `<span>${escape(one)}</span>`).join("")}</code></div></div>`;
-// A table that sets two or more things side by side: the first row names them.
-const table = (head, ...body) => `<table class="sf-table"><thead><tr>${head.map((cell) =>
-  `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
-  `<tr><th>${escape(name)}</th>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+// A table that sets two or more things side by side: the first row names them. One of three or more columns stacks
+// on a phone, each value under the name of its column (`data-label`), as a lesson's resource table does.
+const table = (head, ...body) => {
+  const label = (index) => head.length >= 3 && head[index] ? ` data-label="${escape(head[index])}"` : "";
+  return `<table class="sf-table${head.length >= 3 ? " is-stacking" : ""}"><thead><tr>${head.map((cell) =>
+    `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
+    `<tr><th${label(0)}>${escape(name)}</th>${cells.map((cell, index) => `<td${label(index + 1)}>${
+      head.length >= 3 ? `<span>${escape(cell)}</span>` : escape(cell)}</td>`).join("")}</tr>`)
+    .join("")}</tbody></table>`;
+};
 const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}<span>${escape(text)}</span></div>`;
 
 // A key is [tone, name]; the tone "cached" is the bracket that marks what a request read from the cache.
@@ -907,6 +926,35 @@ export const leadIn = (id, where) => {
   return sections.length ? `<div class="lead-in is-${where}">${sections.map(section).join("")}</div>` : "";
 };
 export const leadSections = (id) => [...(LEAD[id]?.before || []), ...(LEAD[id]?.after || [])];
+
+// A still picture drawn at a fixed size (a map of parts, a round trip, a stream, a row of parts) that is wider than
+// the box it stands in is scaled to that box, so nothing of it is cut or hidden past the edge; it is never drawn
+// larger. It refits when the page's column changes width. Returns a function that stops it refitting.
+const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream, .sf-flowline";
+export function fitStills(root) {
+  const pictures = [...root.querySelectorAll(FIXED_SIZE)].filter((node) => !node.parentElement.closest(FIXED_SIZE));
+  if (!pictures.length) return () => {};
+  const fit = () => {
+    for (const node of pictures) node.style.zoom = "";
+    const zooms = pictures.map((node) => {
+      const box = node.parentElement, frame = getComputedStyle(box), own = getComputedStyle(node);
+      // A frame as wide as its picture is as wide as its column allows: its own frame's room.
+      const room = (box.matches(".lead-figure") ? box.parentElement.clientWidth - parseFloat(frame.borderLeftWidth)
+        - parseFloat(frame.borderRightWidth) : box.clientWidth) - parseFloat(frame.paddingLeft) - parseFloat(frame.paddingRight);
+      const width = node.offsetWidth + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
+      return width > room + 0.5 ? room / width : 1;
+    });
+    pictures.forEach((node, index) => { if (zooms[index] < 1) node.style.zoom = String(zooms[index]); });
+  };
+  let width = -1;
+  const column = new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    fit();
+  });
+  column.observe(root.querySelector("#main") || root);
+  return () => column.disconnect();
+}
 
 // A lesson whose concepts stand in its body, where the reader first needs them, has no `takeaway` or `concepts`. A
 // core one may end on `takeaways`, under the heading of the idea to keep: one to three points the body has already

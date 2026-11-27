@@ -83,6 +83,14 @@ export function mountTimeAxis(root) {
     el.querySelector("[data-now]").textContent = DAYS[day];
     el.querySelector("[data-results]").innerHTML = KEYS.map(({ key }) => result(key, day)).join("");
     el.querySelectorAll("[data-day]").forEach((node) => node.classList.toggle("is-now", Number(node.dataset.day) === day));
+    // An axis that scrolls inside the card, as on a phone, keeps the day picked in view.
+    const scroller = el.querySelector(".ta-scroll"), now = el.querySelector(`[data-day="${day}"]`);
+    if (scroller.scrollWidth > scroller.clientWidth + 1) {
+      const view = scroller.getBoundingClientRect(), at = now.getBoundingClientRect(), key = el.querySelector(".ta-corner").offsetWidth;
+      if (at.left < view.left + key || at.right > view.right)
+        scroller.scrollTo({ left: scroller.scrollLeft + at.left - view.left - key - at.width,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
   };
   input.addEventListener("input", show);
   show();
