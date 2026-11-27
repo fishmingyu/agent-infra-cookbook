@@ -902,7 +902,7 @@ def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answ
                           '  Use the multiply tool for products.']
     # The lineage holds every candidate, the rejected one too, each naming the candidate it was rewritten from.
     assert [(c.id, c.parent, c.accepted) for c in read_lineage(lineage)] == [(0, None, True), (1, 0, True), (2, 1, False)]
-    # Optimize the Prompt shows these lines, without each one's prompt, reason and scores.
+    # Optimize the Prompt shows these lines, without each one's prompt, reason and per-task scores.
     from pathlib import Path
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'optimize')

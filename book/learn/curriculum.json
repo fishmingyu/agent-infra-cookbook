@@ -5760,8 +5760,8 @@
           "title": "The lineage after two rounds",
           "parts": [
             {
-              "label": "lineage.jsonl, without each line’s prompt, reason and scores",
-              "code": "{\"id\": 0, \"parent\": null, \"search\": 0.33, \"held_out\": 0.5, \"accepted\": true}\n{\"id\": 1, \"parent\": 0, \"search\": 0.67, \"held_out\": 1.0, \"accepted\": true}\n{\"id\": 2, \"parent\": 1, \"search\": 1.0, \"held_out\": 0.5, \"accepted\": false}",
+              "label": "lineage.jsonl, in part",
+              "code": "{\"id\":0,\"parent\":null,\"search\":0.33,\"held_out\":0.5,\"accepted\":true}\n{\"id\":1,\"parent\":0,\"search\":0.67,\"held_out\":1.0,\"accepted\":true}\n{\"id\":2,\"parent\":1,\"search\":1.0,\"held_out\":0.5,\"accepted\":false}",
               "language": "json"
             },
             {
@@ -5774,7 +5774,8 @@
             {
               "label": "To see why one was rejected",
               "lines": [
-                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**."
+                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**.",
+                "Its **scores** hold each task’s pass@1, by split, so the task that fell can be named."
               ]
             }
           ],
@@ -5868,7 +5869,11 @@
             "if candidate.held_out is None or current.held_out is None",
             2
           ],
-          "tried.append(proposal)"
+          "tried.append(proposal)",
+          [
+            "return current",
+            "agent.system_prompt = original"
+          ]
         ]
       },
       "doc": "docs/phase23-prompts-and-skills.md",
@@ -5900,7 +5905,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A skill drafted from a run joins the catalog only after **held-out replays** and **a person’s approval**",
+      "summary": "A skill drafted from a run joins the Catalog only after **held-out replays** and **a person’s approval**",
       "resources": [
         {
           "kind": "specimen",

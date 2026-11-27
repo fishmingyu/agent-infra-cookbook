@@ -51,6 +51,8 @@ prompt now: candidate 1
 reflection reads the checks of the tasks it failed, so the second proposal writes that answer into the prompt. It
 passes every search task and fails `multiply-pairs`, which wants 21: the held-out split is what shows that the
 rewrite memorized an answer. With `--no-held-out` the search split decides alone, and candidate 2 is kept.
+`optimize` puts the agent's own prompt back when it returns; the example then sets the candidate it returned, which
+is the prompt it prints last.
 
 The second drafts skills from three July report trials and admits one:
 
@@ -96,7 +98,7 @@ splits with `run_eval`, then rounds of:
    out of its split's mean, which could hide a fall, so it rejects the candidate.
 4. **Write.** The candidate is appended to the lineage, kept or not, before the next round starts.
 
-The loop stops after `rounds` proposals, or when the prompt in use fails no search task. It returns the best
+The loop stops after `rounds` proposals, or when the kept prompt fails no search task. It returns the best
 candidate kept and puts the agent's own prompt back: whether to use the new one is the caller's choice. A proposal
 that is empty, unchanged or tried before is written as rejected without being scored. A task id in both splits
 raises `ValueError` before anything runs, since the reflection would read that task's checks.

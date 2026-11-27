@@ -2806,10 +2806,11 @@ const marked = (text, kind = "") => `<span class="flow-pill flow-marked${kind ? 
   MARK.done}${MARK.stop}</span>${escape(text)}</span>`;
 const pill = (text, kind = "") => `<span class="flow-pill${kind ? ` ${kind}` : ""}">${escape(text)}</span>`;
 
-// Optimize the prompt (agent/ext/optimize.py, examples/60_optimize_prompt.py). The prompt in use runs on a search
+// Optimize the prompt (agent/ext/optimize.py, examples/60_optimize_prompt.py). The kept prompt runs on a search
 // split, whose failed trials the reflection reads, and on a held-out split it never reads. The model proposes a line
 // for the prompt from the failures; the new prompt runs on both splits and is kept only if the search split rose and
-// the held-out split did not fall. Every candidate becomes a line of the lineage, kept or not.
+// the held-out split did not fall. Every candidate becomes a line of the lineage, kept or not. optimize returns the
+// last prompt kept and puts the agent's own back, and the example sets the one returned.
 const TUNE = { search: [20, 20, 200, 130], held: [20, 166, 200, 130], prompt: [310, 20, 380, 276],
   model: [780, 20, 240, 130], lineage: [780, 166, 240, 130] };
 const taskAt = (part, n) => [120, TUNE[part][1] + 44 + n * 32];
@@ -2828,7 +2829,7 @@ const optimizeScene = {
   frameMs: 1500,
   size: [1040, 316],
   metrics: [
-    { id: "prompt", label: "Prompt in use", start: "candidate 0" },
+    { id: "prompt", label: "Kept prompt", start: "candidate 0" },
     { id: "search", label: "Search split", start: "—" },
     { id: "held", label: "Held-out split", start: "—" },
     { id: "lineage", label: "Lineage", start: "empty" },
@@ -2903,8 +2904,8 @@ const optimizeScene = {
       name: "Gate",
       frames: [
         { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
-        { caption: "Multiply passes now; multiply-tight runs out of turns.", ...searchRun(OK, OK, NO), active: [],
-          metrics: { search: ["0.33 → 0.67", "ok"] } },
+        { caption: "The task multiply passes now; multiply-tight runs out of turns.", ...searchRun(OK, OK, NO),
+          active: [], metrics: { search: ["0.33 → 0.67", "ok"] } },
         { caption: "It runs on the held-out split.", ...heldRun("", ""), active: ["run-held"] },
         { caption: "Both held-out tasks pass.", ...heldRun(OK, OK), active: [], metrics: { held: ["0.50 → 1.00", "ok"] } },
       ],
@@ -2942,13 +2943,13 @@ const optimizeScene = {
       tag: "fix",
       frames: [
         { caption: "It runs on the held-out split, which it was not tuned on.", ...heldRun("", ""), active: ["run-held"] },
-        { caption: "Multiply-pairs fails: it answers 45 where 21 is right.", ...heldRun(OK, NO), active: [],
+        { caption: "The task multiply-pairs fails: it answers 45 where 21 is right.", ...heldRun(OK, NO), active: [],
           metrics: { held: ["1.00 → 0.50", "bad"] } },
         { caption: "The held-out split fell, so candidate 2 is rejected.", p4: { is: NO } },
         { caption: "It is still written to the lineage, as rejected.", l2: { show: true, is: NO }, active: ["write"],
           metrics: { lineage: "3 lines" } },
-        { caption: "The prompt in use stays candidate 1.", p4: { show: false }, active: [],
-          metrics: { prompt: ["candidate 1", "ok"] } },
+        { caption: "Candidate 1 is returned, and the example makes it the agent’s prompt.", p4: { show: false },
+          active: [], metrics: { prompt: ["candidate 1", "ok"] } },
       ],
     },
   ],
@@ -2957,19 +2958,20 @@ const optimizeScene = {
 // Skills from experience (agent/ext/experience.py, examples/61_skills_from_experience.py). The folder grades each
 // trial, and a skill is drafted into staging only from a trial it confirms. Admission replays the held-out tasks
 // without the draft and with it, refuses a draft that makes one worse before anyone is asked, and otherwise asks a
-// person; only then does the draft move into skills/, the folder a Catalog reads.
-const LEARN = { grader: [20, 20, 200, 276], staging: [280, 20, 190, 276], admit: [530, 20, 260, 276],
-  skills: [850, 20, 170, 276] };
+// person, the reviewer outside the runtime, to approve the admit_skill call; only then does the draft move into
+// skills/, the folder a Catalog reads.
+const LEARN = { grader: [20, 20, 200, 316], staging: [280, 20, 190, 316], admit: [530, 20, 260, 200],
+  reviewer: [530, 250, 260, 86], skills: [850, 20, 170, 316] };
 const graded = (n) => [120, 72 + n * 70];
 const stagedAt = (n) => [375, 72 + n * 36];
-const reviewed = [660, 82], heldAt = (n) => [660, 146 + n * 34], ASK = [660, 228], SAY = [660, 264];
+const reviewed = [660, 76], heldAt = (n) => [660, 124 + n * 34], SAY = [660, 196], ASK = [660, 306];
 const skillAt = (n) => [935, 72 + n * 36];
 const experienceScene = {
-  title: "One Skill Admitted, Two Kept Out",
+  title: "A Monthly Report Skill Admitted, a Meals Skill Refused",
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 336],
   metrics: [
     { id: "report", label: "august-report, without → with", start: "—" },
     { id: "meals", label: "august-meals, without → with", start: "—" },
@@ -2979,6 +2981,7 @@ const experienceScene = {
   parts: [
     { id: "grader", label: "Grader", box: LEARN.grader, top: true, family: "yours" },
     { id: "staging", label: "staging/", box: LEARN.staging, top: true, outside: true },
+    { id: "reviewer", label: "Reviewer", box: LEARN.reviewer, top: true, outside: true },
     { id: "skills", label: "skills/", box: LEARN.skills, top: true, family: "data" },
   ],
   focus: [{ id: "admit", label: "Admission", box: LEARN.admit, labelAt: 40, family: "yours" }],
@@ -2988,14 +2991,17 @@ const experienceScene = {
     { id: "replay", label: "replay", y: 76, from: 470, to: 530 },
     { id: "back", label: "refused", y: 112, from: 530, to: 470 },
     { id: "admit", label: "admit", y: 76, from: 790, to: 850 },
+    // The approval asked of a person outside the runtime, and the answer, run down and up between the two parts.
+    { id: "ask", label: "ask", x: 620, from: 220, to: 250, labelAt: [598, 239], still: true },
+    { id: "answer", label: "answer", x: 700, from: 250, to: 220, labelAt: [730, 239], still: true },
   ],
   things: {
     gJuly: marked("july-report", "is-task"), gJune: marked("june-report", "is-task"), gMeals: marked("july-meals", "is-task"),
     saidJune: `<span class="flow-idle">“Saved.”, and no report</span>`,
     monthly: marked("monthly-report", "is-task"), meals: marked("meals-total", "is-task"),
     aReport: marked("august-report", "is-task"), aMeals: marked("august-meals", "is-task"),
-    ask: pill("approve monthly-report?", "is-notice"),
-    say: `<span class="flow-say"><b class="when-no">${MARK.stop}no</b><b class="when-yes">${MARK.done}yes</b></span>`,
+    ask: pill("admit_skill monthly-report", "is-notice"),
+    say: `<span class="flow-say"><b class="when-yes">${MARK.done}approved</b></span>`,
   },
   stages: [
     {
@@ -3038,20 +3044,21 @@ const experienceScene = {
     {
       name: "Approve",
       frames: [
-        { caption: "No held-out task did worse, so a person is asked.", ask: { show: true }, gate: "admit" },
-        { caption: "The reviewer reads the call and approves it.", say: { show: true, is: "is-yes" } },
-        { caption: "Monthly-report moves into skills/, which the Catalog reads.", ask: { show: false },
-          say: { show: false }, monthly: { at: skillAt(0), is: OK }, active: ["admit"], gate: "",
-          metrics: { listed: "monthly-report" } },
+        { caption: "No held-out task did worse, so the reviewer is asked to approve the call.", ask: { show: true },
+          active: ["ask"], gate: "admit" },
+        { caption: "The reviewer reads the skill’s text and approves.", ask: { show: false },
+          say: { show: true, is: "is-yes" }, active: ["answer"] },
+        { caption: "The skill monthly-report moves into skills/, which the Catalog reads.", say: { show: false },
+          monthly: { at: skillAt(0), is: OK }, active: ["admit"], gate: "", metrics: { listed: "monthly-report" } },
       ],
     },
     {
       name: "Regress",
       tag: "problem",
       frames: [
-        { caption: "Meals-total is replayed next; it names July’s file.", meals: { at: reviewed, is: "is-trying" },
-          ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit", metrics: { report: "—",
-            meals: "—", staged: "nothing" } },
+        { caption: "The draft meals-total is replayed next; it names July’s file.",
+          meals: { at: reviewed, is: "is-trying" }, ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"],
+          gate: "admit", metrics: { report: "—", meals: "—", staged: "nothing" } },
         { caption: "Without it, both pass: monthly-report is in the Catalog now.",
           ...results(["aReport", "aMeals"], [OK, OK]), active: [], metrics: { report: "passed", meals: "passed" } },
         { caption: "With it, the August meals total is saved to the July file.", ...results(["aMeals"], [NO]),
