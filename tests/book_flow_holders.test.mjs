@@ -222,8 +222,11 @@ test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their d
   // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
-  // The figure says what a table beside it would: one call at a time against one program.
-  assert.ok(!program.includes("resource-table"));
+  // The figure says what a table beside it would: one call at a time against one program. The page's one table sets the
+  // program beside Code Mode, which the figure does not draw.
+  const tables = lesson("program").resources.filter((block) => block.kind === "comparison");
+  assert.deepEqual(tables.map((block) => block.title), ["This runtime’s program beside Code Mode"]);
+  assert.equal(program.split("resource-table").length - 1, 1);
   // Subagents: the parent's request, alone or with two children, on one scale and with no window.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));

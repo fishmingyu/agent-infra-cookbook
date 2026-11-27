@@ -2483,9 +2483,94 @@
       "resources": [
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "terms",
+          "title": "Code Mode",
+          "text": "**Code Mode** is Cloudflare’s name, from September 2025, for a tool program in a full programming language: the model writes code that calls its tools, and the code runs in a **sandbox**. Anthropic described the same idea for MCP servers, and the Claude API offers it as programmatic tool calling.",
+          "items": [
+            [
+              "[Cloudflare: tools as a TypeScript API](https://blog.cloudflare.com/code-mode/), Sep 2025",
+              "An MCP server’s tools become a **TypeScript API**, with doc comments made from their schemas, and the model gets **one tool**, which runs code. The code runs in a **V8 isolate** with no Internet access and reaches each server through a binding that is already authorised, so it never holds a key. What it logs goes back to the model."
+            ],
+            [
+              "[Anthropic: MCP servers as files to read](https://www.anthropic.com/research/code-execution-with-mcp), Nov 2025",
+              "Each tool is a TypeScript file, such as `servers/google-drive/getDocument.ts`. The agent lists the folders and **reads only the files it needs**: in Anthropic’s example, 2,000 tokens of definitions in place of 150,000. Its code filters data before the model sees any, so the agent sees five rows of a 10,000-row sheet."
+            ],
+            [
+              "[Claude API: programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)",
+              "A tool whose `allowed_callers` names the code execution tool becomes an **async Python function** in Anthropic’s container, which has no Internet access. Each call pauses the code and reaches your app as a `tool_use` block. Your result goes back into the code, and **only what the code prints** enters Claude’s context. Anthropic’s [advanced tool use post](https://www.anthropic.com/research/advanced-tool-use), Nov 2025, finds which of 20 team members went over their travel budget this way: Claude reads 1 KB of results in place of 200 KB of expense rows."
+            ],
+            [
+              "[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",
+              "Cloudflare’s MCP server offers its API, over 2,500 endpoints, as `search()` and `execute()`. The model’s JavaScript searches the OpenAPI spec, then calls the API, in a Dynamic Worker isolate. Cloudflare counts about **1,000 tokens** for the two tools, against 1.17 million for the same server without Code Mode."
+            ],
+            [
+              "[Patel et al.: tools as code in 14 models](https://arxiv.org/abs/2608.06370), Aug 2026",
+              "On the BFCL v4 benchmark, tools offered as typed Python stubs and called from code **matched or beat** native JSON tool calls in 11 of 14 models."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "This runtime’s program beside Code Mode",
+          "columns": [
+            "",
+            "This runtime",
+            "Code Mode",
+            "Programmatic tool calling"
+          ],
+          "rows": [
+            [
+              "The model writes",
+              "A **small Python subset**: tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range",
+              "**TypeScript**, or **JavaScript** for Cloudflare’s API server",
+              "**Python**, each tool an async function it awaits"
+            ],
+            [
+              "What limits it",
+              "**The language.** The runtime checks the whole program before it runs and counts its steps, calls and bytes. Each call passes the run’s checks and hooks",
+              "**A sandbox.** Cloudflare’s isolate has no Internet, and reaches each server through a binding with keys the code never sees",
+              "**A sandbox.** The container has no Internet, and each call goes out through your app, which runs it"
+            ],
+            [
+              "How it learns the tools",
+              "run_program’s description **names** them. It sees their parameters only if the app offers the tools as well",
+              "Cloudflare: **TypeScript declarations** made from the schemas. Anthropic: a **file per tool**, read when needed",
+              "The **tool definitions** in the request. The docs ask each one to describe the format of its result"
+            ],
+            [
+              "What returns to the context",
+              "**result** and the **call count**",
+              "**What the code logs**. Cloudflare’s SDK returns its final value as well",
+              "**What the code prints**. The tool results it read stay out"
+            ],
+            [
+              "Where it runs",
+              "**In the agent’s process**, as an interpreter, with no operating-system sandbox",
+              "Cloudflare: a **V8 isolate** in a Worker. Anthropic’s post asks for a sandbox with resource limits and monitoring",
+              "**Anthropic’s container**, while your tools run in your app"
+            ],
+            [
+              "Earlier calls, when one fails",
+              "**Stand.** The program stops, and the model gets the error and nothing the program had gathered",
+              "**Stand**, unless the app calls `rollback()` in [Cloudflare’s SDK](https://developers.cloudflare.com/agents/tools/codemode/api-reference/), which runs each call’s `revert`, newest first. A call with no revert stays applied",
+              "**Stand**, since your app ran them. The error goes back into the code, which can catch it and carry on"
+            ],
+            [
+              "Fits",
+              "A **short rule** written in advance over the agent’s own tools: a loop, a filter, a sum, with no sandbox to run",
+              "**Many tools** or a large API, and results to **parse, join or cut down**, where you can run a sandbox",
+              "Claude on the API, with **fan-out** over many items, or **large results** to cut down before it reads them"
+            ]
+          ],
+          "footer": [
+            "Fits none",
+            "A task where the model must **judge each result** before it picks the next call. Let it call one tool at a time. The Claude API docs call strictly sequential work a weak fit too."
+          ]
         }
       ],
-      "minutes": 10,
+      "minutes": 14,
       "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {

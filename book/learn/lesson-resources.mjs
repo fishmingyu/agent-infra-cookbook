@@ -67,9 +67,10 @@ function resource(block, id) {
       return specimen(block);
     case "comparison":
       return comparison(block);
+    // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do.
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
-        <div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
+        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
           `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></div></section>`;
     // A diagram may say under it what it draws otherwise than its example runs, as Retries does its attempts' lengths.
     case "diagram":

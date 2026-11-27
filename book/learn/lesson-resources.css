@@ -105,12 +105,17 @@
 .resource-terms dl > div:first-child { padding-top: 0; }
 .resource-terms dl > div:last-child { padding-bottom: 0; }
 .resource-terms dl > div + div { border-top: 1px solid var(--line); }
-/* Terms are words on the page, between two rules. */
-.resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); }
+/* Terms are words on the page, between two rules. Their words wrap, so the list never scrolls, and the ring of a link
+   at its edge, as Code Mode's sources are, shows whole. */
+.resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); overflow: visible; }
 .resource-terms dl > div:first-child { padding-top: 10px; }
 .resource-terms dl > div:last-child { padding-bottom: 10px; }
 .resource-terms dt { font-weight: 600; }
 .resource-terms dd { margin: 0; }
+/* The paragraph a list of terms may open with is set as a lead-in's text, 14 over its rules. */
+.resource-terms > p {
+  max-width: var(--measure); margin: 0 0 14px; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
 .resource-pair {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -153,8 +158,8 @@
   .resource-context .sf-bar-note { grid-area: note; }
   .resource-context .sf-legend { padding-left: 0; }
 }
-/* A paper a table names is a link, as in a lesson's text. */
-.resource-table a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* A paper a table or a list of terms names is a link, as in a lesson's text. */
+:is(.resource-table, .resource-terms) a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Search Indexes' demo: the handbook's chunks in their order, each with the score the chosen index gives it, its rank,
    and its words marked where the index matched them: the question's words, or the phrases of its concepts. A chunk

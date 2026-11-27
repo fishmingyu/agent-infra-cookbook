@@ -12,6 +12,8 @@ import { CONTROLS, MCP_SERVER, MCP_TOOLS, SKILLS_HEADING, SKILL_FILES, TOOL_SEAR
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonDiagrams, programAnswer, programAsk, programCode } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -475,4 +477,52 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   assert.equal(answer, programAnswer);
   assert.equal(figure["r-answer"].title, answer);
   for (const mode of ["program", "calls"]) assert.equal(events("program", { mode }).events.at(-1).label, answer, mode);
+});
+
+test("Programmatic Tools: Code Mode follows the figure, from its sources, set beside this runtime's program", () => {
+  const program = lesson("program");
+  // The figure first, so the reader has seen a tool program before it is compared; then what Code Mode is, then the table.
+  assert.deepEqual(program.resources.map((block) => block.kind), ["diagram", "terms", "comparison"]);
+  const [, terms, table] = program.resources;
+  assert.equal(terms.title, "Code Mode");
+  assert.match(terms.text, /^\*\*Code Mode\*\* is Cloudflare’s name, from September 2025, /);
+  // Each source is a link at an address that does not move (a post, the API's docs, an arXiv abstract), and its words
+  // say whose it is and what it holds, as Go deeper's titles do.
+  const SOURCES = ["https://blog.cloudflare.com/code-mode/", "https://www.anthropic.com/research/code-execution-with-mcp",
+    "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling",
+    "https://blog.cloudflare.com/code-mode-mcp/", "https://arxiv.org/abs/2608.06370"];
+  const link = /^\[([^\]]+)\]\((https:\/\/[^)]+)\)/;
+  assert.deepEqual(terms.items.map(([source]) => source.match(link)[2]), SOURCES);
+  for (const [source] of terms.items) assert.match(source.match(link)[1], /^[A-Z][\w. ]+: \S+( \S+){2,5}$/, source);
+  // The table sets the three side by side on what a learner compares, and says what each fits.
+  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode", "Programmatic tool calling"]);
+  assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
+    "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
+  // This runtime's column says what program.py does: the helpers it allows, what run returns, and no sandbox.
+  const here = Object.fromEntries(table.rows.map(([point, runtime]) => [point, plain(runtime)]));
+  const code = read("agent/ext/program.py");
+  const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
+  assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}`));
+  assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
+  assert.equal(here["What returns to the context"], "result and the call count");
+  assert.ok(code.includes("not an operating-system sandbox") && here["Where it runs"].includes("no operating-system sandbox"));
+  // Nowhere does a failure undo the calls before it, as the lesson's note on the call limit says of this runtime.
+  const failed = table.rows.find(([point]) => point === "Earlier calls, when one fails").slice(1).map(plain);
+  assert.ok(failed.every((cell) => cell.startsWith("Stand")), failed.join(" | "));
+  // What none of them fits is the lesson's idea to keep: a model that must judge each result calls one tool at a time.
+  assert.equal(table.footer[0], "Fits none");
+  for (const text of [table.footer[1], program.takeaway])
+    assert.ok(text.includes("**judge each result**") && plain(text).includes("call one tool at a time"), text);
+  // The page draws every source as a link, and Go deeper keeps its three pages from other agents.
+  const markup = lessonResourcesMarkup(program);
+  assert.match(markup, /<section class="resource-terms"><h2>Code Mode<\/h2>\s*<p><strong>Code Mode<\/strong> is /);
+  for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
+    "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"])
+    assert.ok(markup.includes(`<a href="${href}" rel="noopener">`), href);
+  assert.deepEqual(program.reading.map((item) => item.source), ["DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
+  // The chapter has the same section, with every source the page cites.
+  const chapter = read(program.doc);
+  assert.match(chapter, /^## Code Mode$/m);
+  for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
+    "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"]) assert.ok(chapter.includes(`](${href})`), href);
 });
