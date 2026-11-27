@@ -612,9 +612,9 @@
 .iso-way .diagram-detail { color: var(--ink); font: 600 var(--text-sm) / 1.35 var(--sans); }
 .diagram-scene:has(.diagram-isolation) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
 /* Narrower, the levels stand two by two, the rows still level across each pair, and each meets the host's kernel in a
-   box of its own; then one under another, a status beside its name. The four fit without scrolling sideways, and an
-   attempt still travels straight down. */
-@container (max-width: 780px) {
+   box of its own. On a phone the four keep their columns at a fixed width and the figure scrolls sideways inside its
+   card, as a flow figure does, so the levels can still be read across and an attempt still travels straight down. */
+@container (min-width: 481px) and (max-width: 780px) {
   .iso-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(10, auto); }
   .iso-level:nth-of-type(odd) { grid-column: 1; }
   .iso-level:nth-of-type(even) { grid-column: 2; }
@@ -625,16 +625,7 @@
   .iso-kernel .diagram-name { display: flex; }
 }
 @container (max-width: 480px) {
-  .iso-levels { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 22px; }
-  .iso-level:nth-of-type(n) { grid-column: 1; grid-row: auto; grid-template-rows: none; align-content: start; }
-  .iso-level:nth-of-type(n+3) > .iso-box { margin-top: 0; }
-  .iso-box, .iso-kernel, .iso-way { grid-row: auto; }
-  .iso-box { grid-template-rows: none; }
-  .iso-page { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-  :is(.iso-head, .iso-wall, .iso-kernel) { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; column-gap: 10px; }
-  :is(.iso-head, .iso-wall, .iso-kernel) > .diagram-status { grid-column: 2; grid-row: 1; align-self: center; margin-top: 0; }
-  :is(.iso-head, .iso-wall, .iso-kernel) > .diagram-detail { grid-column: 1 / -1; }
-  .iso-way { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 8px; padding-top: 7px; }
+  [data-lesson-diagram="isolation"] .diagram-scene { min-width: 860px; }
 }
 
 /* This is a graph: two independent inputs converge on the one comparison. */
