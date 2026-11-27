@@ -625,10 +625,14 @@ summary {
   font-weight: 600;
   color: var(--ink);
 }
+/* Code in the idea to keep and its notes is set as in every lesson's running text (DESIGN.md, Typography). */
+.keep-idea code,
 .takeaway-points code,
 .keep-notes code {
   font: 400 var(--text-xs) / 1 var(--mono);
   color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 /* The idea, where it opens a lesson: the paragraph alone, over the figure it prepares. Its notes then follow the
    figure with no heading, so their first rule stands where the heading would. */

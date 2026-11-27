@@ -186,14 +186,17 @@ test("a player's panel and log keep their height, and where one still holds more
 });
 
 test("code in a lesson's words is set alike everywhere: in its notes, its resources and its lead-ins", () => {
-  const inline = /font: 400 var\(--text-xs\) \/ 1 var\(--mono\);\s*color: var\(--ink\);/;
-  assert.match(read("styles.css"), new RegExp(`\\.takeaway-points code,\\n\\.keep-notes code \\{\\s*${inline.source}`));
+  // The mono face a step smaller, in ink, on the muted tint, which keeps on with a line it wraps onto.
+  const inline = new RegExp(["font: 400 var\\(--text-xs\\) \\/ 1 var\\(--mono\\);", "color: var\\(--ink\\);",
+    "padding: 1px 4px; border-radius: calc\\(var\\(--radius-sm\\) \\/ 2\\); background: var\\(--stage\\);",
+    "-webkit-box-decoration-break: clone; box-decoration-break: clone;"].join("\\s*"));
+  assert.match(read("styles.css"), new RegExp(`\\.keep-idea code,\\n\\.takeaway-points code,\\n\\.keep-notes code \\{\\s*${inline.source}`));
   assert.match(rule(read("lesson-resources.css"),
     ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
   assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code"), inline);
   // Evaluation's lost connection names the report's mark as code, which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
-  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints as <code>-<\/code>/);
+  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints as a hyphen, <code>-<\/code>/);
 });
 
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {

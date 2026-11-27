@@ -176,6 +176,8 @@ A figure or a film is set in two weights and, under its `--text-lg` title, two s
 part, a panel's label, the event being explained. Everything that is read is 400. `--text-xs` is for rows, labels and
 data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
+Code in a lesson's running text, its lead-ins, resources, notes and the idea to keep, is `mono` at `--text-xs` in `ink`
+on the muted `--stage` tint, the same in all of them, so a lone character in it, as a `-`, reads as code.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The

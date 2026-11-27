@@ -64,9 +64,11 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3, which the report prints as/);
-  // What the page says the report prints for pass@3 is what it prints, character for character.
-  const printed = scores.items.find(([key]) => key === "A lost connection")[1].match(/the report prints as `([^`]+)`/)[1];
+  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3, which the report prints as a hyphen/);
+  // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
+  // lone character cannot read as a dash.
+  const printed = scores.items.find(([key]) => key === "A lost connection")[1].match(/the report prints as a hyphen, `([^`]+)`/)[1];
+  assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
   // The notes: the tight task allows two requests and every one of its trials runs out.
   const tight = block(out, "add-nested-tight");

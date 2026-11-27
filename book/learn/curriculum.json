@@ -4998,7 +4998,7 @@
                 ],
                 [
                   "A lost connection",
-                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as `-`."
+                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as a hyphen, `-`."
                 ],
                 [
                   "Its error bar",

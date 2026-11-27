@@ -13,7 +13,12 @@
 .lead-heading p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 .lead-text { margin: 0; max-width: var(--measure); font-size: var(--text-body); line-height: 1.55; }
 .lead-text strong { font-weight: 600; color: var(--ink); }
-.lead-text code, .lead-note code { font: 400 var(--text-xs) / 1 var(--mono); color: var(--ink); }
+.lead-text code, .lead-note code {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 /* A still figure, a table among them, stands on the page with no frame. A figure that is played or operated (a
    control in it, or a round trip, a stream or a flow line that keeps playing) is a card. */
 .lead-figure { display: grid; gap: 14px; margin-top: 18px; }

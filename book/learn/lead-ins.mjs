@@ -695,7 +695,7 @@ const LEAD = {
       {
         text: "A sandbox is a wall between a command and your machine: a **process sandbox** such as bubblewrap, a **container** such as Docker, a **user-space kernel** such as gVisor, or a **microVM**, which runs a kernel of its own over a **hypervisor**.",
         // Where the figure's lines come from, since this runtime has two of the four levels.
-        note: "The bubblewrap and Docker lines are what this runtime’s run_command returned for each command on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. The example under Run runs the first three commands in the sandbox your machine has, with a stand-in key file, and prints what each returns.",
+        note: "The bubblewrap and Docker lines are what this runtime’s run_command returned for each command on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. Its example, on the Run tab, runs the first three commands in the sandbox your machine has, with a stand-in key file, and prints what each returns.",
       },
     ],
   },
