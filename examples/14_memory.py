@@ -29,8 +29,8 @@ def model(messages, **params):
                            ("forget", {"id": int(last["content"].removeprefix("Forget fact ").rstrip("."))}))
         message = {"role": "assistant", "content": None, "tool_calls": [{"id": "call", "type": "function",
                    "function": {"name": name, "arguments": json.dumps(arguments)}}]}
-    else:
-        message = {"role": "assistant", "content": "Hello."}
+    else:  # a scripted answer, in one sentence
+        message = {"role": "assistant", "content": "The text a model can read at once."}
     finish = "tool_calls" if message.get("tool_calls") else "stop"
     return json.dumps({"model": "offline", "choices": [{"message": message, "finish_reason": finish}]})
 

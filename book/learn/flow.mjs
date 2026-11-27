@@ -1205,26 +1205,34 @@ const retrieval = {
 };
 
 // Memory: the model saves a fact with a tool, and when a conversation starts the saved facts are listed after
-// its system prompt, once. A new conversation starts with none of the first one's messages and still has the
-// fact. agent/ext/memory.py lists them before every request instead, which the runtime is to change.
+// its system prompt, in a user message that opens with the runtime's heading. A new conversation starts with none
+// of the first one's messages and still has the fact. agent/ext/memory.py's hook adds the list to every request,
+// the same list through a conversation, so the figure draws it once, where it stands in that conversation's
+// Context. The words are examples/14_memory.py's.
 // The runtime's parts stand small at the left, as a block. At the right is what they hold, large enough to read:
 // the context of each of two conversations, one under the other, and Memory under both. The conversation that
 // is not running is faded, so the change from the first to the second is the whole right side changing.
 // Each part of the overview stands at the height of what it holds: Context between the two conversations, Tools
-// and Memory beside what is saved.
-const FACTS = { model: [20, 64, 124, 44], loop: [20, 247, 124, 44], tools: [20, 468, 124, 44],
-  context: [220, 247, 124, 44], memory: [220, 458, 124, 64],
-  first: [400, 20, 620, 202], second: [400, 236, 620, 202], saved: [400, 452, 620, 82] };
+// and Memory beside what is saved. A part is wide enough for its mark and the longest name, Model Client.
+const FACTS = { model: [20, 64, 132, 44], loop: [20, 247, 132, 44], tools: [20, 488, 132, 44],
+  context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
+  first: [400, 20, 620, 202], second: [400, 236, 620, 222], saved: [400, 472, 620, 82] };
 const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
 const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
+// The list is one message of two lines, so it and the rows under it stand lower by half a row each.
+const inSecondAfter = (row, show = true) =>
+  ({ at: [710, FACTS.second[1] + 58 + row * 40 + Math.min(row, 2) * 10], show });
 const FIRST_SAID = ["system", "said", "call", "result"];
 const faded = (keys, is = "is-faint") => Object.fromEntries(keys.map((key) => [key, { is }]));
+// The fact as examples/14_memory.py saves it, and the heading agent/ext/memory.py lists it under.
+const FACT = "The user prefers answers in one sentence.";
+const HEADING = "What you remember from earlier conversations (…):";
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 554],
+  size: [1040, 574],
   parts: [
     { id: "model", label: "Model Client", box: FACTS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: FACTS.loop, kind: "node", as: "loop" },
@@ -1240,28 +1248,28 @@ const facts = {
   lanes: [
     { id: "request", x: 70, from: 247, to: 108, label: "Request", labelAt: [36, 181] },
     { id: "reply", x: 94, from: 108, to: 247, label: "Response", labelAt: [132, 181] },
-    { id: "execute", x: 70, from: 291, to: 468, label: "Call", labelAt: [48, 383] },
-    { id: "return", x: 94, from: 468, to: 291, label: "Result", labelAt: [120, 383] },
-    { id: "read", y: 260, from: 220, to: 144, label: "Use", labelAt: [182, 252] },
-    { id: "remember", y: 278, from: 144, to: 220, label: "Update", labelAt: [182, 296] },
-    { id: "save", y: 490, from: 144, to: 220, label: "Save", labelAt: [182, 482] },
-    { id: "list", x: 282, from: 458, to: 291, label: "Facts", labelAt: [306, 378] },
+    { id: "execute", x: 70, from: 291, to: 488, label: "call", labelAt: [48, 393] },
+    { id: "return", x: 94, from: 488, to: 291, label: "result", labelAt: [120, 393] },
+    { id: "read", y: 260, from: 220, to: 152, label: "use", labelAt: [186, 252] },
+    { id: "remember", y: 278, from: 152, to: 220, label: "update", labelAt: [186, 296] },
+    { id: "save", y: 510, from: 152, to: 220, label: "save", labelAt: [186, 502] },
+    { id: "list", x: 286, from: 478, to: 291, label: "facts", labelAt: [310, 388] },
     // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
-    { d: "M344 247L400 20M344 291L400 222", plain: true, of: "guideFirst" },
-    { d: "M344 247L400 236M344 291L400 438", plain: true, of: "guideSecond" },
-    { d: "M344 458L400 452M344 522L400 534", plain: true },
+    { d: "M352 247L400 20M352 291L400 222", plain: true, of: "guideFirst" },
+    { d: "M352 247L400 236M352 291L400 458", plain: true, of: "guideSecond" },
+    { d: "M352 478L400 472M352 542L400 554", plain: true },
   ],
   things: {
     system: line("system", "You are a helpful assistant."),
-    said: line("user", "I prefer short answers."),
-    call: line("assistant", "Tool call: remember the preference"),
-    result: line("tool", "Saved"),
-    fact: passage("fact 1", "The user prefers short answers."),
+    said: line("user", `Remember: ${FACT}`),
+    call: line("assistant", "Tool call: remember"),
+    result: line("tool", '{"id": 1, "text": …}'),
+    fact: passage("fact 1", FACT),
     // The second conversation starts from the same system prompt. The fact on its way into a request, and as
-    // the request lists it.
+    // the request lists it: a user message of its own, the heading over the facts with their ids.
     system2: line("system", "You are a helpful assistant."),
-    copy: passage("fact 1", "The user prefers short answers."),
-    listed: line("system", "Saved facts: the user prefers short answers."),
+    copy: passage("fact 1", FACT),
+    listed: line("user", `${HEADING}\n[1] ${FACT}`).replace('class="flow-line"', 'class="flow-line is-two"'),
     asked: line("user", "What is a context window?"),
     answer: line("assistant", "The text a model can read at once."),
     notStarted: EMPTY("Not started yet"),
@@ -1277,11 +1285,13 @@ const facts = {
           notStarted: { ...inSecond(0), is: "is-faint" }, nothingSaved: inSaved(0),
           system: { ...inFirst(0), is: "" }, said: { ...inFirst(1, false), is: "" }, call: { ...inFirst(2, false), is: "" },
           result: { ...inFirst(3, false), is: "" }, fact: inSaved(0, false), copy: inSaved(0, false),
-          system2: inSecond(0, false), listed: inSecond(1, false), asked: inSecond(2, false), answer: inSecond(3, false) },
-        { caption: "The user states a preference.", active: ["context", "detailFirst"], said: { show: true, is: "is-new" } },
+          system2: inSecondAfter(0, false), listed: inSecondAfter(1, false), asked: inSecondAfter(2, false),
+          answer: inSecondAfter(3, false) },
+        { caption: "The user asks for a preference to be remembered.", active: ["context", "detailFirst"],
+          said: { show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailFirst"], said: { is: "" } },
-        { caption: "The model calls a tool to remember it.",
+        { caption: "The model calls the remember tool.",
           active: ["model", "reply", "loop", "remember", "context", "detailFirst"], call: { show: true, is: "is-new" } },
         { caption: "Tools saves the fact to Memory.",
           active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], call: { is: "" },
@@ -1302,8 +1312,8 @@ const facts = {
         { caption: "Memory still holds the fact.", active: ["memory", "detailMemory", "fact"], system2: { is: "" } },
         { caption: "As the conversation starts, the saved facts are read from Memory.",
           active: ["memory", "list", "context", "detailMemory", "copy"], copy: { show: true } },
-        { caption: "They are listed after the system prompt, before any message.",
-          active: ["context", "detailSecond", "copy"], copy: inSecond(1) },
+        { caption: "They are listed in a user message after the system prompt.",
+          active: ["context", "detailSecond", "copy"], copy: inSecondAfter(1) },
         { active: ["context", "detailSecond"], copy: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },
@@ -1313,10 +1323,10 @@ const facts = {
       hide: ["guideFirst"],
       frames: [
         { caption: "The user asks a question.", active: ["context", "detailSecond"], listed: { is: "" },
-          asked: { ...inSecond(2), show: true, is: "is-new" } },
+          asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailSecond", "listed"], asked: { is: "" } },
-        { caption: "The model answers briefly.",
+        { caption: "The model answers in one sentence.",
           active: ["model", "reply", "loop", "remember", "context", "detailSecond"], answer: { show: true, is: "is-new" } },
         { caption: "The fact reached a conversation that never mentioned it.",
           active: ["memory", "detailMemory", "fact", "listed"], answer: { is: "" } },

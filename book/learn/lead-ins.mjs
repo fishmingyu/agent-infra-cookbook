@@ -447,18 +447,20 @@ const LEAD = {
         title: "Facts go stale",
         sub: "Why a saved fact needs a way out",
         text: "A model that still finds an old fact will **follow it**.",
-        figure: `<div class="sf-compare">
+        figure: `<div class="sf-compare is-rows">
           ${held("memory", "Memory", rows("Saved last month", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
           ${rows("Today", row("user", "From now on, show Rust."), mark("assistant", "Here is a Python example…", "bad"))}
         </div>`,
       },
       {
+        // The store of Retrieval, which agent/ext/retrieval.py keeps; the facts of Saved Facts are another store,
+        // listed and never searched.
         title: "Memory, searched",
-        sub: "The same Memory, reached another way",
-        text: "Here Memory is **searched**, not listed. Each fact is saved under a **key**, and a save may carry a time after which it no longer counts.",
+        sub: "The store Retrieval searches, not the list of Saved Facts",
+        text: "Each fact is saved under a **key** and **searched**, as a passage is. Every save is kept, and a save may carry a time after which it no longer counts.",
         figure: held("memory", "Memory", rows("", entry("language", "Use Python examples."),
-          entry("deadline", "The report is due Friday."))),
+          entry("deadline", "Report due Friday."))),
       },
     ],
   },
@@ -815,7 +817,7 @@ const LEAD = {
       {
         title: "What a summary keeps",
         sub: "And what it drops from the request",
-        figure: `<div class="sf-compare is-right-wide">
+        figure: `<div class="sf-compare is-right-wide is-rows">
           ${rows("The first turn, as the session stores it", row("user", "What was Q3 revenue?"),
             row("assistant", "Tool call: read q3.csv"), row("tool", "q3.csv: 400 rows", "9,000 tokens"),
             row("assistant", "Q3 revenue was 1.2M."))}

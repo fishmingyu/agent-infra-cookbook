@@ -96,6 +96,18 @@
 .sf-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
 .sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+/* Lists of messages set side by side, in columns or with an arrow between two (`is-rows`): a row's words wrap
+   rather than end in an ellipsis, and where a phone has no room for two the lists stand one under another, the
+   arrow between them turned down. */
+:is(.sf-columns, .sf-compare.is-rows) .sf-row > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .sf-columns, .sf-columns.is-two, .sf-compare.is-rows, .sf-compare.is-rows.is-right-wide {
+    grid-template-columns: minmax(0, 1fr); gap: 20px;
+  }
+  .sf-compare.is-rows > .sf-arrow { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; padding-left: 20px; }
+  .sf-compare.is-rows > .sf-arrow small { order: 2; }
+  .sf-compare.is-rows > .sf-arrow svg { width: 32px; margin: 11px -11px; transform: rotate(90deg); }
+}
 /* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */
 .sf-doc { display: grid; gap: 2px; max-width: 520px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--sunken); }
 .sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--mono); color: var(--muted); }
@@ -115,34 +127,57 @@
 .sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
 .sf-row.is-warn { background: var(--warn-pale); }
 /* The time axis of Updates & expiry: a column per day, a row per key, a save as a bar from the day it is made to
-   the day something ends it, and "now" as a line across the rows. */
+   the day something ends it, and "now" as a line across the rows. The days and the slider under them scroll
+   together inside the card where a phone leaves the week too little room; what a search finds stays in view. */
 .ta-body { display: grid; gap: 20px; padding: 24px; }
+.ta-scroll { --key: 112px; display: grid; gap: 20px; min-width: 0; }
 .ta-grid {
-  position: relative; display: grid; grid-template-columns: 112px repeat(7, minmax(0, 1fr)); align-items: center;
-  gap: 10px 0; --col: calc((100% - 112px) / 7);
+  position: relative; display: grid; grid-template-columns: var(--key) repeat(7, minmax(0, 1fr)); align-items: center;
+  gap: 10px 0; --col: calc((100% - var(--key)) / 7);
 }
 .ta-corner, .ta-day { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .ta-day { padding-left: 8px; border-left: 1px solid var(--line); }
-.ta-day.is-now { font-weight: 600; color: var(--accent-ink); }
+.ta-day.is-now { color: var(--accent-ink); }
 .ta-key { grid-column: 1; font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
 .ta-track { grid-column: 2 / -1; height: 40px; border-radius: var(--radius-sm); background: var(--sunken); }
+/* A save is opaque and stands over "now", so the line shows on the track between saves and never crosses a word. */
 .ta-save {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0 2px;
-  padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm); background: var(--fig-store-pale);
-  white-space: nowrap;
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 0; height: 32px; margin: 0 2px; padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm);
+  background: var(--fig-store-pale); white-space: nowrap;
 }
-.ta-save b { overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink); }
-.ta-save small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
-/* The "now" line passes behind a save's words, never through them. */
-.ta-save :is(b, small) { position: relative; z-index: 1; margin-inline: -4px; padding: 3px 4px; background: inherit; }
+.ta-save b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink); }
+.ta-save small { flex: none; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .ta-save.is-expired small, .ta-save.is-deleted small { color: var(--danger); }
 .ta-now {
-  position: absolute; top: 22px; bottom: -6px; left: calc(112px + var(--col) * var(--now) + 2px); width: 0;
+  position: absolute; top: 22px; bottom: -6px; left: calc(var(--key) + var(--col) * var(--now) + 2px); width: 0;
   border-left: 2px solid var(--accent); transition: left 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.ta-slider { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
+/* The slider's thumb stands on "now": the track runs from the first day's line to the last one's, and reaches past
+   each by half the thumb, which a range input keeps inside its ends. */
+.ta-slider { display: grid; grid-template-columns: var(--key) minmax(0, 1fr); align-items: center; }
 .ta-slider span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
-.ta-slider input { width: calc(100% / 7 * 6); margin: 0; accent-color: var(--accent); }
+.ta-slider input {
+  width: calc(100% / 7 * 6 + 16px); height: 16px; margin: 0 0 0 -5px; appearance: none; -webkit-appearance: none;
+  background: transparent;
+}
+.ta-slider input::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
+}
+.ta-slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.ta-slider input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.ta-slider input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
+  border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-xs);
+}
+.ta-slider input::-moz-range-thumb {
+  width: 16px; height: 16px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.ta-slider input:focus-visible { outline: none; }
+.ta-slider input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.ta-slider input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
 .ta-results h3 { margin: 0 0 8px; font: 600 var(--text-sm) / 1.3 var(--sans); }
 .ta-results [data-results] { display: grid; gap: 6px; }
 .ta-result {
@@ -153,6 +188,18 @@
 .ta-result > span:last-child { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
 .ta-result.is-nothing { background: var(--sunken); }
 .ta-result.is-nothing strong { font-family: var(--sans); font-weight: 400; color: var(--muted); }
+/* On a phone the week keeps a readable width and scrolls under the keys, which stay; a save's state stands under
+   its words. A result is its key and what was found on one line, and why under them. */
+@media (max-width: 600px) {
+  .ta-body { padding: 20px 16px; }
+  .ta-scroll { --key: 84px; overflow-x: auto; padding-bottom: 4px; }
+  .ta-scroll > * { min-width: 712px; }
+  :is(.ta-corner, .ta-grid > .ta-key, .ta-slider > span) { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex;
+    align-items: center; background: var(--surface); }
+  .ta-save { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 36px; padding: 0 8px; }
+  .ta-result { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+  .ta-result > span:last-child { grid-column: 1 / -1; }
+}
 @media (prefers-reduced-motion: reduce) { .ta-now { transition: none; } }
 /* On the first lesson's page the section stands above the workbench: its heading, the two parts, one sentence. */
 .request-embedded .lead-in { margin: 0 0 20px; }

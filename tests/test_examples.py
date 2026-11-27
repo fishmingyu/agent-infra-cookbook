@@ -308,6 +308,17 @@ def test_memory_example_lists_a_saved_fact_in_the_next_conversation_until_it_is_
     assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
 
+def test_retrieval_example_finds_the_newest_save_of_a_key_or_nothing(monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['examples.19_retrieval'])
+    runpy.run_module('examples.19_retrieval', run_name='__main__')
+    out = capsys.readouterr().out
+    found = {line[:3]: line.split('language: ')[1] for line in out.splitlines() if 'language: ' in line}
+    assert found['Wed'].startswith('Use Rust examples. (revision 2)')  # the newer save replaces the older
+    assert found['Fri'].startswith('nothing')  # expired, and revision 1 does not come back
+    assert found['Sat'] == found['Sun'] == 'nothing  deadline: nothing'  # deleted: nothing older returns either
+    assert "the model searches 'Python examples': 0 found" in out and out.endswith('older saves found: 0\n')
+
+
 def test_async_tools_example_fetches_before_html_and_waits_for_send_inputs(capsys):
     runpy.run_module("examples.15_async_tools", run_name="__main__")
     assert capsys.readouterr().out == (
@@ -333,7 +344,6 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('17_skills', 'offered: find_tools, read_skill, call_tool\nsame list in every request: True\n'
                   'found and called: ["review at 10:00"]\ndelete offered: False\nanswer: Found the review.\n'),
     ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
-    ('19_retrieval', 'retrieved keys: project\nsource: README\nafter deletion: 0\n'),
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),

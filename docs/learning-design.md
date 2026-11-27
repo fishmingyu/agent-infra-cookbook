@@ -356,23 +356,22 @@ the sequence stable; additions and reads use filled highlights, without outlines
 equal track lengths, with each dot vertically aligned to its compact numbered label. Playback retains
 its authored frame counts and 1800 ms interval; seeking and keyboard stepping use actual frames.
 
-Retrieval, Saved facts, Updates & expiry and Skills use the form of the Sessions
-figure: the runtime's parts on the left, and on the right what two of them hold,
-row by row, with one timeline lighting the same step in both. Retrieval saves a
-handbook as four passages; the search a question starts returns two of them, the
-two enter Context as one tool result, and the other two are never sent. Saved
-facts saves one fact through a tool, starts a new conversation whose Context has
-none of the first one's messages, and lists the fact after the system prompt as
-that conversation starts, once, before the user has asked anything. The runtime
-lists the facts before every request instead; the figure shows the form the
-runtime is to take. In Saved facts and Skills the overview is small, a
+Saved facts and Skills use the form of the Sessions figure: the runtime's parts
+on the left, and on the right what two of them hold, row by row, with one
+timeline lighting the same step in both. Retrieval sets four places side by side
+instead: it saves examples/49_documents.py's handbook as four passages; the
+search a question starts returns two of them, the two enter Context as one tool
+result, and the other two are never sent. Saved facts saves one fact through a
+tool, starts a new conversation whose Context has none of the first one's
+messages, and lists the fact after the system prompt as that conversation
+starts, before the user has asked anything: a user message that opens with the
+runtime's heading, as examples/14_memory.py prints it. The hook adds that
+message to every request, the same list through a conversation, so the figure
+draws it once. In Saved facts and Skills the overview is small, a
 block of parts at the left, and what they hold is large, in rows of reading size,
 which the Sessions figure has too. In Saved facts each conversation has a Context
 panel of its own, one under the other, over Memory. The conversation that is not running is faded,
-so the start of the second is the whole right side changing. Updates & expiry adds a second save under the key
-of the first, which is marked replaced; a search returns the newer save, and
-once that has expired it finds nothing, and the older save does not come back;
-that figure has since given way to the time axis described above.
+so the start of the second is the whole right side changing. Updates & expiry is the time axis described above.
 Skills lists three skills in one line of Context; the model asks for one skill's
 text with a tool, the text enters Context only then, and the other two skills
 are never read.

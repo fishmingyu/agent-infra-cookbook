@@ -648,6 +648,8 @@
 }
 .flow:is([data-flow="memory"], [data-flow="skills"], [data-flow="discovery"]) .flow-line :is(.player-chip, .flow-source) { flex-basis: 96px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex-basis: 92px; }
+/* Saved facts lists the facts in one message of two lines: the runtime's heading, then the facts with their ids. */
+.flow[data-flow="memory"] .flow-line.is-two { height: 52px; white-space: pre-line; line-height: 1.3; }
 /* What an empty panel says until its first row arrives. */
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */

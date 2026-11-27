@@ -2,19 +2,22 @@
 // day the reader picks. Time is the lesson's subject, so the axis is real time and not a playback position: the
 // reader moves "now" and reads the answer under it. A save under a key that exists replaces the older one; a save
 // may expire; a key may be deleted. In all three cases a search finds the newest entry or nothing, never an older one.
+// The week is examples/19_retrieval.py's, which prints what a search finds on each day.
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // What happens to each key, by day. A save holds from its day until `ends`, the day something ends it.
+// Each key is saved twice, so the newer save's end shows that the older one does not come back.
 export const KEYS = [
   { key: "language", saves: [
     { day: 0, text: "Use Python examples.", ends: 2, how: "replaced" },
-    { day: 2, text: "Use Rust examples.", ends: 5, how: "expired" },
+    { day: 2, text: "Use Rust examples.", ends: 4, how: "expired" },
   ] },
   { key: "deadline", saves: [
-    { day: 1, text: "The report is due Friday.", ends: 4, how: "deleted" },
+    { day: 1, text: "Report due Friday.", ends: 3, how: "replaced" },
+    { day: 3, text: "Report due Monday.", ends: 5, how: "deleted" },
   ] },
 ];
 const WHY = {
@@ -22,7 +25,7 @@ const WHY = {
   first: "The only save under this key.",
   newest: "The newest save. The one before it no longer counts.",
   expired: "The newest save has expired. The older one does not come back.",
-  deleted: "The key was deleted.",
+  deleted: "The newest save was deleted. The older one does not come back.",
 };
 
 // What a search for `key` finds on `day`: the newest save's text while it holds, or nothing, and why.
@@ -47,17 +50,21 @@ export function timeAxisMarkup() {
   return `<section class="walkthrough time-axis" aria-label="What a search finds, day by day" style="--now:${START}">
     <header class="tw-head"><h2>What a Search Finds, Day by Day</h2></header>
     <div class="ta-body">
-      <div class="ta-grid">
-        <span class="ta-corner">saved under</span>
-        ${DAYS.map((day, index) => `<span class="ta-day" data-day="${index}">${day}</span>`).join("")}
-        ${KEYS.map(({ key, saves }, row) => `<span class="ta-key" style="grid-row:${row + 2}">${key}</span>
-          <span class="ta-track" style="grid-row:${row + 2}"></span>
-          ${saves.map((save) => `<span class="ta-save is-${save.how}" style="grid-row:${row + 2};grid-column:${
-            save.day + 2} / ${save.ends + 2}"><b>${escape(save.text)}</b><small>${save.how}</small></span>`).join("")}`).join("")}
-        <span class="ta-now" aria-hidden="true"></span>
+      <div class="ta-scroll">
+        <div class="ta-grid">
+          <span class="ta-corner">saved under</span>
+          ${DAYS.map((day, index) => `<span class="ta-day" data-day="${index}">${day}</span>`).join("")}
+          ${KEYS.map(({ key, saves }, row) => `<span class="ta-key" style="grid-row:${row + 2}">${key}</span>
+            <span class="ta-track" style="grid-row:${row + 2}"></span>
+            ${saves.map((save) => `<span class="ta-save is-${save.how}" style="grid-row:${row + 2};grid-column:${
+              save.day + 2} / ${save.ends + 2}" title="${escape(save.text)} ${save.how} on ${DAYS[save.ends]}"><b>${
+              escape(save.text)}</b><small>${save.how}</small></span>`).join("")}`).join("")}
+          <span class="ta-now" aria-hidden="true"></span>
+        </div>
+        <label class="ta-slider"><span>Move “now”</span><input type="range" min="0" max="${DAYS.length - 1}" step="1"
+          value="${START}" style="--fill:${START / (DAYS.length - 1) * 100}%" aria-label="The day of the search"
+          aria-valuetext="${DAYS[START]}"/></label>
       </div>
-      <label class="ta-slider"><span>Move “now”</span><input type="range" min="0" max="${DAYS.length - 1}" step="1"
-        value="${START}" aria-label="The day of the search" aria-valuetext="${DAYS[START]}"/></label>
       <div class="ta-results" aria-live="polite"><h3>A search on <span data-now>${DAYS[START]}</span> finds</h3>
         <div data-results>${KEYS.map(({ key }) => result(key, START)).join("")}</div></div>
     </div>
@@ -71,6 +78,7 @@ export function mountTimeAxis(root) {
   const show = () => {
     const day = Number(input.value);
     el.style.setProperty("--now", day);
+    input.style.setProperty("--fill", `${day / (DAYS.length - 1) * 100}%`);
     input.setAttribute("aria-valuetext", DAYS[day]);
     el.querySelector("[data-now]").textContent = DAYS[day];
     el.querySelector("[data-results]").innerHTML = KEYS.map(({ key }) => result(key, day)).join("");
@@ -78,5 +86,12 @@ export function mountTimeAxis(root) {
   };
   input.addEventListener("input", show);
   show();
+  // Where the week scrolls inside the card, as on a phone, it opens with "now" in view.
+  const scroller = el.querySelector(".ta-scroll"), grid = el.querySelector(".ta-grid");
+  if (scroller.scrollWidth > scroller.clientWidth) {
+    const key = el.querySelector(".ta-corner").offsetWidth;
+    const now = key + (grid.clientWidth - key) / DAYS.length * Number(input.value);
+    scroller.scrollLeft = Math.max(0, now - key - (scroller.clientWidth - key) / 2);
+  }
   return () => input.removeEventListener("input", show);
 }

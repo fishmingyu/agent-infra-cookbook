@@ -1612,11 +1612,12 @@
       "short": "Updates & Expiry",
       "summary": "Update, expire or delete a saved fact.",
       "minutes": 6,
-      "takeaway": "In Memory, a fact is saved under a **key**. A new save **replaces** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
+      "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
       "source": "agent/ext/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge.put"
+        "agent/ext/retrieval.py::Knowledge._write",
+        "agent/ext/retrieval.py::Knowledge.search"
       ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",

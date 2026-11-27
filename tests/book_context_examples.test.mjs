@@ -1,0 +1,89 @@
+// The Context and Memory lessons show what their examples print. Each test here runs a lesson's example for real,
+// reads its output back and compares it with the figure, the still sections or the film on the lesson's page, as
+// tests/book_indexes.test.mjs does for Search Indexes. The examples run offline with the standard library.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const course = JSON.parse(read("book/learn/curriculum.json"));
+const lesson = (id) => course.lessons.find((item) => item.id === id);
+// Every frame of a figure, in order, as the timeline plays them.
+const frames = (id) => flowStages(id).flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState(id, s, frame) })));
+// The text a thing of a figure shows, without its markup.
+const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const thing = (id, key) => {
+  const figure = flowMarkup(id);
+  const at = figure.indexOf(`data-thing="${key}"`);
+  return figure.slice(figure.indexOf(">", at) + 1, figure.indexOf('<div class="flow-thing"', at + 1));
+};
+
+// An example's output, or null where python3 is missing.
+function example(name) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", ["-m", `examples.${name}`],
+      { cwd: root, encoding: "utf8", timeout: 60000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+const skip = (out) => out === null && "python3 is missing";
+
+const week = example("19_retrieval");
+test("Updates & expiry draws the week examples/19_retrieval.py replays, day by day", { skip: skip(week) }, () => {
+  const days = week.split("\n").filter((line) => DAYS.includes(line.slice(0, 3)));
+  assert.deepEqual(days.map((line) => line.slice(0, 3)), DAYS);
+  for (const [day, line] of days.entries()) {
+    for (const { key } of KEYS) {
+      const printed = line.split(`${key}: `)[1].split(/ \(revision \d+\)| {2}|$/)[0];
+      assert.equal(searchAt(key, day).text ?? "nothing", printed, `${DAYS[day]} ${key}`);
+    }
+  }
+  // Each key is saved twice, and the newer save's end is what the example does on that day: it expires on Friday,
+  // and the key is deleted on Saturday. Neither brings the older save back, through the store or the model's tool.
+  const ends = Object.fromEntries(KEYS.map(({ key, saves }) => [key, saves.at(-1)]));
+  assert.deepEqual(KEYS.map(({ saves }) => saves.length), [2, 2]);
+  assert.match(days[ends.language.ends], /^Fri {2}language expires/);
+  assert.equal(ends.language.how, "expired");
+  assert.match(days[ends.deadline.ends], /^Sat {2}delete deadline/);
+  assert.equal(ends.deadline.how, "deleted");
+  assert.match(week, /the model searches 'Python examples': 0 found\nSat/);
+  assert.match(week, /older saves found: 0\n$/);
+  // The revision a search reads is the newest: the second save of each key, once it is made.
+  assert.match(days[3], /Use Rust examples\. \(revision 2\).*Report due Monday\. \(revision 2\)/);
+  // The code card shows the store that keeps every revision and the search that reads the newest of a key.
+  assert.deepEqual(lesson("revisions").code, ["agent/ext/retrieval.py::Knowledge._write",
+    "agent/ext/retrieval.py::Knowledge.search"]);
+});
+
+const facts = example("14_memory");
+test("Saved facts lists the fact as examples/14_memory.py does: a user message under the runtime's heading",
+  { skip: skip(facts) }, () => {
+    const [saved, used] = facts.split("you: ").slice(1);
+    const fact = saved.split("\n")[0].replace(/^Remember: /, "");
+    // The user's words, the fact the model saves and the answer of the second conversation are the example's.
+    assert.equal(text(thing("memory", "said")), `user Remember: ${fact}`);
+    assert.equal(text(thing("memory", "call")), "assistant Tool call: remember");
+    assert.equal(text(thing("memory", "fact")), `fact 1 ${fact}`);
+    assert.equal(used.split("\n")[0], text(thing("memory", "asked")).replace(/^user /, ""));
+    assert.equal(used.match(/answer: (.*)/)[1], text(thing("memory", "answer")).replace(/^assistant /, ""));
+    assert.ok(used.includes(`listed: '[1] ${fact}'`));
+    // The list is a user message after the system prompt, opening with memory.py's heading and the fact by its id.
+    const heading = read("agent/ext/memory.py").match(/^HEADING = "(.*)"$/m)[1];
+    const listed = text(thing("memory", "listed"));
+    assert.ok(listed.startsWith(`user ${heading.split(" (")[0]} (…):`), listed);
+    assert.ok(listed.endsWith(`[1] ${fact}`), listed);
+    assert.match(read("agent/ext/memory.py"), /return \{"role": "user", "content": f"\{HEADING\}\\n\{listed\}"\}/);
+    const run = frames("memory");
+    const shownAt = run.findIndex((state) => state.things.listed.show);
+    const { system2, listed: row, asked } = run[shownAt + 1].things;
+    assert.ok(system2.at[1] < row.at[1] && row.at[1] < asked.at[1]);
+  });

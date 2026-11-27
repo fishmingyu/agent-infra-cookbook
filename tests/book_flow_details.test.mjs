@@ -134,14 +134,16 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   const figure = timeAxisMarkup();
   assert.ok(figure.includes("What a Search Finds, Day by Day") && !/SQLite|Knowledge|revision|r\d\b|\(\)/.test(figure));
   const found = (key) => DAYS.map((_, day) => searchAt(key, day).text);
-  // Replaced on Wednesday: the search turns to the newer save that day. Expired on Saturday: it finds nothing,
+  // Replaced on Wednesday: the search turns to the newer save that day. Expired on Friday: it finds nothing,
   // and the save it replaced does not come back.
   assert.deepEqual(found("language"), ["Use Python examples.", "Use Python examples.", "Use Rust examples.",
-    "Use Rust examples.", "Use Rust examples.", null, null]);
-  assert.ok(searchAt("language", 5).why.includes("does not come back"));
-  // Nothing before the first save, and nothing once the key is deleted.
-  assert.deepEqual(found("deadline"), [null, "The report is due Friday.", "The report is due Friday.",
-    "The report is due Friday.", null, null, null]);
+    "Use Rust examples.", null, null, null]);
+  assert.ok(searchAt("language", 4).why.includes("does not come back"));
+  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing, and
+  // the save the deleted one replaced does not come back either.
+  assert.deepEqual(found("deadline"), [null, "Report due Friday.", "Report due Friday.", "Report due Monday.",
+    "Report due Monday.", null, null]);
+  assert.ok(searchAt("deadline", 5).why.includes("does not come back"));
   // Every save is drawn from the day it is made to the day something ends it, with how it ended.
   for (const { saves } of KEYS) for (const save of saves) {
     assert.ok(save.ends > save.day && figure.includes(`grid-column:${save.day + 2} / ${save.ends + 2}`));
