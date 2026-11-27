@@ -267,10 +267,16 @@ rules:
   A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
   the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
   scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
-  Code and Run card, the workbenches' views and panes, a time axis, and the home map where a phone scrolls it; one
+  Code and Run card, whose code fades on both axes where it scrolls sideways past a long line, the workbenches' views
+  and panes, a time axis, and the home map where a phone scrolls it; the Run tab's command wraps instead. One
   whose left edge holds names pinned over what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a
   flow figure whose rows name themselves)
-  fades only its right edge, and each pinned name fades into what passes under it over 16px. A figure that scrolls keeps what a step does
+  fades only its right edge, and each pinned name fades into what passes under it over 16px, once there is something
+  under it. A schedule's names, which stand over their bars on a phone, keep 12px from the card's edge, their ground
+  reaching to it; once the axis has scrolled, a bar or a time passing under that edge fades out over 24px under them,
+  so no word shows cut there. A code box scrolls to what it marks so that the marks stand clear of its fades, on a
+  line's top above or below the target, or, where they fit the box but not between its fades, in its middle. A figure
+  that scrolls keeps what a step does
   in view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
   appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
   past either edge of what shows, 48px in, or, where it is wider than the view, what the frame finishes with, at once
@@ -481,11 +487,19 @@ in the configuration column. Status uses text as well as semantic colour.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
-  Play is the figure's primary action, and moves nothing but the figure: the page stays where the reader has it. A
-  figure taller than the screen, as several are on a phone, keeps its sentence and its controls at the screen's foot
+  Play is the figure's primary action, and moves nothing but the figure, except as a tall figure keeps a frame's
+  change in view (below). A figure taller than the screen, as several are on a phone, films and Structured Output's
+  figures among them, keeps its sentence and its controls at the screen's foot
   while any of it shows, the two as one, the scene passing under them and fading into the sentence's ground, so
   Pause and what is happening stay in view wherever the reader scrolls; coming into view from below, the figure
-  shows them first, and its title and scene open above them as the reader scrolls on. Figures refit when their
+  shows them first, and its title and scene open above them as the reader scrolls on. On a phone the foot it holds is
+  the sentence and the transport's one row, about 140px: the track and the stages' names under that row hang past
+  the screen's foot and come into view with the figure's own foot. A film, which has no sentence, holds its transport.
+  What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
+  page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
+  frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
+  lands, what its cascade changes last), else its top. The glide stops wherever the reader scrolls. Figures refit
+  when their
   available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
   settled. Messages hidden in a frame are also
   hidden from assistive technology.
@@ -601,11 +615,14 @@ under a question's title, and a lesson that has one is a single page: the film, 
 takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
-  never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
+  never moves the page. The log scrolls inside it. Where the film is taller than the screen, as every one is on a
+  phone, its transport stands held at the screen's foot, its track hanging past it there. Under 1024px, where a phone
+  or the sidebar leaves the player too
   narrow to set the two side by side, the log stands over the panel and each keeps a fixed height, a Run trace's
   panel a little taller for its longer notes. The note and the key point always stand whole in the panel: the code
   gives up height to them, down to four lines, and its own box scrolls to the line that ran, as the Code and Run
-  card scrolls to its marks. A log or a panel that still holds more scrolls, and fades the edge past which there is
+  card scrolls to its marks, clear of its faded edges, and again whenever the box gives up height. A log or a panel
+  that still holds more scrolls, and fades the edge past which there is
   more, as a figure that scrolls does, so a row it has scrolled past is never cut through its text.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
   of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
@@ -642,7 +659,8 @@ takes the film's place.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line wraps under its own start, after an
-  opening bracket or at a dot between names, as a row's label does, and never inside a name.
+  opening bracket, at a dot between names or after a slash between a path's names, as a row's label does, and never
+  inside a name.
 - **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
   It shows no count and no hint, and each of its bars carries its name at the left, at reading
   size, with no total. A film takes this form with `lean`. Every Run trace takes it too, with a wider column for the
@@ -655,8 +673,9 @@ takes the film's place.
 
 - **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
   stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
-  puts each on its own line. A label wraps after an opening bracket, at a dot between names or after a comma with no
-  space; a short call stays whole with the brackets and the comma or colon after it, so no line starts with them, and
+  puts each on its own line. A label wraps after an opening bracket, at a dot between names, after a slash between a
+  path's names or after a comma with no space; a short call stays whole with the brackets and the comma or colon
+  after it, so no line starts with them, and
   a hyphenated name is one word. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
@@ -795,8 +814,10 @@ itself reads the same tokens as `--motion-*` in `tokens.css`.
 
 A picture that moves by itself, with no Play to stop it (Talk to an LLM's round trip, Streaming's pieces, the MCP
 Client's two streams), moves only while it is on the screen, holding where it is while it is off it, and after three
-of its cycles there rests as it stands without motion; choosing what it shows plays it again. Nothing moves for
-longer than a reader asked it to.
+of its cycles there rests as it stands without motion; choosing what it shows plays it again. A round control in its
+card's top right corner, with the transport's pause and play icons, pauses it where it stands and plays it on, or
+plays it again once it rests, so nothing moves for longer than a reader can stop it (WCAG 2.2.2); a picture with a
+control in it is a group, not an image, so its controls stay in reach.
 
 | Token | Value | Used for |
 | --- | --- | --- |
