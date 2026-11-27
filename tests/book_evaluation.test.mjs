@@ -8,7 +8,7 @@ import test from "node:test";
 import { lessonMarkdown } from "../book/learn/code-card.mjs";
 import { AGENTS as FINAL_AGENTS, AMOUNTS } from "../book/learn/film-final-state.mjs";
 import { AGENTS as RESOLVED_AGENTS } from "../book/learn/film-resolved.mjs";
-import { events } from "../book/learn/films.mjs";
+import { events, films } from "../book/learn/films.mjs";
 import { flowMarkup } from "../book/learn/flow.mjs";
 import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
@@ -109,8 +109,21 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   const source = readFileSync(new URL("examples/24_trajectory.py", root), "utf8");
   const budget = source.match(/Budget\((\d+), reserve_output=(\d+)\)/);
   assert.deepEqual([budget[1], budget[2]], [limit, reserve]);
-  const lines = resource("trajectory", "The budget check before the second request").parts.flatMap((part) => part.lines.map(plain));
-  assert.ok(lines.includes(`It runs under Budget(${limit}, reserve_output=${reserve}).`), lines.join("\n"));
+  const specimen = resource("trajectory", "The token budget before the second request");
+  const lines = specimen.parts.flatMap((part) => part.lines.map(plain));
+  // The specimen says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
+  assert.equal(lines[0], `It runs under Budget(${limit}, reserve_output=${reserve}), a hook that stops a run `
+    + `before any request that could take it past ${Number(limit).toLocaleString("en-GB")} tokens.`);
+  // Trial 6's "Budget exceeded", just above it, is the turn limit, and its row says so (R5-E2).
+  const trials = resource("trajectory", "Six trials of one task, told apart by their records");
+  const sixth = trials.rows.find(([trial]) => trial.startsWith("6 "));
+  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "out of turns: it reached the run’s turn limit"]);
+  assert.match(out, /^trial 6: budget_exceeded, out of turns$/m);
+  // The Run trace's code and bar run the example's Budget, with its 32 tokens kept for output (R5-E1).
+  const hook = `Budget(${limit}, reserve_output=${reserve})`;
+  assert.deepEqual(events("trajectory", {}).code.slice(0, 2),
+    [`budget = ${hook}`, "agent = Agent(hooks=[budget, Trace()])"]);
+  assert.equal(films.trajectory.bars.find((bar) => bar.key === "budget").label, "budget · tokens counted");
   // The 40 in and 8 out are what the scripted replies report every time; the input is the runtime's own estimate.
   const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
   assert.equal(Number(given) + Number(taken), usage[0]);
@@ -208,6 +221,14 @@ test("Final State names its words before its figure, and its table and Run trace
   const marked = table.rows.map(([name]) => plain(name).split(":")[0]);
   assert.deepEqual(marked.filter((name) => ["Null agent", "Shortcut"].includes(name)), ["Null agent", "Null agent", "Shortcut"]);
   assert.match(out, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”$/m);
+  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval (R5-E4).
+  const range = String.raw`(\d+% to \d+%)`;
+  const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
+    + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
+  const trust = resource("final-state", "Before you trust a headline score").rows
+    .find(([ask]) => plain(ask) === "How many trials, and what interval?");
+  assert.ok(plain(trust[1]).endsWith(`Here 6 of 6 passed: the ${level} interval is ${independent} if the trials are `
+    + `independent, ${clustered} counting each of the 2 tasks once`), trust[1]);
   // The table colours its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

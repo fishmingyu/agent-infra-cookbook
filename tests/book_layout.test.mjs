@@ -461,6 +461,15 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.deepEqual(flowState("final-state", stage, 13 - offsets[stage]).about, ["task2"]);
   assert.equal(oslo.last[1] - oslo.last[0], 230);
   assert.ok(shows(followLeft(onPhone(oslo), { ...PHONE, left: 526 }), ...oslo.last));
+  // Tracing's retry is the span the sentence names: the view stands on it in the journal, not on the reply in the
+  // Reader, which had left model.attempt 2 off the screen (R5-E5).
+  const tracing = flowTimeline("tracing").offsets, at = tracing.findLastIndex((offset) => offset <= 11);
+  const retry = flowState("tracing", at, 11 - tracing[at]);
+  assert.equal(retry.caption, "The retry is a span of its own beside it, and gets a response.");
+  assert.deepEqual(retry.about, ["try2"]);
+  const span = flowFocusAt("tracing", 10, 11, { try2: 190 });
+  assert.equal(span.last[1] - span.last[0], 190);
+  assert.ok(shows(followLeft(onPhone(span), { ...PHONE, left: 336 }) ?? 336, ...span.last));
 });
 
 test("on a phone a scene of places goes with its pill, ends on a cascade's effects, and a tree follows a named path", () => {
@@ -570,6 +579,18 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   assert.equal(clockFocus({ clock: 900, bars: [[100, 160]] }, view), 900 - 346 * 2 / 3);
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const bars = current\.changed\.map\(key => cellNodes\.get\(key\)\)/);
+  // A bar wider than the view, as Evolve's archive is, keeps its name and status pinned just inside the view's left
+  // edge, so "Best so far · c5 · 93.3%" shows wherever the clock stands; the clock leaves it out, and a pill sent to or
+  // from it goes straight across the rows, never to a part of it out of view (R5-S1).
+  assert.match(diagrams, new RegExp(String.raw`cell\.classList\.toggle\("is-wide",\n\s+cell\.getBoundingClientRect\(\)`
+    + String.raw`\.width > el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth\);`));
+  assert.match(diagrams,
+    /\.filter\(cell => cell\?\.classList\.contains\("schedule-bar"\) && !cell\.classList\.contains\("is-wide"\)/);
+  assert.match(rule(read("lesson-diagrams.css"), ".schedule-bar.is-wide > :is(.diagram-name, .diagram-status)"),
+    /^ position: sticky; left: 5px; $/);
+  const motion = read("lesson-diagram-motion.mjs");
+  assert.match(motion, /if \(cells\.get\(to\)\.classList\.contains\("is-wide"\)\) endX = across\(startX, b\);/);
+  assert.match(motion, /else if \(cells\.get\(from\)\.classList\.contains\("is-wide"\)\) startX = across\(endX, a\);/);
   assert.match(diagrams, /const left = clockFocus\(\{ clock: guides\.left \+ time \/ diagram\.columns \* guides\.width, bars \},/);
   // An agent that edits itself's last frame names the path c0 → c1 → c2 → c4, wider than a phone shows: the view
   // stands on c0 and goes along the path to c4, a travel for each line (R4-C1).

@@ -2420,8 +2420,9 @@ const tracing = {
           failed: { show: true, is: "is-stopped" }, active: ["reply"] },
         { failed: { show: false }, try1: { show: false }, try1Done: { show: true }, active: ["w-save"],
           metrics: { open: "1" } },
+        // The span is what the sentence names, so a phone stands on it in the journal (about), the reply beside it.
         { caption: "The retry is a span of its own beside it, and gets a response.", try2: { show: true },
-          replied: { show: true }, active: ["reply"], metrics: { spans: "4" } },
+          replied: { show: true }, active: ["reply"], metrics: { spans: "4" }, about: ["try2"] },
       ],
     },
     {

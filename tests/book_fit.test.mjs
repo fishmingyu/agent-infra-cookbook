@@ -129,6 +129,8 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   assert.match(block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".ss-chart"), /\.ss-name::after \{[^}]*left: 100%; width: 16px;/);
   // The Tools walkthrough's panes, as the four definitions a request sends (R5-12).
   assert.match(read("tools-walkthrough.mjs"), /pane\.dataset\.fade = "y";\n\s+markEdges\(pane\);/);
+  // The home map scrolls inside its column on a phone and fades the edge it holds more past, as a figure does (R5-H1).
+  assert.match(read("app.mjs"), /watchEdges\(app\.querySelector\("\.runtime-map > \.engineering-viewport"\), "x"\)/);
   // A scroll target stops on a line top the box can reach (R5-07).
   assert.equal(snapToLine(90, [8, 27, 46, 65, 84], 66), 65);
 });

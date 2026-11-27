@@ -2,7 +2,7 @@
 // (`data-more`), so the stylesheet fades that edge (styles.css, `[data-fade]`): a line or a row it has scrolled past
 // is never cut through its letters at the edge, and the fade says there is more that way. Every scroller in the book
 // says so through `moreOf`: a figure's stage, a film's log, panel and code, the Code and Run card, the workbenches'
-// panes and the time axis.
+// panes, the time axis and the home map.
 
 /** The sides of a box past which it holds more, as `data-more` names them: "above" and "below" on the `y` axis,
  *  "left" and "right" on `x`. `start` is how far it has scrolled, `size` what it shows and `whole` what it holds. */

@@ -168,6 +168,10 @@
 .schedule-bar .diagram-label { min-width: 0; overflow: hidden; white-space: nowrap; }
 /* A name the bar cannot hold whole is left out (lesson-diagrams.mjs, fit); the bar's title says it. */
 .schedule-bar .diagram-label.is-unnamed { visibility: hidden; }
+/* A bar wider than what the scene shows (`.is-wide`, lesson-diagrams.mjs), as Evolve's archive is on a phone, keeps its
+   name and status just inside the view's left edge while the scene scrolls under them, so they show wherever the
+   clock stands. */
+.schedule-bar.is-wide > :is(.diagram-name, .diagram-status) { position: sticky; left: 5px; }
 /* Under the fill stands the plan: the bar's whole length, opaque, in a hairline. The fill covers it as the clock goes. */
 .schedule-bar::before {
   position: absolute;

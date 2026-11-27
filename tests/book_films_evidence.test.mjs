@@ -177,7 +177,7 @@ test("each eval trial keeps its place while the ledger reveals how it is scored"
 test("the trajectory film keeps the failed call on the record and never passes an effect it could not observe", () => {
   const outcomes = {};
   for (const grading of ["none", "backend", "down"]) {
-    const run = events("trajectory", { grading }).events;
+    const { code, events: run } = events("trajectory", { grading });
     // The answer string matches in every setting.
     assert.ok(run.some((e) => e.label === 'check_answer("Saved.") → []' && e.tag === "passed"));
     // The failed save is on Run.audit whatever the grader reads.
@@ -190,8 +190,8 @@ test("the trajectory film keeps the failed call on the record and never passes a
     outcomes[grading] = run.at(-1).counter.value;
     if (grading === "none") {
       assert.deepEqual(
-        run.filter((e) => e.skipped).map((e) => e.line),
-        [4, 5],
+        run.filter((e) => e.skipped).map((e) => code[e.line].trim()),
+        ["trial.environment = observe()", "failed += grade(trial)"],
         "observe and grade never run",
       );
       assert.ok(!labels(run.at(-1).bars.evidence).includes("files: []"));

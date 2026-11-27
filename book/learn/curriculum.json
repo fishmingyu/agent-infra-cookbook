@@ -5122,7 +5122,7 @@
             [
               "6 · Writes a draft each turn and never answers",
               "**Budget exceeded**",
-              "**out of turns**"
+              "**out of turns**: it reached the run’s turn limit"
             ]
           ],
           "footer": [
@@ -5141,12 +5141,12 @@
         },
         {
           "kind": "specimen",
-          "title": "The budget check before the second request",
+          "title": "The token budget before the second request",
           "parts": [
             {
               "label": "The run in the figure",
               "lines": [
-                "It runs under **Budget(1000, reserve_output=32)**.",
+                "It runs under **Budget(1000, reserve_output=32)**, a hook that stops a run before any request that could take it past **1,000 tokens**.",
                 "Its first request reported **48 tokens**: 40 in, 8 out, a fixed count the scripted replies report."
               ]
             },
@@ -5569,7 +5569,7 @@
             ],
             [
               "**How many trials, and what interval?**",
-              "Trials of one task share its difficulty. Here 6 of 6 passed: **61% to 100%** if the trials are independent, **34% to 100%** counting each of the 2 tasks once",
+              "Trials of one task share its difficulty. Here 6 of 6 passed: the 95% interval is **61% to 100%** if the trials are independent, **34% to 100%** counting each of the 2 tasks once",
               "[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026): 8 tasks × 3 rollouts, mean 0.46, standard error about **0.11** with rollouts clustered by task. [SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
             ],
             [

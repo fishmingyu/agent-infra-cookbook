@@ -22,6 +22,7 @@ import { mountStructuredOutput, structuredOutputMarkup } from "./structured-outp
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { emphasis } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
+import { watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
 
 const app = document.querySelector("#app");
@@ -651,8 +652,10 @@ function render(focus = true) {
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   mountCodeCard(app);
+  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
+  const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
   const [stills, loops] = [fitStills(app), restLoops(app)];
-  releaseStills = () => { stills(); loops(); };
+  releaseStills = () => { stills(); loops(); map(); };
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.

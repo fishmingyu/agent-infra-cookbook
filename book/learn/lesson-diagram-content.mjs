@@ -1020,7 +1020,7 @@ export const lessonDiagrams = {
           "gold-1": state("5/5", "ok"), "gold-2": state("5/5", "ok"), "gold-3": state("5/5", "ok"),
         }, { time: 5, during: "The gold patch runs **three times**." })),
       stage("Patch",
-        frame("An agent reads the issue and the visible tests, and **edits report_export.py**.", {
+        frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
           "patch-fix": state("Running"),
         }, { time: 5 }),
         frame("Its patch is **what the workspace changed**, one source file, and the grader takes that and nothing the agent says.", {

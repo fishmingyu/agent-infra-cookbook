@@ -253,6 +253,11 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       startX = a.left + Math.min(12, a.width / 2);
       endX = b.right - Math.min(12, b.width / 2);
     }
+    // A bar wider than what the scene shows (`.is-wide`), as Evolve's archive is on a phone, is met straight across
+    // the rows from the other end, so the pill never sets off from or lands at a part of it out of view.
+    const across = (x, box) => Math.max(box.left + 12, Math.min(box.right - 12, x));
+    if (cells.get(to).classList.contains("is-wide")) endX = across(startX, b);
+    else if (cells.get(from).classList.contains("is-wide")) startX = across(endX, a);
     // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
     const zoom = overlay.currentCSSZoom || 1;
     const x = (startX - bounds.left) / zoom, y = (a.top + a.height / 2 - bounds.top) / zoom;

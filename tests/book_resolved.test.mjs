@@ -95,6 +95,19 @@ test("the film checks the task first, grades the workspace and then a fresh copy
   assert.deepEqual(passed, ["fix"]);
 });
 
+test("the correct fix's frames say what its agent opens: the issue and report_export.py, never a test", () => {
+  // examples/64_resolved.py's correct fix searches for total(), reads report_export.py and edits it (R5-E3).
+  const source = readFileSync(new URL("../examples/64_resolved.py", import.meta.url), "utf8");
+  const calls = source.match(/"correct fix": \[([\s\S]*?)\n {4}"narrow fix"/)[1];
+  const paths = [...calls.matchAll(/"path": "([^"]+)"/g)].map(([, path]) => path);
+  assert.deepEqual([...new Set(paths)], ["report_export.py"]);
+  assert.match(calls, /"search_files", \{"pattern": r"def total"/);
+  assert.deepEqual(AGENTS.fix.calls.map(([tool]) => tool), ["search_files", "read_file", "edit_file"]);
+  const patch = spec.stages.find((stage) => stage.name === "Patch").frames;
+  assert.equal(patch[0].caption, "An agent reads the issue, finds total() and **edits report_export.py**.");
+  assert.ok(patch.every((frame) => !/test/.test(frame.caption + (frame.during ?? ""))), "the fix opens no test");
+});
+
 test("the figure draws three of the four agents, and says the table under it grades the fourth", () => {
   const drawn = new Set(spec.cells.filter((item) => lane(item.id) === "Agent").map((item) => item.id.replace("patch-", "")));
   assert.deepEqual(Object.keys(AGENTS).filter((key) => !drawn.has(key)), ["narrow"]);

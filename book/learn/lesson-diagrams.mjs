@@ -124,7 +124,8 @@ function scheduleUnit(canvas, diagram) {
       status = Math.max(status, pill.offsetWidth);
     }
     [pill.textContent, pill.className] = [text, narrowed];
-    const named = label.scrollWidth + label.offsetLeft - name.offsetLeft;
+    // Measured on the screen, since a wide bar's name is pinned (sticky), and so the label's offsetParent.
+    const named = label.scrollWidth + label.getBoundingClientRect().left - name.getBoundingClientRect().left;
     const content = style.display === "flex" ? named + parseFloat(style.columnGap || 0) + status : Math.max(named, status);
     const edges = ["paddingLeft", "paddingRight", "marginLeft", "marginRight"].reduce((sum, key) => sum + parseFloat(style[key]), 0);
     return { content: content + edges + 1, span: cell.span };
@@ -215,7 +216,11 @@ export function mountLessonDiagram(root, id) {
     const inside = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
     return inside - (style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0);
   };
+  // A bar wider than what the scene shows, as Evolve's archive is on a phone, keeps its words in view while the scene
+  // scrolls under them (`.is-wide`, lesson-diagrams.css), so they show wherever the clock stands.
   function fit(cell) {
+    cell.classList.toggle("is-wide",
+      cell.getBoundingClientRect().width > el.querySelector(".lesson-diagram-scroll").clientWidth);
     const label = cell.querySelector(".diagram-label");
     label.classList.remove("is-unnamed");
     if (label.scrollWidth > label.clientWidth + 0.5) label.classList.add("is-unnamed");
@@ -300,13 +305,15 @@ export function mountLessonDiagram(root, id) {
 
   // A schedule that scrolls inside its card, as on a phone, keeps the clock in view, and with it the bars the frame
   // changes, their names and statuses whole (clockFocus): where either stands past an edge of what shows, the scene
-  // scrolls so the earliest of them starts at the left edge, or else puts the clock two thirds of the way in.
+  // scrolls so the earliest of them starts at the left edge, or else puts the clock two thirds of the way in. A bar
+  // wider than the view keeps its own words in view, so it is left out.
   function follow(time) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
     const bars = current.changed.map(key => cellNodes.get(key))
-      .filter(cell => cell?.classList.contains("schedule-bar") && current.cells[cell.dataset.cell].tone !== "idle")
+      .filter(cell => cell?.classList.contains("schedule-bar") && !cell.classList.contains("is-wide")
+        && current.cells[cell.dataset.cell].tone !== "idle")
       .map(cell => {
         const box = cell.getBoundingClientRect();
         const words = [...cell.querySelectorAll(".diagram-name, .diagram-status")]

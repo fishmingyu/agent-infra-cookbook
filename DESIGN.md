@@ -267,8 +267,9 @@ rules:
   A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
   the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
   scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
-  Code and Run card, the workbenches' views and panes, and a time axis; one whose left edge holds names pinned over
-  what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a flow figure whose rows name themselves)
+  Code and Run card, the workbenches' views and panes, a time axis, and the home map where a phone scrolls it; one
+  whose left edge holds names pinned over what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a
+  flow figure whose rows name themselves)
   fades only its right edge, and each pinned name fades into what passes under it over 16px. A figure that scrolls keeps what a step does
   in view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
   appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
@@ -292,10 +293,13 @@ rules:
   next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
   the axis scrolls to keep the clock, or the day picked, in view, and with the clock the bars the frame changes,
   their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
-  else the clock stands two thirds of the way in. A tree that names a path wider than its card stands on the path's
-  first version and goes along it to the last. Agent Swarm's slots span only the run picked, so
-  they keep the card's width; each bar ends in a status pill as the diagram over it draws its last frame (a total in
-  `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is left to the bar's title. On a phone,
+  else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
+  and status just inside the view's left edge as the axis scrolls under them, so what it holds shows wherever the
+  clock stands, and a pill sent to it or from it goes straight across the rows from the other end. A tree that
+  names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
+  slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
+  it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
+  left to the bar's title. On a phone,
   where a bar holds its name alone and no title can be read, the table run_swarm returns stands under the chart in
   words, each row's pill under or beside its name, and the parent's answer. A number or a name is never cut to make
   room.
