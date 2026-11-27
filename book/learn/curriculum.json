@@ -440,7 +440,7 @@
       "concepts": [
         {
           "title": "Server-sent events",
-          "text": "A streamed response arrives as **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply. The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The last piece’s **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run."
+          "text": "A streamed response arrives as **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply. The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. With usage on, as the client asks for by default, one more piece follows it with the token counts and no choices."
         }
       ],
       "source": "agent/model/stream.py",
