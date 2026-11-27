@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { ANSWER, SCORES, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -106,3 +107,18 @@ test("Retrieval cuts, scores and answers as examples/49_documents.py does", { sk
   assert.match(documents, /tools \['search_knowledge'\]/);
   assert.equal(text(thing("retrieval", "call")), "assistant Tool call: search_knowledge");
 });
+
+const observed = example("07_observe");
+test("Context compaction names what examples/07_observe.py prints: every entry kept, the summary added and sent",
+  { skip: skip(observed) }, () => {
+    const before = Number(observed.match(/done: stored=(\d+)/)[1]);
+    const after = Number(observed.match(/stored entries after compaction: (\d+)/)[1]);
+    const sent = Number(observed.match(/model context messages after compaction: (\d+)/)[1]);
+    assert.deepEqual([before, after, sent], [7, 8, 1]);
+    const [said] = leadSections("compaction").filter((section) => !section.title);
+    assert.equal(said.text, `Run examples/07_observe: the session holds **${before} entries**, then **${after}** once ` +
+      `compacted, and the model is sent **${sent} message**, the summary.`);
+    // The figure does what the example does: the session gains the summary, and the request carries it instead.
+    const end = frames("compaction").at(-1).things;
+    assert.ok(end.stored.set.entry > 0 && end.sent.set.sum === end.stored.set.entry);
+  });

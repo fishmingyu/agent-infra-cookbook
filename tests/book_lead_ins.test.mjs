@@ -64,7 +64,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.match(leadSections("compaction")[0].note, /128,000 tokens.*400,000.*a million/);
   // The window and the request that outgrows it are one section and one picture: three requests on one scale,
   // each message in its role's colour, and no row named by a count of turns.
-  const [window, compaction] = leadSections("compaction").filter((section) => section.figure.includes("sf-"));
+  const [window, compaction] = leadSections("compaction").filter((section) => section.figure?.includes("sf-"));
   assert.deepEqual([window.title, compaction.title], ["Context window", "Compaction"]);
   assert.equal(window.figure.split('class="sf-bar-row"').length - 1, 3);
   assert.ok(window.text.includes("**refused**") && window.figure.includes("is-over"));

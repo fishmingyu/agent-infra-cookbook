@@ -654,18 +654,19 @@
       "concepts": [],
       "source": "agent/context/compaction.py",
       "code": [
-        "agent/context/compaction.py::split_point"
+        "agent/context/compaction.py::marker_from_summary",
+        "agent/context/compaction.py::_view"
       ],
       "codeSteps": {
         "Compact": [
           [
-            "for index in range(len(view) - 1, -1, -1):",
-            "fitting = [i for i in users if tail[i] <= keep_tokens]"
-          ],
-          [
-            "if fitting:",
-            "split = fitting[0]"
+            "marker = {\"role\": \"compaction\", \"summary\": summary,",
+            "return marker, result[\"usage\"]"
           ]
+        ],
+        "Keep going": [
+          "head = [{\"role\": \"user\", \"content\": f\"{SUMMARY_PREFIX}",
+          "return [*head, *kept, *added, *items[last + 1:]], len(head)"
         ]
       },
       "doc": "docs/phase4-context.md",

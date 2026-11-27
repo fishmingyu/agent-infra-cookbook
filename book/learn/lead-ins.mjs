@@ -814,18 +814,22 @@ const LEAD = {
       },
     ],
     after: [
+      // What examples/07_observe.py prints after it compacts a short run.
+      { text: "Run examples/07_observe: the session holds **7 entries**, then **8** once compacted, and the model is sent **1 message**, the summary." },
       {
+        // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
+        // left to do.
         title: "What a summary keeps",
         sub: "And what it drops from the request",
-        figure: `<div class="sf-compare is-right-wide is-rows">
-          ${rows("The first turn, as the session stores it", row("user", "What was Q3 revenue?"),
-            row("assistant", "Tool call: read q3.csv"), row("tool", "q3.csv: 400 rows", "9,000 tokens"),
-            row("assistant", "Q3 revenue was 1.2M."))}
+        figure: `<div class="sf-compare is-rows">
+          ${rows("The first turn, as the session stores it", row("user", "What did I spend on travel in July?"),
+            row("assistant", "Tool call: read_receipts(travel)"), row("tool", "9 receipts, line by line", "9,000 tokens"),
+            row("assistant", "Travel came to 1,416.40 EUR over 9 receipts."))}
           ${arrow("summarised")}
-          ${rows("What the next request carries instead",
-            entry("summary", "Asked for Q3 revenue; q3.csv gave 1.2M.", "1,000 tokens"))}
+          ${rows("What the next request carries instead", entry("goal", "Kim’s July expense report"),
+            entry("found", "Travel: 1,416.40 EUR over 9 receipts"), entry("next", "Meals, then hotels"))}
         </div>`,
-        note: "Compaction loses detail: a later question about one row of the file needs the file read again.",
+        note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
       },
     ],
   },

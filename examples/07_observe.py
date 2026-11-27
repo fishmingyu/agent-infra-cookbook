@@ -1,4 +1,6 @@
-"""Offline recipe: observe events, inspect stored batches, then compact model context."""
+"""Offline: stream a run's events and count the entries its session stores after each, then compact it: the
+session keeps all 7 and adds the summary, 8 in all, and the model's view is one message, the summary.
+"""
 
 import json
 from contextlib import closing

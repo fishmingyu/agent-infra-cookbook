@@ -892,7 +892,8 @@ const branches = {
 };
 
 // The compaction figure draws messages to scale: a unit of a request is PX wide, and a message too short to see is
-// still THIN. SIZE is the run of the lesson: three questions, each answered from a file the model reads.
+// still THIN. SIZE is the run of the lesson: three questions on the July expense report, each answered from the
+// receipts the model reads with read_receipts.
 const PX = 0.034, THIN = 5;
 const SIZE = { sys: 1000, tools: 2000, sum: 1000, u1: 40, c1: 40, q3: 9000, r1: 400, u2: 40, c2: 40, q2: 3600, r2: 400,
   u3: 40, c3: 40, q1: 3600 };
@@ -903,11 +904,12 @@ const none = (...names) => Object.fromEntries(names.map((name) => [name, 0]));
 const seg = (name, actor, { label = "", tag = "", old = false } = {}) =>
   `<span class="flow-seg actor-${actor}${old ? " is-old-turn" : ""}" style="--w:var(--${name},0)">${
     label ? `<b>${label}</b>` : ""}${tag ? `<small>${tag}</small>` : ""}</span>`;
-const TURNS = [
-  seg("u1", "you", { old: true }), seg("c1", "model", { old: true }), seg("q3", "tool", { label: "q3.csv", old: true }),
-  seg("r1", "model", { old: true }), seg("u2", "you"), seg("c2", "model"), seg("q2", "tool", { label: "q2.csv" }),
-  seg("r2", "model"), seg("u3", "you"), seg("c3", "model"), seg("q1", "tool", { label: "q1.csv" }),
+const FIRST_TURNS = [
+  seg("u1", "you", { old: true }), seg("c1", "model", { old: true }), seg("q3", "tool", { label: "travel", old: true }),
+  seg("r1", "model", { old: true }), seg("u2", "you"), seg("c2", "model"), seg("q2", "tool", { label: "meals" }),
 ].join("");
+const LATER_TURNS = [seg("r2", "model"), seg("u3", "you"), seg("c3", "model"), seg("q1", "tool", { label: "hotels" })].join("");
+const TURNS = FIRST_TURNS + LATER_TURNS;
 const SPOKEN = ["u1", "c1", "q3", "r1", "u2", "c2", "q2", "r2", "u3", "c3", "q1"];
 const BAR = { x: 550, stored: 52, plain: 164, sent: 284, ask: 404 };
 const OLD = ["u1", "c1", "q3", "r1"];
@@ -941,14 +943,15 @@ const compaction = {
   lanes: [],
   things: {
     // The session's messages stand above the same messages in each request, which begins with two parts of its own.
+    // A compaction adds the summary to the session where it happens, after the turns it read, and keeps them all.
     stored: `<div class="flow-bar"><span class="flow-gap" style="width:${wide("sys").sys + wide("tools").tools}px"></span>${
-      TURNS}</div>`,
+      FIRST_TURNS}${seg("entry", "session", { tag: "summary" })}${LATER_TURNS}</div>`,
     plain: requestBar(false),
     sent: requestBar(true),
     // The request that asks for the summary: an instruction, the turn to summarise, and then the model's summary.
     ask: `<div class="flow-bar"><i class="flow-window" style="width:${WINDOW * PX}px"></i>${
       seg("ins", "runtime", { tag: "instruction" })}${seg("u1", "you")}${seg("c1", "model")}${
-      seg("q3", "tool", { label: "q3.csv" })}${seg("r1", "model")}${seg("out", "session", { tag: "summary" })}
+      seg("q3", "tool", { label: "travel" })}${seg("r1", "model")}${seg("out", "session", { tag: "summary" })}
       <i class="flow-tick is-end" style="left:${WINDOW * PX}px"><em>window</em></i></div>`,
   },
   stages: [
@@ -957,7 +960,7 @@ const compaction = {
       off: ["asking"],
       frames: [
         { caption: "A request carries the system prompt, the tools and every message.",
-          stored: { at: [BAR.x, BAR.stored], show: true, set: { ...none(...SPOKEN), ...wide("u1", "c1") } },
+          stored: { at: [BAR.x, BAR.stored], show: true, set: { ...none(...SPOKEN, "entry"), ...wide("u1", "c1") } },
           plain: { at: [BAR.x, BAR.plain], show: true, is: "",
             set: { ...none(...SPOKEN), ...wide("sys", "tools", "u1", "c1") } },
           sent: { at: [BAR.x, BAR.sent], show: true, is: "",
@@ -977,8 +980,8 @@ const compaction = {
           ask: { set: { ins: Math.round(500 * PX), ...wide(...OLD) } } },
         { caption: "That request fits, because the window was not yet full." },
         { caption: "The model writes a short summary.", ask: { set: { out: wide("sum").sum } } },
-        { caption: "The summary takes that turn’s place in the request.",
-          sent: { is: "", set: { ...none(...OLD), ...wide("sum") } } },
+        { caption: "Session saves the summary; in the request it takes that turn’s place.",
+          stored: { set: { entry: wide("sum").sum } }, sent: { is: "", set: { ...none(...OLD), ...wide("sum") } } },
       ],
     },
     {
@@ -989,7 +992,7 @@ const compaction = {
           ...grow("r2", "u3", "c3") },
         grow("q1"),
         { caption: "Not compacted, the request passes the window and is refused.", plain: { is: "is-over" } },
-        { caption: "Compacted, it fits. Session still holds every message." },
+        { caption: "Compacted, it fits, and Session still holds every message." },
       ],
     },
   ],

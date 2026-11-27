@@ -607,15 +607,18 @@ test("the compaction figure shrinks what is sent and keeps what is stored, to on
   assert.ok(width(compact[0].ask) > 0 && compact[0].sent.is === "is-reached is-old");
   assert.ok(compact.every((things) => width(things.ask) < window));
   assert.ok(compact[0].ask.set.out === 0 && compact.at(-1).ask.set.out > 0, "the summary comes back in that request");
-  // It takes the first turn's place in the request; the session still holds that turn.
+  // It takes the first turn's place in the request; the session still holds that turn, and adds the summary at
+  // its end, as the runtime appends a compaction entry. Before that the session holds no summary.
   const after = compact.at(-1);
   assert.deepEqual(["u1", "c1", "q3", "r1"].map((name) => after.sent.set[name]), [0, 0, 0, 0]);
   assert.ok(after.sent.set.sum > 0 && ["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] > 0));
+  assert.ok(compact.slice(0, -1).every((things) => things.stored.set.entry === 0));
+  assert.equal(after.stored.set.entry, after.sent.set.sum);
   // The same next turn then arrives in both: left alone the request passes the window, compacted it fits.
   const end = run.at(-1).things;
   assert.ok(width(end.plain) > window && end.plain.is === "is-over");
   assert.ok(width(end.sent) < window && end.sent.is === "");
-  assert.equal(width(end.stored) + own, width(end.plain));
+  assert.equal(width(end.stored) - end.stored.set.entry + own, width(end.plain));
   assert.equal(width(end.ask), 0);
 });
 
