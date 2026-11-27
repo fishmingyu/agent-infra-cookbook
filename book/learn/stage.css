@@ -67,7 +67,8 @@
   color: var(--muted); font: 500 var(--text-sm) / 1.2 var(--sans);
 }
 .player-segmented button:hover, .code-card .code-tabs [role="tab"]:hover { color: var(--ink); background: transparent; }
-:is(.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]), .code-card .code-tabs [aria-selected="true"]) {
+:is(.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]),
+  .code-card .code-tabs [aria-selected="true"]) {
   background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
 }
 .code-card .code-tabs { margin: 14px 20px 0; width: max-content; }

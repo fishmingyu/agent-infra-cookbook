@@ -107,7 +107,9 @@
   .sf-columns, .sf-columns.is-two, .sf-compare.is-rows {
     grid-template-columns: minmax(0, 1fr); gap: 20px;
   }
-  .sf-compare.is-rows > .sf-arrow { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; padding-left: 20px; }
+  .sf-compare.is-rows > .sf-arrow {
+    grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; padding-left: 20px;
+  }
   .sf-compare.is-rows > .sf-arrow small { order: 2; }
   .sf-compare.is-rows > .sf-arrow svg { width: 32px; margin: 11px -11px; transform: rotate(90deg); }
 }
@@ -149,7 +151,9 @@
   min-width: 0; height: 32px; margin: 0 2px; padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm);
   background: var(--fig-store-pale); white-space: nowrap;
 }
-.ta-save b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink); }
+.ta-save b {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink);
+}
 .ta-save small { flex: none; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .ta-save.is-expired small, .ta-save.is-deleted small { color: var(--danger); }
 .ta-now {
@@ -179,8 +183,12 @@
   box-shadow: var(--shadow-xs);
 }
 .ta-slider input:focus-visible { outline: none; }
-.ta-slider input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
-.ta-slider input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.ta-slider input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.ta-slider input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
 .ta-results h3 { margin: 0 0 8px; font: 600 var(--text-sm) / 1.3 var(--sans); }
 .ta-results [data-results] { display: grid; gap: 6px; }
 .ta-result {
@@ -197,9 +205,13 @@
   .ta-body { padding: 20px 16px; }
   .ta-scroll { --key: 84px; overflow-x: auto; padding-bottom: 4px; }
   .ta-scroll > * { min-width: 712px; }
-  :is(.ta-corner, .ta-grid > .ta-key, .ta-slider > span) { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex;
-    align-items: center; background: var(--surface); }
-  .ta-save { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 36px; padding: 0 8px; }
+  :is(.ta-corner, .ta-grid > .ta-key, .ta-slider > span) {
+    position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center;
+    background: var(--surface);
+  }
+  .ta-save {
+    flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 36px; padding: 0 8px;
+  }
   .ta-result { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
   .ta-result > span:last-child { grid-column: 1 / -1; }
 }

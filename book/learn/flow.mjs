@@ -784,7 +784,8 @@ const sessions = {
         { caption: "Context reads the new messages from Session.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "call", "result"],
           call: { show: true }, result: { show: true } },
-        { call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" }, metrics: { context: "3" } },
+        { call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" },
+          metrics: { context: "3" } },
         { caption: "Context holds the completed exchange.", active: ["history", "detailMemory"],
           call: { is: "" }, result: { is: "" } },
       ],
@@ -914,7 +915,8 @@ const FIRST_TURNS = [
   seg("u1", "you", { old: true }), seg("c1", "model", { old: true }), seg("q3", "tool", { label: "travel", old: true }),
   seg("r1", "model", { old: true }), seg("u2", "you"), seg("c2", "model"), seg("q2", "tool", { label: "meals" }),
 ].join("");
-const LATER_TURNS = [seg("r2", "model"), seg("u3", "you"), seg("c3", "model"), seg("q1", "tool", { label: "hotels" })].join("");
+const LATER_TURNS = [seg("r2", "model"), seg("u3", "you"), seg("c3", "model"),
+  seg("q1", "tool", { label: "hotels" })].join("");
 const TURNS = FIRST_TURNS + LATER_TURNS;
 const SPOKEN = ["u1", "c1", "q3", "r1", "u2", "c2", "q2", "r2", "u3", "c3", "q1"];
 const BAR = { x: 550, stored: 52, plain: 164, sent: 284, ask: 404 };

@@ -120,7 +120,9 @@
 .resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }
 .resource-context > h2 { margin: 0; }
-.resource-context > p { max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans); }
+.resource-context > p {
+  max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
 .resource-context .sf-legend { padding-left: 166px; }
 @container (max-width: 560px) {
   .resource-context .sf-bar-row, .resource-context .sf-bar-row:has(.sf-bar.is-open) {
