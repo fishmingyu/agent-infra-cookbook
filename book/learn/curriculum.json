@@ -3539,7 +3539,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**, and only for a worker who presents its claim’s revision and **the report revision it read**: a write over a newer report is refused, never silently applied.",
+      "takeaway": "The Board updates the shared report and marks the task complete **in one operation**, and it **refuses a write made over a newer report**.",
       "concepts": [
         {
           "title": "Ownership",
