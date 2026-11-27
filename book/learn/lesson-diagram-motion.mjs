@@ -22,8 +22,9 @@ const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail ==
 // whether Play or the next-frame button reached it: the clock runs to the frame's time, a bar grows while the clock is
 // on it, and a transfer leaves its source once the source has changed and lands before its target changes. `jump`
 // settles a seek, backwards or across frames, at once: the clock and the bars glide, the words cross-fade, and no pill
-// travels, since the moves between are not the last frame's.
-export function motionPlan(before, after, diagram, mode = "play") {
+// travels, since the moves between are not the last frame's. `slots` are the rows of each place a placeholder holds
+// while none of them shows ("Nothing run yet"), each a list of cell ids, in the order the scene draws the placeholders.
+export function motionPlan(before, after, diagram, mode = "play", slots = []) {
   const play = mode === "play";
   const byId = new Map(diagram.cells.map(cell => [cell.id, cell]));
   const changed = diagram.cells.map(cell => cell.id).filter(id => !same(before.cells[id], after.cells[id]));
@@ -103,6 +104,28 @@ export function motionPlan(before, after, diagram, mode = "play") {
     });
   }
 
+  // A placeholder gives way as the first row of its place arrives and returns as the last one leaves, never over it:
+  // it has gone as the row starts to show, and comes back once the row has gone, so their words never share the spot.
+  // A row that would come sooner than the placeholder can go waits for it: under Play the whole frame waits, so what
+  // the row causes still follows it; in a seek, where nothing travels, the row alone.
+  const shows = (state, ids) => ids.filter(id => state.cells[id].tone !== "idle");
+  const first = ids => Math.min(...shows(after, ids).map(id => moments[id]));
+  const opening = slots.filter(ids => !shows(before, ids).length && shows(after, ids).length);
+  const wait = Math.max(0, ...opening.map(ids => MOTION.fade - first(ids)));
+  if (wait && play) {
+    if (clock) clock.delay += wait;
+    for (const item of [...bars, ...coverage, ...lines]) item.delay += wait;
+    for (const move of transfers) [move.depart, move.land] = [move.depart + wait, move.land + wait];
+    for (const id of Object.keys(moments)) moments[id] += wait;
+  } else if (wait) for (const ids of opening) for (const id of shows(after, ids)) moments[id] += wait;
+  const placeholders = slots.map(ids => {
+    const [was, now] = [!shows(before, ids).length, !shows(after, ids).length];
+    if (was === now) return null;
+    if (!now) return { show: false, delay: Math.max(0, first(ids) - MOTION.fade) };
+    const rows = shows(before, ids).map(id => moments[id]).filter(moment => moment !== undefined);
+    return { show: true, delay: Math.max(0, ...rows) + (rows.length ? MOTION.fade : 0) };
+  });
+
   const ends = [
     ...lines.map(line => line.delay + line.duration),
     clock?.duration ?? 0,
@@ -112,10 +135,10 @@ export function motionPlan(before, after, diagram, mode = "play") {
     ...Object.values(moments).map(moment => moment + MOTION.fade),
   ];
   const end = Math.max(0, ...ends);
-  // The sentence waits for what it describes when something travels, or a line grows to a new end, so it never names
-  // a child before the child stands; a cross-fade alone is read as it happens.
-  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length) ? end : 0;
-  return { mode, changed, clock, bars, coverage, transfers, lines, moments, end, evidence };
+  // The sentence waits for what it describes when something travels, a line grows to a new end or a row waits for its
+  // placeholder to go, so it never names a child before the child stands; a cross-fade alone is read as it happens.
+  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length || wait) ? end : 0;
+  return { mode, changed, clock, bars, coverage, transfers, lines, moments, placeholders, end, evidence };
 }
 
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
@@ -125,6 +148,8 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   const cursor = scene.querySelector(".diagram-time-cursor");
   const links = [...scene.querySelectorAll("[data-link]")];
   const empties = [...scene.querySelectorAll("[data-empty]")];
+  // The rows each placeholder holds the place of: the cells beside it.
+  const slots = empties.map(node => [...node.parentElement.querySelectorAll(":scope > [data-cell]")].map(row => row.dataset.cell));
   const runner = motionRunner(scene);
   const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade } = runner;
 
@@ -252,7 +277,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
 
   function enter(before, after, diagram, mode, snapshot) {
     if (reduced.matches) return 0;
-    const plan = motionPlan(before, after, diagram, mode);
+    const plan = motionPlan(before, after, diagram, mode, slots);
 
     // The cursor starts where it stands, which is mid-way when a seek interrupts it, and so does each bar.
     if (cursor && snapshot.cursor) {
@@ -264,7 +289,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         animate(cursor, [
           { left: `${was.left}px`, top: `${was.top}px`, height: `${was.height}px` },
           { left: `${box.left}px`, top: `${box.top}px`, height: `${box.height}px` },
-        ], duration, { easing });
+        ], duration, { delay: plan.clock?.delay ?? 0, easing });
       }
     }
     for (const bar of plan.bars) {
@@ -292,15 +317,13 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
     }
 
-    // A placeholder gives way as the first row arrives and returns as the last one leaves, never over it: it has gone
-    // as the row starts to show, and comes back once the row has gone, so their words never share the spot.
+    // A placeholder goes before its place's first row shows, and comes back once the last has gone (motionPlan).
     empties.forEach((node, index) => {
       const now = shown(node);
       if (now === snapshot.empties[index]) return;
-      const rows = [...node.parentElement.querySelectorAll(":scope > [data-cell]")]
-        .map(row => plan.moments[row.dataset.cell]).filter(moment => moment !== undefined);
-      if (now) fadeIn(node, Math.max(0, ...rows) + (rows.length ? MOTION.fade : 0));
-      else fadeOut(node, Math.max(0, (rows.length ? Math.min(...rows) : 0) - MOTION.fade));
+      const delay = plan.placeholders[index]?.delay ?? 0;
+      if (now) fadeIn(node, delay);
+      else fadeOut(node, delay);
     });
     // A line stands with the end it leads to; one the plan grows is drawn from its start, its arrowhead put back
     // once its tip has arrived.

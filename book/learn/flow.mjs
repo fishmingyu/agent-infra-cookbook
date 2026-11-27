@@ -562,8 +562,9 @@ const mcp = {
     { label: "", y: WIRE.result, from: 526, to: 462 },
     { label: "", y: WIRE.call, from: 732, to: 846 },
     { label: "", y: WIRE.result, from: 846, to: 732 },
-    // The transport is named under the two lines it carries, between the two processes, where nothing rests.
-    { d: "M789 214", plain: true, still: true, label: "stdio or HTTP", labelAt: [789, 246] },
+    // The transport is named under the two lines it carries, between the two processes, where nothing rests: on two
+    // lines, so on a stage shrunk to its card, where the name is held at 11px, it still clears both outlines.
+    { d: "M789 214", plain: true, still: true, label: ["stdio", "or HTTP"], labelAt: [789, 246] },
   ],
   things: {
     // What the client asks the server: the protocol's method.
@@ -1456,13 +1457,13 @@ const skills = {
     {
       name: "List skills",
       frames: [
-        // The listed system prompt is six lines, its heading taking two: it stands where the system prompt's first
-        // row does. The rule between two rows stands halfway between their middles, so the user's message stands
-        // as far under the block as the block is taller than a row, and the rule meets the block's lower edge.
+        // The listed system prompt is six lines, its heading taking two, 116px to a row's 34: it starts where the
+        // system prompt's row does. The user's message stands under it with a row's gap, 6px, and the rule between
+        // them stands halfway between the block's lower edge and the message's upper one, as every rule does.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
           calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(1.025, false), asked: inPrompt(3.925, false),
-          call: inPrompt(4.925, false), loaded: inPrompt(5.925, false), use: inPrompt(6.925, false) },
+          system: inPrompt(0), listed: inPrompt(1.025, false), asked: inPrompt(3.05, false),
+          call: inPrompt(4.05, false), loaded: inPrompt(5.05, false), use: inPrompt(6.05, false) },
         { caption: "Only each skill’s name and its line on what it is for go to Context.",
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
         { caption: "The system prompt lists them under a heading that says how to read one.",
@@ -1487,7 +1488,7 @@ const skills = {
           active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
         { caption: "Only now do they enter Context.",
           active: ["loop", "keep", "session", "load", "context", "detailContext", "body"],
-          body: inPrompt(5.925) },
+          body: inPrompt(5.05) },
         { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
     },
@@ -3530,8 +3531,10 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           refX="9.5" refY="5"
           orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L10 5L0 9Z" class="flow-active-head"/></marker></defs>
         ${lines}${lanes.filter(lane => lane.labelAt).map(({ id: edge, label, of, still, labelAt: [x, y] }) =>
+          // A name given as lines stands on as many lines, its first on `labelAt`.
           `<text class="flow-edge-label${still ? " is-still" : ""}" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
-            x="${x}" y="${y}" text-anchor="middle">${escape(label)}</text>`).join("")}</svg>${packets}
+            x="${x}" y="${y}" text-anchor="middle">${[].concat(label).map((line, row) =>
+              row ? `<tspan x="${x}" dy="1.2em">${escape(line)}</tspan>` : escape(line)).join("")}</text>`).join("")}</svg>${packets}
       ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
         // A line's name stands at its left end, or where `nameAt` says, as past the outline of a process the line
         // leaves. It stands clear of the line by more than half a pill, so a thing that rests on the line never
@@ -3573,8 +3576,9 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
   const records = scene.parts.filter(part => part.kind === "record");
-  const messageKeys = [...el.querySelectorAll("[data-thing]")].filter(node => node.querySelector(".flow-line"))
-    .map(node => node.dataset.thing);
+  const messageNodes = new Map([...el.querySelectorAll("[data-thing]")].filter(node => node.querySelector(".flow-line"))
+    .map(node => [node.dataset.thing, node]));
+  const messageKeys = [...messageNodes.keys()];
   const motion = mountFlowMotion(el);
   const placeTabs = [...el.querySelectorAll('[role="tab"][data-tw-stage]')];
   let lastWidth = -1;
@@ -3613,7 +3617,9 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       thing.className = `flow-thing ${is}${show ? " is-shown" : ""}${state.active.includes(key) ? " is-active" : ""}`;
       thing.setAttribute("aria-hidden", String(!show));
     }
-    // A pending source message is outside both records. Copies at the same Context row count only once.
+    // A pending source message is outside both records. Copies at the same Context row count only once. A rule stands
+    // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
+    // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels.
     for (const { id: part, box: [x, y, width, height] } of records) {
       const occupied = new Map();
       for (const key of messageKeys) {
@@ -3621,7 +3627,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
         if (!item.show || item.at[0] <= x || item.at[0] >= x + width
           || item.at[1] <= y + 28 || item.at[1] >= y + height) continue;
         const row = occupied.get(item.at[1]);
-        occupied.set(item.at[1], { x: item.at[0], y: item.at[1], fresh: row?.fresh || item.is.includes("is-new") });
+        occupied.set(item.at[1], { x: item.at[0], y: item.at[1], fresh: row?.fresh || item.is.includes("is-new"),
+          half: Math.max(row?.half ?? 0, messageNodes.get(key).offsetHeight / 2) });
       }
       const rows = [...occupied.values()].sort((a, b) => a.y - b.y);
       const layer = el.querySelector(`[data-rules-for="${part}"]`);
@@ -3636,7 +3643,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
           layer.append(rule);
         }
         rule.style.left = `${row.x - x}px`;
-        rule.style.top = `${(rows[index].y + row.y) / 2 - y}px`;
+        rule.style.top = `${(rows[index].y + rows[index].half + row.y - row.half) / 2 - y}px`;
         rule.classList.toggle("is-visible", !rows[index].fresh && !row.fresh);
         retained.add(key);
       });

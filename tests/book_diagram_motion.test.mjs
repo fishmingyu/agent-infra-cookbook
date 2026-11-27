@@ -184,6 +184,78 @@ test("a seek, backwards or across frames, settles everything at once and sends n
   }
 });
 
+// The rows each placeholder (`data-empty`) holds the place of, read from a diagram's markup as the player reads them
+// from the page: the cells beside it, one list for each placeholder in the order the scene draws them.
+const VOID = new Set(["br", "hr", "img", "input", "wbr"]);
+function placeholderSlots(markup) {
+  const root = { cells: [] }, stack = [root], holders = [];
+  for (const [tag, close, name, attrs, self] of markup.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:\s+[^>]*?)?)(\/?)>/g)) {
+    if (close) { stack.pop(); continue; }
+    const cell = attrs.match(/\sdata-cell="([^"]+)"/)?.[1];
+    if (cell) stack.at(-1).cells.push(cell);
+    if (/\sdata-empty[\s>=]|\sdata-empty$/.test(attrs)) holders.push(stack.at(-1));
+    if (!self && !VOID.has(name.toLowerCase())) stack.push({ tag, cells: [] });
+  }
+  return holders.map(parent => parent.cells);
+}
+
+test("a placeholder has gone before its place's first row shows, and comes back only once the last row has gone", () => {
+  const shows = (state, ids) => ids.filter(key => state.cells[key].tone !== "idle");
+  let checked = 0;
+  const scenes = Object.entries(lessonDiagrams).map(([id, diagram]) => [id, diagram, placeholderSlots(lessonDiagramMarkup(id))])
+    .filter(([, , slots]) => slots.length);
+  assert.deepEqual(scenes.map(([id]) => id).sort(), ["handoffs", "isolation", "program", "teams"]);
+  for (const [id, diagram, slots] of scenes) {
+    const last = diagram.stages.flatMap(stage => stage.frames).length - 1;
+    // Every Next and every Back, and a seek from one end to the other.
+    const moves = [...Array(last).keys()].flatMap(n => [[n, n + 1, "play"], [n + 1, n, "jump"], [n, n + 1, "jump"]]);
+    for (const [from, to, mode] of [...moves, [0, last, "jump"], [last, 0, "jump"]]) {
+      const before = lessonDiagramState(id, from), after = lessonDiagramState(id, to);
+      const plan = motionPlan(before, after, diagram, mode, slots);
+      slots.forEach((ids, index) => {
+        const [was, now] = [shows(before, ids), shows(after, ids)];
+        const holder = plan.placeholders[index], where = `${id} ${mode} ${from}→${to} slot ${index}`;
+        if (!was.length === !now.length) return assert.equal(holder, null, where);
+        checked++;
+        if (now.length) {
+          // It fades out, and the first row fades in only once it has gone.
+          const first = Math.min(...now.map(key => plan.moments[key]));
+          assert.equal(holder.show, false, where);
+          assert.ok(holder.delay + MOTION.fade <= first, `${where}: placeholder until ${holder.delay + MOTION.fade}, row at ${first}`);
+        } else {
+          const gone = Math.max(...was.map(key => plan.moments[key] ?? 0));
+          assert.equal(holder.show, true, where);
+          assert.ok(holder.delay >= gone + MOTION.fade, where);
+        }
+      });
+      // Whatever waits, a pill still leaves once its source has changed, and its target still changes as it lands.
+      for (const move of plan.transfers) {
+        if (plan.moments[move.from] !== undefined) assert.ok(move.depart >= plan.moments[move.from], `${id} ${from}→${to}`);
+        if (plan.moments[move.to] !== undefined) assert.ok(plan.moments[move.to] >= move.land, `${id} ${from}→${to}`);
+      }
+    }
+  }
+  assert.ok(checked > 40, checked);
+  // Isolation's first lines arrive with nothing before them, so on Next the frame waits for "Nothing run yet" to go:
+  // the line shows once it has gone, its pill leaves after, and the sentence waits for all of it.
+  const [, iso, slots] = scenes.find(([id]) => id === "isolation");
+  const [before, after] = [lessonDiagramState("isolation", 0), lessonDiagramState("isolation", 1)];
+  const plan = motionPlan(before, after, iso, "play", slots);
+  const lines = shows(after, slots.flat());
+  assert.ok(lines.length >= 2, lines.join());
+  for (const key of lines) assert.ok(plan.moments[key] >= MOTION.fade, `${key} at ${plan.moments[key]}`);
+  assert.equal(Math.min(...lines.map(key => plan.moments[key])), MOTION.fade);
+  assert.ok(plan.transfers.every(move => move.depart >= plan.moments[move.from] + MOTION.fade));
+  assert.ok(sentencePlan(after, "play", plan.evidence).at >= plan.end);
+  // Without its places the plan is as it was: the wait is the placeholder's alone.
+  assert.equal(Math.min(...lines.map(key => motionPlan(before, after, iso, "play").moments[key])), 0);
+  // The page reads each placeholder's rows beside it, and fades it when the plan says.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /const slots = empties\.map\(node => \[\.\.\.node\.parentElement\.querySelectorAll\(":scope > \[data-cell\]"\)\]/);
+  assert.match(player, /const plan = motionPlan\(before, after, diagram, mode, slots\);/);
+  assert.match(player, /const delay = plan\.placeholders\[index\]\?\.delay \?\? 0;/);
+});
+
 test("in Agent Teams one pill at most travels a step, by its own column or the lane, and what it causes waits for it", () => {
   const diagram = lessonDiagrams.teams;
   const cells = new Map(diagram.cells.map(cell => [cell.id, cell]));
@@ -229,6 +301,14 @@ test("in Agent Teams one pill at most travels a step, by its own column or the l
   // A member's rows keep their room while unseen, and "Empty" holds the first row's place, so nothing moves.
   assert.match(css, /:is\(\.team-row, \.team-task\)\[aria-hidden="true"\] \{ visibility: hidden; \}/);
   assert.match(markup, /class="team-empty" data-empty>Empty</);
+  // On a phone each member is as wide as the view between its faded edges (28px each), so its rows wrap no more than
+  // they must and the room they keep is small enough for the members' heads, the sentence and Play to share a screen.
+  const phone = css.slice(css.indexOf("@media (max-width: 600px) {\n  /* The Board does not scroll"));
+  const scroller = phone.indexOf('.lesson-diagram-scroll { container-type: inline-size; }');
+  const wide = phone.indexOf('[data-lesson-diagram="teams"] .diagram-scene { min-width: calc(3 * (100cqw - 56px) + 2 * var(--scene-padding)); }');
+  assert.ok(scroller > 0 && wide > scroller && wide < phone.indexOf("\n}\n"), "the members' width is the view's, on a phone");
+  assert.ok(css.indexOf('[data-lesson-diagram="teams"] .diagram-scene { min-width: 680px; }') < css.indexOf(phone));
+  assert.match(css, /\.lesson-diagram-scroll:not\(:has\(\.diagram-schedule\)\)\[data-more="left right"\] \{\s*mask-image: linear-gradient\(to right, transparent, black 28px, black calc\(100% - 28px\), transparent\);/);
 });
 
 test("the cursor stands under the bars, which are opaque, and a bar's words stay inside it", () => {

@@ -571,6 +571,10 @@
      Its words keep clear of the faded edges, and each task is two lines: its id, name and status, then what it needs
      and who holds it at which revision, a line kept for them before they show. */
   :is([data-lesson-diagram="teams"], [data-lesson-diagram="handoffs"]) .lesson-diagram-scroll { container-type: inline-size; }
+  /* Each member is as wide as the view between its faded edges, so its rows wrap no more than they must. A Session
+     keeps the room of every row the run adds, so nothing moves as one arrives; at this width that room is what the
+     run's rows take, and the members' heads, the sentence and Play stand on one screen. */
+  [data-lesson-diagram="teams"] .diagram-scene { min-width: calc(3 * (100cqw - 56px) + 2 * var(--scene-padding)); }
   :is(.team-board, .hand-runtime) {
     position: sticky; left: 0; z-index: 1; justify-self: start; width: calc(100cqw + 1px);
     margin-inline: calc(-1 * var(--scene-padding));

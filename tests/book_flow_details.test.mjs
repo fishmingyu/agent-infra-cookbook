@@ -211,6 +211,25 @@ test("the skills figure lists every skill in one line and reads one skill's text
   assert.equal(run.at(-1).caption, "The other two skills were never read.");
 });
 
+test("in the skills figure the user's message stands a row's gap under the listed system prompt, ruled in the gap", () => {
+  // The listed prompt is six lines of 18px with 4px over and under them (its heading takes two); a row is 34px high,
+  // and the rows of Context stand 40 apart, so 6 apart at their edges.
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  assert.match(css, /\.flow-line\.is-block \{\s*height: auto; align-items: start; padding-block: 4px; line-height: 18px;/);
+  const BLOCK = 6 * 18 + 2 * 4, ROW = 34, PITCH = 40;
+  const run = frames("skills");
+  const last = run.at(-1).things, y = (key) => last[key].at[1];
+  assert.equal(y("asked") - ROW / 2 - (y("listed") + BLOCK / 2), PITCH - ROW);
+  assert.deepEqual(["call", "loaded", "use"].map((key) => y(key) - y("asked")), [PITCH, 2 * PITCH, 3 * PITCH]);
+  // The text a read returns comes to stand where the loaded instructions then show.
+  assert.deepEqual(run.find((state) => state.things.body.show && state.things.body.at[1] < 400).things.body.at, last.loaded.at);
+  // A rule stands halfway between a row's lower edge and the next one's upper edge, so the block keeps a row's gap to
+  // its rule as a row of one line does.
+  const source = readFileSync(new URL("../book/learn/flow.mjs", import.meta.url), "utf8");
+  assert.match(source, /half: Math\.max\(row\?\.half \?\? 0, messageNodes\.get\(key\)\.offsetHeight \/ 2\)/);
+  assert.match(source, /rule\.style\.top = `\$\{\(rows\[index\]\.y \+ rows\[index\]\.half \+ row\.y - row\.half\) \/ 2 - y\}px`;/);
+});
+
 test("the tool search figure offers the same tools throughout and calls what a search found through call_tool", () => {
   const run = frames("discovery");
   const offered = (state) => Object.entries(state.things).filter(([key, thing]) =>

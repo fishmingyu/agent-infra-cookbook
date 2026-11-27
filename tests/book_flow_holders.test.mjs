@@ -339,20 +339,40 @@ test("a line's name between two parts stays in the gap between them, held at 11p
   // At 1100 pixels a flow figure's card has 763 pixels for its stage; a line's name is scaled back up to 11px on the
   // screen (LEAST_NAME), so on a shrunk stage it takes more of the stage. A lower-case name in the book's sans is
   // about 0.42em a letter: "instructions" measured 55px at 11px.
-  const ROOM = 763, LETTER = 0.42 * 11;
+  // A name that stands for a point between two parts' outlines keeps clear of each by CLEAR on the screen.
+  const ROOM = 763, LETTER = 0.42 * 11, CLEAR = 4;
   const wrong = [];
+  let points = 0;
   for (const id of course.lessons.map((item) => item.id).filter(hasFlow)) {
     const figure = flowMarkup(id);
     const zoom = Math.min(1, ROOM / Number(figure.match(/<svg class="flow-lines" width="(\d+)"/)[1]));
-    for (const [, edge, x, y, name] of figure.matchAll(
-      /<text class="flow-edge-label[^"]*" data-edge-label="([^"]+)"[^>]*\s+x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)</g)) {
-      // Only a line that runs straight across between two parts has a gap the name must fit.
+    for (const [, edge, x, y, body] of figure.matchAll(
+      /<text class="flow-edge-label[^"]*" data-edge-label="([^"]+)"[^>]*\s+x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([\s\S]*?)<\/text>/g)) {
+      // A name set on several lines is as wide as its longest.
+      const lines = body.split(/<tspan[^>]*>/).map((line) => line.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x"));
+      const name = lines.reduce((long, line) => line.length > long.length ? line : long, "");
+      let gap = null, clear = 0;
+      // A line that runs straight across between two parts has the gap between them.
       const run = figure.match(new RegExp(`data-edge="${edge}"\\s+d="M(\\d+) (\\d+)H(\\d+)"`));
-      if (!run || Math.abs(Number(run[2]) - Number(y)) > 24) continue;
-      const [from, to] = [Number(run[1]), Number(run[3])].sort((a, b) => a - b);
-      const half = (name.length * LETTER) / zoom / 2;
+      if (run && Math.abs(Number(run[2]) - Number(y)) <= 24) gap = [Number(run[1]), Number(run[3])].sort((a, b) => a - b);
+      // A line that is a point, as the transport between two processes is, names the gap between the parts on its
+      // left and right, at the height of the name's lines: the point stands over the name, a little above it.
+      const point = figure.match(new RegExp(`d="M${x} (\\d+)"`));
+      if (point && Number(y) - Number(point[1]) > 0 && Number(y) - Number(point[1]) <= 40) {
+        const [top, bottom] = [Number(y) - 13, Number(y) + 18 * (lines.length - 1) + 4];
+        const level = flowParts(id).filter(({ cls, box: [, py, , ph] }) => !/is-divider/.test(cls) && py < bottom && py + ph > top);
+        const left = level.filter(({ box: [px, , pw] }) => px + pw <= Number(x)).map(({ box: [px, , pw] }) => px + pw);
+        const right = level.filter(({ box: [px] }) => px >= Number(x)).map(({ box: [px] }) => px);
+        if (left.length && right.length) [gap, clear] = [[Math.max(...left), Math.min(...right)], CLEAR, points++];
+      }
+      if (!gap) continue;
+      const half = (name.length * LETTER + 2 * clear) / zoom / 2;
+      const [from, to] = gap;
       if (Number(x) - half < from || Number(x) + half > to) wrong.push(`${id} · ${edge} "${name}" needs ${Math.round(half * 2)} of ${to - from}`);
     }
   }
   assert.deepEqual(wrong, []);
+  // MCP's transport is such a point, between the agent's process and the server's.
+  assert.ok(points >= 1, points);
+  assert.match(flowMarkup("mcp"), /data-edge-label="[^"]*"[^>]*>stdio<tspan x="789" dy="1\.2em">or HTTP<\/tspan><\/text>/);
 });

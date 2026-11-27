@@ -261,9 +261,10 @@ rules:
   end up, the end of a line it draws, the part whose gate acts) where that stands past either edge of what shows,
   48px in, or, where it is wider than the view, what the frame finishes with, at once under reduced motion; a figure
   of places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
-  keeps its three members side by side on a phone and scrolls, so its sentence and controls stand a screen under
-  what a step changes, not three; its Board stands pinned at the card's left edge, as wide as the card, so whichever
-  member is in view every task shows its id, name and status. Handoffs keeps its three roles so, its places pinned
+  keeps its three members side by side on a phone and scrolls, each as wide as the view between its faded edges, so
+  its rows wrap no more than they must and its sentence and Play stand on the screen with the members' heads; its
+  Board stands pinned at the card's left edge, as wide as the card, so whichever member is in view every task shows
+  its id, name and status. Handoffs keeps its three roles so, its places pinned
   under them in the same way.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
@@ -770,7 +771,8 @@ slider or the arrow keys play a frame this way, its sentence included; a seek ba
 everything at once, its sentence too, with no pill, since the moves between are not the last frame's. A seek that
 interrupts a motion starts from where the cursor and the bars stand, so nothing jumps. Nothing in a diagram changes
 `display` or size while it moves: rows keep their room unseen, and a placeholder such as "Empty" gives way as the
-first row arrives. In a figure that grows, as a tree of versions does, the line to a new version draws from its
+first row arrives, gone before the row shows: where the row would come sooner, the frame waits a `fade` for it, and
+the sentence with it. In a figure that grows, as a tree of versions does, the line to a new version draws from its
 parent over `grow`, and the version fades in as the line's tip reaches it; on a phone, where such a figure scrolls
 inside its card, it scrolls to the version a frame shows anew.
 
