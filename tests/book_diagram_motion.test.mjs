@@ -129,7 +129,9 @@ test("the cursor stands under the bars, which are opaque, and a bar's words stay
   assert.match(plan, /background: var\(--surface\);/);
   assert.match(rule(".schedule-bar"), /grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(rule(".schedule-bar > :is(.diagram-name, .diagram-status)"), /min-width: 0; max-width: 100%;/);
-  assert.match(rule(".schedule-bar .diagram-label"), /overflow: hidden; text-overflow: ellipsis;/);
+  // A name stays inside its bar whole or not at all: never cut to an ellipsis, left out where it cannot fit.
+  assert.match(rule(".schedule-bar .diagram-label"), /overflow: hidden; white-space: nowrap;/);
+  assert.match(rule(".schedule-bar .diagram-label.is-unnamed"), /visibility: hidden/);
   // A fill grows from the left by clipping, so its corners and a wait's dashes stay as drawn.
   assert.match(rule(".schedule-elapsed"), /clip-path: inset\(0 calc\(\(1 - var\(--elapsed\)\) \* 100%\) 0 0\);/);
   for (const [id, diagram] of Object.entries(lessonDiagrams).filter(([, diagram]) => diagram.columns !== undefined)) {

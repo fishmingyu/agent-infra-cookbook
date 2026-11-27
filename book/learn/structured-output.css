@@ -5,7 +5,8 @@
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
 .so-lesson code { font-family: var(--mono); }
 .so-lesson p code { white-space: nowrap; }
-.so-intro-heading { display: flex; align-items: baseline; gap: 16px; margin-bottom: 14px; }
+/* As a lead-in heading: the line beside the title wraps under it where the two do not fit on one line. */
+.so-intro-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
 .so-intro-heading h2 { flex: none; margin: 0; }
 .so-lesson .so-subtitle { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .so-contract {

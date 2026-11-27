@@ -54,9 +54,13 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   // Nothing on the axis or in a bar is hidden to make room: no time and no status is left out on a phone.
   for (const body of [phone, block(css, "@container (max-width: 560px)", "always-on")])
     assert.ok(!/data-diagram-tick[^{]*\{[^}]*visibility: hidden|diagram-status \{ visibility: hidden/.test(body), body);
-  // Agent Swarm's axis spans only the run picked, so its chart keeps the card's width and clips what lies past it.
+  // Agent Swarm's axis spans only the run picked; on a phone a unit keeps the width every bar's name needs, and the
+  // chart scrolls inside its card with the lanes' names pinned.
   assert.match(rule(css, ".ss-chart"), /overflow: hidden/);
-  assert.doesNotMatch(block(css, "@media (max-width: 640px)", ".ss-chart"), /overflow-x: auto/);
+  const knob = block(css, "@media (max-width: 600px)", ".ss-chart");
+  assert.match(knob, /\.ss-chart \{ overflow-x: auto;/);
+  assert.match(knob, /min-width: calc\(var\(--name-width\) \+ var\(--ss-span\) \* var\(--unit-min, 0px\)\)/);
+  assert.match(knob, /\.ss-name \{ position: sticky; left: 0;/);
   // Updates & Expiry's days keep a readable width on a phone and scroll inside the card under their keys.
   const days = block(read("lead-ins.css"), "@media (max-width: 600px)", ".ta-scroll");
   assert.match(days, /\.ta-scroll \{[^}]*overflow-x: auto/);
@@ -80,6 +84,12 @@ test("a still picture's rows wrap their words, its columns stack on a phone, and
   const names = (form) => [...wide.matchAll(new RegExp(`<small class="is-${form}"[^>]*>([^<]+)</small>`, "g"))].map((m) => m[1]);
   assert.deepEqual(names("tall").sort(), names("wide").sort());
   assert.ok(!map([[0, 0, "A"], [0, 1, "B"]], []).includes("can-turn"), "a block taller than it is wide stays as it is");
+  // A link to another row and column goes down, then across; with a part in that corner, across, then down into the
+  // top of the part it reaches, so it never runs under a part (Sessions' save, turned on a phone).
+  const free = map([[0, 0, "A"], [1, 1, "S"]], [{ from: [0, 0], to: [1, 1], there: "save" }]);
+  assert.match(free, /<path d="M74 50V122H/);
+  const blocked = map([[0, 0, "A"], [0, 1, "C"], [1, 1, "S"]], [{ from: [0, 0], to: [1, 1], there: "save" }]);
+  assert.match(blocked, /<path d="M154 22H310V94/);
   // Every picture of parts the lessons draw is, turned, at most 400 wide, so a phone's column scales it (fitStills)
   // by no less than about 0.85 and its words stay readable.
   for (const lesson of [course.introduction, ...course.lessons]) for (const section of leadSections(lesson.id)) {

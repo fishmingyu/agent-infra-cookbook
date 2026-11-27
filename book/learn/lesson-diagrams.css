@@ -149,7 +149,9 @@
 /* A bar's name and status stay inside it: the name ends in an ellipsis, and the player narrows a status too wide for
    the bar (.is-tight, then .is-dot). */
 .schedule-bar > :is(.diagram-name, .diagram-status) { min-width: 0; max-width: 100%; }
-.schedule-bar .diagram-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.schedule-bar .diagram-label { min-width: 0; overflow: hidden; white-space: nowrap; }
+/* A name the bar cannot hold whole is left out (lesson-diagrams.mjs, fit); the bar's title says it. */
+.schedule-bar .diagram-label.is-unnamed { visibility: hidden; }
 /* Under the fill stands the plan: the bar's whole length, opaque, in a hairline. The fill covers it as the clock goes. */
 .schedule-bar::before {
   position: absolute;
@@ -194,6 +196,8 @@
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])[data-tone="active"] {
   --status-ink: var(--fig-tool-on-active);
 }
+/* A request of one second holds "Request 2" and a wait "wait_tasks" whole, so a narrower card scales the scene. */
+[data-lesson-diagram="async"] .diagram-scene:has(.diagram-schedule) { min-width: 1060px; }
 [data-lesson-diagram="async"] .diagram-lane { min-height: 45px; }
 [data-lesson-diagram="async"] .diagram-lane-bars { min-height: 44px; }
 [data-lesson-diagram="async"] .schedule-queue {
@@ -867,12 +871,16 @@
 .ss-bar.is-answer { border-color: var(--fig-model-line); background: var(--accent-pale); color: var(--accent-ink); }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }
 @media (prefers-reduced-motion: reduce) { .swarm-slots, .ss-bar, .ss-ticks span { transition: none; } }
-/* On a phone the knob's chart keeps the card's width: its axis already spans only the run picked, and a bar shows no
-   amount there, which stays in the bar's title. */
-@media (max-width: 640px) {
+/* On a phone a unit of the knob's time keeps the least width at which every bar holds its name whole (`--unit-min`,
+   which swarm-slots.mjs measures), so the chart scrolls inside its card, the lanes' names pinned at its left edge; a
+   bar shows no amount there, which stays in its title. */
+@media (max-width: 600px) {
   .swarm-slots { --name-width: 52px; --lane: 40px; }
   .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
-  .ss-chart { padding-inline: 16px; }
+  .ss-chart { overflow-x: auto; padding-inline: 16px; }
+  .ss-chart > :is(.ss-axis, .ss-lane, .ss-slots) { min-width: calc(var(--name-width) + var(--ss-span) * var(--unit-min, 0px)); }
+  .ss-ticks span.is-past { display: none; }
+  .ss-name { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; background: var(--surface); }
   .ss-ticks span:first-child { transform: none; }
   .ss-bar { padding: 0 4px; }
   .ss-bar > span { display: none; }

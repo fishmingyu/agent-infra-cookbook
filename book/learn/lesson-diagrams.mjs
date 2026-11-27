@@ -143,9 +143,13 @@ export function mountLessonDiagram(root, id) {
     }
   }
 
-  // A bar's name and status stay inside the bar: the name ends in an ellipsis, and a status pill too wide for it
-  // first gives up its dot, then its words, keeping the dot alone. The bar's title holds both in full.
+  // A bar's name and status stay inside the bar, each whole or not at all: a name the bar cannot hold is left out,
+  // and a status pill too wide for it first gives up its dot, then its words, keeping the dot alone. The bar's title
+  // holds both in full.
   function fit(cell) {
+    const label = cell.querySelector(".diagram-label");
+    label.classList.remove("is-unnamed");
+    if (label.scrollWidth > label.clientWidth + 0.5) label.classList.add("is-unnamed");
     const status = cell.querySelector(".diagram-status > span");
     status.classList.remove("is-tight", "is-dot");
     if (!status.textContent) return;

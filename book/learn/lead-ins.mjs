@@ -99,7 +99,8 @@ const tree = (title, ...items) => `<div class="sf-tree">${title ? `<h4>${escape(
 // goes `there` and, if something comes `back`, a name for that. `gap` is the room between columns, as wide as the
 // longest name over it needs; a lone upright arrow carries its name on the `side` given, right unless said. A link
 // to a part in another row and column is one way: down from the middle of the part it leaves, then across into
-// the side of the part it reaches, its name beside the way down.
+// the side of the part it reaches, its name beside the way down; where a part stands in that corner, it goes across
+// from the side of the part it leaves, then down into the top of the part it reaches, its name over the way across.
 // A block wider than it is tall is also drawn turned, its columns as rows, for a phone's column (lead-ins.css).
 const CELL = { w: 148, h: 44, dy: 100 };
 export function map(parts, links, { gap = 88 } = {}) {
@@ -120,11 +121,17 @@ export function map(parts, links, { gap = 88 } = {}) {
 function mapLayout(parts, links, gap) {
   const dx = CELL.w + gap;
   const [cols, rows] = [Math.max(...parts.map(([c]) => c)), Math.max(...parts.map(([, r]) => r))];
-  const lines = [], names = [];
+  const lines = [], names = [], taken = new Set(parts.map(([c, r]) => `${c},${r}`));
   const head = (x, y, dx, dy) => `M${x - 5 * dx - 4 * dy} ${y - 5 * dy - 4 * dx}L${x} ${y}L${x - 5 * dx + 4 * dy} ${y - 5 * dy + 4 * dx}`;
   const name = (text, style) => text && names.push(`<small style="${style}">${escape(text)}</small>`);
   for (const { from: [c1, r1], to: [c2, r2], there = "", back, side = "right" } of links) {
-    if (r1 !== r2 && c1 !== c2) {
+    if (r1 !== r2 && c1 !== c2 && taken.has(`${c1},${r2}`)) {
+      const [dir, down] = [Math.sign(c2 - c1), Math.sign(r2 - r1)];
+      const [x, y] = [dir > 0 ? c1 * dx + CELL.w + 6 : c1 * dx - 6, r1 * CELL.dy + CELL.h / 2];
+      const [across, end] = [c2 * dx + CELL.w / 2, down > 0 ? r2 * CELL.dy - 6 : r2 * CELL.dy + CELL.h + 6];
+      lines.push(`M${x} ${y}H${across}V${end}${head(across, end, 0, down)}`);
+      name(there, `left:${(x + across) / 2}px;top:${y - 6}px;transform:translate(-50%,-100%)`);
+    } else if (r1 !== r2 && c1 !== c2) {
       const [x, dir] = [c1 * dx + CELL.w / 2, Math.sign(c2 - c1)];
       const [top, y] = [r1 * CELL.dy + CELL.h + 6, r2 * CELL.dy + CELL.h / 2];
       const end = dir > 0 ? c2 * dx - 6 : c2 * dx + CELL.w + 6;

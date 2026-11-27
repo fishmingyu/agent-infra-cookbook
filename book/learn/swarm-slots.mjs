@@ -4,7 +4,7 @@
 // stay twelve however many run at once.
 import { ITEMS } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
-import { PHONE_QUERY, stageZoom } from "./timeline.mjs";
+import { PHONE_QUERY } from "./timeline.mjs";
 
 export const SLOTS = ITEMS.length;
 export const START = 3; // the lesson's diagram runs three clerks at a time
@@ -127,6 +127,28 @@ export function mountSwarmSlots(root) {
     el.querySelector("[data-slots-line]").innerHTML = emphasis(slotsLine(maxRunning));
     fit();
   };
+  // On a phone a unit of time keeps the least width at which every bar holds its name whole, for any number picked,
+  // and the chart scrolls inside the card (lesson-diagrams.css); wider, the chart keeps the card's width.
+  const phone = matchMedia(PHONE_QUERY);
+  const room = (bar) => {
+    const style = getComputedStyle(bar), name = bar.querySelector("b");
+    return name.scrollWidth + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 4;
+  };
+  const unitMin = () => {
+    el.style.removeProperty("--unit-min");
+    if (!phone.matches) return;
+    let least = 0;
+    for (let n = 1; n <= SLOTS; n++) {
+      const plan = swarmSchedule(n);
+      for (const lane of plan.lanes)
+        least = Math.max(least, room(el.querySelector(`[data-bar="${lane.item}"]`)) / (lane.end - lane.start));
+      least = Math.max(least, room(el.querySelector('[data-bar="wait"]')) / plan.table,
+        room(el.querySelector('[data-bar="answer"]')) / (plan.answer - plan.table));
+    }
+    el.style.setProperty("--unit-min", `${Math.ceil(least)}px`);
+  };
+  phone.addEventListener("change", unitMin);
+  unitMin();
   el.addEventListener("click", (event) => {
     const button = event.target.closest("[data-slots]");
     if (button) show(Number(button.dataset.slots));
