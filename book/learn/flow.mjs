@@ -3081,7 +3081,8 @@ const optimizeScene = {
 // trial, and a skill is drafted into staging only from a trial it confirms. Admission replays the held-out tasks
 // without the draft and with it, refuses a draft that makes one worse before anyone is asked, and otherwise asks a
 // person, the reviewer outside the runtime, to approve the admit_skill call; only then does the draft move into
-// skills/, the folder a Catalog reads.
+// skills/, the folder a Catalog reads. A draft never leaves staging/ before that move: Admission holds the draft
+// where it stands, drawn as its path, and a refusal moves nothing.
 const LEARN = { grader: [20, 20, 200, 316], staging: [280, 20, 190, 316], admit: [530, 20, 260, 200],
   reviewer: [530, 250, 260, 86], skills: [850, 20, 170, 316] };
 const graded = (n) => [120, 72 + n * 70];
@@ -3111,7 +3112,6 @@ const experienceScene = {
   lanes: [
     { id: "draft", label: "draft", y: 110, from: 220, to: 280 },
     { id: "replay", label: "replay", y: 76, from: 470, to: 530 },
-    { id: "back", label: "refused", y: 112, from: 530, to: 470 },
     { id: "admit", label: "admit", y: 76, from: 790, to: 850 },
     // The approval asked of a person outside the runtime, and the answer, run down and up between the two parts.
     { id: "ask", label: "ask", x: 620, from: 220, to: 250, labelAt: [598, 239], still: true },
@@ -3121,6 +3121,8 @@ const experienceScene = {
     gJuly: marked("july-report", "is-task"), gJune: marked("june-report", "is-task"), gMeals: marked("july-meals", "is-task"),
     saidJune: `<span class="flow-idle">“Saved.”, and no report</span>`,
     monthly: marked("monthly-report", "is-task"), meals: marked("meals-total", "is-task"),
+    // The draft Admission replays, by its path: the directory stays in staging/.
+    monthlyAt: marked("staging/monthly-report"), mealsAt: marked("staging/meals-total"),
     aReport: marked("august-report", "is-task"), aMeals: marked("august-meals", "is-task"),
     ask: pill("admit_skill monthly-report", "is-notice"),
     say: `<span class="flow-say"><b class="when-yes">${MARK.done}approved</b></span>`,
@@ -3130,8 +3132,8 @@ const experienceScene = {
       name: "Grade",
       frames: [
         { caption: "Three report trials ran; the folder decides each one.",
-          ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), aReport: heldAt(0),
-            aMeals: heldAt(1), ask: ASK, say: SAY }),
+          ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), monthlyAt: reviewed,
+            mealsAt: reviewed, aReport: heldAt(0), aMeals: heldAt(1), ask: ASK, say: SAY }),
           gJuly: { at: graded(0), show: true, is: "" }, gJune: { at: graded(1), show: true, is: "" },
           gMeals: { at: graded(2), show: true, is: "" } },
         { caption: "The July report is in the folder, so that trial passes.", gJuly: { is: OK } },
@@ -3153,9 +3155,9 @@ const experienceScene = {
     {
       name: "Replay",
       frames: [
-        { caption: "Admission replays the held-out tasks for monthly-report.", monthly: { at: reviewed, is: "is-trying" },
-          aReport: { show: true }, aMeals: { show: true }, active: ["replay"], gate: "admit",
-          metrics: { staged: "meals-total" } },
+        { caption: "Admission replays the held-out tasks; the draft stays in staging.",
+          monthly: { is: "is-trying" }, monthlyAt: { show: true, is: "is-trying" }, aReport: { show: true },
+          aMeals: { show: true }, active: ["replay"], gate: "admit" },
         { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),
           active: [], metrics: { report: "failed", meals: "passed" } },
         { caption: "With it, both pass: the skill says to total each category.",
@@ -3170,8 +3172,9 @@ const experienceScene = {
           active: ["ask"], gate: "admit" },
         { caption: "The reviewer reads the skill’s text and approves.", ask: { show: false },
           say: { show: true, is: "is-yes" }, active: ["answer"] },
-        { caption: "The skill monthly-report moves into skills/, which the Catalog reads.", say: { show: false },
-          monthly: { at: skillAt(0), is: OK }, active: ["admit"], gate: "", metrics: { listed: "monthly-report" } },
+        { caption: "Only now does monthly-report move into skills/, which the Catalog reads.",
+          say: { show: false }, monthlyAt: { show: false }, monthly: { at: skillAt(0), is: OK }, active: ["admit"],
+          gate: "", metrics: { staged: "meals-total", listed: "monthly-report" } },
       ],
     },
     {
@@ -3179,8 +3182,9 @@ const experienceScene = {
       tag: "problem",
       frames: [
         { caption: "The draft meals-total is replayed next; it names July’s file.",
-          meals: { at: reviewed, is: "is-trying" }, ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"],
-          gate: "admit", metrics: { report: "—", meals: "—", staged: "nothing" } },
+          meals: { is: "is-trying" }, mealsAt: { show: true, is: "is-trying" },
+          ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit",
+          metrics: { report: "—", meals: "—" } },
         { caption: "Without it, both pass: monthly-report is in the Catalog now.",
           ...results(["aReport", "aMeals"], [OK, OK]), active: [], metrics: { report: "passed", meals: "passed" } },
         { caption: "With it, the August meals total is saved to the July file.", ...results(["aMeals"], [NO]),
@@ -3191,10 +3195,11 @@ const experienceScene = {
       name: "Refuse",
       tag: "fix",
       frames: [
-        { caption: "A task did worse, so it is refused before anyone is asked.", meals: { is: NO }, gate: "admit" },
-        { caption: "It goes back to staging, and the Catalog never lists it.", meals: { at: stagedAt(1) },
-          aReport: { show: false }, aMeals: { show: false }, active: ["back"], gate: "",
-          metrics: { staged: "meals-total" } },
+        { caption: "A task did worse, so it is refused before anyone is asked.", mealsAt: { is: NO }, gate: "admit" },
+        // Nothing moves: the draft is where it was drafted, marked refused.
+        { caption: "It stays in staging, and the Catalog never lists it.", meals: { is: NO },
+          mealsAt: { show: false }, aReport: { show: false }, aMeals: { show: false }, active: [], gate: "",
+          about: ["staging"] },
       ],
     },
   ],
