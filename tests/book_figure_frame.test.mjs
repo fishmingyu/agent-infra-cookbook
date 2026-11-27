@@ -35,20 +35,17 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
   // The last name crowds where it reaches past the track's end; no figure lets a name wrap beside its number.
-  assert.match(timeline, /stages\.at\(-1\)\.getBoundingClientRect\(\)\.right > track\.getBoundingClientRect\(\)\.right/);
+  assert.match(timeline, /const crowded = namesCrowd\(stages\.map\([^;]*box\(track\)\.right\)/);
   assert.match(css, /\.flow-checkpoints strong \{[^}]*white-space: nowrap/);
   assert.ok(!/\.flow-checkpoints strong \{[^}]*white-space: normal/.test(readFileSync(
     new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8")));
   assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
-  // A stacked name keeps to two lines and breaks only between words. Where one would still be cut, the numbers
-  // stand alone, each name kept for a screen reader, and the current stage's name stands whole under them.
-  assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*-webkit-line-clamp: 2/);
-  assert.ok(!/\.flow-checkpoints\.is-stacked strong \{[^}]*overflow-wrap: anywhere/.test(css));
+  // A stacked name keeps to one line: it never wraps under its number. Where one would not fit, the numbers stand
+  // alone, each name kept for a screen reader, and the current stage's name stands whole under them.
+  assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*white-space: nowrap/);
+  assert.ok(!/\.flow-checkpoints\.is-stacked strong \{[^}]*(line-clamp|white-space: normal|overflow-wrap)/.test(css));
   assert.match(timeline, /classList\.toggle\("is-numbered", cut\)/);
-  // Two names under their numbers stand a clear gap apart, or they read as one phrase: closer, the numbers stand alone.
-  const { NAME_GAP } = await import("../book/learn/timeline.mjs");
-  assert.ok(NAME_GAP >= 12);
-  assert.match(timeline, /names\[index - 1\]\.getBoundingClientRect\(\)\.right \+ NAME_GAP >/);
+  assert.match(timeline, /const cut = crowded && namesCut\(/);
   assert.match(css, /\.flow-checkpoints\.is-numbered strong \{[^}]*clip-path: inset\(50%\)/);
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*white-space: nowrap/);
   // Where the track is narrower than the name, the name reaches left under the buttons, up to the footer's width.
@@ -60,6 +57,24 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   assert.match(timeline, /now\.style\.left = `\$\{Math\.min\(Math\.max\(at, 0\), track\.clientWidth - now\.offsetWidth\)\}px`/);
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*left: 0;[^}]*text-align: left/);
   assert.ok(!/\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*text-align: center/.test(css));
+});
+
+test("a stage's name is whole on one line or the numbers stand alone, in every figure", async () => {
+  const { NAME_GAP, namesCrowd, namesCut } = await import("../book/learn/timeline.mjs");
+  // Inline while every button ends 4px before the next and the last inside the track.
+  assert.equal(namesCrowd([[0, 120], [130, 240], [250, 330]], 340), false);
+  assert.equal(namesCrowd([[0, 128], [130, 240], [250, 330]], 340), true);
+  assert.equal(namesCrowd([[0, 120], [130, 240], [250, 345]], 340), true);
+  // Stacked, each name on one line in its button's room. Agent Swarm's four stages at 1100 give each about 80px:
+  // "One Clerk Fails" is wider, so it would wrap ("One Clerk / Fails"), and the numbers stand alone instead.
+  const room = 80, at = (index, width) => ({ left: 40 + index * 160 - width / 2, right: 40 + index * 160 + width / 2, room });
+  assert.equal(namesCut([at(0, 70), at(1, 78), at(2, 60), at(3, 28)]), false);
+  assert.equal(namesCut([at(0, 70), at(1, 78), at(2, 95), at(3, 28)]), true);
+  // So do "Worker stops" and "Mid-Run Event" in their figures: any one name that would wrap.
+  assert.equal(namesCut([at(0, 24), at(1, 82), at(2, 48)]), true);
+  // Two names closer than NAME_GAP read as one phrase.
+  assert.equal(namesCut([{ left: 0, right: 70, room }, { left: 70 + NAME_GAP - 1, right: 140, room }]), true);
+  assert.equal(namesCut([{ left: 0, right: 70, room }, { left: 70 + NAME_GAP + 1, right: 140, room }]), false);
 });
 
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {

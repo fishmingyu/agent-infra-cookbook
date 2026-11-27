@@ -297,25 +297,22 @@
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 /* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
    mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
-   neighbour's number; a name takes two lines at most and breaks only between words. */
-/* Room for the number and two lines of name: 4 + 23 + 6 + 2 × 15.6 + 2 for a descender, and the border. */
-.flow-checkpoints.is-stacked { height: 72px; margin-top: 8px; }
+   neighbour's number; a name keeps to one line, and where one would not fit its button the numbers stand alone. */
+/* Room for the number and one line of name: 4 + 23 + 6 + 15.6 + 2 for a descender + 4, and the border. */
+.flow-checkpoints.is-stacked { height: 58px; margin-top: 8px; }
 .flow-checkpoints.is-stacked button {
   flex-direction: column; align-items: center; width: min(84px, calc((100% - 32px) / var(--tw-count) - 4px));
   height: auto; padding: 4px 2px; transform: translateX(-50%);
 }
-.flow-checkpoints.is-stacked strong {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  flex: none; padding-bottom: 2px; white-space: normal; text-align: center;
-}
+.flow-checkpoints.is-stacked strong { flex: none; padding-bottom: 2px; white-space: nowrap; text-align: center; }
 /* The first mark stands at the track's start, where a centred name would reach past the figure's edge: its number stays
    under the mark and its name starts there. */
 .flow-checkpoints.is-stacked button:first-of-type { align-items: flex-start; transform: translateX(-11.5px); }
 .flow-checkpoints.is-stacked button:first-of-type strong { text-align: left; }
-/* Where a name would still be cut, one of its words is wider than its button, or two names stand too close, the
-   numbers stand alone: each name is kept for a screen reader, and the current stage's name stands whole on one line,
-   starting under its own number and held inside the track (timeline.mjs places it), or, where the track is narrower
-   than the name, reaching left from the track's end under the buttons beside it. */
+/* Where a name on one line would be wider than its button, or two names stand too close, the numbers stand alone:
+   each name is kept for a screen reader, and the current stage's name stands whole on one line, starting under its
+   own number and held inside the track (timeline.mjs places it), or, where the track is narrower than the name,
+   reaching left from the track's end under the buttons beside it. */
 .flow-stage-now { display: none; }
 .flow-checkpoints.is-numbered { height: 52px; }
 .flow-checkpoints.is-numbered strong {

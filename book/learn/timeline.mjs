@@ -106,6 +106,17 @@ export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "f
 // phrase ("Cut and save Search"), so the numbers stand alone instead.
 export const NAME_GAP = 12;
 
+// Where a figure's stage names stand, from what its track measures. Each number and its name stand on one line while
+// every button ends 4px before the next one starts and the last ends inside the track: `buttons` are their [left,
+// right] so drawn, and `end` is the track's right edge.
+export const namesCrowd = (buttons, end) => buttons.some(([left], index) => index > 0 && buttons[index - 1][1] + 4 > left)
+  || buttons.at(-1)[1] > end + 1;
+// Stood under their numbers, the names are each on one line: one is cut where it is wider than its button's room, so
+// would wrap or run past its button, or stands within NAME_GAP of the next. `names` are { left, right, room } so drawn,
+// on one line however long. A cut name sends every name off, and the numbers stand alone.
+export const namesCut = (names) => names.some(({ left, right, room }, index) => right - left > room + 1
+  || (index > 0 && names[index - 1].right + NAME_GAP > left));
+
 // Stage labels sit directly below their marks; guides connect the dot to its numbered label.
 export function mountTimelineGuides(root) {
   const panel = root.querySelector(".flow-scrubber");
@@ -117,29 +128,21 @@ export function mountTimelineGuides(root) {
   const stages = [...track.querySelectorAll("[data-tw-stage]")];
   const now = track.querySelector(".flow-stage-now");
   // A stage's number and name stand on one line while every name ends before the next number; where one would not,
-  // every name stands under its number, in two lines at most. Where a name would still be cut, a word of it be wider
-  // than its button, or two names stand closer than 12px, the numbers stand alone and the current stage's name stands
-  // whole under its own number: a name is shown whole or not at all. Each button keeps its name for a screen reader,
-  // and on hover once it is not shown.
+  // every name stands under its number, on one line. Where a name would then be wider than its button or stand closer
+  // than 12px to the next, the numbers stand alone and the current stage's name stands whole under its own number: a
+  // name is whole on one line or not shown, so none wraps in any figure. Each button keeps its name for a screen
+  // reader, and on hover once it is not shown.
   function fit() {
     track.classList.remove("is-stacked", "is-numbered");
-    // The last name has the room up to the track's end, which it reaches as the others reach the next number.
-    const crowded = stages.some((stage, index) => index > 0 &&
-      stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left)
-      || stages.at(-1).getBoundingClientRect().right > track.getBoundingClientRect().right + 1;
+    const box = (node) => node.getBoundingClientRect();
+    const crowded = namesCrowd(stages.map((stage) => [box(stage).left, box(stage).right]), box(track).right);
     track.classList.toggle("is-stacked", crowded);
-    // A name is cut when it wraps, runs past its button, is wider than the button's room, or stands within NAME_GAP
-    // of the next name: a word wider than its button widens the name with it, and five stages on a phone leave a long
-    // word no room.
-    const names = stages.map((stage) => stage.querySelector("strong"));
-    const cut = crowded && (stages.some((stage, index) => {
-      const name = names[index];
-      const style = getComputedStyle(stage);
+    const cut = crowded && namesCut(stages.map((stage) => {
+      const name = stage.querySelector("strong"), style = getComputedStyle(stage);
       const room = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1
-        || name.offsetWidth > room + 1;
-    }) || names.some((name, index) => index > 0 && names[index - 1].getBoundingClientRect().right + NAME_GAP >
-      name.getBoundingClientRect().left));
+      const { left, width } = box(name);
+      return { left, right: left + Math.max(width, name.scrollWidth), room };
+    }));
     track.classList.toggle("is-numbered", cut);
     for (const stage of stages) {
       if (cut) stage.title = stage.querySelector("strong").textContent;
