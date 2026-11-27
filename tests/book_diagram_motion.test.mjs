@@ -261,10 +261,11 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   // The write lane draws as the write travels it, in the same time.
   const write = flowMotionPlan("durable", 2, 3);
   assert.deepEqual([write.lanes.write.depart, write.lanes.write.land], [write.things.write.depart, write.things.write.land]);
-  // A thing on a line that starts to draw appears as the line's tip reaches it: the error halfway back to Tools, and a
-  // call in Tools once its line has reached Tools.
+  // A thing on a line that starts to draw appears as the line's tip reaches it: the error in Tools, at the end of the
+  // line back to it, and a call in Tools once its line has reached Tools.
   const error = flowMotionPlan("trajectory", 2, 3);
-  assert.ok(error.things.error.moment > error.lanes.error.depart && error.things.error.moment < error.lanes.error.land);
+  assert.equal(error.things.error.kind, "appear");
+  assert.equal(error.things.error.moment, error.lanes.error.land);
   const call = flowMotionPlan("workspace", 0, 1);
   assert.equal(call.things.askSearch.moment, call.lanes.call.land);
   // A stage that starts lets go of what the stage before left, where it stands.
