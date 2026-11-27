@@ -76,9 +76,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
 
   f.phase(
     "The next day",
-    decision === "pending"
-      ? "A new process finds the same request. No one has decided yet, and the model has no tool to decide for them."
-      : "A new process finds the same request. Only the trusted host resolves it; the model has no tool for that.",
+    "A new process resumes before anyone has decided. It pauses again before charging an attempt, so waiting cannot use up max_attempts.",
   );
   worker = "running";
   f.event("runtime", 'DurableSession("approval.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
@@ -89,22 +87,22 @@ function approvalsFilm({ decision = "approved" } = {}) {
       line: 7,
       skipped: true,
     });
-    f.phase("Resume while waiting", "A reopened process pauses again before charging an attempt. Restarting while waiting cannot use up max_attempts.");
-    f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused, and its first call is claimed again.");
-    f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the open request before it counts an attempt.", { tag: "journal", line: 1 });
-    worker = "Paused";
-    f.event("error", "raise Paused · attempts still 0", "The run stops at the same place. However many restarts, call_1 has spent no attempt.", {
-      seen: true,
-      line: 1,
-    });
-    return { id: "approvals", code: APPROVALS_CODE, phases: f.phases };
   }
+  f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused, and its first call is claimed again.");
+  f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the open request before it counts an attempt.", { tag: "journal", line: 1 });
+  worker = "Paused";
+  f.event("error", "raise Paused · attempts still 0", "The run stops at the same place and asks nobody again. However many restarts, call_1 has spent no attempt.", {
+    seen: true,
+    line: 1,
+  });
+  if (decision === "pending") return { id: "approvals", code: APPROVALS_CODE, phases: f.phases };
 
   const approved = decision === "approved";
   delete a1.pending;
   a1.state = approved ? "approved" : "rejected";
   a1.label = `a1 · order-41 · ${a1.state} by kim`;
   if (!approved) a1.actor = "error";
+  f.phase("Kim decides", "Only the trusted host resolves a1; the model has no tool for that. The app then resumes the paused run.");
   f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim’s identity is kept, and a conflicting second decision would raise.", {
     ...approval(a1.state),
     tag: "review",
@@ -118,7 +116,8 @@ function approvalsFilm({ decision = "approved" } = {}) {
       ? "The attempt is charged only now. The stored decision matches batch b1, call_1 and its arguments, so the handler runs once."
       : "The journal enforces the rejection: call_1 gets Rejected without an attempt, and nothing reaches the backend.",
   );
-  f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused. Current guards and approval still apply to its calls.");
+  worker = "running";
+  f.event("loop", "resume · recovery finishes batch b1", "The app resumes the run. No model request: the stored response is reused, and current guards and approval still apply.");
   if (approved) {
     first = claim("call_1");
     f.event("session", "claim(call_1) · approved · attempts 0 → 1", "The decision is no longer pending, so the attempt is charged now, just before the call is checked.", {

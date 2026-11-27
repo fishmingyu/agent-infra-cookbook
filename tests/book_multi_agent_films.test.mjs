@@ -221,14 +221,23 @@ test("Durable Approvals' trace plays examples/21_approvals.py: two orders, Kim's
   const paused = lines(out).filter(line => line.startsWith("paused: "));
   assert.equal(paused[0], `paused: ${orders[0]} waits for a decision; attempts: ${orders[0]} 0, ${orders[1]} 0`);
   assert.ok(film.some(event => event.label === `pending_approvals → [a1 · record_order ${orders[0]}]`));
+  // The next process resumes before Kim has decided, and pauses again at the same order with no attempt spent; only
+  // after her decision does it resume once more.
+  assert.equal(paused[1], paused[0]);
+  assert.ok(out.indexOf(paused[0], out.indexOf("orders recorded:")) < out.indexOf("approved: "));
+  const again = film.findIndex(event => event.label === "raise Paused · attempts still 0");
+  const resolved = film.findIndex(event => event.label.startsWith("resolve(a1, approved=True"));
+  assert.ok(again > film.findIndex(event => event.label === "worker process exits") && again < resolved);
+  assert.ok(film.slice(resolved).some(event => event.label === "resume · recovery finishes batch b1"));
   // Kim approves it; it runs once, and the second order waits for a decision of its own.
-  const actor = film.find(event => event.label.startsWith("resolve(a1, approved=True")).label.match(/actor="(\w+)"/)[1];
+  const actor = film[resolved].label.match(/actor="(\w+)"/)[1];
   assert.equal(after(out, "approved: "), `${orders[0]}, by ${actor}`);
   assert.ok(film.some(event => event.label === `record_order("${orders[0]}") · committed`));
   assert.equal(after(out, "orders recorded: order"), orders[0].slice(5));
   assert.equal(film.at(-1).label, "raise Paused · pending_approvals → [a2]");
   assert.equal(film.at(-1).bars.approvals.at(-1).order, orders[1]);
-  assert.equal(paused[1], `paused: ${orders[1]} waits for a decision; attempts: ${orders[0]} 1, ${orders[1]} 0`);
+  assert.equal(paused.at(-1), `paused: ${orders[1]} waits for a decision; attempts: ${orders[0]} 1, ${orders[1]} 0`);
+  assert.equal(paused.length, 3);
   assert.match(film.at(-1).counter.detail, /orders 1$/);
 });
 

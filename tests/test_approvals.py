@@ -18,8 +18,10 @@ def test_pending_approval_survives_process_restart_and_rejection_cannot_execute(
     # Another process still pauses without spending an attempt.
     again = subprocess.run([*command, 'wait'], capture_output=True, text=True, check=True)
     assert again.stdout == first.stdout
-    # A rejection is order 41's result, and reaches no other call: order 99 waits for a decision of its own.
+    # The worker that rejects resumes first and pauses as the others did; after Kim's decision it resumes again. A
+    # rejection is order 41's result, and reaches no other call: order 99 waits for a decision of its own.
     rejected = subprocess.run([*command, 'reject'], capture_output=True, text=True, check=True)
+    assert rejected.stdout.startswith(first.stdout.splitlines()[0] + '\nrejected: order-41, by kim\n')
     assert 'rejected: order-41, by kim\npaused: order-99 waits for a decision' in rejected.stdout
     assert not (tmp_path / 'db.backend').exists()
     with DurableSession(path) as session:

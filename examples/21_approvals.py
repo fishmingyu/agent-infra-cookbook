@@ -1,10 +1,11 @@
 """Phase 13, offline: persist a pending decision, reopen, and approve the exact recorded call.
 
 One response asks to record orders #41 and #99, and record_order needs a person's approval. The first worker pauses
-at order 41 with its decision pending and spends no attempt. A second process finds the same request; Kim approves
-it, and order 41 is recorded. Order 99 is another call, so the approval of order 41 does not reach it: the run
-pauses again with order 99 waiting for a decision of its own. Given a database path and wait, approve or reject, it
-runs one worker.
+at order 41 with its decision pending and spends no attempt. A second process resumes the same run: the decision is
+still pending, so it pauses again, asks nobody and spends no attempt. Kim approves order 41, the process resumes the
+run once more, and order 41 is recorded. Order 99 is another call, so the approval of order 41 does not reach it: the
+run pauses again with order 99 waiting for a decision of its own. Given a database path and wait, approve or reject,
+it runs one worker, which resumes, and after a pause records that decision and resumes again.
 """
 import json
 import sqlite3
@@ -37,6 +38,19 @@ def order(call: dict) -> str:
     return json.loads(call['function']['arguments'])['operation_id']
 
 
+def resume(session, agent) -> bool:
+    """Resume the run: print its answer and return True, or, when it pauses for a decision, say what waits."""
+    try:
+        result = session.resume(agent, approve=session.approve)
+    except Paused:
+        waiting = ', '.join(order(request['call']) for request in session.pending_approvals)
+        attempts = ', '.join(f"{ORDERS[n]} {task['attempts']}" for n, task in enumerate(session.tasks))
+        print(f'paused: {waiting} waits for a decision; attempts: {attempts}')
+        return False
+    print('answer:', result.content)
+    return True
+
+
 def worker(path, decision='wait'):
     backend = Path(str(path) + '.backend')
 
@@ -48,18 +62,13 @@ def worker(path, decision='wait'):
     tool = Tool('record_order', 'Record', {}, record_order, needs_approval=True)
     with DurableSession(path) as session:
         session.submit('job-41', 'Record orders #41 and #99.')
-        if decision != 'wait':
+        agent = Agent(model='offline', tools=[tool], client=ScriptedClient(two_orders), compact_at=None)
+        # Kim's decision arrives while the run is paused, and the same process resumes it again.
+        if not resume(session, agent) and decision != 'wait':
             request = session.pending_approvals[0]
             session.resolve(request['id'], decision == 'approve', 'kim')
             print(f"{DECIDED[decision]}: {order(request['call'])}, by kim")
-        agent = Agent(model='offline', tools=[tool], client=ScriptedClient(two_orders), compact_at=None)
-        try:
-            result = session.resume(agent, approve=session.approve)
-            print('answer:', result.content)
-        except Paused:
-            waiting = ', '.join(order(request['call']) for request in session.pending_approvals)
-            attempts = ', '.join(f"{ORDERS[n]} {task['attempts']}" for n, task in enumerate(session.tasks))
-            print(f'paused: {waiting} waits for a decision; attempts: {attempts}')
+            resume(session, agent)
     if backend.exists():
         with sqlite3.connect(backend) as db:
             print('orders recorded:', ', '.join(row[0] for row in db.execute('SELECT id FROM orders ORDER BY id')))

@@ -356,7 +356,9 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0\n'
-                     'orders recorded: none\napproved: order-41, by kim\n'
+                     'orders recorded: none\n'
+                     'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0\n'
+                     'approved: order-41, by kim\n'
                      'paused: order-99 waits for a decision; attempts: order-41 1, order-99 0\n'
                      'orders recorded: order-41\n'),
     ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
