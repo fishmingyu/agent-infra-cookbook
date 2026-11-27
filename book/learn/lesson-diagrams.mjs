@@ -558,6 +558,7 @@ export function mountLessonDiagram(root, id) {
   // under Play or a step the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause
   // and the effect do not fit the room together, the page shows the cause as the pill sets off and goes with it to
   // the effect, and a cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
+  // A pill that goes by the lane under Agent Teams' mailboxes is seen along it, so the lane counts with the cells.
   let stopRows = () => {};
   function followRows(after, mode) {
     stopRows();
@@ -565,8 +566,10 @@ export function mountLessonDiagram(root, id) {
     const transfers = after.transfers ?? [];
     const boxesOf = keys => [...new Set(keys)].map(key => cellNodes.get(key)?.getBoundingClientRect())
       .filter(box => box?.height);
-    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
-      ...(after.names ?? []), ...transfers.flatMap(({ from, to }) => [from, to])]);
+    const lane = transfers.some(({ path }) => path === "lane")
+      ? [el.querySelector("[data-lane]").getBoundingClientRect()] : [];
+    const boxes = [...boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
+      ...(after.names ?? []), ...transfers.flatMap(({ from, to }) => [from, to])]), ...lane];
     const ends = boxesOf(endsOf(after));
     const to = roomFor(el, boxes, ends);
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;

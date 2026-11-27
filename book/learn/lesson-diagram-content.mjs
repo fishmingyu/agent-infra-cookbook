@@ -18,8 +18,8 @@ const frame = (caption, changes = {}, { during, links = [], time, transfers = []
   names });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
-// Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane over the Board, along
-// the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
+// Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane under the mailboxes,
+// along the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
 const down = (from, to, text) => ({ ...move(from, to, text), path: "column" });
 const byLane = (from, to, text) => ({ ...move(from, to, text), path: "lane" });
 // Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a

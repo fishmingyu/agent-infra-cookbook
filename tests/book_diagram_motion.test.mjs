@@ -281,8 +281,8 @@ test("in Agent Teams one pill at most travels a step, by its own column or the l
     const [move] = plan.transfers;
     if (move) {
       // A pill keeps to its own column: down (or up) it, to a task on the Board or a row of the same member; or, by
-      // the lane over the Board, to another member's mailbox, the last place in that column, so it crosses nobody's
-      // rows.
+      // the lane under the mailboxes, to another member's mailbox, the last place in that column, so it crosses
+      // nobody's rows.
       const [from, to] = [member(move.from), member(move.to)];
       if (move.path === "column") assert.ok(from === to || from === null || to === null, `${where}: ${move.from} → ${move.to}`);
       else {
@@ -304,7 +304,8 @@ test("in Agent Teams one pill at most travels a step, by its own column or the l
     }
   }
   assert.ok(teams.some(({ after }) => after.transfers[0]?.path === "lane"));
-  // Each member's Session stands over its mailbox, and the lane runs between the members and the Board.
+  // Each member's Session stands over its mailbox, and the lane runs under the mailboxes, between the members and the
+  // Board, which a phone draws over the members (book_fit.test.mjs).
   const markup = lessonDiagramMarkup("teams");
   for (const section of markup.split('class="team-member"').slice(1))
     assert.ok(section.indexOf("<h4>Session</h4>") < section.indexOf("<h4>Mailbox</h4>"));

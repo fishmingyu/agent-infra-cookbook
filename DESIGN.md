@@ -316,8 +316,10 @@ rules:
   keeps its three members side by side on a phone and scrolls, each as wide as the view between its faded edges, so
   its rows wrap no more than they must and its sentence and Play stand on the screen with the members' heads; its
   Board stands pinned at the card's left edge, as wide as the card, so whichever member is in view every task shows
-  its id, name and status. Handoffs keeps its three roles so, its places pinned
-  under them in the same way.
+  its id, name and status. The Board stands over the members there, the lane under their mailboxes: each column
+  keeps the lead's six rows of room, so under them the Board would stand a screen below a member's head; over them,
+  the task a member claims stands just above its head, with its Session in the room too. Handoffs keeps its three
+  roles so, its places pinned under them in the same way.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card; the axis's first time starts at its edge and its last ends at its other, so
@@ -548,7 +550,9 @@ in the configuration column. Status uses text as well as semantic colour.
   not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect, and a
   cascade plays its groups in turn, the page going to each. A pill that lands in a cell the frame leaves as it was is
   no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
-  them. The glide stops wherever the reader scrolls. A film's change
+  them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
+  so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
+  could not, the layout changes, not the follow. The glide stops wherever the reader scrolls. A film's change
   is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
   in the held foot over the transport on a phone, as a lesson diagram's sentence does; Structured Output's, what each
   step writes or checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, a control
@@ -904,8 +908,9 @@ A step is read as one cause and its effects, so at most one pill travels in it: 
 ("claim T1, T2 at revision 0"), and a call that only makes something appear sends none; it shows on its caller, and
 what it makes fades in where it stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's
 places stand in columns, as Agent Teams' members do, a pill goes by right angles and keeps to its own column: down
-or up it, or down to the lane over the Board, along the lane and up into the column it goes to, never across another
-member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight trip's.
+or up it, or down to the lane under the members' mailboxes, along the lane and up into the column it goes to, never
+across another member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight
+trip's.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and

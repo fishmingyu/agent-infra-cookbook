@@ -20,7 +20,7 @@ import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_EFFECT, TOO
   from "../book/learn/structured-output.mjs";
 import { toolsStep, toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
-import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { FOOT_FADE, footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const course = JSON.parse(read("curriculum.json"));
@@ -483,7 +483,7 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
     const index = handoffs.findIndex(frame => frame.caption.includes(words));
     assert.deepEqual(endsOf(lessonDiagramState("handoffs", index)), ["state", row], words);
   }
-  assert.match(diagrams, /const boxes = boxesOf\(\[\.\.\.\(after\.cascade \?\? \[\]\)\.flat\(\), \.\.\.after\.changed, \.\.\.\(after\.then \?\? \[\]\),\n\s+\.\.\.\(after\.names \?\? \[\]\),/);
+  assert.match(diagrams, /const boxes = \[\.\.\.boxesOf\(\[\.\.\.\(after\.cascade \?\? \[\]\)\.flat\(\), \.\.\.after\.changed, \.\.\.\(after\.then \?\? \[\]\),\n\s+\.\.\.\(after\.names \?\? \[\]\),/);
   // A schedule's frame that names a bar the clock has passed goes back to it as it changes, where the clock's view
   // does not show it: Resolved's "draft 2 is valid" turned Valid off the left edge at 360 (R8-E3).
   const resolved = lessonDiagrams.resolved.stages.flatMap(stage => stage.frames);
@@ -508,6 +508,45 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   // from frame to frame at 1040–1366 (ML7-04).
   assert.match(lessonDiagramMarkup("handoffs"), /<div class="hand-slot" data-reserve>/);
   assert.match(diagrams, /slot\.style\.minHeight = `\$\{Math\.ceil\(tallest\)\}px`;/);
+});
+
+test("on a phone Agent Teams' member and what a frame changes there and on the Board fit the room at 360x780", () => {
+  // What a phone draws at 360x780: each cell's top and bottom in its block, the members' from their heads' top, every
+  // column keeping the lead's six rows of room, and the Board's from its head's top, its hairline and padding under
+  // its tasks; the lane runs under the mailboxes. Under the members the Board stood 45px below the lane's top, so a
+  // member's head and T3 were 753px apart (ML8-04); over them it stands the scene's 14px gap above their heads.
+  const MEMBERS = { height: 488, lead: [0, 56], "lead-task": [87, 113], "lead-heard-1": [116, 208],
+    "lead-said-1": [211, 237], "lead-heard-2": [240, 314], "lead-said-2": [317, 343], "lead-heard-3": [346, 421],
+    "lead-mail": [431, 459], checker: [0, 56], "checker-task": [87, 128], "checker-refused": [131, 189],
+    "checker-note": [192, 266], "checker-mail": [431, 488], drafter: [0, 56], "drafter-task": [87, 128],
+    lane: [488, 518] };
+  const BOARD = { height: 235, t1: [42, 99], t2: [102, 160], t3: [163, 220] };
+  const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
+  const over = /\n\s*\.team-board \{[^}]*\border: -1;/.test(phone);
+  const at = over ? { board: 0, members: BOARD.height + 14 } : { members: 0, board: MEMBERS.height + 45 };
+  const box = (key) => key in BOARD ? BOARD[key].map((y) => y + at.board) : MEMBERS[key].map((y) => y + at.members);
+  // The room the held foot leaves (roomFor): under the 56px header, over the 143px foot and its 16px fade, 12px in.
+  const room = 780 - 143 - FOOT_FADE - 12 - (56 + 12);
+  assert.equal(room, 541);
+  // Each member a frame acts on, with what the frame changes, makes appear, names or sends from or to in its column
+  // and on the Board, and the lane where a pill goes by it (followRows), stands in the room at once.
+  const cells = new Map(lessonDiagrams.teams.cells.map((cell) => [cell.id, cell]));
+  const column = (key) => cells.get(key).kind === "member" ? key : cells.get(key).member ?? null;
+  const frames = lessonDiagrams.teams.stages.flatMap((stage) => stage.frames);
+  for (let index = 0; index < frames.length; index++) {
+    const after = lessonDiagramState("teams", index);
+    const keys = [...after.cascade.flat(), ...after.changed, ...after.then, ...(after.names ?? []),
+      ...after.transfers.flatMap(({ from, to }) => [from, to])];
+    const shared = [...keys.filter((key) => column(key) === null),
+      ...(after.transfers.some(({ path }) => path === "lane") ? ["lane"] : [])];
+    for (const member of new Set(keys.map(column).filter(Boolean))) {
+      const boxes = [member, ...keys.filter((key) => column(key) === member), ...shared].map(box);
+      const span = Math.max(...boxes.map(([, bottom]) => bottom)) - Math.min(...boxes.map(([top]) => top));
+      assert.ok(span <= room, `frame ${index + 1}, ${member}: ${span}px in a room of ${room}`);
+    }
+  }
+  assert.match(read("lesson-diagrams.mjs"),
+    /const lane = transfers\.some\(\(\{ path \}\) => path === "lane"\)\n\s+\? \[el\.querySelector\("\[data-lane\]"\)/);
 });
 
 test("the view goes from stop to stop on the travel easing, holds under Pause and gives way to the reader", () => {

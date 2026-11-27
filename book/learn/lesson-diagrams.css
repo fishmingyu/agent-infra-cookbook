@@ -584,6 +584,11 @@
     margin-inline: calc(-1 * var(--scene-padding));
   }
   .team-board-head { margin-inline: 30px; }
+  /* The Board stands over the members, a hairline under it, and the lane under their mailboxes. Each member's column
+     keeps the lead's six rows of room, so under the members the Board stood a screen below a member's head, as T3
+     below the checker's: over them, the task a member claims stands just above its head, and the head, its Session's
+     rows and the task fit the room the held foot leaves at 360x780 (ML8-04). */
+  .team-board { order: -1; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid var(--line); }
   /* A Session's rows sit closer than on a wider card, a line of a notice a little tighter, so the room the run's rows
      keep is as short as it can be: the lead's four rows reserve it from the first frame. */
   .team-slot { gap: 3px; }
