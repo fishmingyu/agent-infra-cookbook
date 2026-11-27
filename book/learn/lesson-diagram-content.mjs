@@ -1,3 +1,4 @@
+import { ASYNC_RUN } from "./film-async.mjs";
 import { COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
 
 // The diagrams show one mechanism at a time. The corresponding films retain the full event traces
@@ -106,6 +107,9 @@ const isolationTry = (attempt, levels, caption, during) => {
   for (const level of levels) {
     const [line, stop] = [`${level.id}-${attempt.id}`, isolationStop(level, attempt)];
     const reached = stop.endsWith("-kernel");
+    // What answered the attempt before at this level goes quiet, so each place shows only the attempt now running.
+    for (const place of [...level.walls.map((_, index) => `${level.id}-wall-${index}`), `${level.id}-kernel`])
+      if (place !== stop) changes[place] = state("", "quiet");
     changes[line] = state("", "active");
     changes[stop] = reached ? state(attempt.reaches, "active")
       : level.sandbox ? state(level.refuses[attempt.id], "bad") : state("Answers", "active");
@@ -116,6 +120,10 @@ const isolationTry = (attempt, levels, caption, during) => {
   return frame(caption, changes, { during, transfers, then });
 };
 const [uname, cat, curl] = isolationAttempts;
+// Async Tools: a lane for each of the four tasks the figure follows: a cell, the example's tool, a bar's name and a
+// lane's name.
+const ASYNC_ROWS = [["page", "read_html", "Page", "Read Page"], ["sheet", "read_xls", "Sheet", "Read Sheet"],
+  ["style", "read_style", "Style", "Read Style"], ["contacts", "fetch_contacts", "Contacts", "Find Contacts"]];
 
 export const lessonDiagrams = {
   // examples/54_retries.py: the API answers the July receipts request with 429 and then 503, then the reply, and the
@@ -386,61 +394,73 @@ export const lessonDiagrams = {
         })),
     ],
   },
+  // examples/15_async_tools.py, on an illustrative clock (ASYNC_RUN in film-async.mjs): the page read is slow, the
+  // contact lookup starts while it still runs, and a read that finishes while a request is out waits for the next.
   async: {
-    title: "When a Finished Read Reaches the Model",
+    title: "The Contact Lookup Starts Before the Page Is Read",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1900,
-    columns: 10,
-    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
-    axis: "Example Time (s)",
-    rows: [row("Model"), row("Read Page"), row("Read Sheet"), row("Read Style"), row("Find Contacts")],
+    columns: 12,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+    axis: "Time (s), illustrative",
+    rows: [row("Model"), ...ASYNC_ROWS.map(([, , , name]) => row(name))],
     cells: [
-      bar("request-1", 0, 0, 3, "Request 1"),
-      bar("request-2", 0, 3, 1, "Wait"),
-      bar("request-3", 0, 5, 3, "Request 3"),
-      bar("request-4", 0, 8, 2, "Request 4"),
-      bar("page", 1, 3, 4, "Page"),
-      bar("sheet", 2, 3, 2, "Sheet"),
-      bar("style", 3, 3, 3, "Style"),
-      { ...bar("page-wait", 1, 7, 1, "Queued"), waiting: true },
-      { ...bar("style-wait", 3, 6, 2, "Queued"), waiting: true },
-      bar("contacts", 4, 8, 2, "Contact lookup"),
+      ...ASYNC_RUN.requests.slice(0, 5).flatMap(({ at: [start, end], waits }, index) => [
+        bar(`request-${index + 1}`, 0, start, end - start, `Request ${index + 1}`),
+        ...(waits ? [{ ...bar(`request-${index + 1}-wait`, 0, waits[0], waits[1] - waits[0], "wait_tasks"), waiting: true }]
+          : []),
+      ]),
+      ...ASYNC_ROWS.map(([id, tool, title], index) => {
+        const [start, end] = ASYNC_RUN.tasks[tool];
+        return bar(id, index + 1, start, end - start, title);
+      }),
+      // A result done while a request is out waits on a dashed line until the next request takes it.
+      ...[["style", "read_style"], ["contacts", "fetch_contacts"]].map(([id, tool]) => {
+        const end = ASYNC_RUN.tasks[tool][1];
+        const taken = ASYNC_RUN.requests.find((request) => request.inbox.includes(tool)).at[0];
+        return { ...bar(`${id}-wait`, ASYNC_ROWS.findIndex((item) => item[0] === id) + 1, end, taken - end, "Queued"),
+          waiting: true };
+      }),
     ],
     stages: [
       stage("File Reads",
-        frame("For the event announcement, the model prepares **three file reads**.", {
+        frame("For the event announcement, the model asks for **three file reads**.", {
           "request-1": state("Choosing reads"),
         }, { time: 0 }),
-        frame("Request 2 gets **three task IDs** and waits for **any one** to finish.", {
+        frame("Each read returns **a task ID** at once, so request 2 goes out while all three run.", {
           "request-1": state("Sent", "ok"), "request-2": state("3 IDs"),
           page: state("Running"), sheet: state("Running"), style: state("Running"),
-        }, { time: 3 })),
+        }, { time: 3 }),
+        frame("Nothing has finished, so the model calls **wait_tasks**, which returns when **any one** read is done.", {
+          "request-2": state("Waits", "ok"), "request-2-wait": state(""),
+        }, { time: 4 })),
       stage("Overlap",
-        frame("At 5, **the sheet enters request 3**. The page and style reads are still running.", {
-          sheet: state("Delivered", "ok"), "request-2": state("Ready", "ok"), "request-3": state("Sheet"),
+        frame("The sheet finishes at 5, and **request 3 starts with it**. The page and style are still running.", {
+          sheet: state("Delivered", "ok"), "request-3": state("Sheet"),
         }, { time: 5, during: "Follow **the sheet**.", transfers: [move("sheet", "request-3", "Sheet")] }),
-        frame("Style finishes at 6. Request 3 already has its input, so **style waits**.", {
+        frame("Style finishes at 6, while request 3 runs. That request’s input is fixed, so **style waits**.", {
           style: state("Ready · queued", "quiet"), "style-wait": state(""),
         }, { time: 6 }),
-        frame("Page finishes at 7. **Two results now wait** for the next request.", {
-          page: state("Ready · queued", "quiet"), "page-wait": state(""),
-        }, { time: 7 }),
-        frame("Request 3 finishes at 8 and asks for **contacts from the sheet**. Both results are still queued.", {
-          "request-3": state("Requests contacts", "ok"),
+        frame("Request 3 asks for **contacts from the sheet**, and the lookup starts while **the page is still being read**.", {
+          "request-3": state("Contacts", "ok"), contacts: state("Running"),
         }, { time: 8 })),
-      stage("Next Request",
-        frame("The queued **style and page enter request 4 together**. The contact lookup starts below.", {
-          "request-4": state("Style + page"),
-          contacts: state("Running"),
-          page: state("Delivered", "ok"), style: state("Delivered", "ok"),
-        }, { time: 8, during: "**Request 4** opens.", transfers: [
-          { ...move("style", "request-4", "Style"), fromAnchor: "style-wait", toAnchor: "style-arrival" },
-          { ...move("page", "request-4", "Page"), fromAnchor: "page-wait", toAnchor: "page-arrival" },
+      stage("Next Requests",
+        frame("**Style enters request 4**. With no page yet, the model **waits** again.", {
+          style: state("Delivered", "ok"), "request-4": state("Style"),
+        }, { time: 8, during: "Follow **the style**.", transfers: [
+          { ...move("style", "request-4", "Style"), fromAnchor: "style-wait" },
         ] }),
-        frame("With the page in its input, the model **asks for the PDF** while the contact lookup runs.", {
-          "request-4": state("Proposes PDF", "ok"),
-        }, { time: 10 })),
+        frame("The page finishes at 10 and **enters request 5**. The contact lookup is still running.", {
+          "request-4": state("Waits", "ok"), "request-4-wait": state(""),
+          page: state("Delivered", "ok"), "request-5": state("Page"),
+        }, { time: 10, during: "Follow **the page**.", transfers: [move("page", "request-5", "Page")] }),
+        frame("The contacts finish at 11, while request 5 runs, so they **wait for request 6**.", {
+          contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""),
+        }, { time: 11 }),
+        frame("With the page in its input, request 5 **asks for the PDF**.", {
+          "request-5": state("PDF", "ok"),
+        }, { time: 12 })),
     ],
   },
   // examples/53_agent_team.py: a lead, a drafter and a checker over one Board. The drafter's note reaches the checker
@@ -761,10 +781,10 @@ export const lessonDiagrams = {
       stage("The Kernel",
         isolationTry(uname, here, "Under bubblewrap and Docker **the host’s kernel answers**: both print its own release.",
           "**uname -r** runs under bubblewrap and Docker."),
-        isolationTry(uname, elsewhere, "Under gVisor **gVisor answers**, and in a microVM **its own kernel**: the host’s kernel is not asked.",
+        isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the host’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
       stage("The Files",
-        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Kim’s keys come back**. Docker’s image has **no such file**.",
+        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Kim’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read is a system call too: it goes **to gVisor**, or **to the microVM’s own kernel**, first.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),

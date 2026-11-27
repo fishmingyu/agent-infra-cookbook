@@ -22,7 +22,6 @@ function datum(cell, state, options) {
       <span class="plan-coverage-track"><i class="plan-coverage-fill"></i><span></span><span></span><span></span></span>
     </div>` : ""}
     ${timed ? '<i class="schedule-elapsed" aria-hidden="true"></i>' : ""}
-    ${cell.id === "request-4" ? '<i data-anchor="page-arrival" aria-hidden="true"></i><i data-anchor="style-arrival" aria-hidden="true"></i>' : ""}
   </div>`;
 }
 

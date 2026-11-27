@@ -77,17 +77,18 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(waiting["parallel-a"].status, "Finished");
   assert.equal(waiting["parallel-compare"].status, "");
 
+  // Async Tools, as examples/15_async_tools.py runs: style finishes while request 3 is out and waits for request 4;
+  // the contact lookup starts while the page is still being read, and the page enters the request after it ends.
   const queued = lessonDiagramState("async", 4).cells;
-  assert.equal(queued.page.status, "Ready · queued");
   assert.equal(queued.style.status, "Ready · queued");
+  assert.equal(queued.page.status, "Running");
   assert.equal(queued["request-4"].status, "");
   const lookup = lessonDiagramState("async", 5).cells;
-  assert.equal(lookup["request-3"].status, "Requests contacts");
-  assert.equal(lookup.page.status, "Ready · queued");
-  const delivery = lessonDiagramState("async", 6);
-  assert.deepEqual(delivery.transfers.map(({ from, to }) => [from, to]), [
-    ["style", "request-4"], ["page", "request-4"],
-  ]);
+  assert.equal(lookup["request-3"].status, "Contacts");
+  assert.deepEqual([lookup.contacts.status, lookup.page.status], ["Running", "Running"]);
+  const moves = (frame) => lessonDiagramState("async", frame).transfers.map(({ from, to }) => [from, to]);
+  assert.deepEqual([moves(3), moves(6), moves(7)], [[["sheet", "request-3"]], [["style", "request-4"]], [["page", "request-5"]]]);
+  assert.equal(lessonDiagramState("async", 8).cells.contacts.status, "Ready · queued");
   assert.equal(finalFrame("async").page.status, "Delivered");
 });
 

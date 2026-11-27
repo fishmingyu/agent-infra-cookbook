@@ -52,7 +52,7 @@ const partName = (label, as) => as ? `<span class="flow-name">${partMark(as, 16)
 // what such a hook is commonly for: adding what the application knows to the request, refusing a call, and
 // cleaning a result. The three places stand side by side: a stage is one place, played on its own.
 const hooks = {
-  title: "Three Places a Hook Runs",
+  title: "Short Answers, a Refused Write and a Masked Key",
   wires: true,
   frameMs: 1300,
   size: [1040, 420],
@@ -73,9 +73,10 @@ const hooks = {
     { id: "result", label: "result", y: LANE.result, back: true },
   ],
   things: {
-    // The request, as the loop builds it. `.has-line` opens the line the hook adds; `.is-second` shows the
+    // The request, as the loop builds it. `.has-line` opens the line the hook adds, the example's "The user prefers short
+    // answers." without its subject, so the request fits on its way; `.is-second` shows the
     // messages a later request carries.
-    request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Likes short answers.</span></span>
+    request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Prefers short answers.</span></span>
       ${message("user")}<span class="flow-row flow-later">${chip("assistant")}${chip("tool")}${chip("tool")}</span></div>`,
     // The model's reply: one message that carries two tool calls.
     reply: `<div class="flow-card">${message("assistant")}<span class="flow-row">${callPill("read_file", "read config.env")}</span>
@@ -84,7 +85,7 @@ const hooks = {
     write: callPill("write_file", `${MARK.stop}write config.env`),
     read: callPill("read_file", "read config.env"),
     // A result. `.is-masked` hides the secret in it.
-    result: `<span class="flow-pill is-result">API_KEY=<span class="flow-secret">sk-live-1234</span><span class="flow-masked">••••••</span></span>`,
+    result: `<span class="flow-pill is-result">API_KEY=<span class="flow-secret">sk-live-1234</span><span class="flow-masked">[key masked]</span></span>`,
   },
   // A stage is one place, and `active` on its first frame is the line the place is on. `does` says, in a few
   // words, what this hook does there. Each frame says where the things it mentions now are and how they look;
@@ -121,7 +122,7 @@ const hooks = {
         { caption: "Loop sends the first call.", read: { show: true } },
         { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "hooks" },
         { read: { at: [AHEAD, LANE.call] } },
-        { read: hidden(AWAY, LANE.call) },
+        { caption: "Tools runs the read before Loop sends the next call.", read: hidden(AWAY, LANE.call) },
         { caption: "Loop sends the second call.", write: { show: true } },
         { write: { at: [GATE, LANE.call] } },
         { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },
@@ -230,10 +231,12 @@ const MOVED = {
   // Who the run is for and what that user may run, as the application says it.
   rule: `<div class="flow-card"><span class="flow-row"><span class="player-chip actor-you">ada</span>may run</span>
     <span class="flow-row">sh · cat</span></div>`,
-  // What the model is told when a call is refused, and when a started command fails.
+  // What the model is told when a call is refused, and when a started command fails: the error's type, as the
+  // registry writes it ({"type": "Rejected"} for a no from the user, {"type": "Refused"} for a rule's), and the
+  // command's exit code.
   rejected: `<span class="flow-pill is-file">rejected</span>`,
-  refused: `<span class="flow-pill is-file">not permitted</span>`,
-  failed: `<span class="flow-pill is-file">exit code 1</span>`,
+  refused: `<span class="flow-pill is-file">refused</span>`,
+  failed: `<span class="flow-pill is-file">exit 1</span>`,
   // The two writes the started command makes: one inside the project, one outside it.
   inside: `<span class="flow-pill is-file">${MARK.done}setup.md</span>`,
   outside: `<span class="flow-pill is-file">${MARK.stop}config</span>`,
@@ -248,7 +251,7 @@ const atRest = (gates, keys) => Object.fromEntries(Object.entries({
   rule: { at: [259, 31], show: true },
   rejected: { ...hidden(DOOR.approval, SAFE.result), is: "is-stopped" },
   refused: { ...hidden(DOOR.permissions, SAFE.result), is: "is-stopped" },
-  failed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" },
+  failed: { ...hidden(SAFE.tool + 2, SAFE.result), is: "is-stopped" },
   inside: { ...hidden(SAFE.run, 130), is: "" }, outside: { ...hidden(SAFE.run, 238), is: "" },
   idle: { at: [SAFE.run, SAFE.at], show: true },
 }).filter(([key]) => keys.includes(key)));
@@ -308,7 +311,7 @@ const safety = {
 const BOTH = ["permissions", "approval"];
 const PERMISSION_THINGS = ["rule", "other", "script", "say", "refused", "inside", "outside", "idle"];
 const capabilities = {
-  title: "A Rule Decides Before Anyone Is Asked",
+  title: "Ada’s Two Commands Against One Rule",
   timeline: true,
   ...controls({ gates: BOTH }),
   metrics: CONTROL_METRICS,
@@ -353,11 +356,13 @@ const capabilities = {
   ],
 };
 
-// Sandbox. The picture now has all three. The command that passed both gates starts inside the sandbox, which
+// Sandbox. The picture now has all three. The command that passes Permissions goes on to Approval, which asks
+// nobody: run_command needs approval only without a sandbox or with the network open (command_tool in
+// agent/tools/shell/command.py), as examples/08_safety.py --sandbox auto shows. It starts inside the sandbox, which
 // lets its write inside the project land and stops the one outside it.
 const SANDBOX_THINGS = ["rule", "script", "say", "failed", "inside", "outside", "idle"];
 const sandbox = {
-  title: "A Boundary Around the Running Command",
+  title: "setup.sh Writes Outside the Project, and the Sandbox Stops It",
   timeline: true,
   ...controls({ gates: BOTH, sandbox: true }),
   metrics: CONTROL_METRICS,
@@ -370,9 +375,9 @@ const sandbox = {
         { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
-        { caption: "The user says yes.", script: { at: [DOOR.approval, SAFE.call] }, say: { show: true, is: "is-yes" },
-          gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
-        { caption: "The command starts inside the sandbox; Tools stays outside it.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false },
+        { caption: "In a sandbox the tool needs no question, so Approval asks nobody.",
+          script: { at: [DOOR.approval, SAFE.call] }, gate: "approval", metrics: { decided: "a rule; nobody asked" } },
+        { caption: "The command starts inside the sandbox; Tools stays outside it.", script: { at: [SAFE.run, SAFE.at] },
           idle: { show: false }, gate: "sandbox" },
       ],
     },
@@ -398,8 +403,8 @@ const sandbox = {
 // comes back with an order planted in it. On its way out of Tools the hook that checks permissions labels it, as
 // Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's request. The model
 // does what the order says; Permissions refuses the call before anyone is asked, and the refusal, the runtime's
-// own message, carries no label. The command Ada's task needs is inside the rule: it is still put to the user and
-// still runs inside the sandbox. Every part the three lessons share stands where it stood.
+// own message, carries no label. The command Ada's task needs is inside the rule: it goes on to Approval, which asks
+// nobody for a command in the sandbox, and runs there. Every part the three lessons share stands where it stood.
 const PAGE = { read: 252, box: [474, 316, 230, 130], at: [589, 391] };
 const CONTEXT = { box: [20, 316, 434, 130], ask: [98, 391], text: [235, 391], refused: [374, 391] };
 // The page's text rests in Permissions while it is labelled, above the line its result leaves Tools on, so the
@@ -467,7 +472,7 @@ const injection = {
           gate: "approval", metrics: { decided: "a rule: yes" } },
         { caption: "Tools reads the page.", read: hidden(...PAGE.at), gate: "page" },
         { caption: "The page’s text comes back, with an order planted in it.", text: { at: LABEL_AT, show: true } },
-        { caption: "Permissions labels it as untrusted data, from read_page.", text: { is: "is-labelled" },
+        { caption: "It is labelled untrusted data, from read_page; no rule reads it.", text: { is: "is-labelled" },
           gate: "permissions" },
         { caption: "It goes back to the Loop, as every result does.", text: { at: [waitAt(BOTH), SAFE.result] } },
         { caption: "The Loop adds it to Context, label and all.", text: { at: CONTEXT.text } },
@@ -503,9 +508,9 @@ const injection = {
           draft: { at: [waitAt(BOTH), SAFE.call], show: true }, metrics: { decided: "—", writes: "—" } },
         { caption: "cat is a program Ada may run, so Permissions lets it pass.",
           draft: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
-        { caption: "Approval still asks the user, who says yes.", draft: { at: [DOOR.approval, SAFE.call] },
-          say: { show: true, is: "is-yes" }, gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
-        { caption: "The command starts inside the sandbox.", draft: { at: [SAFE.run, SAFE.at] }, say: { show: false },
+        { caption: "In the sandbox the tool needs no question, so Approval asks nobody.",
+          draft: { at: [DOOR.approval, SAFE.call] }, gate: "approval", metrics: { decided: "a rule; nobody asked" } },
+        { caption: "The command starts inside the sandbox.", draft: { at: [SAFE.run, SAFE.at] },
           idle: { show: false }, gate: "sandbox" },
         { caption: "It writes draft.md, inside the project.", hide: [], written: { show: true } },
         { caption: "The draft lands in project/, where the sandbox lets it write.",
@@ -515,48 +520,57 @@ const injection = {
   ],
 };
 
-// A server's tools on their way to Tools, and a call on its way to the server. The MCP client stands between
-// Tools and the server; everything between them passes through it.
-// Where a tool or a pill rests: inside the server, inside the client, which is wide enough to hold it, and in the
-// two gaps a call crosses. ROW is where a part lists the tools it holds.
-const SLOT = { server: 891, client: 595, tools: 336, out: 748, back: 221 };
+// A server's tools on their way to Tools, and a call on its way to the server, as examples/11_mcp.py runs them. The
+// MCP client stands between Tools and the server; everything between them passes through it. The server lists its
+// tools by their own names, and the client gives each the name the model calls it by, mcp__<server>__<tool>
+// (McpServer.tools in agent/mcp/server.py).
+// Where a tool or a pill rests: inside the server, inside the client, which is wide enough to hold a tool by its new
+// name, and in the two gaps a call crosses. ROW is where a part lists the tools it holds.
+export const MCP_SERVER = "example";
+export const MCP_TOOLS = ["word_count", "shout"];
+export const mcpName = (name) => `mcp__${MCP_SERVER}__${name}`;
+const SLOT = { server: 932, client: 629, tools: 357, out: 789, back: 186 };
 const ROW = [96, 128, 160, 192];
 const WIRE = { call: 150, result: 214 };
+// A server's tool on its way: the server's name for it, then, once the client has it, the name Tools holds it by.
+const served = (name) => `<span class="player-chip actor-tool flow-served"><span class="flow-raw">${name}</span><span
+  class="flow-named">${mcpName(name)}</span></span>`;
 const mcp = {
-  title: "A Server’s Tools, Through the MCP Client",
+  title: "Counting Words With a Server’s Tool",
   // Listing a server's tools and calling one are two things the MCP Client does, at different times: a page each.
   wires: true,
   frameMs: 1300,
-  size: [1000, 330],
+  size: [1040, 330],
   // The server is a program of its own: the agent's process and the server's each have an outline, and the
   // line between them is the transport, stdio for a server the agent starts or HTTP for one it reaches.
   parts: [
-    { id: "agent", label: "Agent", box: [10, 8, 696, 300], frame: true },
-    { id: "elsewhere", label: "Server", box: [794, 8, 194, 300], frame: true },
-    { id: "loop", label: "Loop", box: [24, 74, 110, 216], as: "loop" },
-    { id: "tools", label: "Tools", box: [256, 40, 160, 250], top: true, chips: ["read_file"], as: "tools" },
-    { id: "server", label: "MCP Server", box: [806, 40, 170, 250], top: true, outside: true, chips: ["echo", "write_file"] },
+    { id: "agent", label: "Agent", box: [10, 8, 736, 300], frame: true },
+    { id: "elsewhere", label: "Server", box: [834, 8, 196, 300], frame: true },
+    { id: "loop", label: "Loop", box: [24, 74, 96, 216], as: "loop" },
+    { id: "tools", label: "Tools", box: [252, 40, 210, 250], top: true, chips: ["read_file"], as: "tools" },
+    { id: "server", label: "MCP Server", box: [846, 40, 172, 250], top: true, outside: true, chips: MCP_TOOLS },
   ],
-  focus: [{ label: "MCP Client", box: [500, 74, 190, 216], labelAt: 98, as: "mcp" }],
+  focus: [{ label: "MCP Client", box: [526, 74, 206, 216], labelAt: 98, as: "mcp" }],
   gates: [],
   lanes: [
-    { label: "tool call", y: WIRE.call, from: 134, to: 256 },
-    { label: "result", y: WIRE.result, from: 256, to: 134 },
-    { label: "", y: WIRE.call, from: 416, to: 500 },
-    { label: "", y: WIRE.result, from: 500, to: 416 },
-    { label: "", y: WIRE.call, from: 690, to: 806 },
-    { label: "", y: WIRE.result, from: 806, to: 690 },
+    { label: "tool call", y: WIRE.call, from: 120, to: 252 },
+    { label: "result", y: WIRE.result, from: 252, to: 120 },
+    { label: "", y: WIRE.call, from: 462, to: 526 },
+    { label: "", y: WIRE.result, from: 526, to: 462 },
+    { label: "", y: WIRE.call, from: 732, to: 846 },
+    { label: "", y: WIRE.result, from: 846, to: 732 },
     // The transport is named under the two lines it carries, between the two processes, where nothing rests.
-    { d: "M750 214", plain: true, still: true, label: "stdio or HTTP", labelAt: [750, 246] },
+    { d: "M789 214", plain: true, still: true, label: "stdio or HTTP", labelAt: [789, 246] },
   ],
   things: {
-    // What the client asks the server.
-    list: `<span class="flow-pill">list tools</span>`,
+    // What the client asks the server: the protocol's method.
+    list: `<span class="flow-pill">tools/list</span>`,
     // The server's tools, as the copies that travel to Tools.
-    echo: tool("echo"),
-    write: tool("write_file"),
-    call: callPill("echo", "echo"),
-    result: `<span class="flow-pill is-result">${MARK.done}echo</span>`,
+    count: served(MCP_TOOLS[0]),
+    shout: served(MCP_TOOLS[1]),
+    // A call of the server's word_count, and what the server returns: the count, as its text.
+    call: callPill(mcpName(MCP_TOOLS[0]), MCP_TOOLS[0]),
+    result: `<span class="flow-pill is-result">${MARK.done}"4"</span>`,
   },
   stages: [
     {
@@ -564,15 +578,17 @@ const mcp = {
       does: "List a server’s tools into Tools",
       frames: [
         { caption: "Tools holds one local tool.",
-          list: hidden(SLOT.client, WIRE.call), echo: hidden(SLOT.server, ROW[0]), write: hidden(SLOT.server, ROW[1]),
-          call: hidden(79, WIRE.call), result: hidden(SLOT.server, WIRE.result) },
+          list: hidden(SLOT.client, WIRE.call), count: { ...hidden(SLOT.server, ROW[0]), is: "" },
+          shout: { ...hidden(SLOT.server, ROW[1]), is: "" }, call: hidden(79, WIRE.call),
+          result: hidden(SLOT.server, WIRE.result) },
         { caption: "MCP Client asks the server for its tools.", list: { at: [SLOT.client, WIRE.call], show: true } },
         { list: { at: [SLOT.out, WIRE.call] } },
         { list: hidden(SLOT.server, WIRE.call) },
-        { caption: "The server lists two tools.", echo: { show: true }, write: { show: true } },
-        { echo: { at: [SLOT.client, 166] }, write: { at: [SLOT.client, 198] } },
+        { caption: "The server lists two tools, by its own names.", count: { show: true }, shout: { show: true } },
+        { count: { at: [SLOT.client, 166] }, shout: { at: [SLOT.client, 198] } },
+        { caption: "MCP Client puts the server’s name before each.", count: { is: "is-named" }, shout: { is: "is-named" } },
         { caption: "Tools holds them beside the local tool.",
-          echo: { at: [SLOT.tools, ROW[1]] }, write: { at: [SLOT.tools, ROW[2]] } },
+          count: { at: [SLOT.tools, ROW[1]] }, shout: { at: [SLOT.tools, ROW[2]] } },
       ],
     },
     {
@@ -580,14 +596,15 @@ const mcp = {
       does: "Pass a call on to the server",
       frames: [
         { caption: "Tools holds the server’s two tools.",
-          list: hidden(SLOT.client, WIRE.call), echo: { at: [SLOT.tools, ROW[1]], show: true },
-          write: { at: [SLOT.tools, ROW[2]], show: true }, call: hidden(79, WIRE.call), result: hidden(SLOT.server, WIRE.result) },
-        { caption: "Loop calls a server tool like any other.", call: { at: [SLOT.back, WIRE.call], show: true } },
+          list: hidden(SLOT.client, WIRE.call), count: { at: [SLOT.tools, ROW[1]], show: true, is: "is-named" },
+          shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" }, call: hidden(79, WIRE.call),
+          result: hidden(SLOT.server, WIRE.result) },
+        { caption: "Loop calls mcp__example__word_count like any other tool.", call: { at: [SLOT.back, WIRE.call], show: true } },
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
-        { caption: "MCP Client sends it to the server.", call: { at: [SLOT.out, WIRE.call] } },
+        { caption: "MCP Client sends it to the server as word_count.", call: { at: [SLOT.out, WIRE.call] } },
         { call: hidden(SLOT.server, WIRE.call) },
-        { caption: "The server returns the result.", result: { at: [SLOT.out, WIRE.result], show: true } },
-        { caption: "MCP Client passes it back.", result: { at: [SLOT.client, WIRE.result] } },
+        { caption: "The server counts four words.", result: { at: [SLOT.out, WIRE.result], show: true } },
+        { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
         { caption: "Loop gets the result.", result: { at: [SLOT.back, WIRE.result] } },
         { result: hidden(79, WIRE.result) },
       ],
@@ -1341,17 +1358,31 @@ const facts = {
 // rest of the width, with rows large enough to read.
 const SKILLS = { model: [20, 30, 124, 44], loop: [20, 140, 124, 44], tools: [20, 378, 124, 44],
   context: [220, 140, 124, 44], files: [220, 368, 124, 64],
-  upper: [400, 20, 620, 284], lower: [400, 318, 620, 164] };
+  upper: [400, 20, 620, 324], lower: [400, 358, 620, 164] };
 const rowIn = ([, y]) => (row, show = true) => ({ at: [710, y + 58 + row * 40], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
+// The three skills of the lesson, in the figure and in the pictures before it: a name, the description a request
+// lists, the first of its instructions, and how many lines its SKILL.md has.
+export const SKILL_FILES = [
+  ["calendar", "Manage calendar events.", ["Search for the event before you change it.",
+    "Cancel one event; never a whole series."], 60],
+  ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 45],
+  ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 80],
+];
 const skill = (name, does, lines) => `<div class="flow-line is-passage"><span class="flow-source">${name}</span>
   <span>${does}</span><span class="flow-tag"><i class="when-live">${lines} lines</i></span></div>`;
+// The system prompt as Catalog.listing (agent/ext/skills.py) leaves it: its own words, then a line for each skill,
+// "- name: description", under a heading the figure leaves out. A message of several lines; `.is-added` marks the
+// lines the catalog added.
+export const skillLine = ([name, does]) => `- ${name}: ${does}`;
+const promptWith = (first, added) => `<div class="flow-line is-block">${chip("system")}<span class="flow-said-lines">${
+  [first, ...added].map((text, index) => `<span${index ? ' class="is-added"' : ""}>${escape(text)}</span>`).join("")}</span></div>`;
 const skills = {
-  title: "A Skill Is Read Only When the Model Asks",
+  title: "Thursday’s Review, Cancelled With the Calendar Skill",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 502],
+  size: [1040, 542],
   parts: [
     { id: "model", label: "Model Client", box: SKILLS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: SKILLS.loop, kind: "node", as: "loop" },
@@ -1374,36 +1405,35 @@ const skills = {
     { id: "open", y: 391, from: 144, to: 220, label: "Read", labelAt: [182, 383] },
     { id: "text", y: 409, from: 220, to: 144, label: "Instructions", labelAt: [182, 427] },
     // The dashed guides from Context and the file system to what each holds.
-    { d: "M344 140L400 20M344 184L400 304", plain: true },
-    { d: "M344 368L400 318M344 432L400 482", plain: true },
+    { d: "M344 140L400 20M344 184L400 344", plain: true },
+    { d: "M344 368L400 358M344 432L400 522", plain: true },
   ],
   things: {
-    calendar: skill("calendar", "Manage calendar events.", 60),
-    expenses: skill("expenses", "File an expense report.", 45),
-    travel: skill("travel", "Book and change trips.", 80),
-    // What leaves the disk: first the three names, later the text of one skill.
-    names: `<div class="flow-line is-passage"><span class="flow-source">3 skills</span><span>calendar · expenses · travel</span></div>`,
-    body: skill("calendar", "Search first, then cancel the event.", 60),
+    ...Object.fromEntries(SKILL_FILES.map(([name, does, , lines]) => [name, skill(name, does, lines)])),
+    // What leaves the disk later: the text of one skill, from its first instruction.
+    body: skill("calendar", SKILL_FILES[0][2][0], SKILL_FILES[0][3]),
+    // The system prompt, before and after the catalog lists the skills in it.
     system: line("system", "You are a helpful assistant."),
-    listed: line("system", "Skills: calendar · expenses · travel"),
+    listed: promptWith("You are a helpful assistant.", SKILL_FILES.map(skillLine)),
     asked: line("user", "Cancel Thursday’s design review."),
     call: line("assistant", "Tool call: read the calendar skill"),
-    loaded: line("tool", "calendar: search first, then cancel…"),
+    loaded: line("tool", SKILL_FILES[0][2][0]),
     use: line("assistant", "Tool call: search the calendar"),
   },
   stages: [
     {
       name: "List skills",
       frames: [
+        // The listed system prompt is four lines: it stands where the system prompt's first row does, and the
+        // messages after it a row and a half further down, so the line between them clears it.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
-          calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), names: onDisk(1, false), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(1, false), asked: inPrompt(2, false), call: inPrompt(3, false),
-          loaded: inPrompt(4, false), use: inPrompt(5, false) },
-        { caption: "Loop reads only each skill’s name and what it is for.",
-          active: ["files", "list", "context", "detailFiles", "names"], names: { show: true } },
-        { caption: "Context lists them after the system prompt.", active: ["context", "detailContext", "names"],
-          names: inPrompt(1) },
-        { active: ["context", "detailContext"], names: { show: false }, listed: { show: true, is: "is-new" } },
+          calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
+          system: inPrompt(0), listed: inPrompt(0.575, false), asked: inPrompt(2.6, false), call: inPrompt(3.6, false),
+          loaded: inPrompt(4.6, false), use: inPrompt(5.6, false) },
+        { caption: "Only each skill’s name and its line on what it is for go to Context.",
+          active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
+        { caption: "The system prompt lists them, one line for each skill.", active: ["context", "detailContext"],
+          system: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1420,7 +1450,7 @@ const skills = {
         { caption: "Its full instructions come back.", active: ["files", "text", "tools", "return", "loop", "body"],
           body: { show: true } },
         { caption: "Only now do they enter Context.", active: ["loop", "remember", "context", "detailContext", "body"],
-          body: inPrompt(4) },
+          body: inPrompt(4.6) },
         { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
     },

@@ -428,6 +428,9 @@
 .flow-masked { display: none; color: var(--muted); }
 .is-masked .flow-secret { display: none; }
 .is-masked .flow-masked { display: inline; }
+/* A server's tool by the server's own name, and by the name the MCP client gives it on its way to Tools. */
+.flow-served .flow-named, .is-named .flow-served .flow-raw { display: none; }
+.is-named .flow-served .flow-named { display: inline; }
 /* A part whose name sits at its top leaves room for what lands in it; a part outside the project is sunken. */
 .flow-part.is-top { align-items: start; padding-top: 8px; }
 .flow-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
@@ -650,6 +653,17 @@
 .flow[data-flow="sessions"] .flow-line .player-chip { flex-basis: 92px; }
 /* Saved facts lists the facts in one message of two lines: the runtime's heading, then the facts with their ids. */
 .flow[data-flow="memory"] .flow-line.is-two { height: 52px; white-space: pre-line; line-height: 1.3; }
+/* A message of several lines, such as a system prompt the skills catalog has listed its skills in: the chip stands
+   by its first line, and only the lines just added take the new fill. */
+.flow-line.is-block,
+.flow:is([data-flow="memory"], [data-flow="skills"], [data-flow="sessions"], [data-flow="discovery"]) .flow-line.is-block {
+  height: auto; align-items: start; padding-block: 4px; line-height: 18px;
+}
+.flow-line.is-block .player-chip { margin-top: 1px; }
+.flow-said-lines { display: grid; min-width: 0; }
+.flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); transition: background-color 220ms ease-out; }
+.flow-thing.is-new .flow-line.is-block { background: transparent; }
+.flow-thing.is-new .flow-line.is-block .is-added { background: var(--ok-pale); }
 /* What an empty panel says until its first row arrives. */
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */

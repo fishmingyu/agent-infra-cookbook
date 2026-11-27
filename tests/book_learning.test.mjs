@@ -450,8 +450,11 @@ test("the sandbox figure passes a command through both gates and stops its write
   assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes"]);
   const box = controlBoxes("sandbox"), [start, stay] = controlFrames("sandbox");
   const sandbox = box("sandbox");
-  // The same command as the lesson before, through the same two gates, and then into the sandbox.
-  assert.deepEqual(start.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);
+  // The same command as the lesson before, through the same two gates, and then into the sandbox. In a sandbox
+  // run_command needs no approval, as examples/08_safety.py --sandbox shows, so the second gate asks nobody.
+  assert.ok(start.every((state) => !state.things.say.show));
+  assert.deepEqual(start.filter((state) => state.gate).map((state) => state.gate), ["permissions", "approval", "sandbox"]);
+  assert.deepEqual(start.find((state) => state.gate === "approval").metrics.decided, ["a rule; nobody asked"]);
   assert.ok(start.at(-1).things.script.at[0] > sandbox[0] && start.at(-1).things.script.at[0] < sandbox[0] + sandbox[2]);
   // The write inside the project lands; the one outside stops within the sandbox, and the model is told.
   assert.ok(stay.every((state) => state.things.script.show && !state.things.say.show));
@@ -464,7 +467,7 @@ test("the sandbox figure passes a command through both gates and stops its write
 test("the MCP figure moves a server's tools into the registry, and every exchange through the client", () => {
   const figure = flowMarkup("mcp");
   for (const name of ["Loop", "Tools", "MCP Client", "MCP Server"]) assert.ok(figure.includes(`>${name}<`), name);
-  assert.ok(!/servers\.|update\(|mcp__|\(\)/.test(figure) && !figure.includes("player-setting"));
+  assert.ok(!/servers\.|update\(|\(\)/.test(figure) && !figure.includes("player-setting"));
   const stages = flowStages("mcp");
   // Listing and calling happen at different times, so each is a page that plays on its own, as a hook's places
   // do, and not two marks on one timeline.
@@ -475,11 +478,16 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("mcp", stage, frame));
   const xs = (states, thing) => states.filter((state) => state.things[thing].show).map((state) => state.things[thing].at[0]);
   // Discover: the client asks first; then each tool goes from the server to the client and on into the registry.
-  assert.deepEqual(xs(frames(0), "echo"), [891, 595, 336]);
-  assert.ok(frames(0).findIndex((state) => state.things.list.show) < frames(0).findIndex((state) => state.things.echo.show));
+  assert.deepEqual(xs(frames(0), "count"), [932, 629, 629, 357]);
+  assert.ok(frames(0).findIndex((state) => state.things.list.show) < frames(0).findIndex((state) => state.things.count.show));
+  // The server lists a tool by its own name; the client gives it the name the model calls it by, before Tools has it.
+  const named = frames(0).findIndex((state) => state.things.count.is === "is-named");
+  assert.ok(named > frames(0).findIndex((state) => state.things.count.show));
+  assert.equal(frames(0)[named].things.count.at[0], 629);
+  assert.ok(figure.includes(">word_count<") && figure.includes(">mcp__example__word_count<"));
   // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way.
-  assert.deepEqual(xs(frames(1), "call"), [221, 595, 748]);
-  assert.deepEqual(xs(frames(1), "result"), [748, 595, 221]);
+  assert.deepEqual(xs(frames(1), "call"), [186, 629, 789]);
+  assert.deepEqual(xs(frames(1), "result"), [789, 629, 186]);
   // What a server changes later is a sentence after the figure, not a third stage.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });

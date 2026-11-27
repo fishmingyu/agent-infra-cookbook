@@ -1,3 +1,4 @@
+import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { emphasis } from "./text.mjs";
 
@@ -175,14 +176,6 @@ export const sides = (...items) => `<div class="sf-sides">${items.map(([title, b
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
   typeof line === "string" ? `<span>${escape(line)}</span>`
     : `<span class="is-${line[1]}">${escape(line[0])}</span>`).join("")}</div>`;
-// The three skills of the lesson: a name, the one line a request lists, the first of its instructions, and how
-// many more lines the file has.
-const SKILL_FILES = [
-  ["calendar", "Manage calendar events.", ["Search for the event before you change it.",
-    "Cancel one event; never a whole series."], 58],
-  ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 43],
-  ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 78],
-];
 // Four parts in a row, and one stream at a time between them: nothing else is drawn, no line and no arrow, until
 // a stream draws its own. It starts where it leaves its first part, which stays as it is. Each part it then meets
 // it reaches with an arrow's head, runs along that part's own border, over it and under it at once, and goes on
@@ -488,9 +481,9 @@ const LEAD = {
         figure: `<div class="sf-compare has-tree">
           ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
             [2, "file", "SKILL.md", { pick, label: `Open ${name}/SKILL.md` }]]), [1, "more"])}
-          <div class="sf-stack">${SKILL_FILES.map(([name, does, lines, more], pick) => `<div data-pick="${pick}">${
+          <div class="sf-stack">${SKILL_FILES.map(([name, does, lines, total], pick) => `<div data-pick="${pick}">${
             doc(`${name}/SKILL.md`, [`name: ${name}`, "listed"], [`description: ${does}`, "listed"], "",
-              ...lines.map((line) => [line, "body"]), [`… ${more} more lines`, "more"])}</div>`).join("")}</div>
+              ...lines.map((line) => [line, "body"]), [`… ${total - 3 - lines.length} more lines`, "more"])}</div>`).join("")}</div>
           ${arrow("listed as")}
           <div class="sf-list sf-request"><h4>In every request</h4>
             <div class="sf-group">${row("system", "…")}${SKILL_FILES.map(([name, does], pick) =>
@@ -559,19 +552,21 @@ const LEAD = {
         // of every part it meets, then back. In Discover what comes back is put in Tools, beside the tool it
         // already holds; in Call Tools holds all three. The reader chooses the form.
         figure: forms(["Discover", flowline(["mcp", "server"], ["server", "mcp", "tools"], "asks for its tools",
-          "the tools it offers", { idle: ["loop"], held: ["read_file"], fresh: ["echo", "write_file"] })],
+          "the tools it offers", { idle: ["loop"], held: ["read_file"], fresh: MCP_TOOLS.map(mcpName) })],
           ["Call", flowline(["loop", "tools", "mcp", "server"], ["server", "mcp", "tools", "loop"], "a tool call",
-            "its result", { held: ["read_file", "echo", "write_file"] })]),
+            "its result", { held: ["read_file", ...MCP_TOOLS.map(mcpName)] })]),
       },
       {
         title: "What the model sees",
         sub: "The same three things as for any tool",
-        text: "To the model, a server’s tool **looks like any other**. Nothing in a request marks where a tool comes from.",
+        text: "To the model, a server’s tool **looks like any other**, with a name, a description and parameters. Its **name** and the end of its description say which server offers it.",
+        // The two tools of examples/mcp_server.py, as McpServer.tools names and describes them.
         figure: held("tools", "Tools", `<div class="sf-tools">${[
           ["Local", "read_file", "Read the text of a local file.", ["path: string"]],
-          ["From the MCP server", "mcp__example__echo", "Repeat the text it is given.", ["text: string"]],
-          ["From the MCP server", "mcp__example__write_file", "Write text to a file on the server.",
-            ["path: string", "text: string"]],
+          ["From the MCP server", mcpName(MCP_TOOLS[0]), `Count the words of a text. (MCP server ${MCP_SERVER})`,
+            ["text: string"]],
+          ["From the MCP server", mcpName(MCP_TOOLS[1]), `Return a text in capital letters. (MCP server ${MCP_SERVER})`,
+            ["text: string"]],
         ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`),
       },
     ],
@@ -582,13 +577,13 @@ const LEAD = {
         title: "A tool that runs commands",
         sub: "Why this one tool needs controls",
         text: "A tool that runs shell commands can do **anything your account can**.",
-        figure: rows("What one command can reach", entry("read", "~/.ssh/id_ed25519, your private key"),
-          entry("write", "~/.ssh/config, outside the project"), entry("network", "any address, with what it just read")),
+        figure: rows("What one command can reach", entry("read", "your key, ~/.ssh/id_ed25519"),
+          entry("write", "~/.ssh/config, not in project/"), entry("network", "any address, with what it read")),
       },
       {
         title: "Approval",
         sub: "A question before a call runs",
-        text: "**Approval** puts a call to the user before it runs, unless the call was already allowed.",
+        text: "**Approval** puts a call to the user before it runs, unless its tool says the call needs no question.",
       },
     ],
   },
@@ -599,8 +594,8 @@ const LEAD = {
         sub: "What this run may do, set by the application",
         text: "A call is checked against the run’s **permissions** before anyone is asked. Nothing the model reads can change them.",
         figure: table(["", "Approval", "Permissions"],
-          ["Decided by", "the user", "a rule the application set"],
-          ["Decided", "call by call, as each arrives", "once, for the whole run"]),
+          ["Who decides", "the user, reading the call", "a rule the application set for the run"],
+          ["When", "as a call arrives, if its tool asks", "on every call, before approval"]),
       },
     ],
   },
@@ -616,12 +611,20 @@ const LEAD = {
       {
         title: "Four things that can stop a call",
         sub: "A hook, approval, permissions and the sandbox",
-        text: "They differ in **who decides** and **what they look at**, so one does not replace another.",
+        text: "They differ in **who decides** and **what they look at**. Only the sandbox bounds what a started command reaches, so run_command in one asks nobody.",
         figure: table(["", "Decided by", "When", "Looks at"],
-          ["Hook", "your code", "before and after a call", "the call and its result"],
+          ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
           ["Permissions", "the application's rule", "before a call starts", "the call's arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
+      },
+    ],
+  },
+  // The four levels the figure sets side by side, named before it plays; the table after it says what each shares.
+  isolation: {
+    before: [
+      {
+        text: "A sandbox is a wall between a command and your machine: a **process sandbox** such as bubblewrap, a **container** such as Docker, a **user-space kernel** such as gVisor, or a **microVM**, which runs a kernel of its own over a **hypervisor**.",
       },
     ],
   },

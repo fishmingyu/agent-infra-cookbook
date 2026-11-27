@@ -181,7 +181,9 @@ a design thread; stage reflections do not execute or grade a complete project.
 
 "Go deeper" is two lists. "In the repository" has the lesson's chapter (`doc`, named by
 `referenceLabel` without its phase), its code (`source`) and its example, whose file is read from
-the `example` command, then, for a lesson with resources, the Run trace, which opens the lesson's film
+the `example` command; then any `moreExamples`, each an `example` command and a `note` on what it adds, as Tool
+search lists the MCP example that searches a server's hundred tools; then, for a lesson with resources, the Run
+trace, which opens the lesson's film
 under both lists. "In other agents" has the lesson's `reading`: one to three pages on the
 same mechanism. Each has a `source` (the agent), a `title` that starts with the source and says in
 two to six words what is worth reading there, a `note` that is the page's own title, and an

@@ -161,7 +161,12 @@ test("each attempt stops at the first wall that refuses or answers it, where the
   assert.deepEqual([end["p-wall-0"].status, end["c-wall-0"].status], ["Refused · 403", "No network"]);
   assert.match(OUTPUTS.bwrap.order[0], /response 403/);
   assert.match(OUTPUTS.docker.order[0], new RegExp(`Could not resolve host: ${ORDER}`));
-  assert.equal(end["p-kernel"].status, "Reads ~/.aws");
+  // A place shows only what the attempt now running did there: the read of Kim's keys stands on bubblewrap's host
+  // kernel while the files are read, and is gone once the next attempt, which bubblewrap's proxy refuses, starts.
+  const at = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
+    .frames.at(-1))).cells;
+  assert.equal(at("The Files")["p-kernel"].status, "Reads ~/.aws");
+  assert.deepEqual([at("The Network")["p-kernel"].status, after("The Network")["p-kernel"].status], ["", ""]);
 });
 
 test("what a way out needs at each level is what the table says it shares, shown only once every attempt has run", () => {

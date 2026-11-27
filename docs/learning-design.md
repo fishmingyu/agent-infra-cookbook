@@ -204,11 +204,13 @@ a BM25 score, computed in the page by the runtime's own formula. Copies of the
 two best move into Context, and the answer names the lines it used. The figure has no lines
 and no overview of the runtime.
 
-The MCP figure shows the server's tools as labels that travel: from the server
-to the MCP client and on into the tools, where they sit beside a local tool. A
-call then goes from the loop through the tools and the client to the server,
-and its result comes back the same way; what a server adds later is a sentence
-after the figure. The Tool search figure is three lists and no overview: the
+The MCP figure plays examples/11_mcp.py's server. Its two tools travel as
+labels: the server lists them by its own names, `word_count` and `shout`, the
+MCP client gives each the name the model calls it by, `mcp__example__word_count`,
+and they sit in the tools beside a local tool. A call of word_count then goes
+from the loop through the tools and the client to the server, and its result,
+"4", comes back the same way; what a server adds later is a sentence after the
+figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. Its
 opening section draws three requests to scale: with every definition, with a
 few tools and a search, and after a search, whose definitions arrive with the
@@ -229,9 +231,11 @@ holds; the sandbox is drawn around that place, and around neither Tools nor the
 Loop. The lines a write travels appear, with their names, when the command writes. The first two lessons end
 on what a gate cannot see: a command whose text hides a write outside the
 project is let through, and with no sandbox in the picture yet that write
-lands. In the third the same command passes both gates and the write stops
-inside the sandbox. That some calls pass without a question is one sentence
-at the figure's foot. No web page gives an order in the Permissions figure: that
+lands. In the third the same command passes Permissions, and Approval asks
+nobody, since run_command in a sandbox with no network needs no approval, as
+`examples.08_safety --sandbox auto` prints; the write then stops inside the
+sandbox. That some calls pass without a question is one sentence at the figure's
+foot. No web page gives an order in the Permissions figure: that
 text the model reads cannot add to a run's permissions is one sentence of the
 lesson's idea to keep.
 
@@ -244,8 +248,8 @@ in Permissions, since the hook that checks permissions also adds the label, and
 it lands in Context beside the user's request. The model does what the order
 says. Permissions refuses that call before anyone is asked, and the refusal
 reaches Context with no label, since the runtime answered it. The command the
-task needs is inside the rule: the user is still asked, and it runs inside the
-sandbox. Context is the lesson's part, drawn with its class's full colour.
+task needs is inside the rule: it passes Approval, which asks nobody for a command
+in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full colour.
 
 Structured output opens on a heading, Schema, and the line beside it: the
 fields an answer must have and the type of each, written as JSON Schema. No
@@ -375,9 +379,10 @@ block of parts at the left, and what they hold is large, in rows of reading size
 which the Sessions figure has too. In Saved facts each conversation has a Context
 panel of its own, one under the other, over Memory. The conversation that is not running is faded,
 so the start of the second is the whole right side changing. Updates & expiry is the time axis described above.
-Skills lists three skills in one line of Context; the model asks for one skill's
-text with a tool, the text enters Context only then, and the other two skills
-are never read.
+Skills lists three skills in the system prompt, a line each in the form the
+catalog writes, `- calendar: Manage calendar events.`; the model asks for one
+skill's text with a tool, the text enters Context only then, and the other two
+skills are never read.
 
 The Branches figure has no runtime part in it. It draws the messages in
 storage as a tree and each session as an id standing at the last message it

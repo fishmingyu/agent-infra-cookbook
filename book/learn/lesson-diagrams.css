@@ -219,9 +219,6 @@
 }
 .schedule-queue > .diagram-name { background: var(--surface); }
 .schedule-queue .diagram-status > span { background-color: var(--surface); background-image: linear-gradient(var(--pill-fill), var(--pill-fill)); }
-[data-cell="request-4"] > [data-anchor] { position: absolute; left: 1px; width: 1px; height: 1px; }
-[data-anchor="page-arrival"] { top: 4px; }
-[data-anchor="style-arrival"] { bottom: 3px; }
 
 [data-lesson-diagram="subagents"] .diagram-schedule { --name-width: 168px; }
 .schedule-difference {
@@ -659,8 +656,8 @@
 .plan-comparison .diagram-detail { color: var(--status-ink); font-size: var(--text-lg); }
 
 /* Programmatic Tools: two ways to one total, each a Tools box over a Context box, the boxes level across the two.
-   Hidden rows keep their room, so nothing moves while rows appear. The first way plays alone at the centre; then it
-   moves left and the second appears. */
+   Hidden rows keep their room, so nothing moves while rows appear. Both ways stand in their places from the first
+   frame: while the first plays, the second waits faded, empty and at no requests, and then only fills. */
 .diagram-program {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -669,13 +666,8 @@
 }
 .program-way { display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; row-gap: 12px; }
 .program-way h3 { align-self: end; }
-.diagram-scene[data-stage="0"] .program-way[data-way="l"] { transform: translateX(calc(50% + 10px)); }
-.diagram-scene[data-stage="0"] .program-way[data-way="r"] {
-  opacity: 0;
-  visibility: hidden;
-  transition: transform 800ms var(--motion-ease), opacity var(--motion-fade) ease-out, visibility 0s var(--motion-fade);
-}
-.program-way { transition: transform 800ms var(--motion-ease), opacity 600ms ease-out 250ms, visibility 0s; }
+.diagram-scene[data-stage="0"] .program-way[data-way="r"] { opacity: 0.45; }
+.program-way { transition: opacity var(--motion-fade) ease-out; }
 .program-part {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

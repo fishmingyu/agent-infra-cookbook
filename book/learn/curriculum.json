@@ -1659,7 +1659,7 @@
       "summary": "Change what a run sends and does without changing the loop.",
       "opens": "idea",
       "minutes": 6,
-      "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. What it changes lasts for that one request or call.",
+      "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. A line it adds to a request lasts for that request; a result it changes is what the conversation keeps.",
       "concepts": [
         {
           "title": "Several hooks run in order",
@@ -1793,16 +1793,24 @@
       "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
-          "title": "A fresh list is not permission",
-          "text": "It does not widen what the application chose to offer, and a call to an untrusted server still asks first."
+          "title": "Listed is not allowed",
+          "text": "A server’s tools are offered only where the application offers them. A call still asks first, unless the application trusts the server and the tool says it only reads."
         }
       ],
-      "source": "agent/ext/skills.py",
+      "source": "agent/mcp/server.py",
       "code": [
+        "agent/mcp/server.py::McpServer._adapt",
         "agent/mcp/server.py::McpServer.call"
       ],
       "codeSteps": {
+        "Discover": [
+          [
+            "return Tool(tool_name(self.name, raw, names)",
+            "lambda **arguments: self.call(raw, arguments)"
+          ]
+        ],
         "Call": [
+          "lambda **arguments: self.call(raw, arguments)",
           [
             "result = self._answered(\"tools/call\"",
             "text = result_text(result)"
@@ -1811,7 +1819,7 @@
         ]
       },
       "doc": "docs/phase5-mcp.md",
-      "example": "uv run python -m examples.25_mcp_discovery",
+      "example": "uv run python -m examples.11_mcp",
       "reading": [
         {
           "source": "Claude Code",
@@ -1861,14 +1869,26 @@
       ],
       "source": "agent/tools/registry.py",
       "code": [
-        "agent/tools/registry.py::Tool._requires_approval"
+        "agent/tools/registry.py::Tool._requires_approval",
+        "agent/tools/registry.py::ToolRegistry._run"
       ],
       "codeSteps": {
         "Refuse": [
           [
             "if isinstance(self.needs_approval, bool):",
             "return bool(self.needs_approval(arguments))"
+          ],
+          [
+            "if tool._requires_approval(arguments):",
+            6
           ]
+        ],
+        "Allow": [
+          [
+            "if tool._requires_approval(arguments):",
+            2
+          ],
+          "result = tool.function(**arguments)"
         ]
       },
       "doc": "docs/phase5-safety.md",
@@ -1920,8 +1940,8 @@
           "text": "The rule looks at the call’s actual arguments. An unknown user or a failing rule denies."
         },
         {
-          "title": "Permissions are a limit, not a filter",
-          "text": "A call inside them still passes; approval and the sandbox cover what is left."
+          "title": "A call inside them goes on",
+          "text": "It still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
       "source": "agent/ext/capabilities.py",
@@ -1994,12 +2014,12 @@
           "text": "A hook can refuse a call before it starts. It cannot limit what a started command reaches."
         },
         {
-          "title": "Three controls, one call",
-          "text": "Permissions and approval decide whether a command starts. The sandbox decides what it reaches once it has."
+          "title": "A sandbox stands in for the question",
+          "text": "run_command asks first only without a sandbox, or with the network open. Inside one, what it can reach is bounded, so nobody is asked."
         }
       ],
       "doc": "docs/phase5-safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.08_safety --sandbox auto",
       "source": "agent/tools/shell/sandbox.py",
       "code": [
         "agent/tools/shell/sandbox.py::Bubblewrap.wrap"
@@ -2242,7 +2262,7 @@
           "source": "Anthropic",
           "title": "Anthropic: git credentials kept outside the sandbox",
           "note": "Beyond permission prompts: making Claude Code more secure and autonomous",
-          "href": "https://www.anthropic.com/engineering/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
+          "href": "https://www.anthropic.com/research/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
         },
         {
           "source": "OpenAI API",
@@ -2325,6 +2345,12 @@
           "note": "MCP servers",
           "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
         }
+      ],
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.25_mcp_discovery",
+          "note": "Search an MCP server’s hundred tools"
+        }
       ]
     },
     {
@@ -2342,8 +2368,8 @@
       "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
-          "title": "Permissions",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions and arithmetic. Each call inside still needs permission."
+          "title": "What a program may contain",
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic and plain data. Each call inside still needs permission."
         },
         {
           "title": "Call limit",
@@ -2448,7 +2474,7 @@
         },
         {
           "kind": "comparison",
-          "title": "When a finished read reaches the model",
+          "title": "Three ways to run the reads",
           "columns": [
             "How tools run",
             "When the model gets the sheet"
@@ -2490,7 +2516,10 @@
           ],
           "Tool(\"wait_tasks\""
         ],
-        "Next Request": [
+        "Overlap": [
+          "return [notice(NOTIFICATION + json.dumps(report"
+        ],
+        "Next Requests": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ]
       },

@@ -132,7 +132,8 @@ test("a lesson defines the words its figure uses before the figure", () => {
   const course = (d) => [Number(d.match(/^M(\d+) /)[1]), Number(d.match(/(\d+) \d+V\d+$/)[1]), d.split("Q").length - 1];
   for (const form of [discover, call]) {
     for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(form.includes(`</svg>${part}</span>`), part);
-    assert.ok(form.includes(">MCP Server<") && !/tools\/|mcp__|\(\)/.test(form));
+    // The server's tools are held by the names the model calls them by, mcp__<server>__<tool>; no call is code.
+    assert.ok(form.includes(">MCP Server<") && !/tools\/|\(\)/.test(form));
     // One stream out and one back, each drawn over and under the parts, so two lines that part round a part. The
     // stream lies on each part's own border, a pixel inside its box, and is a solid line with lights running down it.
     for (const which of ["out", "back"]) {
@@ -166,8 +167,8 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // server's two there, one after the other. In Call it holds all three.
   const tools = (form) => [...form.match(/<span class="sf-flow-tools"[^>]*>(.*?)<\/span><\/span>/s)[0]
     .matchAll(/class="player-chip actor-tool( is-new)?"[^>]*>([^<]+)</g)].map((m) => [m[2], Boolean(m[1])]);
-  assert.deepEqual(tools(discover), [["read_file", false], ["echo", true], ["write_file", true]]);
-  assert.deepEqual(tools(call), [["read_file", false], ["echo", false], ["write_file", false]]);
+  assert.deepEqual(tools(discover), [["read_file", false], ["mcp__example__word_count", true], ["mcp__example__shout", true]]);
+  assert.deepEqual(tools(call), [["read_file", false], ["mcp__example__word_count", false], ["mcp__example__shout", false]]);
   // A stream's name comes up with it, one at a time, in the same place over the row.
   for (const form of [discover, call]) assert.equal(new Set([...form.matchAll(/<small class="is-(?:out|back)" style="left:[\d.]+px;top:(\d+)px"/g)].map((m) => m[1])).size, 1);
   assert.ok(discover.includes(">asks for its tools<") && discover.includes(">the tools it offers<"));
@@ -188,7 +189,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // and its parameters, and the server's named for where they come from.
   const seen = leadSections("mcp")[1].figure;
   assert.equal(seen.split('class="sf-card"').length - 1, 3);
-  for (const name of ["read_file", "mcp__example__echo", "mcp__example__write_file"])
+  for (const name of ["read_file", "mcp__example__word_count", "mcp__example__shout"])
     assert.ok(seen.includes(`<code class="tw-part is-name">${name}</code>`), name);
   assert.equal(seen.split('class="tw-part is-does"').length - 1, 3);
   assert.equal(seen.split('class="tw-part is-takes"').length - 1, 3);

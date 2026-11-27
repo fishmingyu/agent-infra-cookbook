@@ -1,24 +1,18 @@
 import { call, plural, recorder } from "./film-kit.mjs";
+import { programCode, programMembers } from "./lesson-diagram-content.mjs";
 
-// ProgramTools.run in agent/ext/program.py, and the program the model sends to run_program.
-// The player draws the code once, so it names the setting instead of changing with it: without
-// ProgramTools the model runs the same steps itself, one tool call per request.
+// ProgramTools.run in agent/ext/program.py, and the program the model sends to run_program: the one the lesson's
+// figure shows and examples/20_programmatic.py runs. The player draws the code once, so it names the setting instead
+// of changing with it: without ProgramTools the model runs the same steps itself, one tool call per request.
+const PROGRAM = programCode.split("\n");
 const CODE = [
   "program = ProgramTools(reads, max_calls=max_calls)",
   "agent = Agent(tools=program.tools())  # or reads",
-  "people = members()",
-  "total = 0",
-  "for person in people:",
-  "    row = expense(member=person)",
-  '    total = total + row["amount"]',
-  "result = total  # all run_program returns",
+  ...PROGRAM.slice(0, -1),
+  `${PROGRAM.at(-1)}  # all run_program returns`,
 ];
 
-const MEMBERS = [
-  ["ada", 310],
-  ["bo", 275],
-  ["cy", 420],
-];
+const MEMBERS = programMembers;
 const NAMES = JSON.stringify(MEMBERS.map(([name]) => name)).replaceAll(",", ", ");
 const COUNT = ["zero", "one", "two", "three", "four", "five", "six"];
 const word = (n) => COUNT[n] ?? String(n);
@@ -61,11 +55,11 @@ function programFilm({ mode = "program" } = {}) {
       line: 1,
     });
     request.push(f.segment("model", "call", 20, { pending: true }));
-    f.event("model", "tool_calls · members()", "First it needs the names.", { line: 2, size: "+20" });
+    f.event("model", "tool_calls · members()", "First it needs the names.", { line: 3, size: "+20" });
     calls += 1;
     request.push(f.segment("tool", "names", 60));
     commit();
-    f.event("tool", `members() → ${NAMES}`, "The list joins history with its call, as one batch.", { ...call("members"), tag: "members", line: 2, size: "+60" });
+    f.event("tool", `members() → ${NAMES}`, "The list joins history with its call, as one batch.", { ...call("members"), tag: "members", line: 3, size: "+60" });
 
     f.phase("One row per request", `${capital(word(MEMBERS.length))} rows, ${word(MEMBERS.length)} requests. Each full row enters history, and every later request carries all of them.`);
     for (const [index, [name, amount]] of MEMBERS.entries()) {
@@ -73,20 +67,20 @@ function programFilm({ mode = "program" } = {}) {
       request.push(f.segment("model", "call", 20, { pending: true }));
       f.event("model", `request #${requests} → expense(member="${name}")`, index === 0
         ? `Request ${requests} carries the member list. The model asks for the first record.`
-        : `Request ${requests} carries every record so far, to ask for one more.`, { line: 5, size: "+20" });
+        : `Request ${requests} carries every record so far, to ask for one more.`, { line: 4, size: "+20" });
       calls += 1;
       request.push(f.segment("tool", name, ROW, { row: true }));
       commit();
       f.event("tool", `expense(member="${name}") → amount ${amount}`, index === 0
         ? "The whole record, amount and detail, joins history. The model needs only its amount."
-        : `Another ${ROW} units in history for one number.`, { ...call("expense"), tag: "expense", line: 5, size: `+${ROW}` });
+        : `Another ${ROW} units in history for one number.`, { ...call("expense"), tag: "expense", line: 4, size: `+${ROW}` });
     }
 
     f.phase(`Request ${CALLS_REQUESTS}: add up`, `${capital(word(CALLS_REQUESTS))} requests to add ${word(MEMBERS.length)} numbers. The model does the sum itself, reading ${MEMBERS.length * ROW} units of rows in its input.`);
     requests += 1;
-    f.event("loop", `request #${requests} → model · ${sum(request)} units`, "The last request carries every row. No tool is needed now.", { line: 6 });
+    f.event("loop", `request #${requests} → model · ${sum(request)} units`, "The last request carries every row. No tool is needed now.", { line: 5 });
     request.push(f.segment("model", "answer", 30));
-    f.event("model", ANSWER, `Right, after ${word(CALLS_REQUESTS)} requests. The model added ${MEMBERS.map(([, amount]) => amount).join(" + ")} itself.`, { size: "+30", seen: true, line: 7 });
+    f.event("model", ANSWER, `Right, after ${word(CALLS_REQUESTS)} requests. The model added ${MEMBERS.map(([, amount]) => amount).join(" + ")} itself.`, { size: "+30", seen: true, line: 6 });
     return { id: "program", code: CODE, phases: f.phases };
   }
 
@@ -96,7 +90,7 @@ function programFilm({ mode = "program" } = {}) {
     line: 1,
   });
   request.push(f.segment("model", "program", 90, { pending: true }));
-  f.event("model", 'tool_calls · run_program(code="people = …")', "Six lines of Python-subset code, sent as one tool argument.", {
+  f.event("model", `tool_calls · run_program(code="${PROGRAM[0]} …")`, `${capital(word(PROGRAM.length))} lines of Python-subset code, sent as one tool argument.`, {
     line: 1,
     size: "+90",
   });
@@ -111,27 +105,27 @@ function programFilm({ mode = "program" } = {}) {
   });
   calls += 1;
   local.push(f.segment("tool", "names", 60));
-  f.event("tool", `members() → ${NAMES}`, "An inner call goes through the registry like any call. Its result lands in people, not in history.", {
+  f.event("tool", `members() → ${NAMES}`, "An inner call goes through the registry like any call. The loop walks its result; history never holds it.", {
     ...call("members"),
     tag: "members",
-    line: 2,
+    line: 3,
     size: "+60",
   });
   f.event("runtime", 'check("expense", {"member": "ada"}) → None', "Each inner call passes the program's check, then the run's before_tool hooks. Approval is never assumed.", {
     tag: "guard",
-    line: 5,
+    line: 4,
   });
   let total = 0;
   for (const [index, [name, amount]] of MEMBERS.entries()) {
     if (calls === budget) {
       f.phase("The budget stops it", `Call ${calls + 1} is refused before it runs. No result is assigned, and calls already made are not undone.`);
       f.event("error", `call ${calls + 1} > max_calls ${budget} → ValueError`, '"program tool-call budget exhausted". The count is checked before the registry, so the call never runs.', {
-        line: 5,
+        line: 4,
       });
-      f.event("tool", `expense(member="${name}") · never runs`, "The last record is never read.", { ...call("expense", { skipped: true }), tag: "expense", line: 5 });
+      f.event("tool", `expense(member="${name}") · never runs`, "The last record is never read.", { ...call("expense", { skipped: true }), tag: "expense", line: 4 });
       f.event("runtime", "result = total · never assigned", "A program returns a result only if it reaches the end. The partial total stays inside.", {
         tag: "program",
-        line: 7,
+        line: 6,
         skipped: true,
       });
       request.push(f.segment("error", "error", 40));
@@ -139,7 +133,7 @@ function programFilm({ mode = "program" } = {}) {
       f.event("tool", "run_program → ValueError: budget exhausted", 'The tool result is {"error": {"type": "ValueError", …}}. The model sees the error, not a partial sum.', {
         ...call("run_program", { status: "error" }),
         tag: "program",
-        line: 7,
+        line: 6,
         size: "+40",
       });
       f.phase("Request 2: no total", `A program is not a transaction. It stopped after ${word(calls)} calls, and what those calls did stays done.`);
@@ -168,17 +162,17 @@ function programFilm({ mode = "program" } = {}) {
   f.phase("Only result returns", `Only {result, calls} returns to the model. ${sum(local)} units of rows stayed in the interpreter.`);
   f.event("runtime", `result = ${total} · calls = ${calls}`, "The program reached its end and assigned result, the one value run_program hands back.", {
     tag: "program",
-    line: 7,
+    line: 6,
   });
   request.push(f.segment("tool", "result", 20));
   commit();
   f.event("tool", `run_program → {"result": ${total}, "calls": ${calls}}`, "This small result commits with its call, as one batch. It is the program's only output.", {
     ...call("run_program"),
     tag: "program",
-    line: 7,
+    line: 6,
     size: "+20",
   });
-  f.event("runtime", `locals dropped · ${sum(local)} units never sent`, "people, row and every record go away with the interpreter. The model never reads them.", {
+  f.event("runtime", `locals dropped · ${sum(local)} units never sent`, "person, row and every record go away with the interpreter. The model never reads them.", {
     tag: "program",
   });
 
@@ -187,7 +181,7 @@ function programFilm({ mode = "program" } = {}) {
   requests = 2;
   f.event("loop", `request #2 → model · ${sum(request)} units`, "The second request holds your question, the program and its result.", { line: 1 });
   request.push(f.segment("model", "answer", 30));
-  f.event("model", ANSWER, `The same answer as ${word(CALLS_REQUESTS)} separate requests would give, from two.`, { size: "+30", seen: true, line: 7 });
+  f.event("model", ANSWER, `The same answer as ${word(CALLS_REQUESTS)} separate requests would give, from two.`, { size: "+30", seen: true, line: 6 });
   return { id: "program", code: CODE, phases: f.phases };
 }
 

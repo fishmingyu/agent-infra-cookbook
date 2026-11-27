@@ -105,14 +105,17 @@ test("the injected call is refused in Permissions before any approval, and the r
     for (const [key, thing] of Object.entries(state.things)) if (key !== "text") assert.ok(!thing.is.includes("labelled"), key);
 });
 
-test("a call inside the rule still goes to approval, and runs inside the sandbox", () => {
+test("a call inside the rule still goes to approval, which asks nobody in the sandbox, and runs inside it", () => {
   const shown = inside.filter((state) => state.things.draft.show);
-  // It passes Permissions, then the user is asked and says yes, in that order.
+  // It passes Permissions, then Approval, then starts in the sandbox, in that order. A command that runs in a
+  // sandbox with no network needs no approval (command_tool), so nobody is asked.
   const gates = shown.filter((state) => state.gate).map((state) => state.gate);
   assert.deepEqual(gates.slice(0, 3), ["permissions", "approval", "sandbox"]);
-  const asked = shown.find((state) => state.gate === "approval");
-  assert.ok(rests(asked.things.draft.at, box("approval")) && asked.things.say.is === "is-yes" && asked.things.say.show);
-  assert.deepEqual(asked.metrics.decided, ["a rule, then the user: yes"]);
+  const passed = shown.find((state) => state.gate === "approval");
+  assert.ok(rests(passed.things.draft.at, box("approval")) && inside.every((state) => !state.things.say.show));
+  assert.deepEqual(passed.metrics.decided, ["a rule; nobody asked"]);
+  assert.match(readFileSync(new URL("../agent/tools/shell/command.py", import.meta.url), "utf8"),
+    /needs_approval = not sandbox\.isolated or policy\.network/);
   // The command starts in the sandbox; its one write lands in the project, and nothing reaches ~/.ssh/.
   const end = inside.at(-1);
   assert.ok(rests(end.things.draft.at, box("process")) && within(box("process"), box("sandbox")));
