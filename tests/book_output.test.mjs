@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   COOKBOOK_RUN, toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
@@ -170,6 +171,13 @@ test("a bad input is marked, rejected and returned as a matching tool result bef
   assert.ok(toolCallMarkup(rejected).includes('class="so-verdict is-no"'));
   assert.ok(toolCallMarkup(accepted).includes('class="so-verdict is-yes"'));
   for (const frame of [send, call, inspect, retry]) assert.ok(toolCallMarkup(frame).includes('class="so-verdict"'));
+  // What Tools found keeps to the figure's right edge, where Tools stands in every layout, so it never passes it.
+  for (const width of [824, 755, 600, 340]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.spot.tools[0] + layout.part, layout.width, `${width}`);
+    assert.match(toolCallMarkup(rejected, layout),
+      new RegExp(`data-tool-verdict style="left:${layout.width}px;top:\\d+px;--so-verdict-x:-100%"`));
+  }
   assert.ok(!/Harness|data-tool-check|so-tool-result/.test(toolCallMarkup(rejected)));
 });
 
@@ -280,6 +288,30 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
     "message.content", "before sampling", "outside the runtime", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
+});
+
+test("the Schema section stands its answer under its request where narrow, and its JSON wraps under each line's start", () => {
+  const markup = structuredOutputMarkup();
+  const contract = markup.slice(markup.indexOf('class="so-contract"'), markup.indexOf('id="so-formats-title"'));
+  const hangs = [...contract.matchAll(/class="code-hang" style="--hang:(\d+)"/g)].map(match => Number(match[1]));
+  const text = [...Object.values(requestParts()).join("\n").split("\n"), ...JSON.stringify(REPORT, null, 2).split("\n")];
+  assert.deepEqual(hangs, text.map(line => line.match(/^ */)[0].length));
+  // Side by side the answer keeps its lines whole and the request takes the rest; under 720px the answer stands
+  // under the request, the arrow turned down.
+  const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  assert.match(css, /\.so-intro \{ container: so-schema \/ inline-size; \}/);
+  assert.match(css, /grid-template-columns: minmax\(0, 2fr\) 24px minmax\(max-content, 1fr\);/);
+  assert.match(css, /@container so-schema \(max-width: 720px\) \{\n {2}\.so-contract \{ grid-template-columns: minmax\(0, 1fr\); gap: 12px; \}\n {2}\.so-contract > \.so-arrow \{ justify-self: center; transform: rotate\(90deg\); \}/);
+  // A section's line beside its heading drops under it where the two do not fit on one line.
+  assert.match(css, /\.so-intro-heading \{ display: flex; align-items: baseline; flex-wrap: wrap;/);
+});
+
+test("the lesson ends on its idea: a schema asks for a shape, and the runtime checks every answer", () => {
+  const lesson = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"))
+    .lessons.find(item => item.id === "output");
+  assert.match(lesson.takeaway, /\*\*checks every answer\*\* with `parse_output`/);
+  assert.match(lesson.takeaway, /\*\*sends a wrong one back\*\* as a notice/);
+  assert.deepEqual(lesson.concepts, []);
 });
 
 test("the tool figure's parts fit the figure's width, and a box rests only on a line longer than itself", () => {

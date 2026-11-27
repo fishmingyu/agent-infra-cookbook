@@ -1,4 +1,4 @@
-import { highlightJSON } from "./highlight.mjs";
+import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
 import { PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
@@ -6,7 +6,6 @@ const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const arrow = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 8h19m-6-5 6 5-6 5"/></svg>`;
 const check = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>`;
-const json = value => highlightJSON(JSON.stringify(value, null, 2));
 
 export const REPORT_SCHEMA = {
   type: "object",
@@ -239,7 +238,7 @@ function toolJSONLines(source, frame, definition = false, writing = false) {
     const inside = token => field && frame.highlight && token === value
       ? `<mark class="so-value-${frame.highlight}">${token}</mark>` : token;
     const caret = writing && index === lines.length - 1 ? '<i class="so-tool-caret" aria-hidden="true"></i>' : "";
-    return `<span data-tool-line="${index}" class="so-tool-json-line${active ? " is-active" : ""}">${
+    return `<span data-tool-line="${index}" class="so-tool-json-line${active ? " is-active" : ""}"${hangStyle(line)}>${
       highlightJSON(line, inside)}${caret}</span>`;
   }).join("");
 }
@@ -305,14 +304,13 @@ const stageLines = layout => LINKS.map(([from, to]) => {
     : `<path d="M${ax + half} ${ay + 50}V${by - 6}M${ax + half - 4} ${ay + 56}l4-6 4 6M${ax + half - 4} ${
       by - 12}l4 6 4-6"/>`;
 }).join("");
-// What Tools found stands under it: nothing until a call has been checked. In three rows it keeps to the figure's
-// right edge, under Tools.
+// What Tools found stands under it: nothing until a call has been checked. Its words are wider than Tools, which
+// stands at the figure's right edge in every layout, so it keeps to that edge and never passes it.
 function toolStage(frame, layout = WIDE) {
   const verdict = frame.accepted ? ["yes", check, "Matches the schema"]
     : frame.phase === "reject" ? ["no", cross, frame.error.replace(/\.$/, "")] : ["", "", ""];
   const [tx, ty] = layout.spot.tools;
-  const place = layout.name === "wide" ? `left:${tx + layout.part / 2}px;top:${ty + 52}px`
-    : `left:${tx + layout.part}px;top:${ty + 52}px;--so-verdict-x:-100%`;
+  const place = `left:${tx + layout.part}px;top:${ty + 52}px;--so-verdict-x:-100%`;
   return `<div class="so-map-frame"><div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
     layout.name}:${layout.width}" style="width:${layout.width}px;height:${layout.height}px" role="img"
     aria-label="The parts the answer passes between">
@@ -414,12 +412,12 @@ export function structuredOutputMarkup() {
         <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
-          <pre class="so-request-context"><code>${highlightJSON(requestParts().before)}</code></pre>
-          <pre class="so-request-focus"><code>${highlightJSON(requestParts().schema)}</code></pre>
-          <pre class="so-request-context"><code>${highlightJSON(requestParts().after)}</code></pre>
+          <pre class="so-request-context"><code>${hangingLines(requestParts().before)}</code></pre>
+          <pre class="so-request-focus"><code>${hangingLines(requestParts().schema)}</code></pre>
+          <pre class="so-request-context"><code>${hangingLines(requestParts().after)}</code></pre>
         </div></div><span class="so-arrow" aria-hidden="true">${arrow}</span>
         <div class="so-example"><h3>Response · Answer</h3><span>JSON in <code>message.content</code></span>
-          <pre><code>${json(REPORT)}</code></pre></div></div>
+          <pre><code>${hangingLines(JSON.stringify(REPORT, null, 2))}</code></pre></div></div>
     </section>
     <section class="so-section" aria-labelledby="so-formats-title">
       <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>

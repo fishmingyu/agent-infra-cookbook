@@ -32,6 +32,14 @@ export function highlightJSON(source, inside = (text) => text) {
   return mark(source, /"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g, kindOf, inside);
 }
 
+// A line of code's indent, for the line to hang under its own start when it wraps (`.code-hang` in styles.css).
+export const hangStyle = (line) => ` style="--hang:${line.match(/^ */)[0].length}"`;
+
+// Code set a line to a block, each wrapping two places in from its own start, so a wrapped part never reads as a
+// line of its own. `highlight` colours one line.
+export const hangingLines = (source, highlight = highlightJSON) => source.split("\n").map((line) =>
+  `<span class="code-hang"${hangStyle(line)}>${highlight(line) || " "}</span>`).join("");
+
 // Python source, one line or many. The name after def or class is the defined name.
 export function highlightPython(source, inside = (text) => text) {
   let defining = false;

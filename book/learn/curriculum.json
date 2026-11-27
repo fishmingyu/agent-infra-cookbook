@@ -589,6 +589,8 @@
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
+      "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value.",
+      "concepts": [],
       "source": "agent/model/output.py",
       "code": [
         "agent/model/output.py::parse_output"

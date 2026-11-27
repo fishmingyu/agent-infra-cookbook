@@ -9,12 +9,20 @@
 .so-intro-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
 .so-intro-heading h2 { flex: none; margin: 0; }
 .so-lesson .so-subtitle { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+/* The request and the answer it brings back, side by side where the section has room for both: the answer's lines
+   whole, the request's whole or wrapped under their own start. Narrower, the answer stands under the request, the
+   arrow pointing down. */
+.so-intro { container: so-schema / inline-size; }
 .so-contract {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 24px minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 2fr) 24px minmax(max-content, 1fr);
   align-items: center;
   gap: 20px;
   margin: 20px 0;
+}
+@container so-schema (max-width: 720px) {
+  .so-contract { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .so-contract > .so-arrow { justify-self: center; transform: rotate(90deg); }
 }
 /* The request is a card as the response beside it is: its name inside, the code on the card. */
 .so-request-source { min-width: 0; padding: 16px 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
@@ -310,10 +318,9 @@
 .so-tool-json-line {
   display: block;
   min-height: 1.45em;
-  padding: 0 12px;
+  padding: 0 12px 0 calc(12px + var(--hang-at));
   color: var(--muted);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 .so-tool-json-line .syntax-key, .so-tool-json-line .syntax-string,

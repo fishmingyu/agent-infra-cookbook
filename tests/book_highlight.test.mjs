@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { highlightJSON, highlightPython } from "../book/learn/highlight.mjs";
+import { readFileSync } from "node:fs";
+import { hangingLines, hangStyle, highlightJSON, highlightPython } from "../book/learn/highlight.mjs";
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
 const plain = (markup) => markup.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
@@ -40,4 +41,20 @@ test("text is escaped, and a decoration never reaches a key or a comment", () =>
     '{<span class="syntax-key">&quot;x&quot;</span>: <span class="syntax-string">&quot;<b>x</b>&quot;</span>}',
   );
   assert.equal(highlightPython("x  # x", tag), '<b>x</b>  <span class="syntax-comment"># x</span>');
+});
+
+test("a line of code that wraps hangs two places in from its own start, never at the line's left edge", () => {
+  const source = '{\n  "description": "Read the text of a local file.",\n    "x": 1\n}';
+  const lines = [...hangingLines(source).matchAll(/<span class="code-hang" style="--hang:(\d+)">(.*?)<\/span>(?=<span class="code-hang"|$)/g)];
+  assert.deepEqual(lines.map((line) => Number(line[1])), [0, 2, 4, 0]);
+  assert.deepEqual(lines.map((line) => plain(line[2])), source.split("\n"));
+  assert.equal(hangStyle("      }"), ' style="--hang:6"');
+  // The stylesheet takes the indent and two places more as the line's left padding, and pulls its first line back.
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.code-hang, \.tw-code-line, \.so-tool-json-line \{\n {2}--hang-at: calc\(\(var\(--hang, 0\) \+ 2\) \* 1ch\);\n {2}text-indent: calc\(-1 \* var\(--hang-at\)\);/);
+  assert.match(css, /\.code-hang \{ display: block; padding-left: var\(--hang-at\); white-space: pre-wrap; \}/);
+  const walkthrough = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  assert.match(walkthrough, /\.tw-code-line \{ display: block; padding-left: var\(--hang-at\);/);
+  const output = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  assert.match(output, /\.so-tool-json-line \{[^}]*padding: 0 12px 0 calc\(12px \+ var\(--hang-at\)\);/);
 });

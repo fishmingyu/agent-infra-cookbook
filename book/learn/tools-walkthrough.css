@@ -49,8 +49,11 @@
 .walkthrough pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere; }
 .walkthrough pre code { display: block; white-space: normal; font: 400 var(--text-xs) / 1.65 var(--mono); color: var(--ink); }
 .walkthrough .tw-python code { font-size: var(--text-sm); }
-.tw-code-line { display: block; white-space: pre-wrap; }
-.tw-focus-line { margin-inline: -8px; padding-inline: 8px; border-radius: var(--radius-sm); background: var(--accent-pale); }
+.tw-code-line { display: block; padding-left: var(--hang-at); white-space: pre-wrap; }
+.tw-focus-line {
+  margin-inline: -8px; padding-inline: calc(8px + var(--hang-at)) 8px;
+  border-radius: var(--radius-sm); background: var(--accent-pale);
+}
 .walkthrough .tw-match { padding: 1px 2px; border-radius: 2px; background: var(--accent-pale); color: var(--accent-ink); font: inherit; font-weight: 600; }
 .tw-binding { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tw-binding code { font: 600 var(--text-sm) / 1.55 var(--mono); color: var(--accent-ink); }
@@ -767,7 +770,7 @@
 .tw-part.is-does { --part-line: color-mix(in srgb, var(--ok) 45%, var(--surface)); --part-pale: var(--ok-pale); }
 .tw-part.is-takes { --part-line: var(--fig-store-line); --part-pale: var(--fig-store-pale); }
 .tw-card > .tw-part { padding: 5px 8px; border-radius: var(--radius-sm); }
-.tw-code-line.tw-part { margin-inline: -8px; padding-inline: 7px; border-block: 0; }
+.tw-code-line.tw-part { margin-inline: -8px; padding-inline: calc(7px + var(--hang-at)) 7px; border-block: 0; }
 .tw-code-line.tw-part.is-first { margin-top: 4px; padding-top: 2px; border-top: 1px solid var(--part-line); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .tw-code-line.tw-part.is-last { margin-bottom: 4px; padding-bottom: 2px; border-bottom: 1px solid var(--part-line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
 .tw-code-line.tw-part.is-first.is-last { border-radius: var(--radius-sm); }

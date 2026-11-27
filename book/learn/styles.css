@@ -1616,3 +1616,11 @@ li {
 .syntax-comment {
   color: var(--faint);
 }
+/* A line of code that wraps hangs two places in from its own start, so what wraps never reads as a line of its own.
+   `--hang` is the line's indent (hangStyle in highlight.mjs); a line with padding of its own adds it to `--hang-at`. */
+.code-hang, .tw-code-line, .so-tool-json-line {
+  --hang-at: calc((var(--hang, 0) + 2) * 1ch);
+  text-indent: calc(-1 * var(--hang-at));
+  overflow-wrap: break-word;
+}
+.code-hang { display: block; padding-left: var(--hang-at); white-space: pre-wrap; }
