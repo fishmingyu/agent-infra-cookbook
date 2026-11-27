@@ -112,7 +112,7 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
   assert.match(player, /strokeDashoffset: length \}/);
   assert.match(player, /node\.removeAttribute\("marker-end"\)/);
   // On a phone a scene with no clock scrolls to what the frame shows anew.
-  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) followChange\(before, current\);/);
+  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) \(current\.transfers\?\.length \? followCells : followChange\)\(before, current\);/);
   // There the tree is wide enough that a version's name stands beside a Refused pill.
   assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
 });
@@ -161,25 +161,51 @@ test("a seek, backwards or across frames, settles everything at once and sends n
   }
 });
 
-test("in Agent Teams what changes place travels: each task, message and notice arrives by a transfer", () => {
+test("in Agent Teams one pill at most travels a step, by its own column or the lane, and what it causes waits for it", () => {
   const diagram = lessonDiagrams.teams;
-  const kinds = new Map(diagram.cells.map(cell => [cell.id, cell]));
-  for (const { before, after } of steps.filter(step => step.id === "teams")) {
+  const cells = new Map(diagram.cells.map(cell => [cell.id, cell]));
+  // The member a cell stands in, the one it is, or none for a task, whose row spans every column.
+  const member = key => cells.get(key).kind === "member" ? key : cells.get(key).member ?? null;
+  const teams = steps.filter(step => step.id === "teams");
+  for (const { before, after } of teams) {
+    const where = after.caption.slice(0, 40);
+    // Parallel calls are one pill, and a call that only makes something appear sends none.
+    assert.ok(after.transfers.length <= 1, `${where}: ${after.transfers.length} pills`);
     const plan = motionPlan(before, after, diagram, "play");
-    for (const key of plan.changed) {
-      const cell = kinds.get(key);
-      const appears = before.cells[key].tone === "idle" && after.cells[key].tone !== "idle";
-      const leaves = before.cells[key].tone !== "idle" && after.cells[key].tone === "idle";
-      // Only what a person typed into a member's Session appears where it is written.
-      if (appears && cell.kind !== "member" && cell.role !== "user") {
-        assert.ok(after.transfers.some(move => move.to === key), `${key} arrives`);
+    const [move] = plan.transfers;
+    if (move) {
+      // A pill keeps to its own column: down (or up) it, to a task on the Board or a row of the same member; or, by
+      // the lane over the Board, to another member's mailbox, the last place in that column, so it crosses nobody's
+      // rows.
+      const [from, to] = [member(move.from), member(move.to)];
+      if (move.path === "column") assert.ok(from === to || from === null || to === null, `${where}: ${move.from} → ${move.to}`);
+      else {
+        assert.equal(move.path, "lane", where);
+        assert.ok(from && to && from !== to && cells.get(move.to).kind === "mail", `${where}: ${move.from} → ${move.to}`);
       }
-      if (leaves) assert.ok(after.transfers.some(move => move.from === key), `${key} leaves as a pill`);
+      // Its source changes first; everything else it causes changes as it lands, or a stagger after. Only the mark of
+      // the step before, a row's new fill settling, goes as the step starts.
+      for (const key of plan.changed) {
+        const [was, now] = [before.cells[key], after.cells[key]];
+        if (key === move.from || was.tone === "ok" && now.tone === "quiet" && was.status === now.status) continue;
+        assert.ok(plan.moments[key] >= move.land, `${where}: ${key} changes at ${plan.moments[key]}, before ${move.land}`);
+      }
+      assert.ok(plan.moments[move.from] === undefined || plan.moments[move.from] <= move.depart, where);
+    } else if (after.cascade.length) {
+      // With nothing travelling, the cause shows first and its effects follow it, a stagger apart.
+      const order = after.cascade.map(group => Math.max(...group.map(key => plan.moments[key] ?? 0)));
+      order.slice(1).forEach((moment, i) => assert.equal(moment - order[i], MOTION.stagger, where));
     }
   }
+  assert.ok(teams.some(({ after }) => after.transfers[0]?.path === "lane"));
+  // Each member's Session stands over its mailbox, and the lane runs between the members and the Board.
+  const markup = lessonDiagramMarkup("teams");
+  for (const section of markup.split('class="team-member"').slice(1))
+    assert.ok(section.indexOf("<h4>Session</h4>") < section.indexOf("<h4>Mailbox</h4>"));
+  assert.ok(markup.indexOf("data-lane") > markup.indexOf("team-members") && markup.indexOf("data-lane") < markup.indexOf("team-board"));
   // A member's rows keep their room while unseen, and "Empty" holds the first row's place, so nothing moves.
   assert.match(css, /:is\(\.team-row, \.team-task\)\[aria-hidden="true"\] \{ visibility: hidden; \}/);
-  assert.match(lessonDiagramMarkup("teams"), /class="team-empty" data-empty>Empty</);
+  assert.match(markup, /class="team-empty" data-empty>Empty</);
 });
 
 test("the cursor stands under the bars, which are opaque, and a bar's words stay inside it", () => {

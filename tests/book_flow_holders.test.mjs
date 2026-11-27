@@ -190,7 +190,7 @@ test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their d
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
   const sizes = groups.map(({ rows }) => rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
-  assert.deepEqual(sizes, [[4800], [1640, 1660, 4060]]);
+  assert.deepEqual(sizes, [[4800], [1730, 1660, 4060]]);
   for (const { rows } of groups) for (const [, segments, note] of rows)
     assert.equal(note, `${segments.reduce((sum, [, units]) => sum + units, 0).toLocaleString("en-US")} tokens`);
 });
@@ -252,6 +252,42 @@ function pillBox(body, [x, y]) {
 const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 // A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.
 const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
+
+test("in the figures of who holds state a pill at rest always stands inside a part, never on a line or an outline", () => {
+  // A request to review, a decision, a read of the journal, a write and its reply, and a revision the app hands on:
+  // each travels from the part that sends it into the part that takes it, and rests only there.
+  const wrong = [];
+  for (const id of ["durable", "approvals", "coordination"]) {
+    const parts = flowParts(id);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    frames(id).forEach((state, n) => {
+      for (const [key, thing] of Object.entries(state.things)) {
+        const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+        if (!box) continue;
+        const [x, y] = thing.at;
+        const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+          && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+        if (!holder) wrong.push(`${id} frame ${n + 1}: ${key} rests in no part`);
+        else if (!within(box, holder.box)) wrong.push(`${id} frame ${n + 1}: ${key} crosses ${holder.part}'s outline`);
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+  // What travels between two parts goes along the line it lights: the question along "ask", the decision along
+  // "decide", and the revision the app hands Bo down "read" and up "new run".
+  const lanes = (id) => Object.fromEntries(flowMarkup(id).replace(/\s+/g, " ")
+    .matchAll(/data-edge="([^"]+)"[^>]*d="M(\d+) (\d+)[HV](\d+)"/g).map(([, edge, x, y, end]) => [edge, [x, y, end].map(Number)]));
+  const run = frames("approvals"), ask = lanes("approvals");
+  const asked = run.find((state) => state.active.includes("ask")), decided = run.find((state) => state.active.includes("decide"));
+  assert.equal(asked.things.asked.at[1], ask.ask[1]);
+  assert.equal(decided.things.approved.at[1], ask.decide[1]);
+  const coordination = frames("coordination");
+  const read = coordination.find((state) => state.active.includes("read")), started = coordination.find((state) => state.active.includes("new-run"));
+  assert.equal(read.things.latest.at[0], lanes("coordination").read[0]);
+  assert.equal(started.things.latest.at[0], lanes("coordination")["new-run"][0]);
+  // The board never hands on a revision: no line runs from the report to the board.
+  assert.ok(!flowMarkup("coordination").includes('data-edge="latest"'));
+});
 
 test("a pill resting in a part stands inside it and never on the part's name", () => {
   const ids = course.lessons.map((item) => item.id).filter(hasFlow);

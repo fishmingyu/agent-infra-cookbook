@@ -73,6 +73,12 @@
    A narrow page scrolls the stage sideways rather than shrinking it. */
 .flow { margin-top: 16px; }
 .flow-viewport { overflow-x: auto; padding: 24px 20px; }
+/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it. */
+.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
+.flow-viewport[data-more="left right"] {
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+}
 .flow-stage { position: relative; margin: 0 auto; }
 .flow-lines { position: absolute; inset: 0; }
 .flow-lines path { fill: none; stroke: var(--wire); stroke-width: 1.5; }
@@ -370,6 +376,8 @@
 .flow-edge-label.is-off { opacity: 0; }
 /* A line's name that says what the line is, not what is moving on it, stays shown. */
 .flow-edge-label.is-still { opacity: 1; }
+/* A still name of a line whose part a stage does without fades with it, as a line's name over it does. */
+.flow-edge-label.is-still.is-off { opacity: 0.3; }
 .flow-lines path[data-edge].is-active { stroke: var(--accent); stroke-width: 2.4; }
 .flow-lines marker path.flow-active-head { fill: var(--accent); }
 /* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. At rest the line is
@@ -683,12 +691,16 @@
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
 /* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
    lower line of a pair. On the line a place is on, the name takes the line's colour. */
+/* A stage shrunk to its card shrinks its words with it; a line's name, the smallest of them, is scaled back up from
+   its end nearest the line so it stands at 11px on the screen (flow.mjs sets --name-scale), and at its own size on a
+   stage drawn at full size. */
 .flow-wire-name {
-  position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
-  color: var(--muted);
+  position: absolute; transform-origin: left bottom; transform: translateY(-100%) scale(var(--name-scale, 1));
+  white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
+.flow-wire-name.is-below { transform-origin: left top; transform: scale(var(--name-scale, 1)); }
+.flow-edge-label { transform-box: fill-box; transform-origin: center; transform: scale(var(--name-scale, 1)); }
 /* An active line is told by its colour: weight never signals state. */
-.flow-wire-name.is-below { transform: none; }
 .flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }

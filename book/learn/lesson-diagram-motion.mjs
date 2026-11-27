@@ -9,6 +9,12 @@ export const FRAME_MS = 1850;
 // How long one unit of the figure's time axis plays.
 export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTION.unit);
 
+// How long a pill takes on its way: `travel`, and half again for one that goes by the lane between two places (down,
+// across and up), so its speed stays near a straight trip's. A transfer's `path` says how it goes: none, straight from
+// where it leaves to where it lands; "column", straight down or up its own column; "lane", down its column to the
+// scene's lane, along the lane and up the column it goes to (Agent Teams).
+export const travelMs = move => Math.round(MOTION.travel * (move.path === "lane" ? 1.5 : 1));
+
 const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail === b.detail
   && (a.elapsed ?? 0) === (b.elapsed ?? 0) && a.coverage === b.coverage;
 
@@ -59,18 +65,22 @@ export function motionPlan(before, after, diagram, mode = "play") {
       // Pills that leave one place together set off a little apart, so each is seen.
       const twins = after.transfers.slice(0, index).filter(other => other.from === move.from).length;
       const depart = after.sequence ? leave : base + lead + twins * MOTION.stagger;
-      const land = depart + Math.round(MOTION.travel * LANDS);
+      const land = depart + Math.round(travelMs(move) * LANDS);
       transfers.push({ ...move, depart, land });
       if (after.sequence) leave = land + MOTION.fade;
     }
   }
   const landed = Math.max(base, ...transfers.map(move => move.land));
+  // A cascade is the effects of one cause, in the order they follow it: each group a `stagger` after the one before,
+  // from where the pill lands, or from the frame's start where nothing travels.
+  const cascade = new Map((after.cascade ?? []).flatMap((group, index) => group.map(id => [id, index])));
   const moments = {};
   for (const id of changed) {
     const cell = byId.get(id), was = before.cells[id], now = after.cells[id];
     const arrival = transfers.find(move => move.to === id);
     const sent = transfers.find(move => move.from === id);
     if (!play) moments[id] = 0;
+    else if (cascade.has(id)) moments[id] = (transfers.length ? landed : base) + cascade.get(id) * MOTION.stagger;
     else if (arrival) moments[id] = arrival.land;
     // A source that leaves goes as its pill sets off; one that stays shows its change first.
     else if (sent) moments[id] = now.tone === "idle" ? sent.depart : base;
@@ -98,7 +108,7 @@ export function motionPlan(before, after, diagram, mode = "play") {
     clock?.duration ?? 0,
     ...bars.map(bar => bar.delay + bar.duration),
     ...coverage.map(item => item.delay + item.duration),
-    ...transfers.map(move => move.depart + MOTION.travel),
+    ...transfers.map(move => move.depart + travelMs(move)),
     ...Object.values(moments).map(moment => moment + MOTION.fade),
   ];
   const end = Math.max(0, ...ends);
@@ -142,7 +152,61 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     };
   }
 
-  function transfer({ from, to, fromAnchor, toAnchor, text }, delay, state) {
+  // A pill that goes by right angles, as Agent Teams sends one. It keeps to its own column, as near the column's right
+  // edge as its width lets it, where rows seldom have words: straight down (or up) the column to where it lands, or
+  // down to the scene's lane (`[data-lane]`), along the lane and up the column it goes to. A column is a cell's
+  // `[data-member]`; a cell in none, as a task on the Board is, is reached in the column the pill goes down.
+  function routed(move, a, b, delay, bounds) {
+    const zoom = overlay.currentCSSZoom || 1;
+    const token = document.createElement("span");
+    token.className = "diagram-transfer";
+    token.textContent = move.text;
+    overlay.append(token);
+    const half = token.getBoundingClientRect().width / 2;
+    const column = id => cells.get(id).closest("[data-member]")?.getBoundingClientRect();
+    const x = (box, cell) => box ? box.right - half - 10 : cell.left + cell.width / 2;
+    const x0 = x(column(move.from) ?? column(move.to), a);
+    const [y0, y1] = [a.top + a.height / 2, b.top + b.height / 2];
+    let points = [[x0, y0], [x0, y1]];
+    if (move.path === "lane") {
+      const lane = scene.querySelector("[data-lane]").getBoundingClientRect();
+      const ly = lane.top + lane.height / 2, x1 = x(column(move.to), b);
+      points = [[x0, y0], [x0, ly], [x1, ly], [x1, y1]];
+    }
+    // In the scene's own pixels, from where the pill sets off.
+    const local = points.map(([px, py]) => [(px - bounds.left) / zoom, (py - bounds.top) / zoom]);
+    const [sx, sy] = local[0];
+    token.style.left = sx + "px";
+    token.style.top = sy + "px";
+    const legs = local.slice(1).map(([px, py], i) => Math.hypot(px - local[i][0], py - local[i][1]));
+    const total = legs.reduce((sum, leg) => sum + leg, 0) || 1;
+    const shares = legs.map((_, i) => legs.slice(0, i + 1).reduce((sum, leg) => sum + leg, 0) / total);
+    const point = share => {
+      const i = Math.max(0, shares.findIndex(end => share <= end + 1e-9));
+      const start = i ? shares[i - 1] : 0, part = shares[i] > start ? (share - start) / (shares[i] - start) : 1;
+      const [ax, ay] = local[i], [bx, by] = local[i + 1];
+      return [ax + (bx - ax) * part, ay + (by - ay) * part];
+    };
+    const pose = (share, opacity) => {
+      const [px, py] = point(share);
+      return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
+    };
+    // It fades in where it leaves, eases into its way, keeps one speed round its corners, eases out and fades as it
+    // lands, at the moment the plan says.
+    const corners = shares.slice(0, -1).filter(share => share > 0.06 && share < 0.97);
+    const when = share => 0.14 + (LANDS - 0.14) * (share - 0.05) / 0.93;
+    animate(token, [
+      { ...pose(0, 0), offset: 0, easing: MOTION.fadeEase },
+      { ...pose(0.05, 1), offset: 0.14, easing: corners.length ? "cubic-bezier(0.32, 0, 1, 1)" : MOTION.travelEase },
+      ...corners.map((share, i) => ({ ...pose(share, 1), offset: when(share),
+        easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.22, 1)" : "linear" })),
+      { ...pose(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
+      { ...pose(1, 0), offset: 1 },
+    ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
+  }
+
+  function transfer(move, delay, state) {
+    const { from, to, fromAnchor, toAnchor, text } = move;
     const bounds = scene.getBoundingClientRect();
     const anchor = (cellId, part) => {
       const child = part && cells.get(cellId).querySelector(`[data-anchor="${CSS.escape(part)}"]`);
@@ -154,6 +218,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       return new DOMRect(box.left, box.top, Math.max(2, box.width * elapsed), box.height);
     };
     const a = anchor(from, fromAnchor), b = anchor(to, toAnchor);
+    if (move.path) return routed(move, a, b, delay, bounds);
     let startX = a.left + a.width / 2, endX = b.left + b.width / 2;
     if (a.right < b.left) {
       startX = a.right - Math.min(12, a.width / 2);

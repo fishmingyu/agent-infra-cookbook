@@ -5,6 +5,18 @@
 /* A cell holds the old words while they fade out over the new ones (a .figure-ghost, stage.css). */
 .lesson-diagram [data-cell] { position: relative; }
 .lesson-diagram-scroll { overflow-x: auto; }
+/* A scene that scrolls inside its card, as on a phone, fades at an edge past which there is more of it; a schedule's
+   left edge holds its lanes' pinned names, so only its right edge fades. */
+.lesson-diagram-scroll[data-more="right"],
+.lesson-diagram-scroll:has(.diagram-schedule)[data-more="left right"] {
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
+.lesson-diagram-scroll:not(:has(.diagram-schedule))[data-more="left"] {
+  mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
+}
+.lesson-diagram-scroll:not(:has(.diagram-schedule))[data-more="left right"] {
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+}
 .diagram-scene {
   position: relative;
   min-width: 600px;
@@ -187,7 +199,7 @@
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
 .schedule-bar[data-cell="request-2"] { padding-inline: 2px; }
-.schedule-bar[data-cell="parent-wait"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"]) { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
 [data-lesson-diagram="async"] .schedule-group .schedule-bar,
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"]) {
   --bar-fill: var(--fig-tool-pale);
@@ -259,25 +271,26 @@
   visibility: visible;
   transition: opacity var(--motion-fade) ease-out, visibility 0s;
 }
+/* Each stage's clock runs down its own group: One Child, Two Children, then Without Waiting. */
 [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor {
   bottom: auto;
-  height: 50px;
+  height: 141px;
 }
 [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
-  top: 64px;
+  top: 153px;
   bottom: auto;
-  height: 191px;
+  height: 195px;
 }
 /* Keep Talking plays on the group under the saved units, with a clock of its own. */
-[data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 303px; }
+[data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 394px; }
 /* In a narrow column each lane's name stands over its bars, so each group starts lower. */
 @container (max-width: 560px) {
-  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor { height: 69px; }
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor { height: 184px; }
   [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
-    top: 83px;
-    height: 249px;
+    top: 196px;
+    height: 257px;
   }
-  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 380px; }
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 499px; }
 }
 [data-lesson-diagram="subagents"] .diagram-time-guides { bottom: 4px; }
 [data-lesson-diagram="subagents"] .schedule-difference > span { background: var(--surface); }
@@ -451,6 +464,11 @@
   background: var(--chip);
 }
 .team-row.is-mail { grid-template-columns: minmax(0, 1fr); }
+/* The mailbox is one line: its name, then its one message or "Empty", so the Board stands close under the members. */
+.team-place.is-mailbox { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 10px; }
+.team-place.is-mailbox > h4 { padding-top: 6px; }
+/* The lane over the Board, along which mail goes from one member's column to another's; nothing stands in it. */
+.team-lane { height: 30px; margin: -14px 0 -14px; }
 .team-row[data-tone="active"] { background: var(--accent-pale); }
 .team-row[data-tone="ok"] { background: var(--ok-pale); }
 .team-row .player-chip { grid-row: 1 / span 2; align-self: start; }
@@ -478,18 +496,9 @@
 .team-needs { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
 .team-task .diagram-detail { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
 .team-task .diagram-status { text-align: right; }
-/* In a narrow column the members stand one under another, and a task's needs and owner under its name, so the whole
-   team fits without scrolling sideways. */
-@container (max-width: 560px) {
-  [data-lesson-diagram="teams"] .diagram-scene { min-width: 0; }
-  .team-members { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; }
-  .team-member { grid-row: auto; grid-template-rows: none; padding: 0; }
-  .team-member + .team-member { padding-top: 14px; border-top: 1px solid var(--line); border-left: 0; }
-  .team-task { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 1px; }
-  .team-task .team-needs, .team-task .diagram-detail { grid-column: 2; }
-  .team-task .team-needs:empty { display: none; }
-  .team-task .diagram-status { grid-column: 3; grid-row: 1; }
-}
+/* On a phone the team keeps its three columns side by side, as wide as a tablet draws them, and scrolls inside its
+   card: stood one under another they made a figure three screens tall, with its sentence and controls far under what
+   a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). */
 
 /* Isolation Levels: four levels side by side under the page whose order they run. Each is its lines over the walls
    between it and the host's kernel, and the host's kernel runs along the foot under all four, with what a way out needs
@@ -857,19 +866,25 @@
   position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
   left: calc(var(--ss-from) / var(--ss-span) * 100%); width: calc((var(--ss-to) - var(--ss-from)) / var(--ss-span) * 100% - 3px);
   top: calc(var(--ss-slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
-  border: 1px solid var(--fig-tool-line); border-radius: var(--radius-sm);
+  border: 1px solid transparent; border-radius: var(--radius-sm);
   background: var(--fig-tool-pale); color: var(--ink);
   transition: --ss-from var(--glide), --ss-to var(--glide), --ss-slot var(--glide);
 }
 .ss-bar > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-xs) / 1.25 var(--sans); }
-/* An amount is a number: shown whole, or not at all where the bar cannot hold it (the bar's title says it). */
-.ss-bar > span { white-space: nowrap; color: var(--muted); font: 400 var(--text-xs) / 1.25 var(--mono); }
+/* A bar's row is a status pill, as the diagram above draws it when the table is complete: a total in `ok`, the failed
+   clerk's in `danger`. It shows whole, or not at all where the bar cannot hold it (the bar's title says it). */
+.ss-bar > span {
+  justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--radius-sm);
+  background: var(--ok-pale); color: var(--ok); font: 400 var(--text-xs) / 16px var(--sans); white-space: nowrap;
+}
+.ss-bar > span::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ss-bar.is-tight > span { visibility: hidden; }
-.ss-bar.is-error { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); background: var(--danger-pale); color: var(--danger); }
-.ss-bar.is-error > span { color: var(--danger); }
+.ss-bar.is-error { background: var(--danger-pale); color: var(--danger); }
+.ss-bar.is-error > span { background: var(--danger-pale); color: var(--danger); }
 .ss-lane.is-parent .ss-bar { top: 4px; }
-.ss-bar.is-wait { border-style: dashed; border-color: var(--line-strong); background: var(--surface); color: var(--muted); }
-.ss-bar.is-answer { border-color: var(--fig-model-line); background: var(--accent-pale); color: var(--accent-ink); }
+.ss-bar.is-wait { background: var(--sunken); color: var(--muted); }
+.ss-bar.is-answer { background: var(--accent-pale); color: var(--accent-ink); }
+@media (forced-colors: active) { .ss-bar { border-color: CanvasText; } .ss-bar > span { border: 1px solid CanvasText; } }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }
 @media (prefers-reduced-motion: reduce) { .swarm-slots, .ss-bar, .ss-ticks span { transition: none; } }
 /* On a phone a unit of the knob's time keeps the least width at which every bar holds its name whole (`--unit-min`,

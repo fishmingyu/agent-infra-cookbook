@@ -116,6 +116,12 @@ test("the Subagents figure plays examples/10_subagents.py and the meals reader o
   assert.match(frames("subagents").find(frame => frame.caption.startsWith("At 3")).caption,
     /requests’ from wait_agent, httpx’s as a notice/);
   assert.match(ten, /^licence text in the parent's history: False$/m);
+  // The request drawn to scale for two children is the parent's last: its system prompt, then its history up to the
+  // answer, as the example records it, a tool result from wait_agent and the notice among them.
+  const context = lesson.resources.find(block => block.kind === "context");
+  const parent = context.groups[1].rows[0][1].map(([, , tone]) => tone);
+  assert.deepEqual(parent, ["system", ...ten.match(/^parent's history: (.+)$/m)[1].split(", ").slice(0, -1)]);
+  assert.ok(context.legend.some(([tone]) => tone === "notice") && /illustrative/.test(context.note));
   // With max_running = 1 the second spawn is refused while the first child reads.
   assert.match(ten, /the second spawn is refused: 1 subagents are already running/);
   assert.match(frames("subagents")[0].caption, /\*\*max_running = 1\*\*.*the spawn for requests is refused/);

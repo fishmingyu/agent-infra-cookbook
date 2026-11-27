@@ -9,6 +9,9 @@ import { PHONE_QUERY } from "./timeline.mjs";
 export const SLOTS = ITEMS.length;
 export const START = 3; // the lesson's diagram runs three clerks at a time
 const ANSWER = 2; // the parent reads the table and answers, as the diagram draws it
+// A clerk's row is its total or, for the clerk that failed, the diagram's word for it, each a status pill as the
+// diagram's last frame draws it, so the two figures read alike.
+const UNREADABLE = "Unreadable";
 const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
 export const COLUMNS = ITEMS.reduce((sum, { time }) => sum + time, 0) + ANSWER;
 
@@ -74,14 +77,15 @@ export function swarmSlotsMarkup() {
         `<span data-tick="${tick}" style="--tick:${tick}"${tick > axisSpan(START) ? ' class="is-past"' : ""}>${tick}</span>`)
         .join("")}</div></div>
       <div class="ss-lane is-parent"><span class="ss-name">Parent</span><div class="ss-track">
-        <div class="ss-bar is-wait" data-bar="wait"><b>Waiting for the table</b></div>
-        <div class="ss-bar is-answer" data-bar="answer"><b>Answer</b></div></div></div>
+        <div class="ss-bar is-wait" data-bar="wait"><b>Waiting for the table</b><span>${SLOTS} rows</span></div>
+        <div class="ss-bar is-answer" data-bar="answer"><b>Answer</b><span>${
+          ITEMS.filter((item) => !item.error).length} of ${SLOTS} totals</span></div></div></div>
       <div class="ss-slots">
         ${Array.from({ length: SLOTS }, (_, slot) => `<div class="ss-lane" data-slot="${slot}"><span class="ss-name">Slot ${
           slot + 1}</span><div class="ss-track"></div></div>`).join("")}
         <div class="ss-bars">${ITEMS.map(({ item, answer, error }) => `<div class="ss-bar${error ? " is-error" : ""}"
           data-bar="${item}" title="${escape(`${title(item)}: ${error ?? answer}`)}"><b>${title(item)}</b><span>${
-          escape(error ? "error" : answer.replace(/ EUR$/, ""))}</span></div>`).join("")}</div>
+          escape(error ? UNREADABLE : answer)}</span></div>`).join("")}</div>
       </div>
     </div>
     <div class="flow-foot is-ruled"><div class="flow-said-now"><p aria-live="polite" data-slots-line></p>${
@@ -97,12 +101,14 @@ export function mountSwarmSlots(root) {
   if (!el) return;
   const bars = el.querySelector(".ss-bars");
   let shown = START;
-  // An amount stays only where the bar, at the width it is moving to, holds it whole.
+  // A status stays only where the bar, at the width it is moving to, holds it whole.
   const fit = () => {
     const plan = swarmSchedule(shown), unit = bars.clientWidth / axisSpan(shown);
-    for (const lane of plan.lanes) {
-      const bar = el.querySelector(`[data-bar="${lane.item}"]`);
-      bar.classList.toggle("is-tight", bar.querySelector("span").scrollWidth + BAR_INSET > (lane.end - lane.start) * unit);
+    const spans = [...plan.lanes.map((lane) => [lane.item, lane.end - lane.start]), ["wait", plan.table],
+      ["answer", plan.answer - plan.table]];
+    for (const [key, span] of spans) {
+      const bar = el.querySelector(`[data-bar="${key}"]`);
+      bar.classList.toggle("is-tight", bar.querySelector("span").scrollWidth + BAR_INSET > span * unit);
     }
   };
   const show = (maxRunning) => {

@@ -44,6 +44,8 @@
 .sf-seg.is-user { background: var(--actor-you-fill, var(--fig-you-line)); }
 .sf-seg.is-assistant { background: var(--actor-model-fill, var(--fig-model-line)); }
 .sf-seg.is-tool, .sf-seg.is-tools { background: var(--actor-tool-fill, var(--fig-tool-line)); }
+/* A notice is an entry the runtime adds, so it takes the runtime's grey, paler than the system prompt's. */
+.sf-seg.is-notice { background: color-mix(in srgb, var(--actor-runtime-fill, var(--line-strong)) 45%, var(--surface)); }
 .sf-seg.is-messages { background: var(--actor-model-fill, var(--fig-model-line)); }
 .sf-seg.is-needed { background: var(--actor-session-fill, var(--fig-store-line)); }
 .sf-seg.is-unrelated { background: color-mix(in srgb, var(--actor-session-fill, var(--fig-store-line)) 40%, var(--surface)); }

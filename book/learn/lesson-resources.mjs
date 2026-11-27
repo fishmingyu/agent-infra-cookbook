@@ -84,10 +84,12 @@ function resource(block, id) {
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
-    // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends.
+    // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends. Their sizes are
+    // the book's, not an example's, and the `note` under them says so.
     case "context":
       return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
-        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}${requestBars(block.groups, block.legend)}</section>`;
+        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}${requestBars(block.groups, block.legend)}${
+        block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
   }
 }
 

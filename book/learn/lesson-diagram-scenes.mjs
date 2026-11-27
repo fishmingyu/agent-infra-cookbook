@@ -60,7 +60,10 @@ function schedule(id, spec, cell) {
           ${name(item.name, item.part)}
           ${item.rows.map(lane).join("")}
         </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
-        ${lane(0)}
+        <div class="schedule-group">
+          ${name("One Child", "multi")}
+          ${lane(0)}${lane(6)}
+        </div>
         <div class="schedule-group">
           ${name("Two Children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
@@ -159,13 +162,17 @@ function teamScene(_id, spec, _cell, item) {
       <span class="team-task-what">${escape(def.what)}</span><span class="team-needs">${escape(def.needs)}</span>
       ${changing(state.detail, state.status)}</div>`;
   };
+  // A member's Session stands over its mailbox, so the mailbox is the last place in its column, next to the lane over
+  // the Board along which mail goes from one member to another: a message rises from the lane into a mailbox, and
+  // from the mailbox into the Session's last row, crossing nobody's rows.
   const member = def => `<section class="team-member" data-member="${def.id}">${head(def)}
-    <div class="team-place"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
-      <span class="team-empty" data-empty>Empty</span></div></div>
     <div class="team-place"><h4>Session</h4><div class="team-slot">${of("entry", def.id).map(entry).join("")}</div></div>
+    <div class="team-place is-mailbox"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
+      <span class="team-empty" data-empty>Empty</span></div></div>
   </section>`;
   return `<div class="diagram-team">
     <div class="team-members">${of("member").map(member).join("")}</div>
+    <div class="team-lane" data-lane aria-hidden="true"></div>
     <section class="team-board"><div class="team-board-head">${name("Board · Task List")}</div>
       <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty" data-empty>No tasks yet</span></div>
     </section>

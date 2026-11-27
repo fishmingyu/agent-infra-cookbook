@@ -42,8 +42,8 @@ export function lessonDiagramState(id, position) {
       }
     }
   }
-  const { caption, during, links, changes, time, transfers, sequence, hold, then } = frames[index];
-  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade } = frames[index];
+  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, cells, changed: Object.keys(changes) };
 }
 
 // The least width of one unit of a schedule's time at which nothing in it is cut: every bar holds its name and the
@@ -254,6 +254,29 @@ export function mountLessonDiagram(root, id) {
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
+  // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view:
+  // the cells it changes and where its pills leave and land, set in the middle if they fit, and otherwise the place
+  // the last pill lands. A cell as wide as the card, as a task on the Board is, always shows in part and leads
+  // nowhere. What travels is drawn in the scene, so it scrolls with it.
+  function followCells(before, after) {
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const view = scroller.getBoundingClientRect(), reach = 96;
+    const changed = Object.keys(after.cells).filter(key => JSON.stringify(after.cells[key]) !== JSON.stringify(before.cells[key]));
+    const middle = key => {
+      const box = cellNodes.get(key)?.getBoundingClientRect();
+      return box && box.width && box.width < view.width ? box.left + box.width / 2 : null;
+    };
+    const xs = [...changed, ...after.transfers.flatMap(move => [move.from, move.to])].map(middle).filter(x => x !== null);
+    if (!xs.length) return;
+    const [left, right] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
+    if (left >= view.left && right <= view.right) return;
+    const landing = after.transfers.map(move => middle(move.to)).filter(x => x !== null).at(-1);
+    const target = right - left <= view.width ? (left + right) / 2 : landing ?? xs.at(-1);
+    scroller.scrollTo({ left: scroller.scrollLeft + target - view.left - view.width / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+
   function paintPlay() {
     playState(play, timer !== null ? "pause" : finished ? "replay" : "play");
     el.dataset.playing = String(timer !== null);
@@ -285,7 +308,8 @@ export function mountLessonDiagram(root, id) {
     const moving = mode === "tick" || mode === "step" ? "play" : "jump";
     canvas.dataset.settled = String(moving === "jump");
     paint();
-    if (!playhead) followChange(before, current);
+    // A frame whose pills travel follows them and the cells they reach; one that only shows something follows that.
+    if (!playhead) (current.transfers?.length ? followCells : followChange)(before, current);
     const said = sentencePlan(current, moving, motion.enter(before, current, diagram, moving, snapshot));
     awaitingEvidence = said.at > 0;
     canvas.dataset.settled = String(!awaitingEvidence);
@@ -438,7 +462,16 @@ export function mountLessonDiagram(root, id) {
     }
     const zoom = stageZoom(scroller.clientWidth, parseFloat(getComputedStyle(canvas).minWidth) || 0, phone.matches, 1);
     if (zoom < 1) canvas.style.zoom = String(zoom);
+    edges();
   };
+  // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css).
+  const edges = () => {
+    const more = [];
+    if (scroller.scrollLeft > 1) more.push("left");
+    if (scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1) more.push("right");
+    scroller.dataset.more = more.join(" ");
+  };
+  scroller.addEventListener("scroll", edges, { passive: true });
   const sizing = new ResizeObserver(() => fitScene());
   sizing.observe(scroller);
   const refitPhone = () => fitScene(true);
@@ -454,6 +487,7 @@ export function mountLessonDiagram(root, id) {
     resize?.disconnect();
     refit.disconnect();
     sizing.disconnect();
+    scroller.removeEventListener("scroll", edges);
     phone.removeEventListener("change", refitPhone);
     document.removeEventListener("visibilitychange", visibility);
     releaseGuides();

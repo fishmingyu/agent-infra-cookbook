@@ -1686,10 +1686,12 @@ const durable = {
       name: "Save the call",
       hide: BEFORE_CRASH,
       frames: [
+        // What the journal and the order system send comes out of them: a read leaves the record it reads, and a
+        // reply leaves the order system, so nothing stands on a line or over a part's outline before it travels.
         { caption: "The model asks to record order 41.", ...startHidden({ call: REST.loop, attempt: storeRow(1),
-          none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: REST.tools, first: keptRow(0), memo: [690, AT.reply],
-          read: [348, AT.read], unknown: REST.loop, again: REST.tools, second: keptRow(1), keyed: REST.tools,
-          known: [690, AT.reply] }), call: { at: REST.loop, show: true, is: "" } },
+          none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: REST.tools, first: keptRow(0),
+          memo: [AT.outside, AT.reply], read: storeRow(1), unknown: REST.loop, again: REST.tools, second: keptRow(1),
+          keyed: REST.tools, known: [AT.outside, AT.reply] }), call: { at: REST.loop, show: true, is: "" } },
         { caption: "The call is saved in the journal before it runs.", call: { at: storeRow(0) }, active: ["save"],
           metrics: { journal: "the call" } },
       ],
@@ -1700,10 +1702,9 @@ const durable = {
       frames: [
         { caption: "An attempt is saved, then Tools sends the write.", attempt: { show: true }, write: { show: true },
           active: [], metrics: { journal: "attempt 1" } },
-        { write: { at: [690, AT.write] }, active: ["write"] },
-        { caption: "The order system records order 41.", write: { show: false }, first: { show: true },
-          metrics: { orders: "1" } },
-        { caption: "Its confirmation comes back to the worker.", memo: { show: true }, active: ["reply"] },
+        { caption: "The order system records order 41.", write: { show: false, at: [AT.outside, AT.write] },
+          first: { show: true }, active: ["write"], metrics: { orders: "1" } },
+        { caption: "Its confirmation comes back to the worker.", memo: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The confirmation is only in the worker’s memory.", memo: { at: REST.memory }, active: [] },
       ],
     },
@@ -1721,9 +1722,10 @@ const durable = {
     {
       name: "Resume",
       hide: AFTER_CRASH,
+      // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
-        { caption: "It finds an attempt with no saved result.", read: { at: REST.loop }, active: [] },
+        { caption: "Worker B starts on the same journal." },
+        { caption: "It reads an attempt with no saved result.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
           none: { show: false }, interrupted: { show: true }, active: ["save"],
           metrics: { journal: ["result: effect unknown", "warn"] } },
@@ -1739,23 +1741,22 @@ const durable = {
         { caption: "Had the tool been marked safe to repeat, it would run attempt 2.", unknown: { show: false },
           interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
           metrics: { journal: "attempt 2", result: "—" } },
-        { again: { at: [690, AT.write] }, active: ["write"] },
-        { caption: "The order system records a second order 41.", again: { show: false }, second: { show: true, is: "is-breach" },
-          active: [], metrics: { orders: ["2", "bad"] } },
+        { caption: "The order system records a second order 41.", again: { show: false, at: [AT.outside, AT.write] },
+          second: { show: true, is: "is-breach" }, active: ["write"], metrics: { orders: ["2", "bad"] } },
       ],
     },
     {
       name: "Repeat, keyed",
       tag: "fix",
       hide: AFTER_CRASH,
+      // The same crash replayed: the second order goes with the sentence that says attempt 2 now carries a key.
       frames: [
-        { caption: "Now the write carries an operation ID that the order system keeps.", second: { show: false },
-          keyed: { show: true }, metrics: { orders: "1" } },
-        { keyed: { at: [690, AT.write] }, active: ["write"] },
-        { caption: "It finds order 41 under that key and records nothing new.", keyed: { show: false },
-          first: { is: "is-landed" }, active: [], metrics: { orders: ["1", "ok"] } },
-        { caption: "It answers with the order it already has.", known: { show: true }, active: ["reply"] },
-        { known: { at: REST.tools }, active: [] },
+        { caption: "From the same crash, attempt 2 now carries an operation ID.", second: { show: false },
+          keyed: { show: true }, active: [], metrics: { orders: "1" } },
+        { caption: "The order system finds order 41 under it and records nothing new.",
+          keyed: { show: false, at: [AT.outside, AT.write] }, first: { is: "is-landed" }, active: ["write"],
+          metrics: { orders: ["1", "ok"] } },
+        { caption: "It answers with the order it already has.", known: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved, and the run goes on.", known: { show: false },
           saved: { show: true, is: "is-landed" }, active: ["save"],
           metrics: { journal: "the result", result: ["order 41", "ok"] } },
@@ -1764,10 +1765,12 @@ const durable = {
   ],
 };
 
-// Durable approvals (agent/ext/durable.py, examples/16_durable.py). A call that needs a person's decision is
+// Durable approvals (agent/ext/durable.py, examples/21_approvals.py). A call that needs a person's decision is
 // saved with that decision pending, and no attempt is spent. A worker that stops leaves both in the journal; the
 // next worker waits for the same decision and asks nobody again. The decision is saved with the call it is for,
-// so the tool runs once it is approved, and a second call gets a decision of its own.
+// so the tool runs once it is approved, and a second call gets a decision of its own. The question leaves the
+// call it is about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands
+// on the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
   subtitle: "Worker A stops while Kim reviews it, and Worker B picks up the same call",
@@ -1789,17 +1792,15 @@ const approvals = {
   gates: [],
   lanes: [
     ...holdLanes({ save: "save", read: "read", write: "write", reply: "confirm" }),
-    { id: "ask", label: "ask", y: 56, from: 670, to: 744 },
-    { id: "decide", label: "decide", y: 120, from: 744, to: 670 },
+    { id: "ask", label: "ask", y: storeRow(0)[1], from: 670, to: 744 },
+    { id: "decide", label: "decide", y: storeRow(1)[1], from: 744, to: 670 },
   ],
   things: {
     call: record("record_order(41)"),
     pending: record("41: decision pending", "is-missing"),
     approved: `<span class="flow-pill is-entry">${MARK.done}41: approved</span>`,
-    ask: `<span class="flow-pill">review order 41</span>`,
     asked: `<span class="flow-pill is-there">order 41 to review</span>`,
     read: record("41: decision pending"),
-    yes: `<span class="flow-say"><b class="when-yes">${MARK.done}approve</b></span>`,
     write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     confirmed: `<span class="flow-pill is-result">order 41 recorded</span>`,
@@ -1813,14 +1814,13 @@ const approvals = {
       hide: BEFORE_CRASH,
       frames: [
         { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: REST.loop,
-          pending: storeRow(1), approved: storeRow(1), ask: [706, 56], asked: [882, 92], read: [348, AT.read],
-          yes: [706, 120], write: REST.tools, order: [882, 248], confirmed: [690, AT.reply], result41: storeRow(2), call99: REST.loop,
-          pending99: storeRow(3) }),
+          pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
+          write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(2),
+          call99: REST.loop, pending99: storeRow(3) }),
           call: { at: REST.loop, show: true, is: "" } },
         { caption: "The call is saved with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
           active: ["save"], metrics: { pending: "1", decision: ["pending", "warn"] } },
-        { caption: "Kim is asked to review it.", ask: { show: true }, active: ["ask"] },
-        { ask: { show: false }, asked: { show: true }, active: [] },
+        { caption: "Kim is asked to review it.", asked: { show: true, at: [AT.outside, storeRow(0)[1]] }, active: ["ask"] },
       ],
     },
     {
@@ -1836,24 +1836,23 @@ const approvals = {
     {
       name: "Resume",
       hide: AFTER_CRASH,
+      // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
-        { caption: "It waits for the same decision and asks nobody again.", read: { at: REST.loop }, active: [] },
+        { caption: "Worker B starts on the same journal." },
+        { caption: "It finds the decision still pending, so it waits and asks nobody again.",
+          read: { show: true, at: REST.loop }, active: ["read"] },
       ],
     },
     {
       name: "Decide",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Kim approves order 41.", read: { show: false }, asked: { show: false }, yes: { show: true, is: "is-yes" },
-          active: ["decide"] },
-        { caption: "The decision is saved with the call it is for.", yes: { show: false }, pending: { show: false },
-          approved: { show: true, is: "is-landed" }, active: [], metrics: { pending: "0", decision: ["approved", "ok"] } },
-        { caption: "The checks pass, and Tools records order 41.", write: { show: true } },
-        { write: { at: [690, AT.write] }, active: ["write"] },
-        { write: { show: false }, order: { show: true }, active: [], metrics: { orders: "1" } },
-        { caption: "The order system confirms it to Tools.", confirmed: { show: true }, active: ["reply"] },
-        { confirmed: { at: REST.tools }, active: [] },
+        { caption: "Kim approves order 41, and the decision is saved with its call.", read: { show: false },
+          asked: { show: false }, pending: { show: false }, approved: { show: true, is: "is-landed", at: storeRow(1) },
+          active: ["decide"], metrics: { pending: "0", decision: ["approved", "ok"] } },
+        { caption: "The checks pass, and Tools records order 41.", write: { show: true }, active: [] },
+        { write: { show: false, at: [AT.outside, AT.write] }, order: { show: true }, active: ["write"], metrics: { orders: "1" } },
+        { caption: "The order system confirms it to Tools.", confirmed: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved with the call, and the call is done.", confirmed: { show: false },
           result41: { show: true, is: "is-landed" }, active: ["save"] },
       ],
@@ -1874,17 +1873,23 @@ const approvals = {
 // of one shared report. The board records who owns each task and which revision of the report a draft starts from.
 // It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
 // draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
-// The metrics use the board's task statuses. tests/book_multi_agent_examples.test.mjs runs the example and compares.
-const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276] };
+// The metrics use the board's task statuses. No worker tool reads the report: the app reads revision 1 and starts
+// Bo's new run with it, so that revision travels through the app, under the board, and never through it.
+// tests/book_multi_agent_examples.test.mjs runs the example and compares.
+const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
+  app: [20, 340, 1000, 72] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
 const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
-  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212],
+  appRead: [882, restIn(BOARD.app)[1]], appStart: [145, restIn(BOARD.app)[1]] };
+// The app is not part of the board's work until Bo starts again, so the stages before it do without it.
+const NO_APP = ["app"];
 const coordination = {
   title: "Bo’s Appendix Meets a Newer Report",
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 412],
   metrics: [
     { id: "revision", label: "Report revision", start: "0" },
     { id: "ada", label: "Ada’s task", start: "running" },
@@ -1895,6 +1900,7 @@ const coordination = {
     { id: "bo", label: "Bo", box: BOARD.bo, top: true, as: "multi" },
     { id: "board", label: "Board", box: BOARD.board, top: true, family: "data" },
     { id: "report", label: "Shared Report", box: BOARD.report, top: true, family: "data" },
+    { id: "app", label: "App", box: BOARD.app, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],
@@ -1904,7 +1910,8 @@ const coordination = {
     { id: "bo-submit", label: "submit", y: 218, from: 270, to: 370 },
     { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
     { id: "publish", label: "publish", y: 138, from: 670, to: 744 },
-    { id: "latest", label: "latest", y: 176, from: 744, to: 670 },
+    { id: "read", label: "read", x: 882, from: 296, to: 340, labelAt: [906, 322], still: true, of: "app" },
+    { id: "new-run", label: "new run", x: 145, from: 340, to: 296, labelAt: [184, 322], still: true, of: "app" },
   ],
   things: {
     adaDraft: `<span class="flow-pill">introduction · from rev 0</span>`,
@@ -1925,6 +1932,7 @@ const coordination = {
   stages: [
     {
       name: "Claim",
+      off: NO_APP,
       frames: [
         { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
           boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
@@ -1936,6 +1944,7 @@ const coordination = {
     },
     {
       name: "Publish",
+      off: NO_APP,
       frames: [
         { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
         { caption: "The report is still at revision 0, so the board publishes it.", adaDraft: { at: SHEET.check },
@@ -1948,6 +1957,7 @@ const coordination = {
     {
       name: "Old revision",
       tag: "problem",
+      off: NO_APP,
       frames: [
         { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
@@ -1960,10 +1970,11 @@ const coordination = {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "Bo is given revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
-          active: ["latest"] },
-        { latest: { at: SHEET.read }, active: ["bo-back"] },
-        { caption: "Bo’s new draft starts from revision 1.", latest: { show: false }, boDraft: { show: false },
+        { caption: "The app reads revision 1 of the report.", refused: { show: false },
+          latest: { show: true, at: SHEET.appRead }, active: ["read"] },
+        { caption: "It starts a new run for Bo with that text.", latest: { at: SHEET.appStart }, active: [] },
+        { latest: { at: SHEET.read }, active: ["new-run"] },
+        { caption: "Bo adds the appendix to revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
         { caption: "Revision 2 keeps the introduction and adds the appendix.", boNew: { show: false }, other: { show: false },
@@ -3262,6 +3273,8 @@ const cut = (lane, boxes) => {
 };
 // How far a line's name stands from its line: half a pill and a little more, so a pill resting on the line clears it.
 const NAME_CLEAR = 15;
+// The least size, in pixels on the screen, at which a line's name stands on a stage shrunk to its card.
+export const LEAST_NAME = 11;
 // A line is the lower of a pair when another line over the same stretch runs close above it.
 const lowerOfPair = (lane, lanes) => lanes.some((other) => other !== lane && other.y !== undefined
   && other.y < lane.y && lane.y - other.y < 50
@@ -3282,6 +3295,28 @@ const geometry = (scene) => ({
 });
 
 export const hasFlow = (id) => id in FLOWS;
+
+// Where a frame acts, in the stage's x: [leftmost, rightmost, where it ends]. It spans every place a thing it shows,
+// hides, moves or changes stands before or after, and the ends of a line it starts to use; it ends where the last
+// thing it moves arrives. A frame that changes nothing on the stage has no reach.
+export function frameReach(before, after, lanes) {
+  const xs = [], ends = [];
+  for (const [key, now] of Object.entries(after.things)) {
+    const was = before.things[key];
+    if (!was.show && !now.show) continue;
+    const moved = was.at[0] !== now.at[0] || was.at[1] !== now.at[1];
+    if (moved) {
+      xs.push(was.at[0], now.at[0]);
+      ends.push(now.at[0]);
+    } else if (was.show !== now.show || was.is !== now.is) xs.push(now.at[0]);
+  }
+  for (const lane of lanes) {
+    if (!lane.id || !after.active.includes(lane.id) || before.active.includes(lane.id)) continue;
+    xs.push(...(lane.y !== undefined ? [lane.from, lane.to] : lane.x !== undefined ? [lane.x] : []));
+  }
+  if (!xs.length) return undefined;
+  return [Math.min(...xs), Math.max(...xs), ends.at(-1) ?? (Math.min(...xs) + Math.max(...xs)) / 2];
+}
 
 // How every thing stands after frame `to` of stage `stage`: the frames before it, applied in order.
 export function flowState(id, stage, to, { layout = id === "sessions" ? "overview" : undefined } = {}) {
@@ -3500,12 +3535,26 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   let lastWidth = -1;
 
   // A column narrower than the stage shrinks it to the column; only on a phone, where that would leave its words too
-  // small to read, does it stop shrinking and scroll sideways inside the card instead.
+  // small to read, does it stop shrinking and scroll sideways inside the card instead. A line's name, the smallest
+  // words on the stage, is scaled back up to stand at 11px on the screen at least (`--name-scale`, read by
+  // tools-walkthrough.css); on a stage drawn at its own size it keeps its size.
   function fit() {
     const style = getComputedStyle(viewport);
     const room = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     drawing.style.zoom = stageZoom(room, scene.size[0], matchMedia(PHONE_QUERY).matches);
+    const zoom = Number(drawing.style.zoom) || 1;
+    const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
+    drawing.style.setProperty("--name-scale", Math.max(1, LEAST_NAME / size / zoom));
+    edges();
   }
+  // A stage that scrolls says on which side there is more of it: that edge fades (tools-walkthrough.css).
+  function edges() {
+    const more = [];
+    if (viewport.scrollLeft > 1) more.push("left");
+    if (viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1) more.push("right");
+    viewport.dataset.more = more.join(" ");
+  }
+  viewport.addEventListener("scroll", edges, { passive: true });
 
   // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
   function paint() {
@@ -3621,8 +3670,25 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     saved[id] = stage;
     current = stateFor(scene, stage, frame);
     paint();
+    follow(frameReach(before, current, place.lanes));
     const moves = motion.reduced.matches ? "settle" : mode;
     return motion.enter(planFlowMotion(before, current, { ...place, start: frame === 0 }, moves), snapshot);
+  }
+
+  // A stage that scrolls inside its card, as on a phone, keeps what a frame does in view: where it acts stays put if
+  // it already shows, and otherwise the stage glides to put it in the middle, or, when it is wider than the card, to
+  // put the place where it ends in view. Things travel on the stage, so they move with it.
+  function follow(reach) {
+    if (!reach || viewport.scrollWidth <= viewport.clientWidth + 1) return;
+    const zoom = drawing.currentCSSZoom || Number(drawing.style.zoom) || 1;
+    const view = viewport.getBoundingClientRect(), left = drawing.getBoundingClientRect().left;
+    const at = (x) => left + x * zoom - view.left;
+    const [from, to, end] = [at(reach[0]), at(reach[1]), at(reach[2])];
+    const margin = 16;
+    if (from >= margin && to <= view.width - margin) return;
+    const middle = to - from <= view.width - 2 * margin ? (from + to) / 2 : end;
+    viewport.scrollTo({ left: viewport.scrollLeft + middle - view.width / 2,
+      behavior: motion.reduced.matches ? "instant" : "smooth" });
   }
 
   function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }
@@ -3758,6 +3824,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   motion.reduced.addEventListener("change", still);
   return () => {
     stop(); motion.clear(); resize.disconnect(); releaseGuides(); releaseTabs(); offscreen.disconnect();
+    viewport.removeEventListener("scroll", edges);
     document.removeEventListener("visibilitychange", hidden);
     motion.reduced.removeEventListener("change", still);
   };

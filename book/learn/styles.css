@@ -1202,14 +1202,31 @@ button.lesson-step:hover { background: var(--hover); }
   display: grid;
   gap: 2px;
 }
+/* A title is text that wraps like any line: its icon rides on its last word, and a source's mark hangs before it so a
+   second line starts under the title's first word. */
 .more-list a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   justify-self: start;
   font-size: var(--text-body);
   font-weight: 600;
   color: var(--ink);
+}
+.more-list a.has-logo {
+  padding-left: 24px;
+  text-indent: -24px;
+}
+.more-list .more-end {
+  white-space: nowrap;
+}
+.more-list .more-end .icon {
+  margin-left: 6px;
+  vertical-align: 0;
+}
+.more-list a .more-logo {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -2px;
+  text-indent: 0;
 }
 /* The Run trace entry reads as a link beside the others; it opens the run under the lists, and its chevron turns. */
 .more-list .more-trace {

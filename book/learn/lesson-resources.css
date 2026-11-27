@@ -134,6 +134,8 @@
   max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
 }
 .resource-context .sf-legend { padding-left: 166px; }
+/* What the sizes are, under the requests: a note, quieter than the text over them. */
+.resource-context > p.lead-note { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--faint); }
 @container (max-width: 560px) {
   .resource-context .sf-bar-row, .resource-context .sf-bar-row:has(.sf-bar.is-open) {
     grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label note" "bar bar"; gap: 4px 12px;

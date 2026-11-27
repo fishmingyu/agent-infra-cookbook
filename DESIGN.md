@@ -252,13 +252,19 @@ rules:
 
 - A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
   (`stageZoom` in `timeline.mjs`). Only on a phone (600px and under) do they stop shrinking, a flow figure at 0.8
-  and a diagram at its own size, and scroll inside the card.
+  and a diagram at its own size, and scroll inside the card. A line's name, the smallest words on a stage, is scaled
+  back up so it never stands under 11px on the screen. A figure that scrolls fades the edge past which there is more
+  of it (a schedule only its right edge, where its left holds the lanes' names), and keeps what a step does in view:
+  a flow figure glides to the place a step acts, and a figure of places, as Agent Teams is on a phone, to the
+  member a step changes or where its pill lands. Agent Teams keeps its three members side by side on a phone and
+  scrolls, so its sentence and controls stand a screen under what a step changes, not three.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
   the axis scrolls to keep the clock, or the day picked, in view. Agent Swarm's slots span only the run picked, so
-  they keep the card's width, and an amount too long for its bar is left to the bar's title. A number or a name is
-  never cut to make room.
+  they keep the card's width; each bar ends in a status pill as the diagram over it draws its last frame (a total in
+  `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is left to the bar's title. A number or a
+  name is never cut to make room.
 - A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
   arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
@@ -410,7 +416,10 @@ in the configuration column. Status uses text as well as semantic colour.
   pair, so a thing resting on a line never covers a name. A thing on its way rests in the part it goes to, never on a
   line shorter than itself, and never over another thing: a hold gives way as the settlement that replaces it
   arrives. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
-  came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
+  came by. What a part sends leaves from inside it, as a read leaves the record it reads and a reply the system that
+  gives it, travels along the line it lights and lands in the part it goes to, so it never stands across an outline;
+  where no line runs between two parts, as from a store to a worker the app starts, it goes by a part that does join
+  them (Agent Coordination's App), never across a third part. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
   stays, as in Retrieval and Tool search. A figure of places has no box around a place: a row or a column holds
@@ -492,8 +501,9 @@ in the configuration column. Status uses text as well as semantic colour.
   lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
   restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
 - **Go deeper:** two lists, "In the repository" and "In other agents". An entry is a linked title (`body`, 600) and one
-  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
-  The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
+  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour,
+  which hangs before the title so a second line starts under its first word; the link's icon rides on the title's
+  last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
   it opens the trace under both lists, and the chevron turns.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
@@ -706,7 +716,9 @@ by default), so the same verdict has the same colour in every lesson.
 Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
-side, with no window when the window is not the subject. A diagram reserves
+side, with no window when the window is not the subject. Its messages are the ones its example sends, in their
+roles (a notice in a paler grey than the system prompt); where the example prints no sizes, a note under the
+requests says the sizes are illustrative. A diagram reserves
 space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
 grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
 frames for reading. Pause freezes both motion and reading time. Reduced motion shows the settled state. The optional
@@ -741,6 +753,13 @@ interrupts a motion starts from where the cursor and the bars stand, so nothing 
 first row arrives. In a figure that grows, as a tree of versions does, the line to a new version draws from its
 parent over `grow`, and the version fades in as the line's tip reaches it; on a phone, where such a figure scrolls
 inside its card, it scrolls to the version a frame shows anew.
+
+A step is read as one cause and its effects, so at most one pill travels in it: calls made together are one pill
+("claim T1, T2 at revision 0"), and a call that only makes something appear sends none; it shows on its caller, and
+what it makes fades in where it stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's
+places stand in columns, as Agent Teams' members do, a pill goes by right angles and keeps to its own column: down
+or up it, or down to the lane over the Board, along the lane and up into the column it goes to, never across another
+member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight trip's.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and

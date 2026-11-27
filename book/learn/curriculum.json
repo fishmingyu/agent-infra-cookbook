@@ -2727,7 +2727,7 @@
                       "assistant"
                     ],
                     [
-                      "requests licence",
+                      "requests",
                       2800,
                       "tool"
                     ]
@@ -2766,9 +2766,24 @@
                       "",
                       20,
                       "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      30,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "notice"
                     ]
                   ],
-                  "1,640 tokens"
+                  "1,730 tokens"
                 ],
                 [
                   "First child’s request",
@@ -2815,7 +2830,7 @@
                       "assistant"
                     ],
                     [
-                      "requests licence",
+                      "requests",
                       2800,
                       "tool"
                     ]
@@ -2841,8 +2856,13 @@
             [
               "tool",
               "tool result"
+            ],
+            [
+              "notice",
+              "notice"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none. The parent’s request ends as its example records it: requests’ answer from wait_agent, then httpx’s as a notice."
         },
         {
           "kind": "diagram"
@@ -2893,6 +2913,7 @@
       "source": "agent/ext/subagents.py",
       "code": [
         "agent/ext/subagents.py::Subagents.spawn",
+        "agent/ext/subagents.py::Subagents.wait",
         "agent/ext/subagents.py::Subagents.check",
         "agent/ext/subagents.py::Subagents.send",
         "agent/ext/subagents.py::Subagents.finished"
@@ -2915,6 +2936,10 @@
           ]
         ],
         "Compare": [
+          [
+            "child.thread.join(min(POLL, remaining))",
+            5
+          ],
           "notices = [_notice(child) for child in ready]"
         ],
         "Without Waiting": [
@@ -3145,7 +3170,8 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none."
         },
         {
           "kind": "diagram"
@@ -3184,7 +3210,7 @@
             "time.sleep(POLL)"
           ]
         ],
-        "A Failure Is a Row": [
+        "One Clerk Fails": [
           "results[index] = _result(report",
           "return \"\\n\".join(_row("
         ],
@@ -3356,7 +3382,8 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example counts messages instead: 2, 4 and 6."
         },
         {
           "kind": "comparison",
@@ -3850,7 +3877,7 @@
           "= self._call(call)",
           [
             "elif attempts and not (safe",
-            "\"error\": {\"type\": reason[0]"
+            6
           ]
         ],
         "Repeat": [
@@ -4145,7 +4172,8 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none."
         },
         {
           "kind": "diagram"
@@ -4179,10 +4207,10 @@
               "**Esc** stops the response or tool call"
             ],
             [
-              "In Codex",
+              "On Codex’s Prompting page",
               "**Enter** steers the current turn",
               "**Tab** queues it for the next turn",
-              "Not named on its **prompting page**"
+              "—"
             ]
           ]
         }

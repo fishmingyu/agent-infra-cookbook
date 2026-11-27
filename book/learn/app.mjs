@@ -478,14 +478,18 @@ const LOGO = {
 };
 
 // One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
-// starts with that agent's mark.
-const moreEntry = (href, title, note, source = "") =>
-  html`<li>
-    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}
-      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(title)}
-      ${icon(/^https?:/.test(href) ? "external" : "arrow")}</a
+// starts with that agent's mark. The title's last word and the link's icon never part, so a title that wraps ends
+// on its icon and never leaves it alone at the line's end.
+const moreEntry = (href, title, note, source = "") => {
+  const words = title.split(" ");
+  const last = words.pop();
+  return html`<li>
+    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}${source ? ' class="has-logo"' : ""}
+      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(words.join(" "))}${
+      words.length ? " " : ""}<span class="more-end">${escape(last)}${icon(/^https?:/.test(href) ? "external" : "arrow")}</span></a
     ><span>${note}</span>
   </li>`;
+};
 
 // A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
 // is not a message, as it does in a film.
