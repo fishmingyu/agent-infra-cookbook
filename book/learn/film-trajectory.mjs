@@ -48,9 +48,9 @@ function trajectoryFilm({ grading = "backend" } = {}) {
   f.phase("Reset the world", "The application, not the harness, knows what the world should look like. Each trial starts from a known state.");
   f.event("you", "run_eval(agent, tasks, prepare, observe, grade)", grading === "none"
     ? "This run passes no observe or grade. Only the answer string will be checked."
-    : "The application supplies the callbacks: reset the backend, read it back, judge it.", {});
+    : "The application supplies the callbacks: empty the folder, read it back, judge it.", {});
   f.event("tool", "prepare(task, 1) → reports/ is empty", "A known starting world, so what the trial finds is evidence about this trial alone.", {
-    tag: "backend",
+    tag: "folder",
     line: 1,
   });
 
@@ -86,7 +86,7 @@ function trajectoryFilm({ grading = "backend" } = {}) {
   f.phase(
     "Grade the trial",
     {
-      none: "Answer-only grading passes a task that did not happen. The audit and the backend both held the truth.",
+      none: "Answer-only grading passes a task that did not happen. The audit and the folder both held the truth.",
       backend: "The answer check passes; the outcome check fails. A failed outcome check overrides a matching answer.",
       down: "A grader that could not run cannot confirm the effect. The trial becomes an error, never a pass.",
     }[grading],
@@ -97,8 +97,8 @@ function trajectoryFilm({ grading = "backend" } = {}) {
     line: 2,
   });
   if (grading === "none") {
-    f.event("tool", "observe is None · the backend is never read", "Nobody looks at reports/. The file is still missing.", {
-      tag: "backend",
+    f.event("tool", "observe is None · the folder is never read", "Nobody looks at reports/. The file is still missing.", {
+      tag: "folder",
       line: 4,
       skipped: true,
     });
@@ -107,13 +107,13 @@ function trajectoryFilm({ grading = "backend" } = {}) {
       line: 5,
       skipped: true,
     });
-    f.event("runtime", "pass@1 1.00 · no failed trial listed", "The report says the agent saves files. The backend says otherwise.", {
+    f.event("runtime", "pass@1 1.00 · no failed trial listed", "The report says the agent saves files. The folder says otherwise.", {
       tag: "report",
       seen: true,
     });
   } else if (grading === "down") {
     evidence.push(f.segment("error", "observe error", 1));
-    f.event("error", "observe() → ConnectionError: backend down", "This time the grader cannot see the world at all.", { tag: "backend", line: 4 });
+    f.event("error", "observe() → ConnectionError: storage down", "This time the grader cannot see the folder at all.", { tag: "folder", line: 4 });
     outcome = "error";
     f.event("runtime", 'except Exception · passed → "error"', "Only a pass is downgraded: the effect is unknown, so the trial is reported, not scored.", {
       tag: "trial\u00a01",
@@ -124,10 +124,10 @@ function trajectoryFilm({ grading = "backend" } = {}) {
       seen: true,
     });
   } else {
-    evidence.push(f.segment("tool", "saved: false", 1));
-    f.event("tool", 'observe() → {"saved": false}', "A JSON snapshot of the backend after the run, kept as Trial.environment.", { tag: "backend", line: 4 });
+    evidence.push(f.segment("tool", "files: []", 1));
+    f.event("tool", 'observe() → {"files": []}', "A JSON snapshot of the folder after the run, kept as Trial.environment.", { tag: "folder", line: 4 });
     evidence.push(f.segment("error", "missing file", 1));
-    f.event("runtime", 'grade(trial) → ["backend file was not saved"]', "The grader reads the environment on the record and adds a failed check.", {
+    f.event("runtime", 'grade(trial) → ["no reports/q3.md"]', "The grader reads the environment on the record and adds a failed check.", {
       tag: "grade",
       line: 5,
     });
@@ -136,7 +136,7 @@ function trajectoryFilm({ grading = "backend" } = {}) {
       tag: "trial\u00a01",
       line: 5,
     });
-    f.event("runtime", "trial 1: failed: backend file was not saved", "The report names the check that failed, so the reader learns why.", {
+    f.event("runtime", "trial 1: failed: no reports/q3.md", "The report names the check that failed, so the reader learns why.", {
       tag: "report",
       seen: true,
     });

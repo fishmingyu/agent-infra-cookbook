@@ -4901,7 +4901,7 @@
                 ],
                 [
                   "A lost connection",
-                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3: the report prints –."
+                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as `-`."
                 ],
                 [
                   "Its error bar",
@@ -5044,13 +5044,14 @@
               "label": "The run in the figure",
               "lines": [
                 "It runs under **Budget(1000, reserve_output=32)**.",
-                "Its first request reported **48 tokens**: 40 in, 8 out."
+                "Its first request reported **48 tokens**: 40 in, 8 out, a fixed count the scripted replies report."
               ]
             },
             {
               "label": "Before the second request",
               "lines": [
                 "48 reported + about 164 input + 32 reserved for output = **about 244 tokens**.",
+                "164 is the runtime’s own estimate of the whole request: its messages and tool definitions.",
                 "Below the **1,000-token limit**, so the runtime sends it."
               ]
             },
@@ -5077,7 +5078,7 @@
         },
         {
           "title": "Read the failures",
-          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause: no call, a tool error, a wrong result or a budget."
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words: **no action**, **tool error**, **wrong result** or **out of turns**."
         }
       ],
       "source": "agent/ext/evals.py",
@@ -5086,6 +5087,9 @@
         "agent/ext/evals.py::failure_cause"
       ],
       "codeSteps": {
+        "Save": [
+          "result = agent.run(task.prompt, session=JSONSession()"
+        ],
         "Answer": [
           [
             "record.failed_checks = check_answer(result.content, task.expect)",

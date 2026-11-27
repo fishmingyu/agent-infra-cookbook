@@ -72,7 +72,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
   settle(1, "passed", 'check_answer("14") → [] · passed', "The first scored trial also gives the first pass.", 2);
   start(2, "Trial 2 starts fresh. Trial 1 stays in the record.");
   answer(2, "15", "Same prompt, another sample: this time the model mis-adds.");
-  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"]", "One expectation failed, so the trial failed. The denominator grows to two; passes stay at one.", 2);
+  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"] · failed", "One expectation failed, so the trial failed. The denominator grows to two; passes stay at one.", 2);
 
   f.phase(
     "Trial 3",

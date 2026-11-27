@@ -194,7 +194,7 @@ test("the trajectory film keeps the failed call on the record and never passes a
         [4, 5],
         "observe and grade never run",
       );
-      assert.ok(!labels(run.at(-1).bars.evidence).includes("saved: false"));
+      assert.ok(!labels(run.at(-1).bars.evidence).includes("files: []"));
     }
   }
   // Only answer-only grading passes; a grader that raises turns the pass into an error, never a pass.

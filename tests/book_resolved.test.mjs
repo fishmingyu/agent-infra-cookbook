@@ -94,3 +94,13 @@ test("the film checks the task first, grades the workspace and then a fresh copy
   const passed = Object.keys(AGENTS).filter((key) => events("resolved", { agent: key }).events.at(-1).label === "trial: passed");
   assert.deepEqual(passed, ["fix"]);
 });
+
+test("the figure draws three of the four agents, and says the table under it grades the fourth", () => {
+  const drawn = new Set(spec.cells.filter((item) => lane(item.id) === "Agent").map((item) => item.id.replace("patch-", "")));
+  assert.deepEqual(Object.keys(AGENTS).filter((key) => !drawn.has(key)), ["narrow"]);
+  assert.match(spec.title, /Three Patches/);
+  assert.equal(spec.subtitle, "Three of the four agents; the narrow fix is graded in the table below");
+  const order = lesson.resources.map((item) => item.kind === "comparison" ? item.title : item.kind);
+  assert.equal(order.indexOf("diagram") + 1, order.indexOf("Four agents, two graders"), order.join());
+  assert.ok(lesson.resources[order.indexOf("Four agents, two graders")].rows.some(([name]) => name === "Narrow fix"));
+});

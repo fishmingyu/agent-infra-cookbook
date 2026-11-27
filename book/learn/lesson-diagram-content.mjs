@@ -852,9 +852,11 @@ export const lessonDiagrams = {
   },
   // examples/64_resolved.py: the July total task. Draft 1 is rejected before any trial; draft 2 passes its checks.
   // Three of the example's four agents follow: the correct fix, the test edit with its results.json, and the patch
-  // that silences unittest. A step is one run of the tests or one agent's run, not a time.
+  // that silences unittest. A step is one run of the tests or one agent's run, not a time. The fourth, the narrow
+  // fix, fails only a PASS_TO_PASS test; the table under the figure grades it, and the line beside the title says so.
   resolved: {
     title: "The July Total Task, Checked, Then Three Patches Graded",
+    subtitle: "Three of the four agents; the narrow fix is graded in the table below",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,

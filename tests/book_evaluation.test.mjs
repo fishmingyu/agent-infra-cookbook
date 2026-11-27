@@ -63,7 +63,10 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3: the report prints –/);
+  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3, which the report prints as/);
+  // What the page says the report prints for pass@3 is what it prints, character for character.
+  const printed = scores.items.find(([key]) => key === "A lost connection")[1].match(/the report prints as `([^`]+)`/)[1];
+  assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
   // The notes: the tight task allows two requests and every one of its trials runs out.
   const tight = block(out, "add-nested-tight");
   assert.ok(tight[0].endsWith("max_turns 2") && tight.includes("passed 0 failed 0 budget_exceeded 3 error 0"));
@@ -78,6 +81,11 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const rates = Object.fromEntries(run.filter((e) => /^pass[@^]/.test(e.label)).map((e) => [e.label.split(" ")[0], e.label.split(" = ").at(-1)]));
   assert.deepEqual(rates, { "pass@1": "0.67", "pass@3": "1.00", "pass^3": "0.00" });
   assert.equal(run.filter((e) => e.label.startsWith("new session · empty")).length, 3);
+  // Each answer check names the outcome it gives: the failed check as the report names it, with its outcome.
+  const checks = run.filter((e) => e.label.startsWith("check_answer("));
+  assert.deepEqual(checks.map((e) => e.label.split(" · ").at(-1)), ["passed", "failed", "passed"]);
+  const failedCheck = nested.find((line) => line.startsWith("trial 2: failed: ")).split(": ").at(-1);
+  assert.ok(checks[1].label.includes(`["${failedCheck}"]`), checks[1].label);
 });
 
 test("Outcomes' budget specimen and Run trace carry the numbers and the tool the example prints", (t) => {
@@ -91,8 +99,12 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   assert.deepEqual([budget[1], budget[2]], [limit, reserve]);
   const lines = resource("trajectory", "The budget check before the second request").parts.flatMap((part) => part.lines.map(plain));
   assert.ok(lines.includes(`It runs under Budget(${limit}, reserve_output=${reserve}).`), lines.join("\n"));
-  assert.ok(lines.includes(`Its first request reported ${usage[0]} tokens: 40 in, 8 out.`));
+  // The 40 in and 8 out are what the scripted replies report every time; the input is the runtime's own estimate.
+  const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
+  assert.equal(Number(given) + Number(taken), usage[0]);
+  assert.ok(lines.includes(`Its first request reported ${usage[0]} tokens: ${given} in, ${taken} out, a fixed count the scripted replies report.`));
   assert.ok(lines.includes(`${spent} reported + about ${size} input + ${reserve} reserved for output = about ${total} tokens.`));
+  assert.ok(lines.includes(`${size} is the runtime’s own estimate of the whole request: its messages and tool definitions.`));
   assert.ok(lines.includes(`The provider reports ${usage[1]} tokens for it.`));
   assert.ok(lines.includes(`Reported usage is now ${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens.`));
   // The Run trace's two budget checks, the second with the example's numbers, and the usage it settles on.
@@ -107,6 +119,16 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   assert.ok(flowMarkup("trajectory").includes(`</svg>write ${path}</span>`), path);
   assert.ok(!run.some((e) => e.label.includes("save_file")));
   assert.ok(run.some((e) => e.label === `${tool} → OSError: read-only file system`));
+  // The trace grades what the figure and the example's first run grade: the files in the folder, and the check
+  // named the same in the trace, the report and the six trials.
+  const environment = out.match(/^environment: (.*)$/m)[1];
+  const observed = run.find((e) => e.label.startsWith("observe() → "));
+  assert.equal(observed.label.replace("observe() → ", "").replace(/\s/g, ""), JSON.stringify(JSON.parse(environment.replace(/'/g, '"'))));
+  const check = source.match(/grade=lambda trial: \[\] if [^\n]+ else \['([^']+)'\]\)/)[1];
+  assert.ok(run.some((e) => e.label === `grade(trial) → ["${check}"]`), check);
+  assert.equal(run.at(-1).label, `trial 1: failed: ${check}`);
+  assert.ok(!run.some((e) => /backend/.test(e.label + e.note)));
+  assert.ok(flowMarkup("trajectory").includes(">list reports/<") && check.startsWith("no reports/"));
 });
 
 test("Resolved's specimen, table and Run trace grade each agent as the example does", (t) => {

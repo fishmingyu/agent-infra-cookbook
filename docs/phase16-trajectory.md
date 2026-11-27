@@ -4,7 +4,7 @@ Grade actual outcomes, retain trajectory evidence and keep resource measurements
 
 ## The question
 
-An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.
+An agent returns the exact expected answer “Saved.”, but the reports folder has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.
 
 ## Run it offline
 

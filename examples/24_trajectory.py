@@ -1,4 +1,4 @@
-"""Phase 16, offline: the write is refused and the answer still says "Saved."; the backend shows nothing was saved.
+"""Phase 16, offline: the write is refused and the answer still says "Saved."; the folder shows nothing was saved.
 
 Then six trials of the same task, each scripted to end another way. The score counts four failures alike; each
 trial's record tells them apart: an answer with no call, a refused write, a missing package, a file in the wrong
@@ -9,7 +9,7 @@ from agent.ext.evals import OUTCOMES, EvalTask, failure_cause, run_eval
 from agent.ext.observability import Budget, Trace
 from examples._offline import sequence_chat
 
-world = {'saved': False}
+world = {'files': []}  # the reports folder, which the refused write never reaches
 def write_file(path, text):
     raise OSError('read-only file system')  # the reports folder refuses every write
 agent = Agent(model='offline', tools=[Tool('write_file', 'Write a file', {}, write_file)],
@@ -19,12 +19,12 @@ def save_fixture(task, trial):
     return sequence_chat([[('write_file', {'path': 'reports/q3.md', 'text': 'Q3 report'})], 'Saved.'],
                          usage={'prompt_tokens': 40, 'completion_tokens': 8})
 report = run_eval(agent, [task], fixture=save_fixture, observe=lambda: dict(world),
-    grade=lambda trial: [] if trial.environment['saved'] else ['backend file was not saved'])
+    grade=lambda trial: [] if 'reports/q3.md' in trial.environment['files'] else ['no reports/q3.md'])
 trial = report.tasks[0].trials[0]
 print('write:', next(message['content'] for message in trial.messages if message['role'] == 'tool'))
 print('answer:', trial.answer)
 print('outcome:', trial.outcome)
-print('environment:', trial.environment['saved'])
+print('environment:', trial.environment)
 print('trace preparations:', sum(row['kind'] == 'request_preparation' for row in trial.audit))
 check = [row for row in trial.audit if row['kind'] == 'budget'][1]  # Budget's arithmetic before the second request
 spent, size, out = check['reported_spent'], check['estimated_input'], check['reserved_output']

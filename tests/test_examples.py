@@ -361,7 +361,7 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                         'task states: intro completed, appendix completed\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
     ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
-     'outcome: failed\nenvironment: False\ntrace preparations: 2\n'
+     'outcome: failed\nenvironment: {\'files\': []}\ntrace preparations: 2\n'
      'budget before request 2: 48 reported + 164 input + 32 output = 244 of 1000\nusage reported: 48, 48\n'
      'source: fixture save_fixture\n'
      'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
