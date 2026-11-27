@@ -214,26 +214,21 @@ def test_observe_example_prints_what_its_recipe_shows(capsys):
 
 
 SUBAGENTS_OUTPUT = """\
-(agent-2 completed: Text B has 3 words.)
-(agent-1 completed: Text A has 4 words.)
-notice: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
-agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
-agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
----- conversation ----
-{"role": "assistant", "content": null, "tool_calls": [{"id": "spawn_agent-0", "type": "function", "function": {"name": "spawn_agent", "arguments": "{\\"agent\\": \\"counter\\", \\"task\\": \\"Count the words in text A: the quick brown fox\\"}"}}, {"id": "spawn_agent-1", "type": "function", "function": {"name": "spawn_agent", "arguments": "{\\"agent\\": \\"counter\\", \\"task\\": \\"Count the words in text B: jumps over dogs\\"}"}}]}
-{"role": "tool", "tool_call_id": "spawn_agent-0", "content": "{\\"id\\": \\"agent-1\\", \\"status\\": \\"running\\"}"}
-{"role": "tool", "tool_call_id": "spawn_agent-1", "content": "{\\"id\\": \\"agent-2\\", \\"status\\": \\"running\\"}"}
-{"role": "assistant", "content": null, "tool_calls": [{"id": "wait_agent-0", "type": "function", "function": {"name": "wait_agent", "arguments": "{\\"id\\": \\"agent-1\\", \\"timeout\\": 10}"}}]}
-{"role": "tool", "tool_call_id": "wait_agent-0", "content": "{\\"id\\": \\"agent-1\\", \\"agent\\": \\"counter\\", \\"status\\": \\"completed\\", \\"answer\\": \\"Text A has 4 words.\\"}"}
-{"role": "assistant", "content": "Text A has 4 words and text B has 3, so 7 in all."}
----- final answer ----
-content:        Text A has 4 words and text B has 3, so 7 in all.
-model turns:    3
----- task summary ----
-model:          offline
-finish_reason:  stop
-tokens:         250 in, 50 out
-cost:           $0.0005000
+you: Compare the licences of httpx and requests.
+  (agent-1 completed: httpx: BSD-3-Clause)
+  (agent-2 completed: requests: Apache-2.0)
+  spawn_agent({"agent": "reader", "task": "Read the httpx licence and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the requests licence and return its name."})
+  wait_agent({"id": "agent-2", "timeout": 10})
+  notice before the next request: [Subagent finished] {"id": "agent-1", "agent": "reader", "status": "completed", "answer": "httpx: BSD-3-Clause"}
+assistant: httpx: BSD-3-Clause. requests: Apache-2.0.
+agent-1: 'Read the httpx licence and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
+agent-2: 'Read the requests licence and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
+parent's history: user, assistant, tool, tool, assistant, tool, notice, assistant
+licence text in the parent's history: False
+with max_running=1: {'id': 'agent-1', 'status': 'running'}
+  the second spawn is refused: 1 subagents are already running; wait for or cancel one first
+  once agent-1 stops: httpx: BSD-3-Clause
 """
 
 
@@ -343,11 +338,26 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
 @pytest.mark.parametrize('module, expected', [
     ('17_skills', 'offered: find_tools, read_skill, call_tool\nsame list in every request: True\n'
                   'found and called: ["review at 10:00"]\ndelete offered: False\nanswer: Found the review.\n'),
-    ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
+    ('18_planning', 'run_step a: failed, through 2026-08-31, total 12,100\n'
+                    'run_step b: verified, through 2026-09-30, total 18,240\n'
+                    'run_step compare: refused: dependencies are not verified\n'
+                    'revise_step a: invalidated a, compare\n'
+                    'run_step a: verified, through 2026-09-30, total 18,240\n'
+                    'run_step compare: verified, totals 18,240 and 18,240\n'
+                    'verification history: a failed, b verified, a verified, compare verified\nrevisions: 1\n'
+                    'answer: A and B agree: July to September spend was $18,240.\n'),
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
-    ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
+    ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
+                        "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
+                        'ada  publish_task intro from report revision 0: report now at revision 1\n'
+                        'bo   publish_task appendix from report revision 0: refused: artifact conflict: inspect and '
+                        'merge the newer revision\n'
+                        'task states: intro completed, appendix running\n'
+                        'bo   publish_task appendix from report revision 1: report now at revision 2\n'
+                        'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'
+                        'task states: intro completed, appendix completed\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
     ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
      'outcome: failed\nenvironment: False\ntrace preparations: 2\nsource: fixture save_fixture\n'

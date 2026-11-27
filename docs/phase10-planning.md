@@ -14,8 +14,27 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.18_planning
 ```
 
-The scripted client makes the example deterministic; it demonstrates the harness
-contract, not a live model's competence. Tests check actual state and denied effects.
+The plan reads sources A and B for July to September and compares their totals.
+Its verifier, `is_fresh`, accepts a read only when the export runs through
+September 30:
+
+```text
+run_step a: failed, through 2026-08-31, total 12,100
+run_step b: verified, through 2026-09-30, total 18,240
+run_step compare: refused: dependencies are not verified
+revise_step a: invalidated a, compare
+run_step a: verified, through 2026-09-30, total 18,240
+run_step compare: verified, totals 18,240 and 18,240
+verification history: a failed, b verified, a verified, compare verified
+revisions: 1
+answer: A and B agree: July to September spend was $18,240.
+```
+
+A's handler returned normally, yet its step failed: the export stops in August.
+The comparison is refused before its tool runs. Revising A resets A and the
+comparison and leaves B verified, so B is not read again. The scripted client
+makes the example deterministic; it demonstrates the harness contract, not a
+live model's competence. Tests check actual state and denied effects.
 
 ## How it works
 
