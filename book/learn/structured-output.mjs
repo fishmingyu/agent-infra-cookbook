@@ -1,7 +1,8 @@
 import { watchEdges } from "./edges.mjs";
+import { glidePage } from "./figure-motion.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
-import { holdFoot, PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -340,11 +341,20 @@ export function toolCallMarkup(frame, layout = WIDE) {
   </div>`;
 }
 
+// What a step ends on, by its phase, where the figure is taller than the room a phone's held foot leaves
+// (followStep): the stage and the tokens it weighs, the text it writes; the definition the request offers, the call
+// the model writes as it writes it, the lines Tools checks against each other, and Tools' verdict on the map.
+const DECODING_EFFECT = { prefix: ".so-pipeline, .so-generated", append: ".so-pipeline, .so-generated",
+  score: ".so-pipeline, .so-candidate-row", filter: ".so-pipeline, .so-candidate-row",
+  sample: ".so-pipeline, .so-candidate-row", complete: ".so-generated, .so-candidate-row" };
+const CALL = ".so-tool-json-pane:last-child";
+export const TOOL_EFFECT = { send: ".so-tool-json-pane:first-child .is-active", call: CALL, retry: CALL,
+  inspect: ".so-tool-json .is-active", reject: ".so-map-frame", accept: ".so-map-frame" };
 const scenes = {
   decoding: { name: "constrained decoding", title: "The Model Writes the Report’s Total, One Token at a Time",
-    frames: DECODING_FRAMES, view: decodingView },
+    frames: DECODING_FRAMES, view: decodingView, effect: DECODING_EFFECT },
   tool: { name: "answer via tool call", title: "A Total Sent as a String Goes Back for Another Try",
-    frames: TOOL_FRAMES, view: toolCallMarkup },
+    frames: TOOL_FRAMES, view: toolCallMarkup, effect: TOOL_EFFECT },
 };
 // A figure is a stage: its title in a band over the scene, and its caption over the transport in a band under it,
 // with the step it stands on and the last; the two are one foot (`figure-foot`), which a figure taller than the
@@ -662,7 +672,33 @@ export function mountStructuredOutput(root) {
       playState(play, action); play.setAttribute("aria-label", `${PLAY_WORDS[action]} ${scene.name}`);
       back.disabled = index === 0; next.disabled = index === scene.frames.length - 1;
     }
-    function render(moving = false) {
+    // A figure taller than the screen, as both are on a phone, keeps what a step changes in the room its held foot
+    // leaves (roomFor): its scene where that fits, else what the step ends on (`effect`), else the scene's top. The
+    // page glides there as a lesson diagram's does, and under Play or a step the step's motion holds until the page
+    // is there (R7-03).
+    let stopGlide = () => {}, holding = 0;
+    function followStep(frame, smooth) {
+      stopGlide();
+      clearTimeout(holding);
+      const effect = scene.effect[frame.phase];
+      const ends = effect ? [...host.querySelectorAll(effect)].map(node => node.getBoundingClientRect()) : [];
+      const to = roomFor(figure, [host.getBoundingClientRect()], ends);
+      if (to === null) return 0;
+      const glide = glidePage(to, { on: figure, instant: motion.matches });
+      stopGlide = glide.stop;
+      if (!smooth || !glide.wait) return 0;
+      const held = sceneAnimations().filter(animation => animation.playState === "running");
+      held.forEach(animation => animation.pause());
+      const playing = running;
+      holding = setTimeout(() => {
+        if (playing && !running) return;
+        held.forEach(animation => animation.playState === "paused" && animation.play());
+        if (valueTweens.size && !valueFrame) valueFrame = requestAnimationFrame(updateValues);
+      }, glide.wait);
+      return glide.wait;
+    }
+    // Returns how long the step's motion holds while the page glides to it (`follow`).
+    function render(moving = false, { follow = moving } = {}) {
       // A step taken while the last one still moves shows its frame settled: the motion it cuts short started from
       // a frame that is no longer the one before.
       const interrupted = animations.size > 0 || sceneAnimations().some(animation => animation.playState !== "finished");
@@ -726,6 +762,7 @@ export function mountStructuredOutput(root) {
       }
       if (!smooth) { host.getBoundingClientRect(); host.classList.remove("so-instant"); }
       previous = frame; controls();
+      return follow ? followStep(frame, smooth) : 0;
     }
     function schedule() {
       due = performance.now() + remaining;
@@ -741,7 +778,7 @@ export function mountStructuredOutput(root) {
       if (!figure.isConnected || document.hidden) { pause(); return; }
       index += 1; remaining = frameDuration(scene.frames[index]);
       if (index === scene.frames.length - 1) running = false;
-      render(true);
+      remaining += render(true);
       if (running) schedule();
     }
     function toggle() {
@@ -750,22 +787,24 @@ export function mountStructuredOutput(root) {
         index = 0; begun = false; remaining = frameDuration(scene.frames[0]); render();
       }
       running = true;
-      if (scene === scenes.tool && index === 0 && !begun) { begun = true; render(true); }
+      if (scene === scenes.tool && index === 0 && !begun) { begun = true; remaining += render(true); }
       for (const animation of sceneAnimations()) animation.play();
       if (valueTweens.size && !valueFrame) valueFrame = requestAnimationFrame(updateValues);
       controls(); schedule();
     }
+    // A drag passes many steps: the page follows once, to the step it is let go at.
     function seek() {
       clearTimeout(timer); running = false; index = Number(position.value); begun = index !== 0;
       remaining = frameDuration(scene.frames[index]); render();
     }
+    const settle = () => followStep(scene.frames[index], false);
     // One step: on goes to the next step and plays its motion, back shows the step before as it ended. Play plays
     // the step the figure stands on.
     function step(event) {
       const by = event.currentTarget.dataset.tw === "frame-next" ? 1 : -1;
       clearTimeout(timer); running = false;
       index = Math.max(0, Math.min(scene.frames.length - 1, index + by)); begun = true;
-      remaining = frameDuration(scene.frames[index]); render(by > 0);
+      remaining = frameDuration(scene.frames[index]); render(by > 0, { follow: true });
     }
     function motionChanged() { if (motion.matches) render(); }
     function visibility() {
@@ -784,6 +823,7 @@ export function mountStructuredOutput(root) {
     });
     size.observe(figure);
     play.addEventListener("click", toggle); position.addEventListener("input", seek);
+    position.addEventListener("change", settle);
     back.addEventListener("click", step); next.addEventListener("click", step);
     document.addEventListener("visibilitychange", visibility);
     motion.addEventListener("change", motionChanged);
@@ -793,10 +833,12 @@ export function mountStructuredOutput(root) {
     // The map of parts scrolls sideways where the card is narrower than it, as on a small phone, and fades that edge.
     const releaseEdges = [...figure.querySelectorAll(".so-map-frame")].map((frame) => watchEdges(frame, "x"));
     dispose.push(() => {
-      clearTimeout(timer); running = false; renderId += 1; cancelMotion(); viewport.disconnect(); size.disconnect();
+      clearTimeout(timer); clearTimeout(holding); stopGlide(); running = false; renderId += 1; cancelMotion();
+      viewport.disconnect(); size.disconnect();
       releaseFoot();
       releaseEdges.forEach((release) => release());
       play.removeEventListener("click", toggle); position.removeEventListener("input", seek);
+      position.removeEventListener("change", settle);
       back.removeEventListener("click", step); next.removeEventListener("click", step);
       document.removeEventListener("visibilitychange", visibility);
       motion.removeEventListener("change", motionChanged);

@@ -450,8 +450,9 @@
 .player-row button[aria-current="step"] {
   background: var(--accent-pale);
 }
+/* A new row fades in once the page has glided to it on a phone (`--player-wait`, followEvent in player.mjs). */
 .player-row.is-new {
-  animation: player-in 260ms ease-out;
+  animation: player-in 260ms ease-out var(--player-wait, 0ms) backwards;
 }
 @keyframes player-in {
   from {

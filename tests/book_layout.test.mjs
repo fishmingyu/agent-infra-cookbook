@@ -226,7 +226,7 @@ test("a player's panel and log keep their height, and where one still holds more
   assert.equal(moreOf({ start: 0, size: 100, whole: 100 }), "");
   assert.equal(moreOf({ start: 12, size: 100, whole: 300 }, "x"), "left right");
   assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);\n\s+log\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
-  assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n[^]*?\n\s+edges\(\);\n\s+\}/);
+  assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n[^]*?\n\s+edges\(\);\n\s+return follow && current \? followEvent\(current, logBy\) : 0;\n\s+\}/);
 });
 
 test("code in a lesson's words is set alike everywhere: in its notes, its resources and its lead-ins", () => {

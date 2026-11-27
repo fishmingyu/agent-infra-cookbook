@@ -547,8 +547,9 @@
   stroke-dashoffset: 0; opacity: 1;
 }
 /* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
-   has paused with its control. */
-.lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused; }
+   has paused with its control. A rule that sets the `animation` shorthand sets the play state too, back to running,
+   so the hold outranks every one of them, as the MCP Client's streams' are (R7-01). */
+.lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused !important; }
 /* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
    transport's. It stands only where the picture moves by itself. */
 .lead-figure:has(> .lead-motion) { position: relative; }

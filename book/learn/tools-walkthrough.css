@@ -202,6 +202,9 @@
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
   position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
 }
+/* A control the keyboard reaches in the part that hangs, the slider or a stage's name, raises the whole foot while it
+   has the focus, so the focused control is never under the screen's foot (WCAG 2.4.11). */
+:is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls):has(:focus-visible) { bottom: 0; }
 :is(.walkthrough, .so-figure).is-tall > .figure-foot { background: var(--surface); }
 :is(:is(.walkthrough, .so-figure).is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls)::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;

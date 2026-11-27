@@ -216,9 +216,24 @@ export function holdFoot(el) {
   sizes.observe(foot);
   addEventListener("resize", measure);
   phone.addEventListener("change", measure);
+  // The keyboard's focus on what the held foot or the header covers, as a film's row or a card on a stage, brings it
+  // into the room the foot leaves (roomFor), once the browser has scrolled it into the screen, so a focused control
+  // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
+  let frame = 0;
+  const focused = ({ target }) => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (target === el || foot.contains(target) || !target.matches(":focus-visible")) return;
+      const to = roomFor(el, [target.getBoundingClientRect()]);
+      if (to !== null) scrollTo({ top: to, behavior: "instant" });
+    });
+  };
+  el.addEventListener("focusin", focused);
   measure();
   return () => {
     sizes.disconnect();
+    cancelAnimationFrame(frame);
+    el.removeEventListener("focusin", focused);
     removeEventListener("resize", measure);
     phone.removeEventListener("change", measure);
   };
@@ -241,13 +256,15 @@ export function rowsFocus({ span: [top, bottom], end = null }, { above, below, m
 // A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
 // the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
-// figure is not tall, stands off the screen, or already shows them.
+// figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus has raised holds its
+// whole height.
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
 export function roomFor(el, boxes, ends = []) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
-  const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+  const raised = el.querySelector(":scope > :is(.figure-foot, .tw-controls):has(:focus-visible)");
+  const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
   const by = rowsFocus({ span: extent(boxes), end: ends.length ? extent(ends) : null },
     { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
   if (by === null) return null;

@@ -11,7 +11,8 @@ import { codeBreaks } from "../book/learn/highlight.mjs";
 import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
-import { structuredOutputMarkup } from "../book/learn/structured-output.mjs";
+import { structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES } from "../book/learn/structured-output.mjs";
+import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
 import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
@@ -105,9 +106,30 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs", "player.mjs", "structured-output.mjs"]) {
     const source = read(file);
     assert.doesNotMatch(source, /window\.scrollBy|window\.scrollTo|[^.\w]scrollTo\(\{ top|reveal\(\)|scrollIntoView/, file);
-    if (/glidePage\(/.test(source)) assert.match(source, /const to = (rows && )?roomFor\(el, /, file);
+    // Every one of them follows (R7-01, R7-03): films and their Run traces, the Tools walkthrough and Structured
+    // Output's two figures held their foot on a phone but never glided, so a film's note stood under its transport.
+    assert.match(source, /glidePage\(to, \{ on: \w+, instant: /, file);
+    assert.match(source, /const to = (rows && )?roomFor\((el|figure), /, file);
   }
   assert.match(read("lesson-diagrams.mjs"), /return mode === "play" \? glide\.wait : 0;/);
+  // A film follows its current row and the panel's note, the note its effect, and the row waits for the page.
+  const player = read("player.mjs");
+  assert.match(player, /const to = roomFor\(el, boxes, note\.height \? \[note\] : \[\]\);/);
+  assert.match(player, /const wait = show\(where\.at \+ 1, \{ animate: true, follow: true \}\);/);
+  assert.match(player, /slider\.addEventListener\("change", \(\) => show\(where\.at, \{ follow: true \}\)\);/);
+  assert.match(read("player.css"), /\.player-row\.is-new \{\n {2}animation: player-in 260ms ease-out var\(--player-wait, 0ms\) backwards;/);
+  // The walkthrough ends "Receive a call" on the lines that make the call, and Structured Output's tool figure each
+  // step on what it changes: the call as the model writes it, the lines Tools checks, Tools' verdict on the map.
+  assert.equal(toolsStep(2).effect, ".tw-focus-line, .tw-binding, .tw-waiting");
+  assert.equal(toolsStep(3).effect, ".tw-pane:last-child");
+  assert.deepEqual(TOOL_FRAMES.map((frame) => TOOL_EFFECT[frame.phase]), [".so-tool-json-pane:first-child .is-active",
+    ".so-tool-json-pane:last-child", ".so-tool-json .is-active", ".so-map-frame", ".so-tool-json-pane:last-child",
+    ".so-map-frame"]);
+  // The keyboard's focus is never under the held foot (R7-02, WCAG 2.4.11): in the foot it raises the whole foot,
+  // and elsewhere in the figure it brings what it focuses into the room the foot leaves, which a raised foot shrinks.
+  assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\):has\(:focus-visible\) \{ bottom: 0; \}/);
+  assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\) \|\| !target\.matches\(":focus-visible"\)\) return;\n\s+const to = roomFor\(el, \[target\.getBoundingClientRect\(\)\]\);/);
+  assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // Agent Teams' Session rows sit closer on a phone, so the room the lead's four rows keep is shorter.
   const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
   assert.match(phone, /\.team-row \{ min-height: 26px; padding: 3px 8px; column-gap: 6px; \}/);
@@ -214,7 +236,13 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   assert.equal(loopPlay([{ duration: 7600, delay: 0 }, { duration: 7600, delay: 600 }]), 3 * 7600 + 600);
   assert.equal(loopPlay([]), 0);
   const css = read("lead-ins.css");
-  assert.match(css, /\.lead-figure:is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{ animation-play-state: paused; \}/);
+  // The `animation` shorthand sets the play state back to running, so a hold weaker than the rule that sets it
+  // paused nothing: the MCP Client's streams (`.sf-flowline .sf-run.is-out`, 0,3,0) kept cycling under Pause (R7-01).
+  // The hold outranks every such rule, whatever its selector.
+  assert.match(css, /\.lead-figure:is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{ animation-play-state: paused !important; \}/);
+  const shorthands = [...css.matchAll(/([^{}]+)\{[^{}]*\banimation:\s*(?!none)[^;}]+/g)].map((m) => m[1].trim());
+  assert.ok(shorthands.some((selector) => selector.includes(".sf-flowline .sf-run.is-out")), shorthands.join(" | "));
+  assert.doesNotMatch(css.replace(/animation-play-state: paused !important;/, ""), /animation-play-state/);
   // Three cycles are still 22.8s of the MCP opener: each moving picture has a control in its card's corner that
   // pauses it and plays it on (R6-10), and a picture with a control in it is a group, so the control stays in reach.
   for (const id of ["request", "stream", "mcp"]) {

@@ -510,7 +510,10 @@ in the configuration column. Status uses text as well as semantic colour.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
   page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
   frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
-  lands, what its cascade changes last), else its top. The glide stops wherever the reader scrolls. Figures refit
+  lands, what its cascade changes last), else its top. The glide stops wherever the reader scrolls. A film's change
+  is its row and the panel's note; the Tools walkthrough's, its stage; Structured Output's, what each step writes or
+  checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, and a control
+  focused elsewhere in the figure comes into the room. Figures refit
   when their
   available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
   settled. Messages hidden in a frame are also

@@ -4,7 +4,8 @@ import { actorOf, eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
-import { announceStage, holdFoot, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { glidePage } from "./figure-motion.mjs";
+import { announceStage, holdFoot, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -318,7 +319,8 @@ export function mountPlayer(root) {
   active = player;
   const log = el.querySelector("[data-log]");
 
-  function show(at, { animate = false } = {}) {
+  // `follow` keeps the event shown in view on a phone (followEvent); it returns how long the new row waits for that.
+  function show(at, { animate = false, follow = false } = {}) {
     const previous = where.at;
     where.at = Math.max(-1, Math.min(at, run.events.length - 1));
     const event = run.events[where.at];
@@ -340,10 +342,14 @@ export function mountPlayer(root) {
     log.inert = where.at < 0;
     el.querySelector(".player-start").hidden = where.at >= 0;
     const current = log.querySelector(`.player-row[data-at="${where.at}"]`);
+    // Where the log goes to show the current row, so that the page can follow the row to where it will stand.
+    let logBy = 0;
     if (current) {
       const top = current.offsetTop - log.offsetTop;
       if (top + current.offsetHeight > log.scrollTop + log.clientHeight || top < log.scrollTop) {
-        log.scrollTo({ top: Math.max(0, top + current.offsetHeight - log.clientHeight + 8), behavior: animate && !reduced ? "smooth" : "instant" });
+        const to = Math.min(log.scrollHeight - log.clientHeight, Math.max(0, top + current.offsetHeight - log.clientHeight + 8));
+        logBy = to - log.scrollTop;
+        log.scrollTo({ top: to, behavior: animate && !reduced ? "smooth" : "instant" });
       }
     } else log.scrollTo({ top: 0, behavior: "instant" });
 
@@ -418,6 +424,23 @@ export function mountPlayer(root) {
     el.dataset.playing = String(Boolean(player.playing));
     keepRan(animate && !reduced ? "smooth" : "instant");
     edges();
+    return follow && current ? followEvent(current, logBy) : 0;
+  }
+
+  // A film taller than the screen, as every one is on a phone, keeps the event it shows, its row and the panel's note
+  // under the code's link, in the room its held foot leaves (roomFor), the note as the effect: the page glides there
+  // as a lesson diagram's does, and the new row waits for it to arrive (`--player-wait`, player.css) (R7-01).
+  let stopGlide = () => {};
+  function followEvent(row, logBy) {
+    stopGlide();
+    stopGlide = () => {};
+    const box = row.getBoundingClientRect(), note = el.querySelector("[data-now]").getBoundingClientRect();
+    const boxes = [{ top: box.top - logBy, bottom: box.bottom - logBy }, ...(note.height ? [note] : [])];
+    const to = roomFor(el, boxes, note.height ? [note] : []);
+    const glide = to === null ? { wait: 0, stop: () => {} } : glidePage(to, { on: el, instant: reduced });
+    stopGlide = glide.stop;
+    el.style.setProperty("--player-wait", `${glide.wait}ms`);
+    return glide.wait;
   }
 
   // The code gives up height to the note and the key point (player.css), and its own box scrolls to the line that
@@ -462,7 +485,7 @@ export function mountPlayer(root) {
   function tick() {
     if (active !== player || !el.isConnected) return;
     if (where.at >= run.events.length - 1) return pause();
-    show(where.at + 1, { animate: true });
+    const wait = show(where.at + 1, { animate: true, follow: true });
     const next = run.events[where.at + 1];
     if (!next) return pause();
     // A short rest before a new phase, so its first event does not arrive with the last one.
@@ -470,7 +493,7 @@ export function mountPlayer(root) {
     const endOfPhase = next.phase !== current.phase;
     const text = trace ? current.note + (endOfPhase ? " " + run.phases[current.phase].takeaway : "") : "";
     const hold = trace ? Math.max(1800, text.split(/\s+/).length * 160) : STEP_MS;
-    player.timer = setTimeout(tick, hold + (endOfPhase ? PHASE_MS : 0));
+    player.timer = setTimeout(tick, wait + hold + (endOfPhase ? PHASE_MS : 0));
   }
 
   function play() {
@@ -483,15 +506,18 @@ export function mountPlayer(root) {
   function step(delta) {
     player.playing = false;
     clearTimeout(player.timer);
-    show(where.at + delta, { animate: delta > 0 });
+    show(where.at + delta, { animate: delta > 0, follow: true });
   }
 
-  // The slider stands on the events shown: 0 before the first, and the count at the last.
-  el.querySelector('.player-controls input[type="range"]').addEventListener("input", (event) => {
+  // The slider stands on the events shown: 0 before the first, and the count at the last. A drag passes many events,
+  // so the page follows once, to the event it is let go at.
+  const slider = el.querySelector('.player-controls input[type="range"]');
+  slider.addEventListener("input", (event) => {
     player.playing = false;
     clearTimeout(player.timer);
     show(Number(event.target.value) - 1);
   });
+  slider.addEventListener("change", () => show(where.at, { follow: true }));
   el.addEventListener("click", (event) => {
     const transport = event.target.closest("[data-tw]");
     if (transport) {
@@ -508,7 +534,7 @@ export function mountPlayer(root) {
     else if (action === "jump") {
       player.playing = false;
       clearTimeout(player.timer);
-      show(Number(button.dataset.at));
+      show(Number(button.dataset.at), { follow: true });
     } else if (action === "set") {
       const current = run.events[where.at];
       const phase = current && run.phases[current.phase].title;
@@ -523,7 +549,7 @@ export function mountPlayer(root) {
         player.playing = false;
         const matches = run.events.filter((e) => run.phases[e.phase].title === phase);
         const next = matches[Math.min(phaseStep, matches.length - 1)];
-        show(run.events.indexOf(next), { animate: true });
+        show(run.events.indexOf(next), { animate: true, follow: true });
         return;
       }
       where.at = -1;

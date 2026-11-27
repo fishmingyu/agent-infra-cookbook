@@ -1,8 +1,8 @@
 import { markEdges } from "./edges.mjs";
-import { MOTION } from "./figure-motion.mjs";
+import { glidePage, MOTION } from "./figure-motion.mjs";
 import { hangStyle, highlightJSON, highlightPython } from "./highlight.mjs";
 import { mark as partMark } from "./marks.mjs";
-import { announceStage, holdFoot, mountTimelineGuides, playState, timecode, timelineMarkup, timelinePlan,
+import { announceStage, holdFoot, mountTimelineGuides, playState, roomFor, timecode, timelineMarkup, timelinePlan,
   timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
@@ -109,7 +109,10 @@ const stages = [
     panes: () => pane("messages", json(MESSAGES), "you") + pane("tools", json(Object.values(DEFINITIONS)), "model"),
   },
   {
+    // What a stage ends on, where the scene is taller than the room a phone's held foot leaves: the lines that turn
+    // the name into a call, and the tool message the return value becomes (`effect`, followStage).
     name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
+    effect: ".tw-focus-line, .tw-binding, .tw-waiting",
     note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
@@ -124,7 +127,7 @@ const stages = [
         '<code>add(a=2, b=3)</code></div><p class="tw-waiting">Function calls run: <strong>0</strong></p>'),
   },
   {
-    name: "Return the result", title: "The **return value** becomes a **tool message**.",
+    name: "Return the result", title: "The **return value** becomes a **tool message**.", effect: ".tw-pane:last-child",
     note: "**tool_call_id** matches **sum** in the model response. The next request can carry this result back to the model.",
     // What the function returned, as the tool message's content holds it.
     panes: (result) => pane("add(a=2, b=3) · return value", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
@@ -153,7 +156,8 @@ export function toolsStep(index, tool = "add") {
   const current = stages[index];
   const result = index === 3 ? executeCall() : null;
   const shown = TOOLS.some(([name]) => name === tool) ? tool : "add"; // `steps.map(toolsStep)` passes an index here
-  return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result, shown) };
+  return { name: current.name, title: current.title, note: current.note, effect: current.effect, result,
+    panes: current.panes(result, shown) };
 }
 
 // The four stages follow one another, so they play on the shared timeline, one frame each: Play runs them to the
@@ -248,10 +252,22 @@ export function mountToolsWalkthrough(root) {
     announceStage(el, current.name);
   }
 
+  // A walkthrough taller than the screen, as it is on a phone, keeps the stage it shows in the room its held foot
+  // leaves (roomFor): the scene where it fits, else what the stage ends on (`effect`), else the scene's top, where the
+  // stage's sentence stands. The page glides there as a lesson diagram's does (R7-03).
+  let stopGlide = () => {};
+  function followStage() {
+    stopGlide();
+    const effect = toolsStep(stage, tool).effect;
+    const ends = effect ? [...scene.querySelectorAll(effect)].map((node) => node.getBoundingClientRect()) : [];
+    const to = roomFor(el, [scene.getBoundingClientRect()], ends);
+    stopGlide = to === null ? () => {} : glidePage(to, { on: scene, instant: reduced.matches }).stop;
+  }
   function pause() { clearTimeout(timer); playing = false; }
-  function go(to) {
+  function go(to, { follow = true } = {}) {
     stage = to;
     paint();
+    if (follow) followStage();
   }
   function tick() {
     if (!el.isConnected) return pause();
@@ -284,7 +300,9 @@ export function mountToolsWalkthrough(root) {
     else if (button.dataset.tw === "frame-next") go(Math.min(plan.end, stage + 1));
     else if (button.dataset.tw === "frame-back") go(Math.max(0, stage - 1));
   });
-  input.addEventListener("input", () => { pause(); go(timelineSeek(plan, Number(input.value))); });
+  // A drag passes the stages: the page follows once, to the stage it is let go at.
+  input.addEventListener("input", () => { pause(); go(timelineSeek(plan, Number(input.value)), { follow: false }); });
+  input.addEventListener("change", followStage);
   // The arrows step from stage to stage, on the slider as anywhere else in the walkthrough; the slider also takes Up
   // and Down, and Home and End go to the first stage and the last.
   el.addEventListener("keydown", (event) => {
@@ -296,6 +314,6 @@ export function mountToolsWalkthrough(root) {
   const releaseGuides = mountTimelineGuides(el);
   const releaseFoot = holdFoot(el);
   paint();
-  return () => { pause(); releaseGuides(); releaseFoot(); sizes.disconnect(); };
+  return () => { pause(); stopGlide(); releaseGuides(); releaseFoot(); sizes.disconnect(); };
 }
 import { emphasis } from "./text.mjs";
