@@ -29,6 +29,8 @@ checkpoint 1 opened
      [the file goes on: read from offset=6]
 [tool] run_command {"command": "python3 -B -m unittest -q"}
   -> exit code 1
+[tool] edit_file {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}
+  -> {"error": {"type": "ValueError", "message": "old_text occurs 2 times in report_export.py; add lines around it so it occurs once"}}
 [tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", "new_text": "for expense in expenses)"}
   -> Edited report_export.py: from line 5, 1 line replaced by 1 line.
 [tool] run_command {"command": "python3 -B -m unittest -q"}
@@ -40,7 +42,9 @@ line 5 again: return sum(expense["amount"] for expense in expenses[1:])
 ```
 
 Scripted replies stand in for the model, so the run shows the harness, not a
-model's skill. The tests are real: `run_command` runs them in the temporary
+model's skill. The first edit names `expenses[1:]`, which `total()` and
+`reminders()` both hold, so it is refused and nothing is written; the second
+names more of line 5. The tests are real: `run_command` runs them in the temporary
 workspace, they fail before the edit and pass after it. Without a sandbox the
 approve callback allows only the test command; `--sandbox auto` runs it in
 bubblewrap or Seatbelt without asking.
@@ -180,6 +184,51 @@ run, but a command cannot change the workspace, so every change goes through a
 file tool and is saved first. A command with a writable workspace can change
 files that no checkpoint saw.
 
+### What a command gets, and what comes back
+
+`run_command` bounds each command, as [the safety reference](reference/safety.md#shell-commands)
+describes. [68_commands.py](../examples/68_commands.py) runs five real commands
+in a temporary workspace:
+
+```bash
+uv run python -m examples.68_commands
+```
+
+```text
+you: Run the report's tests and its export, and tell me what fails.
+[tool] run_command {"command": "python3 -B -m unittest -q test_report_export"}
+  -> exit code 1, timed out: no
+     stdout: nothing
+     stderr: 677 bytes, all of it; it ends: Ran 1 test in 0.001s · FAILED (failures=1)
+[tool] run_command {"command": "python3 -B export_log.py"}
+  -> exit code 1, timed out: no
+     stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted ...]
+     it ends: total 275, not 585.
+     stderr: nothing
+[tool] run_command {"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}
+  -> exit code none, timed out: yes
+     stdout: nothing
+     stderr: nothing
+[tool] run_command {"command": "python3 -B -m unittest -q test_slow_export", "timeout": 5}
+  -> exit code 0, timed out: no
+     stdout: nothing
+     stderr: 96 bytes, all of it; it ends: Ran 1 test in 2.000s · OK
+[tool] run_command {"command": "echo year=$REPORT_YEAR token=${REPORT_API_TOKEN:-unset}"}
+  -> exit code 0, timed out: no
+     stdout: 22 bytes, all of it; it ends: year=2026 token=unset
+     stderr: nothing
+answer: The total test fails: 275, not 585. The slow test passes with 5 seconds, and the token is not visible to commands.
+```
+
+A failure's output comes back whole. The export's 2,000,000 bytes of log come
+back as their first and last 8,000, with the count of what was left out between
+them, so the wrong total it prints last is still there. The slow test needs 2
+seconds: under a limit of 1 its process group is killed, and the model gets
+`{"exit_code": null, "stdout": "", "stderr": "", "timed_out": true}`; asking
+for 5 lets it pass. The host set `REPORT_YEAR` and `REPORT_API_TOKEN`; the
+command sees the year and not the token. The sizes of the test output and the
+times vary from machine to machine.
+
 ### Keep changes in a layer
 
 A checkpoint lets the tools change the workspace and keeps what they replaced.
@@ -309,8 +358,9 @@ systems is claimed for it.
 
 ## Boundaries
 
-- A checkpoint saves only what the file tools change. A file a command writes,
-  or the user edits, is not saved, and a restore leaves it as it is. Directories
+- A checkpoint saves only what the file tools change. A file that only a
+  command or the user changed is not saved, and a restore leaves it as it is; a
+  file the tools saved is put back, whatever changed it since. Directories
   `write_file` created stay after a restore deletes their files.
 - A restore keeps the permission bits of the file it replaces; a file it
   creates again gets the default mode. Times are not kept. A write replaces the

@@ -117,7 +117,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
-| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it, or keep every change in a layer until a commit. | `50_workspace`, `59_workspace_layers` |
+| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; run commands with a time limit and bounded output; save each file before its first change and restore it, or keep every change in a layer until a commit. | `50_workspace`, `59_workspace_layers`, `68_commands` |
 | [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
 | [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
 | [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates that keep their Sessions, get mail the host delivers before their next request and share one task list. | `53_agent_team` |
@@ -154,6 +154,7 @@ server, preserving usage when cancellation or validation withholds a decision.
 `64_resolved` and `65_final_state` are always offline; scripted agents fix the July export or move receipts, and graders the agents cannot reach decide.
 `66_message_history` is always offline; a scripted model answers from what each request carries.
 `67_stream_pieces` is always offline; a scripted provider streams a sentence and a call in pieces.
+`68_commands` is always offline and runs real commands with `run_command` in a temporary workspace: a 2 MB log, a test killed at its time limit, and a token kept from the command.
 
 ## How the code is organized
 

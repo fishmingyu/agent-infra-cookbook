@@ -1,8 +1,9 @@
 """Phase 18, offline: a coding agent fixes a bug with the file tools, runs the tests, and the fix is rolled back.
 
 A temporary workspace holds the report assistant's export module, whose total leaves out the first expense,
-and its tests. Scripted replies stand in for the model: they search, read two lines, run the tests, make one
-exact edit and run the tests again. A checkpoint opened before the run saved the module before the edit, so
+and its tests. Scripted replies stand in for the model: they search, read two lines and run the tests. An edit
+whose old text occurs twice is refused and changes nothing; one that names more of line 5 changes that line, and
+the tests run again. A checkpoint opened before the run saved the module before the edit, so
 the host can restore it afterwards. Without a sandbox, the approve callback stands in for a person and lets
 only the test command run. In a sandbox, commands cannot write the checkpoint store beside the workspace:
 bubblewrap and Docker give them a /tmp of their own, and the policy hides the store from Seatbelt, which
@@ -27,6 +28,11 @@ def total(expenses):
 def export(expenses):
     rows = [f"{expense['member']},{expense['amount']}" for expense in expenses]
     return "\\n".join(["member,amount", *rows, f"total,{total(expenses)}"])
+
+
+def reminders(expenses):
+    """The expenses after the first, which the reminder email lists."""
+    return expenses[1:]
 '''
 TESTS = '''import unittest
 
@@ -43,6 +49,8 @@ STEPS = [
     ("search_files", {"pattern": r"def total", "include": "*.py"}),
     ("read_file", {"path": "report_export.py", "offset": 4, "limit": 2}),
     ("run_command", {"command": TEST_COMMAND}),
+    # expenses[1:] is in total() and in reminders(), so this edit is refused and changes nothing.
+    ("edit_file", {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}),
     ("edit_file", {"path": "report_export.py", "old_text": "for expense in expenses[1:])",
                    "new_text": "for expense in expenses)"}),
     ("run_command", {"command": TEST_COMMAND}),

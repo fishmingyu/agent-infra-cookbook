@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import runpy
 
 import pytest
@@ -643,6 +644,10 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
         "     [the file goes on: read from offset=6]\n"
         '[tool] run_command {"command": "python3 -B -m unittest -q"}\n'
         "  -> exit code 1\n"
+        # The old text occurs in total() and in reminders(): the edit is refused, with the count, and writes nothing.
+        '[tool] edit_file {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}\n'
+        '  -> {"error": {"type": "ValueError", "message": "old_text occurs 2 times in report_export.py; '
+        'add lines around it so it occurs once"}}\n'
         '[tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", '
         '"new_text": "for expense in expenses)"}\n'
         "  -> Edited report_export.py: from line 5, 1 line replaced by 1 line.\n"
@@ -653,6 +658,31 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
         "restored: report_export.py\n"
         'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'
     )
+
+
+@pytest.mark.skipif(not command.AVAILABLE, reason="the commands run with run_command, which needs /bin/sh")
+def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_commands(monkeypatch, capsys):
+    # The example sets these for the host; monkeypatch puts the test's environment back afterwards.
+    monkeypatch.setenv("REPORT_YEAR", "")
+    monkeypatch.setenv("REPORT_API_TOKEN", "")
+    runpy.run_module("examples.68_commands", run_name="__main__")
+    out = capsys.readouterr().out
+    calls = out.split("[tool] run_command ")[1:]
+    assert len(calls) == 5
+    tests, export, killed, passed, variables = calls
+    # The failing tests come back whole.
+    assert "exit code 1, timed out: no" in tests and "FAILED (failures=1)" in tests and "all of it" in tests
+    # 2,000,000 bytes of log: the first and last 8,000 come back, with the wrong total at the end.
+    assert "exit code 1, timed out: no" in export
+    assert "stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted ...]" in export
+    assert "it ends: total 275, not 585." in export
+    # The slow test needs 2 seconds: under a limit of 1 it is killed and nothing it printed comes back.
+    assert killed.startswith('{"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}')
+    assert "exit code none, timed out: yes\n     stdout: nothing\n     stderr: nothing" in killed
+    assert passed.startswith('{"command": "python3 -B -m unittest -q test_slow_export", "timeout": 5}')
+    assert re.search(r"exit code 0, timed out: no\n.*Ran 1 test in 2\.\d+s · OK", passed, re.S)
+    # The host's year reaches the command; its token does not.
+    assert "it ends: year=2026 token=unset" in variables
 
 
 def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(capsys):
