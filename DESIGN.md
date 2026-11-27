@@ -727,13 +727,15 @@ itself reads the same tokens as `--motion-*` in `tokens.css`.
 Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
 source shows its change, then its pill leaves; the target changes when the pill lands; a cell named in the frame's
 `then` changes once every pill has landed. A bar the clock reaches starts as the cursor reaches it, and one that
-ends in the frame changes as it ends. The sentence waits until all of that has moved. Play and the next-frame button
-play a frame this way; a seek backwards or across frames settles everything at once, with no pill, since the moves
-between are not the last frame's. A seek that interrupts a motion starts from where the cursor and the bars stand,
-so nothing jumps. Nothing in a diagram changes `display` or size while it moves: rows keep their room unseen, and a
-placeholder such as "Empty" gives way as the first row arrives. In a figure that grows, as a tree of versions does,
-the line to a new version draws from its parent over `grow`, and the version fades in as the line's tip reaches it;
-on a phone, where such a figure scrolls inside its card, it scrolls to the version a frame shows anew.
+ends in the frame changes as it ends. The sentence waits until all of that has moved, saying meanwhile the frame's
+cue, if it has one, or still the last frame's sentence. Play, the next-frame button and a step of one frame by the
+slider or the arrow keys play a frame this way, its sentence included; a seek backwards or across frames settles
+everything at once, its sentence too, with no pill, since the moves between are not the last frame's. A seek that
+interrupts a motion starts from where the cursor and the bars stand, so nothing jumps. Nothing in a diagram changes
+`display` or size while it moves: rows keep their room unseen, and a placeholder such as "Empty" gives way as the
+first row arrives. In a figure that grows, as a tree of versions does, the line to a new version draws from its
+parent over `grow`, and the version fades in as the line's tip reaches it; on a phone, where such a figure scrolls
+inside its card, it scrolls to the version a frame shows anew.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and

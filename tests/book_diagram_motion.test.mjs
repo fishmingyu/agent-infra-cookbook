@@ -11,7 +11,7 @@ import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { FRAME_MS, MOTION, motionPlan, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
-import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
 
 const read = name => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -115,6 +115,36 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
   assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) followChange\(before, current\);/);
   // There the tree is wide enough that a version's name stands beside a Refused pill.
   assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
+});
+
+test("the sentence says a frame once its motion is over, under Play and the next-frame button alike", () => {
+  let waits = 0;
+  for (const { id, diagram, before, after } of steps) {
+    const plan = motionPlan(before, after, diagram, "play");
+    const said = sentencePlan(after, "play", plan.evidence);
+    const where = `${id} ${after.position}`;
+    if (plan.evidence) {
+      waits++;
+      // Until everything has moved, the frame's cue says what is in flight, or the last sentence stays.
+      assert.equal(said.now, after.during ?? null, where);
+      assert.ok(said.at >= plan.end, where);
+      for (const move of plan.transfers) assert.ok(said.at >= move.land + MOTION.fade, where);
+    } else assert.deepEqual(said, { now: after.caption, at: 0 }, where);
+    // A seek settles at once, its sentence too.
+    const jump = motionPlan(before, after, diagram, "jump");
+    assert.deepEqual(sentencePlan(after, "jump", jump.evidence), { now: after.caption, at: 0 }, where);
+  }
+  assert.ok(waits > 30, waits);
+  // In Retries the result waits for attempt 1's 429 to come back, on Next as under Play.
+  const retry = motionPlan(lessonDiagramState("retries", 0), lessonDiagramState("retries", 1), lessonDiagrams.retries, "play");
+  assert.ok(retry.transfers.length && sentencePlan(lessonDiagramState("retries", 1), "play", retry.evidence).at >= retry.end);
+  // The figure asks for one plan whichever control reached the frame: Play ("tick") and a step of one frame both play
+  // the frame's motion and wait; a step's own timer shows the sentence when Play is not there to.
+  const source = read("lesson-diagrams.mjs");
+  assert.match(source, /const moving = mode === "tick" \|\| mode === "step" \? "play" : "jump";/);
+  assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, current, diagram, moving, snapshot\)\);/);
+  assert.match(source, /if \(awaitingEvidence && mode === "step"\) \{\n\s+settleDue = [^\n]+\n\s+settling = setTimeout\(settle, said\.at\);/);
+  assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump"\);/);
 });
 
 test("a seek, backwards or across frames, settles everything at once and sends no pill", () => {

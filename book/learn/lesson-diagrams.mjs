@@ -12,6 +12,18 @@ const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
   name: stage.name, frames: stage.frames.length,
 })), { frameMs: diagram.frameMs ?? FRAME_MS });
 
+// What the sentence under a diagram says as a frame comes in. Cause comes before effect: under Play and the next-frame
+// button alike, a frame whose motion carries what it says (a clock that runs, a pill that travels, a measure that
+// fills) keeps the sentence until that motion is over, saying meanwhile its cue (`during`), if it has one, or still
+// the last frame's sentence; the frame's own sentence shows at `at`, never before its cue has been read. A frame that
+// only cross-fades, and a seek back or across frames (`jump`), which settles at once, show it at once. `evidence` is
+// when the frame's motion is over (motionPlan); `now` is what to say at once, or null to keep what is said.
+export function sentencePlan(frame, mode, evidence) {
+  if (mode === "jump" || !evidence) return { now: frame.caption, at: 0 };
+  const cue = frame.during ? frame.during.split(/\s+/).length * 220 : 0;
+  return { now: frame.during ?? null, at: Math.max(evidence, cue) };
+}
+
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
   const frames = diagram.stages.flatMap(stage => stage.frames);
@@ -247,37 +259,43 @@ export function mountLessonDiagram(root, id) {
     el.dataset.playing = String(timer !== null);
   }
 
-  // Every change of frame moves the same way. Play and the next-frame button play the frame's own motion, and Play
-  // ("tick") holds the sentence until its evidence shows; a seek back or across frames settles at once ("jump").
-  // A step shows its sentence at once, and the scene counts as settled when its motion ends, as under Play.
+  // Every change of frame moves the same way. Play ("tick") and the next-frame button, or a step of the slider or the
+  // arrow keys ("step"), play the frame's own motion and hold its sentence until that motion is over (sentencePlan);
+  // a seek back or across frames settles at once ("jump"). Under Play the next tick shows the sentence; after a step,
+  // `settling` does, unless Play takes over first.
   let settling = null;
+  let settleDue = 0;
+  function settle() {
+    clearTimeout(settling);
+    settling = null;
+    awaitingEvidence = false;
+    canvas.dataset.settled = "true";
+    markTime(current.time);
+    showCaption(current.caption);
+  }
   function seek(to, mode) {
     const snapshot = motion.capture();
     motion.clear();
     clearTimeout(settling);
+    settling = null;
     const before = current;
     position = Math.max(0, Math.min(plan.end, to));
     positions.set(id, position);
     current = lessonDiagramState(id, position);
-    const moving = mode === "tick" || mode === "step";
-    canvas.dataset.settled = String(!moving);
+    const moving = mode === "tick" || mode === "step" ? "play" : "jump";
+    canvas.dataset.settled = String(moving === "jump");
     paint();
     if (!playhead) followChange(before, current);
-    const evidenceAt = motion.enter(before, current, diagram, moving ? "play" : "jump", snapshot);
-    const unsettled = moving && evidenceAt > 0;
-    awaitingEvidence = unsettled && mode === "tick";
-    canvas.dataset.settled = String(!unsettled);
-    if (unsettled && before.time !== current.time) markTime(null);
-    if (!awaitingEvidence) showCaption(current.caption);
-    else if (current.during) showCaption(current.during);
-    if (unsettled && mode === "step") {
-      settling = setTimeout(() => {
-        canvas.dataset.settled = "true";
-        markTime(current.time);
-      }, evidenceAt);
+    const said = sentencePlan(current, moving, motion.enter(before, current, diagram, moving, snapshot));
+    awaitingEvidence = said.at > 0;
+    canvas.dataset.settled = String(!awaitingEvidence);
+    if (awaitingEvidence && before.time !== current.time) markTime(null);
+    if (said.now !== null) showCaption(said.now);
+    if (awaitingEvidence && mode === "step") {
+      settleDue = performance.now() + said.at;
+      settling = setTimeout(settle, said.at);
     }
-    const cueWords = awaitingEvidence && current.during ? current.during.split(/\s+/).length : 0;
-    return Math.max(evidenceAt, cueWords * 220);
+    return said.at;
   }
 
   function pause() {
@@ -292,10 +310,7 @@ export function mountLessonDiagram(root, id) {
   function tick() {
     timer = null;
     if (awaitingEvidence) {
-      awaitingEvidence = false;
-      canvas.dataset.settled = "true";
-      markTime(current.time);
-      showCaption(current.caption);
+      settle();
       schedule(holdFor(current.caption));
       return;
     }
@@ -317,10 +332,7 @@ export function mountLessonDiagram(root, id) {
 
   function settleReducedMotion() {
     if (!awaitingEvidence) return;
-    awaitingEvidence = false;
-    canvas.dataset.settled = "true";
-    markTime(current.time);
-    showCaption(current.caption);
+    settle();
     remaining = holdFor(current.caption);
     if (timer !== null) {
       clearTimeout(timer);
@@ -342,6 +354,12 @@ export function mountLessonDiagram(root, id) {
       finished = false;
       seek(0, "jump");
       remaining = holdFor(current.caption);
+    }
+    // Play takes over a step still under way: its tick shows the sentence when the motion is over, then holds it.
+    if (settling !== null) {
+      clearTimeout(settling);
+      settling = null;
+      remaining = Math.max(0, settleDue - performance.now());
     }
     motion.resume();
     schedule(remaining);
