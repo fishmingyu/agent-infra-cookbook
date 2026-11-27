@@ -1,6 +1,9 @@
+/* A lesson diagram is a stop for its arrow keys. Where it fits the screen under the header, the browser's focus
+   scroll brings it there whole with its ring: 8px under the header, where the page keeps 72px for a stop (styles.css),
+   and 8px over the screen's foot. Retries' schedule at 390 stood with its ring 18px past the foot (R9-03). */
 .lesson-diagram {
   --scene-padding: 28px;
-  scroll-margin-top: calc(var(--header-height) + 10px);
+  scroll-margin-top: calc(8px - 72px);
 }
 /* A cell holds the old words while they fade out over the new ones (a .figure-ghost, stage.css). */
 .lesson-diagram [data-cell] { position: relative; }

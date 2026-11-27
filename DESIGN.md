@@ -399,8 +399,9 @@ fill with no border, a step darker on hover; the one action is filled in the acc
 stop for the keyboard named for what it holds, and takes a button's 2px accent ring, inside the edge of a box as wide
 as the card that clips it (a figure's stage, a workbench's pane), with no edge faded while it has the focus; a box
 that clips without scrolling holds nothing a reader can reach, and is no stop and fades no edge. A ring stands whole
-wherever its control stands: a control in a box that scrolls comes into view with room for it, a film's row, as wide
-as its log, rings inside itself, and a button filled with the accent, as every figure's Play is, rings outside
+wherever its control stands: a control in a box that scrolls comes into view with room for it, Tab's own scroll
+leaves every stop 8px over the screen's foot and a lesson diagram, a stop for its arrow keys, 8px under the header
+where it fits the screen, a film's row, as wide as its log, rings inside itself, and a button filled with the accent, as every figure's Play is, rings outside
 itself, since a ring inside would be drawn in its own fill. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
 and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
 `--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
@@ -556,7 +557,8 @@ in the configuration column. Status uses text as well as semantic colour.
   so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
   could not, the layout changes, not the follow. The glide stops wherever the reader scrolls. A film's change
   is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
-  in the held foot over the transport on a phone, as a lesson diagram's sentence does; Structured Output's, what each
+  in the held foot over the transport on a phone, as a lesson diagram's sentence does, and its panes as tall as what
+  they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each
   step writes or checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, a control
   focused elsewhere in the figure comes into the room, and a stop taller than the room, as a flow's stage on a small
   phone, lets the foot go while it has the focus, so its ring stands whole. Figures refit

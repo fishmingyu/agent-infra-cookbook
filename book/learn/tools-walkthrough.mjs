@@ -281,14 +281,16 @@ export function mountToolsWalkthrough(root) {
   }
 
   // A walkthrough taller than the screen, as it is on a phone, keeps the stage it shows in the room its held foot
-  // leaves (roomFor): the scene where it fits, else what the stage ends on (`effect`), else the scene's top, where the
-  // stage's sentence stands. The page glides there as a lesson diagram's does (R7-03).
+  // leaves (roomFor): what the scene holds where it fits, else what the stage ends on (`effect`), else the scene's
+  // top. On a phone the scene keeps its tallest stage's height, and the slack under a shorter one is not followed
+  // (tools-walkthrough.css). The page glides there as a lesson diagram's does (R7-03).
   let stopGlide = () => {};
   function followStage() {
     stopGlide();
     const effect = toolsStep(stage, tool).effect;
     const ends = effect ? [...scene.querySelectorAll(effect)].map((node) => node.getBoundingClientRect()) : [];
-    const to = roomFor(el, [scene.getBoundingClientRect()], ends);
+    const shown = [...scene.children].filter((node) => node.getClientRects().length);
+    const to = roomFor(el, shown.map((node) => node.getBoundingClientRect()), ends);
     stopGlide = to === null ? () => {} : glidePage(to, { on: scene, instant: reduced.matches }).stop;
   }
   function pause() { clearTimeout(timer); playing = false; }

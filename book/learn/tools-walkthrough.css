@@ -909,7 +909,7 @@
 }
 /* Where the walkthrough is too narrow for two panes side by side, as on a phone or beside the sidebar at a small
    window, the panes stand one over the other, and every stage keeps the height of the first, whose cards and
-   definition both stand whole. */
+   definition both stand whole (below). */
 .tools-walkthrough { position: relative; container: tools-walkthrough / inline-size; }
 /* The stage just left, laid over the new one where it stood while it fades out, its cards as they were. */
 .tw-ghost { position: absolute; z-index: 1; margin: 0; pointer-events: none; background: var(--surface); }
@@ -919,16 +919,21 @@
 .flow-said-now > p.tw-said-ghost { visibility: visible; background: var(--surface); pointer-events: none; }
 @container tools-walkthrough (max-width: 600px) {
   /* Here the walkthrough is taller than a phone's screen, so a stage's title stands in the foot it holds, over the
-     transport, and the scene is the panes and the note (R8-02): a stage with a note gives it 100px of the first
-     stage's 1020, whose two panes stand whole in it, at 360px too. */
+     transport, and the scene is the panes and the note (R8-02). Each pane is as tall as what it holds and the note
+     stands under them, so what a stage shows stands together in the room the foot leaves: "Return the result" needs
+     443px, where panes of 480 and 440px left the return value above the screen (R9-02). The scene keeps the height
+     of the first stage, its tallest, at every stage, so the slack stands under the note and the transport stays. */
+  .tw-scene { min-height: 996px; }
   .tw-scene-heading { display: none; }
   .tw-said { display: grid; padding-inline: 16px; }
   .tw-said::before { left: 16px; right: 16px; }
-  .tw-note { min-height: 100px; padding: 12px 16px; }
+  .tw-note { min-height: 0; padding: 12px 16px; }
   .tw-pane { padding: 16px; }
   .tw-pane + .tw-pane { border-left: 0; border-top: 1px solid var(--line); }
-  .tw-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: 480px 440px; height: 920px; border-top: 0; }
-  .tw-scene.has-no-note .tw-panes, .tw-scene.has-no-note.has-no-title .tw-panes {
-    grid-template-rows: 532px 488px; height: 1020px;
+  .tw-panes, .tw-scene.has-no-note .tw-panes, .tw-scene.has-no-note.has-no-title .tw-panes {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; height: auto; border-top: 0;
   }
+  /* The request's four definitions scroll in their pane, which leaves the messages over it and the note under it
+     the room of a 390x844 screen. */
+  .tw-pane[data-scroll-name="tools"] { max-height: 300px; }
 }

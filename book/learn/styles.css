@@ -3,8 +3,11 @@
 * {
   box-sizing: border-box;
 }
+/* The browser's focus scroll keeps a stop clear of the header, and 8px over the screen's foot, so a ring drawn
+   outside its stop stands whole there: a code card's box stood with its ring 4px past the foot (R9-03). */
 html {
   scroll-padding-top: calc(var(--header-height) + 72px);
+  scroll-padding-bottom: 8px;
   scrollbar-gutter: stable;
 }
 body {

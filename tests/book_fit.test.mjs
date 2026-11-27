@@ -141,9 +141,8 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.equal((walk.match(/<p aria-hidden="true">/g) || []).length, 4);
   const phoneWalk = block(css, "@container tools-walkthrough (max-width: 600px)", ".tw-said");
   assert.match(phoneWalk, /\.tw-scene-heading \{ display: none; \}\n\s+\.tw-said \{ display: grid; padding-inline: 16px; \}/);
-  // A stage with a note gives it 100px of the first stage's 1020, whose two panes stand whole in it at 360 too.
-  assert.match(phoneWalk, /\.tw-panes \{ [^}]*grid-template-rows: 480px 440px; height: 920px;/);
-  assert.match(phoneWalk, /grid-template-rows: 532px 488px; height: 1020px;/);
+  // Each pane is as tall as what it holds (R9-02); the scene keeps the tallest stage's height (the next test).
+  assert.match(phoneWalk, /\.tw-panes, \.tw-scene\.has-no-note \.tw-panes, \.tw-scene\.has-no-note\.has-no-title \.tw-panes \{\n\s+grid-template-columns: minmax\(0, 1fr\); grid-template-rows: auto; height: auto; border-top: 0;\n\s+\}/);
   assert.match(css, /\.tw-said \{ display: none; \}/);
   // From 1024 up "Receive a call"'s model response needs 367px of its pane: the panes hold 372, the title's room 60,
   // so every stage keeps 495px, and no pane is a stop for the keyboard that fades its closing brackets (R8-04).
@@ -170,6 +169,49 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   // Agent Teams' Session rows sit closer on a phone, so the room the lead's four rows keep is shorter.
   const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
   assert.match(phone, /\.team-row \{ min-height: 26px; padding: 3px 8px; column-gap: 6px; \}/);
+});
+
+test("on a phone each Tools stage stands together in the room, and the walkthrough keeps its tallest stage's height", () => {
+  // What a phone draws: each stage's panes as tall as what they hold, then its note, at 390 and 360 (R9-02). Panes of
+  // 480 and 440px left 367px of "Return the result"'s room blank and its return value above the screen.
+  const phoneWalk = block(read("tools-walkthrough.css"), "@container tools-walkthrough (max-width: 600px)", ".tw-said");
+  const tallest = Number(phoneWalk.match(/\.tw-scene \{ min-height: (\d+)px; \}/)?.[1]);
+  const tools = Number(phoneWalk.match(/\.tw-pane\[data-scroll-name="tools"\] \{ max-height: (\d+)px; \}/)?.[1]);
+  const STAGES = {
+    390: [[511, 466 + 1], [217, tools + 1, 90], [367, 335 + 1, 90], [200, 175 + 1, 90]],
+    360: [[529, 466 + 1], [217, tools + 1, 90], [389, 360 + 1, 89], [200, 175 + 1, 90]],
+  };
+  const sum = (parts) => parts.reduce((total, part) => total + part, 0);
+  // Under the 56px header, over the 134px held foot and its fade, 12px in (roomFor).
+  const room = (height) => height - 134 - FOOT_FADE - 12 - (56 + 12);
+  assert.deepEqual([room(844), room(780)], [614, 550]);
+  for (const [width, stages] of Object.entries(STAGES)) {
+    // The scene's height is the first stage's at 360, the narrowest, so no stage is taller and the transport stays.
+    for (const stage of stages) assert.ok(sum(stage) <= tallest, `${width}: a stage of ${sum(stage)}px in ${tallest}`);
+    // "Return the result": the return value, the calls run, the tool message and the note, at once.
+    assert.ok(sum(stages[3]) <= room(780), `${width}: return the result, ${sum(stages[3])}px`);
+  }
+  assert.equal(sum(STAGES[360][0]), tallest);
+  // "Send the request": the messages, the four definitions scrolling in their pane and the note, at 390x844.
+  assert.ok(sum(STAGES[390][1]) <= room(844), `send the request, ${sum(STAGES[390][1])}px`);
+  // The follow stands on what the scene holds, not on the slack under it.
+  assert.match(read("tools-walkthrough.mjs"), /const shown = \[\.\.\.scene\.children\]\.filter\(\(node\) => node\.getClientRects\(\)\.length\);\n\s+const to = roomFor\(el, shown\.map\(\(node\) => node\.getBoundingClientRect\(\)\), ends\);/);
+  assert.match(toolsStep(1).panes, /<section class="tw-pane" data-scroll-name="tools">/);
+});
+
+test("a lesson diagram that fits the screen comes whole into it, with its ring, when Tab focuses it", () => {
+  // The browser's focus scroll fits the diagram's box, grown by its scroll margin, into the screen less the page's
+  // scroll padding: 72px under the 56px header and 8px over the foot. Grown 66px at its top, Retries' 678px schedule
+  // could not fit an 844px phone, and Tab left its ring 18px past the foot (R9-03); its margin now gives back all but
+  // 8px of the 72, so a diagram of up to 772px stands whole, its 4px ring 4px from the header and from the foot.
+  assert.match(read("lesson-diagrams.mjs"), /aria-labelledby="lesson-diagram-title" tabindex="0">/);
+  const margin = rule(read("lesson-diagrams.css"), ".lesson-diagram");
+  assert.match(margin, /scroll-margin-top: calc\(8px - 72px\);/);
+  const [header, above, below, ring] = [56, 72, 8, 4];
+  const fits = (height, screen) => height - (72 - 8) <= screen - (header + above) - below;
+  assert.ok(fits(678, 844) && fits(678, 780) && fits(772, 844) && !fits(773, 844));
+  // Placed at the room's top or foot, its ring stands inside the screen under the header.
+  assert.ok(header + above - (72 - 8) - ring >= header && 844 - below + ring <= 844);
 });
 
 test("the page glides to what a frame changes on the travel easing, holds under Pause and gives way to the reader", () => {
@@ -325,6 +367,9 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   assert.doesNotMatch(read("stream-replay.css"), /\.stream-replay-raw:focus-visible/);
   // A control in a box that scrolls comes into its view with room for its ring.
   assert.match(styles, /:where\(\[data-more\]\) :is\(a, button, summary, input, select, textarea, \[tabindex\]\) \{ scroll-margin: 6px; \}/);
+  // Tab's own scroll leaves every stop 8px over the screen's foot, with room for its 4px ring: a code card's box stood
+  // with its ring 4px past it at 390 (R9-03).
+  assert.match(styles, /html \{\n {2}scroll-padding-top: calc\(var\(--header-height\) \+ 72px\);\n {2}scroll-padding-bottom: 8px;/);
   // The rings of what stands in a box that scrolls or clips, as the panes' and the films' do: a workbench's tab, as
   // tall as its row at the top of a card that clips or in a list that scrolls, rings 2px inside its top and bottom and
   // 6px out at its sides; a film's row, as wide as its log, and the request's toolbar, at its pane's top, ring inside
