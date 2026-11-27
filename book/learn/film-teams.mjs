@@ -14,7 +14,9 @@ const TEAMS_CODE = [
 // examples/53_agent_team.py: a lead, a checker and a drafter over one Board. With the example's max_running=1 the
 // checker has gone idle when the drafter's note reaches it, so the note starts its next run. With max_running=2,
 // the other setting, the checker is still in a tool call, so the note waits for its next request. Each idle notice
-// wakes the lead, which answers "Waiting for the team." until the checker's totals come, as the example prints.
+// wakes the lead, which answers "Waiting for the team." until the checker's totals come, as the example prints. A
+// run that ends frees its slot for the teammate waiting, which takes it at once, before the lead hears; the lead's
+// runs take no slot (Team._next).
 function teamsFilm({ checker = "idle" } = {}) {
   const busy = checker === "busy";
   const tasks = { T1: "pending", T2: "pending", T3: "pending" };
@@ -45,6 +47,11 @@ function teamsFilm({ checker = "idle" } = {}) {
     lead.push(f.segment("runtime", `${who} idle`, 1));
     f.event("runtime", label, note, { ...child("completed"), tag: who, line: 6 });
   };
+  // The slot a run frees goes to the teammate waiting for it in the same step, as the lead wakes.
+  const takes = (who, note) => f.event("runtime", `${who} waiting → running · the freed slot`, note, {
+    ...child("running"),
+    tag: who,
+  });
   // team.run stores the notice in the lead's Session and resumes the lead, which has nothing to do yet.
   const wake = (note) => {
     f.event("loop", "wake: notice stored · resume the lead", "The lead was waiting for mail, so the notice starts its next run, on its own Session.", {
@@ -88,11 +95,12 @@ function teamsFilm({ checker = "idle" } = {}) {
   } else {
     state = "idle";
     idle("checker", "checker’s run ends → idle · lead notified", "Its run answered its task: T3 must wait. Its Session stays, with the refusal in it.");
+    takes("drafter", "The checker’s slot goes to the drafter at once. The lead’s runs take no slot, so the lead wakes as well.");
     wake("T3 cannot start yet, so the lead has nothing to do. Its run ends, and it waits for mail again.");
   }
 
   f.phase("Drafts", "A claim names the revision its teammate read, so of two claims at one revision only the first succeeds.");
-  claim("T1", "drafter", busy ? "The drafter’s run started with the checker’s." : "The checker’s run ended, so the drafter takes the slot.");
+  claim("T1", "drafter", busy ? "The drafter’s run started with the checker’s." : "The drafter has held the slot since the checker went idle.");
   claim("T2", "drafter", "Both drafting tasks are the drafter’s. T3 still waits for both.");
   tasks.T1 = tasks.T2 = "completed";
   show();
@@ -119,6 +127,10 @@ function teamsFilm({ checker = "idle" } = {}) {
   idle("drafter", "drafter’s run ends → idle · notice to lead", busy
     ? "Its Session is kept for the next message. The notice carries its last answer."
     : "Its Session is kept for the next message, and its slot is free for the checker.");
+  if (!busy) {
+    state = "running";
+    takes("checker", "The drafter’s slot goes to the checker at once, while its message still waits in the mailbox.");
+  }
   wake("The checker’s totals have not come, so the lead answers and waits again.");
 
   f.phase("Delivery", busy
@@ -135,7 +147,6 @@ function teamsFilm({ checker = "idle" } = {}) {
       line: 5,
     });
   } else {
-    state = "running";
     mailbox.splice(0, mailbox.length);
     f.event("loop", "wake: notice stored · resume the Session", "Its second run sees its first: the task, the refusal and now the note.", {
       ...child("running"),

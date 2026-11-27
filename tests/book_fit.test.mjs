@@ -300,14 +300,38 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   assert.equal(stepsOf(iso, column(iso), 1200), null);
   // Agent Teams' shutdown: the lead, then the checker, then the drafter, each in a column of its own. The view went to
   // the drafter at once, past the lead's call (ML7-07); now each group changes as the view reaches it.
-  const [teams, teamsBefore] = [lessonDiagramState("teams", 15), lessonDiagramState("teams", 14)];
-  assert.match(teams.caption, /shuts both teammates down/);
+  const teamsAt = words => lessonDiagrams.teams.stages.flatMap(stage => stage.frames)
+    .findIndex(frame => frame.caption.includes(words));
+  const down = teamsAt("shuts both teammates down");
+  const [teams, teamsBefore] = [lessonDiagramState("teams", down), lessonDiagramState("teams", down - 1)];
   const at = { lead: 100, "lead-heard-3": 100, checker: 400, drafter: 700 };
   const shutdown = stepsOf(teams, (key) => at[key] ?? null, 316);
   assert.deepEqual(shutdown.frame, { stagger: MOTION.travel + 400 });
   const paced = motionPlan(teamsBefore, { ...teams, ...shutdown.frame }, lessonDiagrams.teams, "play");
   assert.deepEqual(shutdown.times(paced), [0, 960, 1920]);
   assert.ok(paced.evidence >= 1920, "the sentence waits for the last group");
+  // A run that ends hands its slot on in the same frame: the one that goes idle, then the one that takes the slot, in
+  // turn on a phone, each changing as the view reaches its column (ML8-01).
+  for (const [words, groups] of [["the drafter takes it", [["checker"], ["drafter"]]],
+    ["the checker takes it", [["drafter"], ["checker"]]]]) {
+    const frame = teamsAt(words);
+    const [after, before] = [lessonDiagramState("teams", frame), lessonDiagramState("teams", frame - 1)];
+    assert.deepEqual(after.cascade, groups, words);
+    const handed = stepsOf(after, (key) => at[key] ?? null, 316);
+    assert.deepEqual(handed.frame, { stagger: MOTION.travel + 400 }, words);
+    assert.deepEqual(handed.times(motionPlan(before, { ...after, ...handed.frame }, lessonDiagrams.teams, "play")),
+      [0, 960], words);
+  }
+  // The last frame changes only the lead, with the view on the drafter, where the shutdown ended: it holds its change,
+  // and its sentence, while the view glides back to the lead, so the lead answers in view (ML8-03). So does the frame
+  // that ends the lead's first run, after the view went on to the drafter.
+  for (const index of [teamsAt("The lead’s run ends there"), down + 1]) {
+    const [after, before] = [lessonDiagramState("teams", index), lessonDiagramState("teams", index - 1)];
+    const plan = motionPlan(before, after, lessonDiagrams.teams, "play");
+    assert.deepEqual(after.changed, ["lead"], after.caption);
+    assert.ok(plan.moments.lead >= MOTION.travel && plan.evidence >= plan.moments.lead, after.caption);
+  }
+  assert.equal(down + 1, lessonDiagrams.teams.stages.flatMap(stage => stage.frames).length - 1);
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const steps = mode === "play" && !instant \? stepsOf\(after, middle, view\.width\) : null;/);
   assert.match(diagrams, /const paced = \{ \.\.\.current, \.\.\.along\?\.frame, \.\.\.rows\?\.frame \};/);

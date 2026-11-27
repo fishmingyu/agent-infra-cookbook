@@ -66,9 +66,11 @@ lead: July report ready. Drafted travel (840) and meals (210). Totals check: 105
 ```
 
 The lead added the checker first. Its claim of T3 is refused because T1 and T2
-are not completed, so its run ends and the lead hears it is idle. The drafter
-claims and publishes both, then messages the checker, which is idle: the message
-starts the checker's second run on the same Session, and that run claims T3.
+are not completed, so its run ends and the lead hears it is idle. The drafter,
+waiting for the run slot, takes it as the checker's run ends, without waiting for
+the lead, whose runs take no slot. It claims and publishes both, then messages
+the checker, which is idle: once the drafter's run ends, the message starts the
+checker's second run on the same Session, and that run claims T3.
 Each idle notice finds the lead waiting and starts its next run, so the lead
 answers every one: twice it has nothing to do and says it waits, and the
 checker's totals bring the shutdowns. The scripted models show the mechanism;

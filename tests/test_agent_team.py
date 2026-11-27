@@ -247,6 +247,32 @@ def test_max_running_holds_a_teammate_until_a_slot_frees(board):
         assert [json.loads(mail["text"])["name"] for mail in board.mail("lead")] == ["ada", "bo"]
 
 
+def test_a_freed_slot_goes_to_the_waiting_teammate_while_the_lead_answers_the_notice(board):
+    # examples/53_agent_team.py with max_running=1: ada's run ends, and bo, waiting, starts at once. The lead's runs
+    # take no slot, so bo runs while the lead is still answering ada's notice, as the Agent Teams figure shows.
+    started = threading.Event()
+    def draft():
+        started.set()
+        return "drafted"
+    kinds = [Subagent("checker", "Checks", worker(scripted(reply("Nothing to check yet.")))),
+             Subagent("drafter", "Drafts", worker(scripted(reply(calls=[("draft", {})]), reply("Drafted.")),
+                                                  [Tool("draft", "Draft", {}, draft)]))]
+    adding = [("add_teammate", {"name": "ada", "agent": "checker", "task": "Check"}),
+              ("add_teammate", {"name": "bo", "agent": "drafter", "task": "Draft"})]
+    seen = []
+    def decide(called, idle):
+        if not called:
+            return reply(calls=adding)
+        if "ada" in [report["name"] for report in idle] and not seen:
+            seen.append(started.wait(5))  # the lead is in a run on ada's notice: bo must not need its slot
+        return reply("Waiting for the team.")
+    with Team(board, kinds, max_running=1) as team:
+        lead = Agent(model="offline", client=ScriptedClient(lead_script(decide)), tools=team.tools(), compact_at=None)
+        team.run(lead, "Prepare the report", session=JSONSession())
+        assert runs(team) == [1, 1]
+    assert seen and all(seen)
+
+
 def test_shutdown_lets_the_current_run_finish_then_stops(board):
     started, release = threading.Event(), threading.Event()
     def slow():

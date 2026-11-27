@@ -264,11 +264,15 @@ test("the teams film delivers mail before a busy teammate's next request and let
   const idle = events("teams", { checker: "idle" }).events;
   assert.equal(events("teams").events.length, idle.length);
   const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored") && e.tag === "checker");
-  // The drafter's run ends, its notice wakes the lead, and the checker, waiting, takes the slot.
+  // The drafter's run ends and the checker, waiting, takes the slot at once (Team._next), before the lead hears; the
+  // lead's runs take no slot, so its wake comes between, and then the checker's run starts on the note (ML8-01).
   const ended = idle.findIndex((e) => e.label.startsWith("drafter’s run ends"));
-  assert.ok(ended < woke && idle.slice(ended + 1, woke).every((e) => e.tag === "lead"));
-  assert.equal(idle[woke - 1].counter.value, "checker waiting");
+  assert.equal(idle[ended + 1].label, "checker waiting → running · the freed slot");
+  assert.deepEqual([idle[ended].counter.value, idle[ended + 1].counter.value], ["checker waiting", "checker running"]);
+  assert.ok(ended < woke && idle.slice(ended + 2, woke).every((e) => e.tag === "lead"));
   assert.equal(idle[woke].counter.value, "checker running");
+  assert.equal(idle[woke].bars.mailbox.length, 0);
+  assert.equal(idle[woke - 1].bars.mailbox.length, 1);
   const order = (run, ...starts) => starts.map((start) => run.findIndex((e) => e.label.startsWith(start)));
   // Either way a claim before T3's needs is refused, the drafter publishes before it messages, the checker's second
   // claim of T3 succeeds, and the lead hears each run that ended, with its answer.

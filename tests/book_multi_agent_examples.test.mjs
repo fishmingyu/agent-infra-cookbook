@@ -114,8 +114,10 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, with 
     assert.deepEqual([cell("teams", said).role, cell("teams", said).title], ["assistant", answer]);
     assert.equal(all[woke + 1].changes[said].tone, "ok", said);
     assert.equal(all[woke + 1].changes.lead.status, "Waiting for mail", said);
-    assert.match(all[woke + 1].caption, new RegExp(`\\*\\*${answer.replace(".", "\\.")}\\*\\*`));
+    // A reply is quoted, so its own full stop does not end the sentence it stands in (ML8-02).
+    assert.ok(all[woke + 1].caption.includes(`**“${answer}”**`), all[woke + 1].caption);
   });
+  assert.ok(all.every(frame => !/[.!?]\*\* [a-z]/.test(frame.caption)), "a bold span ends its sentence mid-sentence");
   // Between two notices the lead never holds another notice unanswered: no two notices stand next to each other.
   const roles = leads.map(id => cell("teams", id).role).filter(Boolean);
   roles.forEach((role, index) => assert.ok(!(role === "notice" && roles[index + 1] === "notice"), roles.join(", ")));
@@ -126,6 +128,52 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, with 
   // Every teammate ends stopped in the figure, as in the run.
   const end = lessonDiagramState("teams", Infinity).cells;
   assert.deepEqual([end.checker.status, end.drafter.status], ["Stopped", "Stopped"]);
+});
+
+test("the Agent Teams figure and trace hand a freed run slot on at once, as examples/53_agent_team.py runs", skip, () => {
+  const printed = python(["-m", "examples.53_agent_team"]);
+  const slots = Number(readFileSync(new URL("examples/53_agent_team.py", root), "utf8").match(/max_running=(\d+)/)[1]);
+  assert.equal(slots, 1);
+  // Team._next starts a waiting teammate as soon as fewer than max_running teammates run, and the lead is not
+  // counted: no frame holds a teammate waiting while a slot is free, or more teammates running than there are slots.
+  const all = frames("teams");
+  const teammates = ["checker", "drafter"];
+  all.forEach((frame, index) => {
+    const cells = lessonDiagramState("teams", index).cells;
+    const running = teammates.filter(id => cells[id].status === "Running").length;
+    assert.ok(running <= slots, `${index}: ${running} running`);
+    if (teammates.some(id => cells[id].status === "Waiting")) assert.equal(running, slots, `${index}: ${frame.caption}`);
+  });
+  // The example's order: the refused checker's run ends, and the drafter's first call comes next; the drafter's run
+  // ends after its message, and the checker's claim comes next. In the figure each hand-over is one frame, the
+  // teammate that goes idle first, then the one that takes its slot, before the lead hears of the run that ended.
+  const calls = lines(printed).filter(line => /^(lead|checker|drafter) +\w+_\w+ /.test(line));
+  const next = prefix => calls[calls.findIndex(line => line.startsWith(prefix)) + 1];
+  assert.match(next("checker  claim_task T3 refused"), /^drafter  claim_task T1 /);
+  assert.match(next("drafter  send_message to checker"), /^checker  claim_task T3 at revision 0/);
+  for (const [from, to, heard] of [["checker", "drafter", "lead-heard-1"], ["drafter", "checker", "lead-heard-2"]]) {
+    const handed = all.findIndex(frame => frame.changes[from]?.status === "Idle" && frame.changes[to]?.status === "Running");
+    assert.ok(handed > 0, `${from} → ${to}`);
+    assert.deepEqual(all[handed].cascade, [[from], [to]]);
+    assert.equal(all[handed].transfers.length, 0);
+    assert.equal(lessonDiagramState("teams", handed - 1).cells[to].status, "Waiting");
+    assert.equal(all.findIndex(frame => frame.changes[heard]?.tone === "ok"), handed + 1, heard);
+  }
+  // The frame where the lead wakes while a teammate runs says the lead's runs take no slot.
+  const woke = all.find(frame => frame.changes["lead-heard-1"]?.tone === "ok");
+  assert.match(woke.caption, /whose runs take no slot/);
+  // The Run trace plays the same order: each slot is taken right after the run that freed it ends, before the lead's
+  // wake, and the trace says the lead takes none.
+  const trace = events("teams").events;
+  for (const [from, to] of [["checker", "drafter"], ["drafter", "checker"]]) {
+    const ended = trace.findIndex(event => event.label.startsWith(`${from}’s run ends → idle`));
+    assert.equal(trace[ended + 1].label, `${to} waiting → running · the freed slot`);
+    assert.equal(trace[ended + 1].tag, to);
+    assert.match(trace[ended + 2].label, /^wake: notice stored · resume the lead$/);
+  }
+  assert.ok(trace.some(event => /The lead’s runs take no slot/.test(event.note)));
+  const firstClaim = trace.findIndex(event => event.label.startsWith('claim_task("T1")'));
+  assert.ok(trace.findIndex(event => event.label.startsWith("drafter waiting → running")) < firstClaim);
 });
 
 test("the Subagents figure plays examples/10_subagents.py and the meals reader of examples/56_async_subagents.py", skip, () => {
