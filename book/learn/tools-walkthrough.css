@@ -96,7 +96,8 @@
   position: relative; flex: none; width: calc(var(--w) * 1px); height: 100%; opacity: var(--w);
   background: var(--actor-fill); box-shadow: inset -1px 0 var(--surface);
 }
-.is-moving .flow-seg { transition: width 480ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out; }
+/* A segment grows or shrinks to its new size as a measure does, under Play and a seek alike. */
+.flow-seg { transition: width var(--motion-grow) var(--motion-ease), opacity var(--motion-fade) ease-out; }
 .flow-seg > b {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap;
   font: 400 var(--text-xs) / 1 var(--mono); color: var(--series-ink);
@@ -120,18 +121,23 @@
   gap: 4px; white-space: nowrap; font: normal 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
 .flow-tick.is-end > em { transform: translateX(-100%); }
-.flow-tick .flow-mark { display: none; }
+/* A mark changes its colour, never its weight, so its words keep their width. The window's stop mark keeps its room,
+   left of a name that ends at the mark, and shows once the request is over. */
+.flow-tick:not(.is-end) .flow-mark { display: none; }
+.flow-tick.is-end .flow-mark { visibility: hidden; }
 .is-reached .flow-tick:not(.is-end) { border-left-color: var(--accent); }
-.is-reached .flow-tick:not(.is-end) > em { color: var(--accent-ink); font-weight: 600; }
+.is-reached .flow-tick:not(.is-end) > em { color: var(--accent-ink); }
 .is-over .flow-window { background: var(--danger-pale); }
-.is-over .flow-tick.is-end > em { color: var(--danger); font-weight: 600; }
-.is-over .flow-tick.is-end .flow-mark { display: block; }
-/* The turn about to be summarised. */
-.is-old .flow-seg.is-old-turn {
+.is-over .flow-tick.is-end > em { color: var(--danger); }
+.is-over .flow-tick.is-end .flow-mark { visibility: visible; }
+/* The turn about to be summarised: stripes laid over it, which fade in and out. */
+.flow-seg.is-old-turn::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity var(--motion-fade) ease-out;
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 8px);
 }
-/* A part a stage does without, and the lines to it. */
-.flow-part, .flow-lines path { transition: opacity 200ms ease-out; }
+.is-old .flow-seg.is-old-turn::before { opacity: 1; }
+/* A part a stage does without, and the lines to it. What changes on the stage moves with flow-motion.mjs, which fades
+   it at the moment it changes. */
 .flow-part.is-off { border-style: dashed; opacity: 0.45; }
 .flow-lines path.is-off { opacity: 0.3; }
 .flow-gate.is-off { opacity: 0.35; }
@@ -143,7 +149,6 @@
 }
 /* A process that has exited: its outline and name turn to the failure colour. What ran in it is faded by the
    stage, and a new process that takes its place is drawn in the same outline under its own name. */
-.flow-part.is-frame { transition: border-color 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out; }
 .flow-part.is-frame.is-down { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
 /* The numbers a reader compares from step to step. Each has a box of its own width, so a change moves nothing. */
@@ -151,7 +156,7 @@
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; padding: 14px 20px 0;
 }
 .flow-metric {
-  display: grid; align-content: start; gap: 2px; min-height: 54px; padding: 7px 12px;
+  position: relative; display: grid; align-content: start; gap: 2px; min-height: 54px; padding: 7px 12px;
   border-radius: var(--radius); background: var(--chip);
 }
 .flow-metric > span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
@@ -159,7 +164,7 @@
 .flow-metric-values { display: grid; }
 .flow-metric-values > * { grid-area: 1 / 1; font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .flow-metric-values > i { visibility: hidden; font-style: normal; }
-.flow-metric-values > b { color: var(--ink); transition: color 180ms ease-out; }
+.flow-metric-values > b { color: var(--ink); }
 .flow-metric[data-tone="ok"] b { color: var(--ok); }
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
@@ -221,7 +226,6 @@
 .flow-n {
   display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
   border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 var(--text-xs) / 1 var(--mono);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-gate { position: absolute; transform: translate(-50%, -50%); }
 .flow-gate.is-own { border-color: var(--accent); color: var(--accent-ink); }
@@ -326,9 +330,10 @@
 .flow-record-rules { position: absolute; pointer-events: none; }
 .flow-record-rule {
   position: absolute; width: var(--row-width); height: 1px; background: var(--line);
-  transform: translate(-50%, -50%); opacity: 0; transition: opacity 180ms ease-out;
+  transform: translate(-50%, -50%); opacity: 0; transition: opacity var(--motion-fade) ease-out;
 }
-.flow-record-rule.is-visible { opacity: 1; transition-delay: 220ms; }
+/* A rule between two rows fades in once the new row's fill has cleared. */
+.flow-record-rule.is-visible { opacity: 1; transition-delay: var(--motion-fade); }
 .flow-part.is-store { border: 0; background: transparent; }
 .flow-store-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flow-store-shape path { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
@@ -341,10 +346,7 @@
 .flow-part.is-active { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
 .flow-part.is-frame.is-active, .flow-part.is-store.is-active { background: transparent; }
 .flow-part.is-store.is-active .flow-store-shape path { stroke: var(--accent); fill: var(--accent-pale); }
-.flow[data-flow="sessions"] .flow-line {
-  height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out;
-}
-.flow[data-flow="sessions"] .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
+.flow[data-flow="sessions"] .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex: 0 0 76px; text-align: center; }
 .flow-origin {
   display: none; position: absolute; right: calc(100% + 8px); top: 50%;
@@ -362,13 +364,12 @@
 .flow-edge-label.is-still { opacity: 1; }
 .flow-lines path[data-edge].is-active { stroke: var(--accent); stroke-width: 2.4; }
 .flow-lines marker path.flow-active-head { fill: var(--accent); }
-/* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. */
+/* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. At rest the line is
+   whole; flow-motion.mjs draws it from 0 as the step that uses it plays, with what travels it. */
 @property --flow-progress { syntax: "<number>"; inherits: true; initial-value: 0; }
 .has-data-flow .flow-lines path[data-edge].is-active { stroke: var(--wire); stroke-width: 1.2; }
-.flow-data { display: none; position: absolute; inset: 0; pointer-events: none; }
-.flow-data.is-active:not(.is-off):not(.is-gone) {
-  display: block; animation: flow-data-draw var(--flow-frame-ms) linear both; animation-play-state: paused;
-}
+.flow-data { position: absolute; inset: 0; pointer-events: none; visibility: hidden; --flow-progress: 1; }
+.flow-data.is-active:not(.is-off):not(.is-gone) { visibility: visible; }
 .flow-trail { position: absolute; inset: 0; }
 .flow-trail path {
   fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 1 1;
@@ -381,16 +382,13 @@
 }
 .flow-tip svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .flow-tip path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.is-playing.is-flow-visible .flow-data.is-active { animation-play-state: running; }
-.flow.is-seeking .flow-data.is-active { animation: none; --flow-progress: 1; }
-@keyframes flow-data-draw { from { --flow-progress: 0; } to { --flow-progress: 1; } }
-/* A thing is placed by its centre. Only a stage that is playing lets it travel, and it arrives decelerating. */
+/* A thing is placed by its centre. flow-motion.mjs moves it from where it stood: it travels, fades in or out in
+   place, or settles after a seek. */
 .flow-thing {
   position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
 }
 .flow-thing.is-shown { opacity: 1; }
-.is-moving .flow-thing { transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out; }
 .flow-card {
   display: grid; gap: 4px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--surface);
@@ -401,11 +399,11 @@
 /* The line a hook adds opens in place, between the messages it sits between. */
 .flow-added {
   display: grid; grid-template-rows: 0fr; margin-top: -4px;
-  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1), margin-top 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: grid-template-rows var(--motion-grow) var(--motion-ease), margin-top var(--motion-grow) var(--motion-ease);
 }
 .flow-added > .flow-row {
   min-height: 0; overflow: hidden; padding-inline: 6px; border-radius: var(--radius-sm);
-  background: var(--ok-pale); color: var(--ok);
+  background: var(--ok-pale); color: var(--ok); transition: padding var(--motion-grow) var(--motion-ease);
 }
 .has-line .flow-added { grid-template-rows: 1fr; margin-top: 0; }
 .has-line .flow-added > .flow-row { padding-block: 3px; }
@@ -416,7 +414,6 @@
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--actor-model);
   border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); white-space: nowrap;
   font: 400 var(--text-xs) / 1.3 var(--mono);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-pill .flow-mark { display: none; }
 /* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's colour, then the call. A
@@ -504,12 +501,11 @@
 .flow-gate:empty { width: 14px; height: 14px; }
 /* A tool a part holds from the start sits on its row; a tool that arrives later comes to rest on the next one. */
 .flow-held { position: absolute; left: 50%; transform: translate(-50%, -50%); font-weight: 400; }
-/* With reduced motion a thing changes place without travelling; colour and the opening line still show the change. */
+/* With reduced motion a flow figure shows each frame settled: flow-motion.mjs moves nothing, and nothing the stylesheet
+   moves itself is left to transition. */
 @media (prefers-reduced-motion: reduce) {
-  .flow-data.is-active:not(.is-off):not(.is-gone) { animation: none; --flow-progress: 1; }
-  .flow-thing, .flow-part, .flow-lines path, .flow-n, .flow-pill, .flow-added,
-  .is-moving .flow-thing, .is-moving .flow-seg,
-  .flow[data-flow="sessions"] .flow-line, .flow-record-rule { transition: none; }
+  .flow :is(.flow-seg, .flow-added, .flow-added > .flow-row, .flow-record-rule, .flow-score > i),
+  .flow .flow-seg::before { transition: none; }
 }
 @media (max-width: 720px) {
   .tw-head { align-items: flex-start; flex-direction: column; gap: 4px; padding: 14px 16px; }
@@ -616,8 +612,7 @@
 .flow.has-detail .flow-viewport { padding: 12px 16px 24px; }
 .flow.has-detail .flow-timeline { padding-bottom: 6px; }
 .flow.has-detail .flow-stage { --row-width: 432px; }
-.flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out; }
-.flow.has-detail .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
+.flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow.has-detail .flow-line .player-chip, .flow.has-detail .flow-source { flex: 0 0 76px; text-align: center; }
 .flow.has-detail .flow-lines path:not([data-edge]) { stroke: var(--line-strong); stroke-dasharray: 4 5; }
 .flow-source { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); white-space: nowrap; }
@@ -661,7 +656,7 @@
    lower line of a pair. On the line a place is on, the name takes the line's colour. */
 .flow-wire-name {
   position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
-  color: var(--muted); transition: opacity 200ms ease-out, color 200ms ease-out;
+  color: var(--muted);
 }
 /* An active line is told by its colour: weight never signals state. */
 .flow-wire-name.is-below { transform: none; }
@@ -674,26 +669,25 @@
 .flow-piece {
   position: relative; display: grid; gap: 3px; justify-items: start; width: 250px; padding: 6px 10px 7px;
   border-radius: var(--radius-sm); background: var(--sunken);
-  color: var(--ink); transition: background-color 220ms ease-out;
+  color: var(--ink);
 }
 .flow-piece > p { margin: 0; font: 400 var(--text-xs) / 1.4 var(--sans); }
 .flow-piece.is-query { width: 240px; }
 .flow-thing.is-new .flow-piece, .flow-thing.is-new .flow-passage { background: var(--ok-pale); }
 .flow-thing.is-best .flow-passage { background: var(--accent-pale); }
 /* A word the question and a passage share, lit while the search compares them. */
-.flow-word { font-weight: inherit; border-radius: 2px; transition: background-color 260ms ease-out; }
+.flow-word { font-weight: inherit; border-radius: 2px; }
 .is-matched .flow-word { background: var(--accent-pale); box-shadow: 0 0 0 2px var(--accent-pale); }
 /* A text as its lines alone: a bar for each line, and on it a mark for each word of the question, lit by the
    search. */
 .flow-text { display: grid; gap: var(--line-gap, 2px); justify-items: start; }
 .flow-text > i { position: relative; display: block; height: var(--line-bar, 3px); border-radius: 1px; background: var(--line-strong); }
-.flow-text b { position: absolute; top: 0; height: 100%; border-radius: 1px; transition: background-color 260ms ease-out; }
+.flow-text b { position: absolute; top: 0; height: 100%; border-radius: 1px; }
 .is-matched .flow-text b { background: var(--accent); }
 /* A paragraph in the file: its lines, and beside them the numbers of the first and the last. Cut out, it has a
    ground of its own. */
 .flow-para {
   display: flex; gap: 8px; width: 176px; padding: 3px 8px; border-radius: var(--radius-sm);
-  transition: background-color 220ms ease-out;
 }
 .flow-para-n { display: grid; flex: 0 0 18px; align-content: space-between; justify-items: end; }
 .flow-para-n i { font: normal 400 var(--text-xs) / 1 var(--mono); color: var(--faint); }
@@ -702,15 +696,18 @@
    to scale, and the number. */
 .flow-passage {
   position: relative; display: flex; align-items: center; gap: 8px; width: 164px; height: 48px; padding: 0 8px;
-  border-radius: var(--radius-sm); background: var(--sunken); transition: background-color 220ms ease-out;
+  border-radius: var(--radius-sm); background: var(--sunken);
 }
 .flow .flow-passage .flow-source { flex: 0 0 72px; text-align: left; color: var(--ink); }
 .flow-passage .flow-text { --line-bar: 2px; --line-gap: 1px; }
 .flow-score {
   position: absolute; left: calc(100% + 10px); top: 50%; display: flex; align-items: center; gap: 6px;
-  transform: translateY(-50%); opacity: 0; transition: opacity 220ms ease-out;
+  transform: translateY(-50%); opacity: 0;
 }
-.flow-score > i { display: block; width: 0; height: 8px; border-radius: 2px; background: var(--fig-store); transition: width 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+.flow-score > i {
+  display: block; width: 0; height: 8px; border-radius: 2px; background: var(--fig-store);
+  transition: width var(--motion-grow) var(--motion-ease);
+}
 .flow-score > b { font: 400 var(--text-xs) / 1 var(--mono); color: var(--muted); }
 .is-scored .flow-score { opacity: 1; }
 .is-scored .flow-score > i { width: var(--w); }

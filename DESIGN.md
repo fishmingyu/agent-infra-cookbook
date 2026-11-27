@@ -374,8 +374,9 @@ in the configuration column. Status uses text as well as semantic colour.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
-  Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
-  removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
+  Play is the figure's primary action. Figures refit when their available width changes, and move as a lesson
+  diagram does ("Motion of a figure"): reduced motion shows each frame settled. Messages hidden in a frame are also
+  hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
   subject, named as the figure names its parts.
 - **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
@@ -583,8 +584,8 @@ During playback, each active data lane draws a solid blue line progressively ove
 One arrowhead stays attached to the growing line's leading tip; the rail's endpoint marker is removed
 while active. A shared progress value drives line length and tip position, following Motion's path-drawing
 pattern (https://motion.dev/examples/react-motion-path), with no animation dependency. The draw runs once
-per activation at the lesson's frame interval and holds at its destination. Pausing, leaving the viewport
-or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
+per activation, over `travel` and with whatever travels the lane, and holds at its destination. Pausing, leaving
+the viewport or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
 arrow at its end.
 
 The right view has equal Context and Session panels with 32px rows on a 36px
@@ -638,15 +639,17 @@ evidence can be seen, and count its reading time from that point. Keep a finishe
 second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
 subtotal, show the updated value as that item lands.
 
-**Motion of a lesson diagram.** Every lesson diagram moves through `lesson-diagram-motion.mjs`, with one set of
-tokens, taken from the flow figures so the book has one motion and not two:
+**Motion of a figure.** Every lesson diagram and every flow figure moves through `figure-motion.mjs`, with one set
+of tokens, so the book has one motion and not two: a lesson diagram plans its frames in `lesson-diagram-motion.mjs`
+and a flow figure in `flow-motion.mjs`, and both play them with the same runner. A stylesheet that moves something
+itself reads the same tokens as `--motion-*` in `tokens.css`.
 
 | Token | Value | Used for |
 | --- | --- | --- |
-| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; changed words, a status or a count cross-fade, the old words laid over the new where they stood. |
+| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; a changed look recolours; changed words, a status, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. |
 | `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
-| `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A transfer: the pill fades in at its source, travels, and fades out as what it carries appears. Pills leaving one place together set off 120ms apart. |
-| `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor and the bars glide to the frame reached, and a measure (a plan's coverage) fills. |
+| `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A transfer: the pill fades in at its source, travels, and fades out as what it carries appears; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it. Things leaving one place together set off 120ms (`stagger`) apart. |
+| `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor, the bars and a flow figure's things glide to the frame reached, and a measure (a plan's coverage, a request's segments, a score) fills. |
 
 Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
 source shows its change, then its pill leaves; the target changes when the pill lands; a cell named in the frame's
@@ -657,12 +660,28 @@ between are not the last frame's. A seek that interrupts a motion starts from wh
 so nothing jumps. Nothing in a diagram changes `display` or size while it moves: rows keep their room unseen, and a
 placeholder such as "Empty" gives way as the first row arrives.
 
+A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
+of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and
+fades as it arrives, except at a stage's first frame, which lets go of what the stage before left where it stands. A
+thing that appears fades in where it will stand, and one that leaves fades out where it stood. A thing whose look
+changes recolours; where its words change or move, as a secret masked or a mark added, it cross-fades through a
+ghost of its old self. Cause comes before effect here too: a part that sends shows its change first, and what it
+sends sets off a `fade` later; a part changes as what travels lands in it, as a gate lights when the call reaches
+it; a thing that travels takes its new look as it lands; a thing where something lands appears, changes or gives way
+as it arrives; a thing on a line a step starts to use appears as the line's tip reaches it; and a metric changes as
+the last thing lands. The sentence says what is happening now, so it cross-fades as its frame begins. A frame lasts
+its interval, and never ends before its motion has. Previous, a seek and a place's tab settle at once: what changed
+place glides there over `grow`, everything else fades, nothing travels and no line draws. Pause, leaving the
+viewport and hiding the tab hold the motion where it stands, and Play goes on from there. The stylesheet moves only what grows in place, on the tokens: a request's segments, a score, a
+line a hook adds opening between the messages it joins, and the rules between rows. Reduced motion shows each frame
+settled.
+
 Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
 message rows, matching the message width. Draw dividers in the same stage coordinate system as the
 messages, outside the panel's border box, and center the stroke itself so scaled border rounding cannot
 change the clearance above and below. New entries settle before their
-green fill appears. The following settled frame clears that fill over 220ms; only then do neighboring
-dividers fade in together over 180ms. Retain divider nodes across frames so repainting does not restart
+green fill appears. The following settled frame clears that fill over `fade`; only then do neighboring
+dividers fade in together over `fade`. Retain divider nodes across frames so repainting does not restart
 their appearance. Copies at the source are not highlighted as new arrivals; only the destination is.
 Pending source messages and duplicate copies at the same row create no extra dividers. Empty future
 rows remain unruled. Reduced motion shows these states without transitions.

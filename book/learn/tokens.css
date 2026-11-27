@@ -126,6 +126,13 @@
   --stage: #eef1f5;
   --stage-edge: #dde3ea;
   --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.06);
+  /* Motion: the tokens of figure-motion.mjs, for what a figure's stylesheet moves itself. A thing fades in or out in
+     place, a measure grows and a seek settles over `grow`, and a transfer travels. */
+  --motion-fade: 200ms;
+  --motion-grow: 480ms;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-travel: 560ms;
+  --motion-travel-ease: cubic-bezier(0.32, 0, 0.22, 1);
 
   --header-height: 64px;
   --sidebar-width: 264px;

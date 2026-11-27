@@ -87,6 +87,8 @@
 /* What runs now: the bar the clock is in and a part in use are ringed in the accent; nothing glows. */
 .schedule-bar[data-tone="active"] .schedule-elapsed { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 55%, transparent); }
 .flow-part.is-active:not(.is-store, .is-frame) { box-shadow: 0 0 0 1px var(--accent); }
+/* A figure's motion (figure-motion.mjs): what changed is laid over the new, where and as it stood, while it fades out. */
+.figure-ghost { position: absolute; z-index: 1; grid-area: auto; box-sizing: border-box; margin: 0; pointer-events: none; }
 /* The film's inspector stands on the muted fill, a step over the surface in dark as in light. */
 .player .player-panel { background: var(--stage); }
 

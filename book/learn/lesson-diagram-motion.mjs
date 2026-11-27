@@ -1,22 +1,10 @@
-// One motion for every lesson diagram. The settled frame owns the content; these effects carry the reader's eye from
-// what was on screen to it, and stop wherever playback stops, even in the middle of a transfer.
-//
-// The tokens, after the flow figures (tools-walkthrough.css): a thing that appears, leaves or changes its words fades
-// in place; a jump settles the clock and the bars as a flow part settles; a transfer is a pill that travels. On a time
-// axis the clock is linear and equal units take equal time, a share of the figure's own frame.
-export const MOTION = {
-  fade: 200,
-  fadeEase: "ease-out",
-  grow: 480,
-  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
-  travel: 560,
-  travelEase: "cubic-bezier(0.32, 0, 0.22, 1)",
-  stagger: 120,
-  unit: 0.35,
-};
+// The motion of a lesson diagram, on the book's one motion (figure-motion.mjs): the plan of a frame's change, and the
+// player that moves its cells, bars, cursor and transfers. On a time axis the clock is linear and equal units take
+// equal time, a share of the figure's own frame.
+import { LANDS, MOTION, motionRunner } from "./figure-motion.mjs";
+
+export { MOTION };
 export const FRAME_MS = 1850;
-// A pill is seen whole for this share of its flight, then fades as what it carries appears.
-const LANDS = 0.83;
 
 // How long one unit of the figure's time axis plays.
 export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTION.unit);
@@ -109,45 +97,23 @@ export function motionPlan(before, after, diagram, mode = "play") {
 }
 
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
-const PAINT = ["color", "backgroundColor", "borderColor"];
 
 export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   const overlay = scene.querySelector(".diagram-motions");
   const cursor = scene.querySelector(".diagram-time-cursor");
   const links = [...scene.querySelectorAll("[data-link]")];
   const empties = [...scene.querySelectorAll("[data-empty]")];
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const running = new Set();
-
-  function animate(node, keyframes, duration, { delay = 0, easing = MOTION.fadeEase, finish = () => {} } = {}) {
-    const effect = node.animate(keyframes, { duration, delay, fill: "both", easing });
-    running.add(effect);
-    const clean = () => { running.delete(effect); finish(); };
-    effect.finished.then(() => { effect.cancel(); clean(); }, clean);
-    return effect;
-  }
+  const runner = motionRunner(scene);
+  const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade } = runner;
 
   function clear() {
-    for (const effect of running) effect.cancel();
-    running.clear();
+    runner.clear();
     overlay.replaceChildren();
-    for (const ghost of scene.querySelectorAll(".diagram-ghost")) ghost.remove();
   }
 
-  const shown = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === "visible";
   // What the reader sees now, read before the next frame is painted, so each change starts from where the eye is,
   // even when a seek interrupts a change still under way.
   function capture() {
-    const words = node => {
-      if (!node || !node.textContent || !shown(node)) return null;
-      const style = getComputedStyle(node);
-      return {
-        text: node.textContent, rect: node.getBoundingClientRect(), font: style.font,
-        fit: ["is-tight", "is-dot"].filter(name => node.classList.contains(name)).join(" "),
-        ...Object.fromEntries(PAINT.map(key => [key, style[key]])),
-      };
-    };
-    const look = node => node && Object.fromEntries(PAINT.map(key => [key, getComputedStyle(node)[key]]));
     const state = new Map();
     for (const [key, node] of cells) {
       const fill = node.querySelector(".schedule-elapsed");
@@ -203,41 +169,6 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       { ...travel(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
       { ...travel(1, 0), offset: 1 },
     ], MOTION.travel, { delay, easing: "linear", finish: () => token.remove() });
-  }
-
-  const fadeIn = (node, delay) => animate(node, [{ opacity: 0 }, { opacity: 1 }], MOTION.fade, { delay });
-  // What leaves stays where it was, as it was, while it fades; the settled frame has already let it go.
-  const fadeOut = (node, delay, look = {}) => animate(node,
-    [{ ...look, opacity: 1, visibility: "visible" }, { ...look, opacity: 0, visibility: "visible" }], MOTION.fade, { delay });
-  const recolor = (node, was, delay) => {
-    if (!node || !was) return;
-    const now = getComputedStyle(node);
-    const from = {}, to = {};
-    for (const key of PAINT) if (was[key] !== now[key]) [from[key], to[key]] = [was[key], now[key]];
-    if (Object.keys(from).length) animate(node, [from, to], MOTION.fade, { delay });
-  };
-
-  // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
-  function crossfade(node, was, delay) {
-    if (!node) return;
-    const now = node.textContent && shown(node) ? node : null;
-    if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color
-      || was.fit !== ["is-tight", "is-dot"].filter(name => now.classList.contains(name)).join(" "))) {
-      const ghost = document.createElement("span");
-      ghost.className = `diagram-ghost ${was.fit}`.trim();
-      ghost.setAttribute("aria-hidden", "true");
-      ghost.textContent = was.text;
-      node.after(ghost);
-      const parent = ghost.offsetParent?.getBoundingClientRect() ?? was.rect;
-      const edge = ghost.offsetParent ? [ghost.offsetParent.clientLeft, ghost.offsetParent.clientTop] : [0, 0];
-      Object.assign(ghost.style, {
-        left: `${was.rect.left - parent.left - edge[0]}px`, top: `${was.rect.top - parent.top - edge[1]}px`,
-        width: `${was.rect.width}px`, height: `${was.rect.height}px`, font: was.font,
-        ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
-      });
-      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });
-      if (now) fadeIn(now, delay);
-    } else if (!was && now) fadeIn(now, delay);
   }
 
   function enter(before, after, diagram, mode, snapshot) {
@@ -310,14 +241,8 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   reduced.addEventListener("change", reduceMotion);
   return {
     capture, enter, clear,
-    pause() {
-      for (const effect of running) {
-        const instant = effect.currentTime;
-        effect.pause();
-        if (instant !== null) effect.currentTime = instant;
-      }
-    },
-    resume: () => { for (const effect of running) effect.play(); },
+    pause: runner.pause,
+    resume: runner.resume,
     dispose() {
       clear();
       reduced.removeEventListener("change", reduceMotion);

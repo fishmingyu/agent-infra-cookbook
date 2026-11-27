@@ -1,14 +1,9 @@
 .lesson-diagram {
   --scene-padding: 28px;
-  /* The motion tokens of lesson-diagram-motion.mjs, for what the stylesheet moves itself. */
-  --motion-fade: 200ms;
-  --motion-grow: 480ms;
-  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   scroll-margin-top: calc(var(--header-height) + 10px);
 }
-/* A cell holds the old words while they fade out over the new ones. */
+/* A cell holds the old words while they fade out over the new ones (a .figure-ghost, stage.css). */
 .lesson-diagram [data-cell] { position: relative; }
-.diagram-ghost { position: absolute; z-index: 1; grid-area: auto; box-sizing: border-box; margin: 0; pointer-events: none; }
 .lesson-diagram-scroll { overflow-x: auto; }
 .diagram-scene {
   position: relative;

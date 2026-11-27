@@ -2,6 +2,7 @@ import {
   announceStage,
   mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
 } from "./timeline.mjs";
+import { mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -3106,12 +3107,18 @@ const lowerOfPair = (lane, lanes) => lanes.some((other) => other !== lane && oth
   && other.y < lane.y && lane.y - other.y < 50
   && Math.min(Math.max(other.from, other.to), Math.max(lane.from, lane.to))
     > Math.max(Math.min(other.from, other.to), Math.min(lane.from, lane.to)));
-const lanesOf = (scene) => {
+const wholeLanes = (scene) => {
   const [first, second] = scene.parts;
   const [left, right] = [first ? first.box[0] + first.box[2] : 0, second ? second.box[0] : 0];
-  const lanes = scene.lanes.map((lane) => ({ from: lane.back ? right : left, to: lane.back ? left : right, ...lane }));
-  return scene.wires ? lanes.flatMap((lane) => cut(lane, [].concat(scene.focus).map((part) => part.box))) : lanes;
+  return scene.lanes.map((lane) => ({ from: lane.back ? right : left, to: lane.back ? left : right, ...lane }));
 };
+const lanesOf = (scene) => scene.wires
+  ? wholeLanes(scene).flatMap((lane) => cut(lane, [].concat(scene.focus).map((part) => part.box))) : wholeLanes(scene);
+// What the motion of a frame needs to know of the stage: where each part stands, and where each line runs.
+const geometry = (scene) => ({
+  boxes: [...scene.parts, ...[].concat(scene.focus ?? [])].map(({ id, box }, index) => ({ id: id || `#${index}`, box })),
+  lanes: wholeLanes(scene),
+});
 
 export const hasFlow = (id) => id in FLOWS;
 
@@ -3124,7 +3131,7 @@ export function flowState(id, stage, to, { layout = id === "sessions" ? "overvie
 const metricValue = (value) => [].concat(value);
 
 function stateFor(scene, stage, to) {
-  const state = { gate: "", off: [], hide: [], down: [], active: [], caption: "", tag: "",
+  const state = { gate: "", off: [], hide: [], down: [], active: [], caption: "", tag: "", origins: [],
     metrics: Object.fromEntries((scene.metrics || []).map(({ id, start = "—" }) => [id, metricValue(start)])),
     things: Object.fromEntries(Object.keys(scene.things).map(key =>
       [key, { at: [0, 0], show: false, is: "", set: {} }])) };
@@ -3145,10 +3152,14 @@ function stateFor(scene, stage, to) {
       if (frame.caption) state.caption = frame.caption;
       // A metric keeps its value until a frame sets another.
       for (const [key, value] of Object.entries(frame.metrics || {})) state.metrics[key] = metricValue(value);
-      // A frame replaces a thing's place and look, and adds to the sizes set on it.
+      // A frame replaces a thing's place and look, and adds to the sizes set on it. A thing a frame puts out of sight
+      // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
         if (["gate", "off", "hide", "down", "active", "caption", "metrics"].includes(key)) continue;
-        Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
+        const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
+        if (change.at === undefined && change.show === undefined) continue;
+        state.origins = state.origins.filter((other) => other !== key);
+        if (change.at !== undefined && !thing.show) state.origins.push(key);
       }
     });
   });
@@ -3177,6 +3188,16 @@ export const flowStages = (id) =>
     ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 
 export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs });
+
+// When each change moves as the figure goes from frame `from` to frame `to`, counted along its timeline: `play` for
+// Play and the next-frame button, `jump` for a seek, `settle` for reduced motion (flow-motion.mjs).
+export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "sessions" ? "overview" : undefined } = {}) {
+  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+  const plan = flowTimeline(id);
+  const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
+  return planFlowMotion(stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame),
+    { ...geometry(scene), start: b.frame === 0 }, mode);
+}
 
 const saved = {};
 const partLabel = (label, kind, as) => kind === "pane"
@@ -3236,8 +3257,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
   const figure = `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}${
     scene.subtitle ? " has-outside-title" : ""}" data-flow="${id}"
     ${layout ? `data-layout="${escape(layout)}"` : ""}
-    aria-label="${escape(scene.title)}" tabindex="-1"
-    style="--flow-frame-ms:${plan.frameMs}ms">
+    aria-label="${escape(scene.title)}" tabindex="-1">
     ${scene.subtitle ? "" : `<header class="tw-head${scene.headRule ? " is-ruled" : ""}"><h2>${escape(scene.title)}</h2></header>`}
     ${metricsMarkup(scene, opening)}
     ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
@@ -3305,13 +3325,18 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const timeline = FLOWS[id].timeline;
   const plan = flowTimeline(id);
   const offsets = plan.offsets, duration = plan.end;
+  const place = geometry(scene);
   const position = () => offsets[stage] + frame;
   let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
+  // The time left on the frame when playback paused, so Play goes on from there.
+  let dueAt = 0, remaining = plan.frameMs;
+  let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
   const records = scene.parts.filter(part => part.kind === "record");
   const messageKeys = [...el.querySelectorAll("[data-thing]")].filter(node => node.querySelector(".flow-line"))
     .map(node => node.dataset.thing);
+  const motion = mountFlowMotion(el);
   let lastWidth = -1;
 
   // A column a little narrower than the stage shrinks it; a much narrower one scrolls it sideways instead.
@@ -3321,12 +3346,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     drawing.style.zoom = Math.max(0.8, Math.min(1, room / scene.size[0]));
   }
 
-  // `moving` lets the things travel to their new places; without it they are set there at once.
-  function paint(moving) {
-    const state = stateFor(scene, stage, frame);
+  // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
+  function paint() {
+    const state = current;
     announceStage(el, stages[stage].name);
-    el.querySelector(".flow-stage").classList.toggle("is-moving", moving);
-    el.classList.toggle("is-playing", through);
     for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {
       const thing = el.querySelector(`[data-thing="${key}"]`);
       thing.style.setProperty("--x", `${x}px`);
@@ -3407,61 +3430,106 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
       input.setAttribute("aria-valuetext",
         `${stages[stage].name}: ${state.caption} ${position() + 1} of ${duration + 1}`);
+      timecode(el, position(), duration);
     } else {
       el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
       el.querySelector('[data-tw="frame-next"]').disabled = frame === stages[stage].frames - 1;
     }
-    const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
-    el.querySelector('[data-tw="play"]').textContent = (timeline ? through : running) ? "Pause" : ended ? "Replay" : "Play";
-    el.dataset.playing = String(timeline ? through : running);
-    if (timeline) timecode(el, position(), duration);
+    paintPlay();
   }
 
-  function stop() { clearTimeout(timer); through = false; running = false; }
+  const playing = () => timeline ? through : running;
+  function paintPlay() {
+    const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
+    el.querySelector('[data-tw="play"]').textContent = playing() ? "Pause" : ended ? "Replay" : "Play";
+    el.dataset.playing = String(playing());
+  }
+
+  // Every change of frame moves the same way (flow-motion.mjs): Play and the next-frame button play the frame's own
+  // motion, and a seek back or across frames settles at once. It returns when that motion ends.
+  function go(toStage, toFrame, mode) {
+    const snapshot = motion.capture();
+    motion.clear();
+    const before = current;
+    stage = toStage;
+    frame = toFrame;
+    saved[id] = stage;
+    current = stateFor(scene, stage, frame);
+    paint();
+    const moves = motion.reduced.matches ? "settle" : mode;
+    return motion.enter(planFlowMotion(before, current, { ...place, start: frame === 0 }, moves), snapshot);
+  }
+
+  function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }
+  function schedule(delay) {
+    clearTimeout(timer);
+    remaining = delay;
+    dueAt = performance.now() + delay;
+    timer = setTimeout(tick, delay);
+  }
+  // Pause holds the frame, its motion and the time left on it; Play goes on from there.
+  function pause() {
+    if (!playing()) return;
+    remaining = Math.max(0, dueAt - performance.now());
+    stop();
+    motion.pause();
+    paintPlay();
+  }
   function reveal() {
     const box = el.getBoundingClientRect();
     if (box.top >= 80 && box.bottom <= innerHeight - 12) return;
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     scrollTo({ top: scrollY + box.top - 80, behavior });
   }
-  // A stage always plays itself to its end; `through` carries on into the stages after it.
+  // A stage always plays itself to its end; `through` carries on into the stages after it. A frame stays at least its
+  // interval, and until its motion has ended.
   function tick() {
     if (!el.isConnected) return stop();
-    if (frame < stages[stage].frames - 1) frame += 1;
-    else if (through && stage < last) { stage += 1; frame = 0; }
-    else { stop(); paint(true); return; }
-    saved[id] = stage;
-    paint(true);
-    timer = setTimeout(tick, plan.frameMs);
+    let end;
+    if (frame < stages[stage].frames - 1) end = go(stage, frame + 1, "play");
+    else if (through && stage < last) end = go(stage + 1, 0, "play");
+    else { stop(); paintPlay(); return; }
+    schedule(Math.max(plan.frameMs, end));
+    paintPlay();
   }
-  function enter(to, keepGoing = false) {
-    clearTimeout(timer);
-    stage = to; frame = 0; through = keepGoing; running = true;
-    saved[id] = stage;
+  // A place plays alone, from its start.
+  function enter(to) {
+    stop();
     fit();
-    paint(false);
-    timer = setTimeout(tick, plan.frameMs);
+    go(to, 0, "jump");
+    running = true;
+    schedule(plan.frameMs);
+    paintPlay();
+  }
+  // A seek stops playback; one step forward plays that frame's motion, any other settles at once.
+  function seek(to) {
+    stop();
+    const target = Math.max(0, Math.min(duration, to));
+    const { stage: toStage, frame: toFrame } = timelineFrame(plan, target);
+    if (target !== position()) go(toStage, toFrame, target === position() + 1 ? "play" : "jump");
+    remaining = plan.frameMs;
+    paintPlay();
   }
   el.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button || !el.contains(button)) return;
     if (button.dataset.tw === "play") {
-      if (through) { stop(); paint(false); return; }
+      if (playing()) return pause();
       if (!timeline) {
         // A place plays alone: pause it, go on from where it stands, or play it again from its start.
-        if (running) { stop(); paint(false); return; }
         if (frame === stages[stage].frames - 1) return enter(stage);
         running = true;
-        paint(false);
-        timer = setTimeout(tick, plan.frameMs);
-        return;
+      } else {
+        if (position() === duration) {
+          go(0, 0, "jump");
+          remaining = plan.frameMs;
+        }
+        through = true;
+        reveal();
       }
-      if (position() === duration) { stage = 0; frame = 0; saved[id] = 0; }
-      through = true;
-      el.classList.remove("is-seeking");
-      reveal();
-      paint(false);
-      timer = setTimeout(tick, plan.frameMs);
+      motion.resume();
+      schedule(remaining);
+      paintPlay();
       return;
     }
     if (timeline && ["frame-back", "frame-next"].includes(button.dataset.tw)) {
@@ -3477,17 +3545,13 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     if (button.hasAttribute("data-tw-stage")) enter(Number(button.dataset.twStage));
     else if (["frame-back", "frame-next"].includes(button.dataset.tw)) {
       stop();
-      frame = Math.max(0, Math.min(stages[stage].frames - 1, frame + (button.dataset.tw === "frame-next" ? 1 : -1)));
-      paint(button.dataset.tw === "frame-next");
+      const forward = button.dataset.tw === "frame-next";
+      const to = Math.max(0, Math.min(stages[stage].frames - 1, frame + (forward ? 1 : -1)));
+      if (to !== frame) go(stage, to, forward ? "play" : "jump");
+      remaining = plan.frameMs;
+      paintPlay();
     }
   });
-  function seek(to) {
-    stop();
-    el.classList.add("is-seeking");
-    ({ stage, frame } = timelineFrame(plan, to));
-    saved[id] = stage;
-    paint(false);
-  }
   el.addEventListener("input", (event) => {
     if (timeline && event.target.matches('input[type="range"]')) seek(timelineSeek(plan, Number(event.target.value)));
   });
@@ -3508,25 +3572,24 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   });
   // The page opens on the stage as it starts, and plays when the reader asks.
   fit();
-  paint(false);
+  paint();
   const resize = new ResizeObserver(() => {
     if (viewport.clientWidth === lastWidth) return;
     lastWidth = viewport.clientWidth;
     fit();
-    paint(false);
   });
   resize.observe(viewport);
   const releaseGuides = timeline ? mountTimelineGuides(el) : () => {};
-  let inView = false;
-  const updateVisibility = () => el.classList.toggle("is-flow-visible", inView && !document.hidden);
-  const visibility = new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
-    updateVisibility();
-  });
-  visibility.observe(el);
-  document.addEventListener("visibilitychange", updateVisibility);
+  // Leaving the viewport or hiding the tab pauses the figure, as Pause does; reduced motion drops what is moving.
+  const offscreen = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause(); });
+  offscreen.observe(el);
+  const hidden = () => { if (document.hidden) pause(); };
+  document.addEventListener("visibilitychange", hidden);
+  const still = () => { if (motion.reduced.matches) motion.clear(); };
+  motion.reduced.addEventListener("change", still);
   return () => {
-    stop(); resize.disconnect(); releaseGuides(); visibility.disconnect();
-    document.removeEventListener("visibilitychange", updateVisibility);
+    stop(); motion.clear(); resize.disconnect(); releaseGuides(); offscreen.disconnect();
+    document.removeEventListener("visibilitychange", hidden);
+    motion.reduced.removeEventListener("change", still);
   };
 }

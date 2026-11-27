@@ -1,0 +1,114 @@
+// One motion for every played figure: the lesson diagrams (lesson-diagram-motion.mjs) and the flow figures
+// (flow-motion.mjs) plan their changes with these tokens and play them with this runner. The settled frame owns the
+// content; these effects carry the reader's eye from what was on screen to it, and stop wherever playback stops, even
+// in the middle of a transfer.
+//
+// The tokens: a thing that appears, leaves or changes its words fades in place; a seek settles what has a place or a
+// size with one short glide; a transfer travels. On a time axis the clock is linear and equal units take equal time,
+// a share of the figure's own frame. The stylesheets mirror them as `--motion-*` in tokens.css.
+export const MOTION = {
+  fade: 200,
+  fadeEase: "ease-out",
+  grow: 480,
+  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
+  travel: 560,
+  travelEase: "cubic-bezier(0.32, 0, 0.22, 1)",
+  stagger: 120,
+  unit: 0.35,
+};
+// A thing on its way is seen whole for this share of its flight; then what it carries lands.
+export const LANDS = 0.83;
+// What a change of look animates: colours, and for a figure's lines and stores their strokes and fills.
+export const PAINT = ["color", "backgroundColor", "borderColor"];
+
+// The runner of one figure: every effect it starts, so a seek can clear them, Pause can hold them and the reader's
+// reduced-motion setting can drop them. `root` is the element whose effects, and CSS transitions, it pauses.
+export function motionRunner(root) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const running = new Set();
+  let held = [];
+
+  function animate(node, keyframes, duration, { delay = 0, easing = MOTION.fadeEase, finish = () => {} } = {}) {
+    const effect = node.animate(keyframes, { duration, delay, fill: "both", easing });
+    running.add(effect);
+    const clean = () => { running.delete(effect); finish(); };
+    effect.finished.then(() => { effect.cancel(); clean(); }, clean);
+    return effect;
+  }
+
+  function clear() {
+    for (const effect of running) effect.cancel();
+    running.clear();
+    held = [];
+    for (const ghost of root.querySelectorAll(".figure-ghost")) ghost.remove();
+  }
+
+  const shown = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === "visible";
+  const look = (node, keys = PAINT) => {
+    if (!node) return null;
+    const style = getComputedStyle(node);
+    return Object.fromEntries(keys.map(key => [key, style[key]]));
+  };
+  const fit = node => ["is-tight", "is-dot"].filter(name => node.classList.contains(name)).join(" ");
+  // Words as the reader sees them, read before the next frame is painted.
+  const words = node => {
+    if (!node || !node.textContent || !shown(node)) return null;
+    return { text: node.textContent, html: node.innerHTML, rect: node.getBoundingClientRect(), font: getComputedStyle(node).font,
+      fit: fit(node), ...look(node) };
+  };
+
+  const fadeIn = (node, delay, to = 1) => animate(node, [{ opacity: 0 }, { opacity: to }], MOTION.fade, { delay });
+  // What leaves stays where it was, as it was, while it fades; the settled frame has already let it go.
+  const fadeOut = (node, delay, was = {}) => animate(node,
+    [{ ...was, opacity: was.opacity ?? 1, visibility: "visible" }, { ...was, opacity: 0, visibility: "visible" }],
+    MOTION.fade, { delay });
+  // A changed look fades from the old to the new; until `delay` the old one holds.
+  const recolor = (node, was, delay, keys = PAINT) => {
+    if (!node || !was) return;
+    const now = getComputedStyle(node);
+    const from = {}, to = {};
+    for (const key of keys) if (was[key] !== undefined && was[key] !== now[key]) [from[key], to[key]] = [was[key], now[key]];
+    if (Object.keys(from).length) animate(node, [from, to], MOTION.fade, { delay });
+  };
+
+  // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
+  function crossfade(node, was, delay) {
+    if (!node) return;
+    const now = node.textContent && shown(node) ? node : null;
+    if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color || was.fit !== fit(now))) {
+      const ghost = document.createElement(node.tagName === "P" ? "p" : "span");
+      ghost.className = `figure-ghost ${was.fit}`.trim();
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.innerHTML = was.html;
+      node.after(ghost);
+      // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page.
+      const box = ghost.offsetParent && getComputedStyle(ghost.offsetParent).position !== "static" ? ghost.offsetParent : null;
+      const parent = box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
+      const edge = box ? [box.clientLeft, box.clientTop] : [0, 0];
+      Object.assign(ghost.style, {
+        left: `${was.rect.left - parent.left - edge[0]}px`, top: `${was.rect.top - parent.top - edge[1]}px`,
+        width: `${was.rect.width}px`, height: `${was.rect.height}px`, font: was.font, visibility: "visible",
+        ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
+      });
+      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });
+      if (now) fadeIn(now, delay);
+    } else if (!was && now) fadeIn(now, delay);
+  }
+
+  // Pause holds every effect where it stands, the stylesheet's own transitions too; Play lets them go on.
+  function pause() {
+    for (const effect of root.getAnimations({ subtree: true })) {
+      if (effect.playState !== "running") continue;
+      const instant = effect.currentTime;
+      effect.pause();
+      if (instant !== null) effect.currentTime = instant;
+      held.push(effect);
+    }
+  }
+  function resume() {
+    for (const effect of held) if (effect.playState === "paused") effect.play();
+    held = [];
+  }
+
+  return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, pause, resume };
+}

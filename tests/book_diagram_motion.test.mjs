@@ -1,14 +1,21 @@
-// Every lesson diagram moves the same way (lesson-diagram-motion.mjs): one linear clock tied to the figure's frameMs,
-// bars that grow with it, a transfer that leaves after its source changes and lands before its target changes, and a
-// seek that settles at once. The stylesheet keeps the cursor under the bars and a bar's words inside the bar.
+// Every played figure moves the same way, with one set of tokens (figure-motion.mjs). A lesson diagram
+// (lesson-diagram-motion.mjs) has one linear clock tied to the figure's frameMs, bars that grow with it, a transfer that
+// leaves after its source changes and lands before its target changes, and a seek that settles at once; the stylesheet
+// keeps the cursor under the bars and a bar's words inside the bar. A flow figure (flow-motion.mjs) moves the same way:
+// a thing that changes place travels, what it acts on changes as it lands, a seek sends nothing travelling, and reduced
+// motion settles.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
+import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { FRAME_MS, MOTION, motionPlan, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { timelineFrame } from "../book/learn/timeline.mjs";
 
-const css = "\n" + readFileSync(new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8");
+const read = name => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+const css = "\n" + read("lesson-diagrams.css");
 const rule = selector => {
   const at = css.indexOf(`\n${selector} {`);
   assert.ok(at >= 0, selector);
@@ -136,11 +143,159 @@ test("the cursor stands under the bars, which are opaque, and a bar's words stay
   assert.match(rule(".diagram-status > span.is-dot"), /font-size: 0;/);
 });
 
-test("the stylesheet moves with the same tokens as the script", () => {
-  const block = rule(".lesson-diagram");
-  assert.match(block, new RegExp(`--motion-fade: ${MOTION.fade}ms;`));
-  assert.match(block, new RegExp(`--motion-grow: ${MOTION.grow}ms;`));
-  assert.ok(block.includes(`--motion-ease: ${MOTION.ease};`));
-  // Without motion, nothing the stylesheet moves itself is left to transition.
+test("one set of tokens: both figures move with figure-motion.mjs, and every stylesheet with its --motion-* mirror", () => {
+  assert.equal(MOTION, SHARED);
+  for (const name of ["lesson-diagram-motion.mjs", "flow-motion.mjs"]) {
+    const source = read(name);
+    assert.match(source, /from "\.\/figure-motion\.mjs";/, name);
+    assert.doesNotMatch(source, /const MOTION = \{|\bmatchMedia\(|\.animate\(/, `${name} keeps no motion of its own`);
+  }
+  const tokens = read("tokens.css");
+  const root = tokens.slice(tokens.indexOf(":root {"), tokens.indexOf(":root[data-theme"));
+  assert.ok(root.includes(`--motion-fade: ${MOTION.fade}ms;`));
+  assert.ok(root.includes(`--motion-grow: ${MOTION.grow}ms;`));
+  assert.ok(root.includes(`--motion-ease: ${MOTION.ease};`));
+  assert.ok(root.includes(`--motion-travel: ${MOTION.travel}ms;`));
+  assert.ok(root.includes(`--motion-travel-ease: ${MOTION.travelEase};`));
+  // What a flow figure's stylesheet still moves itself (a measure's size, a row that opens, a rule between rows) runs
+  // on those tokens; where a thing stands and how it is coloured, the script moves.
+  const flow = read("tools-walkthrough.css");
+  const transitions = [...flow.matchAll(/transition(?:-delay)?: ([^;]+);/g)].map(match => match[1]).filter(value => value !== "none");
+  assert.ok(transitions.length >= 6);
+  for (const value of transitions) {
+    assert.doesNotMatch(value, /\d+m?s\b|cubic-bezier/, value);
+    assert.doesNotMatch(value, /transform|color|background/, value);
+  }
+  assert.doesNotMatch(flow, /is-moving|is-seeking|flow-frame-ms/);
+  // Without motion, nothing the stylesheets move themselves is left to transition.
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n {2}\.lesson-diagram :is\([^)]*\.program-way, \.schedule-difference\) \{ transition: none; \}/);
+  assert.match(flow, /prefers-reduced-motion: reduce\) \{\n {2}\.flow :is\(\.flow-seg, \.flow-added, \.flow-added > \.flow-row, \.flow-record-rule, \.flow-score > i\),\n {2}\.flow \.flow-seg::before \{ transition: none; \}/);
+});
+
+// Every frame of every flow figure, each with the frame before it.
+const flowIds = JSON.parse(read("curriculum.json")).lessons.map(lesson => lesson.id).filter(hasFlow);
+const flowSteps = flowIds.flatMap(id => Array.from({ length: flowTimeline(id).end }, (_, from) => ({
+  id, from, to: from + 1, plan: flowMotionPlan(id, from, from + 1, "play"),
+})));
+const flowAt = (id, position) => {
+  const { stage, frame } = timelineFrame(flowTimeline(id), position);
+  return flowState(id, stage, frame);
+};
+const TRAVELS = ["travel", "emerge", "carry"];
+
+test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
+  assert.equal(flowIds.length, 27);
+  let travels = 0;
+  for (const { id, from, to, plan } of flowSteps) {
+    const [before, after] = [flowAt(id, from), flowAt(id, to)];
+    const where = `${id} ${from}→${to}`;
+    for (const [key, now] of Object.entries(after.things)) {
+      const was = before.things[key], item = plan.things[key];
+      const moved = was.at.join() !== now.at.join();
+      if (was.show && now.show && moved) {
+        travels++;
+        assert.equal(item.kind, "travel", `${where} ${key}`);
+      }
+      if (!was.show && now.show) assert.ok(["appear", "emerge"].includes(item.kind), `${where} ${key}`);
+      if (was.show && !now.show) assert.ok(["leave", "carry"].includes(item.kind), `${where} ${key}`);
+      // Only a thing put out of sight at a place of its own comes out of there; any other fades in where it stands.
+      if (item?.kind === "emerge") assert.ok(before.origins.includes(key), `${where} ${key}`);
+      if (TRAVELS.includes(item?.kind)) {
+        assert.equal(item.land, item.depart + Math.round(MOTION.travel * LANDS), `${where} ${key}`);
+        assert.ok(item.depart + MOTION.travel <= plan.end, `${where} ${key}`);
+      }
+    }
+    // The frame's own motion is over before the next frame plays, so Play keeps the figure's pace.
+    assert.ok(plan.end <= flowTimeline(id).frameMs, `${where} ends at ${plan.end}`);
+  }
+  assert.ok(travels > 100, travels);
+});
+
+test("cause before effect in a flow figure: the source changes, the thing travels, and what it acts on changes as it lands", () => {
+  let effects = 0;
+  for (const { id, from, to, plan } of flowSteps) {
+    const [before, after] = [flowAt(id, from), flowAt(id, to)];
+    const where = `${id} ${from}→${to}`;
+    const moving = Object.values(plan.things).filter(item => TRAVELS.includes(item.kind));
+    const lands = [...moving.map(item => item.land), ...Object.values(plan.lanes).filter(lane => lane.draw).map(lane => lane.land)];
+    for (const item of moving) {
+      // A thing that changes its look on the way shows the new one as it lands.
+      if (item.look) assert.equal(item.moment, item.land, where);
+    }
+    // A part changes either at once, or as something lands in it.
+    for (const [part, moment] of Object.entries(plan.parts)) {
+      if (moment) {
+        effects++;
+        assert.ok(lands.includes(moment), `${where} ${part}`);
+      }
+    }
+    // A metric that counts what arrives changes as the last of it lands.
+    if (lands.length && JSON.stringify(before.metrics) !== JSON.stringify(after.metrics)) {
+      effects++;
+      assert.equal(plan.metrics, Math.max(...lands), where);
+    }
+    // A line a step starts to use draws with what travels it.
+    for (const lane of Object.values(plan.lanes).filter(lane => lane.draw)) {
+      if (moving.length) assert.equal(lane.depart, Math.min(...moving.map(item => item.depart)), where);
+    }
+  }
+  assert.ok(effects > 40, effects);
+  const offsets = id => flowTimeline(id).offsets;
+  // The hook acts as the read reaches it, and lets the request go only once it has let go of it.
+  const read = flowMotionPlan("hooks", offsets("hooks")[1] + 1, offsets("hooks")[1] + 2);
+  assert.equal(read.parts.hooks, read.things.read.land);
+  const onward = flowMotionPlan("hooks", 2, 3);
+  assert.deepEqual([onward.parts.hooks, onward.things.request.depart], [0, MOTION.fade]);
+  // Permissions lights as the read arrives, and the rule's verdict is counted as it reaches Approval.
+  const gate = flowMotionPlan("injection", 1, 2);
+  assert.equal(gate.parts.permissions, gate.things.read.land);
+  const verdict = flowMotionPlan("injection", 2, 3);
+  assert.equal(verdict.metrics, verdict.things.read.land);
+  // "Nothing running" gives way as the command arrives, and the draft is marked landed, and counted, as it lands.
+  const starts = flowMotionPlan("injection", 17, 18);
+  assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.draft.land);
+  assert.equal(starts.things.say.moment, 0);
+  const lands = flowMotionPlan("injection", 19, 20);
+  assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
+  // The write lane draws as the write travels it, in the same time.
+  const write = flowMotionPlan("durable", 2, 3);
+  assert.deepEqual([write.lanes.write.depart, write.lanes.write.land], [write.things.write.depart, write.things.write.land]);
+  // A thing on a line that starts to draw appears as the line's tip reaches it: the error halfway back to Tools, and a
+  // call in Tools once its line has reached Tools.
+  const error = flowMotionPlan("trajectory", 2, 3);
+  assert.ok(error.things.error.moment > error.lanes.error.depart && error.things.error.moment < error.lanes.error.land);
+  const call = flowMotionPlan("workspace", 0, 1);
+  assert.equal(call.things.askSearch.moment, call.lanes.call.land);
+  // A stage that starts lets go of what the stage before left, where it stands.
+  assert.equal(flowMotionPlan("final-state", 12, 13).things.json.kind, "leave");
+});
+
+test("a seek in a flow figure, backwards or across frames, sends nothing travelling and settles at once", () => {
+  for (const id of flowIds) {
+    const last = flowTimeline(id).end;
+    const seeks = [[last, 0], [0, last], ...Array.from({ length: last }, (_, at) => [at + 1, at])];
+    for (const [from, to] of seeks) {
+      const plan = flowMotionPlan(id, from, to, "jump");
+      const where = `${id} ${from}→${to}`;
+      for (const item of Object.values(plan.things)) {
+        assert.ok(!TRAVELS.includes(item.kind), where);
+        assert.equal(item.moment, 0, where);
+      }
+      assert.ok(Object.values(plan.parts).every(moment => moment === 0), where);
+      assert.ok(Object.values(plan.lanes).every(lane => !lane.draw), where);
+      assert.equal(plan.metrics, 0, where);
+      // What changes place glides there in one short settle.
+      assert.ok(plan.end <= MOTION.grow, where);
+    }
+  }
+});
+
+test("with reduced motion a flow figure shows each frame settled", () => {
+  for (const { id, from, to } of flowSteps) {
+    const plan = flowMotionPlan(id, from, to, "settle");
+    assert.deepEqual([plan.things, plan.end], [{}, 0], id);
+  }
+  // The figure asks for the settled plan whenever the reader has asked for reduced motion, and plays nothing.
+  assert.match(read("flow.mjs"), /motion\.reduced\.matches \? "settle" : mode/);
+  assert.match(read("flow-motion.mjs"), /if \(reduced\.matches \|\| plan\.mode === "settle"\) return 0;/);
 });
