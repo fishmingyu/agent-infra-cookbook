@@ -423,7 +423,8 @@ export function mountLessonDiagram(root, id) {
     const transfers = after.transfers ?? [];
     const boxesOf = keys => [...new Set(keys)].map(key => cellNodes.get(key)?.getBoundingClientRect())
       .filter(box => box?.height);
-    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...transfers.flatMap(({ from, to }) => [from, to])]);
+    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed,
+      ...transfers.flatMap(({ from, to }) => [from, to])]);
     const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
     const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to)]);
     const to = roomFor(el, boxes, ends);

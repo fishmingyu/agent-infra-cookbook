@@ -70,7 +70,7 @@ test("only the two examples that call a real model need a key, and the Run tab a
   const messages = curriculum.lessons.find((item) => item.id === "messages");
   assert.match(codeCardMarkup(messages), /Runs offline/);
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
-  assert.match(app, /\$\{needsKey\(lesson\.example\) \? " · needs an API key" : ""\}/);
+  assert.match(app, /\$\{\s*needsKey\(lesson\.example\) \? " · needs an API key" : ""\}/);
   assert.doesNotMatch(app, /\["request", "messages"\]\.includes/);
 });
 
@@ -161,7 +161,7 @@ test("as the page opens, each code box stands at the first lines the figure's st
   assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
   // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters (R5-04), and
   // the edge it holds more past fades over a line's height, so a mark in that band is not yet in view (showLines).
-  assert.match(card, /const to = showLines\(\{ top: first\.offsetTop, bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+at: block\.scrollTop, height: block\.clientHeight, max: block\.scrollHeight - block\.clientHeight,\s+fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+if \(scroll && to !== null\) block\.scrollTo\(\{ top: to,/);
+  assert.match(card, /const to = showLines\(\{ top: first\.offsetTop, bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+at: block\.scrollTop, height: block\.clientHeight, max: block\.scrollHeight - block\.clientHeight,\s+fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+if \(scroll && to !== null\)\s+block\.scrollTo\(\{ top: to,/);
   // Code scrolls sideways past a long line on a phone, and at 1024 in Updates & Expiry, Indexes, Retrieval and Caching:
   // the box fades each edge it holds more past, on both axes (R6C-01, ML6-01).
   assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block, "xy"\)\)/);

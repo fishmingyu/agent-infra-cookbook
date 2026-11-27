@@ -1540,8 +1540,10 @@ li {
    gradient on each axis, the box kept where both keep it. */
 [data-fade="xy"]:not([data-more=""]) {
   mask-image:
-    linear-gradient(to bottom, var(--more-above, black), black var(--fade-in), black var(--fade-out), var(--more-below, black)),
-    linear-gradient(to right, var(--more-left, black), black var(--fade-in), black var(--fade-out), var(--more-right, black));
+    linear-gradient(to bottom, var(--more-above, black), black var(--fade-in), black var(--fade-out),
+      var(--more-below, black)),
+    linear-gradient(to right, var(--more-left, black), black var(--fade-in), black var(--fade-out),
+      var(--more-right, black));
   mask-composite: intersect;
 }
 [data-fade="xy"][data-more~="above"] { --more-above: transparent; }

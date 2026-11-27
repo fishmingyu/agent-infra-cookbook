@@ -322,7 +322,8 @@ export function mountCodeCard(root) {
       const to = showLines({ top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight, tops,
         at: block.scrollTop, height: block.clientHeight, max: block.scrollHeight - block.clientHeight,
         fade: parseFloat(getComputedStyle(block).getPropertyValue("--fade")) || 0 });
-      if (scroll && to !== null) block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
+      if (scroll && to !== null)
+        block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
     }
   };
   const figure = root.querySelector("[data-figure-stage]");

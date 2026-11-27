@@ -961,8 +961,9 @@ export const motionControl = () => `<button type="button" class="lead-motion" da
   aria-label="Pause the motion" title="Pause the motion">${MOTION_ICONS}</button>`;
 const pictureOf = (classes, label, figure) => {
   const looping = LOOPING.test(figure);
-  return `<div class="${classes}" role="${looping || /<(?:input|button)\b/.test(figure) ? "group" : "img"}" aria-label="${
-    escape(label)}">${figure}${looping ? motionControl() : ""}</div>`;
+  const role = looping || /<(?:input|button)\b/.test(figure) ? "group" : "img";
+  return `<div class="${classes}" role="${role}" aria-label="${escape(label)}">${figure}${
+    looping ? motionControl() : ""}</div>`;
 };
 
 const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands }) => {
@@ -974,7 +975,8 @@ const section = ({ title, sub, text, then, figure, note, figureFirst, bare, word
   if (bare) {
     // A picture its sentence leads to is a small one, in a frame no wider than itself; a `plain` one has no frame
     // and is as wide as the text.
-    const [picture, words] = [pictureOf(`lead-figure${plain ? " is-plain" : wordsFirst ? " is-small" : ""}`, bare, figure),
+    const frame = `lead-figure${plain ? " is-plain" : wordsFirst ? " is-small" : ""}`;
+    const [picture, words] = [pictureOf(frame, bare, figure),
       text ? `<p class="lead-text">${emphasis(text)}</p>` : ""];
     // `then` is a sentence after the picture that leads on to the next section.
     const after = then ? `<p class="lead-text is-then">${emphasis(then)}</p>` : "";
@@ -1076,7 +1078,8 @@ export function restLoops(root) {
     const button = figure.querySelector("[data-lead-motion]");
     if (!button) return;
     const still = figure.dataset.motion === "still" || figure.dataset.motion === "held";
-    const word = figure.dataset.motion === "still" ? "Play the motion again" : still ? "Play the motion" : "Pause the motion";
+    const word = figure.dataset.motion === "still" ? "Play the motion again"
+      : still ? "Play the motion" : "Pause the motion";
     button.setAttribute("aria-pressed", String(still));
     button.setAttribute("aria-label", word);
     button.title = word;

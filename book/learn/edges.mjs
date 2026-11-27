@@ -28,7 +28,8 @@ export const snapToLine = (to, tops, max = Infinity) => {
  *  fits the box but not between its fades stands in the box's middle, both its ends the same depth into a fade, as
  *  the Agent Loop's tool calls do (R6-05); a taller one shows from its top, just under the upper fade. */
 export function showLines({ top, bottom, tops, at, height, max, fade = 0 }) {
-  const shows = (to) => top >= to + (to > 1 ? fade : 0) - 0.5 && bottom <= to + height - (to < max - 1 ? fade : 0) + 0.5;
+  const shows = (to) => top >= to + (to > 1 ? fade : 0) - 0.5
+    && bottom <= to + height - (to < max - 1 ? fade : 0) + 0.5;
   if (shows(at)) return null;
   const prefer = top - height / 4;
   const lines = [0, ...tops.map(Math.round)].filter((to) => to <= max && shows(to));
