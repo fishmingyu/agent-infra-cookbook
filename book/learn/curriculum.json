@@ -2979,7 +2979,13 @@
         "sessions"
       ],
       "project": "Choose report sections that can be drafted independently.",
-      "referenceLabel": "Phase 5 · Subagents"
+      "referenceLabel": "Phase 5 · Subagents",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.56_async_subagents",
+          "note": "Start the readers and go on without waiting, as the Without Waiting stage plays"
+        }
+      ]
     },
     {
       "id": "swarm",

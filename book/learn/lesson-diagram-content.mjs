@@ -617,7 +617,7 @@ export const lessonDiagrams = {
         frame("The lead **shuts both teammates down** and answers: the July report is ready.", {
           lead: state("Answered", "ok", "shutdown_teammate × 2"), "lead-heard-3": shown(),
           checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
-        }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] })),
+        }, { cascade: [["checker"], ["drafter"], ["lead", "lead-heard-3"]] })),
     ],
   },
   // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs
@@ -631,7 +631,7 @@ export const lessonDiagrams = {
       ...HANDOFF_ROLES.flatMap(([id, section, tools]) => [role(id, section), ...tools.map(tool => offered(id, tool))]),
       place("you", "You"),
       place("state", "Handoffs State", "the active role, saved with each batch"),
-      place("request", "Next Request"),
+      place("request", "Request"),
       reply("call-1", "transfer_to_policy()"),
       reply("call-2", "read_policy(\"hotel\")"),
       reply("answer-1", HANDOFF_ANSWERS[0]),

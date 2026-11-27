@@ -214,7 +214,7 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
     assert.deepEqual(diagram.cells.filter(item => item.member === id).map(item => item.title), tools, id);
     for (const [, role, , offered] of requests) if (role === id) assert.deepEqual(offered.split(", "), tools, id);
   }
-  // The requests, in order: the role each carries and how many messages, as the Next Request row says them.
+  // The requests, in order: the role each carries and how many messages, as the Request row says them.
   const asked = states.map(cells => [cells.request.status, cells.request.detail]).filter(([status], index, all) =>
     status && (index === 0 || status !== all[index - 1][0]));
   assert.deepEqual(asked, requests.map(([n, role, messages]) =>

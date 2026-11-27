@@ -1775,7 +1775,8 @@ const durable = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "Worker A stops before it saves the result; its confirmation is lost.", memo: { show: false }, none: { show: true },
+        { caption: "Worker A stops before it saves the result; its confirmation is lost.", about: ["worker-a"],
+          memo: { show: false }, none: { show: true },
           metrics: { journal: ["attempt 1 · no result", "warn"] } },
       ],
     },
