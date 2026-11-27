@@ -123,7 +123,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
 }
 
 export const film = {
-  title: "The report assistant, awake by itself",
+  title: "The Report Assistant, Awake by Itself",
   source: "agent/ext/always_on.py",
   bars: [
     { key: "history", label: "session · what each turn sends", capacity: 500, unit: "token" },

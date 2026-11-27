@@ -77,6 +77,21 @@ test("The Tools walkthrough plays example 03: its tools, its message, the call a
   assert.ok(source.includes(`messages=[${JSON.stringify(MESSAGES[0]).replaceAll(",", ", ").replaceAll(":", ": ")}]`));
 });
 
+test("The Tools walkthrough says why a card and the function under it differ in name, as config/tools.json maps them", () => {
+  const config = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8"));
+  const tools = Array.isArray(config) ? config : config.tools;
+  assert.equal(tools.find((tool) => tool.name === "get_json").handler, "agent.tools.builtin:read_json");
+  // The first stage draws the card get_json over the function read_json; the next, where the definitions go into the
+  // request, says why: the model sees the definition, never the function. Its note keeps to one line at 1100.
+  assert.match(toolsStep(0).panes,
+    /class="tw-fn"[^>]*data-tw-tool="get_json"[^>]*><svg[^<]*<path[^>]*><\/svg><code>read_json<\/code>/);
+  const { name, note } = toolsStep(1);
+  assert.equal(name, "Send the request");
+  assert.equal(note, "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
+    + "**get_json** runs **read_json**.");
+  assert.ok(note.replace(/\*\*/g, "").length <= 107);
+});
+
 test("The Agent Loop's sum is example 04's run, call for call", { skip: missing }, () => {
   const printed = run({ lesson: "loop" }).split("\n");
   const conversation = printed.filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));

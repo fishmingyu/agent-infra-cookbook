@@ -554,7 +554,7 @@
         },
         {
           "kind": "diagram",
-          "note": "Example 54’s server answers at once. The figure draws each attempt **a second long**, and the reply two, so the waits stand apart."
+          "note": "Example 54’s server answers at once. The figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
         }
       ],
       "minutes": 6,

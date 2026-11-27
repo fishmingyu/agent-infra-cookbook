@@ -222,22 +222,37 @@ test("the system film puts one rule in front of each request and never in the se
   assert.deepEqual(run("system", { rule: "french" }).map((e) => e.label), all.map((e) => e.label));
 });
 
-test("the system film keeps the next request in view between turns", () => {
+test("the system film's Request bar holds only what chat() sent, and its panel previews the next request", () => {
   const all = run("system");
-  const between = index(all, (e) => e.label === "next request · not sent");
-  assert.equal(all[between].view.title, "Next request preview");
-  assert.equal(all[between].view.code[0], 'system = "Answer in one sentence."');
-  // Once a request is visible, the between-turn transition never blanks it.
-  for (const e of all.slice(2)) assert.ok(e.bars.request.length > 0, e.label);
-  const sent = all.filter((e) => e.label.startsWith("chat("));
-  for (const e of sent) {
-    assert.equal(e.view.title, "Sent request");
-    // Each message stands on two lines, its role and then its content.
-    const lines = e.view.code.slice(2, -1);
-    const shown = lines.filter((_, at) => at % 2 === 0).map((line, at) => JSON.parse((line + lines[2 * at + 1]).replace(/,$/, "")));
-    assert.deepEqual(shown, e.bars.request.map((m) => m.message));
+  // Each message stands on two lines, its role and then its content.
+  const messagesOf = (view) => {
+    const lines = view.code.slice(2, -1);
+    return lines.filter((_, at) => at % 2 === 0).map((line, at) => JSON.parse((line + lines[2 * at + 1]).replace(/,$/, "")));
+  };
+  const rule = { role: "system", content: "Answer in one sentence." };
+  // Every row is a line the program runs: none stands for the figure's own panel.
+  assert.ok(all.every((e) => Number.isInteger(e.line)), "every row marks a line of the code");
+  assert.ok(!all.some((e) => /not sent|preview/.test(e.label)));
+  assert.ok(!films.system.build().phases.some((phase) => phase.title === "Between requests"));
+  for (const e of all) {
+    assert.equal(e.view.code[0], 'system = "Answer in one sentence."');
     assert.ok(e.view.code.every((line) => line.length <= 52), "no line passes the film's 52 characters");
+    if (e.view.title === "Next request preview") {
+      // Before a send, the bar is empty, as Message History's is, and the panel shows what the app would send now.
+      assert.deepEqual(e.bars.request, [], e.label);
+      assert.deepEqual(messagesOf(e.view), [rule, ...e.bars.kept.map((m) => m.message)], e.label);
+    } else {
+      assert.equal(e.view.title, "Sent request");
+      assert.deepEqual(messagesOf(e.view), e.bars.request.map((m) => m.message), e.label);
+    }
   }
+  // The bar fills at the two sends and at nothing else; the second turn starts with it empty.
+  const filled = all.map((e, at) => e.bars.request.length && !all[at - 1]?.bars.request.length ? e.label : null).filter(Boolean);
+  assert.deepEqual(filled, ["chat([system, *messages]) · rule + 1 message", "chat([system, *messages]) · rule + 3 messages"]);
+  const second = index(all, (e) => e.label === '"And what is a token?"');
+  const sent = index(all, (e) => e.label.endsWith("rule + 3 messages"));
+  assert.equal(all[second].phase, all[sent].phase);
+  assert.deepEqual([all[second].view.title, all[second].bars.request], ["Next request preview", []]);
 });
 
 test("the code's box scrolls to a line's top and fades the edge it scrolls past, so no line is cut through its letters", () => {

@@ -153,7 +153,7 @@ function teamsFilm({ checker = "idle" } = {}) {
 }
 
 export const film = {
-  title: "A lead, a checker and a drafter",
+  title: "A Lead, a Checker and a Drafter",
   source: "agent/ext/team.py",
   bars: [
     { key: "board", label: "Board · tasks, running, then completed", capacity: 3, unit: "task" },

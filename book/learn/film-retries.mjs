@@ -125,7 +125,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
 }
 
 export const film = {
-  title: "Three attempts, then a 400",
+  title: "Three Attempts, Then a 400",
   source: "agent/model/client.py",
   bars: [
     { key: "time", label: "Model Client: sending or asleep", capacity: 9, unit: "second" },

@@ -126,7 +126,7 @@ function resolvedFilm({ agent = "edit" } = {}) {
 }
 
 export const film = {
-  title: "Four patches to the July total",
+  title: "Four Patches to the July Total",
   source: "agent/ext/resolve.py",
   bars: [{ key: "tests", label: "the five tests · last run", capacity: 5, unit: "test" }],
   controls: [{ key: "agent", label: "agent", options: Object.entries(AGENTS).map(([value, { label }]) => ({ value, label })) }],

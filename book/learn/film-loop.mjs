@@ -1,7 +1,8 @@
 import { call, plural, recorder } from "./film-kit.mjs";
 
+// Loop.run in agent/loop.py, in outline: the turns it allows, the request, the one check, and the batch it records.
 const LOOP_CODE = [
-  "while True:",
+  "for turn in range(max_turns):",
   "    response = ask_model(messages)",
   "    if not response.tool_calls:",
   "        return response.content",
@@ -62,7 +63,8 @@ function loopFilm({ task = "sum" } = {}) {
     f.phase(
       `Request ${n} · ${done ? "the answer" : "tool calls"}`,
       done
-        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}, and the code never said how many.`
+        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}: max_turns only caps the count, `
+          + "and the replies decide it."
         : "The reply asks for tools, so it is not the answer. The loop runs them and asks again.",
     );
     requests = n;

@@ -165,7 +165,7 @@ const trialBar = (key, label, countLabel) => ({
 });
 
 export const film = {
-  title: "Three trials of one task",
+  title: "Three Trials of One Task",
   source: "agent/ext/evals.py",
   bars: [trialBar("recorded", "All trials", "started"), trialBar("scored", "Scored trials · denominator", "scored")],
   controls: [

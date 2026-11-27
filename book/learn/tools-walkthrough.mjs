@@ -102,7 +102,9 @@ const stages = [
   },
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",
-    note: "**tools** is a request field alongside **messages**. The model receives the tool description, not the Python code.",
+    // Why a card and the function under it, on the first stage, may differ in name.
+    note: "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
+      + "**get_json** runs **read_json**.",
     panes: () => pane("messages", json(MESSAGES), "you") + pane("tools", json(Object.values(DEFINITIONS)), "model"),
   },
   {

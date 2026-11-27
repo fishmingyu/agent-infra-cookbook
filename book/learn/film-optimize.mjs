@@ -103,7 +103,7 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
 }
 
 export const film = {
-  title: "Two rewrites of a system prompt",
+  title: "Two Rewrites of a System Prompt",
   source: "agent/ext/optimize.py",
   bars: [
     { key: "search", label: "search split · tasks passed", capacity: 3, unit: "task" },

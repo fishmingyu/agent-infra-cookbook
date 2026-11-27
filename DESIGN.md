@@ -614,7 +614,9 @@ takes the film's place.
   legend keeps the height of the most lines any event of the run gives it, and keeps it when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
   then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
-  and messages, and distinguishes the next request preview from a sent request.
+  and messages, and distinguishes the next request preview from a sent request. Under the code, a link names the
+  file that holds it: with the lines it stands on where the code is the file's own, and "in outline", in the sans,
+  where it is a sketch of the file. A film's Request bar holds only a request the app has sent.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line wraps under its own start, after an

@@ -134,6 +134,14 @@ export function lineScroll(top, bottom, scrollTop, height) {
 // box's upper edge never cuts a line through its letters.
 export const snapToLine = (to, tops) => Math.max(0, ...tops.filter((top) => top <= to + 0.5).map(Math.round));
 
+// Under a film's code, the file that holds it: with the lines it stands on where the code is the file's own
+// (`lines`), and said to be an outline of that file where it is a sketch of it.
+export const sourceLink = ({ source, lines }) => {
+  const [href, kind] = lines ? [`#L${lines[0]}-L${lines[1]}`, `lines ${lines[0]}–${lines[1]}`] : ["", "in outline"];
+  return `<a href="${onGitHub(source)}${href}" rel="noopener"><span>${escape(source)},</span><span class="player-code-kind">${
+    kind} ${glyph("external")}</span></a>`;
+};
+
 export function playerMarkup(id, { trace = false } = {}) {
   const spec = films[id];
   const where = place(id);
@@ -181,9 +189,7 @@ export function playerMarkup(id, { trace = false } = {}) {
         <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
-        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre><a href="${onGitHub(spec.source)}" rel="noopener">${escape(spec.source)} ${glyph(
-          "external",
-        )}</a></div>
+        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre>${sourceLink(spec)}</div>
         <div class="player-now" data-now></div>
         <div class="player-key" ${trace ? "hidden" : ""}>
           <span class="label">${trace ? "Completed phase" : "Key point"}</span><p data-key-point></p></div>

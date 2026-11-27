@@ -4,6 +4,13 @@
 .so-lesson p { margin: 0 0 14px; }
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
 .so-lesson code { font-family: var(--mono); }
+/* Code in the page's running text, its notes and the run's result, set as in every lesson's (DESIGN.md, Typography). */
+.so-section > p code {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .so-lesson p code { white-space: nowrap; }
 /* As a lead-in heading: the line beside the title wraps under it where the two do not fit on one line. */
 .so-intro-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
@@ -44,7 +51,6 @@
 .so-example pre { margin-top: 16px; }
 /* A note under a figure is plain muted text. */
 .so-lesson .so-note { margin: 14px 0; color: var(--muted); font-size: var(--text-sm); }
-.so-note code { color: inherit; }
 /* The same request under three settings: an answer each, and what holds of it. Three equal cards. */
 .so-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 14px; }
 .so-format {

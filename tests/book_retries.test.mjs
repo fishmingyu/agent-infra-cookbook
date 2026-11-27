@@ -104,6 +104,14 @@ test("the client waits exactly what retry-after says, then backs off from a 503,
   assert.deepEqual([final["loop-request-1"].status, final["loop-request-1"].tone], ["Reply", "ok"]);
 });
 
+test("the note under the figure says how long it draws each attempt, as the figure and the film draw them", () => {
+  const note = lesson.resources.find(block => block.kind === "diagram").note;
+  assert.match(note, /draws the 429 and the 503 \*\*a second long\*\*, and the reply and the 400 \*\*two seconds\*\*/);
+  const drawn = ["attempt-1", "attempt-2", "attempt-3", "attempt-4"].map(id => [final[id].status, cell(id).span]);
+  assert.deepEqual(drawn, [["429", 1], ["503", 1], ["200", 2], ["400", 2]]);
+  assert.deepEqual([...ANSWERS, NEXT].map(answer => [String(answer.status), answer.time]), drawn);
+});
+
 test("a 400 is not sent again: no wait follows it, and its error reaches the loop", () => {
   assert.equal(shouldRetry(NEXT.status), false);
   assert.equal(cell("attempt-4").column, cell("loop-request-2").column);

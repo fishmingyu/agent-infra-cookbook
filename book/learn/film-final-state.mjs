@@ -130,7 +130,7 @@ function finalStateFilm({ agent = "replay" } = {}) {
 }
 
 export const film = {
-  title: "Trial 2 of the July folder",
+  title: "Trial 2 of the July Folder",
   source: "examples/65_final_state.py",
   bars: [{ key: "checks", label: "checkpoints · trial 2 of both tasks", capacity: 6, unit: "checkpoint" }],
   controls: [{ key: "agent", label: "agent", options: Object.entries(AGENTS).map(([value, { label }]) => ({ value, label })) }],

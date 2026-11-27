@@ -1,11 +1,12 @@
 import { plural, recorder } from "./film-kit.mjs";
 
+// examples/66_message_history.py, lines 32 to 42, without the lines that print.
 const MESSAGES_CODE = [
-  'messages = [{"role": "user", "content": intro}]',
+  'messages = [{"role": "user", "content": INTRO}]',
   "raw = client.chat(messages, model=MODEL)",
   "r = extract_response(raw, include_message=True)",
   'messages.append(r["message"])',
-  'messages.append({"role": "user", "content": ask})',
+  'messages.append({"role": "user", "content": ASK})',
   "sent = messages if history else messages[-1:]",
   "raw = client.chat(sent, model=MODEL)",
 ];
@@ -113,7 +114,8 @@ function messagesFilm({ history = true } = {}) {
 
 export const film = {
   title: "The Model Keeps No History",
-  source: "agent/model/client.py",
+  source: "examples/66_message_history.py",
+  lines: [32, 42],
   // One line of head, the setting at its right, and the two bars named at their left: what this request holds,
   // and the history the app keeps.
   lean: true,

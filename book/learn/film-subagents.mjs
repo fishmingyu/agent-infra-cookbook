@@ -177,7 +177,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 const lane = (key, label) => ({ key, label, capacity: 7, unit: "time unit" });
 
 export const film = {
-  title: "Two children, one comparison",
+  title: "Two Children, One Comparison",
   source: "agent/ext/subagents.py",
   bars: [
     lane("parent", "parent · waits, then compares"),

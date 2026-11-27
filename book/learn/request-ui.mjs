@@ -1,5 +1,6 @@
 import { fieldBreaks, hangingLines, highlightJSON } from "./highlight.mjs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped } from "./request-model.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown }
+  from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 
@@ -75,9 +76,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("request-kind").classList.toggle("is-sent", showingSent);
     $("request-kind").classList.toggle("is-invalid", !showingSent && Boolean(error));
     $("field-count").textContent = `${Object.keys(body).length} body fields · ${body.messages.length} message${body.messages.length === 1 ? "" : "s"}`;
-    $("form-error").textContent = error?.message || "";
-    $("json-warning").hidden = !error?.message.startsWith("JSON mode");
-    $("json-warning").textContent = $("json-warning").hidden ? "" : error.message;
+    const problem = problemShown(error);
+    $("form-error").textContent = problem.form;
+    $("json-warning").hidden = !problem.json;
+    $("json-warning").textContent = problem.json;
     $("send").disabled = busy || Boolean(error);
     $("show-sent").hidden = !lastSent;
     $("show-sent").textContent = showingSent ? "Show preview" : "Show last sent";
@@ -164,7 +166,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   $("request-form").addEventListener("submit", async event => {
     event.preventDefault(); if (busy) return;
     closeHints();
-    let body; try { body = requestBody(state); } catch (error) { $("form-error").textContent = error.message; return; }
+    let body; try { body = requestBody(state); } catch { preview(); return; }
     busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; started = performance.now();
     $("response-error").hidden = true; $("empty").hidden = true; $("answer-result").hidden = false;
     $("answer").textContent = "Waiting for the model…"; $("raw").textContent = "Waiting for response data…";

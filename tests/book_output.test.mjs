@@ -306,6 +306,22 @@ test("the Schema section stands its answer under its request where narrow, and i
   assert.match(css, /\.so-intro-heading \{ display: flex; align-items: baseline; flex-wrap: wrap;/);
 });
 
+test("code in the page's running text, its notes and the run's result takes the tint of every lesson's running text", () => {
+  const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  const shared = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  const declarations = selector => css.match(new RegExp(`\\n${selector.replace(/[.>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1].trim();
+  const keep = shared.match(/\.keep-notes code \{([^}]*)\}/)[1].trim();
+  assert.equal(declarations(".so-section > p code"), keep);
+  // No rule of the page's own takes the ink or the size back from a note's code.
+  assert.doesNotMatch(css, /\.so-note code/);
+  // The code is in the section's own paragraphs: its text, a note, the footnote and the run's result.
+  const paragraphs = [...structuredOutputMarkup().matchAll(/<p(?: class="so-(?:note|footnote|run-result)")?>([\s\S]*?)<\/p>/g)]
+    .map(([, text]) => text);
+  for (const name of ["StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
+    "response_format", "parse_output", "result.output"])
+    assert.ok(paragraphs.some(text => [name, name.replace(/"/g, "&quot;")].some(form => text.includes(`<code>${form}</code>`))), name);
+});
+
 test("the lesson ends on its idea: a schema asks for a shape, and the runtime checks every answer", () => {
   const lesson = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"))
     .lessons.find(item => item.id === "output");

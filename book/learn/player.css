@@ -673,6 +673,18 @@
 .player-code a:hover {
   color: var(--accent-ink);
 }
+/* After the file, the lines that hold the code or "in outline": a label, in the sans, kept whole with the link's
+   mark, on the next line where the two do not fit beside the file's name. */
+.player-code a {
+  flex-wrap: wrap;
+}
+.player-code-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--sans);
+  white-space: nowrap;
+}
 .player-key {
   border-top: 1px solid var(--line-strong);
   padding-top: 12px;

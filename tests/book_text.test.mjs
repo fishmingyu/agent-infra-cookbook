@@ -63,6 +63,45 @@ test("a count's noun in a film takes its plural: 2 entries, never 2 entrys", () 
   }
 });
 
+// A figure's title is set in title case (DESIGN.md, Do's and Don'ts): every word takes a capital, except an article,
+// a conjunction or a preposition of three letters or fewer inside the title. A number, a name in code (setup.sh,
+// read_amount) and a word after a hyphen's lowercase half are left as written.
+const MINOR = new Set(["a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off",
+  "on", "per", "to", "up", "via"]);
+function notTitleCase(title) {
+  const words = title.split(/\s+/);
+  return words.filter((word, at) => {
+    const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (!bare || /[\d_.]/.test(bare)) return false;
+    const inside = at > 0 && at < words.length - 1 && !/[:?!]$/.test(words[at - 1]);
+    if (MINOR.has(bare.toLowerCase()) && inside) return bare !== bare.toLowerCase();
+    return bare.split("-").some((part) => part && part[0] !== part[0].toUpperCase());
+  });
+}
+
+test("a figure's title is set in title case: every film, Run trace, lesson diagram, flow figure and walkthrough", async () => {
+  const { flowMarkup } = await import("../book/learn/flow.mjs");
+  const { structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
+  const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
+  const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
+  assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
+  assert.deepEqual(notTitleCase("Compare Two Licences, With One Child or Two"), []);
+  assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
+  assert.deepEqual(notTitleCase("A Lead, A Checker"), ["A"]);
+  const headings = (markup) => [...markup.matchAll(/<(?:h2|h3 id="so-\w+-figure")[^>]*>([^<]+)<\/h[23]>/g)].map(([, title]) => title);
+  const titles = [
+    ...Object.entries(films).map(([id, spec]) => [`${id} film`, spec.title]),
+    ...Object.entries(lessonDiagrams).map(([id, diagram]) => [`${id} diagram`, diagram.title]),
+    ...lessons.filter(({ id }) => hasFlow(id)).flatMap(({ id }) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
+    ...[structuredOutputMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) => headings(markup)
+      .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
+      .map((title) => ["walkthrough", title])),
+  ];
+  assert.ok(titles.length >= 60, titles.length);
+  const wrong = titles.filter(([, title]) => notTitleCase(title.replace(/&#39;/g, "’")).length).map((pair) => pair.join(": "));
+  assert.deepEqual(wrong, []);
+});
+
 test("the design notes and the reference name the lessons with resources by the numbers the book shows", async () => {
   const { lessonNumber } = await import("../book/learn/learning-path.mjs");
   const pages = [course.introduction, ...course.lessons];

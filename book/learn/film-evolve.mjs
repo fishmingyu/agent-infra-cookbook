@@ -118,7 +118,7 @@ function evolveFilm({ search = "evolution" } = {}) {
 }
 
 export const film = {
-  title: "Two searches, 6,000 tokens each",
+  title: "Two Searches, 6,000 Tokens Each",
   source: "agent/ext/evolve.py",
   bars: [{ key: "tokens", label: "tokens · what was sent, then the diff", capacity: ALLOWANCE, unit: "token" }],
   controls: [{ key: "search", label: "search", options: [

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "../book/learn/request-model.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, JSON_MODE_PROBLEM, problemShown }
+  from "../book/learn/request-model.mjs";
 
 test("disabled options are absent and every request has only its own input", () => {
   const body = requestBody({ ...initial });
@@ -50,6 +51,17 @@ test("JSON mode requires an instruction in messages that are actually sent", () 
   const user = requestBody({ ...initial, json: true, message: "Return a json object with an answer field." });
   assert.equal(user.messages[0].content, "Return a json object with an answer field.");
   assert.equal("response_format" in requestBody({ ...initial }), false);
+});
+
+test("a draft's problem is said once: JSON mode's under its switch, any other over Send", () => {
+  const problem = (state) => { try { requestBody(state); } catch (error) { return problemShown(error); } return problemShown(null); };
+  assert.deepEqual(problem({ ...initial, json: true }), { json: JSON_MODE_PROBLEM, form: "" });
+  assert.deepEqual(problem({ ...initial, message: "" }), { json: "", form: "Choose a user message before sending." });
+  assert.deepEqual(problem(initial), { json: "", form: "" });
+  // The page writes both places from that one answer, on every edit and on Send.
+  const ui = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
+  assert.match(ui, /\$\("form-error"\)\.textContent = problem\.form;\n\s+\$\("json-warning"\)\.hidden = !problem\.json;/);
+  assert.equal(ui.match(/\$\("form-error"\)\.textContent =/g).length, 1);
 });
 
 test("invalid drafts still reflect edits while sending stays validated", () => {

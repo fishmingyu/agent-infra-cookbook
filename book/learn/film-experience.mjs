@@ -59,7 +59,7 @@ function experienceFilm() {
 }
 
 export const film = {
-  title: "Three trials, two drafts, one skill",
+  title: "Three Trials, Two Drafts, One Skill",
   source: "agent/ext/experience.py",
   bars: [
     { key: "staged", label: "staging/ · drafts no Catalog reads", capacity: 2, unit: "skill" },

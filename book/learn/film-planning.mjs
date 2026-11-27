@@ -166,7 +166,7 @@ function planningFilm({ verify = "check" } = {}) {
 }
 
 export const film = {
-  title: "A plan for quarterly expenses",
+  title: "A Plan for Quarterly Expenses",
   source: "agent/ext/planning.py",
   bars: [
     { key: "steps", label: "Step status now", capacity: 3, unit: "step" },
