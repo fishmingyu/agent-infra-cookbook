@@ -125,6 +125,22 @@ test("a table of three or more columns stacks on a phone, each value under its c
   assert.match(rowName, /display: block/);
 });
 
+test("a specimen's code wraps on a phone, so what changes at a line's end stays in view, and JSON breaks between fields", () => {
+  const css = block(read("lesson-resources.css"), "@media (max-width: 600px)", ".resource-part pre");
+  assert.match(css, /\.resource-part pre \{ white-space: pre-wrap; overflow-wrap: break-word; \}/);
+  // Evolve's diff changes the end of its return line; on a phone that end wraps onto a line of its own.
+  const lesson = (id) => course.lessons.find((item) => item.id === id);
+  const evolve = lessonResourcesMarkup(lesson("evolve"));
+  assert.match(evolve, /<pre><code>[\s\S]*1\.6[\s\S]*<\/code><\/pre>/);
+  // Optimize's lineage is compact JSON, with no space to wrap at: each comma between fields is a place to break.
+  const optimize = lessonResourcesMarkup(lesson("optimize"));
+  const lineage = optimize.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1];
+  assert.ok(lineage.includes("accepted"), lineage);
+  assert.ok(!/,(?!<wbr>)(?![^<]*>)/.test(lineage), "every comma outside a tag is followed by a break");
+  assert.equal(lineage.replace(/<[^>]+>/g, "").replace(/&quot;/g, "\""),
+    lesson("optimize").resources.flatMap((item) => item.parts ?? []).find((part) => part.code?.includes("accepted")).code);
+});
+
 test("a bar's legend names each narrow part whole, wrapping to more lines, and a setting's options wrap", () => {
   const bar = { capacity: 100 };
   const parts = [{ label: "system", size: 40 }, { label: "Hello, Ada.", size: 5 }, { label: "Hello, Ada.", size: 5 }];

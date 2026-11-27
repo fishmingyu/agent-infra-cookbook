@@ -43,11 +43,15 @@ function comparison(block) {
         : `<td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td>`}</tr></tfoot>` : ""}</table></div></section>`;
 }
 
+// A part's code, coloured. Compact JSON has no space to wrap at, so where a phone wraps a line (lesson-resources.css)
+// it breaks after a comma, between one field and the next, never inside a number or a name.
+const coloured = (code, language) => language === "python" ? highlightPython(code)
+  : highlightJSON(code).replace(/,(?![^<]*>)/g, ",<wbr>");
+
 function specimen(block) {
   const parts = block.parts.map(({ label, mark: part, lines = [], code, language }) => {
-    const highlighted = language === "python" ? highlightPython : highlightJSON;
     return `<div class="resource-part"><h3>${part ? mark(part) : ""}${emphasis(label)}</h3>
-      ${code ? `<pre><code>${highlighted(code)}</code></pre>` : ""}
+      ${code ? `<pre><code>${coloured(code, language)}</code></pre>` : ""}
       ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
   }).join("");
   return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">

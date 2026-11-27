@@ -86,6 +86,15 @@ test("a stage's lines are named under the code, every stage's words laid in one 
   assert.match(markup, /class="code-snippet" data-snippet="0"/);
 });
 
+test("the Coding Agents, Outcomes and Evolve figures mark code at every stage they play", () => {
+  for (const id of ["workspace", "testloop", "checkpoints", "trajectory", "evolve"]) {
+    const item = curriculum.lessons.find((entry) => entry.id === id);
+    const names = lessonDiagrams[id] ? lessonDiagrams[id].stages.map((stage) => stage.name)
+      : flowStages(id).map((stage) => stage.name);
+    assert.deepEqual(Object.keys(item.codeSteps), names, id);
+  }
+});
+
 test("every stage a lesson marks code for is a stage its figure plays", () => {
   for (const item of curriculum.lessons.filter((entry) => entry.codeSteps)) {
     const names = lessonDiagrams[item.id] ? lessonDiagrams[item.id].stages.map((stage) => stage.name)

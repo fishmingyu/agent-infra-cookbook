@@ -82,8 +82,19 @@ export function motionPlan(before, after, diagram, mode = "play") {
       moments[id] = was.tone === "idle" ? at(cell.column) : stops > before.time && stops < after.time ? at(stops) : clockMs;
     } else moments[id] = base;
   }
+  // In a figure that grows, a line to a new end is drawn from the end it leaves, and the new end stands as the line's
+  // tip reaches it, so a child is seen to come from its parent.
+  const lines = [];
+  if (play && diagram.grows) {
+    diagram.links.forEach(([, to], index) => {
+      if (!changed.includes(to) || before.cells[to].tone !== "idle" || after.cells[to].tone === "idle") return;
+      lines.push({ index, delay: moments[to], duration: MOTION.grow });
+      moments[to] += Math.round(MOTION.grow * LANDS);
+    });
+  }
 
   const ends = [
+    ...lines.map(line => line.delay + line.duration),
     clock?.duration ?? 0,
     ...bars.map(bar => bar.delay + bar.duration),
     ...coverage.map(item => item.delay + item.duration),
@@ -93,7 +104,7 @@ export function motionPlan(before, after, diagram, mode = "play") {
   const end = Math.max(0, ...ends);
   // The sentence waits for what it describes when something travels; a cross-fade alone is read as it happens.
   const evidence = play && (clockMs || transfers.length || after.hold || coverage.length) ? end : 0;
-  return { mode, changed, clock, bars, coverage, transfers, moments, end, evidence };
+  return { mode, changed, clock, bars, coverage, transfers, lines, moments, end, evidence };
 }
 
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
@@ -224,10 +235,23 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       if (now) fadeIn(node, Math.max(0, ...rows));
       else fadeOut(node, rows.length ? Math.min(...rows) : 0);
     });
-    // A line stands with the end it leads to.
+    // A line stands with the end it leads to; one the plan grows is drawn from its start, its arrowhead put back
+    // once its tip has arrived.
     links.forEach((node, index) => {
       const now = shown(node);
       if (now === snapshot.links[index]) return;
+      const line = now && plan.lines.find(item => item.index === index);
+      const length = line && node.getTotalLength ? node.getTotalLength() : 0;
+      if (length) {
+        const head = node.getAttribute("marker-end");
+        node.removeAttribute("marker-end");
+        animate(node, [{ strokeDasharray: `${length}`, strokeDashoffset: length },
+          { strokeDasharray: `${length}`, strokeDashoffset: 0 }], line.duration, {
+          delay: line.delay, easing: MOTION.ease,
+          finish: () => { if (head && !node.hasAttribute("marker-end")) node.setAttribute("marker-end", head); },
+        });
+        return;
+      }
       const delay = plan.moments[diagram.links[index][1]] ?? 0;
       if (now) fadeIn(node, delay);
       else fadeOut(node, delay);

@@ -2998,8 +2998,8 @@ const experienceScene = {
   frameMs: 1500,
   size: [1040, 336],
   metrics: [
-    { id: "report", label: "august-report, without → with", start: "—" },
-    { id: "meals", label: "august-meals, without → with", start: "—" },
+    { id: "report", label: "Held-out august-report", start: "—" },
+    { id: "meals", label: "Held-out august-meals", start: "—" },
     { id: "staged", label: "In staging", start: "nothing" },
     { id: "listed", label: "The Catalog lists", start: "no skill" },
   ],

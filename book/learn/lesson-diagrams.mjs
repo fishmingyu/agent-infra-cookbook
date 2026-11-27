@@ -226,6 +226,22 @@ export function mountLessonDiagram(root, id) {
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
+  // A scene with no clock that scrolls inside its card, as a tree does on a phone, keeps in view what the frame
+  // changes: the last cell it shows anew, or else the last it changes, is brought to the middle of what shows when it
+  // stands past either edge.
+  function followChange(before, after) {
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const changed = [...cellNodes].filter(([key]) => before.cells[key].tone !== after.cells[key].tone
+      || before.cells[key].status !== after.cells[key].status);
+    const [, cell] = changed.filter(([key]) => before.cells[key].tone === "idle").at(-1) ?? changed.at(-1) ?? [];
+    if (!cell) return;
+    const box = cell.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+    if (box.left >= view.left + 8 && box.right <= view.right - 8) return;
+    scroller.scrollTo({ left: scroller.scrollLeft + box.left + box.width / 2 - view.left - scroller.clientWidth / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+
   function paintPlay() {
     playState(play, timer !== null ? "pause" : finished ? "replay" : "play");
     el.dataset.playing = String(timer !== null);
@@ -246,6 +262,7 @@ export function mountLessonDiagram(root, id) {
     const moving = mode === "tick" || mode === "step";
     canvas.dataset.settled = String(!moving);
     paint();
+    if (!playhead) followChange(before, current);
     const evidenceAt = motion.enter(before, current, diagram, moving ? "play" : "jump", snapshot);
     const unsettled = moving && evidenceAt > 0;
     awaitingEvidence = unsettled && mode === "tick";

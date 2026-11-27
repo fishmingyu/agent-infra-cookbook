@@ -396,7 +396,9 @@
 .player-phase > span {
   grid-area: 1 / 1;
 }
+/* Seen, where the page's own `.is-later` keeps a thing's room unseen. */
 .player-phase.is-later {
+  visibility: visible;
   color: var(--faint);
 }
 .player-phase.is-later .player-phase-whole,

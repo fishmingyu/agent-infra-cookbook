@@ -66,6 +66,11 @@
   font: 400 var(--text-sm) / 1.55 var(--mono);
 }
 .resource-part pre code { font: inherit; }
+/* On a phone a line of code wraps, between words where it can, so what changes at its end stays in view: a scroll
+   there shows no bar until it is moved. */
+@media (max-width: 600px) {
+  .resource-part pre { white-space: pre-wrap; overflow-wrap: break-word; }
+}
 .resource-specimen[data-layout="slip"] .resource-parts {
   width: fit-content;
   max-width: 100%;

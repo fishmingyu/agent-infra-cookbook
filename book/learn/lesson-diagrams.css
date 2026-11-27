@@ -907,6 +907,11 @@
    descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right
    edge to its child's left; a refused version, and the line to it, take a failure's colour. */
 [data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
+/* On a phone, where the tree scrolls inside its card and follows each new version, a column keeps room for a
+   version's name beside a Refused pill. */
+@media (max-width: 600px) {
+  [data-lesson-diagram="self-edit"] .diagram-scene { min-width: 860px; }
+}
 [data-lesson-diagram="self-edit"] .diagram-scene > .diagram-name { margin-bottom: 14px; }
 .tree-depths {
   display: grid;

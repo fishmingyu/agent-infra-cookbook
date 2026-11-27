@@ -731,7 +731,9 @@ ends in the frame changes as it ends. The sentence waits until all of that has m
 play a frame this way; a seek backwards or across frames settles everything at once, with no pill, since the moves
 between are not the last frame's. A seek that interrupts a motion starts from where the cursor and the bars stand,
 so nothing jumps. Nothing in a diagram changes `display` or size while it moves: rows keep their room unseen, and a
-placeholder such as "Empty" gives way as the first row arrives.
+placeholder such as "Empty" gives way as the first row arrives. In a figure that grows, as a tree of versions does,
+the line to a new version draws from its parent over `grow`, and the version fades in as the line's tip reaches it;
+on a phone, where such a figure scrolls inside its card, it scrolls to the version a frame shows anew.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and

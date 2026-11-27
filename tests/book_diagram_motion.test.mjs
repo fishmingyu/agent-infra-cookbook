@@ -87,6 +87,36 @@ test("cause before effect: a transfer leaves once its source has changed and lan
   assert.ok(moves > 25, moves);
 });
 
+test("in a figure that grows, a new end's line is drawn from its parent and the end stands as the line reaches it", () => {
+  const grown = steps.filter(({ diagram }) => diagram.grows);
+  assert.ok(grown.length > 5);
+  let drawn = 0;
+  for (const { id, diagram, before, after } of grown) {
+    const plan = motionPlan(before, after, diagram, "play");
+    const born = diagram.links.map(([, to], index) => [index, to])
+      .filter(([, to]) => before.cells[to].tone === "idle" && after.cells[to].tone !== "idle");
+    assert.deepEqual(plan.lines.map(line => line.index), born.map(([index]) => index), `${id} ${after.position}`);
+    for (const line of plan.lines) {
+      const to = diagram.links[line.index][1];
+      assert.equal(line.duration, MOTION.grow);
+      assert.equal(plan.moments[to], line.delay + Math.round(MOTION.grow * LANDS), `${id}: ${to}`);
+      assert.ok(plan.end >= line.delay + line.duration);
+      drawn++;
+    }
+    // A seek draws no line: it settles at once.
+    assert.deepEqual(motionPlan(before, after, diagram, "jump").lines, []);
+  }
+  assert.ok(drawn >= 5, `${drawn} lines drawn`);
+  // The page draws such a line from its start and puts its arrowhead back once the tip has arrived.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /strokeDashoffset: length \}/);
+  assert.match(player, /node\.removeAttribute\("marker-end"\)/);
+  // On a phone a scene with no clock scrolls to what the frame shows anew.
+  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) followChange\(before, current\);/);
+  // There the tree is wide enough that a version's name stands beside a Refused pill.
+  assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
+});
+
 test("a seek, backwards or across frames, settles everything at once and sends no pill", () => {
   for (const [id, diagram] of Object.entries(lessonDiagrams)) {
     const last = diagram.stages.flatMap(stage => stage.frames).length - 1;

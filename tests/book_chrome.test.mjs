@@ -140,7 +140,9 @@ test("a Run trace keeps each phase heading's row from the phase's first event, s
       escapeHtml(title)}</span></li>`), title);
   }
   const css = learn("player.css");
-  assert.ok(!/\.player-phase\.is-later \{[^}]*visibility: hidden/.test(css));
+  // The page's own `.is-later` keeps a thing's room unseen; a heading that stands faint overrides it.
+  assert.match(css, /\.player-phase\.is-later \{[^}]*visibility: visible;/);
+  assert.match(learn("styles.css"), /\n\.is-later \{\s+visibility: hidden;/);
   assert.match(css, /\.player-phase\.is-later \.player-phase-whole,\s*\.player-phase:not\(\.is-later\) \.player-phase-lead \{\s+visibility: hidden;/);
   assert.match(css, /\.player-phase > span \{\s+grid-area: 1 \/ 1;/);
 });

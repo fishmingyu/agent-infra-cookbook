@@ -6743,6 +6743,12 @@
             2
           ]
         ],
+        "Held-Out": [
+          [
+            "for name, text in {self.filename: candidate.code",
+            "raise Refused(\"a file the grader owns changed"
+          ]
+        ],
         "Exploit Caught": [
           [
             "except Refused as error:",
