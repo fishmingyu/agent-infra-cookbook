@@ -1,6 +1,6 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
-import { panAlong } from "./figure-motion.mjs";
+import { glideFor, MOTION, panAlong } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis, plain } from "./text.mjs";
 import { announceStage, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode, timelineFrame,
@@ -71,6 +71,20 @@ export function cellsFocus({ xs, effects = [], from, to }, { left, width, reach 
     : to ?? xs[0];
   if (from === undefined) return { start: null, end };
   return fits([from, end]) ? { start: null, end: (from + end) / 2 } : { start: from, end };
+}
+
+// Where a schedule that scrolls inside its card stands to keep a frame in view (follow), in the screen's x: `clock`,
+// where the frame's clock stands, and `bars`, the [left, right] of each bar the frame changes, as far as its name and
+// status reach; `view`, what shows. Null where the clock shows, `margin` in from either edge, and so does every one of
+// those bars. Else the earliest of them, or the clock, starts `edge` in from the left edge, where the clock still shows
+// with it; else the clock stands two thirds of the way in going forward, a third going back.
+export function clockFocus({ clock, bars = [] }, { left, width, margin = 48, edge = 12 }) {
+  const right = left + width;
+  const shows = clock > left + margin && clock < right - margin;
+  if (shows && bars.every(([from, to]) => from >= left + edge && to <= right - edge)) return null;
+  const first = Math.min(clock - margin, ...bars.map(([from]) => from - edge));
+  if (clock + margin - first <= width) return first;
+  return shows ? null : clock - width * (clock >= right - margin ? 2 / 3 : 1 / 3);
 }
 
 // The least width of one unit of a schedule's time at which nothing in it is cut: every bar holds its name and the
@@ -283,23 +297,35 @@ export function mountLessonDiagram(root, id) {
     paintPlay();
   }
 
-  // A schedule that scrolls inside its card, as on a phone, keeps the clock in view: when the frame's time stands
-  // past either edge of what shows, the scene scrolls to put it a third of the way in.
+  // A schedule that scrolls inside its card, as on a phone, keeps the clock in view, and with it the bars the frame
+  // changes, their names and statuses whole (clockFocus): where either stands past an edge of what shows, the scene
+  // scrolls so the earliest of them starts at the left edge, or else puts the clock two thirds of the way in.
   function follow(time) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
-    const x = guides.left + time / diagram.columns * guides.width;
-    if (x > view.left + 48 && x < view.right - 48) return;
-    scroller.scrollTo({ left: scroller.scrollLeft + x - view.left - scroller.clientWidth / 3,
+    const bars = current.changed.map(key => cellNodes.get(key))
+      .filter(cell => cell?.classList.contains("schedule-bar") && current.cells[cell.dataset.cell].tone !== "idle")
+      .map(cell => {
+        const box = cell.getBoundingClientRect();
+        const words = [...cell.querySelectorAll(".diagram-name, .diagram-status")]
+          .map(node => node.getBoundingClientRect().right);
+        return [box.left, Math.min(box.right, Math.max(box.left, ...words))];
+      });
+    const left = clockFocus({ clock: guides.left + time / diagram.columns * guides.width, bars },
+      { left: view.left, width: view.width });
+    if (left === null) return;
+    scroller.scrollTo({ left: scroller.scrollLeft + left - view.left,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
   // A scene with no clock that scrolls inside its card, as a tree does on a phone, keeps in view what the frame
   // changes: the last cell it shows anew, or else the last it changes, is brought to the middle of what shows when it
   // stands past either edge. A frame that changes only which lines it marks, as one that names a path does, keeps the
-  // cells those lines join in view: all of them where they fit, else the first line's parent.
+  // cells those lines join in view: all of them where they fit; else the view stands on the first line's parent and
+  // goes along the path, a `travel` for each line, to the last line's end, as Pause holds it.
   function followChange(before, after) {
+    stopPan();
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const changed = [...cellNodes].filter(([key]) => before.cells[key].tone !== after.cells[key].tone
@@ -311,16 +337,31 @@ export function mountLessonDiagram(root, id) {
     const view = scroller.getBoundingClientRect();
     const [left, right] = [Math.min(...boxes.map(box => box.left)), Math.max(...boxes.map(box => box.right))];
     if (left >= view.left + 8 && right <= view.right - 8) return;
-    const middle = right - left <= view.width - 16 ? (left + right) / 2 : boxes[0].left + boxes[0].width / 2;
-    scroller.scrollTo({ left: scroller.scrollLeft + middle - view.left - scroller.clientWidth / 2,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    // Where the scroller stands to put the middle of the screen's x `x` in the middle of what shows.
+    const scrollFor = x => Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
+      scroller.scrollLeft + x - view.left - scroller.clientWidth / 2));
+    const middle = box => box.left + box.width / 2;
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (right - left <= view.width - 16 || cell || instant) {
+      const x = right - left <= view.width - 16 ? (left + right) / 2 : middle(cell ? boxes[0] : boxes.at(-1));
+      scroller.scrollTo({ left: scrollFor(x), behavior: instant ? "instant" : "smooth" });
+      return;
+    }
+    const [start, end] = [scrollFor(middle(boxes[0])), scrollFor(middle(boxes.at(-1)))];
+    const wait = glideFor(scroller.scrollLeft, start), along = MOTION.travel * after.links.length;
+    const clock = canvas.animate([], { duration: wait + along });
+    const halt = panAlong(scroller, { start, end, wait, on: canvas,
+      share: () => ((clock.currentTime ?? wait + along) - wait) / along,
+      done: () => !["running", "paused"].includes(clock.playState) });
+    stopPan = () => { halt(); clock.cancel(); };
   }
 
   // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view
   // (cellsFocus): the cells the frame itself changes and where its pill leaves and lands. A cell as wide as the card,
   // as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so it
   // scrolls with it; where the view goes with a pill, it does so in step with it once the pill is drawn (`pan`), and
-  // stops where the pill stops. A seek follows the frame it reaches, as a step does.
+  // stops where the pill stops. Where it stands far from where the pill sets off, it glides there first, and the frame
+  // holds its motion that long (`wait`). A seek follows the frame it reaches, as a step does.
   let stopPan = () => {};
   function followCells(after, mode) {
     stopPan();
@@ -348,14 +389,17 @@ export function mountLessonDiagram(root, id) {
     }
     // In the scene's own x, which does not move as it scrolls: where the pill leaves and lands.
     const inScene = x => x - view.left + scroller.scrollLeft;
-    const [start, end, leaves, lands] = [scrollFor(focus.start), scrollFor(focus.end), inScene(from), inScene(to)];
-    return (pill) => {
-      stopPan = panAlong(scroller, { start, end, done: () => !pill.isConnected,
+    const inside = x => Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, x));
+    const [start, end] = [inside(scrollFor(focus.start)), inside(scrollFor(focus.end))];
+    const [leaves, lands] = [inScene(from), inScene(to)];
+    const wait = glideFor(scroller.scrollLeft, start);
+    return { wait, pan: (pill) => {
+      stopPan = panAlong(scroller, { start, end, wait, on: canvas, done: () => !pill.isConnected,
         share: () => {
           const box = pill.getBoundingClientRect(), now = scroller.getBoundingClientRect();
           return (box.left + box.width / 2 - now.left + scroller.scrollLeft - leaves) / (lands - leaves);
         } });
-    };
+    } };
   }
 
   function paintPlay() {
@@ -391,11 +435,14 @@ export function mountLessonDiagram(root, id) {
     paint();
     // A figure that grows follows the version a frame shows anew; a scene of places, the place a frame acts on.
     stopPan();
-    const pan = playhead || !follows ? null : diagram.grows ? followChange(before, current) : followCells(current, moving);
-    const said = sentencePlan(current, moving, motion.enter(before, current, diagram, moving, snapshot));
+    const along = playhead || !follows ? null
+      : diagram.grows ? followChange(before, current) : followCells(current, moving);
+    // While the view glides to where the pill sets off, the frame holds its motion (followCells).
+    const held = along?.wait ? { ...current, hold: Math.max(current.hold ?? 0, along.wait) } : current;
+    const said = sentencePlan(current, moving, motion.enter(before, held, diagram, moving, snapshot));
     // The pill of the frame's last transfer is drawn now, and the view goes with it.
     const pill = [...canvas.querySelectorAll(".diagram-motions > .diagram-transfer")].at(-1);
-    if (pan && pill) pan(pill);
+    if (along && pill) along.pan(pill);
     awaitingEvidence = said.at > 0;
     canvas.dataset.settled = String(!awaitingEvidence);
     if (awaitingEvidence && before.time !== current.time) markTime(null);
@@ -542,9 +589,9 @@ export function mountLessonDiagram(root, id) {
     resize.observe(canvas);
     drawLinks();
   }
-  // A scene wider than its card is scaled to the card's width, as a flow figure's stage is; on a phone it keeps its
-  // size and scrolls inside the card instead. Its least width is the scene's own `min-width`, which on a phone a
-  // schedule takes from its least unit of time (scheduleUnit).
+  // A scene wider than its card is scaled to the card's width, with no least zoom above a phone, where a schedule
+  // keeps its lanes' names beside its axis; on a phone it keeps its size and scrolls inside the card instead. Its least
+  // width is the scene's own `min-width`, which on a phone a schedule takes from its least unit of time (scheduleUnit).
   const scroller = el.querySelector(".lesson-diagram-scroll");
   const phone = matchMedia(PHONE_QUERY);
   let fitted = -1;
@@ -556,7 +603,8 @@ export function mountLessonDiagram(root, id) {
       canvas.style.setProperty("--columns", diagram.columns);
       canvas.style.setProperty("--unit-min", `${scheduleUnit(canvas, diagram)}px`);
     }
-    const zoom = stageZoom(scroller.clientWidth, parseFloat(getComputedStyle(canvas).minWidth) || 0, phone.matches, 1);
+    const least = parseFloat(getComputedStyle(canvas).minWidth) || 0;
+    const zoom = stageZoom(scroller.clientWidth, least, phone.matches, 1, 0);
     if (zoom < 1) canvas.style.zoom = String(zoom);
     if (bars.length) measureTight();
     edges();

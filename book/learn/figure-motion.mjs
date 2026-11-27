@@ -119,20 +119,45 @@ export function motionRunner(root) {
   return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, pause, resume };
 }
 
+// The progress of an easing written as `cubic-bezier(x1, y1, x2, y2)` at a share `x` of its time.
+export function eased(curve, x) {
+  const [x1, y1, x2, y2] = curve.match(/[\d.]+/g).map(Number);
+  const at = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+  let [low, high] = [0, 1];
+  for (let step = 0; step < 24; step++) {
+    const mid = (low + high) / 2;
+    if (at(mid, x1, x2) < x) low = mid; else high = mid;
+  }
+  return at((low + high) / 2, y1, y2);
+}
+
+// How long a view that scrolls inside its card takes to glide to where what travels sets off, and the frame waits
+// for it: `travel`, where it must go farther than GLIDE_FROM; a shorter way it goes in step with the pill alone.
+export const GLIDE_FROM = 24;
+export const glideFor = (from, to) => Math.abs(to - from) > GLIDE_FROM ? MOTION.travel : 0;
+
 // A figure that scrolls inside its card goes with what travels, as on a phone: `scroller` comes to `start` as the
 // frame begins and holds there, so the source is seen to change and the pill to set off; then it scrolls on to
 // `end` in step with the pill, whose share of its way `share()` reads from where the pill stands, and arrives as the
-// pill lands. Each step closes part of the gap, so the view never jumps, and it stops where the pill stops, as under
-// Pause. `done()` says the pill's motion is over. It returns a function that stops it.
-export function panAlong(scroller, { start, end, share, done }) {
+// pill lands. Where `wait` is set, the frame holds its motion that long while the view glides from where it stands
+// to `start` on the travel easing; the glide keeps its time on `on`, an element of the figure whose effects Pause
+// holds, so it stops with them. Else each step closes part of the gap, so the view never jumps, and it stops where
+// the pill stops, as under Pause. `done()` says the pill's motion is over. It returns a function that stops it.
+export function panAlong(scroller, { start, end, share, done, wait = 0, on = scroller }) {
   let frame = 0, at = scroller.scrollLeft;
+  const from = at;
+  const clock = wait ? on.animate([], { duration: wait }) : null;
   const step = () => {
     const over = done();
-    const target = over ? end : start + (end - start) * Math.max(0, Math.min(1, share() ?? 0));
-    at = Math.abs(target - at) < 0.5 ? target : at + (target - at) * 0.35;
+    const gone = clock ? Math.min(1, (clock.currentTime ?? wait) / wait) : 1;
+    if (!over && gone < 1) at = from + (start - from) * eased(MOTION.travelEase, gone);
+    else {
+      const target = over ? end : start + (end - start) * Math.max(0, Math.min(1, share() ?? 0));
+      at = Math.abs(target - at) < 0.5 ? target : at + (target - at) * 0.35;
+    }
     scroller.scrollLeft = at;
     frame = over && at === end ? 0 : requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
+  return () => { cancelAnimationFrame(frame); clock?.cancel(); };
 }

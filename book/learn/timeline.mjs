@@ -2,12 +2,15 @@
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
-// A figure's stage fits the card it stands in: a card narrower than the stage scales it to the card's width. Only on
-// a phone, where that would leave its words too small to read, does it stop at `least` and scroll inside the card.
+// A figure's stage fits the card it stands in: a card narrower than the stage scales it to the card's width. Where
+// that would leave its words too small to read, it stops and scrolls inside the card instead: on a phone at `least`,
+// and above a phone at `above`, LEAST_ZOOM by default, at which a stage's smallest words, set at 13px (`--text-xs`),
+// stand at 11px on the screen.
 export const PHONE_QUERY = "(max-width: 600px)";
-export function stageZoom(room, width, phone, least = 0.8) {
+export const LEAST_ZOOM = 11 / 13;
+export function stageZoom(room, width, phone, least = 0.8, above = LEAST_ZOOM) {
   const fit = width > 0 ? Math.min(1, room / width) : 1;
-  return phone ? Math.max(least, fit) : fit;
+  return Math.max(phone ? least : above, fit);
 }
 
 export function timelinePlan(stages, { frameMs = 900 } = {}) {

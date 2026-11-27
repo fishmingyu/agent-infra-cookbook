@@ -255,14 +255,23 @@ its card's edge, and nothing is cut where the reader cannot scroll to it. `tests
 rules:
 
 - A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
-  (`stageZoom` in `timeline.mjs`). Only on a phone (600px and under) do they stop shrinking, a flow figure at 0.8
-  and a diagram at its own size, and scroll inside the card. A line's name, the smallest words on a stage, is scaled
-  back up so it never stands under 11px on the screen. A figure that scrolls fades the edge past which there is more
-  of it (a schedule only its right edge, where its left holds the lanes' names), and keeps what a step does in view:
-  a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or appear
-  end up, the end of a line it draws, the part whose gate acts) where that stands past either edge of what shows,
-  48px in, or, where it is wider than the view, what the frame finishes with, at once under reduced motion; a figure
-  of places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
+  (`stageZoom` in `timeline.mjs`). A flow figure stops shrinking where its smallest words, set at 13px, would stand
+  under 11px on the screen (a zoom of 11/13), and below that scrolls inside the card, so at 1100px a 1040px stage
+  stands at 0.85 and scrolls some 125px; on a phone (600px and under) it stops at 0.8. A lesson diagram scales with
+  no least zoom above a phone, where a schedule keeps its lanes' names beside its axis, and on a phone keeps its own
+  size and scrolls. A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
+  the screen. A figure that scrolls fades the edge past which there is more of it (a schedule, and a flow figure
+  whose rows name themselves, only its right edge, where its left holds the names), and keeps what a step does in
+  view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
+  appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
+  past either edge of what shows, 48px in, or, where it is wider than the view, what the frame finishes with, at once
+  under reduced motion; a frame that names its subject keeps that in view. Where what a frame sends sets off far from
+  where the view stands, the view glides there over `travel` on its easing, and the frame's motion, its pill and its
+  sentence, wait for it; then the view goes with the pill. A row that lands in a detail panel as the line into the
+  part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. Context
+  compaction's rows keep their names pinned at the card's left edge while the bars scroll under them, and each frame
+  keeps the stretch of the bars it changes, the mark or the window it reaches, in view right of them. A figure of
+  places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
   keeps its three members side by side on a phone and scrolls, each as wide as the view between its faded edges, so
   its rows wrap no more than they must and its sentence and Play stand on the screen with the members' heads; its
   Board stands pinned at the card's left edge, as wide as the card, so whichever member is in view every task shows
@@ -271,7 +280,10 @@ rules:
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
-  the axis scrolls to keep the clock, or the day picked, in view. Agent Swarm's slots span only the run picked, so
+  the axis scrolls to keep the clock, or the day picked, in view, and with the clock the bars the frame changes,
+  their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
+  else the clock stands two thirds of the way in. A tree that names a path wider than its card stands on the path's
+  first version and goes along it to the last. Agent Swarm's slots span only the run picked, so
   they keep the card's width; each bar ends in a status pill as the diagram over it draws its last frame (a total in
   `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is left to the bar's title. On a phone,
   where a bar holds its name alone and no title can be read, the table run_swarm returns stands under the chart in

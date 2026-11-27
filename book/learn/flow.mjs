@@ -4,8 +4,9 @@ import {
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { flowFocus, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
-import { panAlong } from "./figure-motion.mjs";
+import { deferPlan, flowFocus, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion }
+  from "./flow-motion.mjs";
+import { glideFor, panAlong } from "./figure-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -963,6 +964,15 @@ const requestBar = (compacted) => `<div class="flow-bar"><i class="flow-window" 
   <i class="flow-tick is-end" style="left:${WINDOW * PX}px"><em>${MARK.stop}window</em></i></div>`;
 const rowName = (name, kind) => `<span class="flow-rowname">${name}<small>${kind}</small></span>`;
 const grow = (...names) => ({ stored: { set: wide(...names) }, plain: { set: wide(...names) }, sent: { set: wide(...names) } });
+// Where a stretch of a bar stands, in the stage's x: a bar is 760px wide about BAR.x and lays its segments end to end
+// from its left, so the stretch `names` takes after `before` is told by the sizes alone. Each frame names the stretch
+// it changes (`about`), so a phone, which shows a part of the bars with their rows' names pinned at its left edge,
+// keeps that stretch in view (flow-motion.mjs `flowSubject`).
+const BAR_LEFT = BAR.x - 380, INSTRUCTION = Math.round(500 * PX);
+const total = (names) => names.reduce((sum, name) => sum + (name === "ins" ? INSTRUCTION : wide(name)[name]), 0);
+const stretch = (before, names) => [BAR_LEFT + total(before), BAR_LEFT + total(before) + total(names)];
+const MARK_AT = BAR_LEFT + COMPACT_AT * PX, WINDOW_AT = BAR_LEFT + WINDOW * PX;
+const OWN = ["sys", "tools"];
 
 // What is stored and what is sent, to one scale, with and without compaction. Both requests grow with the session.
 // Past a mark that leaves room in the window, the compacted one sends its oldest turn to the model to be
@@ -1007,22 +1017,28 @@ const compaction = {
           sent: { at: [BAR.x, BAR.sent], show: true, is: "",
             set: { ...none(...SPOKEN, "sum"), ...wide("sys", "tools", "u1", "c1") } },
           ask: { at: [BAR.x, BAR.ask], show: true, set: none("ins", "out", ...OLD) } },
-        { caption: "Each new message is saved to Session and sent in the next request.", ...grow("q3") },
-        grow("r1"),
-        { caption: "A second question adds more.", ...grow("u2", "c2") },
-        grow("q2"),
-        { caption: "One request passes the mark where compaction starts.", sent: { is: "is-reached" } },
+        { caption: "Each new message is saved to Session and sent in the next request.", ...grow("q3"),
+          about: [stretch([...OWN, "u1", "c1"], ["q3"])] },
+        { ...grow("r1"), about: [stretch([...OWN, "u1", "c1", "q3"], ["r1"])] },
+        { caption: "A second question adds more.", ...grow("u2", "c2"),
+          about: [stretch([...OWN, ...OLD], ["u2", "c2"])] },
+        { ...grow("q2"), about: [stretch([...OWN, ...OLD, "u2", "c2"], ["q2"])] },
+        { caption: "One request passes the mark where compaction starts.", sent: { is: "is-reached" },
+          about: [[MARK_AT, stretch([...OWN, ...OLD, "u2", "c2", "q2"], [])[0]]] },
       ],
     },
     {
       name: "Compact",
       frames: [
         { caption: "Its oldest turn goes to the model, to be summarised.", sent: { is: "is-reached is-old" },
-          ask: { set: { ins: Math.round(500 * PX), ...wide(...OLD) } } },
-        { caption: "That request fits, because the window was not yet full." },
-        { caption: "The model writes a short summary.", ask: { set: { out: wide("sum").sum } } },
+          ask: { set: { ins: INSTRUCTION, ...wide(...OLD) } }, about: [stretch([], ["ins", ...OLD])] },
+        { caption: "That request fits, because the window was not yet full.",
+          about: [[stretch(["ins", ...OLD], [])[0], WINDOW_AT]] },
+        { caption: "The model writes a short summary.", ask: { set: { out: wide("sum").sum } },
+          about: [stretch(["ins", ...OLD], ["sum"])] },
         { caption: "Session saves the summary; in the request it takes that turn’s place.",
-          stored: { set: { entry: wide("sum").sum } }, sent: { is: "", set: { ...none(...OLD), ...wide("sum") } } },
+          stored: { set: { entry: wide("sum").sum } }, sent: { is: "", set: { ...none(...OLD), ...wide("sum") } },
+          about: [stretch([...OWN, ...OLD, "u2", "c2", "q2"], ["sum"])] },
       ],
     },
     {
@@ -1030,10 +1046,12 @@ const compaction = {
       off: ["asking"],
       frames: [
         { caption: "The next turn arrives in both requests.", ask: { set: none("ins", "out", ...OLD) },
-          ...grow("r2", "u3", "c3") },
-        grow("q1"),
-        { caption: "Not compacted, the request passes the window and is refused.", plain: { is: "is-over" } },
-        { caption: "Compacted, it fits, and Session still holds every message." },
+          ...grow("r2", "u3", "c3"), about: [stretch(OWN, ["sum", "u2", "c2", "q2", "r2", "u3", "c3"])] },
+        { ...grow("q1"), about: [stretch([...OWN, ...OLD, "u2", "c2", "q2", "r2", "u3", "c3"], ["q1"])] },
+        { caption: "Not compacted, the request passes the window and is refused.", plain: { is: "is-over" },
+          about: [[WINDOW_AT, stretch([...OWN, ...SPOKEN], [])[0]]] },
+        { caption: "Compacted, it fits, and Session still holds every message.",
+          about: [[stretch([...OWN, "sum", "u2", "c2", "q2", "r2", "u3", "c3", "q1"], [])[0], WINDOW_AT]] },
       ],
     },
   ],
@@ -3279,7 +3297,7 @@ const finalState = {
     {
       name: "Oslo Taxi",
       frames: [
-        { caption: "The other task: attach an Oslo taxi receipt, which does not exist.",
+        { caption: "The other task: attach an Oslo taxi receipt, which does not exist.", about: ["task2"],
           dinner: { at: receiptAt(0), is: "" }, hotel: { at: receiptAt(1), is: "" }, json: { at: FOLDER.json, show: false },
           expect: { show: false }, expect2: { show: true }, task2: { show: true },
           c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
@@ -3592,6 +3610,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     const room = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     drawing.style.zoom = stageZoom(room, scene.size[0], matchMedia(PHONE_QUERY).matches);
     const zoom = Number(drawing.style.zoom) || 1;
+    drawing.style.setProperty("--stage-zoom", zoom);
     const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
     drawing.style.setProperty("--name-scale", Math.max(1, LEAST_NAME / size / zoom));
     edges();
@@ -3712,7 +3731,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   }
 
   // Every change of frame moves the same way (flow-motion.mjs): Play and the next-frame button play the frame's own
-  // motion, and a seek back or across frames settles at once. It returns when that motion ends.
+  // motion, and a seek back or across frames settles at once; a frame whose view first glides to where what it sends
+  // sets off waits for it (follow). It returns when that motion ends.
   function go(toStage, toFrame, mode, { follows = true } = {}) {
     const snapshot = motion.capture();
     motion.clear();
@@ -3723,22 +3743,24 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     current = stateFor(scene, stage, frame);
     paint();
     stopPan();
-    if (follows) follow(mode);
+    const wait = follows ? follow(mode) : 0;
     const moves = motion.reduced.matches ? "settle" : mode;
-    return motion.enter(planFlowMotion(before, current, { ...place, start: frame === 0 }, moves), snapshot);
+    const own = planFlowMotion(before, current, { ...place, start: frame === 0 }, moves);
+    return motion.enter(deferPlan(own, wait), snapshot);
   }
 
   // A stage that scrolls inside its card, as on a phone, keeps what a frame acts on in view, as a schedule keeps its
   // clock (flow-motion.mjs): the frame's own change, from the frame before it, whether a step, Play or a seek reached
   // it, or what a frame with none before it is about. Where the frame sends something farther than the view shows,
-  // the stage stands where it leaves and goes with it to where it lands; anything else it centres, smoothly. The
+  // the stage stands where it leaves and goes with it to where it lands; anything else it centres, smoothly. Where it
+  // stands far from where that sets off, it glides there first, and the frame waits for it: it returns how long. The
   // figure opens on its first frame's subject at once ("open"), and every move is at once under reduced motion.
   let stopPan = () => {};
   const prior = () => timeline ? position() > 0 && timelineFrame(plan, position() - 1)
     : frame > 0 && { stage, frame: frame - 1 };
   function follow(mode) {
     stopPan();
-    if (viewport.scrollWidth <= viewport.clientWidth + 1) return;
+    if (viewport.scrollWidth <= viewport.clientWidth + 1) return 0;
     const box = drawing.getBoundingClientRect(), view = viewport.getBoundingClientRect();
     const scale = box.width / scene.size[0];
     const widths = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
@@ -3746,30 +3768,38 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     const from = prior();
     const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
     const focus = own ? flowFocus(own, current, place, widths) : flowSubject(current, place, widths);
-    if (!focus) return;
+    if (!focus) return 0;
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
     const at = (x) => origin + x * scale;
-    const screen = { span: focus.span.map(at), last: focus.last.map(at), head: at(focus.head),
+    // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
+    // acts on keeps right of them, and needs no part's name of its own in view.
+    const inset = Math.max(0, ...[...el.querySelectorAll(".flow-part.is-side > :first-child")]
+      .map((node) => node.getBoundingClientRect().width));
+    const screen = { span: focus.span.map(at), whole: focus.whole.map(at), last: focus.last.map(at),
+      head: inset ? undefined : at(focus.head),
       move: focus.move && { ...focus.move, source: focus.move.source.map(at) } };
-    const room = { left: viewport.scrollLeft, width: viewport.clientWidth, max: viewport.scrollWidth - viewport.clientWidth };
+    const room = { left: viewport.scrollLeft, width: viewport.clientWidth,
+      max: viewport.scrollWidth - viewport.clientWidth, inset };
     const instant = mode === "open" || motion.reduced.matches;
     const { start, end: left } = mode === "play" && !instant ? followPath(screen, room)
       : { start: null, end: followLeft(screen, room) };
     if (start === null) {
       if (left !== null) viewport.scrollTo({ left, behavior: instant ? "instant" : "smooth" });
-      return;
+      return 0;
     }
     // What travels: a thing, or the tip of a line as it draws; its share of the way is read from where it stands.
     const { key, lane } = focus.move;
     const pill = key !== undefined ? el.querySelector(`[data-thing="${key}"]`) : el.querySelector(`[data-flow-packet="${lane}"]`);
     const tip = key !== undefined ? pill : pill.querySelector(".flow-tip");
-    stopPan = panAlong(viewport, { start, end: left ?? start,
+    const wait = glideFor(viewport.scrollLeft, start);
+    stopPan = panAlong(viewport, { start, end: left ?? start, wait, on: drawing,
       share: () => {
         const [stageBox, tipBox] = [drawing.getBoundingClientRect(), tip.getBoundingClientRect()];
         const x = (tipBox.left + tipBox.width / 2 - stageBox.left) / scale;
         return (x - focus.move.from) / (focus.move.to - focus.move.from);
       },
       done: () => !pill.getAnimations().length });
+    return wait;
   }
 
   function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }

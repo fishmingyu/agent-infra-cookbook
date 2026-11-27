@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowFocusAt, flowState, flowTimeline } from "../book/learn/flow.mjs";
-import { followLeft, followPath } from "../book/learn/flow-motion.mjs";
+import { eased, GLIDE_FROM, glideFor, MOTION, panAlong } from "../book/learn/figure-motion.mjs";
+import { flowFocusAt, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { deferPlan, followLeft, followPath } from "../book/learn/flow-motion.mjs";
 import { leadSections, map } from "../book/learn/lead-ins.mjs";
-import { cellsFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
+import { cellsFocus, clockFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { namedInBar, unnamedInBar } from "../book/learn/player.mjs";
-import { PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
+import { LEAST_ZOOM, PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const course = JSON.parse(read("curriculum.json"));
@@ -29,18 +30,32 @@ const block = (css, condition, marker) => {
   return "";
 };
 
-test("a figure's stage scales to its card from a tablet up, and scrolls inside it only on a phone", () => {
+test("a flow figure's stage scales to its card until its words would stand under 11px, then scrolls inside it", () => {
   assert.equal(PHONE_QUERY, "(max-width: 600px)");
-  // At about 1100px a 1040-wide stage has some 770 of room: it is scaled to fit, with no least zoom.
-  assert.equal(stageZoom(770, 1040, false), 770 / 1040);
-  assert.equal(stageZoom(655, 1040, false), 655 / 1040);
+  // A stage's smallest words are set at 13px (--text-xs): above a phone it stops shrinking where they stand at 11px.
+  assert.match(read("tokens.css"), /--text-xs: 13px;/);
+  assert.equal(LEAST_ZOOM, 11 / 13);
+  assert.equal(stageZoom(900, 1040, false), 900 / 1040);
   assert.equal(stageZoom(1200, 1040, false), 1);
-  // On a phone it stops at the least zoom and the card scrolls; a lesson diagram keeps its size there.
+  // At 1100px a 1040-wide stage has some 755 of room, which would set its pills and records at 9.4px (ML2-16): it
+  // stops at the least zoom and scrolls inside its card, its text at 11px.
+  for (const room of [755, 655, 420]) {
+    assert.equal(stageZoom(room, 1040, false), LEAST_ZOOM);
+    assert.ok(13 * stageZoom(room, 1040, false) >= 11 - 1e-9);
+  }
+  // On a phone it stops at 0.8; a lesson diagram keeps its size there, and above a phone scales with no least zoom,
+  // as a schedule keeps its lanes' names beside its axis.
   assert.equal(stageZoom(306, 1040, true), 0.8);
-  assert.equal(stageZoom(306, 880, true, 1), 1);
-  // Both kinds of figure take their zoom from the one rule.
-  assert.match(read("flow.mjs"), /drawing\.style\.zoom = stageZoom\(room, scene\.size\[0\], matchMedia\(PHONE_QUERY\)\.matches\)/);
-  assert.match(read("lesson-diagrams.mjs"), /stageZoom\(scroller\.clientWidth, parseFloat\(getComputedStyle\(canvas\)\.minWidth\) \|\| 0, phone\.matches, 1\)/);
+  assert.equal(stageZoom(306, 880, true, 1, 0), 1);
+  assert.equal(stageZoom(770, 1040, false, 1, 0), 770 / 1040);
+  // Both kinds of figure take their zoom from the one rule; a flow figure's stage says its zoom to its stylesheet.
+  const flow = read("flow.mjs");
+  assert.match(flow, /drawing\.style\.zoom = stageZoom\(room, scene\.size\[0\], matchMedia\(PHONE_QUERY\)\.matches\)/);
+  assert.match(flow, /drawing\.style\.setProperty\("--stage-zoom", zoom\);/);
+  assert.match(read("lesson-diagrams.mjs"), /const zoom = stageZoom\(scroller\.clientWidth, least, phone\.matches, 1, 0\);/);
+  // The design states the rule.
+  assert.match(read("../../DESIGN.md").replace(/\s+/g, " "),
+    /A flow figure stops shrinking where its smallest words, set at 13px, would stand under 11px on the screen/);
 });
 
 test("a schedule on a phone keeps a least width for each unit of time, scrolls, and cuts no name", () => {
@@ -247,7 +262,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // The figure scrolls as a frame begins, smoothly, and at once under reduced motion; it opens on its first frame's
   // subject at once; dragging the slider follows once, to the frame it is let go at.
   const flow = read("flow.mjs");
-  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}if \(follows\) follow\(mode\);/);
+  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const wait = follows \? follow\(mode\) : 0;/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
   assert.match(flow, /if \(opening\) follow\("open"\);/);
@@ -257,7 +272,8 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
 
 // A phone shows 346px of a flow figure's stage, drawn at 0.8 after 20px of padding.
 const PHONE = { left: 0, width: 346, max: 1040 * 0.8 + 40 - 346 };
-const onPhone = (focus) => ({ ...focus, span: focus.span.map((x) => 20 + x * 0.8), last: focus.last.map((x) => 20 + x * 0.8),
+const onPhone = (focus) => ({ ...focus, span: focus.span.map((x) => 20 + x * 0.8),
+  whole: (focus.whole ?? focus.span).map((x) => 20 + x * 0.8), last: focus.last.map((x) => 20 + x * 0.8),
   head: 20 + focus.head * 0.8, move: focus.move && { ...focus.move, source: focus.move.source.map((x) => 20 + x * 0.8) } });
 const shows = (left, from, to) => 20 + from * 0.8 >= left - 1 && 20 + to * 0.8 <= left + PHONE.width + 1;
 
@@ -267,26 +283,60 @@ test("on a phone what is wider than the view keeps its start in view, and the na
   assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 200 }, PHONE), 200 - 48);
   assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 0 }, PHONE), 300 - 48);
   assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 200 }, { ...PHONE, left: 152 }), null);
-  // Compaction draws each request to scale, wider than a phone shows. Every frame keeps the bars' start and the row
-  // names in view, so the summary that takes the oldest turn's place shows beside "Request · compacted" (R01).
-  const bars = { stored: 680, plain: 680, sent: 680, ask: 680 };
-  assert.equal(flowState("compaction", 1, 3).caption, "Session saves the summary; in the request it takes that turn’s place.");
-  let left = 287;
+  // Compaction draws each request to scale, wider than a phone shows. Its rows keep their names pinned at the card's
+  // left edge, on their own fill, while the bars scroll under them, and only its right edge fades (R01).
+  const css = read("tools-walkthrough.css");
+  assert.match(rule(css, ".flow-part.is-side > :is(.flow-name, .flow-rowname)"),
+    /position: sticky; left: calc\(-20px \/ var\(--stage-zoom, 1\)\); z-index: 1; align-self: stretch;/);
+  assert.match(css, /\.flow-viewport:has\(\.flow-part\.is-side\)\[data-more="left"\] \{ mask-image: none; \}/);
+  // The view keeps what the frame acts on right of the names (`inset`), and needs no part's name of its own.
+  const flow = read("flow.mjs");
+  assert.match(flow, /const inset = Math\.max\(0, \.\.\.\[\.\.\.el\.querySelectorAll\("\.flow-part\.is-side > :first-child"\)\]/);
+  assert.match(flow, /head: inset \? undefined : at\(focus\.head\)/);
+  // Each frame names the stretch of the bars it changes, by its x: the view keeps its start right of the names, and
+  // as much of it as the view holds: the mark compaction starts at, the summary the model writes, the Session's
+  // summary, the window the uncompacted request passes, the room the compacted one still has.
+  const at = (tokens) => 170 + tokens * 0.034;
+  const PINNED = { ...PHONE, max: 950 * 0.8 + 40 - 346, inset: 92 };
+  const stretches = {};
+  let left = 0;
   for (let to = 1; to <= flowTimeline("compaction").end; to++) {
-    const focus = flowFocusAt("compaction", to - 1, to, bars);
-    if (!focus) continue;
-    assert.equal(focus.head, 20, String(to));
-    left = followLeft(onPhone(focus), { ...PHONE, left }) ?? left;
-    assert.equal(left, 0, String(to));
+    const focus = flowFocusAt("compaction", to - 1, to);
+    assert.ok(focus && focus.move === null, String(to));
+    left = followLeft({ ...onPhone(focus), head: undefined }, { ...PINNED, left }) ?? left;
+    const [from, end] = onPhone(focus).last;
+    assert.ok(from >= left + 92 && Math.min(end, from + 346 - 104 - 48) <= left + 346,
+      `${to}: ${from}–${end} from ${left}`);
+    stretches[to] = focus.last;
   }
+  assert.equal(flowState("compaction", 0, 5).caption, "One request passes the mark where compaction starts.");
+  assert.equal(stretches[5][0], at(16000));
+  assert.equal(flowState("compaction", 1, 3).caption, "Session saves the summary; in the request it takes that turn’s place.");
+  assert.deepEqual(stretches[9], [734, 768]);
+  assert.equal(flowState("compaction", 2, 2).caption, "Not compacted, the request passes the window and is refused.");
+  assert.equal(stretches[12][0], at(20000));
+  assert.equal(stretches[13][1], at(20000));
   // Saved Facts' rows are as wide as their panel: listing the fact in Conversation 2 keeps the panel's left edge, its
   // role chips and each row's start in view (R09), and so does the last frame, which lights a row in two panels.
+  const rows = { said: 560, call: 560, result: 560, listed: 560, copy: 560, fact: 560, asked: 560, answer: 560 };
   for (const [from, to] of [[9, 10], [13, 14]]) {
-    const focus = flowFocusAt("memory", from, to, { listed: 560, copy: 560, fact: 560, answer: 560 });
+    const focus = flowFocusAt("memory", from, to, rows);
     assert.equal(focus.head, 400);
     const at = followLeft(onPhone(focus), PHONE);
     assert.ok(shows(at, 400, 430 + 84), `${to}: ${at}`);
   }
+  // A row that lands in a panel as the line into the part the panel magnifies lands is what the frame finishes
+  // with: the remembered request, the call and its result, the question and the answer stand from the panel's left
+  // edge, not from the load line's end in Context, which would cut each after a word (Q01).
+  for (const [to, caption] of [[1, "The user asks for a preference to be remembered."], [11, "The user asks a question."],
+    [13, "The model answers in one sentence."]]) {
+    const stage = flowTimeline("memory").offsets.findLastIndex((offset) => offset <= to);
+    assert.equal(flowState("memory", stage, to - flowTimeline("memory").offsets[stage]).caption, caption);
+    const focus = flowFocusAt("memory", to - 1, to, rows);
+    assert.deepEqual([focus.last[0], focus.head], [430, 400], caption);
+    assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 144 }), 400, 430 + 84), caption);
+  }
+  assert.deepEqual(flowFocusAt("memory", 4, 5, rows).last, [430, 990]);
   // Workspace's refused edit names line 5 and line 15: the view keeps line 15 and the file's name whole (R3-C8).
   assert.equal(flowState("workspace", 2, 2).caption, "That text is on line 5 and on line 15, so nothing is written.");
   const refused = flowFocusAt("workspace", 10, 11, { l15: 180, askEdit: 200 });
@@ -341,12 +391,13 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 400 }), 20, 300), tool);
   }
   // Durable execution: the order system's reply travels back to the worker, farther than the view shows. The view
-  // stands with the order system as the reply leaves, then goes with it to the worker (ML3-01); where the source
-  // already shows, it starts from where it stands.
+  // stands with the order system as the reply leaves, then goes with it to the worker (ML3-01), ending with the whole
+  // of Tools, where it lands, in view; where the source already shows, it starts from where it stands.
   const reply = flowFocusAt("durable", 3, 4);
   assert.deepEqual(reply.move, { key: "memo", from: 882, to: 170, source: [882, 882] });
-  assert.deepEqual(followPath(onPhone(reply), { ...PHONE, left: 0 }),
-    { start: Math.min(PHONE.max, Math.round(20 + 882 * 0.8 - 173)), end: Math.round((40 + (170 + 296) * 0.8 - 346) / 2) });
+  const back = followPath(onPhone(reply), { ...PHONE, left: 0 });
+  assert.equal(back.start, Math.min(PHONE.max, Math.round(20 + 882 * 0.8 - 173)));
+  assert.ok(shows(back.end, ...reply.whole) && shows(back.end, 170, 296), JSON.stringify([back, reply.whole]));
   assert.deepEqual(followPath(onPhone(reply), { ...PHONE, left: 515 }).start, 515);
   // A trip that a view centred on it holds goes there at once; one whose source shows where the view ends needs
   // nothing more than the focus does.
@@ -355,8 +406,26 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.deepEqual(followPath({ span: [100, 160], last: [100, 160], move: { source: [200, 220] } }, PHONE),
     { start: null, end: null });
   // The view goes with what travels, in step with it, and stops where it stops (figure-motion.mjs `panAlong`).
-  assert.match(read("figure-motion.mjs"), /export function panAlong\(scroller, \{ start, end, share, done \}\)/);
-  assert.match(read("flow.mjs"), /stopPan = panAlong\(viewport, \{ start, end: left \?\? start,/);
+  assert.match(read("figure-motion.mjs"), /export function panAlong\(scroller, \{ start, end, share, done, wait = 0, on = scroller \}\)/);
+  assert.match(read("flow.mjs"), /stopPan = panAlong\(viewport, \{ start, end: left \?\? start, wait, on: drawing,/);
+  // Workspace tools' calls land in the Workspace: the line's span holds the part it lands in, so the Workspace's name
+  // and line numbers show whole with the line's end, not cut under the left fade (R4-C3).
+  for (const to of [2, 6, 10, 15]) {
+    const focus = flowFocusAt("workspace", to - 1, to);
+    assert.deepEqual([focus.last, focus.whole], [[290, 290], [20, 290]], String(to));
+    assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 317 }) ?? 317, 20, 290), String(to));
+  }
+  // Where the part does not fit with the rest, the view holds what it held before, without it.
+  assert.equal(followLeft({ span: [300, 400], whole: [0, 600], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
+  assert.equal(followLeft({ span: [300, 400], whole: [250, 450], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
+  assert.equal(followLeft({ span: [300, 400], whole: [150, 400], last: [400, 400] }, PHONE), Math.round((550 - 346) / 2));
+  // Final state's Oslo task names its subject, the task, while the receipts glide back into the folder: the task
+  // pill shows whole, not cut to "…eipt" (R4-E3).
+  const oslo = flowFocusAt("final-state", 12, 13, { task2: 230 });
+  const offsets = flowTimeline("final-state").offsets, stage = offsets.findLastIndex((offset) => offset <= 13);
+  assert.deepEqual(flowState("final-state", stage, 13 - offsets[stage]).about, ["task2"]);
+  assert.equal(oslo.last[1] - oslo.last[0], 230);
+  assert.ok(shows(followLeft(onPhone(oslo), { ...PHONE, left: 526 }), ...oslo.last));
 });
 
 test("on a phone a scene of places goes with its pill, ends on a cascade's effects, and a tree follows a named path", () => {
@@ -375,11 +444,103 @@ test("on a phone a scene of places goes with its pill, ends on a cascade's effec
   // Without a pill, a cascade's first group is its cause; the effects are the groups after it.
   assert.match(diagrams, /const groups = \(after\.cascade \?\? \[\]\)\.slice\(transfers\.length \? 0 : 1\)/);
   // The scene goes with the pill once it is drawn, and a drag of the slider follows once, where it is let go.
-  assert.match(diagrams, /if \(pan && pill\) pan\(pill\);/);
+  assert.match(diagrams, /if \(along && pill\) along\.pan\(pill\);/);
   assert.match(diagrams, /input\.addEventListener\("input", \(\) => manualSeek\(timelineSeek\(plan, Number\(input\.value\)\), \{ follows: false \}\)\);/);
   assert.match(diagrams, /input\.addEventListener\("change", \(\) => \{/);
   // A tree's frame that only names a path keeps the cells its lines join in view (R3-S4, self-edit's last frame).
   assert.match(diagrams, /const marked = String\(after\.links\) === String\(before\.links\) \? \[\] : after\.links\.flatMap\(index => diagram\.links\[index\]\);/);
+});
+
+test("on a phone the view glides to a pill that sets off far away, and the frame waits for it to arrive", () => {
+  // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the Reviewer,
+  // some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms (ML4-02).
+  const kim = flowFocusAt("approvals", 6, 7);
+  const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 7);
+  assert.match(flowState("approvals", stage, 7 - offsets[stage]).caption, /^Kim approves order 41/);
+  const { start } = followPath(onPhone(kim), { ...PHONE, left: 0 });
+  assert.ok(start > 400, String(start));
+  assert.equal(GLIDE_FROM, 24);
+  assert.equal(glideFor(0, start), MOTION.travel);
+  assert.equal(glideFor(start, start - 20), 0);
+  // Meanwhile the frame holds its motion: every change moves that much later, the pill's departure, the sentence and
+  // the frame's end with it; a plan with nothing to wait for is the same plan.
+  const plan = flowMotionPlan("approvals", 6, 7);
+  const held = deferPlan(plan, MOTION.travel);
+  assert.equal(deferPlan(plan, 0), plan);
+  assert.deepEqual([held.wait, held.end, held.metrics],
+    [MOTION.travel, plan.end + MOTION.travel, plan.metrics + MOTION.travel]);
+  for (const [key, item] of Object.entries(plan.things))
+    for (const time of ["depart", "land", "moment"].filter((name) => item[name] !== undefined))
+      assert.equal(held.things[key][time], item[time] + MOTION.travel, `${key} ${time}`);
+  for (const [part, at] of Object.entries(plan.parts)) assert.equal(held.parts[part], at + MOTION.travel, part);
+  assert.ok(held.things[kim.move.key].depart >= MOTION.travel);
+  const motion = read("flow-motion.mjs");
+  assert.match(motion, /const wait = plan\.wait \?\? 0;/);
+  assert.match(motion, /crossfade\(caption, snapshot\.caption, wait\);/);
+  assert.match(read("flow.mjs"), /return motion\.enter\(deferPlan\(own, wait\), snapshot\);/);
+  // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
+  // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.
+  assert.ok(Math.abs(eased(MOTION.travelEase, 0)) < 1e-6 && Math.abs(eased(MOTION.travelEase, 1) - 1) < 1e-6);
+  const frames = [];
+  const [raf, caf] = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = (step) => frames.push(step);
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const clock = { currentTime: 0, cancelled: false, cancel() { this.cancelled = true; } };
+    const on = { animate: (keyframes, { duration }) => (assert.equal(duration, MOTION.travel), clock) };
+    const scroller = { scrollLeft: 0 };
+    let share = 0.5;
+    const stop = panAlong(scroller,
+      { start: 463, end: 200, wait: MOTION.travel, on, share: () => share, done: () => false });
+    const seen = [];
+    for (let time = 0; time < MOTION.travel; time += 16) {
+      clock.currentTime = time;
+      frames.shift()();
+      seen.push(scroller.scrollLeft);
+    }
+    assert.ok(seen.every((x, i) => !i || (x >= seen[i - 1] && x - seen[i - 1] < 40)), seen.join(" "));
+    assert.ok(seen.at(-1) > 440 && seen.at(-1) <= 463);
+    // Paused, the clock stands still, and so does the view.
+    frames.shift()();
+    const paused = scroller.scrollLeft;
+    frames.shift()();
+    assert.equal(scroller.scrollLeft, paused);
+    // Arrived, it goes with the pill: half its way, half of the way on to where it lands.
+    clock.currentTime = MOTION.travel;
+    for (let i = 0; i < 40; i++) frames.shift()();
+    assert.ok(Math.abs(scroller.scrollLeft - (463 + (200 - 463) * share)) < 1, String(scroller.scrollLeft));
+    stop();
+    assert.ok(clock.cancelled);
+  } finally {
+    [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = [raf, caf];
+  }
+  // A scene of places does the same: it holds its frame's motion while it glides (`hold`).
+  const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /const wait = glideFor\(scroller\.scrollLeft, start\);\n\s+return \{ wait, pan: \(pill\) => \{/);
+  assert.match(diagrams, /const held = along\?\.wait \? \{ \.\.\.current, hold: Math\.max\(current\.hold \?\? 0, along\.wait\) \} : current;/);
+});
+
+test("on a phone a schedule keeps its clock and the bars a frame changes in view, and a tree goes along its path", () => {
+  const view = { left: 0, width: 346 };
+  // Where the clock and the bars already show, nothing moves.
+  assert.equal(clockFocus({ clock: 200, bars: [[100, 160]] }, view), null);
+  // Resolved's gold patch: the clock has passed the right edge; the three runs and draft 2's Valid start at step 2,
+  // so the view starts there and still holds the clock, rather than the clock a third in, which cut Run 1, Run 2
+  // and Valid (R4-E2).
+  assert.equal(clockFocus({ clock: 420, bars: [[150, 210], [220, 280], [290, 350], [160, 230]] }, view), 138);
+  // Evolve: the clock shows, but c3's new bar runs past the right edge: the view brings it in with the clock and
+  // c3's diff before it (R4-C2).
+  assert.equal(clockFocus({ clock: 290, bars: [[230, 300], [295, 370]] }, view), 218);
+  // Where the bars and the clock cannot show together, the clock stands two thirds of the way in going forward.
+  assert.equal(clockFocus({ clock: 900, bars: [[100, 160]] }, view), 900 - 346 * 2 / 3);
+  const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /const bars = current\.changed\.map\(key => cellNodes\.get\(key\)\)/);
+  assert.match(diagrams, /const left = clockFocus\(\{ clock: guides\.left \+ time \/ diagram\.columns \* guides\.width, bars \},/);
+  // An agent that edits itself's last frame names the path c0 → c1 → c2 → c4, wider than a phone shows: the view
+  // stands on c0 and goes along the path to c4, a travel for each line (R4-C1).
+  assert.match(diagrams, /const \[start, end\] = \[scrollFor\(middle\(boxes\[0\]\)\), scrollFor\(middle\(boxes\.at\(-1\)\)\)\];/);
+  assert.match(diagrams, /along = MOTION\.travel \* after\.links\.length;/);
+  assert.match(diagrams, /stopPan = \(\) => \{ halt\(\); clock\.cancel\(\); \};/);
 });
 
 test("on a phone an event's data takes its whole row in Events, and an SSE event's JSON breaks after its commas", () => {

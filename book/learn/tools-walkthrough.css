@@ -618,6 +618,24 @@
    it, and a hairline parts it from the next. A row that is a part of the runtime keeps its class's fill. */
 .flow-part.is-side, .flow-part.is-side.is-active { border-color: transparent; }
 .flow-part.is-side:not([class*="c-"]) { border-radius: 0; background: transparent; }
+/* A row's name stays at the card's left edge while a stage that scrolls inside its card goes on under it, as a
+   schedule's lanes do (flow.mjs's follow keeps what a frame changes right of it): it stands on its row's own fill, as
+   tall as the row, over the bar that passes under it, from the card's own edge: past the viewport's 20px of padding,
+   counted in the stage's pixels (`--stage-zoom`, flow.mjs). Faded, the row keeps that fill and fades its words. */
+.flow-part.is-side > :is(.flow-name, .flow-rowname) {
+  position: sticky; left: calc(-20px / var(--stage-zoom, 1)); z-index: 1; align-self: stretch; align-content: center;
+  margin-left: -16px; padding: 0 12px 0 16px; background: var(--surface);
+  border-top-left-radius: inherit; border-bottom-left-radius: inherit;
+}
+.flow-part.is-side[class*="c-"] > :is(.flow-name, .flow-rowname) { background: inherit; }
+.flow-part.is-side.is-off { opacity: 1; }
+.flow-part.is-side.is-off > .flow-rowname { color: color-mix(in srgb, var(--ink) 45%, var(--surface)); }
+.flow-part.is-side.is-off > .flow-rowname small { color: color-mix(in srgb, var(--muted) 45%, var(--surface)); }
+/* Its left edge holds those names, so only its right edge fades. */
+.flow-viewport:has(.flow-part.is-side)[data-more="left"] { mask-image: none; }
+.flow-viewport:has(.flow-part.is-side)[data-more="left right"] {
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
 .flow-part.is-side:not([class*="c-"]) ~ .flow-part.is-side::before {
   content: ""; position: absolute; inset: -15px 0 auto; border-top: 1px solid var(--line);
 }

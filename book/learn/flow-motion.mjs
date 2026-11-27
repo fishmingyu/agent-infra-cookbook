@@ -169,26 +169,45 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   return { mode, things, parts, lanes: lines, metrics, end: Math.max(0, ...ends) };
 }
 
+// A plan held back `wait` ms, as while a view that scrolls inside its card glides to where what travels sets off
+// (figure-motion.mjs `panAlong`): every change moves that much later, and the frame's sentence with them.
+export function deferPlan(plan, wait) {
+  if (!wait) return plan;
+  const each = (group, move) => Object.fromEntries(Object.entries(group)
+    .map(([key, value]) => [key, move(key, value)]));
+  const timed = item => each(item, (key, value) => ["depart", "land", "moment"].includes(key) ? value + wait : value);
+  return { ...plan, wait, things: each(plan.things, (_, item) => timed(item)),
+    parts: each(plan.parts, (_, at) => at + wait), lanes: each(plan.lanes, (_, item) => timed(item)),
+    metrics: plan.metrics + wait, end: plan.end + wait };
+}
+
 // The spans a follow keeps in view, each the stage's x from `from` to `to`, `at` the moment it acts and `head` the
 // left edge of the part it starts in, where that part names itself.
 const extent = items => [Math.min(...items.map(item => item.from)), Math.max(...items.map(item => item.to))];
 const headOf = (boxes, point) => boxes.find(({ id }) => id === holders(boxes, point)[0])?.box[0] ?? point[0];
 const thingSpan = (boxes, [x, y], width = 0) => ({ from: x - width / 2, to: x + width / 2, head: headOf(boxes, [x - width / 2, y]) });
-const focusOf = (spans, last, move = null) =>
-  ({ span: extent(spans), last: extent(last), head: Math.min(...last.map(item => item.head)), move });
+// What a frame acts on, with the whole of the part each line lands in (`reach`), to show where that fits the view.
+const reach = items => extent(items.flatMap(item => item.reach ? [item, { from: item.reach[0], to: item.reach[1] }]
+  : [item]));
+const focusOf = (spans, last, move = null) => ({ span: extent(spans), whole: reach(spans), last: extent(last),
+  head: Math.min(...last.map(item => item.head)), move });
 
 // What a frame acts on, for a stage that scrolls inside its card to keep in view, as on a phone: `span`, the stage's
-// x from its left to its right; `last`, the same for what the frame finishes with; `head`, where the part `last`
-// starts in names itself; and `move`, what travels to `last`, from `source`, as `{ key }` for a thing or `{ lane }`
-// for a line, with the x its middle leaves from and lands at. `plan` is the frame's own motion (`play`), `after` the
-// state it ends in, and `widths` each thing's width, so a card is kept whole.
+// x from its left to its right; `whole`, the same with the parts its lines land in; `last`, the same for what the
+// frame finishes with; `head`, where the part `last` starts in names itself; and `move`, what travels to `last`,
+// from `source`, as `{ key }` for a thing or `{ lane }` for a line, with the x its middle leaves from and lands at.
+// `plan` is the frame's own motion (`play`), `after` the state it ends in, and `widths` each thing's width, so a card
+// is kept whole.
 // What a frame acts on, the strongest first: each thing that travels, comes out, is carried or glides; else the end
 // of each line a step starts to draw, each thing that appears and each thing a step starts to use, as a row of a
 // panel that lights; else the part whose gate acts. What it finishes with is the latest of the strongest, so a line
-// drawn from where a thing appears ends the frame where it lands, and the view goes along it (`move`, followPath). A
-// frame that does none of that keeps in view what it names as its subject (`about`), else what changes its look,
-// and else where a thing fades out. Null when nothing changes.
-export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
+// drawn from where a thing appears ends the frame where it lands, and the view goes along it (`move`, followPath); a
+// line's span holds the part it lands in, so that part shows whole where it fits. A frame that names its subject
+// (`about`) finishes with it, and keeps what it acts on beside it where both fit; a frame that does none of that keeps
+// in view what changes its look, and else where a thing fades out. A row that appears in a detail panel as the line
+// into the part the panel magnifies lands (`mirrors`) is what the frame finishes with, and the line's end gives way to
+// it, so the view stands on the panel's rows. Null when nothing changes.
+export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = {}) {
   const thing = ([key, item]) => ({ ...thingSpan(boxes, item.kind === "leave" ? item.from : item.to, widths[key]),
     at: item.land ?? item.moment ?? 0, key, item });
   const moves = Object.entries(plan.things);
@@ -199,21 +218,24 @@ export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
     of(item => TRAVELS.has(item.kind) || item.kind === "glide"),
     [...drawn.map(lane => {
       const [[start], end] = laneEnds(lane);
-      return { from: end[0], to: end[0], at: plan.lanes[lane.id].land, head: headOf(boxes, end), lane: lane.id, start };
+      const into = boxes.find(({ id }) => id === holders(boxes, end)[0])?.box;
+      return { from: end[0], to: end[0], at: plan.lanes[lane.id].land, head: headOf(boxes, end), lane: lane.id, start,
+        end, reach: into && [into[0], into[0] + into[2]] };
     }), ...of(item => item.kind === "appear" || (item.kind === "look" && item.lit))],
     gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0, head: gate.box[0] }] : [],
   ];
   const acts = ranked.flat();
-  if (!acts.length) {
-    const named = flowSubject(after, { boxes }, widths);
-    if (named) return named;
-  }
+  const named = subjectOf(after, boxes, widths);
+  if (named.length) return focusOf([...named, ...(ranked.find(group => group.length) ?? [])], named);
   const spans = acts.length ? acts : of(item => item.kind === "look").length ? of(item => item.kind === "look")
     : of(item => item.kind === "leave");
   if (!spans.length) return null;
   const strongest = acts.length ? ranked.find(group => group.length) : spans;
   const end = Math.max(...strongest.map(item => item.at));
-  const last = strongest.filter(item => item.at === end);
+  const mirrored = new Set(strongest.filter(item => item.at === end && item.key !== undefined)
+    .map(item => mirrors[holders(boxes, item.item.kind === "leave" ? item.item.from : item.item.to)[0]]));
+  const last = strongest.filter(item => item.at === end
+    && !(item.lane && holders(boxes, item.end).some(id => mirrored.has(id))));
   // What carries the reader's eye to the end: a thing on its way there, or else the tip of a line drawn there.
   const goes = last.find(item => TRAVELS.has(item.item?.kind) && item.item.from[0] !== item.item.to[0]);
   const tip = last.find(item => item.lane && item.start !== item.from);
@@ -223,29 +245,35 @@ export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
   return focusOf(spans, last, move);
 }
 
-// What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, as a
-// focus of the stage's x. Null when it names none.
+// What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, and any
+// stretch of the stage it names by its x, `[from, to]`, as the end of a bar drawn to scale, as a focus of the stage's
+// x. Null when it names none.
 export function flowSubject(state, { boxes }, widths = {}) {
-  const items = (state.about ?? []).flatMap(id => {
-    const part = boxes.find(box => box.id === id);
-    if (part) return [{ from: part.box[0], to: part.box[0] + part.box[2], head: part.box[0], at: 0 }];
-    const thing = state.things[id];
-    return thing?.show ? [{ ...thingSpan(boxes, thing.at, widths[id]), at: 0 }] : [];
-  });
+  const items = subjectOf(state, boxes, widths);
   return items.length ? focusOf(items, items) : null;
 }
+const subjectOf = (state, boxes, widths) => (state.about ?? []).flatMap(id => {
+  if (Array.isArray(id)) return [{ from: id[0], to: id[1], head: id[0], at: 0 }];
+  const part = boxes.find(box => box.id === id);
+  if (part) return [{ from: part.box[0], to: part.box[0] + part.box[2], head: part.box[0], at: 0 }];
+  const thing = state.things[id];
+  return thing?.show ? [{ ...thingSpan(boxes, thing.at, widths[id]), at: 0 }] : [];
+});
 
 // Where a scroller that shows `width` from `left`, and scrolls as far as `max`, should stand to keep a frame's focus
-// in view, at least `margin` in from either edge; null where it already does. A span that fits is centred; where it
-// is wider than the view, what the frame finishes with is. What the frame finishes with may itself be wider than the
-// view, as a bar drawn to scale or a row of a panel is: then its start stands `margin` in from the left, and with it
-// the name of the part it starts in (`head`) where that leaves a third of the view to the thing itself.
-export function followLeft({ span, last, head }, { left, width, max, margin = 48 }) {
-  const room = width - 2 * margin;
-  const [from, to] = span[1] - span[0] <= room ? span : last;
+// in view, at least `margin` in from either edge; null where it already does. A span that fits is centred, whole with
+// the parts its lines land in where that fits too; where it is wider than the view, what the frame finishes with is.
+// What the frame finishes with may itself be wider than the view, as a row of a panel is: then its start stands
+// `margin` in from the left, and with it the name of the part it starts in (`head`) where that leaves a third of the
+// view to the thing itself. Where names stand pinned at the view's left edge, `inset` wide, what the frame acts on
+// keeps right of them, 12px clear.
+export function followLeft({ span, whole = span, last, head }, { left, width, max, margin = 48, inset = 0 }) {
+  const lead = inset ? inset + 12 : margin;
+  const room = width - lead - margin;
+  const [from, to] = [whole, span].find(([a, b]) => b - a <= room) ?? last;
   const next = to - from <= room
-    ? from >= left + margin && to <= left + width - margin ? left : Math.round((from + to - width) / 2)
-    : Math.round((head !== undefined && from - head <= room * 2 / 3 ? Math.min(head, from) : from) - margin);
+    ? from >= left + lead && to <= left + width - margin ? left : Math.round((from + to - width - lead + margin) / 2)
+    : Math.round((head !== undefined && from - head <= room * 2 / 3 ? Math.min(head, from) : from) - lead);
   const clamped = Math.max(0, Math.min(max, next));
   return Math.abs(clamped - left) < 1 ? null : clamped;
 }
@@ -256,13 +284,15 @@ export function followLeft({ span, last, head }, { left, width, max, margin = 48
 // both it and the focus would hold them, the view simply goes there; else it starts with the source in view and goes
 // on with what travels to `end`.
 export function followPath(focus, view) {
-  const margin = view.margin ?? 48;
+  const margin = view.margin ?? 48, lead = view.inset ? view.inset + 12 : margin;
   const end = followLeft(focus, view);
   const { move, span } = focus;
   const [from, to] = move?.source ?? [];
   if (!move || (from >= (end ?? view.left) && to <= (end ?? view.left) + view.width)) return { start: null, end };
   const both = [Math.min(span[0], from), Math.max(span[1], to)];
-  if (both[1] - both[0] <= view.width - 2 * margin) return { start: null, end: followLeft({ span: both, last: both }, view) };
+  if (both[1] - both[0] <= view.width - lead - margin) {
+    return { start: null, end: followLeft({ span: both, last: both }, view) };
+  }
   const start = followLeft({ span: move.source, last: move.source }, view) ?? view.left;
   return { start, end: followLeft(focus, { ...view, left: start }) ?? start };
 }
@@ -377,6 +407,8 @@ export function mountFlowMotion(root) {
 
   function enter(plan, snapshot) {
     if (reduced.matches || plan.mode === "settle") return 0;
+    // What a frame changes at its start waits with it while the view glides to it (deferPlan).
+    const wait = plan.wait ?? 0;
     for (const [key, node] of things) {
       const was = snapshot.things.get(key), item = plan.things[key];
       const style = getComputedStyle(node);
@@ -396,7 +428,9 @@ export function mountFlowMotion(root) {
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
         if (item.look) restyle(node, was, moment, { glide });
-        else if (Math.abs(was.opacity - opacity) > 0.01) animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade);
+        else if (Math.abs(was.opacity - opacity) > 0.01) {
+          animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
+        }
       } else if (kind === "emerge") {
         // It fades in where it starts, travels, and takes its new look as it lands.
         animate(node, [
@@ -442,22 +476,22 @@ export function mountFlowMotion(root) {
         if (lane?.draw) {
           animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], MOTION.travel,
             { delay: lane.depart, easing: MOTION.travelEase });
-        } else fadeIn(node, 0);
-      } else if (was && !now) fadeOut(node, 0);
+        } else fadeIn(node, wait);
+      } else if (was && !now) fadeOut(node, wait);
     });
     metrics.forEach((node, index) => crossfade(node, snapshot.metrics[index], plan.metrics));
     if (tag) {
       const now = shown(tag);
       if (snapshot.tag.shown !== now) {
-        if (now) fadeIn(tag, 0);
-        else fadeOut(tag, 0, snapshot.tag.paint);
+        if (now) fadeIn(tag, wait);
+        else fadeOut(tag, wait, snapshot.tag.paint);
       } else if (now) {
-        recolor(tag, snapshot.tag.paint, 0);
-        crossfade(tag.querySelector("[data-flow-tag-word]"), snapshot.tag.word, 0);
+        recolor(tag, snapshot.tag.paint, wait);
+        crossfade(tag.querySelector("[data-flow-tag-word]"), snapshot.tag.word, wait);
       }
     }
     // The sentence says what is happening now: it cross-fades as the frame begins.
-    crossfade(caption, snapshot.caption, 0);
+    crossfade(caption, snapshot.caption, wait);
     return plan.end;
   }
 

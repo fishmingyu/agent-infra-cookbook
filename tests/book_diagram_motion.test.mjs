@@ -117,7 +117,7 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
   assert.match(player, /node\.removeAttribute\("marker-end"\)/);
   // On a phone a scene with no clock scrolls to what the frame shows anew.
   assert.match(read("lesson-diagrams.mjs"),
-    /const pan = playhead \|\| !follows \? null : diagram\.grows \? followChange\(before, current\) : followCells\(current, moving\);/);
+    /const along = playhead \|\| !follows \? null\n\s+: diagram\.grows \? followChange\(before, current\) : followCells\(current, moving\);/);
   // There the tree is wide enough that a version's name stands beside a Refused pill.
   assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
 });
@@ -147,7 +147,18 @@ test("the sentence says a frame once its motion is over, under Play and the next
   // the frame's motion and wait; a step's own timer shows the sentence when Play is not there to.
   const source = read("lesson-diagrams.mjs");
   assert.match(source, /const moving = mode === "tick" \|\| mode === "step" \? "play" : "jump";/);
-  assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, current, diagram, moving, snapshot\)\);/);
+  assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, held, diagram, moving, snapshot\)\);/);
+  // While the view glides to where a pill sets off, as on a phone, the frame holds its motion: the pill leaves, and
+  // its source and target change, no sooner than the view arrives, and the sentence waits for all of it (ML4-02).
+  const [before, after] = [lessonDiagramState("teams", 7), lessonDiagramState("teams", 8)];
+  const plain = motionPlan(before, after, lessonDiagrams.teams, "play");
+  const held = motionPlan(before, { ...after, hold: SHARED.travel }, lessonDiagrams.teams, "play");
+  assert.ok(plain.transfers.length && plain.transfers[0].depart < SHARED.travel);
+  for (const [index, move] of held.transfers.entries()) {
+    assert.equal(move.depart, plain.transfers[index].depart + SHARED.travel);
+    assert.ok(Object.values(held.moments).every((moment) => moment >= SHARED.travel));
+  }
+  assert.ok(sentencePlan(after, "play", held.evidence).at >= held.end);
   assert.match(source, /if \(awaitingEvidence && mode === "step"\) \{\n\s+settleDue = [^\n]+\n\s+settling = setTimeout\(settle, said\.at\);/);
   assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump", \{ follows \}\);/);
 });
