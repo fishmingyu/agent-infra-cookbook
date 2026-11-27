@@ -2,8 +2,8 @@ import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis, plain } from "./text.mjs";
-import { announceStage, mountTimelineGuides, playState, positionText, timecode, timelineFrame, timelineMarkup,
-  timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
+import { announceStage, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode, timelineFrame,
+  timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -32,6 +32,51 @@ export function lessonDiagramState(id, position) {
   }
   const { caption, during, links, changes, time, transfers, sequence, hold, then } = frames[index];
   return { position: index, caption, during, links, time, transfers, sequence, hold, then, cells, changed: Object.keys(changes) };
+}
+
+// The least width of one unit of a schedule's time at which nothing in it is cut: every bar holds its name and the
+// widest status it ever takes (`content`, over `span` units), and every time on the axis stands clear of the next
+// one shown (each stands at unit `at`, reaching `before` it and `after` it). A schedule on a phone keeps this width
+// and scrolls inside its card.
+export function leastUnit(bars, ticks, gap = 8) {
+  let unit = 0;
+  for (const { content, span } of bars) unit = Math.max(unit, content / span);
+  const shown = ticks.filter(tick => tick.before + tick.after > 0);
+  for (let i = 1; i < shown.length; i++)
+    unit = Math.max(unit, (shown[i - 1].after + shown[i].before + gap) / (shown[i].at - shown[i - 1].at));
+  return Math.ceil(unit);
+}
+
+// The same, measured on the scene as it is drawn: each bar's name, with its mark, and each status its frames give it.
+function scheduleUnit(canvas, diagram) {
+  const statuses = new Map(diagram.cells.map(cell => [cell.id, new Set()]));
+  for (const { frames } of diagram.stages) for (const { changes } of frames)
+    for (const [key, change] of Object.entries(changes)) if (change.status) statuses.get(key)?.add(change.status);
+  const bars = [...canvas.querySelectorAll(".schedule-bar")].map(bar => {
+    const cell = diagram.cells.find(item => item.id === bar.dataset.cell);
+    const style = getComputedStyle(bar);
+    const name = bar.querySelector(".diagram-name"), label = name.querySelector(".diagram-label");
+    const pill = bar.querySelector(".diagram-status > span");
+    const [text, narrowed] = [pill.textContent, pill.className];
+    pill.className = "";
+    let status = 0;
+    for (const words of statuses.get(cell.id)) {
+      pill.textContent = words;
+      status = Math.max(status, pill.offsetWidth);
+    }
+    [pill.textContent, pill.className] = [text, narrowed];
+    const named = label.scrollWidth + label.offsetLeft - name.offsetLeft;
+    const content = style.display === "flex" ? named + parseFloat(style.columnGap || 0) + status : Math.max(named, status);
+    const edges = ["paddingLeft", "paddingRight", "marginLeft", "marginRight"].reduce((sum, key) => sum + parseFloat(style[key]), 0);
+    return { content: content + edges + 1, span: cell.span };
+  });
+  // A time stands centred on its mark, or from it where the axis starts.
+  const ticks = [...canvas.querySelectorAll("[data-diagram-tick]")].map((tick, at) => {
+    if (!tick.textContent) return { at, before: 0, after: 0 };
+    const shift = new DOMMatrixReadOnly(getComputedStyle(tick).transform).m41;
+    return { at, before: -shift, after: tick.offsetWidth + shift };
+  });
+  return leastUnit(bars, ticks);
 }
 
 export function lessonDiagramMarkup(id) {
@@ -150,6 +195,7 @@ export function mountLessonDiagram(root, id) {
     if (playhead) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
       markTime(time);
+      follow(time);
     }
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
@@ -162,6 +208,18 @@ export function mountLessonDiagram(root, id) {
     previous.disabled = position === 0;
     next.disabled = position === plan.end;
     paintPlay();
+  }
+
+  // A schedule that scrolls inside its card, as on a phone, keeps the clock in view: when the frame's time stands
+  // past either edge of what shows, the scene scrolls to put it a third of the way in.
+  function follow(time) {
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+    const x = guides.left + time / diagram.columns * guides.width;
+    if (x > view.left + 48 && x < view.right - 48) return;
+    scroller.scrollTo({ left: scroller.scrollLeft + x - view.left - scroller.clientWidth / 3,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
   function paintPlay() {
@@ -308,15 +366,16 @@ export function mountLessonDiagram(root, id) {
   const refit = new ResizeObserver(() => bars.forEach(fit));
   if (bars.length) refit.observe(canvas);
   if (linkNodes.length) {
+    // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
     const drawLinks = () => {
-      const box = canvas.getBoundingClientRect();
+      const box = canvas.getBoundingClientRect(), zoom = canvas.currentCSSZoom || 1;
       diagram.links.forEach(([from, to], index) => {
         const a = cellNodes.get(from).getBoundingClientRect(), b = cellNodes.get(to).getBoundingClientRect();
         const forward = b.left > a.right;
-        const x1 = (forward ? a.right + 3 : a.left - 3) - box.left, y1 = a.top - box.top + a.height / 2;
-        const x2 = (forward ? b.left - 3 : b.right + 3) - box.left;
+        const x1 = ((forward ? a.right + 3 : a.left - 3) - box.left) / zoom, y1 = (a.top - box.top + a.height / 2) / zoom;
+        const x2 = ((forward ? b.left - 3 : b.right + 3) - box.left) / zoom;
         const sourceShift = id === "planning" ? (index === 0 ? -16 : 16) : 0;
-        const y2 = b.top - box.top + b.height / 2 + sourceShift;
+        const y2 = (b.top - box.top + b.height / 2) / zoom + sourceShift;
         linkNodes[index].setAttribute("d", `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`);
       });
     };
@@ -324,6 +383,28 @@ export function mountLessonDiagram(root, id) {
     resize.observe(canvas);
     drawLinks();
   }
+  // A scene wider than its card is scaled to the card's width, as a flow figure's stage is; on a phone it keeps its
+  // size and scrolls inside the card instead. Its least width is the scene's own `min-width`, which on a phone a
+  // schedule takes from its least unit of time (scheduleUnit).
+  const scroller = el.querySelector(".lesson-diagram-scroll");
+  const phone = matchMedia(PHONE_QUERY);
+  let fitted = -1;
+  const fitScene = (again = false) => {
+    if (scroller.clientWidth === fitted && !again) return;
+    fitted = scroller.clientWidth;
+    canvas.style.zoom = "";
+    if (bars.length) {
+      canvas.style.setProperty("--columns", diagram.columns);
+      canvas.style.setProperty("--unit-min", `${scheduleUnit(canvas, diagram)}px`);
+    }
+    const zoom = stageZoom(scroller.clientWidth, parseFloat(getComputedStyle(canvas).minWidth) || 0, phone.matches, 1);
+    if (zoom < 1) canvas.style.zoom = String(zoom);
+  };
+  const sizing = new ResizeObserver(() => fitScene());
+  sizing.observe(scroller);
+  const refitPhone = () => fitScene(true);
+  phone.addEventListener("change", refitPhone);
+  fitScene();
   const releaseGuides = mountTimelineGuides(el);
   paint();
   return () => {
@@ -333,6 +414,8 @@ export function mountLessonDiagram(root, id) {
     offscreen.disconnect();
     resize?.disconnect();
     refit.disconnect();
+    sizing.disconnect();
+    phone.removeEventListener("change", refitPhone);
     document.removeEventListener("visibilitychange", visibility);
     releaseGuides();
   };

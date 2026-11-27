@@ -1,5 +1,5 @@
 import {
-  announceStage,
+  announceStage, PHONE_QUERY, stageZoom,
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
   positionText, transportMarkup,
 } from "./timeline.mjs";
@@ -3472,11 +3472,12 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const placeTabs = [...el.querySelectorAll('[role="tab"][data-tw-stage]')];
   let lastWidth = -1;
 
-  // A column a little narrower than the stage shrinks it; a much narrower one scrolls it sideways instead.
+  // A column narrower than the stage shrinks it to the column; only on a phone, where that would leave its words too
+  // small to read, does it stop shrinking and scroll sideways inside the card instead.
   function fit() {
     const style = getComputedStyle(viewport);
     const room = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    drawing.style.zoom = Math.max(0.8, Math.min(1, room / scene.size[0]));
+    drawing.style.zoom = stageZoom(room, scene.size[0], matchMedia(PHONE_QUERY).matches);
   }
 
   // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.

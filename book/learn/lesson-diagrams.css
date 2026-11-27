@@ -377,13 +377,8 @@
   padding-left: 5px;
 }
 [data-lesson-diagram="always-on"] .schedule-queue .diagram-name { font-weight: 400; }
-/* On a phone ten minutes are some 45px, too few for a time: the axis names every twenty minutes, from its left edge.
-   A turn there is its name and its fill, and the sentence under the figure says how it ended. */
 @container (max-width: 560px) {
-  [data-lesson-diagram="always-on"] [data-diagram-tick]:nth-child(4n + 3) { visibility: hidden; }
-  [data-lesson-diagram="always-on"] [data-diagram-tick="0"] { transform: none; }
   [data-lesson-diagram="always-on"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
-  [data-lesson-diagram="always-on"] .schedule-bar[data-cell^="turn-"] .diagram-status { visibility: hidden; }
 }
 [data-lesson-diagram="always-on"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
 
@@ -777,22 +772,27 @@
 /* What travels in Programmatic Tools is a call or its data, set as code is. */
 .diagram-scene:has(.diagram-program) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
 
-/* In a narrow column a lane's name stands over its bars, so the whole time axis fits without scrolling. Placed last,
-   and under the lesson's own figure, to outrank each figure's name width. */
+/* On a phone a schedule keeps a least width for each unit of its time and scrolls inside its card: the width at which
+   every bar holds its name and its widest status whole and every time on the axis stands clear of the next
+   (`--unit-min`, which lesson-diagrams.mjs measures). A lane's name stands over its bars, on the surface over the
+   cursor, and stays at the card's left edge while the axis scrolls under it. Placed last, and under the lesson's own
+   figure, to outrank each figure's name width. */
 @container (max-width: 560px) {
-  [data-lesson-diagram] .diagram-scene:has(.diagram-schedule) { min-width: 0; }
+  .lesson-diagram[data-lesson-diagram] .diagram-scene:has(.diagram-schedule) {
+    min-width: calc(var(--columns, 1) * var(--unit-min, 0px) + 2 * var(--scene-padding));
+  }
   [data-lesson-diagram] .diagram-scene .diagram-schedule { --name-width: 0px; }
   .diagram-schedule :is(.diagram-axis, .diagram-lane) { grid-template-columns: minmax(0, 1fr); }
-  .diagram-schedule :is(.diagram-axis, .diagram-lane) > .diagram-name {
-    position: relative; z-index: 1; width: max-content; padding-right: 6px; background: var(--surface);
+  .diagram-schedule :is(.diagram-axis, .diagram-lane) > .diagram-name,
+  .diagram-schedule .schedule-group > .diagram-name {
+    position: sticky; left: 0; z-index: 3; width: max-content; padding-right: 6px; background: var(--surface);
   }
-  .diagram-schedule .schedule-group > .diagram-name { width: max-content; }
   .diagram-schedule .schedule-group .diagram-lane > .diagram-name { padding-left: 0; }
-  /* A bar a few units long has room for its status's words and no more: the pill keeps its fill and loses its dot,
-     unless the dot is all that fits. A group's name stands on the surface, over the cursor. */
+  /* The first time on the axis starts at the axis's edge, inside the card. */
+  .diagram-schedule [data-diagram-tick="0"] { transform: none; }
+  /* A bar's status keeps its fill and gives up its dot, so a unit of time needs less room. */
   .schedule-bar .diagram-status > span:not(.is-dot) { padding-inline: 3px; }
   .schedule-bar .diagram-status > span:not(.is-dot)::before { display: none; }
-  .diagram-schedule .schedule-group > .diagram-name { position: relative; z-index: 1; background: var(--surface); }
 }
 
 /* Agent Swarm's knob: the same six items on one time axis, with max_running picked from one to six. Six slot lanes
@@ -867,10 +867,13 @@
 .ss-bar.is-answer { border-color: var(--fig-model-line); background: var(--accent-pale); color: var(--accent-ink); }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }
 @media (prefers-reduced-motion: reduce) { .swarm-slots, .ss-bar, .ss-ticks span { transition: none; } }
+/* On a phone the knob's chart keeps the card's width: its axis already spans only the run picked, and a bar shows no
+   amount there, which stays in the bar's title. */
 @media (max-width: 640px) {
   .swarm-slots { --name-width: 52px; --lane: 40px; }
   .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
   .ss-chart { padding-inline: 16px; }
+  .ss-ticks span:first-child { transform: none; }
   .ss-bar { padding: 0 4px; }
   .ss-bar > span { display: none; }
 }
@@ -938,16 +941,13 @@
 .tree-version .diagram-detail { grid-column: 1 / -1; font-size: var(--text-xs); }
 .diagram-paths [data-link].is-unseen { visibility: hidden; }
 .diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }
-/* Eleven one-step columns leave a bar no room in a phone's column, so this figure keeps its width there, its names over
-   its bars, and scrolls. */
+/* Eleven one-step columns: the figure keeps this width, scaled to a narrower card, and on a phone scrolls as every
+   schedule does. */
 [data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 820px; }
-@container (max-width: 560px) {
-  [data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 700px; }
-}
 
 /* Resolved: the task's own checks, the agent's patch, the two graders and the audit, on one axis of steps. A run of
    the tests in the sandbox is in the tools' colour, as Evolve a Program draws its runs; a verdict that fails is a
-   failure's. Twelve one-step columns keep the figure's width on a phone, where it scrolls. */
+   failure's. Twelve one-step columns keep the figure's width, scaled to a narrower card; on a phone it scrolls. */
 [data-lesson-diagram="resolved"] .diagram-schedule { --name-width: 140px; }
 [data-lesson-diagram="resolved"] .schedule-bar { padding-inline: 4px; }
 [data-lesson-diagram="resolved"] .schedule-bar:is([data-cell^="draft-"], [data-cell^="gold-"], [data-cell^="naive-"],
@@ -957,7 +957,4 @@
   --bar-ink: var(--fig-tool);
 }
 [data-lesson-diagram="resolved"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
-[data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 880px; }
-@container (max-width: 560px) {
-  [data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 760px; }
-}
+[data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 910px; }

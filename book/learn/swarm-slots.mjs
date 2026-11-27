@@ -4,6 +4,7 @@
 // stay twelve however many run at once.
 import { ITEMS } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
+import { PHONE_QUERY, stageZoom } from "./timeline.mjs";
 
 export const SLOTS = ITEMS.length;
 export const START = 3; // the lesson's diagram runs three clerks at a time

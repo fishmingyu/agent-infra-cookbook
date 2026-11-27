@@ -81,13 +81,15 @@ export function motionRunner(root) {
       ghost.setAttribute("aria-hidden", "true");
       ghost.innerHTML = was.html;
       node.after(ghost);
-      // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page.
+      // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page. A
+      // figure scaled to its card draws in its own pixels, which are the page's divided by its zoom.
       const box = ghost.offsetParent && getComputedStyle(ghost.offsetParent).position !== "static" ? ghost.offsetParent : null;
       const parent = box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
       const edge = box ? [box.clientLeft, box.clientTop] : [0, 0];
+      const zoom = ghost.currentCSSZoom || 1;
       Object.assign(ghost.style, {
-        left: `${was.rect.left - parent.left - edge[0]}px`, top: `${was.rect.top - parent.top - edge[1]}px`,
-        width: `${was.rect.width}px`, height: `${was.rect.height}px`, font: was.font, visibility: "visible",
+        left: `${(was.rect.left - parent.left) / zoom - edge[0]}px`, top: `${(was.rect.top - parent.top) / zoom - edge[1]}px`,
+        width: `${was.rect.width / zoom}px`, height: `${was.rect.height / zoom}px`, font: was.font, visibility: "visible",
         ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
       });
       animate(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });

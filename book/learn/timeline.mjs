@@ -2,6 +2,14 @@
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
+// A figure's stage fits the card it stands in: a card narrower than the stage scales it to the card's width. Only on
+// a phone, where that would leave its words too small to read, does it stop at `least` and scroll inside the card.
+export const PHONE_QUERY = "(max-width: 600px)";
+export function stageZoom(room, width, phone, least = 0.8) {
+  const fit = width > 0 ? Math.min(1, room / width) : 1;
+  return phone ? Math.max(least, fit) : fit;
+}
+
 export function timelinePlan(stages, { frameMs = 900 } = {}) {
   const offsets = stages.map((_, index) => stages.slice(0, index).reduce((sum, stage) => sum + stage.frames, 0));
   return { stages, offsets, end: offsets.at(-1) + stages.at(-1).frames - 1, frameMs };

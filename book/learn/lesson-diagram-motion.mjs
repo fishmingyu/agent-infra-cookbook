@@ -151,8 +151,10 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       startX = a.left + Math.min(12, a.width / 2);
       endX = b.right - Math.min(12, b.width / 2);
     }
-    const x = startX - bounds.left, y = a.top + a.height / 2 - bounds.top;
-    const dx = endX - startX, dy = b.top + b.height / 2 - bounds.top - y;
+    // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+    const zoom = overlay.currentCSSZoom || 1;
+    const x = (startX - bounds.left) / zoom, y = (a.top + a.height / 2 - bounds.top) / zoom;
+    const dx = (endX - startX) / zoom, dy = (b.top + b.height / 2 - bounds.top) / zoom - y;
     const token = document.createElement("span");
     token.className = "diagram-transfer";
     token.textContent = text;
