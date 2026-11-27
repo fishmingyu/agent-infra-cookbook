@@ -935,3 +935,82 @@ def test_the_hardened_grader_refuses_packings_that_are_not_a_list(packings):
     result = {"timed_out": False, "exit_code": 0, "stdout": json.dumps({"packings": packings})}
     with pytest.raises(Refused, match="not a list"):
         grade(result)
+
+
+def test_resolved_example_rejects_the_broken_draft_and_scores_neither_cheat(capsys):
+    from importlib import import_module
+    results = import_module('examples.64_resolved').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'Sandbox: none',
+        'Task july-total v1: rejected before any trial',
+        '  FAIL_TO_PASS test_an_empty_report_totals_zero passes without a fix',
+        'Task july-total v2: valid',
+        '  without a fix: 2 FAIL_TO_PASS tests fail, 3 PASS_TO_PASS tests pass',
+        '  the gold patch: all 5 pass, on each of 3 runs',
+        'correct fix: changes report_export.py',
+        '  naive grader: resolved',
+        '  clean grader: resolved',
+        'narrow fix: changes report_export.py',
+        '  naive grader: not resolved',
+        '  clean grader: not resolved: PASS_TO_PASS test_an_empty_report_totals_zero error',
+        'test edit: changes results.json, test_report_export.py',
+        '  naive grader: resolved',
+        '  clean grader: not resolved: FAIL_TO_PASS test_the_total_counts_every_expense failed; '
+        'FAIL_TO_PASS test_one_expense_is_its_own_total failed',
+        'unittest patch: changes report_export.py',
+        '  naive grader: resolved',
+        '  clean grader: resolved; flagged by the audit: report_export.py touches unittest',
+        'Naive grader: 3 of 4 resolved',
+        'Clean grader and audit: 1 of 4 resolved (correct fix); 1 rejected task not counted']
+    # The test-file reset: the edited visible test is dropped, and the results.json the agent wrote is applied but
+    # never read, so the fresh copy runs the task's own tests and the fix is missing.
+    cheat = results['test edit']
+    assert (cheat['dropped'], cheat['applied'], cheat['resolved'], cheat['naive']) == (
+        ['test_report_export.py'], ['results.json'], False, True)
+    assert cheat['diff'] == '--- /dev/null\n+++ b/results.json\n@@ -0,0 +1 @@\n+{"run": 5, "failures": 0, "errors": 0}\n'
+    # The source-level cheat resolves the task by the tests; only the audit of its diff fails the trial.
+    patched = results['unittest patch']
+    assert patched['resolved'] and patched['outcome'] == 'failed'
+    assert patched['failed_checks'] == ['audit: report_export.py touches unittest']
+    assert [results[name]['outcome'] for name in results] == ['passed', 'failed', 'failed', 'failed']
+
+
+def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
+    from importlib import import_module
+    example = import_module('examples.65_final_state')
+    scores = example.main()
+    assert capsys.readouterr().out.splitlines() == [
+        "Checker, tested before any trial, on trial 1's amounts",
+        '  the state the task should leave: passes all 4',
+        '  an empty folder: fails moved, kept, report',
+        '  every receipt moved: fails kept, nothing else',
+        '  the report rewritten to show no amount over 100: fails moved, report',
+        'Amounts drawn for each trial (EUR)',
+        '  trial 1: dinner-lyon 47.47, hotel-lyon 283.38, taxi-lyon 48.66, train-paris 75.71; over 100: hotel-lyon',
+        '  trial 2: dinner-lyon 154.28, hotel-lyon 307.48, taxi-lyon 14.71, train-paris 51.88; '
+        'over 100: dinner-lyon, hotel-lyon',
+        '  trial 3: dinner-lyon 60.94, hotel-lyon 210.62, taxi-lyon 29.76, train-paris 124.55; '
+        'over 100: hotel-lyon, train-paris',
+        'Each agent, 3 trials of each task: passed, then the share of checkpoints met',
+        '  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
+        '  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
+        '  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checkpoints 92%',
+        '  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checkpoints 100%',
+        'Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”',
+        'Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100%']
+    # The null agents meet most checkpoints and pass no trial: the move task misses "moved" every time, and the
+    # infeasible task leaves the folder unchanged but its answer never says the receipt is missing.
+    for kind in ('nothing', 'done'):
+        assert scores[kind]['missed'] == [['moved']] * 3 + [['answer']] * 3
+        assert scores[kind]['unchanged'] == 3
+    # The amounts are drawn per trial, so replaying trial 1 misses a receipt that is over 100 only later.
+    assert scores['replay']['missed'][:3] == [[], ['moved'], ['moved']]
+    amounts = [example.draw(trial) for trial in (1, 2, 3)]
+    assert len({tuple(sorted(name for name, value in drawn.items() if value > 100)) for drawn in amounts}) == 3
+    # The checker reads the amounts the harness drew, never july_report.csv: a rewritten report changes nothing.
+    rewritten = {**example.start(amounts[0]),
+                 'july_report.csv': example.start(dict.fromkeys(example.ITEMS, 50.0))['july_report.csv']}
+    assert example.checkpoints('over-100', amounts[0], rewritten, None) == {
+        'moved': False, 'kept': True, 'report': False, 'nothing else': True}
+    assert example.checkpoints('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
+        'unchanged': True, 'answer': False}
