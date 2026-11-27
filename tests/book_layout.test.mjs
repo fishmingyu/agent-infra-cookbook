@@ -434,6 +434,17 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     const path = followPath(onPhone(focus), { ...PHONE, left: 0 });
     assert.ok(shows(path.start, 830, 1020) && shows(path.end, 490, 720), `${caption} ${JSON.stringify(path)}`);
   }
+  // Test Loop draws the run and the import at once ("The tests run in the sandbox and import the code", frames 3 and
+  // 20): the view went along the run from Tools and never showed the Workspace on a phone. Of two lines drawn at once
+  // it goes along the one whose source stands farther out of what shows, here the import from the Workspace (R8-C2).
+  for (const to of [2, 19]) {
+    assert.deepEqual(flowFocusAt("testloop", to - 1, to, {}, { view: [0, 395] }).move,
+      { lane: "reads", from: 744, to: 670, source: [744, 1020] }, String(to));
+    assert.equal(flowFocusAt("testloop", to - 1, to, {}, { view: [600, 995] }).move.lane, "run", String(to));
+  }
+  // Tool Search's "The search reads every name and description." changes only the Tools list it lights, and the view
+  // stayed on the request at 390 and 360: the frame names it, so the view goes there (R8-04, safety and tools).
+  assert.deepEqual(flowFocusAt("discovery", 4, 5).span, [20, 500]);
   // Tool Search: as the runtime runs a tool, its row in Tools lights while its result appears in Context. The lit
   // row counts as what the frame does, and the view goes back from Context to the tool that runs (R3-06).
   for (const [to, tool, key] of [[10, "calendar_search", "ran"], [12, "calendar_cancel", "cancelled"]]) {

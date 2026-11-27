@@ -38,10 +38,12 @@
 .tw-stages button:hover { background: var(--hover); }
 .tw-stages button[aria-selected="true"] { color: var(--accent-ink); background: var(--accent-pale); border-bottom-color: var(--accent); }
 .tw-stages button[aria-selected="true"] span { color: inherit; }
-.tw-scene-heading { display: flex; align-items: center; min-height: 67px; padding: 12px 20px; }
+/* A pane shows all its stage puts in it, so it is no stop for the keyboard and fades no edge: "Receive a call"'s
+   model response needs 367px (R8-04). The title's room gives the 7px, so every stage keeps the first's 495px. */
+.tw-scene-heading { display: flex; align-items: center; min-height: 60px; padding: 12px 20px; }
 .tw-scene-heading h3 { margin: 0; font: 400 var(--text-body) / 1.45 var(--sans); color: var(--ink); }
 .tw-scene-heading strong, .tw-note strong { font-weight: 600; color: var(--ink); }
-.tw-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 365px; border-block: 1px solid var(--line); }
+.tw-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 372px; border-block: 1px solid var(--line); }
 .tw-pane { min-width: 0; min-height: 0; overflow: auto; padding: 16px 20px; }
 .tw-pane + .tw-pane { border-left: 1px solid var(--line); }
 .tw-pane h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font: 600 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
@@ -72,6 +74,9 @@
 /* Every figure's controls are one bar: 12px over and under, 20px at the sides, buttons 40px high. */
 .tw-controls .button { gap: 8px; min-height: 40px; padding: 7px 12px; font-size: var(--text-sm); }
 .walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+/* A button filled with the accent, as Play is, takes its ring outside it, as the Run trace's Play does: inside, the
+   ring would be drawn in the button's own fill and show nothing (R8-01, safety and tools). */
+.walkthrough .button.primary:focus-visible { outline-offset: 2px; }
 /* A flow figure: parts, the lanes between them and the things that travel the lanes, on a stage of fixed size.
    A narrow page scrolls the stage sideways rather than shrinking it. */
 .flow { margin-top: 16px; }
@@ -205,6 +210,9 @@
 /* A control the keyboard reaches in the part that hangs, the slider or a stage's name, raises the whole foot while it
    has the focus, so the focused control is never under the screen's foot (WCAG 2.4.11). */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls):has(:focus-visible) { bottom: 0; }
+/* A stop taller than the room the held foot leaves, as a flow's stage is on a small phone, lets the foot go while it
+   has the focus (holdFoot), so the stop's ring stands whole on the screen. */
+:is(.walkthrough, .so-figure, .player).is-tall.is-foot-free > :is(.figure-foot, .tw-controls) { position: relative; }
 :is(.walkthrough, .so-figure).is-tall > .figure-foot { background: var(--surface); }
 :is(:is(.walkthrough, .so-figure).is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls)::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
@@ -866,7 +874,7 @@
 @media (prefers-reduced-motion: reduce) { .tw-card { animation: none; opacity: 1; } }
 /* A stage with no line over or under its panes: the panes take that room, so the controls do not move, and what
    the panes hold stands in the middle of it. */
-.tw-scene.has-no-note .tw-panes { height: 428px; border-bottom: 0; }
+.tw-scene.has-no-note .tw-panes { height: 435px; border-bottom: 0; }
 .tw-scene.has-no-title .tw-panes { border-top: 0; }
 .tw-scene.has-no-note.has-no-title .tw-panes { height: 495px; }
 .tw-scene.has-no-title .tw-pane { display: grid; align-content: center; }
@@ -906,12 +914,21 @@
 /* The stage just left, laid over the new one where it stood while it fades out, its cards as they were. */
 .tw-ghost { position: absolute; z-index: 1; margin: 0; pointer-events: none; background: var(--surface); }
 .tw-ghost .tw-card { animation: none; opacity: 1; }
+/* The held foot's sentence shows only where the panes stand one over the other (below). */
+.tw-said { display: none; }
+.flow-said-now > p.tw-said-ghost { visibility: visible; background: var(--surface); pointer-events: none; }
 @container tools-walkthrough (max-width: 600px) {
-  .tw-scene-heading { min-height: 92px; padding: 12px 16px; }
+  /* Here the walkthrough is taller than a phone's screen, so a stage's title stands in the foot it holds, over the
+     transport, and the scene is the panes and the note (R8-02): a stage with a note gives it 100px of the first
+     stage's 1020, whose two panes stand whole in it, at 360px too. */
+  .tw-scene-heading { display: none; }
+  .tw-said { display: grid; padding-inline: 16px; }
+  .tw-said::before { left: 16px; right: 16px; }
   .tw-note { min-height: 100px; padding: 12px 16px; }
   .tw-pane { padding: 16px; }
   .tw-pane + .tw-pane { border-left: 0; border-top: 1px solid var(--line); }
-  .tw-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: 380px 448px; height: 828px; }
-  .tw-scene.has-no-note .tw-panes { grid-template-rows: 380px 548px; height: 928px; }
-  .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 510px 510px; height: 1020px; }
+  .tw-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: 480px 440px; height: 920px; border-top: 0; }
+  .tw-scene.has-no-note .tw-panes, .tw-scene.has-no-note.has-no-title .tw-panes {
+    grid-template-rows: 532px 488px; height: 1020px;
+  }
 }

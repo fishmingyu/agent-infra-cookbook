@@ -21,7 +21,7 @@
   <div class="rq-heading"><div><div class="lesson-title"><h1>Talk to an LLM</h1>
     <p>Send one request and read the response</p></div></div>
   </div>
-  <div class="rq-workbench" role="region" aria-label="Request workbench" tabindex="0">
+  <div class="rq-workbench" role="region" aria-label="Request workbench">
     <form id="request-form" class="rq-config">
       <div class="rq-section-heading"><h2 class="rq-unseen">Compose request</h2><div class="rq-tabs rq-mode" role="tablist" aria-label="Request views"><button type="button" id="tab-settings" title="Set the request with the form." role="tab" aria-selected="true" aria-controls="panel-settings" data-view="settings">Compose request</button><button type="button" id="tab-request" title="The request draft as JSON, or the body captured from the last send." role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button></div><button type="button" id="reset" title="Restore the example input and request settings." class="rq-plain-button">Reset</button></div>
       <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
@@ -81,9 +81,9 @@
         </details>
       </fieldset>
       </div>
-            <div id="panel-request" class="rq-output-panel" role="tabpanel" aria-labelledby="tab-request" hidden>
+            <div id="panel-request" class="rq-output-panel" role="tabpanel" aria-labelledby="tab-request" data-scroll-name="" hidden>
         <div class="rq-request-toolbar"><span id="request-kind" class="rq-badge" title="Preview follows your current inputs. Invalid draft cannot be sent. Sent is the captured body from the last dispatch.">Preview</span><div class="rq-endpoint"><code>POST</code><span id="request-url"></span></div><div class="rq-section-actions"><button type="button" id="show-sent" class="rq-text-button" hidden>Show last sent</button><button type="button" id="copy" title="Copy the JSON body currently shown, without credentials." class="rq-text-button">Copy JSON</button></div></div>
-      <pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre>
+      <pre id="request-body" class="rq-json"></pre>
       <details class="rq-headers"><summary title="HTTP metadata sent with the body. This page holds no key.">Headers <span>The key is a placeholder</span></summary><pre id="request-headers"></pre></details>
       <div class="rq-wire-note"><span id="field-count"></span><span>Disabled optional fields are omitted.</span></div>
       </div>
@@ -93,15 +93,15 @@
       <section class="rq-response" aria-labelledby="response-title">
         <div class="rq-section-heading"><h2 id="response-title" class="rq-unseen">Response</h2><button type="submit" form="request-form" id="send" class="rq-primary">Send request <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button><div class="rq-tabs" role="tablist" aria-label="Response views"><button id="tab-answer" title="Text and proposed tool calls assembled from the response." role="tab" aria-selected="true" aria-controls="panel-answer" data-view="answer">Response</button><button id="tab-raw" title="The JSON body or raw stream lines, before assembly into the Answer view." role="tab" aria-selected="false" aria-controls="panel-raw" data-view="raw" tabindex="-1">Raw response</button><button id="tab-events" title="Request, response and error events, timed by when this page receives them." role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button></div></div>
         <div id="response-error" class="rq-error" role="alert" hidden></div>
-        <div class="rq-output-panel" id="panel-answer" role="tabpanel" aria-labelledby="tab-answer">
+        <div class="rq-output-panel" id="panel-answer" role="tabpanel" aria-labelledby="tab-answer" data-scroll-name="">
           <div id="empty" class="rq-empty"><svg width="42" height="42" viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M8 10h26v22H8zM8 17h26M14 24l4 3-4 3m9 0h5" stroke="currentColor" stroke-width="1.5"/></svg>
             <h3>The reply will appear here.</h3><p>Try the same message with streaming on and off.<br>Raw request updates before you send.</p></div>
           <div id="answer-result" hidden><pre id="answer" class="rq-prose"></pre>
             <section id="calls-section" hidden><h3>Proposed tool calls</h3><pre id="calls"></pre><p class="rq-help">No tool has been executed.</p></section>
             <p id="finish" class="rq-help"></p></div>
         </div>
-        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" hidden><pre id="raw" tabindex="0">No response received.</pre></div>
-        <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
+        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" data-scroll-name="" hidden><pre id="raw">No response received.</pre></div>
+        <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" data-scroll-name="" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
         <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain elapsed time" aria-describedby="elapsed-help">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>

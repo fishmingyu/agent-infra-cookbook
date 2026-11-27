@@ -114,9 +114,11 @@ test("every card keeps an edge in forced colours, where its shadow is not drawn"
       .map(([, selector, body]) => [`${name}: ${selector.trim()}`, body]));
   assert.ok(cards.length >= 10);
   for (const [where, body] of cards) assert.match(body, /outline: 1px solid transparent/, where);
-  // That outline overrides the browser's focus ring, so a card a keyboard can reach draws a ring of its own.
-  for (const [name, selector] of [["tools-walkthrough.css", ".walkthrough"], ["request.css", ".rq-workbench"]]) {
+  // That outline overrides the browser's focus ring, so a card a keyboard can reach draws a ring of its own. The
+  // request's workbench never scrolls, so it is no stop at all: its panes are (R8 basics).
+  for (const [name, selector] of [["tools-walkthrough.css", ".walkthrough"]]) {
     const ring = rules(name).find(([, rule]) => rule.trim().endsWith(`\n${selector}:focus-visible`));
     assert.match(ring?.[2] ?? "", /outline: 2px solid var\(--accent\)/, selector);
   }
+  assert.doesNotMatch(readFileSync(new URL("request.html", folder), "utf8"), /class="rq-workbench"[^>]*tabindex/);
 });

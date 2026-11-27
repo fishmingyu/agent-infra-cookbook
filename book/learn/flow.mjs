@@ -1637,7 +1637,8 @@ const discovery = {
       frames: [
         { caption: "No calendar tool is offered, but there is a calendar group, so the model searches.",
           active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" } },
-        { caption: "The search reads every name and description.", active: ["held"], search: { is: "" } },
+        { caption: "The search reads every name and description.", active: ["held"], about: ["held"],
+          search: { is: "" } },
         { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
         { caption: "The result names them, with their definitions.", active: ["said", "found"],
           found: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
@@ -3471,7 +3472,8 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "s
 // What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
 // (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width. With a `from` of
 // null, what frame `to` is about, as the figure opens on it (`flowSubject`).
-export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined } = {}) {
+export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined,
+  view = null } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
   const plan = flowTimeline(id);
   const b = timelineFrame(plan, to);
@@ -3480,7 +3482,7 @@ export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessio
   const a = timelineFrame(plan, from);
   const before = stateFor(scene, a.stage, a.frame);
   return flowFocus(planFlowMotion(before, after, { ...geometry(scene), start: b.frame === 0 }),
-    after, geometry(scene), widths);
+    after, geometry(scene), widths, view);
 }
 
 const saved = {};
@@ -3791,9 +3793,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
     const from = prior();
     const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
-    const focus = own ? flowFocus(own, current, place, widths) : flowSubject(current, place, widths);
-    if (!focus && from) return 0;
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
+    const shown = [(viewport.scrollLeft - origin) / scale, (viewport.scrollLeft + viewport.clientWidth - origin) / scale];
+    const focus = own ? flowFocus(own, current, place, widths, shown) : flowSubject(current, place, widths);
+    if (!focus && from) return 0;
     const at = (x) => origin + x * scale;
     // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
     // acts on keeps right of them, and needs no part's name of its own in view.

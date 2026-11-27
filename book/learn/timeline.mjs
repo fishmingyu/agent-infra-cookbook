@@ -219,21 +219,31 @@ export function holdFoot(el) {
   // The keyboard's focus on what the held foot or the header covers, as a film's row or a card on a stage, brings it
   // into the room the foot leaves (roomFor), once the browser has scrolled it into the screen, so a focused control
   // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
+  // A stop taller than that room, as a flow's stage is on a small phone, lets the foot go while it has the focus
+  // (`is-foot-free`), so the stop's ring stands whole on the screen; the foot holds again as the focus leaves it.
   let frame = 0;
   const focused = ({ target }) => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
+      el.classList.remove("is-foot-free");
       if (target === el || foot.contains(target) || !target.matches(":focus-visible")) return;
-      const to = roomFor(el, [target.getBoundingClientRect()]);
+      const box = target.getBoundingClientRect();
+      const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+      el.classList.toggle("is-foot-free", el.classList.contains("is-tall")
+        && box.height > innerHeight - headerHeight() - held - FOOT_FADE - 24);
+      const to = roomFor(el, [box]);
       if (to !== null) scrollTo({ top: to, behavior: "instant" });
     });
   };
+  const left = ({ relatedTarget }) => { if (!el.contains(relatedTarget)) el.classList.remove("is-foot-free"); };
   el.addEventListener("focusin", focused);
+  el.addEventListener("focusout", left);
   measure();
   return () => {
     sizes.disconnect();
     cancelAnimationFrame(frame);
     el.removeEventListener("focusin", focused);
+    el.removeEventListener("focusout", left);
     removeEventListener("resize", measure);
     phone.removeEventListener("change", measure);
   };
@@ -268,8 +278,10 @@ export function roomFor(el, boxes, ends = [], from = scrollY) {
   const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
   const there = list => extent(list.map(box => ({ top: box.top - from + scrollY,
     bottom: box.bottom - from + scrollY })));
+  // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
+  const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
   const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
-    { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
+    { above: headerHeight(), below });
   if (by === null) return null;
   const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
   return Math.abs(to - from) < 1 ? null : to;

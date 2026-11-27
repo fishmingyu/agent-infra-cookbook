@@ -264,11 +264,16 @@ function schemaMap() {
       <span class="so-type"><b>Aa</b> string</span></span><span class="so-field is-current"><code>total</code>
       <span class="so-type"><b>123</b> number</span></span></div>`;
 }
-function decodingView(frame) {
+// The generated text may break only after a comma between its fields, where a small phone's box cannot hold it on one
+// line (structured-output.css): `{"title":"Travel report",` / `"total":125}` (R8-03). Each field is a run that never
+// breaks, and the token just appended, a box of its own so that it can fly in, stands inside the last run.
+const fields = (markup, tail = "") => markup.split(/(?<=,)(?![^<]*>)/).map((run, index, runs) =>
+  `<span class="so-run">${run}${index === runs.length - 1 ? tail : ""}</span>`).join("<wbr>");
+export function decodingView(frame) {
   const text = frame.appended
-    ? `${highlightJSON(frame.text.slice(0, -frame.appended.length))}<span class="so-fragment"
-      data-output-fragment>${escape(frame.appended)}</span>`
-    : `<span${frame.phase === "prefix" ? ' data-output-prefix' : ""}>${highlightJSON(frame.text)}</span>`;
+    ? fields(highlightJSON(frame.text.slice(0, -frame.appended.length)), `<span class="so-fragment"
+      data-output-fragment>${escape(frame.appended)}</span>`)
+    : `<span${frame.phase === "prefix" ? ' data-output-prefix' : ""}>${fields(highlightJSON(frame.text))}</span>`;
   const cards = frame.complete
     ? ["JSON object", "title: string", "total: number"].map(label =>
       `<div class="so-candidate is-valid so-check" data-output-check="${label}">

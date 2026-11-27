@@ -1,4 +1,3 @@
-import { MOTION } from "./figure-motion.mjs";
 import { ASYNC_RUN } from "./film-async.mjs";
 import { COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
 import { swarmSchedule } from "./film-swarm.mjs";
@@ -12,19 +11,17 @@ const stage = (name, ...frames) => ({ name, frames });
 // `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves; `then`
 // names the cells whose change is an effect of what the transfers carry, so they change once those have landed;
 // `cascade` lists groups of cells that follow one cause in order, a `stagger` apart, from where the pill lands or,
-// where nothing travels, from the frame's start.
+// where nothing travels, from the frame's start. `names` lists the cells the sentence is about, which a phone keeps
+// in view over the rest of what the frame changes (lesson-diagrams.mjs, followRows).
 const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold, then = [],
-  cascade = [] } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade });
+  cascade = [], names } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade,
+  names });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
 // Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane over the Board, along
 // the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
 const down = (from, to, text) => ({ ...move(from, to, text), path: "column" });
 const byLane = (from, to, text) => ({ ...move(from, to, text), path: "lane" });
-// On a phone each member is a column as wide as the view. A frame that changes only the lead, after one that ended in
-// a teammate's column, holds its change while the view glides back across to the lead (`hold`), so the lead changes
-// in view and its sentence waits for it (ML8-03).
-const ACROSS = MOTION.travel + MOTION.fade;
 // Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a
 // task on the Board's list.
 const member = (id, title, part, detail = "") => ({ ...cell(id, title, detail), kind: "member", part });
@@ -583,7 +580,7 @@ export const lessonDiagrams = {
         }, { cascade: [["lead"], ["checker", "checker-task"], ["drafter", "drafter-task"]] }),
         frame("The lead’s run ends there. It **waits for mail**: each teammate’s run that ends reaches it as an idle notice.", {
           lead: state("Waiting for mail", "quiet", ""),
-        }, { hold: ACROSS }),
+        }),
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
         }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
@@ -647,7 +644,7 @@ export const lessonDiagrams = {
         }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] }),
         frame("Then it answers: **the July report is ready**.", {
           lead: state("Answered", "ok", "shutdown_teammate × 2"),
-        }, { hold: ACROSS })),
+        })),
     ],
   },
   // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs
@@ -682,7 +679,7 @@ export const lessonDiagrams = {
         frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
-        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")] })),
+        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
       stage("Policy answers",
         frame("**Request 2** carries policy’s section and tools over **the same history**: the question, the call and its result.", {
           request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
@@ -704,7 +701,7 @@ export const lessonDiagrams = {
         frame("Once that batch is saved, with the state, **writer is active**.", {
           "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
           ...activeRole("writer"),
-        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")] }),
+        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
         frame("**Request 5** offers writer’s tools. Writer adds policy’s answer, read from the history, to the report.", {
           request: asked(5, "writer", 10), "call-3": state("", "idle", ""),
           "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
@@ -1048,7 +1045,8 @@ export const lessonDiagrams = {
         frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
           "draft-2": state("Valid", "ok"),
           "gold-1": state("5/5", "ok"), "gold-2": state("5/5", "ok"), "gold-3": state("5/5", "ok"),
-        }, { time: 5, during: "The gold patch runs **three times**." })),
+        // The gold runs, then draft 2 found valid: on a phone the view goes back to draft 2 as it turns (R8-E3).
+        }, { time: 5, during: "The gold patch runs **three times**.", names: ["draft-2"] })),
       stage("Patch",
         frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
           "patch-fix": state("Running"),

@@ -2,7 +2,7 @@
 // six, drawn as the schedule run_swarm keeps. Nothing plays: the reader picks the number and reads when the table is
 // complete and what it cost. Elapsed time falls with more slots, down to the slowest clerk's; the clerks' requests
 // stay twelve however many run at once.
-import { watchEdges } from "./edges.mjs";
+import { markEdges, watchEdges } from "./edges.mjs";
 import { ANSWER, ITEMS, swarmSchedule } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
 import { PHONE_QUERY } from "./timeline.mjs";
@@ -161,9 +161,12 @@ export function mountSwarmSlots(root) {
     show(next);
     el.querySelector(`[data-slots="${next}"]`).focus();
   });
-  if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(bars);
   // Where the chart scrolls inside the card, as on a phone, its right edge fades where it holds more; its left edge
-  // holds the lanes' names, pinned over the time that scrolls under them.
-  if (typeof ResizeObserver === "function") watchEdges(el.querySelector(".ss-chart"), "x", { fade: "right" });
+  // holds the lanes' names, pinned over the time that scrolls under them. A pick changes how much time there is to
+  // scroll through, which the chart's own size does not show and the bars' does, so as they glide to the pick's span
+  // the chart says again whether it holds more. Above a phone it clips without scrolling and says nothing (markEdges).
+  const chart = el.querySelector(".ss-chart");
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { fit(); markEdges(chart, "x"); }).observe(bars);
+  if (typeof ResizeObserver === "function") watchEdges(chart, "x", { fade: "right" });
   show(START);
 }

@@ -58,10 +58,16 @@ export function lineTops(box, blocks) {
 }
 
 /** Sets `box`'s `data-more` from where it stands now, on its `axis`: "y", "x", or "xy" for a box that scrolls both
- *  ways, as code does on a phone, whose sides are named on both axes ("below right"). */
+ *  ways, as code does on a phone, whose sides are named on both axes ("below right"). An axis on which the box clips
+ *  without scrolling (`overflow` hidden or clip, as Agent Swarm's chart is above a phone) holds nothing a reader can
+ *  reach, so it says nothing there: no fade, and no stop for the keyboard. */
+export const scrollsOn = (overflow) => overflow === "auto" || overflow === "scroll";
 export function markEdges(box, axis = "y") {
-  const y = () => moreOf({ start: box.scrollTop, size: box.clientHeight, whole: box.scrollHeight }, "y");
-  const x = () => moreOf({ start: box.scrollLeft, size: box.clientWidth, whole: box.scrollWidth }, "x");
+  const style = getComputedStyle(box);
+  const y = () => (scrollsOn(style.overflowY)
+    ? moreOf({ start: box.scrollTop, size: box.clientHeight, whole: box.scrollHeight }, "y") : "");
+  const x = () => (scrollsOn(style.overflowX)
+    ? moreOf({ start: box.scrollLeft, size: box.clientWidth, whole: box.scrollWidth }, "x") : "");
   const more = axis === "xy" ? [y(), x()].filter(Boolean).join(" ") : axis === "y" ? y() : x();
   if (box.dataset.more !== more) box.dataset.more = more;
   nameScroller(box, more !== "");
@@ -70,12 +76,16 @@ export function markEdges(box, axis = "y") {
 /** A box that holds more than it shows (`scrolls`) is a stop for the keyboard, whose arrows then scroll it, and a
  *  region named by its `data-scroll-name`, such as a snippet's "DurableSession.claim, code", so a screen reader says
  *  what it is rather than reading all it holds; its ring is the book's (styles.css). A box that shows all it holds is
- *  neither. A box without a name, as a tab's panel named by its tab, is left as it is. */
-export const scrollerRole = (name, scrolls) =>
-  scrolls ? { tabindex: "0", role: "region", "aria-label": name } : { tabindex: null, role: null, "aria-label": null };
+ *  neither. A box named otherwise, as a workbench's pane is by its tab, says so with an empty `data-scroll-name`: it
+ *  keeps its role and name, and is the stop alone, so a pane that scrolls is one stop whatever it holds. A box
+ *  without the attribute is left as it is. */
+export const scrollerRole = (name, scrolls) => {
+  if (!name) return { tabindex: scrolls ? "0" : null };
+  return scrolls ? { tabindex: "0", role: "region", "aria-label": name } : { tabindex: null, role: null, "aria-label": null };
+};
 export function nameScroller(box, scrolls) {
   const name = box.dataset.scrollName;
-  if (!name) return;
+  if (name === undefined) return;
   for (const [key, value] of Object.entries(scrollerRole(name, scrolls))) {
     if (value === null) box.removeAttribute(key);
     else if (box.getAttribute(key) !== value) box.setAttribute(key, value);

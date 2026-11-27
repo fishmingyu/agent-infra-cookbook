@@ -157,8 +157,20 @@
 .so-generated pre code { display: flex; align-items: center; width: max-content; min-height: 1.55em; }
 .so-generated-text { display: inline-block; flex: none; min-width: 0; white-space: pre; }
 .so-generated-text.is-typing { overflow: hidden; }
-/* On a small phone (360px) the answer's box keeps less room at its sides, so the whole answer stands in it. */
-@media (max-width: 380px) { .so-generated pre { padding-inline: 12px; } .so-spot > .sf-part { padding-inline: 4px; } }
+/* On a phone the answer's box keeps less room at its sides, so the whole answer stands in it on one line at 390px.
+   Narrower, as at 375 and 360, it breaks after the comma between its fields (`{"title":"Travel report",` /
+   `"total":125}`), and the box keeps room for both lines from the first frame, so nothing under it moves (R8-03): the
+   text flows inline, the caret after its last letter, taking no room of the line. Typing, the text is one line. */
+@media (max-width: 400px) { .so-generated pre { padding-inline: 12px; } }
+@media (max-width: 387px) {
+  .so-generated pre { min-height: calc(2 * 1.55em + 32px); }
+  .so-generated pre code { display: block; width: auto; }
+  .so-generated-text { display: inline; white-space: pre-wrap; }
+  .so-generated-text .so-run { white-space: pre; }
+  .so-generated-text.is-typing { display: inline-block; white-space: pre; vertical-align: bottom; }
+  .so-generated .so-caret { display: inline-block; margin-right: -3px; vertical-align: text-bottom; }
+}
+@media (max-width: 380px) { .so-spot > .sf-part { padding-inline: 4px; } }
 .so-fragment { position: relative; z-index: 2; display: inline-block; color: var(--accent-ink); }
 [data-output-prefix] { display: inline-block; }
 .so-caret {
@@ -385,7 +397,9 @@
   .so-more { text-align: left; }
   .so-candidates { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .so-candidate { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; min-height: 0; padding: 10px 12px; }
-  .so-candidate.so-check { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  /* A check is as tall as the candidate it replaces (its token and probability, the bar and the reason), so the
+     last frame moves nothing under the figure, as `min-height: 180px` keeps it on a wider figure. */
+  .so-candidate.so-check { grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 96px; }
   .so-candidate > .so-probability { width: 120px; min-height: 38px; }
   .so-candidate > .so-probability-bar, .so-candidate > .so-token-reason { grid-column: 1 / -1; }
   .so-token-reason { min-height: 0; }
