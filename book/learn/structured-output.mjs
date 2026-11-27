@@ -689,6 +689,8 @@ export function mountStructuredOutput(root) {
         // ends under the part it reaches; a step only shown stands on the last arrow of its way.
         const carry = host.querySelector("[data-tool-carry]"), way = carryWay(frame, layout);
         const waiting = index === 0 && !begun;
+        // Before the first step the box waits unseen under the part it leaves from, out of the accessibility tree too.
+        carry.style.visibility = waiting ? "hidden" : "";
         carry.style.transform = at(waiting ? way.points[0].point
           : smooth ? way.points.at(-1).point : carryRest(frame, layout));
         if (smooth && !waiting) {
