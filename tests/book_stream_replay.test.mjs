@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 
 import { acceptResponse, emptyResult, readSSE } from "../book/learn/request-model.mjs";
 import { highlightJSON } from "../book/learn/highlight.mjs";
-import { answer, arrived, marked, mountStreamReplay, replay, replayRequest, streamReplayMarkup } from "../book/learn/stream-replay.mjs";
+import {
+  answer, answerMarkup, arrived, marked, mountStreamReplay, replay, replayRequest, streamReplayMarkup,
+} from "../book/learn/stream-replay.mjs";
 
 // The answer after each piece of the response, as the panel assembles it.
 function answers(stream) {
@@ -148,6 +151,31 @@ test("the new part is filled without breaking the highlighting, and the caret st
   assert.ok(!/<mark[^>]*>[^<]*<span|<span[^>]*>[^<]*<mark[^>]*>[^<]*<\/span>/.test(html), "a fill never straddles a token");
   assert.equal(text(html.slice(0, html.indexOf("<i "))), after.slice(0, end));
   assert.equal(marked(highlightJSON(after), 0, 0), highlightJSON(after), "nothing new, nothing added");
+});
+
+test("the answer, the raw lines and the request wrap under each line's start, and break between fields", () => {
+  const before = JSON.stringify({ message: { content: "Let me" }, finish_reason: null }, null, 2);
+  const after = JSON.stringify({ message: { content: "Let me add", tool_calls: [{ function: { arguments: '{"a": 2, "b": 3}' } }] },
+    finish_reason: null }, null, 2);
+  const [start, end] = arrived(before, after);
+  // A line to a block, hanging two places past its own indent, with the same fill and caret as the whole text has.
+  const html = answerMarkup(after, start, end, end);
+  const lines = [...html.matchAll(/<span class="code-hang" style="--hang:(\d+)">(.*?)<\/span>(?=<span class="code-hang"|$)/g)];
+  assert.deepEqual(lines.map((line) => text(line[2])), after.split("\n"));
+  assert.deepEqual(lines.map((line) => Number(line[1])), after.split("\n").map((line) => line.match(/^ */)[0].length));
+  const filled = (markup) => [...markup.matchAll(/<mark class="stream-new">(.*?)<\/mark>/gs)].map((m) => text(m[1])).join("");
+  assert.equal(filled(html), filled(marked(highlightJSON(after), start, end, end)));
+  assert.equal((html.match(/stream-caret/g) || []).length, 1);
+  assert.equal(text(html.slice(0, html.indexOf("<i "))), after.slice(0, end).replace(/\n/g, ""));
+  assert.equal((answerMarkup(after, 0, 0).match(/stream-caret|<mark/g) || []).length, 0);
+  // The panel draws its answer, its raw lines and its request so; a raw line breaks after a comma between fields.
+  const source = readFileSync(new URL("../book/learn/stream-replay.mjs", import.meta.url), "utf8");
+  assert.match(source, /\$\("answer"\)\.innerHTML = answerMarkup\(shown, \.\.\.fresh, open \? grewAt : -1\);/);
+  assert.match(source, /class="is-new"' : ""\}>\$\{fieldBreaks\(highlightJSON\(line\)\)\}<\/p>/);
+  assert.match(source, /<pre class="is-new">\$\{hangingLines\(JSON\.stringify\(data, null, 2\)\)\}<\/pre>/);
+  assert.match(source, /\$\("request-body"\)\.innerHTML = hangingLines\(/);
+  const css = readFileSync(new URL("../book/learn/stream-replay.css", import.meta.url), "utf8");
+  assert.match(css, /\.stream-replay-raw p \{[^}]*text-indent: -2ch;\n {2}overflow-wrap: break-word;/);
 });
 
 test("a stream fills one small piece at a time beside a caret; without a stream the whole answer is one piece", async () => {

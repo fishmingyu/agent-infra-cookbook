@@ -257,7 +257,12 @@
   background: transparent;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--actor);
-  background-image: repeating-linear-gradient(135deg, var(--actor-fill) 0 3px, transparent 3px 7px);
+  background-image: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--actor-fill) var(--hatch, 100%), transparent) 0 3px, transparent 3px 7px);
+}
+/* In dark a fill is light, as the name over it is: its stripes are thinned, so the name keeps 4.5:1 on them. */
+:root[data-theme="dark"] .player-seg.is-pending {
+  --hatch: 45%;
 }
 .player-seg.actor-reserve {
   background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, transparent 3px 7px);
@@ -365,6 +370,16 @@
 .player-log-box {
   position: relative;
   min-height: 0;
+  container: player-log / inline-size;
+}
+/* Where the log is narrow, as beside a Run trace's panel at 1100px, a call's, an approval's or a child run's size
+   and status stand under its text, as on a phone, so the text keeps the room its code needs to wrap whole. */
+@container player-log (max-width: 440px) {
+  .player-row:is(.is-call, .is-approval, .is-child) .player-size {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
 }
 .player-log {
   height: 100%;
@@ -520,15 +535,36 @@
 .player-panel > * {
   flex-shrink: 0;
 }
-/* A panel that holds more than its height scrolls, and fades the edge past which there is more (player.mjs). */
-.player-panel[data-more="below"] {
+/* The note and the key point stand whole at every width. The code gives up height to them, down to four lines and
+   its link, and its own box scrolls to the line that ran (lineScroll in player.mjs), so no fade lies on a sentence. */
+.player-panel > .player-code {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: calc(var(--text-xs) * 1.6 * 4 + 46px);
+}
+.player-code > * {
+  flex-shrink: 0;
+}
+.player-code a {
+  align-self: flex-start;
+}
+/* A panel or a log that holds more than its height scrolls, and fades the edge past which there is more
+   (player.mjs). While the log has a keyboard's focus the fade gives way, so its ring is drawn whole. */
+.player-panel[data-more="below"],
+.player-log[data-more="below"] {
   mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
 }
-.player-panel[data-more="above"] {
+.player-panel[data-more="above"],
+.player-log[data-more="above"] {
   mask-image: linear-gradient(to top, black calc(100% - 32px), transparent);
 }
-.player-panel[data-more="above below"] {
+.player-panel[data-more="above below"],
+.player-log[data-more="above below"] {
   mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent);
+}
+.player-log:focus-visible {
+  mask-image: none;
 }
 /* Three lines of note are reserved, so the key point below keeps its place from event to event. */
 .player-now {
@@ -578,9 +614,13 @@
   display: block;
 }
 .player-code pre {
+  flex-shrink: 1;
+  min-height: 0;
   margin: 0;
   padding: 8px 0;
-  overflow-x: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -647,7 +687,8 @@
 }
 
 /* A film's code line may have 52 characters. Below a wide screen the log and the panel share the width, which
-   gives such a line more room. The code keeps its size; where a line is still too long, the code scrolls sideways. */
+   gives such a line more room. The code keeps its size; where a line is still too long, it wraps under its own start,
+   at a bracket or a dot between names (codeMarkup in player.mjs). */
 @media (min-width: 1024px) and (max-width: 1463px) {
   .player-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -669,9 +710,13 @@
   .player-log-box {
     height: 300px;
   }
-  /* The note and the key point come first; the code scrolls into view below them. */
+  /* The note and the key point come first; the code stands under them, its box scrolled to the line that ran. */
   .player-panel {
-    height: 340px;
+    height: 420px;
+  }
+  /* A Run trace's notes and completed phases are longer, so its panel is taller. */
+  .player[data-run-trace] .player-panel {
+    height: 480px;
   }
   .player-now {
     order: 1;
@@ -750,3 +795,5 @@
 /* A short call in a row's label stays whole on one line (rowLabel); the row breaks between calls. A call wider than
    the row breaks inside it, where rowLabel lets code break, so it never runs over the row's status. */
 .player-label .player-call { display: inline-block; max-width: 100%; }
+/* A hyphenated name, such as a task's or a file's, is one word: it never breaks at its hyphen. */
+.player-label .player-word { white-space: nowrap; }

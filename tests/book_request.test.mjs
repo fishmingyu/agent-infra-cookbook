@@ -79,3 +79,17 @@ test("Send comes before the response's tabs in the page, so focus meets it where
   // On a phone the picture over the workbench is as wide as the workbench.
   assert.match(read("lead-ins.css"), /@media \(max-width: 600px\) \{\n {2}\.lead-section\.is-figure-first \.lead-figure:has\([^)]*\.sf-trip[^)]*\),\n {2}\.lead-figure\.is-small:has\([^)]*\) \{\n {4}width: auto; justify-items: center;/);
 });
+
+test("every raw pane wraps a line under its own start, and compact JSON between its fields", () => {
+  const source = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
+  // The request's JSON and headers, the proposed calls and a response without a stream: a line to a block that
+  // hangs two places past its own indent (hangingLines).
+  assert.match(source, /\$\("request-body"\)\.innerHTML = hangingLines\(JSON\.stringify\(body, null, 2\)\);/);
+  assert.match(source, /\$\("request-headers"\)\.innerHTML = hangingLines\(/);
+  assert.match(source, /\$\("calls"\)\.innerHTML = hangingLines\(JSON\.stringify\(result\.calls, null, 2\)\);/);
+  assert.match(source, /\$\("raw"\)\.innerHTML = hangingLines\(JSON\.stringify\(data, null, 2\)\);/);
+  // A raw SSE line is a block of its own too, and breaks after a comma between fields, as its event does.
+  assert.match(source, /\$\("raw"\)\.insertAdjacentHTML\("beforeend", hangingLines\(event\.text, \(line\) => fieldBreaks\(highlightJSON\(line\)\)\)\);/);
+  assert.match(source, /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  assert.doesNotMatch(source, /innerHTML = highlightJSON\(/);
+});

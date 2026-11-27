@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { rowLabel } from "../book/learn/player.mjs";
+import { codeMarkup, lineScroll, rowLabel } from "../book/learn/player.mjs";
 import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
@@ -78,20 +78,90 @@ test("the tool walkthrough cross-fades from stage to stage, and its slider steps
 });
 
 test("a film's row wraps code between its calls and fields, never inside a name or a number", () => {
+  // A short call keeps the brackets that close after it, so no line of the row starts with ")".
   assert.equal(rowLabel("messages.extend(run_calls(response)) · 5 msgs"),
-    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response)</span>) · 5 msgs');
+    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response))</span> · 5 msgs');
   assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
   assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
   // A thousands separator is part of its number: "1,606" never breaks.
   assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"), "summary request · 1,788 tokens · 1,606 cached");
-  // A short call stays whole, so a row breaks between calls and not inside "add(4, 5)"; only a row narrower than the
-  // call breaks it, where code may break, so the call never runs over the row's status.
+  // A short call stays whole, with the comma or colon after it, so a row breaks between calls and not inside
+  // "add(4, 5)", and no line starts with the comma; only a row narrower than the call breaks it, where code may
+  // break, so the call never runs over the row's status.
   assert.equal(rowLabel("tool_calls: add(2, 3), add(4, 5)"),
-    'tool_calls: <span class="player-call">add(<wbr>2, 3)</span>, <span class="player-call">add(<wbr>4, 5)</span>');
+    'tool_calls: <span class="player-call">add(<wbr>2, 3),</span> <span class="player-call">add(<wbr>4, 5)</span>');
+  assert.equal(rowLabel("draw(2): dinner 154.28"), '<span class="player-call">draw(<wbr>2):</span> dinner 154.28');
+  // A call is as long as it is drawn: a quote counts once, not as the six characters of its escape.
+  assert.equal(rowLabel('expense(member="bo") → amount 275'),
+    '<span class="player-call">expense(<wbr>member=&quot;bo&quot;)</span> → amount 275');
+  // A hyphenated name is one word: "oslo-taxi" never breaks at its hyphen.
+  assert.equal(rowLabel("over-100 1/3 · oslo-taxi 3/3"),
+    '<span class="player-word">over-100</span> 1/3 · <span class="player-word">oslo-taxi</span> 3/3');
+  assert.match(readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8"),
+    /\.player-label \.player-word \{ white-space: nowrap; \}/);
+  // An empty call is never parted from its closing bracket.
+  assert.equal(rowLabel("ask_model() · 1 msg"), '<span class="player-call">ask_model()</span> · 1 msg');
+  // A line may break before and after a call's box (a word's span is no box): in every film's every row, the box
+  // holds the punctuation that follows a call, so no drawn line starts with it.
+  const boxes = (label) => rowLabel(label).replace(/<span class="player-word">([^<]*)<\/span>/g, "$1");
+  for (const [id, spec] of Object.entries(films)) {
+    const settings = [spec.defaults, ...spec.controls.flatMap((c) => c.options.map((o) => ({ ...spec.defaults, [c.key]: o.value })))];
+    for (const each of settings) for (const event of events(id, each).events)
+      assert.ok(!/<\/span>[,)\]:;]/.test(boxes(event.label)), `${id}: ${event.label}`);
+  }
   assert.match(readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8"),
     /\.player-label \.player-call \{ display: inline-block; max-width: 100%; \}/);
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   assert.match(css, /\.player-label \{\n {2}font: 400 var\(--text-xs\) \/ 1\.45 var\(--mono\);\n {2}overflow-wrap: break-word;/);
+  // Where the log is narrow, as beside a Run trace's panel at 1100px, a call's status stands under its text, so a
+  // call such as `expense(member="bo")` keeps the room to wrap whole.
+  assert.match(css, /\.player-log-box \{[^}]*container: player-log \/ inline-size;/);
+  assert.match(css, /@container player-log \(max-width: 440px\) \{\n {2}\.player-row:is\(\.is-call, \.is-approval, \.is-child\) \.player-size \{\n {4}grid-row: 2;\n {4}grid-column: 2 \/ 4;/);
+});
+
+test("a film's code wraps under its line's start where a row may wrap, never inside a name", () => {
+  const plain = (html) => html.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  // The line breaks after an opening bracket and between dotted names, so on a phone it reads
+  // `messages.extend(run_calls(` / `response))`, hanging under its own start.
+  assert.equal(codeMarkup(["    messages.extend(run_calls(response))"]),
+    '<span class="player-line" data-line="0" style="--hang:4">    messages.<wbr>extend(<wbr>run_calls(<wbr>response))</span>');
+  // The break points never reach the colours: a keyword, a string and a defined name keep their spans.
+  assert.equal(codeMarkup(['if self.ok("a.b"):']),
+    '<span class="player-line" data-line="0" style="--hang:0"><span class="syntax-keyword">if</span> self.<wbr>ok(<wbr>' +
+    '<span class="syntax-string">&quot;a.<wbr>b&quot;</span>):</span>');
+  // Every film's every line keeps its text, and a break point stands only after "(", a dot or a comma.
+  for (const [id, spec] of Object.entries(films)) {
+    const run = events(id, spec.defaults);
+    for (const code of [run.code, ...run.events.map((e) => e.view?.code).filter(Boolean)]) {
+      const markup = codeMarkup(code);
+      assert.ok(!markup.includes("\u0001"), id);
+      const lines = [...markup.matchAll(/<span class="player-line"[^>]*>(.*?)<\/span>(?=<span class="player-line"|$)/g)];
+      assert.deepEqual(lines.map((line) => plain(line[1])), code.map((line) => line || " "), id);
+      for (const line of lines) assert.ok([...line[1].matchAll(/(.)<wbr>/g)].every((m) => /[(.,]/.test(m[1])), id);
+    }
+  }
+  const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
+  assert.match(css, /\.player-line \{\n {2}--hang-at: calc\(\(var\(--hang, 0\) \+ 2\) \* 1ch\);[^}]*overflow-wrap: break-word;/);
+});
+
+test("the film's panel keeps its note and key point whole, and its code box scrolls to the line that ran", () => {
+  // In view, the box stays; out of view, below or above, the line stands a quarter of the box from its top; a line
+  // taller than three quarters of the box shows from its start.
+  assert.equal(lineScroll(40, 60, 0, 200), null);
+  assert.equal(lineScroll(240, 260, 0, 200), 190);
+  assert.equal(lineScroll(10, 30, 100, 200), 0);
+  assert.equal(lineScroll(400, 580, 0, 200), 388);
+  const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
+  // The note and the key point never shrink; the code does, down to four lines and its link, and scrolls in its box.
+  assert.match(css, /\.player-panel > \* \{\n {2}flex-shrink: 0;\n\}/);
+  assert.match(css, /\.player-panel > \.player-code \{\n {2}display: flex;\n {2}flex-direction: column;\n {2}flex-shrink: 1;\n {2}min-height: calc\(var\(--text-xs\) \* 1\.6 \* 4 \+ 46px\);/);
+  assert.match(css, /\.player-code pre \{\n {2}flex-shrink: 1;\n {2}min-height: 0;\n[^}]*overflow: auto;/);
+  // The box scrolls once the note and key point are written, and only the box: never the panel or the page.
+  const player = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
+  assert.match(player, /const to = lineScroll\(top, top \+ ran\.offsetHeight, pre\.scrollTop, pre\.clientHeight\);\n\s+if \(to !== null\) pre\.scrollTo\(/);
+  assert.ok(player.indexOf("lineScroll(top, top") > player.indexOf("keyPoint.textContent = run.phases"));
+  assert.ok(!/scrollIntoView/.test(player));
 });
 
 test("the messages film sends only what the app puts in the request", () => {

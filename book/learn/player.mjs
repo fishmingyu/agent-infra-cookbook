@@ -16,13 +16,19 @@ const PHASE_MS = 650;
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// A row's label wraps where code may: after an opening bracket, a dot between names and a comma with no space after
-// it, so `messages.extend(run_calls(response))` breaks between its calls and never inside an identifier.
-// A short call (`add(4, 5)`) stays whole on one line, and breaks the same way only where the row is narrower than it;
-// a long one may break after "(", between names or after a bare comma.
-const breakable = (text) => text.replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g, "$&<wbr>");
-export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\))/).map((part, index) =>
-  index % 2 && part.length <= 24 ? `<span class="player-call">${breakable(part)}</span>` : breakable(part)).join("");
+// Where code may wrap, in a row's label as in the film's code: after an opening bracket, at a dot between names and
+// after a comma with no space after it, so `messages.extend(run_calls(response))` breaks between its calls and never
+// inside an identifier.
+const BREAKS = /\((?=[^\s)])|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g;
+const breakable = (text) => text.replace(BREAKS, "$&<wbr>");
+// A short call (`add(4, 5)`, up to 24 characters as drawn) stays whole on one line, with the closing brackets and the
+// comma or colon after it, so no line starts with them; it breaks the same way only where the row is narrower than
+// it. A long one may break after "(", between names or after a bare comma.
+// A hyphenated name (`oslo-taxi`, `2026-08-31`) is one word, never broken at its hyphen (`.player-word`).
+const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/, "").length;
+const words = (markup) => breakable(markup.replace(/\w+(?:-\w+)+/g, '<span class="player-word">$&</span>'));
+export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\)[),:;\]]*)/).map((part, index) =>
+  index % 2 && drawn(part) <= 24 ? `<span class="player-call">${words(part)}</span>` : words(part)).join("");
 
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
@@ -105,11 +111,23 @@ const usageTone = (segments, bar) => {
   return used > bar.capacity ? "is-over" : used >= bar.capacity * 0.9 ? "is-warn" : "";
 };
 
-// The film's code, a line to a block; a line too long for the pane wraps under its own start (hangStyle).
-function codeMarkup(code) {
+// The film's code, a line to a block; a line too long for the pane wraps under its own start (hangStyle), where a
+// row's label may wrap (BREAKS), so it never breaks inside a name. The break points are marked before the line is
+// coloured, with a character no code holds, and drawn as <wbr> after.
+export function codeMarkup(code) {
   return code.map((line, index) => `<span class="player-line" data-line="${index}"${hangStyle(line)}>${
-    highlightPython(line) || " "
+    highlightPython(line.replace(BREAKS, "$&\u0001")).replaceAll("\u0001", "<wbr>") || " "
   }</span>`).join("");
+}
+
+// Where the code's box scrolls to show the line that ran, as the code card scrolls to its marks: null where the line
+// stands whole in view, else a quarter of the box above it, unless its end would then stand under the box. `top` and
+// `bottom` are the line's edges in the box's content, `scrollTop` and `height` the box's.
+export function lineScroll(top, bottom, scrollTop, height) {
+  if (top >= scrollTop && bottom <= scrollTop + height) return null;
+  let to = top - height / 4;
+  if (bottom - to > height) to = Math.min(top - 12, bottom - height + 12);
+  return Math.max(0, Math.round(to));
 }
 
 export function playerMarkup(id, { trace = false } = {}) {
@@ -385,19 +403,32 @@ export function mountPlayer(root) {
     const end = where.at === count - 1;
     playState(el.querySelector('[data-tw="play"]'), player.playing ? "pause" : end ? "replay" : "play");
     el.dataset.playing = String(Boolean(player.playing));
+    // The code gives up height to the note and the key point (player.css), and its own box scrolls to the line that
+    // ran, once both are written; the panel and the page stay where they are.
+    const pre = el.querySelector(".player-code pre");
+    const ran = pre.querySelector(".player-line.is-current");
+    if (ran) {
+      const top = ran.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop;
+      const to = lineScroll(top, top + ran.offsetHeight, pre.scrollTop, pre.clientHeight);
+      if (to !== null) pre.scrollTo({ top: to, behavior: animate && !reduced ? "smooth" : "instant" });
+    }
     edges();
   }
 
-  // The panel keeps its height. Where what it holds is taller, as a phone's stacked panel often is, it scrolls, and
-  // the edge past which there is more fades (player.css), as a figure that scrolls inside its card does.
+  // The panel and the log keep their height. Where what one holds is taller, it scrolls, and the edge past which there
+  // is more fades (player.css), as a figure that scrolls inside its card does: so a row the log has scrolled past is
+  // never cut through its text at the log's edge.
   const panel = el.querySelector(".player-panel");
   function edges() {
-    const more = [];
-    if (panel.scrollTop > 1) more.push("above");
-    if (panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1) more.push("below");
-    panel.dataset.more = more.join(" ");
+    for (const box of [panel, log]) {
+      const more = [];
+      if (box.scrollTop > 1) more.push("above");
+      if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) more.push("below");
+      box.dataset.more = more.join(" ");
+    }
   }
   panel.addEventListener("scroll", edges, { passive: true });
+  log.addEventListener("scroll", edges, { passive: true });
 
   function pause() {
     player.playing = false;

@@ -89,9 +89,10 @@ test("a film's log draws a call as a Tool line, an approval as a Confirmation an
     const markup = logMarkup(run, run.events.length - 1, false);
     return markup.split("<li ").slice(1);
   };
-  // A label may hold break opportunities and whole calls in its code (rowLabel), which the words it is found by do not.
+  // A label may hold break opportunities, whole calls and whole hyphenated words (rowLabel), which the words it is
+  // found by do not.
   const row = (list, text) => list.find((item) =>
-    item.replaceAll("<wbr>", "").replace(/<span class="player-call">([^<]*)<\/span>/g, "$1").includes(text));
+    item.replaceAll("<wbr>", "").replace(/<span class="player-(?:call|word)">|<\/span>/g, "").includes(text));
   const loop = rows("loop", { task: "sum" });
   const added = row(loop, "add(2, 3) → 5");
   assert.match(added, /class="player-row is-call actor-tool"/);

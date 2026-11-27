@@ -114,3 +114,17 @@ test("a part outside the runtime takes the group outline in a still figure and i
     assert.match(rule, /border-color: var\(--fig-group-line\)/, name);
   }
 });
+
+test("a film's part not yet recorded keeps its name at 4.5:1 on its stripes, in both themes", () => {
+  const css = read("player.css");
+  // The stripes are the actor's fill, thinned in dark, over the track's sunken ground; the name is in ink.
+  assert.match(css, /color-mix\(in srgb, var\(--actor-fill\) var\(--hatch, 100%\), transparent\) 0 3px, transparent 3px 7px\);/);
+  const share = Number(css.match(/:root\[data-theme="dark"\] \.player-seg\.is-pending \{\s*--hatch: (\d+)%;/)[1]) / 100;
+  const over = (hex, ground, p) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * p
+    + parseInt(ground.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+  for (const actor of ["you", "model", "tool", "session", "runtime", "error"])
+    for (const [theme, set, p] of [["light", light, 1], ["dark", dark, share]]) {
+      const stripe = over(set[`actor-${actor}-fill`], set.sunken, p);
+      assert.ok(contrast(set.ink, stripe) >= 4.5, `${theme} ${actor}: ${contrast(set.ink, stripe).toFixed(2)}`);
+    }
+});

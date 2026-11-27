@@ -40,6 +40,10 @@ export const hangStyle = (line) => ` style="--hang:${line.match(/^ */)[0].length
 export const hangingLines = (source, highlight = highlightJSON) => source.split("\n").map((line) =>
   `<span class="code-hang"${hangStyle(line)}>${highlight(line) || " "}</span>`).join("");
 
+// Coloured compact JSON, as an SSE line or an event carries it, with a break point after each comma outside a tag and
+// after a key's colon, so it wraps between its fields, or between a key and its value, and never inside a name.
+export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\/span>):/g, "$&<wbr>");
+
 // Python source, one line or many. The name after def or class is the defined name.
 export function highlightPython(source, inside = (text) => text) {
   let defining = false;

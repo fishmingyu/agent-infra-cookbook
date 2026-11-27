@@ -117,6 +117,8 @@
 .rq-events time { color: var(--faint); }
 .rq-events code { color: var(--accent-ink); }
 .rq-events span { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* An event's data that wraps hangs two places in from its start, as a raw line does. */
+.rq-events li > span { padding-left: 2ch; text-indent: -2ch; }
 /* On a phone an event's time and type stand over its data, which takes the whole row, so it wraps at its commas and
    spaces rather than mid-word. */
 @media (max-width: 600px) {

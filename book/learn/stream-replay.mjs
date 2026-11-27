@@ -2,7 +2,7 @@
 // Nothing leaves the page. Send plays the reply at a pace slow enough to read, so the reader sees the
 // message the app has assembled grow beside the lines it arrived as: what the latest line added is filled in
 // both, and a caret stands where the answer last grew. Without a stream the whole answer is one such piece.
-import { highlightJSON } from "./highlight.mjs";
+import { fieldBreaks, hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { acceptResponse, clipped, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -57,6 +57,20 @@ export function marked(html, start, end, caret = -1) {
   }
   close();
   return at === caret ? out + CARET : out;
+}
+
+/**
+ * The answer's JSON, a line to a block that wraps under its own start (hangStyle), with the characters in [start, end)
+ * filled and the caret placed as `marked` does; positions count characters of the whole text, newlines included.
+ */
+export function answerMarkup(text, start, end, caret = -1) {
+  let offset = 0;
+  return text.split("\n").map((line) => {
+    const at = offset;
+    offset += line.length + 1;
+    const inside = marked(highlightJSON(line), start - at, end - at, caret < 0 ? -1 : caret - at);
+    return `<span class="code-hang"${hangStyle(line)}>${inside || " "}</span>`;
+  }).join("");
 }
 
 const escape = (value) =>
@@ -117,16 +131,16 @@ export function mountStreamReplay(root) {
   let clock = 0;
   let timer;
   const seconds = () => (performance.now() - saved.started) / 1000;
-  const preview = () => { $("request-body").innerHTML = highlightJSON(JSON.stringify(replayRequest($("stream").checked), null, 2)); };
+  const preview = () => { $("request-body").innerHTML = hangingLines(JSON.stringify(replayRequest($("stream").checked), null, 2)); };
   const status = (text, kind) => { $("status").textContent = text; $("status").dataset.state = kind; };
   function addEvent(kind, detail) {
     rows.push({ elapsed: clock.toFixed(2), kind, detail });
     $("event-count").textContent = String(rows.length);
     $("events").innerHTML = rows.map((row) => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${
-      row.kind === "SSE" ? highlightJSON(row.detail).replace(/,(?![^<]*>)/g, ",<wbr>") : escape(row.detail)}</span></li>`).join("");
+      row.kind === "SSE" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
   }
   const paintAnswer = () => {
-    $("answer").innerHTML = marked(highlightJSON(shown), ...fresh, open ? grewAt : -1);
+    $("answer").innerHTML = answerMarkup(shown, ...fresh, open ? grewAt : -1);
   };
   function accept(data) {
     acceptResponse(result, data);
@@ -139,7 +153,8 @@ export function mountStreamReplay(root) {
     // A call that has begun is still arriving until the response has finished.
     if (result.calls.length) $("call-state").textContent = "Arriving";
   }
-  // The same handling as the first lesson's panel, event by event. One block per raw line, so a long one wraps under itself.
+  // The same handling as the first lesson's panel, event by event. One block per raw line, so a long one wraps under
+  // itself, between its fields.
   function consume(event) {
     if (event.type === "request") addEvent("request", `${event.method} ${event.url}`);
     else if (event.type === "http") { $("http-status").textContent = event.status; addEvent("HTTP", String(event.status)); }
@@ -153,10 +168,10 @@ export function mountStreamReplay(root) {
         sse = "";
       } else { sse += event.text + "\n"; received.push(event.text); }
       $("raw").innerHTML = received.map((line, index) =>
-        `<p${index >= lines[0] && index < lines[1] ? ' class="is-new"' : ""}>${highlightJSON(line)}</p>`).join("");
+        `<p${index >= lines[0] && index < lines[1] ? ' class="is-new"' : ""}>${fieldBreaks(highlightJSON(line))}</p>`).join("");
     } else if (event.type === "raw") {
       const data = JSON.parse(event.text);
-      $("raw").innerHTML = `<pre class="is-new">${highlightJSON(JSON.stringify(data, null, 2))}</pre>`;
+      $("raw").innerHTML = `<pre class="is-new">${hangingLines(JSON.stringify(data, null, 2))}</pre>`;
       accept(data);
       addEvent("body", `${event.text.length} characters received`);
     } else if (event.type === "done") {

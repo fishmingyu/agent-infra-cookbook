@@ -1,4 +1,4 @@
-import { highlightJSON } from "./highlight.mjs";
+import { fieldBreaks, hangingLines, highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -66,10 +66,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     let error = null;
     try { requestBody(state); } catch (problem) { error = problem; }
     const body = showingSent && lastSent ? lastSent.body : requestDraft(state);
-    $("request-body").innerHTML = highlightJSON(JSON.stringify(body, null, 2));
+    // A line of the JSON or the headers that wraps hangs under its own start, as every raw line of the response does.
+    $("request-body").innerHTML = hangingLines(JSON.stringify(body, null, 2));
     $("request-url").textContent = showingSent && lastSent ? lastSent.url : "/chat/completions";
     $("request-url").title = $("request-url").textContent;
-    $("request-headers").textContent = JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2);
+    $("request-headers").innerHTML = hangingLines(JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2), escape);
     $("request-kind").textContent = showingSent ? "Sent" : error ? "Invalid draft" : "Preview";
     $("request-kind").classList.toggle("is-sent", showingSent);
     $("request-kind").classList.toggle("is-invalid", !showingSent && Boolean(error));
@@ -89,7 +90,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("answer-result").hidden = false;
     $("answer").textContent = result.content;
     $("calls-section").hidden = !result.calls.length;
-    $("calls").innerHTML = highlightJSON(JSON.stringify(result.calls, null, 2));
+    $("calls").innerHTML = hangingLines(JSON.stringify(result.calls, null, 2));
     $("finish").textContent = [result.model, result.finish && `finish_reason: ${result.finish}`].filter(Boolean).join(" · ");
     metrics();
   }
@@ -98,7 +99,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
-    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? highlightJSON(row.detail).replace(/,(?![^<]*>)/g, ",<wbr>") : escape(row.detail)}</span></li>`).join("");
+    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
   }
   function consume(event) {
     if (event.type === "request") {
@@ -114,10 +115,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       } else sse += event.text + "\n";
       // Only the new line is marked and added, so a long stream costs one line per event.
       if (raw === event.text + "\n") $("raw").textContent = "";
-      $("raw").insertAdjacentHTML("beforeend", highlightJSON(event.text) + "\n");
+      $("raw").insertAdjacentHTML("beforeend", hangingLines(event.text, (line) => fieldBreaks(highlightJSON(line))));
     } else if (event.type === "raw") {
       raw = event.text;
-      try { const data = JSON.parse(raw); $("raw").innerHTML = highlightJSON(JSON.stringify(data, null, 2)); project(data); renderResult(); }
+      try { const data = JSON.parse(raw); $("raw").innerHTML = hangingLines(JSON.stringify(data, null, 2)); project(data); renderResult(); }
       catch (error) { $("raw").textContent = raw; if (error instanceof SyntaxError) return; throw error; }
       addEvent("body", `${raw.length} characters received`);
     } else if (event.type === "http") {

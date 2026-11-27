@@ -216,7 +216,9 @@ and view tabs have hover descriptions. The response leads the inspector, with
 Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
 switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
 sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply
-is set in the sans at `body` size, as every answer in the book is; JSON, raw lines and events stay in `mono`. A single
+is set in the sans at `body` size, as every answer in the book is; JSON, raw lines and events stay in `mono`, and
+a line of them that wraps hangs two places in from its own start, breaking at a space or between fields, never
+inside a name. A single
 compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
 and Tokens as "9 in · 44 out", its words and values in the sans with tabular figures. On a phone Send takes a row of
 its own over the response's tabs; it comes before them in the page, so focus meets it where it is drawn.
@@ -563,8 +565,11 @@ takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
-  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height; a panel holding
-  more scrolls, and fades the edge past which there is more, as a figure that scrolls does.
+  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height, a Run trace's
+  panel a little taller for its longer notes. The note and the key point always stand whole in the panel: the code
+  gives up height to them, down to four lines, and its own box scrolls to the line that ran, as the Code and Run
+  card scrolls to its marks. A log or a panel that still holds more scrolls, and fades the edge past which there is
+  more, as a figure that scrolls does, so a row it has scrolled past is never cut through its text.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
   of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
   transport's clock counts the events shown, as every figure's does. A step the app's own code takes between messages is a grey row tagged `app`. Rows
@@ -577,13 +582,15 @@ takes the film's place.
   actor's colour with no fill, so it reads apart from a message, and at the row's end a status pill, Completed,
   Error, Running or Not run. An approval is a Confirmation, a shield and Waiting, Approved or Rejected; a child run is
   a Subagent line, Running or Completed. The film says which an event is (`kind` in `film-kit.mjs`); nothing is read
-  from a label. A row's form never changes after it appears, so no row grows or shrinks; on a phone a call's status
-  stands under its text. The panel names the event as its row does and repeats its status.
+  from a label. A row's form never changes after it appears, so no row grows or shrinks; where the log is narrow,
+  as on a phone or beside a Run trace's panel at 1100px, a call's status stands under its text, so the text keeps
+  the room its code needs. The panel names the event as its row does and repeats its status.
 - **The window's readout.** A bar that is the next request against its window reads out what it fills, as the
   Context element does: at the bar's right in a lean film, in place of the total otherwise, and on a phone on the
   line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
-  or a request filling its window. Something not yet recorded is hatched in its actor's colour. What a provider read
+  or a request filling its window. Something not yet recorded is hatched in its actor's colour, the stripes thinned
+  in dark so the name over them keeps 4.5:1. What a provider read
   from its cache keeps its full colour, so a colour always says whose a part is and never whether it was cached; a
   bracket in `accent` under the bar spans the cached run from the bar's start, in films and in requests drawn to scale
   alike. A bar drawn past its
@@ -595,7 +602,8 @@ takes the film's place.
   and messages, and distinguishes the next request preview from a sent request.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
-  1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
+  1356px window. The code keeps one size: on a narrower window a long line wraps under its own start, after an
+  opening bracket or at a dot between names, as a row's label does, and never inside a name.
 - **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
   It shows no count and no hint, and each of its bars carries its name at the left, at reading
   size, with no total. A film takes this form with `lean`. Every Run trace takes it too, with a wider column for the
@@ -608,7 +616,9 @@ takes the film's place.
 
 - **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
   stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
-  puts each on its own line. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
+  puts each on its own line. A label wraps after an opening bracket, at a dot between names or after a comma with no
+  space; a short call stays whole with the brackets and the comma or colon after it, so no line starts with them, and
+  a hyphenated name is one word. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's

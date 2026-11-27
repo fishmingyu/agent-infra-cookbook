@@ -162,19 +162,27 @@ test("a bar's legend names each narrow part whole, wrapping to more lines, and a
   assert.ok(!/overflow-x: auto/.test(rule(phone, ".player-head .player-segmented")));
 });
 
-test("a player's panel keeps its height, and where it holds more, as on a phone, it scrolls and fades that edge", () => {
+test("a player's panel and log keep their height, and where one still holds more, it scrolls and fades that edge", () => {
   const css = read("player.css");
-  // Under 1024px the panel keeps a fixed height, so the transport under it never moves.
-  assert.match(block(css, "@media (max-width: 1023px)", ".player-panel"), /\.player-panel \{\s*height: 340px;/);
+  // Under 1024px the panel keeps a fixed height, so the transport under it never moves: room for the note, the key
+  // point and some lines of code, whose own box scrolls to the line that ran.
+  const stacked = block(css, "@media (max-width: 1023px)", ".player-panel");
+  assert.match(stacked, /\.player-panel \{\s*height: 420px;/);
+  assert.match(stacked, /\.player\[data-run-trace\] \.player-panel \{\s*height: 480px;/);
   assert.match(rule(css, ".player-panel"), /overflow-y: auto;/);
-  // The edge past which there is more fades, as a figure's does inside its card.
-  assert.match(rule(css, '.player-panel[data-more="below"]'), /mask-image: linear-gradient\(to bottom, black calc\(100% - 32px\), transparent\);/);
-  assert.match(rule(css, '.player-panel[data-more="above"]'), /mask-image: linear-gradient\(to top,/);
-  assert.match(rule(css, '.player-panel[data-more="above below"]'), /mask-image: linear-gradient\(to bottom, transparent, black 32px,/);
+  // The edge past which there is more fades, as a figure's does inside its card: the panel's, and the log's, so a
+  // row it has scrolled past is never cut through its text. A keyboard's ring round the log is drawn whole.
+  const fade = (more) => rule(css, `.player-panel[data-more="${more}"],\n.player-log[data-more="${more}"]`);
+  assert.match(fade("below"), /mask-image: linear-gradient\(to bottom, black calc\(100% - 32px\), transparent\);/);
+  assert.match(fade("above"), /mask-image: linear-gradient\(to top,/);
+  assert.match(fade("above below"), /mask-image: linear-gradient\(to bottom, transparent, black 32px,/);
+  assert.match(rule(css, ".player-log:focus-visible"), /outline: 2px solid var\(--accent\);/);
+  assert.ok(css.lastIndexOf(".player-log:focus-visible {\n  mask-image: none;\n}") > css.indexOf('.player-log[data-more="above below"]'));
   const player = read("player.mjs");
-  assert.match(player, /if \(panel\.scrollTop \+ panel\.clientHeight < panel\.scrollHeight - 1\) more\.push\("below"\);/);
-  assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
-  assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n\s+edges\(\);/);
+  assert.match(player, /for \(const box of \[panel, log\]\) \{/);
+  assert.match(player, /if \(box\.scrollTop \+ box\.clientHeight < box\.scrollHeight - 1\) more\.push\("below"\);/);
+  assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);\n\s+log\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
+  assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n[^]*?\n\s+edges\(\);\n\s+\}/);
 });
 
 test("code in a lesson's words is set alike everywhere: in its notes, its resources and its lead-ins", () => {
@@ -376,5 +384,8 @@ test("on a phone an event's data takes its whole row in Events, and an SSE event
   assert.match(phone, /\.rq-events li \{ grid-template-columns: 64px 1fr;/);
   assert.match(phone, /\.rq-events li > span \{ grid-column: 1 \/ -1;/);
   for (const file of ["request-ui.mjs", "stream-replay.mjs"])
-    assert.match(read(file), /row\.kind === "SSE" \? highlightJSON\(row\.detail\)\.replace\(\/,\(\?!\[\^<\]\*>\)\/g, ",<wbr>"\)/);
+    assert.match(read(file), /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  assert.ok(read("highlight.mjs").includes('export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\\/span>):/g, "$&<wbr>");'));
+  // An event's data that wraps hangs under its own start, as a raw line does.
+  assert.match(read("request.css"), /\n\.rq-events li > span \{ padding-left: 2ch; text-indent: -2ch; \}/);
 });

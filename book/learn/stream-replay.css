@@ -32,7 +32,8 @@
 .stream-replay .rq-output-panel { height: 400px; min-height: 0; overflow: auto; }
 .stream-replay #panel-request { padding: 20px 24px; }
 .stream-replay #panel-request .rq-json { height: auto; border-top: 0; padding: 0; background: transparent; }
-/* One block per received line, ruled off like an event; a wrapped line hangs under its own start. */
+/* One block per received line, ruled off like an event; a wrapped line hangs under its own start, and breaks at a
+   space or after a comma between fields (fieldBreaks), inside a word only where the word alone is wider than the pane. */
 .stream-replay-raw { font: var(--text-xs) / 1.6 var(--mono); }
 /* What a panel says while it holds nothing is a sentence of the page's, not data. */
 .stream-replay-empty { font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
@@ -41,7 +42,7 @@
   padding: 7px 0 7px 2ch;
   border-bottom: 1px solid var(--line);
   text-indent: -2ch;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* What the latest event added is filled, in the answer and on the raw lines that carried it. While a stream is
    open a caret stands where the answer last grew. A response without a stream arrives as one piece. */

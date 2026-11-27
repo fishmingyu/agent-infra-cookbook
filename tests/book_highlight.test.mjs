@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { readFileSync } from "node:fs";
-import { hangingLines, hangStyle, highlightJSON, highlightPython } from "../book/learn/highlight.mjs";
+import { fieldBreaks, hangingLines, hangStyle, highlightJSON, highlightPython } from "../book/learn/highlight.mjs";
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
 const plain = (markup) => markup.replace(/<[^>]+>/g, "").replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
@@ -41,6 +41,20 @@ test("text is escaped, and a decoration never reaches a key or a comment", () =>
     '{<span class="syntax-key">&quot;x&quot;</span>: <span class="syntax-string">&quot;<b>x</b>&quot;</span>}',
   );
   assert.equal(highlightPython("x  # x", tag), '<b>x</b>  <span class="syntax-comment"># x</span>');
+});
+
+test("compact JSON breaks after a comma between its fields or a key's colon, never inside a tag or a name", () => {
+  const line = 'data: {"id":"chatcmpl-1","object":"chat.completion.chunk","choices":[{"delta":{"content":"a, b: c"}}]}';
+  const markup = fieldBreaks(highlightJSON(line));
+  assert.equal(plain(markup), line);
+  // Each comma outside a tag and each key's colon is a break point, and nothing else: not the colon of `data:` or of
+  // a string's words, nothing inside a tag and nothing between two letters.
+  assert.equal((markup.match(/,<wbr>/g) || []).length, (line.match(/,/g) || []).length);
+  assert.deepEqual([...markup.matchAll(/<span class="syntax-key">([^<]*)<\/span>:<wbr>/g)].map((m) => plain(m[1])),
+    ['"id"', '"object"', '"choices"', '"delta"', '"content"']);
+  assert.equal((markup.match(/:<wbr>/g) || []).length, 5);
+  assert.ok(![...markup.matchAll(/<[^>]*>/g)].some((tag) => tag[0].includes("wbr") && tag[0] !== "<wbr>"));
+  assert.ok(!/\w<wbr>\w/.test(markup));
 });
 
 test("a line of code that wraps hangs two places in from its own start, never at the line's left edge", () => {
