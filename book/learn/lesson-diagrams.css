@@ -149,6 +149,10 @@
 /* A bar's name and status stay inside it: the name ends in an ellipsis, and the player narrows a status too wide for
    the bar (.is-tight, then .is-dot). */
 .schedule-bar > :is(.diagram-name, .diagram-status) { min-width: 0; max-width: 100%; }
+/* A schedule keeps the width it has in a desktop's card, at which its bars hold their names and statuses: a narrower
+   card scales the whole scene (stageZoom), so its words shrink together rather than each bar giving its words up. On
+   a phone it scrolls instead, at its least width per unit of time (below). */
+.lesson-diagram .diagram-scene:has(.diagram-schedule) { min-width: 1040px; }
 .schedule-bar .diagram-label { min-width: 0; overflow: hidden; white-space: nowrap; }
 /* A name the bar cannot hold whole is left out (lesson-diagrams.mjs, fit); the bar's title says it. */
 .schedule-bar .diagram-label.is-unnamed { visibility: hidden; }
@@ -196,8 +200,6 @@
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])[data-tone="active"] {
   --status-ink: var(--fig-tool-on-active);
 }
-/* A request of one second holds "Request 2" and a wait "wait_tasks" whole, so a narrower card scales the scene. */
-[data-lesson-diagram="async"] .diagram-scene:has(.diagram-schedule) { min-width: 1060px; }
 [data-lesson-diagram="async"] .diagram-lane { min-height: 45px; }
 [data-lesson-diagram="async"] .diagram-lane-bars { min-height: 44px; }
 [data-lesson-diagram="async"] .schedule-queue {
@@ -949,9 +951,6 @@
 .tree-version .diagram-detail { grid-column: 1 / -1; font-size: var(--text-xs); }
 .diagram-paths [data-link].is-unseen { visibility: hidden; }
 .diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }
-/* Eleven one-step columns: the figure keeps this width, scaled to a narrower card, and on a phone scrolls as every
-   schedule does. */
-[data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 820px; }
 
 /* Resolved: the task's own checks, the agent's patch, the two graders and the audit, on one axis of steps. A run of
    the tests in the sandbox is in the tools' colour, as Evolve a Program draws its runs; a verdict that fails is a
@@ -965,4 +964,3 @@
   --bar-ink: var(--fig-tool);
 }
 [data-lesson-diagram="resolved"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
-[data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 910px; }

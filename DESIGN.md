@@ -368,8 +368,8 @@ in the configuration column. Status uses text as well as semantic colour.
   `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
   of text it replaced, so a bar keeps its height. A bar's name and status never leave it: a name the bar cannot hold
   whole is left out, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title
-  says both. A schedule whose short bars must keep their names (Async Tools) sets a least width for its scene, so a
-  narrower card scales it instead.
+  says both. A schedule keeps the width it has in a desktop's card (1040px), so a narrower card scales the whole scene
+  and every word shrinks together instead of a bar giving its words up.
   On a phone neither is cut: the schedule keeps a least width for each unit of time and scrolls inside its card
   (see "A figure fits its card").
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
