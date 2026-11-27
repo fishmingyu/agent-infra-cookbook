@@ -210,8 +210,9 @@ class Bubblewrap(Sandbox):
 
     def available(self) -> bool:
         path = shutil.which(self.binary)  # user namespaces can be disabled even where bwrap is installed
+        # The probe mounts /dev as wrap() does: a Python built without getrandom reads /dev/urandom as it starts.
         return (sys.platform.startswith("linux") and path is not None and seccomp.supported()
-                and _succeeds([path, "--ro-bind", "/", "/", "--unshare-user", "--",
+                and _succeeds([path, "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-user", "--",
                                sys.executable, "-I", str(SECCOMP), "--", "true"]))
 
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:

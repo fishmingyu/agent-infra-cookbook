@@ -208,6 +208,10 @@ reaches the command as `502 Bad Gateway` with the parent's answer.
 `choose("auto")` picks bubblewrap on Linux when it can create user namespaces
 (`sudo apt install bubblewrap`), Seatbelt on macOS, and otherwise `none`.
 Naming a backend that is not available is an error, not a silent fallback.
+`Bubblewrap.available()` starts the seccomp helper under bubblewrap with the
+same `/dev` a run mounts, since a Python built without `getrandom` reads
+`/dev/urandom` as it starts; without it, the probe failed where bubblewrap
+works and `auto` fell back to `none`.
 
 bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
 mounts the workspace after it: read-only, or writable with its protected

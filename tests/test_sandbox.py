@@ -246,6 +246,21 @@ def test_auto_prefers_bwrap_then_seatbelt_then_none(monkeypatch, bwrap, seatbelt
     assert choose("auto").name == expected
 
 
+def test_the_bwrap_probe_mounts_dev_as_a_run_does(monkeypatch):
+    # A Python built without getrandom reads /dev/urandom as it starts, so a probe without /dev would fail where
+    # bubblewrap works, and auto would fall back to no sandbox.
+    import agent.tools.shell.sandbox as sandbox_module
+    probes = []
+    monkeypatch.setattr(sandbox_module.sys, "platform", "linux")
+    monkeypatch.setattr(sandbox_module.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(sandbox_module.seccomp, "supported", lambda: True)
+    monkeypatch.setattr(sandbox_module, "_succeeds", lambda argv: probes.append(argv) or True)
+    assert Bubblewrap().available()
+    probe = probes[0]
+    assert probe[probe.index("--dev") + 1] == "/dev"
+    assert probe.index("--dev") < probe.index("--unshare-user")
+
+
 def test_an_unavailable_sandbox_is_an_error_not_a_fallback(monkeypatch):
     monkeypatch.setattr(Bubblewrap, "available", lambda self: False)
     with pytest.raises(ValueError, match="the bwrap sandbox is not available here"):
