@@ -64,6 +64,18 @@ test("the coding figures say each step in a short sentence, and name no runtime 
   assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
 });
 
+test("a worker and the one that replaces it share a place, so one of them is drawn at every frame", () => {
+  for (const id of HOLDERS) {
+    const figure = flowMarkup(id);
+    if (!figure.includes('data-part="worker-b"')) continue;
+    assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"), id);
+    frames(id).forEach((state, n) => {
+      const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
+      assert.equal(drawn.length, 1, `${id} frame ${n}: ${drawn.join(", ")}`);
+    });
+  }
+});
+
 test("a crash takes the worker process and its memory, and the journal and the order system keep theirs", () => {
   const figure = flowMarkup("durable");
   // One process outline for each worker, in the same place; the journal and the order system stand outside it.

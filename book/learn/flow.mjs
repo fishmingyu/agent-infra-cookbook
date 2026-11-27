@@ -2229,6 +2229,7 @@ const tracing = {
   stages: [
     {
       name: "Save first",
+      hide: BEFORE_CRASH,
       frames: [
         { caption: "The parent run starts, and its span is saved first.",
           ...startHidden({ hand: [550, 72], binding: spanRow(1), read: [392, 240], act1: spanRow(2, 1),
