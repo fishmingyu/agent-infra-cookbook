@@ -1579,8 +1579,9 @@ li {
   }
 }
 
-/* The code behind a lesson and the command that runs its example: two tabs of one card under the figures. Both
-   panels share one cell, so the card keeps the taller one's height and switching moves nothing under it. */
+/* The code behind a lesson and the command that runs its example: two tabs of one card under the figures. Each
+   panel takes its own height, so the Run tab's few lines stand over no empty band the Code tab's taller box would
+   leave; the tabs stay where they are, and only what is under the card moves. */
 .code-card {
   display: grid; margin: 0 0 32px; overflow: hidden;
   border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
@@ -1594,8 +1595,8 @@ li {
 .code-tabs [role="tab"]:hover { color: var(--ink); background: none; }
 .code-tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .code-panels { display: grid; }
-.code-panel { grid-area: 1 / 1; min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
-.code-panel[aria-hidden="true"] { visibility: hidden; }
+.code-panel { min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
+.code-panel[aria-hidden="true"] { display: none; }
 .code-snippet { min-width: 0; margin: 0; }
 .code-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
 .code-file a {
@@ -1695,9 +1696,6 @@ li {
 .code-note { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 @media (max-width: 600px) {
   .code-panel { padding: 14px 14px 16px; }
-  /* On a phone each panel takes its own height: the Run tab's few lines no longer stand over the empty band the Code
-     tab's taller box leaves. */
-  .code-panel[aria-hidden="true"] { display: none; }
   .code-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .code-copy { padding: 0 8px; }
 }

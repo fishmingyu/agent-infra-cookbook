@@ -265,9 +265,9 @@ arrow keys follow those two when nothing on the page has the focus. A line under
 the heading parts it from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
 Under the teaching material and above the idea to keep, a card has two tabs: **Code**, the question's
 `snippets` with their line numbers, a link to those lines on GitHub and a copy button, and **Run**, the example's
-command, with `uv` or `python3` (the choice is kept in the browser), its docstring and whether it needs a key. Both
-panels share one cell, so switching moves nothing under the card; on a phone each takes its own height, so the Run
-tab's few lines leave no empty band, and the code's box finds its marks again as the Code tab returns.
+command, with `uv` or `python3` (the choice is kept in the browser), its docstring and whether it needs a key. Each
+panel takes its own height at every width, so the Run tab's few lines leave no empty band; the tabs stay where they
+are, and the code's box finds its marks again as the Code tab returns.
 Lessons with resources (06, 10, 13, 20, 22–33, 38–42 and 45–48) place static evidence and demonstrations in their authored order. **Go deeper** lists their event film as the Run trace and opens it under its lists.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question in the course's order. In the sidebar and the learning path a unit

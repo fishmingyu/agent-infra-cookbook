@@ -204,8 +204,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
   </section>`;
 }
 
-// Tabs switch in place: both panels share one cell, so the card keeps the taller one's height and nothing under it
-// moves. Copy writes the code or the command to the clipboard, and selects it where the clipboard is refused.
+// Tabs switch in place, each panel at its own height: the tabs stay put and only what is under the card moves. Copy writes the code or the command to the clipboard, and selects it where the clipboard is refused.
 let following = null;
 
 export function mountCodeCard(root) {

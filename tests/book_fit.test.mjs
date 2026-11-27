@@ -398,9 +398,11 @@ test("the sidebar, search's results and the code card's panels fit what they hol
   const app = read("app.mjs");
   assert.match(app, /const nav = watchEdges\(app\.querySelector\("\.lesson-nav"\)\);/);
   assert.match(app, /releaseResults = watchEdges\(searchDialog\.querySelector\("\.search-results"\)\);/);
-  // On a phone each of the code card's panels takes its own height, and the code's box finds its marks on its return.
-  const phone = block(read("styles.css"), "@media (max-width: 600px)", ".code-panel { padding: 14px 14px 16px; }");
-  assert.match(phone, /\.code-panel\[aria-hidden="true"\] \{ display: none; \}/);
+  // At every width each of the code card's panels takes its own height, so the Run tab leaves no empty band under it,
+  // and the code's box finds its marks on its return.
+  const styles = read("styles.css");
+  assert.match(styles, /\n\.code-panel\[aria-hidden="true"\] \{ display: none; \}/);
+  assert.ok(!/\.code-panel \{[^}]*grid-area/.test(styles), "the panels no longer share one cell");
   assert.match(read("code-card.mjs"), /if \(name === "code" && marked !== null\) mark\(marked, "instant"\);/);
 });
 
