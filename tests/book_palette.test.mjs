@@ -115,6 +115,31 @@ test("a part outside the runtime takes the group outline in a still figure and i
   }
 });
 
+test("a role chip keeps its word at 4.5:1 on its tint over every row it stands on, in both themes", () => {
+  const css = read("player.css");
+  const chip = css.match(/\n\.player-chip \{([^}]*)\}/)[1];
+  // The word is the actor's colour mixed with ink; the tint is the actor's colour, thinned over the row under it.
+  const word = Number(chip.match(/\n {2}color: color-mix\(in srgb, var\(--actor\) (\d+)%, var\(--ink\)\);/)[1]) / 100;
+  const tint = Number(chip.match(/\n {2}background: color-mix\(in srgb, var\(--actor\) (\d+)%, transparent\);/)[1]) / 100;
+  const aside = Number(css.match(/\.player-row\.is-aside button \{\s*background: color-mix\(in srgb, var\(--actor-runtime\) (\d+)%, transparent\);/)[1]) / 100;
+  const over = (hex, ground, p) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * p
+    + parseInt(ground.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+  for (const [theme, set] of [["light", light], ["dark", dark]]) {
+    // A chip stands on the card, the page, a sunken lead-in row or panel, the stage, a selected row, a failed or a
+    // warned one, a new piece, and a row of the app's own work.
+    const rows = { surface: set.surface, paper: set.paper, sunken: set.sunken, stage: set.stage,
+      "accent-pale": set["accent-pale"], "danger-pale": set["danger-pale"], "warn-pale": set["warn-pale"],
+      "ok-pale": set["ok-pale"], aside: over(set["actor-runtime"], set.surface, aside) };
+    for (const actor of ["you", "model", "tool", "session", "runtime", "error"]) {
+      const colour = set[`actor-${actor}`];
+      for (const [name, row] of Object.entries(rows)) {
+        const ratio = contrast(over(colour, set.ink, word), over(colour, row, tint));
+        assert.ok(ratio >= 4.5, `${theme}: ${actor} on ${name} is ${ratio.toFixed(2)}`);
+      }
+    }
+  }
+});
+
 test("a film's part not yet recorded keeps its name at 4.5:1 on its stripes, in both themes", () => {
   const css = read("player.css");
   // The stripes are the actor's fill, thinned in dark, over the track's sunken ground; the name is in ink.

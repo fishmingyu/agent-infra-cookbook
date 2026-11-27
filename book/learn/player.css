@@ -458,13 +458,16 @@
     opacity: 0;
   }
 }
+/* A role chip: its word in the actor's colour a step towards `ink`, darker in light and lighter in dark, on a tint of
+   the actor. A chip often stands on a row with a fill of its own (a selected row, a failed one, a sunken lead-in row),
+   and the word keeps 4.5:1 on every one of them in both themes. */
 .player-chip {
   justify-self: start;
   white-space: nowrap;
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--actor) 13%, transparent);
-  color: var(--actor);
+  color: color-mix(in srgb, var(--actor) 80%, var(--ink));
   font: 400 var(--text-xs) / 1.2 var(--mono);
 }
 /* A label may hold a line break, when an event carries two things. It wraps where rowLabel lets code wrap, and

@@ -160,6 +160,11 @@ mixes 16% to 22% for the fill and 56% to 64% for the outline, each hue its own s
 apart, and 28% where a part is in use (18% in light). The line round a group of parts, such as a process or the
 runtime, is `line-strong` in light and three parts `wire` to one part `surface` in dark, where `line-strong` is lost.
 
+A role chip (`user`, `assistant`, `tool`, `app`) is a 13% tint of its actor's colour, which lets the row under it
+show through, and its word is the actor's colour mixed four parts to one with `ink`: a step darker in light and
+lighter in dark. The word so keeps 4.5:1 on every row a chip stands on, in both themes: `surface`, `paper`,
+`sunken`, `stage`, a selected row's `accent-pale`, the states' pale fills and the app's grey rows.
+
 Code is coloured by one rule wherever the book shows it: a film's code panel, a walkthrough's panes, and a request or
 response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
 
