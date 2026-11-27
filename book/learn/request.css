@@ -264,13 +264,19 @@
 }
 .rq-response > .rq-metrics { flex-shrink: 0; }
 
-/* Keep both columns in one bounded scroll area, with measurements always visible. */
+/* Side by side, the workbench keeps one height, with its tabs over each column and the measurements under the reply
+   always in view. Each column's view scrolls on its own under its tabs, so opening More options scrolls the form and
+   not the reply, and a long list of events scrolls the events and not the form; the edge a view holds more past
+   fades (edges.mjs), so no line is cut through its letters at the tabs or the measurements. */
 @media (min-width: 1101px) {
-  .rq-workbench { height: var(--workbench-height); overflow: auto; overscroll-behavior: contain;
-    scrollbar-gutter: stable; }
+  .rq-workbench { height: var(--workbench-height); grid-template-rows: minmax(0, 1fr); overflow: clip; }
+  .rq-config, .rq-response { display: flex; flex-direction: column; min-height: 0; }
+  .rq-inspect { min-height: 0; }
+  .rq-workbench [role="tabpanel"] { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .rq-config > .rq-send { flex: none; }
   .rq-empty { height: min(280px, calc(var(--workbench-height) - 150px)); }
-  .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { top: 0; }
-  .rq-response > .rq-metrics { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
+  .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { position: static; }
+  .rq-response > .rq-metrics { position: static; }
 }
 
 .rq-request-toolbar .rq-badge.is-invalid { color: var(--danger); }

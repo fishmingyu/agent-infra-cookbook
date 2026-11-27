@@ -278,6 +278,11 @@ export function followLeft({ span, whole = span, last, head }, { left, width, ma
   return Math.abs(clamped - left) < 1 ? null : clamped;
 }
 
+// Where a stage that scrolls stands on a figure's first frame, whichever way the reader comes back to it (its stage,
+// Home, Replay): where it opens, on what the frame is about (`focus`, as followLeft takes it) as seen from the stage's
+// left edge, and at that edge where the frame names nothing.
+export const flowOpening = (focus, view) => (focus && followLeft(focus, { ...view, left: 0 })) ?? 0;
+
 // Where the view goes for a frame, so what the frame sends is seen to leave: `end`, where it stands once the frame
 // has played (followLeft, or null where it stays), and `start`, where it stands as the frame begins, or null where
 // it goes straight to `end`. Where what travels sets off (`move.source`) would show at `end`, or a view centred on

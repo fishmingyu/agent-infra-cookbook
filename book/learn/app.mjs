@@ -15,7 +15,7 @@ import { mountRequest } from "./request-ui.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { fitStills, leadIn, leadSections, partLink, takeawaysMarkup } from "./lead-ins.mjs";
+import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
@@ -651,7 +651,8 @@ function render(focus = true) {
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   mountCodeCard(app);
-  releaseStills = fitStills(app);
+  const [stills, loops] = [fitStills(app), restLoops(app)];
+  releaseStills = () => { stills(); loops(); };
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
@@ -863,22 +864,23 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// On a phone the sidebar is a drawer over the page. Closed, it is inert, so Tab never walks the links it holds off the
-// screen; opened, the focus goes into it, on the current lesson, and closed again it comes back to the menu button.
-const phone = matchMedia("(max-width: 720px)");
+// Under 1280px, on a tablet as on a phone, the sidebar is a drawer over the page, so a lesson's column is wide enough
+// for its figures (styles.css). Closed, it is inert, so Tab never walks the links it holds off the screen; opened,
+// the focus goes into it, on the current lesson, and closed again it comes back to the menu button.
+const drawer = matchMedia("(max-width: 1279px)");
 function setMenu(open, { focus = true } = {}) {
   document.body.classList.toggle("menu-open", open);
   const button = document.querySelector(".mobile-menu");
   button?.setAttribute("aria-expanded", String(open));
   const sidebar = document.querySelector(".sidebar");
   if (!sidebar) return;
-  sidebar.inert = phone.matches && !open;
-  if (!focus || !phone.matches) return;
+  sidebar.inert = drawer.matches && !open;
+  if (!focus || !drawer.matches) return;
   const current = sidebar.querySelector('[aria-current="page"]') ?? sidebar.querySelector("a[href]");
   if (open) current?.focus({ preventScroll: true });
   else button?.focus({ preventScroll: true });
 }
-phone.addEventListener("change", () => setMenu(false, { focus: false }));
+drawer.addEventListener("change", () => setMenu(false, { focus: false }));
 
 document.addEventListener("keydown", (event) => {
   if (

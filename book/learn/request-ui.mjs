@@ -2,6 +2,7 @@ import { fieldBreaks, hangingLines, highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown }
   from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
+import { watchEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
@@ -204,9 +205,12 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (!event.target.closest(".rq-hint")) closeHints();
   }, { signal: lifetime.signal });
   syncForm(); themeLabel(); preview();
+  // Side by side, each column's view scrolls under its tabs on its own, and fades the edge it holds more past.
+  const releaseEdges = [...root.querySelectorAll(".rq-workbench [role=tabpanel]")].map((panel) => watchEdges(panel));
   return () => {
     active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort();
     releaseTabs.forEach((release) => release());
+    releaseEdges.forEach((release) => release());
   };
 }
 

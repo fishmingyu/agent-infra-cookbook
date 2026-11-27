@@ -580,6 +580,11 @@
     margin-inline: calc(-1 * var(--scene-padding));
   }
   .team-board-head { margin-inline: 30px; }
+  /* A Session's rows sit closer than on a wider card, a line of a notice a little tighter, so the room the run's rows
+     keep is as short as it can be: the lead's four rows reserve it from the first frame. */
+  .team-slot { gap: 3px; }
+  .team-row { min-height: 26px; padding: 3px 8px; column-gap: 6px; }
+  .team-row :is(.team-text, .diagram-detail) { line-height: 1.3; }
   /* Handoffs' places under its roles do the same: each row its name over its words and status, clear of the edges,
      and each call or answer of the reply as wide as the row, the call and its status over what it returned. */
   .hand-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 30px; }

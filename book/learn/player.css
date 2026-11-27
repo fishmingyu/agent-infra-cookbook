@@ -282,15 +282,19 @@
   font: 400 var(--text-xs) / 14px var(--mono);
   color: var(--muted);
 }
+/* A name stands on one line where the line holds it; one longer than the whole line, as a reply quoted as the name
+   of its part, wraps at its spaces under its own start, its swatch beside its first line. */
 .player-legend span {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 5px;
-  white-space: nowrap;
+  max-width: 100%;
 }
 .player-swatch {
+  flex: none;
   width: 10px;
   height: 10px;
+  margin-top: 2px;
   border-radius: 2px;
   background: var(--actor-fill);
 }
@@ -613,7 +617,7 @@
 .player[data-run-trace] .player-now-head code {
   display: block;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 .player[data-run-trace] .player-key strong {
@@ -815,3 +819,6 @@
 .player-label .player-call { display: inline-block; max-width: 100%; }
 /* A hyphenated name, such as a task's or a file's, is one word: it never breaks at its hyphen. */
 .player-label .player-word { white-space: nowrap; }
+/* A Run trace's panel names its event the same way, so a call breaks after its bracket, never inside a name. */
+.player[data-run-trace] .player-now-head .player-call { display: inline-block; max-width: 100%; }
+.player[data-run-trace] .player-now-head .player-word { white-space: nowrap; }

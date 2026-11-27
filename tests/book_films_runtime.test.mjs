@@ -258,9 +258,24 @@ test("the system film's Request bar holds only what chat() sent, and its panel p
 test("the code's box scrolls to a line's top and fades the edge it scrolls past, so no line is cut through its letters", () => {
   assert.equal(snapToLine(47, [8, 27, 46, 65]), 46);
   assert.equal(snapToLine(3, [8, 27]), 0);
+  // A target past the farthest the box scrolls is taken there first, so the box stops on a line top it can reach and
+  // never shows a line's tail at its top, as Isolation's phone Run trace did ("c', command])", R5-07).
+  assert.equal(snapToLine(90, [8, 27, 46, 65, 84], 66), 65);
+  assert.equal(snapToLine(90, [8, 27, 46, 65, 84]), 84);
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   assert.match(css, /\.player-code pre\[data-more="above below"\] \{\n {2}mask-image/);
   const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
-  assert.match(source, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]/);
-  assert.match(source, /pre\.scrollTo\(\{ top: snapToLine\(to, tops\)/);
+  assert.match(source, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]\.filter\(Boolean\)\) markEdges\(box\);/);
+  assert.match(source, /pre\.scrollTo\(\{ top: snapToLine\(to, tops, pre\.scrollHeight - pre\.clientHeight\)/);
+});
+
+test("a Run trace's panel names a call whole or breaks it after its bracket, never inside a name (R5-08)", () => {
+  const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
+  assert.match(source, /<code title="\$\{escape\(event\.label\)\}">\$\{\s+trace \? rowLabel\(event\.label\) : escape\(event\.label\)\}<\/code>/);
+  assert.equal(rowLabel('expense(member="ada") → amount 310'),
+    '<span class="player-call">expense(<wbr>member=&quot;ada&quot;)</span> → amount 310');
+  const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
+  assert.match(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: break-word;/);
+  assert.doesNotMatch(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: anywhere/);
+  assert.match(css, /\.player\[data-run-trace\] \.player-now-head \.player-call \{ display: inline-block; max-width: 100%; \}/);
 });

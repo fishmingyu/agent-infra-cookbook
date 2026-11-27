@@ -3,8 +3,8 @@ import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { glideFor, MOTION, panAlong } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis, plain } from "./text.mjs";
-import { announceStage, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode, timelineFrame,
-  timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
+import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode,
+  timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -156,8 +156,9 @@ export function lessonDiagramMarkup(id) {
     aria-labelledby="lesson-diagram-title" tabindex="0">
     ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
     <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
-    <div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${now}</div></div>
-    ${timelineMarkup(plan, stage)}
+    <div class="figure-foot"><div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
+      now}</div></div>
+    ${timelineMarkup(plan, stage)}</div>
   </section>`;
   return diagram.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading">${title}<p>${
     escape(diagram.subtitle)}</p></div>${figure}</div>` : figure;
@@ -498,14 +499,6 @@ export function mountLessonDiagram(root, id) {
 
   function togglePlayback() {
     if (timer !== null) return pause();
-    requestAnimationFrame(() => {
-      if (!el.isConnected) return;
-      const inset = parseFloat(getComputedStyle(el).scrollMarginTop);
-      const bounds = el.getBoundingClientRect();
-      if (bounds.top < inset || bounds.bottom > innerHeight) {
-        window.scrollBy({ top: bounds.top - inset, behavior: "instant" });
-      }
-    });
     // Replay goes back to the first frame, whose sentence the reader has read, and moves on a frame later.
     if (finished) {
       finished = false;
@@ -623,6 +616,7 @@ export function mountLessonDiagram(root, id) {
   phone.addEventListener("change", refitPhone);
   fitScene();
   const releaseGuides = mountTimelineGuides(el);
+  const releaseFoot = holdFoot(el);
   paint();
   return () => {
     clearTimeout(timer);
@@ -637,5 +631,6 @@ export function mountLessonDiagram(root, id) {
     phone.removeEventListener("change", refitPhone);
     document.removeEventListener("visibilitychange", visibility);
     releaseGuides();
+    releaseFoot();
   };
 }

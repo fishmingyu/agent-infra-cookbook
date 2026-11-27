@@ -1037,6 +1037,62 @@ export function fitStills(root) {
   return () => column.disconnect();
 }
 
+// A picture that keeps moving (a request's round trip, a stream, the MCP Client's two streams) plays only while it is
+// on the screen, holding where it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests
+// as it stands without motion (`data-motion="still"`, lead-ins.css): nothing moves for longer than a reader can
+// pause it. Choosing what it shows (Discover, Call) plays it again. Returns a function that stops watching.
+const LOOPS = ".sf-trip, .sf-stream, .sf-flowline";
+export const LOOP_CYCLES = 3;
+// How long a picture plays: its cycles, and the latest of its pieces to set off.
+export const loopPlay = (timings, cycles = LOOP_CYCLES) =>
+  Math.max(0, ...timings.map(({ duration, delay }) => cycles * duration + Math.max(0, delay)));
+export function restLoops(root) {
+  const figures = [...new Set([...root.querySelectorAll(LOOPS)].map((node) => node.closest(".lead-figure")))]
+    .filter(Boolean);
+  if (!figures.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const left = new Map(), started = new Map(), timers = new Map();
+  const timings = (figure) => figure.getAnimations({ subtree: true }).map((animation) => {
+    const { duration, delay } = animation.effect.getComputedTiming();
+    return { duration: Number(duration) || 0, delay: Number(delay) || 0 };
+  });
+  const rest = (figure) => { figure.dataset.motion = "still"; left.delete(figure); };
+  const hold = (figure) => {
+    clearTimeout(timers.get(figure));
+    if (figure.dataset.motion !== "run") return;
+    left.set(figure, Math.max(0, left.get(figure) - (performance.now() - started.get(figure))));
+    figure.dataset.motion = "paused";
+  };
+  const run = (figure) => {
+    if (figure.dataset.motion === "still") return;
+    if (!left.has(figure)) left.set(figure, loopPlay(timings(figure)));
+    figure.dataset.motion = "run";
+    started.set(figure, performance.now());
+    timers.set(figure, setTimeout(() => rest(figure), left.get(figure)));
+  };
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) (isIntersecting ? run : hold)(target);
+  });
+  const again = (event) => {
+    const figure = event.currentTarget;
+    clearTimeout(timers.get(figure));
+    left.delete(figure);
+    delete figure.dataset.motion;
+    requestAnimationFrame(() => run(figure));
+  };
+  for (const figure of figures) {
+    figure.dataset.motion = "paused";
+    seen.observe(figure);
+    figure.addEventListener("change", again);
+  }
+  return () => {
+    seen.disconnect();
+    for (const figure of figures) {
+      clearTimeout(timers.get(figure));
+      figure.removeEventListener("change", again);
+    }
+  };
+}
+
 // A lesson whose concepts stand in its body, where the reader first needs them, has no `takeaway` or `concepts`. A
 // core one may end on `takeaways`, under the heading of the idea to keep: one to three points the body has already
 // taught, to carry away, each a line of its own. "" for a lesson without them.

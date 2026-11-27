@@ -5,6 +5,7 @@
 import { fieldBreaks, hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { acceptResponse, clipped, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
+import { lineTops, snapToLine, watchEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 
 // Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
@@ -33,6 +34,17 @@ export function arrived(before, after) {
   let kept = 0;
   while (kept < before.length - start && kept < after.length - start && before.at(-1 - kept) === after.at(-1 - kept)) kept += 1;
   return [start, after.length - kept];
+}
+
+/**
+ * Where a panel of lines that grows scrolls to show what arrived last: the newest block's `top` at the panel's top,
+ * inside its padding `pad`, or (`at: "bottom"`) its `bottom` at the panel's foot, stopped on the top of a line the
+ * panel can reach (`tops`, each line's top in the panel's content; `max`, the farthest it scrolls), so the line at its
+ * upper edge stands whole under the fade, never cut through its letters.
+ */
+export function newestScroll({ top, bottom, tops, pad, height, max, at = "top" }) {
+  const to = at === "top" ? top - pad : bottom + pad - height;
+  return snapToLine(Math.max(0, to), tops.map((line) => line - pad), max);
 }
 
 const CARET = '<i class="stream-caret" aria-hidden="true"></i>';
@@ -180,13 +192,29 @@ export function mountStreamReplay(root) {
       status("Complete", "success"); addEvent("done", "Request finished. No history saved.");
       $("call-state").textContent = result.calls.length && result.finish === "tool_calls" ? "Ready to run" : "None";
     }
-    for (const id of ["panel-raw", "panel-events"]) $(id).scrollTop = $(id).scrollHeight;
+    showNewest();
+  }
+  // The raw lines go to the block the latest event added, its top at the panel's top where the panel can scroll so
+  // far; the events go to the latest. Either stops on a line's top it can reach, so no line is cut through its
+  // letters at the panel's top, and the edge it holds more past fades (watchEdges). A view chosen later goes there too.
+  function showNewest() {
+    for (const [id, newest, at] of [["panel-raw", ".is-new", "top"], ["panel-events", "li:last-child", "bottom"]]) {
+      const panel = $(id), block = panel.querySelector(newest);
+      if (!block || panel.hidden) continue;
+      const box = panel.getBoundingClientRect(), { top, height } = block.getBoundingClientRect();
+      const from = top - box.top - panel.clientTop + panel.scrollTop;
+      panel.scrollTop = newestScroll({ top: from, bottom: from + height, at,
+        tops: lineTops(panel, [...panel.querySelectorAll(".stream-replay-raw > *, .rq-events > li")]),
+        pad: parseFloat(getComputedStyle(panel).paddingTop), height: panel.clientHeight,
+        max: panel.scrollHeight - panel.clientHeight });
+    }
   }
   function showView(view) {
     saved.view = view;
     const tabs = [...box.querySelectorAll("[role=tab]")];
     chooseTab(tabs, tabs.find((tab) => tab.dataset.view === view));
     for (const tab of tabs) $(`panel-${tab.dataset.view}`).hidden = tab.dataset.view !== view;
+    showNewest();
   }
   // Plays the replay from its first event, with nothing kept from the replay before it. Events already seen before
   // a re-render are shown at once, at the time they arrived; the rest keep their pace.
@@ -228,6 +256,10 @@ export function mountStreamReplay(root) {
   $("stream").addEventListener("input", () => { saved.stream = $("stream").checked; preview(); });
   showView(saved.view);
   preview();
+  const releaseEdges = [...box.querySelectorAll(".rq-output-panel")].map((panel) => watchEdges(panel));
   if (saved.times.length) play();
-  return () => { active = false; clearInterval(timer); box.removeEventListener("click", onClick); releaseTabs(); };
+  return () => {
+    active = false; clearInterval(timer); box.removeEventListener("click", onClick); releaseTabs();
+    releaseEdges.forEach((release) => release());
+  };
 }

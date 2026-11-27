@@ -193,7 +193,9 @@ test("the interface calls a page a lesson, links on in title case with a drawn a
 
 test("the phone's sidebar is inert while closed, search keeps its place and its keys, and the small phone keeps the mark", () => {
   const app = learn("app.mjs");
-  assert.ok(app.includes("sidebar.inert = phone.matches && !open"));
+  // Under 1280px, on a tablet as on a phone, the sidebar is the drawer, so a lesson's column holds its figures.
+  assert.ok(app.includes('const drawer = matchMedia("(max-width: 1279px)");'));
+  assert.ok(app.includes("sidebar.inert = drawer.matches && !open"));
   assert.ok(app.includes('role="combobox"') && app.includes('role="listbox"') && app.includes("aria-activedescendant"));
   const css = learn("styles.css");
   assert.match(css, /#search-dialog \{[^}]*margin-block: 12dvh auto;/);

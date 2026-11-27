@@ -253,6 +253,12 @@
     position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center;
     background: var(--surface);
   }
+  /* A key pinned over the days fades into them, so a save that scrolls under it fades out at its edge rather than
+     standing cut as a stray letter. */
+  :is(.ta-corner, .ta-grid > .ta-key, .ta-slider > span)::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 16px; pointer-events: none;
+    background: linear-gradient(to right, var(--surface), transparent);
+  }
   .ta-save {
     flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; height: 36px; padding: 0 8px;
   }
@@ -518,12 +524,26 @@
   77.0%, 90.8% { opacity: 1; transform: none; }
   95.4%, 100% { opacity: 0; transform: none; }
 }
-/* Without motion the stream out stands whole in its glow, with no head, under its name, and Tools holds every tool. */
+/* Without motion the stream out stands whole in its glow, with no head, under its name, and Tools holds every tool.
+   A moving picture rests so too once it has played its cycles on the screen (`data-motion="still"`, restLoops). */
 @media (prefers-reduced-motion: reduce) {
   .sf-flowline .is-head { display: none; }
   .sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new { animation: none; }
   .sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new { stroke-dashoffset: 0; opacity: 1; }
 }
+.lead-figure[data-motion="still"] :is(.sf-flowline .is-head, .sf-flowline .is-head .is-light) {
+  display: none; animation: none;
+}
+.lead-figure[data-motion="still"]
+  :is(.sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new) {
+  animation: none;
+}
+.lead-figure[data-motion="still"]
+  :is(.sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new) {
+  stroke-dashoffset: 0; opacity: 1;
+}
+/* A moving picture off the screen holds where it is, and goes on from there when it is back. */
+.lead-figure[data-motion="paused"] * { animation-play-state: paused; }
 /* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
    three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
 .sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }
@@ -620,8 +640,16 @@
   .sf-joined { transform: translate(calc(-74px - var(--lane) / 2), calc(-50% - 34px)); }
   .sf-there, .sf-back { left: 50%; right: auto; transform: translate(-50%, -50%); }
   .sf-piece { opacity: 1; transform: translate(calc(66px - var(--lane) + var(--i) * 44px), -50%); }
-  .sf-piece:nth-child(n + 4) { visibility: hidden; }
+  .sf-piece:nth-child(n + 4) { display: none; }
 }
+.lead-figure[data-motion="still"] :is(.sf-piece, .sf-joined, .sf-joined i, .sf-there, .sf-back) { animation: none; }
+.lead-figure[data-motion="still"] :is(.sf-joined, .sf-joined i, .sf-there, .sf-back) { opacity: 1; }
+.lead-figure[data-motion="still"] .sf-joined { transform: translate(calc(-74px - var(--lane) / 2), calc(-50% - 34px)); }
+.lead-figure[data-motion="still"] :is(.sf-there, .sf-back) { left: 50%; right: auto; transform: translate(-50%, -50%); }
+.lead-figure[data-motion="still"] .sf-piece {
+  opacity: 1; transform: translate(calc(66px - var(--lane) + var(--i) * 44px), -50%);
+}
+.lead-figure[data-motion="still"] .sf-piece:nth-child(n + 4) { display: none; }
 /* The two pictures fit the column they stand in. Where it is narrower than the stream's full width, its arrows
    shorten; where it is narrower still, as on a phone, a picture stands upright: the parts one over another and the
    arrows running down between them, so every part stands whole. What travels keeps its timing and goes up or down
@@ -629,7 +657,8 @@
 .lead-section:has(.sf-trip, .sf-stream) { container: moving / inline-size; }
 @container moving (max-width: 920px) {
   .sf-stream { --lane: 130px; }
-  @media (prefers-reduced-motion: reduce) { .sf-stream .sf-piece:nth-child(n + 3) { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .sf-stream .sf-piece:nth-child(n + 3) { display: none; } }
+  .lead-figure[data-motion="still"] .sf-stream .sf-piece:nth-child(n + 3) { display: none; }
 }
 @container moving (max-width: 760px) {
   .sf-stream {
@@ -647,8 +676,13 @@
   @media (prefers-reduced-motion: reduce) {
     .sf-stream > .sf-joined { transform: translate(calc(-90px - 50%), calc(-22px - var(--lane) / 2)); }
     .sf-stream .sf-piece { transform: translate(-50%, calc(var(--i) * 32px)); }
-    .sf-stream .sf-piece:nth-child(n + 3) { visibility: hidden; }
+    .sf-stream .sf-piece:nth-child(n + 3) { display: none; }
   }
+  .lead-figure[data-motion="still"] .sf-stream > .sf-joined {
+    transform: translate(calc(-90px - 50%), calc(-22px - var(--lane) / 2));
+  }
+  .lead-figure[data-motion="still"] .sf-stream .sf-piece { transform: translate(-50%, calc(var(--i) * 32px)); }
+  .lead-figure[data-motion="still"] .sf-stream .sf-piece:nth-child(n + 3) { display: none; }
 }
 @container moving (max-width: 540px) {
   .sf-trip { --lane: 80px; grid-template-columns: repeat(2, 124px); grid-template-rows: 44px var(--lane) 44px; gap: 0 16px; }
@@ -662,6 +696,9 @@
   .sf-trip .sf-back { transform: translate(-50%, calc(var(--lane) + 8px)); animation-name: sf-back-up; }
   @media (prefers-reduced-motion: reduce) {
     .sf-trip .sf-there, .sf-trip .sf-back { transform: translate(-50%, calc(var(--lane) / 2 - 50%)); }
+  }
+  .lead-figure[data-motion="still"] :is(.sf-trip .sf-there, .sf-trip .sf-back) {
+    transform: translate(-50%, calc(var(--lane) / 2 - 50%));
   }
 }
 /* An upright arrow: its line turned to run down, its head at the end it points to. */

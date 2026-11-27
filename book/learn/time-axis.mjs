@@ -4,6 +4,8 @@
 // may expire; a key may be deleted. In all three cases a search finds the newest entry or nothing, never an older one.
 // The week is examples/19_retrieval.py's, which prints what a search finds on each day.
 
+import { watchEdges } from "./edges.mjs";
+
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -56,9 +58,10 @@ export function timeAxisMarkup() {
           ${DAYS.map((day, index) => `<span class="ta-day" data-day="${index}">${day}</span>`).join("")}
           ${KEYS.map(({ key, saves }, row) => `<span class="ta-key" style="grid-row:${row + 2}">${key}</span>
             <span class="ta-track" style="grid-row:${row + 2}"></span>
-            ${saves.map((save) => `<span class="ta-save is-${save.how}" style="grid-row:${row + 2};grid-column:${
-              save.day + 2} / ${save.ends + 2}" title="${escape(save.text)} ${save.how} on ${DAYS[save.ends]}"><b>${
-              escape(save.text)}</b><small>${save.how}</small></span>`).join("")}`).join("")}
+            ${saves.map((save, index) => `<span class="ta-save is-${save.how}" data-save="${key}:${index}"
+              style="grid-row:${row + 2};grid-column:${save.day + 2} / ${save.ends + 2}" title="${escape(save.text)} ${
+              save.how} on ${DAYS[save.ends]}"><b>${escape(save.text)}</b><small>${save.how}</small></span>`)
+              .join("")}`).join("")}
           <span class="ta-now" aria-hidden="true"></span>
         </div>
         <label class="ta-slider"><span>Move “now”</span><input type="range" min="0" max="${DAYS.length - 1}" step="1"
@@ -71,11 +74,40 @@ export function timeAxisMarkup() {
   </section>`;
 }
 
+// The saves a search finds on `day`, as "key:index" of KEYS, the newest first: the one saved last before the day.
+export function foundOn(day) {
+  return KEYS.flatMap(({ key, saves }) => {
+    const index = saves.findLastIndex((save) => save.day <= day);
+    return index >= 0 && saves[index].ends > day ? [{ id: `${key}:${index}`, from: saves[index].day }] : [];
+  }).sort((a, b) => b.from - a.from).map(({ id }) => id);
+}
+
+// Where a week that scrolls inside its card stands, so that what the day picked shows whole: `spans` are [from, to]
+// in the week's own x, most wanted first (the day, the newest save found on it, then the other); as many as fit
+// between the pinned keys (`key` wide) and the faded right edge (`fade` wide) stand in view, the view moved as little
+// as it can. `left` is where it stands, `width` what it shows, `max` the farthest it scrolls; null where it stays.
+export function axisScroll(spans, { left, width, key, fade, max }) {
+  let [from, to] = spans[0];
+  for (const [a, b] of spans.slice(1)) {
+    const both = [Math.min(from, a), Math.max(to, b)];
+    if (both[1] - both[0] <= width - key - fade) [from, to] = both;
+  }
+  let next = left;
+  if (from < left + key) next = from - key;
+  else if (to > left + width - fade) next = to - width + fade;
+  next = Math.max(0, Math.min(max, Math.round(next)));
+  return Math.abs(next - left) < 1 ? null : next;
+}
+
 export function mountTimeAxis(root) {
   const el = root.querySelector(".time-axis");
   if (!el) return () => {};
   const input = el.querySelector('input[type="range"]');
-  const show = () => {
+  const scroller = el.querySelector(".ta-scroll");
+  // Where the week scrolls inside the card, as on a phone, the edge it holds more past fades; its left edge holds the
+  // keys, pinned over the days that scroll under them, so only its right edge does.
+  const releaseEdges = watchEdges(scroller, "x", { fade: "right" });
+  const show = (instant = false) => {
     const day = Number(input.value);
     el.style.setProperty("--now", day);
     input.style.setProperty("--fill", `${day / (DAYS.length - 1) * 100}%`);
@@ -83,23 +115,24 @@ export function mountTimeAxis(root) {
     el.querySelector("[data-now]").textContent = DAYS[day];
     el.querySelector("[data-results]").innerHTML = KEYS.map(({ key }) => result(key, day)).join("");
     el.querySelectorAll("[data-day]").forEach((node) => node.classList.toggle("is-now", Number(node.dataset.day) === day));
-    // An axis that scrolls inside the card, as on a phone, keeps the day picked in view.
-    const scroller = el.querySelector(".ta-scroll"), now = el.querySelector(`[data-day="${day}"]`);
-    if (scroller.scrollWidth > scroller.clientWidth + 1) {
-      const view = scroller.getBoundingClientRect(), at = now.getBoundingClientRect(), key = el.querySelector(".ta-corner").offsetWidth;
-      if (at.left < view.left + key || at.right > view.right)
-        scroller.scrollTo({ left: scroller.scrollLeft + at.left - view.left - key - at.width,
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-    }
+    // A week that scrolls inside the card, as on a phone, keeps the day picked in view, and with it each save a search
+    // finds that day whole, its words and how it ends, the newest first (axisScroll); it opens so, at once.
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const view = scroller.getBoundingClientRect();
+    const span = (node) => { const box = node.getBoundingClientRect();
+      return [box.left - view.left + scroller.scrollLeft, box.right - view.left + scroller.scrollLeft]; };
+    const left = axisScroll([el.querySelector(`[data-day="${day}"]`), ...foundOn(day)
+      .map((id) => el.querySelector(`[data-save="${id}"]`))].map(span), { left: scroller.scrollLeft,
+      width: scroller.clientWidth, key: el.querySelector(".ta-corner").offsetWidth, fade: 28,
+      max: scroller.scrollWidth - scroller.clientWidth });
+    if (left !== null) scroller.scrollTo({ left,
+      behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
-  input.addEventListener("input", show);
-  show();
-  // Where the week scrolls inside the card, as on a phone, it opens with "now" in view.
-  const scroller = el.querySelector(".ta-scroll"), grid = el.querySelector(".ta-grid");
-  if (scroller.scrollWidth > scroller.clientWidth) {
-    const key = el.querySelector(".ta-corner").offsetWidth;
-    const now = key + (grid.clientWidth - key) / DAYS.length * Number(input.value);
-    scroller.scrollLeft = Math.max(0, now - key - (scroller.clientWidth - key) / 2);
-  }
-  return () => input.removeEventListener("input", show);
+  const pick = () => show();
+  input.addEventListener("input", pick);
+  show(true);
+  return () => {
+    input.removeEventListener("input", pick);
+    releaseEdges();
+  };
 }

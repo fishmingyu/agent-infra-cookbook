@@ -1,4 +1,4 @@
-import { hangingLines, highlightPython } from "./highlight.mjs";
+import { codeBreaks, hangingLines, highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
 import { programMembers } from "./lesson-diagram-content.mjs";
 
@@ -104,13 +104,17 @@ const changing = (detail, status) => `<span class="diagram-detail">${escape(deta
   <span class="diagram-status"><span>${escape(status)}</span></span>`;
 const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
 
+// A row's code wraps where code may (codeBreaks), as `expense(` / `member="ada")`, never inside a name; prose as prose.
+const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
+
 // Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
 // a Tools item is a call and what it returned.
 function programScene(_id, spec, _cell, item) {
   const row = key => {
     const [def, state] = item(key);
     return `<div class="program-row${def.prose ? " is-prose" : ""}" ${revealed(def, state)}>
-      <span class="player-chip actor-${ACTOR[def.role]}">${def.role}</span><span class="program-text">${escape(def.title)}</span>
+      <span class="player-chip actor-${ACTOR[def.role]}">${def.role}</span><span class="program-text">${
+        codeText(def)}</span>
       ${changing(state.detail, state.status)}</div>`;
   };
   const called = key => {
@@ -118,7 +122,7 @@ function programScene(_id, spec, _cell, item) {
     const program = def.kind === "program" ? `<pre class="program-source"><code>${hangingLines(spec.code, highlightPython)}</code></pre>
       <span class="program-inner"><span>members() · expense() × ${programMembers.length}</span> called inside the program</span>` : "";
     return `<div class="program-call${program ? " is-program" : ""}" ${revealed(def, state)}>
-      <span class="program-text">${escape(def.title)}</span>${changing(state.detail, state.status)}${program}</div>`;
+      <span class="program-text">${codeText(def)}</span>${changing(state.detail, state.status)}${program}</div>`;
   };
   const count = key => {
     const [def, state] = item(key);

@@ -1,7 +1,8 @@
+import { markEdges, snapToLine } from "./edges.mjs";
 import { STATUS, icon, status, toolIcon } from "./elements.mjs";
 import { actorOf, eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
-import { hangStyle, highlightPython } from "./highlight.mjs";
+import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { announceStage, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
@@ -16,11 +17,9 @@ const PHASE_MS = 650;
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// Where code may wrap, in a row's label as in the film's code: after an opening bracket, at a dot between names and
-// after a comma with no space after it, so `messages.extend(run_calls(response))` breaks between its calls and never
-// inside an identifier.
-const BREAKS = /\((?=[^\s)])|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g;
-const breakable = (text) => text.replace(BREAKS, "$&<wbr>");
+// Where code may wrap, in a row's label as in the film's code (CODE_BREAKS, highlight.mjs): never inside a name.
+const BREAKS = CODE_BREAKS;
+const breakable = codeBreaks;
 // A short call (`add(4, 5)`, up to 24 characters as drawn) stays whole on one line, with the closing brackets and the
 // comma or colon after it, so no line starts with them; it breaks the same way only where the row is narrower than
 // it. A long one may break after "(", between names or after a bare comma.
@@ -130,9 +129,8 @@ export function lineScroll(top, bottom, scrollTop, height) {
   return Math.max(0, Math.round(to));
 }
 
-// A scroll target moved up to the top of the line it falls in (`tops`, each line's top in the box's content), so the
-// box's upper edge never cuts a line through its letters.
-export const snapToLine = (to, tops) => Math.max(0, ...tops.filter((top) => top <= to + 0.5).map(Math.round));
+// A scroll target is moved up to the top of a line the box can reach (snapToLine, edges.mjs).
+export { snapToLine };
 
 // Under a film's code, the file that holds it: with the lines it stands on where the code is the file's own
 // (`lines`), and said to be an outline of that file where it is a sketch of it.
@@ -280,16 +278,23 @@ function paintLegend(box, unnamed) {
     .join("");
 }
 
-// A bar's legend wraps where its names do not fit on one line, so every name is shown whole. It keeps, through the
-// whole run, the height of the most lines any event gives it at this width, so no event moves what stands under it.
-function reserveLegends(el, spec, run) {
+// Every setting a film can be played under: each choice of each of its controls, with its defaults for the rest.
+export function everySetting(spec) {
+  return spec.controls.reduce((all, control) => all.flatMap((settings) =>
+    control.options.map((option) => ({ ...settings, [control.key]: option.value }))), [{ ...spec.defaults }]);
+}
+
+// A bar's legend wraps where its names do not fit on one line, and a name longer than the line wraps under its own
+// start, so every name is shown whole. It keeps, through every run its settings play, the height of the most lines
+// any event gives it at this width, so no event and no change of setting moves what stands under it.
+function reserveLegends(el, spec, runs) {
   for (const bar of spec.bars) {
     const legend = el.querySelector(`[data-bar-legend="${bar.key}"]`);
     const width = el.querySelector(`[data-bar="${bar.key}"]`).clientWidth;
     const shown = legend.innerHTML;
     legend.style.height = "auto";
     let tallest = 0;
-    for (const event of run.events) {
+    for (const event of runs.flatMap((run) => run.events)) {
       paintLegend(legend, unnamedInBar(event.bars[bar.key] || [], bar, width));
       tallest = Math.max(tallest, legend.offsetHeight);
     }
@@ -313,6 +318,7 @@ export function mountPlayer(root) {
   const where = place(id);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let run = events(id, where.settings);
+  const runs = everySetting(spec).map((settings) => events(id, settings));
   const player = { timer: 0, playing: false };
   active = player;
   const log = el.querySelector("[data-log]");
@@ -377,7 +383,9 @@ export function mountPlayer(root) {
     const now = el.querySelector("[data-now]");
     now.hidden = !event;
     if (event) {
-      const label = `<code title="${escape(event.label)}">${escape(event.label)}</code>`;
+      // A Run trace's panel says the whole label, wrapping where its row does (rowLabel), never inside a name.
+      const label = `<code title="${escape(event.label)}">${
+        trace ? rowLabel(event.label) : escape(event.label)}</code>`;
       // The panel names the event as its row does, and repeats a call's, an approval's or a child run's status.
       const actor = who(event, eventKind(event));
       const state = event.status ? status(event.status) : "";
@@ -422,7 +430,8 @@ export function mountPlayer(root) {
       const to = lineScroll(top, top + ran.offsetHeight, pre.scrollTop, pre.clientHeight);
       const tops = [...pre.querySelectorAll(".player-line")].map((line) =>
         line.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop);
-      if (to !== null) pre.scrollTo({ top: snapToLine(to, tops), behavior: animate && !reduced ? "smooth" : "instant" });
+      if (to !== null) pre.scrollTo({ top: snapToLine(to, tops, pre.scrollHeight - pre.clientHeight),
+        behavior: animate && !reduced ? "smooth" : "instant" });
     }
     edges();
   }
@@ -432,12 +441,7 @@ export function mountPlayer(root) {
   // scrolled past is never cut through its text at the edge.
   const panel = el.querySelector(".player-panel");
   function edges() {
-    for (const box of [panel, log, el.querySelector(".player-code pre")].filter(Boolean)) {
-      const more = [];
-      if (box.scrollTop > 1) more.push("above");
-      if (box.scrollTop + box.clientHeight < box.scrollHeight - 1) more.push("below");
-      box.dataset.more = more.join(" ");
-    }
+    for (const box of [panel, log, el.querySelector(".player-code pre")].filter(Boolean)) markEdges(box);
   }
   panel.addEventListener("scroll", edges, { passive: true });
   log.addEventListener("scroll", edges, { passive: true });
@@ -509,7 +513,6 @@ export function mountPlayer(root) {
       for (const option of button.parentElement.children) option.setAttribute("aria-pressed", String(option === button));
       clearTimeout(player.timer);
       run = events(id, where.settings);
-      reserveLegends(el, spec, run);
       log.innerHTML = logMarkup(run, -1, trace);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
       if (spec.replayOnChange === false && current) {
@@ -537,15 +540,15 @@ export function mountPlayer(root) {
     if (active !== player || !el.isConnected) return sizing.disconnect();
     if (el.clientWidth === reservedFor) return;
     reservedFor = el.clientWidth;
-    reserveLegends(el, spec, run);
+    reserveLegends(el, spec, runs);
     show(where.at);
   });
   sizing.observe(el);
-  reserveLegends(el, spec, run);
+  reserveLegends(el, spec, runs);
   // Names are measured in the book's own fonts, which may arrive after the player is drawn.
   document.fonts?.ready.then(() => {
     if (active !== player || !el.isConnected) return;
-    reserveLegends(el, spec, run);
+    reserveLegends(el, spec, runs);
     show(where.at);
   });
   show(where.at);

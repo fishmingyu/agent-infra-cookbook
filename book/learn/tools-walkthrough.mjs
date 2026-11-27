@@ -1,8 +1,9 @@
+import { markEdges } from "./edges.mjs";
 import { MOTION } from "./figure-motion.mjs";
 import { hangStyle, highlightJSON, highlightPython } from "./highlight.mjs";
 import { mark as partMark } from "./marks.mjs";
-import { announceStage, mountTimelineGuides, playState, timecode, timelineMarkup, timelinePlan, timelinePosition,
-  timelineSeek } from "./timeline.mjs";
+import { announceStage, holdFoot, mountTimelineGuides, playState, timecode, timelineMarkup, timelinePlan,
+  timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -178,6 +179,18 @@ export function mountToolsWalkthrough(root) {
 
   const scene = el.querySelector(".tw-scene");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  // A pane that holds more than it shows, as the four definitions a request sends, scrolls and fades the edge it holds
+  // more past (edges.mjs), so its last line in view is never cut through its letters.
+  const panes = () => {
+    for (const pane of scene.querySelectorAll(".tw-pane")) {
+      pane.dataset.fade = "y";
+      markEdges(pane);
+    }
+  };
+  scene.addEventListener("scroll", (event) => { if (event.target.matches?.(".tw-pane")) markEdges(event.target); },
+    { capture: true, passive: true });
+  const sizes = new ResizeObserver(panes);
+  sizes.observe(scene);
   let drawn = "";
 
   // A stage that changes cross-fades: the old one, laid over the new where it stood, fades out over the book's `fade`
@@ -204,6 +217,7 @@ export function mountToolsWalkthrough(root) {
     // are and no empty band stands around the panes.
     scene.classList.toggle("has-no-note", !current.note);
     scene.classList.toggle("has-no-title", !current.title);
+    panes();
     if (!ghost) return;
     scene.after(ghost);
     for (const pane of ghost.querySelectorAll(".tw-pane")) pane.scrollTop = Number(pane.dataset.scroll);
@@ -280,7 +294,8 @@ export function mountToolsWalkthrough(root) {
     go(Math.max(0, Math.min(plan.end, stage + (["ArrowRight", "ArrowUp"].includes(event.key) ? 1 : -1))));
   });
   const releaseGuides = mountTimelineGuides(el);
+  const releaseFoot = holdFoot(el);
   paint();
-  return () => { pause(); releaseGuides(); };
+  return () => { pause(); releaseGuides(); releaseFoot(); sizes.disconnect(); };
 }
 import { emphasis } from "./text.mjs";

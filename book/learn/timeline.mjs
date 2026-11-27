@@ -185,6 +185,28 @@ export function mountTimelineGuides(root) {
   };
 }
 
+// A figure taller than the screen, as a lesson diagram of places is on a phone, keeps its foot, the sentence over the
+// controls (`.figure-foot`, or the controls alone), at the screen's foot while any of it shows (`is-tall`,
+// tools-walkthrough.css), so Pause and what is happening stay in view wherever the reader has scrolled to, and Play
+// never moves the page. The two stand as one, so the controls never cover the sentence. Returns a function that
+// stops watching.
+export const isTall = (height, screen, header) => height > screen - header;
+export function holdFoot(el) {
+  if (!el.querySelector(":scope > :is(.figure-foot, .tw-controls)")) return () => {};
+  const measure = () => {
+    const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+    el.classList.toggle("is-tall", isTall(el.offsetHeight, innerHeight, header));
+  };
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(el);
+  addEventListener("resize", measure);
+  measure();
+  return () => {
+    sizes.disconnect();
+    removeEventListener("resize", measure);
+  };
+}
+
 // A figure says which of its stages it shows, by name, so that the code card under it can mark the lines that stage
 // runs. It says so again only when the stage changes; `data-figure-stage` keeps the latest for a card mounted later.
 export function announceStage(el, name) {

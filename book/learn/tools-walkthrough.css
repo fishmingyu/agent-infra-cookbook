@@ -1,5 +1,8 @@
+/* The card clips what it holds to its round corners without scrolling, so its foot can stand sticky (holdFoot); it
+   is as wide as its column, never as wide as a stage it holds. */
 .walkthrough {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   margin-bottom: 32px;
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -189,6 +192,15 @@
 .flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
 .flow-foot.is-ruled { padding-top: 14px; }
 .flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
+/* A figure taller than the screen (timeline.mjs holdFoot) keeps its foot, the sentence over the controls, at the
+   screen's foot while any of it shows, the two as one: the scene passes under them, fading into the sentence's
+   ground as it goes. At rest, where the figure's foot is on the screen, it stands where it always does. */
+.walkthrough.is-tall > :is(.figure-foot, .tw-controls) { position: sticky; bottom: 0; z-index: 6; }
+.walkthrough.is-tall > .figure-foot { background: var(--surface); }
+.walkthrough.is-tall > .figure-foot::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface));
+}
 .flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .flow-step-said .flow-said-now { flex: 1; }
 /* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
@@ -628,6 +640,12 @@
   border-top-left-radius: inherit; border-bottom-left-radius: inherit;
 }
 .flow-part.is-side[class*="c-"] > :is(.flow-name, .flow-rowname) { background: inherit; }
+/* Once the stage has scrolled under it, a pinned name fades into its row over 16px, so a bar or a tag passing under
+   it fades out at its edge rather than standing cut as a stray letter. The fade is the name's own ground. */
+.flow-viewport[data-more~="left"] .flow-part.is-side > :is(.flow-name, .flow-rowname)::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 16px; pointer-events: none;
+  background: inherit; mask-image: linear-gradient(to right, black, transparent);
+}
 .flow-part.is-side.is-off { opacity: 1; }
 .flow-part.is-side.is-off > .flow-rowname { color: color-mix(in srgb, var(--ink) 45%, var(--surface)); }
 .flow-part.is-side.is-off > .flow-rowname small { color: color-mix(in srgb, var(--muted) 45%, var(--surface)); }

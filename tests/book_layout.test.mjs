@@ -4,11 +4,13 @@ import test from "node:test";
 
 import { eased, GLIDE_FROM, glideFor, MOTION, panAlong } from "../book/learn/figure-motion.mjs";
 import { flowFocusAt, flowMotionPlan, flowState, flowTimeline } from "../book/learn/flow.mjs";
-import { deferPlan, followLeft, followPath } from "../book/learn/flow-motion.mjs";
+import { deferPlan, flowOpening, followLeft, followPath } from "../book/learn/flow-motion.mjs";
+import { moreOf } from "../book/learn/edges.mjs";
+import { films } from "../book/learn/films.mjs";
 import { leadSections, map } from "../book/learn/lead-ins.mjs";
 import { cellsFocus, clockFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { namedInBar, unnamedInBar } from "../book/learn/player.mjs";
+import { everySetting, namedInBar, unnamedInBar } from "../book/learn/player.mjs";
 import { LEAST_ZOOM, PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -169,8 +171,21 @@ test("a bar's legend names each narrow part whole, wrapping to more lines, and a
   assert.deepEqual(unnamedInBar(parts, bar, 100).map((p) => p.label), ["system", "Hello, Ada."]);
   const css = read("player.css");
   assert.match(rule(css, ".player-legend"), /flex-wrap: wrap/);
-  // The legend keeps one height through the run: the player reserves the most lines any event gives it.
-  assert.match(read("player.mjs"), /function reserveLegends\(el, spec, run\)/);
+  // The legend keeps one height through the run, and through every setting: the player reserves the most lines any
+  // event of any run its settings play gives it, so changing a setting moves nothing (R5-09).
+  const player = read("player.mjs");
+  assert.match(player, /function reserveLegends\(el, spec, runs\)/);
+  assert.match(player, /const runs = everySetting\(spec\)\.map\(\(settings\) => events\(id, settings\)\);/);
+  assert.equal((player.match(/reserveLegends\(el, spec, runs\);/g) ?? []).length, 3);
+  const history = films.messages;
+  assert.deepEqual(everySetting(history).map((settings) => settings[history.controls[0].key]),
+    history.controls[0].options.map((option) => option.value));
+  assert.deepEqual(everySetting({ controls: [], defaults: { a: 1 } }), [{ a: 1 }]);
+  // A name longer than the whole line, as "I don't know your name." under a phone's Message history, wraps at its
+  // spaces under its own start beside its swatch, and is never cut.
+  assert.match(rule(css, ".player-legend span"), /align-items: flex-start;\s*gap: 5px;\s*max-width: 100%;/);
+  assert.doesNotMatch(rule(css, ".player-legend span"), /nowrap/);
+  assert.match(rule(css, ".player-swatch"), /flex: none;/);
   // On a phone a setting's options wrap and each stands whole; none scrolls out of sight.
   const phone = block(css, "@media (max-width: 720px)", ".player-segmented");
   assert.match(phone, /\.player-head \.player-segmented \{[^}]*flex-wrap: wrap/);
@@ -194,8 +209,12 @@ test("a player's panel and log keep their height, and where one still holds more
   assert.match(rule(css, ".player-log:focus-visible"), /outline: 2px solid var\(--accent\);/);
   assert.ok(css.lastIndexOf(".player-log:focus-visible {\n  mask-image: none;\n}") > css.indexOf('.player-log[data-more="above below"]'));
   const player = read("player.mjs");
-  assert.match(player, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]\.filter\(Boolean\)\) \{/);
-  assert.match(player, /if \(box\.scrollTop \+ box\.clientHeight < box\.scrollHeight - 1\) more\.push\("below"\);/);
+  assert.match(player, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]\.filter\(Boolean\)\) markEdges\(box\);/);
+  assert.equal(moreOf({ start: 0, size: 100, whole: 300 }), "below");
+  assert.equal(moreOf({ start: 40, size: 100, whole: 300 }), "above below");
+  assert.equal(moreOf({ start: 200, size: 100, whole: 300 }), "above");
+  assert.equal(moreOf({ start: 0, size: 100, whole: 100 }), "");
+  assert.equal(moreOf({ start: 12, size: 100, whole: 300 }, "x"), "left right");
   assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);\n\s+log\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
   assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n[^]*?\n\s+edges\(\);\n\s+\}/);
 });
@@ -356,8 +375,21 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
     const at = followLeft(onPhone(focus), PHONE);
     assert.ok(at > 0 && shows(at, focus.head, Math.min(to, focus.head + 200)), `${id} ${at}`);
   }
-  // A figure whose first frame names nothing opens at its left edge.
-  assert.equal(flowFocusAt("sessions", null, 0), null);
+  // Sessions opens on the recorded request its first frame names, in Context and Session (C5-01). A figure whose
+  // first frame names nothing, as Compaction's and Retrieval's, opens at its left edge. Whichever way the reader comes
+  // back to the first frame (its stage, Home, Replay), from wherever the view stands, it stands where the figure
+  // opens (C5-02, C5-04).
+  const request = flowFocusAt("sessions", null, 0);
+  assert.deepEqual(request.span, [786, 786]);
+  const opening = followLeft(onPhone(request), PHONE);
+  assert.ok(opening > 0 && shows(opening, 786, 786), String(opening));
+  for (const left of [0, 101, 388]) {
+    assert.equal(flowOpening(onPhone(request), { ...PHONE, left }), opening);
+    assert.equal(flowOpening(null, { ...PHONE, left }), 0);
+  }
+  for (const id of ["compaction", "retrieval"]) assert.equal(flowFocusAt(id, null, 0), null, id);
+  const source = read("flow.mjs");
+  assert.match(source, /if \(!from\) \{\n\s+const left = flowOpening\(screen, room\);\n\s+if \(Math\.abs\(left - viewport\.scrollLeft\) >= 1\)\n\s+viewport\.scrollTo/);
   // Checkpoints: "The copy is still the file as checkpoint 1 found it" changes nothing; it names Checkpoint 1, and
   // the view goes back to it from the Workspace (R3-C2).
   const twelfth = flowTimeline("checkpoints").offsets.findLastIndex((offset) => offset <= 12);

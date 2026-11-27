@@ -203,7 +203,10 @@ scale: the workbenches' smallest text is `--text-xs`, and an answer is set in th
 
 ## Layout
 
-A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
+A fixed header and sidebar, then one column. Under 1340px the sidebar narrows to 222px and the column's gutters to
+34px; under 1280px, on a tablet as on a phone, the sidebar stands aside as a drawer the menu button opens, so from
+1024px up the column holds the widest figure with its words at 11px.
+The header holds the name, search and the theme switch, and on a
 lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
 tabs: the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the
 text of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full
@@ -226,13 +229,13 @@ and Tokens as "9 in · 44 out", its words and values in the sans with tabular fi
 its own over the response's tabs; it comes before them in the page, so focus meets it where it is drawn.
 What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
-reply text more room. The two columns stretch to the same height inside one shared scroll area.
+reply text more room. The two columns stretch to the same height.
 On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
 column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
 as a tab that is not one; Reset is a plain button. The measurement
-row stays pinned to its bottom edge. The active output fills the right column,
-and longer content scrolls both columns together.
-Both column headers and the view tabs stay visible while scrolling. Reasoning
+row stays at its bottom edge. The active output fills the right column. Each column's view scrolls on its own under
+its tabs, so opening More options scrolls the form and leaves the reply where it is, and a long list of events
+scrolls the events and leaves the form; the edge a view holds more past fades, as every scroller's does. Reasoning
 remains available in Raw response.
 A scripted model answers, and a line under the measurements says so.
 The request and response inspector remains beside the form on wide screens and
@@ -256,16 +259,23 @@ rules:
 
 - A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
   (`stageZoom` in `timeline.mjs`). A flow figure stops shrinking where its smallest words, set at 13px, would stand
-  under 11px on the screen (a zoom of 11/13), and below that scrolls inside the card, so at 1100px a 1040px stage
-  stands at 0.85 and scrolls some 125px; on a phone (600px and under) it stops at 0.8. A lesson diagram scales with
-  no least zoom above a phone, where a schedule keeps its lanes' names beside its axis, and on a phone keeps its own
-  size and scrolls. A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
-  the screen. A figure that scrolls fades the edge past which there is more of it (a schedule, and a flow figure
-  whose rows name themselves, only its right edge, where its left holds the names), and keeps what a step does in
-  view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
+  under 11px on the screen (a zoom of 11/13), and below that scrolls inside the card; on a phone (600px and under) it
+  stops at 0.8. From 1024px up no figure comes to that: the widest stage, 1052px, stands at 0.86 in a 1024px window's
+  column, and a schedule's 1040px at 0.9, so every figure fits its card at rest, nothing cut, its words 11px or more.
+  A lesson diagram scales with no least zoom above a phone, where a schedule keeps its lanes' names beside its axis,
+  and on a phone keeps its own size and scrolls. A card is as wide as its column, never as wide as what it holds.
+  A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
+  the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
+  scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
+  Code and Run card, the workbenches' views and panes, and a time axis; one whose left edge holds names pinned over
+  what scrolls (a schedule, Updates & Expiry's week, a flow figure whose rows name themselves) fades only its right
+  edge, and each pinned name fades into what passes under it over 16px. A figure that scrolls keeps what a step does
+  in view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
   appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
   past either edge of what shows, 48px in, or, where it is wider than the view, what the frame finishes with, at once
-  under reduced motion; a frame that names its subject keeps that in view. Where what a frame sends sets off far from
+  under reduced motion; a frame that names its subject keeps that in view. A figure's first frame stands where the
+  figure opens, on its subject or at the stage's left edge where it names none, however the reader comes back to it:
+  its stage, Home or Replay. Where what a frame sends sets off far from
   where the view stands, the view glides there over `travel` on its easing, and the frame's motion, its pill and its
   sentence, wait for it; then the view goes with the pill. A row that lands in a detail panel as the line into the
   part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. Context
@@ -302,8 +312,9 @@ rules:
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
-  wraps to more lines and keeps, through the run, the height of the most any event gives it; a setting's options
-  wrap on a phone.
+  wraps to more lines, a name longer than the whole line at its spaces under its own start, and keeps, through every
+  run its settings play, the height of the most any event gives it, so changing a setting moves nothing; a setting's
+  options wrap on a phone.
 
 ## Elevation & Depth
 
@@ -344,8 +355,8 @@ is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step 
 
 The Request workbench uses a configuration column and a wider inspection column
 inside one outlined surface. Request preview, last-sent snapshot and response
-remain distinct. On wide screens, both columns share a bounded scroll area with
-pinned headers and metrics; input edits do not clear the last response. Optional fields expand
+remain distinct. On wide screens the workbench keeps one height, with its tabs and metrics in view and each column's
+view scrolling on its own; input edits do not clear the last response. Optional fields expand
 in the configuration column. Status uses text as well as semantic colour.
 
 - **The mark:** an open ring with a dot in its opening, and in it one stroke that goes round once, crosses itself at
@@ -362,7 +373,8 @@ in the configuration column. Status uses text as well as semantic colour.
   an `accent-pale` fill, and Enter opens it, or the first.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
-  On a phone it is a drawer over the page: closed, it is inert, so Tab never walks the links it holds off the screen;
+  Under 1280px, on a tablet as on a phone, it is a drawer over the page: closed, it is inert, so Tab never walks
+  the links it holds off the screen;
   opened from the menu button, the focus goes to the current lesson, and closed, back to the button. The mark that
   stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
@@ -387,7 +399,8 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
   its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
-  longer snippet scrolls inside its box. Each line carries its number, drawn so that copying the code never takes
+  longer snippet scrolls inside its box, stopping on a line's top and fading the edge it holds more past, so no line
+  is cut through its letters. Each line carries its number, drawn so that copying the code never takes
   the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
@@ -464,8 +477,13 @@ in the configuration column. Status uses text as well as semantic colour.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
-  Play is the figure's primary action. Figures refit when their available width changes, and move as a lesson
-  diagram does ("Motion of a figure"): reduced motion shows each frame settled. Messages hidden in a frame are also
+  Play is the figure's primary action, and moves nothing but the figure: the page stays where the reader has it. A
+  figure taller than the screen, as several are on a phone, keeps its sentence and its controls at the screen's foot
+  while any of it shows, the two as one, the scene passing under them and fading into the sentence's ground, so
+  Pause and what is happening stay in view wherever the reader scrolls; coming into view from below, the figure
+  shows them first, and its title and scene open above them as the reader scrolls on. Figures refit when their
+  available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
+  settled. Messages hidden in a frame are also
   hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
   subject, named as the figure names its parts.
@@ -770,6 +788,11 @@ subtotal, show the updated value as that item lands.
 of tokens, so the book has one motion and not two: a lesson diagram plans its frames in `lesson-diagram-motion.mjs`
 and a flow figure in `flow-motion.mjs`, and both play them with the same runner. A stylesheet that moves something
 itself reads the same tokens as `--motion-*` in `tokens.css`.
+
+A picture that moves by itself, with no Play to stop it (Talk to an LLM's round trip, Streaming's pieces, the MCP
+Client's two streams), moves only while it is on the screen, holding where it is while it is off it, and after three
+of its cycles there rests as it stands without motion; choosing what it shows plays it again. Nothing moves for
+longer than a reader asked it to.
 
 | Token | Value | Used for |
 | --- | --- | --- |

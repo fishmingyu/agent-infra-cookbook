@@ -138,7 +138,12 @@ test("as the page opens, each code box stands at the first lines the figure's st
   // on, smoothly. Only the box scrolls.
   assert.match(card, /if \(figure\) mark\(figure\.dataset\.figureStage, "instant"\);/);
   assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
-  assert.match(card, /block\.scrollTo\(\{ top: Math\.max\(0, to\), behavior: reduced \|\| scroll === "instant" \? "instant" : "smooth" \}\);/);
+  // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters (R5-04), and
+  // the edge it holds more past fades over a line's height.
+  assert.match(card, /block\.scrollTo\(\{ top: snapToLine\(Math\.max\(0, to\), tops, block\.scrollHeight - block\.clientHeight\),\s+behavior: reduced \|\| scroll === "instant" \? "instant" : "smooth" \}\);/);
+  assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block\)\)/);
+  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
+    /\.code-block \{\s+--fade: 20px;/);
   assert.doesNotMatch(card, /scrollIntoView|window\.scroll/);
 });
 

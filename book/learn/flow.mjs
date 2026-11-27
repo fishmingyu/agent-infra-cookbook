@@ -1,10 +1,10 @@
 import {
-  announceStage, PHONE_QUERY, stageZoom,
+  announceStage, holdFoot, PHONE_QUERY, stageZoom,
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { deferPlan, flowFocus, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion }
+import { deferPlan, flowFocus, flowOpening, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion }
   from "./flow-motion.mjs";
 import { glideFor, panAlong } from "./figure-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
@@ -792,7 +792,8 @@ const sessions = {
       frames: [
         // What is saved later stands unseen in its Session row from the start, so it appears there and flies from
         // nowhere.
-        { caption: "Start with the recorded user request.",
+        // On a phone the figure opens on the request it names, in Context and Session, not on the parts before them.
+        { caption: "Start with the recorded user request.", about: ["user", "keptUser"],
           active: ["history", "store", "detailMemory", "detailStore"],
           user: contextRow(0), keptUser: sessionRow(0),
           call: hidden(790, 50), result: hidden(790, 86),
@@ -3570,9 +3571,10 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    <div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${current}${tag}</div></div>
+    <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
+      current}${tag}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
-      placeControls(plan.stages[at].frames)}</footer>`}
+      placeControls(plan.stages[at].frames)}</footer>`}</div>
   </section>`;
   return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
     escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
@@ -3771,19 +3773,27 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     const from = prior();
     const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
     const focus = own ? flowFocus(own, current, place, widths) : flowSubject(current, place, widths);
-    if (!focus) return 0;
+    if (!focus && from) return 0;
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
     const at = (x) => origin + x * scale;
     // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
     // acts on keeps right of them, and needs no part's name of its own in view.
     const inset = Math.max(0, ...[...el.querySelectorAll(".flow-part.is-side > :first-child")]
       .map((node) => node.getBoundingClientRect().width));
-    const screen = { span: focus.span.map(at), whole: focus.whole.map(at), last: focus.last.map(at),
+    const screen = focus && { span: focus.span.map(at), whole: focus.whole.map(at), last: focus.last.map(at),
       head: inset ? undefined : at(focus.head),
       move: focus.move && { ...focus.move, source: focus.move.source.map(at) } };
     const room = { left: viewport.scrollLeft, width: viewport.clientWidth,
       max: viewport.scrollWidth - viewport.clientWidth, inset };
     const instant = mode === "open" || motion.reduced.matches;
+    // The first frame, however the figure comes back to it (its stage, Home, Replay), stands where the figure opens:
+    // on its subject as seen from the stage's left edge, or at that edge where it names none (flowOpening).
+    if (!from) {
+      const left = flowOpening(screen, room);
+      if (Math.abs(left - viewport.scrollLeft) >= 1)
+        viewport.scrollTo({ left, behavior: instant ? "instant" : "smooth" });
+      return 0;
+    }
     const { start, end: left } = mode === "play" && !instant ? followPath(screen, room)
       : { start: null, end: followLeft(screen, room) };
     if (start === null) {
@@ -3819,12 +3829,6 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     stop();
     motion.pause();
     paintPlay();
-  }
-  function reveal() {
-    const box = el.getBoundingClientRect();
-    if (box.top >= 80 && box.bottom <= innerHeight - 12) return;
-    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    scrollTo({ top: scrollY + box.top - 80, behavior });
   }
   // A stage always plays itself to its end; `through` carries on into the stages after it. A frame stays at least its
   // interval, and until its motion has ended.
@@ -3870,7 +3874,6 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
           remaining = plan.frameMs;
         }
         through = true;
-        reveal();
       }
       motion.resume();
       schedule(remaining);
@@ -3879,12 +3882,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     }
     if (timeline && ["frame-back", "frame-next"].includes(button.dataset.tw)) {
       seek(position() + (button.dataset.tw === "frame-next" ? 1 : -1));
-      reveal();
       return;
     }
     if (timeline && button.hasAttribute("data-tw-stage")) {
       seek(offsets[Number(button.dataset.twStage)]);
-      reveal();
       return;
     }
     if (button.hasAttribute("data-tw-stage")) enter(Number(button.dataset.twStage));
@@ -3937,6 +3938,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   });
   resize.observe(viewport);
   const releaseGuides = timeline ? mountTimelineGuides(el) : () => {};
+  const releaseFoot = holdFoot(el);
   // Leaving the viewport or hiding the tab pauses the figure, as Pause does; reduced motion drops what is moving.
   const offscreen = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause(); });
   offscreen.observe(el);
@@ -3945,7 +3947,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const still = () => { if (motion.reduced.matches) motion.clear(); };
   motion.reduced.addEventListener("change", still);
   return () => {
-    stop(); stopPan(); motion.clear(); resize.disconnect(); releaseGuides(); releaseTabs(); offscreen.disconnect();
+    stop(); stopPan(); motion.clear(); resize.disconnect(); releaseGuides(); releaseFoot(); releaseTabs();
+    offscreen.disconnect();
     viewport.removeEventListener("scroll", edges);
     document.removeEventListener("visibilitychange", hidden);
     motion.reduced.removeEventListener("change", still);

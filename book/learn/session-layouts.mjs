@@ -81,7 +81,7 @@ export function sessionLayout(scene, layout) {
     stages: scene.stages.map(stage => ({ ...stage, ...(stage.off ? { off: names(stage.off) } : {}),
       frames: stage.frames.map(frame => Object.fromEntries(Object.entries(frame).map(([key, value]) => {
         if (["active", "off", "hide"].includes(key)) return [key, names(value)];
-        if (["caption", "gate"].includes(key)) return [key, value];
+        if (["caption", "gate", "about"].includes(key)) return [key, value];
         return [key, value.at ? { ...value, at: point(key, value.at) } : value];
       }))) })) };
 }
