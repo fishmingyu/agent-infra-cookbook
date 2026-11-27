@@ -252,9 +252,10 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const verdict = flowMotionPlan("injection", 2, 3);
   assert.equal(verdict.metrics, verdict.things.read.land);
   // "Nothing running" gives way as the command arrives, and the draft is marked landed, and counted, as it lands.
+  // In the sandbox the command needs no question, so nobody says yes on the way.
   const starts = flowMotionPlan("injection", 17, 18);
   assert.equal(starts.things.idle.moment + MOTION.fade, starts.things.draft.land);
-  assert.equal(starts.things.say.moment, 0);
+  assert.equal(starts.things.say, undefined);
   const lands = flowMotionPlan("injection", 19, 20);
   assert.deepEqual([lands.things.written.moment, lands.metrics], [lands.things.written.land, lands.things.written.land]);
   // The write lane draws as the write travels it, in the same time.

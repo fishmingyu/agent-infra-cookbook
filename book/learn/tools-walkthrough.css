@@ -661,7 +661,7 @@
 }
 .flow-line.is-block .player-chip { margin-top: 1px; }
 .flow-said-lines { display: grid; min-width: 0; }
-.flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); transition: background-color 220ms ease-out; }
+.flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); }
 .flow-thing.is-new .flow-line.is-block { background: transparent; }
 .flow-thing.is-new .flow-line.is-block .is-added { background: var(--ok-pale); }
 /* What an empty panel says until its first row arrives. */
