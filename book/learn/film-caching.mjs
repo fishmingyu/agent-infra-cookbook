@@ -154,7 +154,9 @@ function cachingFilm({ change = "history" } = {}) {
 export const film = {
   title: "Three July Questions and the Cache",
   source: "examples/55_prompt_cache.py",
-  bars: [{ key: "request", label: "request · bracket: read from cache", capacity: 3000, unit: "token", context: true }],
+  // No window is the subject, so the bar reads out no share of one: 3,000 tokens is only its scale, and each
+  // request's tokens and cached tokens stand in its row.
+  bars: [{ key: "request", label: "request · bracket: read from cache", capacity: 3000, unit: "token" }],
   controls: [
     {
       key: "change",

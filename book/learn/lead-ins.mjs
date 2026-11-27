@@ -42,6 +42,9 @@ const arrow = (label = "", back = false) => `<span class="sf-arrow${back ? " is-
 // own colour, so it still says whose it is, and a bracket under the bar spans the run of cached parts from its start:
 // Prompt Caching draws what a request read from the cache that way, never as a colour of its own.
 const WINDOW = 20000;
+// A named part under this share of its scale has no room for its name on a tablet's bar, so it names itself under
+// the bar at every width, as Prompt Caching's system prompt and clock do; a wider part names itself on its segment.
+export const NARROW = 0.08;
 const isCached = (tone) => tone.split(" ").includes("cached");
 const tones = (tone) => tone.split(" ").filter((word) => word !== "cached").map((word) => `is-${word}`).join(" ");
 function bar(label, segments, { note = "", scale = 0, window = true } = {}) {
@@ -50,11 +53,14 @@ function bar(label, segments, { note = "", scale = 0, window = true } = {}) {
   const over = window && total > WINDOW;
   const first = segments.findIndex(([, , tone]) => !isCached(tone));
   const cached = segments.slice(0, first < 0 ? segments.length : first).reduce((sum, [, units]) => sum + units, 0);
-  return `<div class="sf-bar-row${cached ? " has-cache" : ""}"><span class="sf-bar-label">${escape(label)}</span>
+  const under = (name, units) => name && units / scale < NARROW;
+  const named = segments.some(([name, units]) => under(name, units));
+  return `<div class="sf-bar-row${cached ? " has-cache" : ""}${named ? " has-under" : ""}"><span class="sf-bar-label">${
+    escape(label)}</span>
     <div class="sf-bar${over ? " is-over" : ""}${window ? "" : " is-open"}" style="--window:${WINDOW / scale * 100}%${
       cached ? `;--cached:${cached / scale * 100}%` : ""}">
       ${segments.map(([name, units, tone]) => `<i class="sf-seg ${tones(tone)}" style="width:${units / scale * 100}%"${
-        name ? ` data-name="${escape(name)}"` : ""}></i>`).join("")}
+        !name ? "" : ` data-${under(name, units) ? "under" : "name"}="${escape(name)}"`}></i>`).join("")}
     </div>${note ? `<span class="sf-bar-note${over ? " is-over" : ""}">${escape(note)}</span>` : ""}</div>`;
 }
 // What every request starts with, and a task's turns as the messages each adds: a question, then a tool call and
@@ -461,7 +467,8 @@ const LEAD = {
       {
         title: "Memory",
         sub: "What outlives a conversation",
-        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**.",
+        // Retrieval saved its passages in Memory too: one clause says they are another store of it, searched.
+        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**. The passages of [Retrieval](#/lesson/retrieval/0) are another store of Memory, searched instead of listed.",
         figure: table(["", "Session", "Memory"],
           ["Holds", "every message of one conversation", "a few facts someone chose to keep"],
           ["Lasts", "as long as that conversation", "until a fact is removed"],

@@ -142,7 +142,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
     });
   } else {
     f.event("session", 'claim(call_1) · decision "rejected"', "claim() reads the decision before it charges an attempt.", { tag: "journal", line: 2 });
-    f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1's result. The handler never runs, whatever an approver would say now.", { line: 2 });
+    f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1’s result. The handler never runs, whatever an approver would say now.", { line: 2 });
     f.event("tool", 'record_order("order-41") · never runs', "No attempt, no effect. The rejection lives in the journal, not in the worker.", {
       ...call("record_order", { skipped: true }),
       line: 2,

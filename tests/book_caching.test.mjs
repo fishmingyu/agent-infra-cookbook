@@ -36,7 +36,7 @@ test("a request is read from the cache as one run of parts from its start, and i
   assert.match(markup, /<i class="sf-cache-key"><\/i>read from the cache/);
   const rows = figure.groups.flatMap(({ rows: lines }) => lines);
   const scale = Math.max(...rows.map(([, segments]) => total(segments)));
-  const brackets = [...markup.matchAll(/class="sf-bar-row( has-cache)?"[\s\S]*?class="sf-bar[^"]*" style="[^"]*?(?:;--cached:([\d.]+)%)?"/g)]
+  const brackets = [...markup.matchAll(/class="sf-bar-row( has-cache)?(?: has-under)?"[\s\S]*?class="sf-bar[^"]*" style="[^"]*?(?:;--cached:([\d.]+)%)?"/g)]
     .map(([, has, width]) => (has ? Number(width) : 0));
   assert.deepEqual(brackets.map((width) => Math.round(width * 1000)),
     rows.map(([, segments]) => Math.round((read(segments) / scale) * 100 * 1000)));
@@ -110,4 +110,26 @@ test("the film's clock gives every request a new system prompt, and only appends
   const marker = history.find((e) => e.actor === "session");
   assert.deepEqual(marker.bars.request.filter((s) => s.cached).map((s) => s.label), ["tools", "system"]);
   assert.equal(marker.bars.request[2].label, "summary");
+});
+
+test("the film's bar is the request and reads out no window, since no window is the subject", async () => {
+  const { films } = await import("../book/learn/films.mjs");
+  const { playerMarkup } = await import("../book/learn/player.mjs");
+  const [bar] = films.caching.bars;
+  assert.equal(bar.key, "request");
+  assert.ok(!bar.context, "3,000 tokens is the bar's scale, not a window");
+  assert.doesNotMatch(playerMarkup("caching", { trace: true }), /data-bar-usage/);
+});
+
+test("the system prompt and the clock, too narrow to hold their names, are named under their bars at every width", () => {
+  const markup = lessonResourcesMarkup(lesson);
+  // Every row names its system prompt or its clock, under the bar; no name in this figure is left out.
+  const rows = figure.groups.flatMap(({ rows: lines }) => lines);
+  const under = [...markup.matchAll(/data-under="([^"]+)"/g)].map(([, name]) => name);
+  assert.deepEqual(under, rows.map(([, segments]) => segments[1][0]));
+  assert.ok(under.includes("clock") && under.includes("system"));
+  assert.equal(markup.split("has-under").length - 1, rows.length);
+  // The wider parts keep their names on their segments.
+  assert.match(markup, /data-name="tool definitions"/);
+  assert.match(markup, /data-name="travel"/);
 });

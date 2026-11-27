@@ -18,16 +18,27 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
 // Inline code in the text keeps its own quotes.
 const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
-const SAID = ["Add Hotel Lumen's July invoice to the report.", "Your team's approved total is $1,005."];
+const SAID = ["Add Hotel Lumen's July invoice to the report.", "Your team's approved total is $1,005.",
+  '"I don\'t know your name."'];
 // Quoted as written: what a person types, as the examples send it.
 const SAID_IZE = ["Summarize the answer", "Summarize the page"];
+
+// Every setting a film offers, one at a time, so a line one option alone shows is read too.
+function filmSettings(id) {
+  const controls = films[id].controls ?? [];
+  return [{}, ...controls.flatMap((control) => control.options.map((option) => ({ [control.key]: option.value })))];
+}
 
 function shown(id) {
   const lesson = lessons.find((item) => item.id === id);
   const diagram = lessonDiagrams[id];
   return [...strings(lesson), ...(diagram ? strings({ title: diagram.title, cells: diagram.cells, stages: diagram.stages }) : []),
     ...(hasFlow(id) ? flowStages(id).flatMap((stage) => strings(stage)) : []),
-    ...(films[id] ? events(id).events.flatMap((event) => [event.label, event.note ?? ""].map(String)) : [])];
+    ...(films[id] ? filmSettings(id).flatMap((settings) => {
+      const film = events(id, settings);
+      return [...film.phases.flatMap((phase) => [phase.title, phase.takeaway ?? ""].map(String)),
+        ...film.events.flatMap((event) => [event.label, event.note ?? ""].map(String))];
+    }) : [])];
 }
 
 test("the book's prose takes the curly apostrophe and spells the noun licence, in every lesson", () => {
@@ -35,6 +46,8 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
   for (const { id } of lessons) for (const text of shown(id)) {
     if (SAID.includes(text)) continue;
     if (/[A-Za-z0-9]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
+    // A plural's possessive: the chunks’ own text.
+    if (/[a-z]s' [a-z]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
     // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
     const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);

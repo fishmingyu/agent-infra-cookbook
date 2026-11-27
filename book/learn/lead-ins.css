@@ -691,5 +691,14 @@
   content: ""; position: absolute; left: 0; top: calc(100% + 4px); width: var(--cached); height: 7px;
   border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px;
 }
+/* A part too narrow for its name at a tablet's width names itself under the bar, centred under its segment and
+   under the bracket where the row has one, so the name stays whole at every width. */
+.sf-seg[data-under]::after {
+  content: attr(data-under); position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%);
+  white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted);
+}
+.sf-bar-row.has-cache .sf-seg[data-under]::after { top: calc(100% + 13px); }
+.sf-bar-row.has-under { margin-bottom: 14px; }
+.sf-bar-row.has-cache.has-under { margin-bottom: 26px; }
 .sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
 .sf-cache-key { width: 22px; height: 7px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px; }

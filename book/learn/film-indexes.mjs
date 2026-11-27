@@ -102,13 +102,13 @@ const LESSONS = {
     "Approval and card are concepts the table lists: vectors find both.",
   ],
   hybrid: [
-    "Vectors rank the taxi chunk first and BM25 third: 1/61 + 1/63 puts it ahead of BM25's first.",
-    "BM25's first and the vectors' second add up to more than any other chunk.",
+    "Vectors rank the taxi chunk first and BM25 third: 1/61 + 1/63 puts it ahead of BM25’s first.",
+    "BM25’s first and the vectors’ second add up to more than any other chunk.",
     "Neither index scores the deadline chunk, so their fusion cannot find it either.",
     "Both indexes agree, and their fusion does too.",
   ],
   contextual: [
-    "The taxi chunk is still found by its vector, now with BM25's second rank too.",
+    "The taxi chunk is still found by its vector, now with BM25’s second rank too.",
     "The contexts name each code’s meal or fee, and 6420 stays the only chunk with its number.",
     "Its context names mileage and a claim: both indexes now rank the deadline chunk first.",
     "Five of five: the contexts help the chunks that need their document and leave the rest as they were.",
@@ -138,12 +138,12 @@ function indexesFilm({ index = "contextual" } = {}) {
 
   if (contextual) {
     f.phase("Write contexts",
-      "A model writes each chunk’s context once, before any question. The chunks' own text stays as it was.");
+      "A model writes each chunk’s context once, before any question. The chunks’ own text stays as it was.");
     f.event("loop", `${HANDBOOK.chunks} requests · the handbook, then one chunk`,
       "Each starts with the whole handbook, so a prefix cache reads it from the cache after the first.", { line: 1 });
     held.unshift(f.segment("model", "contexts", HANDBOOK.withContexts - HANDBOOK.words));
     f.event("model", "context: the deadline for a mileage claim",
-      `What “${CONTEXT.text}”, ${CONTEXT.id}, leaves out, written for search.`, { line: 1 });
+      `Written for search: what ${CONTEXT.id} leaves out of “${CONTEXT.text}”`, { line: 1 });
   }
 
   f.phase("Build the index", "The index reads every chunk once, before any question is asked.");
@@ -162,7 +162,7 @@ function indexesFilm({ index = "contextual" } = {}) {
       answered.push(f.segment(rank === 1 ? "tool" : "error", short, 1));
       const where = rank === 1 ? "the answer" : rank ? `the answer ${ORDINAL[rank]}` : "the answer missing";
       f.event("tool", `${top.id} first, ${top.score}\n${where}`,
-        `The answer, “${answer}”, ${rank === 1 ? "comes first" : rank ? `comes ${ORDINAL[rank]}` : "is not scored"}.`,
+        `The answer ${rank === 1 ? "comes first" : rank ? `comes ${ORDINAL[rank]}` : "is not scored"}: “${answer}”`,
         { ...call("search"), line: 6 });
     }
   });
