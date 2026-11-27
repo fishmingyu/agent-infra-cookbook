@@ -53,7 +53,7 @@ test("the coding figures say each step in a short sentence, and name no runtime 
     assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
   }
   // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
-  assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
+  assert.equal(metric(atEnd("testloop", "Run again"), "exit"), "0 ok");
   assert.equal(metric(atEnd("commands", "Too slow"), "timed"), "yes bad");
   assert.ok(atEnd("commands", "Too slow").down.includes("proc") && !atEnd("commands", "A longer limit").down.length);
   // Old text that occurs twice changes nothing; naming all of line 5 changes that line alone.

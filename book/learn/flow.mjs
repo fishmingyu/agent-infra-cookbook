@@ -23,8 +23,8 @@ const mark = (d) => `<svg class="flow-mark" width="12" height="12" viewBox="0 0 
 const MARK = { stop: mark("M3 3l6 6M9 3l-6 6"), done: mark("M2.5 6.5 5 9l4.5-5.5"), add: mark("M6 2.5v7M2.5 6h7") };
 // A tool call on its way, as a Tool line shows it: the icon of the tool it calls, then the call. A call that is stopped
 // shows the stop mark in the icon's place, so the pill keeps its width.
-const callPill = (tool, text, tone = "") =>
-  `<span class="flow-pill is-call${tone ? ` ${tone}` : ""}">${icon(toolIcon(tool), "flow-tool")}${text}</span>`;
+const callPill = (tool, text, tone = "") => `<span class="flow-pill is-call${tone ? ` ${tone}` : ""}" data-tool="${
+  tool}">${icon(toolIcon(tool), "flow-tool")}${text}</span>`;
 
 // A message in a request: its role chip, then a bar that stands for its text.
 const ROLE_ACTOR = { user: "you", assistant: "model", system: "runtime", tool: "tool" };
@@ -2491,10 +2491,11 @@ const workspace = {
 };
 
 // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
-// is its evidence. A guess that edits the wrong function leaves the tests failing, and each run's output joins
-// every later request. Reading the function the failure points at, it puts the guess back and changes one line,
-// and the tests pass. When to answer is the model's choice: this one answers once the last run's exit code is 0.
-// A call rests in the part it goes to, the workspace's calls below the file's lines.
+// is its evidence. It names the total, so the model searches for def total and reads two lines from there. Its first
+// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone.
+// The tests run again and pass. When to answer is the model's choice: this one answers once the last run's exit code
+// is 0. The calls are the example's six, in its order. A call rests in the part it goes to, the workspace's calls
+// below the file's lines.
 const LOOPED = { loop: [20, 20, 280, 100], tools: [20, 176, 280, 120], sandbox: [380, 216, 290, 80],
   files: [744, 20, 276, 276] };
 const atLoop = [160, 84], atTools = [160, 248], atSandbox = [525, 264], inFiles = [882, 244];
@@ -2508,7 +2509,7 @@ const testloop = {
   metrics: [
     { id: "runs", label: "Test runs", start: "0" },
     { id: "exit", label: "Last exit code", start: "—" },
-    { id: "sent", label: "Test output in the next request", start: "0 tokens" },
+    { id: "changed", label: "Lines changed", start: "0" },
   ],
   parts: [
     { id: "loop", label: "Loop", box: LOOPED.loop, top: true, as: "loop" },
@@ -2521,87 +2522,86 @@ const testloop = {
   lanes: [
     { x: 130, from: 120, to: 176 },
     { x: 190, from: 176, to: 120 },
-    { id: "edit", label: "read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
+    { id: "edit", label: "search, read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
     { id: "run", label: "run", y: 240, from: 300, to: 380 },
     { id: "out", label: "exit code", y: 276, from: 380, to: 300 },
     { id: "reads", label: "import", y: 256, from: 670, to: 744 },
   ],
   things: {
-    total: wsPill("total: skips the first expense", "is-there"),
-    totalRead: wsPill("total: skips the first expense", "is-pointer"),
-    exporter: wsPill("export: rows and the total", "is-there"),
-    tests: wsPill("test: total,585", "is-there"),
-    exportEdited: wsPill("export: changed by a guess", "is-notice"),
-    totalFixed: wsPill(`${MARK.done}total: adds every expense`),
+    l4: wsPill("4 · def total(expenses):", "is-there"),
+    l5: wsPill("5 · return sum(… expenses[1:])", "is-there"),
+    l15: wsPill("15 · return expenses[1:]", "is-there"),
+    tests: wsPill("test: expects total,585", "is-there"),
+    l5new: wsPill(`${MARK.done}5 · return sum(… expenses)`),
     run1: callPill("run_command", "run the tests"),
     running: wsPill("python3 -B -m unittest -q"),
-    fail1: wsPill("exit 1 · total 275, not 585", "is-file"),
-    guess: callPill("edit_file", "edit export"),
+    fail: wsPill("exit 1 · total 275, not 585", "is-file"),
+    search: callPill("search_files", "search “def total”"),
+    read: callPill("read_file", "read from line 4, 2 lines"),
+    edit1: callPill("edit_file", "replace “expenses[1:]”"),
+    edit2: callPill("edit_file", "replace “… in expenses[1:])”"),
     run2: callPill("run_command", "run the tests"),
-    fail2: wsPill("exit 1 · total 275, not 585", "is-file"),
-    read: callPill("read_file", "read total"),
-    undo: callPill("edit_file", "put export back"),
-    fix: callPill("edit_file", "edit total, line 5"),
-    run3: callPill("run_command", "run the tests"),
     pass: wsPill(`${MARK.done}exit 0 · OK`, "is-result"),
     answer: wsPill("“… and the tests pass.”"),
   },
   stages: [
     {
       name: "Run first",
+      tag: "problem",
       frames: [
         { caption: "Before it changes anything, the model runs the tests.",
-          ...startHidden({ totalRead: fixRow(0), exportEdited: fixRow(1), totalFixed: fixRow(0), running: atSandbox,
-            fail1: atSandbox, guess: atTools, run2: atTools, fail2: atSandbox, read: atTools, undo: atTools,
-            fix: atTools, run3: atTools, pass: atSandbox, answer: atLoop }),
-          total: { at: fixRow(0), show: true, is: "" }, exporter: { at: fixRow(1), show: true, is: "" },
-          tests: { at: fixRow(2), show: true, is: "" }, run1: { at: atLoop, show: true } },
+          ...startHidden({ l5new: fixRow(1), running: atSandbox, fail: atSandbox, search: atTools, read: atTools,
+            edit1: atTools, edit2: atTools, run2: atTools, pass: atSandbox, answer: atLoop }),
+          ...Object.fromEntries([["l4", fixRow(0)], ["l5", fixRow(1)], ["l15", fixRow(2)], ["tests", fixRow(3)]]
+            .map(([key, at]) => [key, { at, show: true, is: "" }])),
+          run1: { at: atLoop, show: true, is: "" } },
         { run1: { at: atTools } },
         { caption: "The tests run in the sandbox and import the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },
         { caption: "One test fails: the total is 275, not 585.", running: { show: false },
-          fail1: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
-        { caption: "The failure goes back to the model as the tool’s result.", fail1: { at: atTools, is: "" },
+          fail: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
+        { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atTools, is: "" },
           active: ["out"] },
-        { fail1: { at: atLoop }, active: [], metrics: { sent: "300 tokens" } },
+        { fail: { at: atLoop }, active: [] },
       ],
     },
     {
-      name: "A guess",
-      tag: "problem",
+      name: "Read what it names",
       frames: [
-        { caption: "It guesses the bug is in export, and edits that.", fail1: { show: false }, guess: { show: true },
+        { caption: "The failure names the total, so the model searches for it.", fail: { show: false },
+          search: { show: true }, active: [] },
+        { search: { at: inFiles }, active: ["edit"] },
+        { caption: "One line matches: def total, on line 4.", search: { show: false }, l4: { is: "is-read" },
           active: [] },
-        { guess: { at: inFiles }, active: ["edit"] },
-        { guess: { show: false }, exporter: { show: false }, exportEdited: { show: true }, active: [] },
-        { caption: "The tests run again.", run2: { show: true } },
-        { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
-        { caption: "They fail the same way: the total is 275, not 585.", running: { show: false },
-          fail2: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "2", exit: ["1", "bad"] } },
-        { caption: "Both failures now go with every request.", fail2: { at: atLoop, is: "" }, active: ["out"],
-          metrics: { sent: "600 tokens" } },
+        { caption: "It reads two lines from there.", read: { show: true } },
+        { read: { at: inFiles }, active: ["edit"] },
+        { caption: "Line 5 starts the sum at the second expense.", read: { show: false }, l5: { is: "is-read" },
+          active: [] },
       ],
     },
     {
-      name: "Read, then fix",
+      name: "Change one line",
+      frames: [
+        { caption: "It asks to replace expenses[1:] with expenses.", edit1: { show: true } },
+        { edit1: { at: inFiles }, active: ["edit"] },
+        { caption: "That text is on line 5 and on line 15, so nothing is written.", edit1: { is: "is-stopped" },
+          l15: { is: "is-breach" }, active: [] },
+        { caption: "It names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
+          edit2: { show: true } },
+        { edit2: { at: inFiles }, active: ["edit"] },
+        { caption: "Line 5 changes, and no other line does.", edit2: { show: false }, l5: { show: false },
+          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+      ],
+    },
+    {
+      name: "Run again",
       tag: "fix",
       frames: [
-        { caption: "The failure names the total, so it reads the total function.", fail2: { show: false },
-          read: { show: true }, active: [] },
-        { read: { at: inFiles }, active: ["edit"] },
-        { caption: "Line 5 starts the sum at the second expense.", read: { show: false }, total: { show: false },
-          totalRead: { show: true }, active: [] },
-        { caption: "It puts export back, since the failure never named it.", undo: { show: true } },
-        { undo: { at: inFiles }, active: ["edit"] },
-        { undo: { show: false }, exportEdited: { show: false }, exporter: { show: true }, active: [] },
-        { caption: "Then it changes that one line.", fix: { show: true } },
-        { fix: { at: inFiles }, active: ["edit"] },
-        { fix: { show: false }, totalRead: { show: false }, totalFixed: { show: true, is: "is-landed" }, active: [] },
-        { caption: "It runs the tests a third time.", run3: { show: true }, totalFixed: { is: "" } },
-        { run3: { show: false }, running: { show: true }, active: ["run", "reads"] },
+        { caption: "It runs the tests again.", run2: { show: true }, l4: { is: "" }, l5new: { is: "" } },
+        { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
         { caption: "They pass: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
-          active: [], metrics: { runs: "3", exit: ["0", "ok"] } },
-        { pass: { at: atLoop }, active: ["out"], metrics: { sent: "650 tokens" } },
+          active: [], metrics: { runs: "2", exit: ["0", "ok"] } },
+        { pass: { at: atLoop }, active: ["out"] },
         { caption: "Once a run passes, the model answers.", pass: { show: false }, answer: { show: true },
           active: [] },
       ],
@@ -2779,7 +2779,7 @@ const checkpoints = {
       frames: [
         { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
         { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
-          metrics: { copies: "report_export.py" } },
+          metrics: { copies: "1 file" } },
         { caption: "Only then is the edit written.", ask1: { at: inWorkspace }, active: ["write"] },
         { ask1: { show: false }, found: { show: false }, edit1: { show: true }, active: [],
           metrics: { file: "edit 1" } },
@@ -2790,7 +2790,7 @@ const checkpoints = {
       frames: [
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
-          metrics: { copies: "report_export.py, notes.md" } },
+          metrics: { copies: "2 files" } },
         { ask3: { at: inWorkspace }, active: ["write"] },
         { ask3: { show: false }, notes: { show: true }, active: [] },
       ],

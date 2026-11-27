@@ -2,10 +2,13 @@
 // examples/50_workspace.py; Commands & Tests plays examples/68_commands.py. Each example is run here for real and
 // its output read back against the figure's files, calls, results and numbers.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -43,6 +46,24 @@ const metric = (state, key) => state.metrics[key].join(" ").trim();
 const source = (path, name) => read(path).match(new RegExp(`^${name} = '''([\\s\\S]*?)'''`, "m"))[1]
   .replace(/\\\\/g, "\\");
 
+// The tool a call pill calls, and the calls a figure makes, in the order they first show, as [thing, tool, words].
+const toolOf = (id, key) => flowMarkup(id).split(`data-thing="${key}">`)[1].split('class="flow-thing"')[0]
+  .match(/data-tool="([^"]+)"/)?.[1];
+function calls(id) {
+  const made = [];
+  let before = {};
+  for (const state of frames(id)) {
+    for (const [key, { show }] of Object.entries(state.things)) {
+      if (show && !before[key]?.show && toolOf(id, key)) made.push([key, toolOf(id, key), thing(id, key)]);
+    }
+    before = state.things;
+  }
+  return made;
+}
+// The calls the example's scripted model makes, as it prints them: [tool, arguments, what came back].
+const exampleCalls = (out) => [...out.matchAll(/^\[tool\] (\w+) (\{.*\})\n {2}-> (.*)$/gm)]
+  .map(([, tool, args, result]) => [tool, JSON.parse(args), result]);
+
 test("the workspace figure's file, calls and results are the example's", skip, () => {
   const out = python(["-m", "examples.50_workspace"]);
   const lines = source("examples/50_workspace.py", "EXPORT").split("\n").slice(0, -1);
@@ -67,27 +88,77 @@ test("the workspace figure's file, calls and results are the example's", skip, (
   assert.match(out, /Edited report_export\.py: from line 5, 1 line replaced by 1 line\./);
   assert.equal(thing("workspace", "edited"), "from line 5, 1 line replaced");
   assert.equal(metric(atEnd("workspace", "Unique"), "changed"), "1 ok");
+  // Its calls are the example's file-tool calls in their order; the test runs between them are the next lesson's.
+  assert.deepEqual(calls("workspace").map(([, tool]) => tool),
+    exampleCalls(out).map(([tool]) => tool).filter((tool) => tool !== "run_command"));
 });
 
-test("Edit, test, fix runs the example's test command, and passes on its exit code", skip, () => {
+test("Edit, test, fix makes the example's six calls in its order, and passes on its exit code", skip, () => {
   const out = python(["-m", "examples.50_workspace"]);
+  const made = exampleCalls(out);
+  const drawn = calls("testloop");
+  assert.deepEqual(drawn.map(([, tool]) => tool), made.map(([tool]) => tool));
+  assert.deepEqual(made.map(([tool]) => tool),
+    ["run_command", "search_files", "read_file", "edit_file", "edit_file", "run_command"]);
+  // Each drawn call says what the example's arguments ask for.
+  const [run1, search, read1, edit1, edit2] = made.map(([, args]) => args);
+  const words = Object.fromEntries(drawn.map(([key, , text]) => [key, text]));
   const command = read("examples/50_workspace.py").match(/^TEST_COMMAND = "([^"]+)"/m)[1];
+  assert.equal(run1.command, command);
   assert.equal(thing("testloop", "running"), command);
+  assert.equal(words.search, `search “${search.pattern}”`);
+  assert.equal(words.read, `read from line ${read1.offset}, ${read1.limit} lines`);
+  assert.equal(words.edit1, `replace “${edit1.old_text}”`);
+  assert.ok(edit2.old_text.endsWith(words.edit2.match(/^replace “… (.+)”$/)[1]), words.edit2);
+  // What came back: the failure, the line the search found, the refusal with its count, the one line changed.
+  const [failed, found, , refused, edited, passed] = made.map(([, , result]) => result);
+  assert.equal(failed, "exit code 1");
+  assert.ok(thing("testloop", "fail").startsWith("exit 1 · "));
+  const lines = source("examples/50_workspace.py", "EXPORT").split("\n");
+  assert.equal(found, `report_export.py:4: ${lines[3]}`);
+  for (const key of ["l4", "l5", "l15"]) {
+    const [, n, text] = thing("testloop", key).match(/^(\d+) · (.+)$/);
+    assert.ok(text.split("…").every((piece) => lines[n - 1].includes(piece.trim())), `${key}: ${text}`);
+  }
+  assert.match(refused, /old_text occurs 2 times in report_export\.py/);
+  assert.deepEqual(lines.flatMap((line, n) => line.includes(edit1.old_text) ? [n + 1] : []), [5, 15]);
+  assert.equal(edited, "Edited report_export.py: from line 5, 1 line replaced by 1 line.");
+  assert.equal(passed, "exit code 0");
   // The example's test expects 585 from 310 and 275; the bug leaves out the first, so the total is 275.
   const tests = source("examples/50_workspace.py", "TESTS");
   assert.ok(tests.includes('"amount": 310') && tests.includes('"amount": 275') && tests.includes('"total,585"'));
-  assert.equal(thing("testloop", "fail1"), "exit 1 · total 275, not 585");
-  // The tests fail before the fix and pass after it; the figure's last exit code is the example's last.
-  const exits = [...out.matchAll(/-> exit code (\d+)/g)].map((match) => match[1]);
-  assert.deepEqual(exits, ["1", "0"]);
-  assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
-  // The fix is one line, the one the read showed, and the answer is the example's.
+  assert.equal(thing("testloop", "fail"), "exit 1 · total 275, not 585");
+  // The numbers over the figure end as the example does: two runs, the last passing, one line changed.
+  const end = atEnd("testloop", "Run again");
+  assert.deepEqual(["runs", "exit", "changed"].map((key) => metric(end, key)),
+    [String(made.filter(([tool]) => tool === "run_command").length), "0 ok", "1 ok"]);
+  assert.ok(end.things.l5new.show && !end.things.l5.show && end.things.l15.show);
+  // The answer is the example's.
   assert.match(out, /answer: total\(\) began at the second expense\. It now adds every one, and the tests pass\./);
   assert.equal(thing("testloop", "answer"), "“… and the tests pass.”");
-  // The guess is put back before the fix, so the workspace ends with one change: the total.
-  const end = atEnd("testloop", "Read, then fix");
-  assert.ok(end.things.exporter.show && !end.things.exportEdited.show && end.things.totalFixed.show);
   assert.equal(lesson("testloop").source, "agent/tools/shell/command.py");
+});
+
+test("the failure the Edit, test, fix lead-in shows is what the example's tests print under its command", skip, () => {
+  const command = read("examples/50_workspace.py").match(/^TEST_COMMAND = "([^"]+)"/m)[1];
+  const directory = mkdtempSync(join(tmpdir(), "testloop-"));
+  try {
+    writeFileSync(join(directory, "report_export.py"), source("examples/50_workspace.py", "EXPORT"));
+    writeFileSync(join(directory, "test_report_export.py"), source("examples/50_workspace.py", "TESTS"));
+    const [program, ...args] = command.split(" ");
+    const run = spawnSync(process.env.PYTHON ?? program, args, { cwd: directory, encoding: "utf8", timeout: 30000 });
+    assert.equal(run.status, 1);
+    const shown = leadIn("testloop", "before").match(/<div class="sf-doc"><h4>([^<]+)<\/h4>([\s\S]*?)<\/div>/);
+    assert.equal(shown[1], command);
+    const rows = [...shown[2].matchAll(/<span[^>]*>([^<]*)<\/span>/g)].map(([, text]) => text
+      .replace(/&quot;/g, "\"").replace(/&#39;/g, "'"));
+    assert.equal(rows.at(-1), `exit code ${run.status}`);
+    // The traceback names the test file by its whole path; the lead-in names it from the workspace.
+    const printed = [directory, realpathSync(directory)].reduce((text, path) => text.replaceAll(`${path}/`, ""), run.stderr);
+    for (const row of rows.slice(0, -1)) assert.ok(printed.includes(row.trim()), row);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("Commands & Tests draws the runs of examples/68_commands.py, with their limits and what came back", skip, () => {
@@ -139,7 +210,19 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   const restored = atEnd("checkpoints", "Restore");
   assert.ok(restored.things.back.show && !restored.things.edit2.show);
   assert.equal(metric(restored, "file"), "as found ok");
-  // The code card shows save before restore, in the order the figure plays them.
-  assert.deepEqual(lesson("checkpoints").code, ["agent/ext/checkpoints.py::Checkpoints.save",
-    "agent/ext/checkpoints.py::Checkpoints.restore"]);
+  // The code card shows mark, save and restore, in the order the figure plays them.
+  assert.deepEqual(lesson("checkpoints").code, ["agent/ext/checkpoints.py::Checkpoints.mark",
+    "agent/ext/checkpoints.py::Checkpoints.save", "agent/ext/checkpoints.py::Checkpoints.restore"]);
+  // The example saves and restores one file; the page says so, and names the test that runs the figure's second
+  // edit and new file, which does.
+  const after = leadIn("checkpoints", "after").replace(/<[^>]+>/g, "");
+  const saved = out.match(/^checkpoint 1: (.+) saved$/m)[1];
+  assert.equal(saved, "report_export.py");
+  assert.ok(after.includes(`The example saves ${saved} before its one edit and puts it back.`), after);
+  assert.ok(after.includes("tests/test_checkpoints.py"), after);
+  const pinned = read("tests/test_checkpoints.py").split("\ndef ")
+    .find((body) => body.startsWith("test_a_restore_puts_back_changed_files_and_removes_created_ones"));
+  assert.equal(pinned.match(/call\("edit_file", path="export\.py"/g).length, 2);
+  assert.match(pinned, /call\("write_file"/);
+  assert.match(pinned, /assert not \(workspace/);
 });

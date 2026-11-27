@@ -143,12 +143,15 @@ test("a tool's icon is named by the tool, and every status has words and a tone"
 });
 
 test("a flow's tool call carries its tool's icon, and a call that is stopped keeps its width", () => {
-  const hooks = flowMarkup("hooks");
+  // A call names the tool it calls, which the tests read; the reader sees its icon.
+  const calls = (id) => flowMarkup(id).replace(/ data-tool="[^"]+"/g, "");
+  assert.match(flowMarkup("testloop"), /flow-pill is-call" data-tool="run_command">/);
+  const hooks = calls("hooks");
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-text", "flow-tool")}read config.env`));
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-pen-line", "flow-tool")}`));
   for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["durable", "database"],
     ["approvals", "database"], ["trajectory", "file-pen-line"], ["checkpoints", "file-pen-line"], ["mcp", "wrench"]]) {
-    assert.ok(flowMarkup(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
+    assert.ok(calls(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
   // A shell command the model proposes is a card with the terminal's icon on its first row: in Commands & Tests the
   // command itself, then its arguments and the time limit it asks for.

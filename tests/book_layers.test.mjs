@@ -76,6 +76,16 @@ test("the layer the page describes is the one agent/ext/overlay.py keeps", () =>
   // The diff is the example's output for the second run, in the code's type: the path and change, then the lines.
   assert.deepEqual(diff.code.split("\n"), ["july_report.csv modified", ...RUNS[1].diff]);
   assert.ok(example.includes(`print(f"diff: {entry['path']} {entry['change']}")`));
+  // Before the run's first event the workspace already holds the report, line for line, and the layer nothing.
+  const { start } = events("layers");
+  assert.deepEqual(start.workspace.map((segment) => segment.label),
+    ["header", ...REPORT.trim().split("\n").slice(1).map((line) => line.split(",").filter(Boolean).join(" "))]);
+  assert.deepEqual(start.upper, []);
+  assert.match(read("book/learn/player.mjs"), /bars: run\.start \?\? /);
+  // The page has no stepped figure, only the Run trace under Go deeper, far below the code card: the card marks
+  // nothing rather than marks a reader could not see change.
+  assert.ok(!lesson.resources.some((block) => ["flow", "diagram"].includes(block.kind)));
+  assert.equal(lesson.codeSteps, undefined);
 });
 
 test("the comparison names what each way covers and what it costs, with the layer and checkpoints among them", () => {

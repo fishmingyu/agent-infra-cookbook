@@ -132,7 +132,8 @@
 /* A table stands on the page, so a rule closes it under its last row as one opens each row. */
 .sf-table tbody tr:last-child :is(th, td) { border-bottom: 1px solid var(--line); }
 /* On a phone a table of three or more columns stands as one block per row, between the same rules: the row's name,
-   then each value beside the name of its column, so no column is cut and every value keeps its heading. The
+   then each value beside the name of its column, so no column is cut and every value keeps its heading. The first
+   column's name is a small line of its own over the row's name, so the two never read as one phrase. The
    column names stay in the table for a screen reader. A value's words are in one span, beside its label; the
    doubled class and `:nth-child(n)` outrank the rules a wide table sets on its last row. */
 @media (max-width: 600px) {
@@ -149,7 +150,10 @@
   .sf-table.is-stacking.is-stacking > :is(tbody, tfoot) > tr:nth-child(n) > td[data-label] {
     display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px;
   }
-  .sf-table.is-stacking th[data-label]::before { content: attr(data-label) " "; font-weight: 400; color: var(--muted); }
+  .sf-table.is-stacking th[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 2px; font: 400 var(--text-xs) / 1.4 var(--sans);
+    color: var(--muted);
+  }
   .sf-table.is-stacking td[data-label]::before { content: attr(data-label); color: var(--muted); }
 }
 .sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
@@ -677,6 +681,8 @@
   .sf-bar-row > .sf-bar-label { grid-area: label; }
   .sf-bar-row > .sf-bar { grid-area: bar; }
   .sf-bar-row > .sf-bar-note { grid-area: note; }
+  /* With no column of names beside the bars, their key starts where the bars do. */
+  .sf-legend { padding-left: 0; }
   /* MCP's tools stand one under another, and its four parts in a row keep their places and scroll in the card. */
   .sf-tools { grid-template-columns: minmax(0, 1fr); width: auto; }
   .sf-switch { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }

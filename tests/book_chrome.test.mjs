@@ -16,6 +16,7 @@ import { PLAY_WORDS, playButton, playState, positionText, timelineMarkup, timeli
 import { toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 
 const learn = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]);
 const curriculum = JSON.parse(learn("curriculum.json"));
 
 test("one tab list owns the keys: the arrows move the choice and wrap, Home and End go to the ends", () => {
@@ -126,7 +127,22 @@ test("a Run trace keeps each phase heading's row from the phase's first event, s
   // In a film the heading is said with the phase's first event.
   const film = [...logMarkup(run, 0, false).matchAll(/data-phase-from="(\d+)" data-phase-reveal="(\d+)"/g)];
   assert.ok(film.length === run.phases.length && film.every(([, from, reveal]) => from === reveal));
-  assert.match(learn("player.css"), /\.player-phase\.is-later \{\s+visibility: hidden;/);
+  // No heading's row is left blank while its phase plays: it says the words before its colon, or the whole of a
+  // heading with none, and the whole heading once the phase is done; the two share one cell.
+  const layers = events("layers", films.layers.defaults);
+  const titles = layers.phases.map((phase) => phase.title);
+  assert.ok(titles.some((title) => title.includes(": ")) && titles.some((title) => !title.includes(": ")));
+  for (const title of titles) {
+    const [lead] = title.split(": ");
+    const markup = logMarkup(layers, layers.events.length - 1, true);
+    if (lead === title) assert.ok(markup.includes(`>${escapeHtml(title)}</li>`), title);
+    else assert.ok(markup.includes(`<span class="player-phase-lead">${escapeHtml(lead)}</span><span class="player-phase-whole">${
+      escapeHtml(title)}</span></li>`), title);
+  }
+  const css = learn("player.css");
+  assert.ok(!/\.player-phase\.is-later \{[^}]*visibility: hidden/.test(css));
+  assert.match(css, /\.player-phase\.is-later \.player-phase-whole,\s*\.player-phase:not\(\.is-later\) \.player-phase-lead \{\s+visibility: hidden;/);
+  assert.match(css, /\.player-phase > span \{\s+grid-area: 1 \/ 1;/);
 });
 
 test("the system role has one colour, the runtime's grey, in a chip and in a film's bar", () => {

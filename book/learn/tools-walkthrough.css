@@ -167,6 +167,12 @@
 .flow-metric[data-tone="ok"] b { color: var(--ok); }
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
+/* On a phone two numbers stand to a row, as Agent swarm's do, so three or four take two rows over the stage and not
+   a column of their own; an odd last one takes the whole row. */
+@media (max-width: 600px) {
+  .flow-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
+  .flow-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* The foot of a stepped figure: the sentence for the current step. No line parts it from the figure above, except
    where the figure ends in bare text. */
 .flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
@@ -458,6 +464,8 @@
 .flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+/* A line of a file the model has found or read: the accent a pointer has, on the line where it stands. */
+.is-read .flow-pill { border-color: var(--accent); color: var(--accent-ink); }
 /* A task, a prompt's line or a draft that a check decides: its two marks share one cell and keep their room while
    neither shows, so a result changes colour and moves no text. Not yet decided, it is quiet; under test, accent. */
 .flow-marks { display: grid; }

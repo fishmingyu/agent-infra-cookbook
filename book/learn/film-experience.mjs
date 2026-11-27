@@ -39,7 +39,7 @@ function experienceFilm() {
   f.event("model", "draft_skill(july-meals) → meals-total", "It copies the run as it was done: July’s receipts, July’s file.",
     { line: 2 });
 
-  f.phase("Admit monthly-report", "No held-out task did worse with it, so a person was asked, and only then did it move.");
+  f.phase("Try monthly-report: admitted", "No held-out task did worse with it, so a person was asked, and only then did it move.");
   replay("august-report", "failed", "passed", "Without the skill the August report has no totals; the skill says to total each category.");
   replay("august-meals", "passed", "passed", "The meals total does not read this skill.");
   f.event("runtime", "admit_skill monthly-report", "The same approve callback a run takes before a tool that needs approval.", {
@@ -49,7 +49,7 @@ function experienceFilm() {
   admitted.push({ ...staged.shift(), actor: "session" });
   f.event("session", "monthly-report moved to skills/", "Staging no longer holds it; skills/ does.", { tag: "skills/", line: 6, seen: true });
 
-  f.phase("Refuse meals-total", "A draft that makes a held-out task worse is refused before anyone is asked, and stays in staging.");
+  f.phase("Try meals-total: refused", "A draft that makes a held-out task worse is refused before anyone is asked, and stays in staging.");
   replay("august-report", "passed", "passed", "monthly-report is in the Catalog now, for both replays.");
   replay("august-meals", "passed", "failed", "It follows the skill: July’s receipts, saved to reports/july-meals.md.");
   f.event("error", "refused: august-meals did worse with it", "Nobody is asked, and nothing moves.", { tag: "admit", line: 5, seen: true });

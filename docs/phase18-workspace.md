@@ -21,14 +21,14 @@ uv run python -m examples.50_workspace
 ```text
 you: The report total leaves out the first expense. Fix report_export.py and run the tests.
 checkpoint 1 opened
+[tool] run_command {"command": "python3 -B -m unittest -q"}
+  -> exit code 1
 [tool] search_files {"pattern": "def total", "include": "*.py"}
   -> report_export.py:4: def total(expenses):
 [tool] read_file {"path": "report_export.py", "offset": 4, "limit": 2}
   -> 4	def total(expenses):
      5	    return sum(expense["amount"] for expense in expenses[1:])
      [the file goes on: read from offset=6]
-[tool] run_command {"command": "python3 -B -m unittest -q"}
-  -> exit code 1
 [tool] edit_file {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}
   -> {"error": {"type": "ValueError", "message": "old_text occurs 2 times in report_export.py; add lines around it so it occurs once"}}
 [tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", "new_text": "for expense in expenses)"}
@@ -42,10 +42,12 @@ line 5 again: return sum(expense["amount"] for expense in expenses[1:])
 ```
 
 Scripted replies stand in for the model, so the run shows the harness, not a
-model's skill. The first edit names `expenses[1:]`, which `total()` and
-`reminders()` both hold, so it is refused and nothing is written; the second
-names more of line 5. The tests are real: `run_command` runs them in the temporary
-workspace, they fail before the edit and pass after it. Without a sandbox the
+model's skill. The tests run before anything changes, and their failure names
+the total, which the search then finds. The first edit names `expenses[1:]`,
+which `total()` and `reminders()` both hold, so it is refused and nothing is
+written; the second names more of line 5. The tests are real: `run_command`
+runs them in the temporary workspace, they fail before the edit and pass after
+it. Without a sandbox the
 approve callback allows only the test command; `--sandbox auto` runs it in
 bubblewrap or Seatbelt without asking.
 

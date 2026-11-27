@@ -636,14 +636,15 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
     assert capsys.readouterr().out == (
         "you: The report total leaves out the first expense. Fix report_export.py and run the tests.\n"
         "checkpoint 1 opened\n"
+        # The tests run before any change, and their failure names the total.
+        '[tool] run_command {"command": "python3 -B -m unittest -q"}\n'
+        "  -> exit code 1\n"
         '[tool] search_files {"pattern": "def total", "include": "*.py"}\n'
         "  -> report_export.py:4: def total(expenses):\n"
         '[tool] read_file {"path": "report_export.py", "offset": 4, "limit": 2}\n'
         "  -> 4\tdef total(expenses):\n"
         '     5\t    return sum(expense["amount"] for expense in expenses[1:])\n'
         "     [the file goes on: read from offset=6]\n"
-        '[tool] run_command {"command": "python3 -B -m unittest -q"}\n'
-        "  -> exit code 1\n"
         # The old text occurs in total() and in reminders(): the edit is refused, with the count, and writes nothing.
         '[tool] edit_file {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}\n'
         '  -> {"error": {"type": "ValueError", "message": "old_text occurs 2 times in report_export.py; '

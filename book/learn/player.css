@@ -388,8 +388,19 @@
 .player-phase:first-child {
   padding-top: 0;
 }
-/* A trace's heading keeps its row, unseen, from its phase's first event until its last, when it is said. */
+/* A trace's heading stands from its phase's first event, faint and with only the words before its colon, until its
+   last, when it is said whole. The two lie in one cell, so the row keeps its height. */
+.player-phase {
+  display: grid;
+}
+.player-phase > span {
+  grid-area: 1 / 1;
+}
 .player-phase.is-later {
+  color: var(--faint);
+}
+.player-phase.is-later .player-phase-whole,
+.player-phase:not(.is-later) .player-phase-lead {
   visibility: hidden;
 }
 .player-row button {

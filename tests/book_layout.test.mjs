@@ -115,6 +115,14 @@ test("a table of three or more columns stacks on a phone, each value under its c
   const css = block(read("lead-ins.css"), "@media (max-width: 600px)", ".sf-table.is-stacking");
   assert.match(css, /\.sf-table\.is-stacking td\[data-label\]::before \{ content: attr\(data-label\)/);
   assert.match(css, /\.sf-table\.is-stacking thead \{[^}]*clip-path: inset\(50%\)/);
+  // On a phone a request's name stands over its bar, so the bars' key starts at the column's edge, as they do.
+  const bars = block(read("lead-ins.css"), "@media (max-width: 600px)", ".sf-bar-row");
+  assert.match(bars, /grid-template-areas: "label note" "bar bar"/);
+  assert.match(bars, /\.sf-legend \{ padding-left: 0; \}/);
+  // The first column's name stands on a line of its own over the row's name, never run into it ("Claim An agent").
+  const rowName = css.match(/\.sf-table\.is-stacking th\[data-label\]::before \{([^}]*)\}/)[1];
+  assert.match(rowName, /content: attr\(data-label\);/);
+  assert.match(rowName, /display: block/);
 });
 
 test("a bar's legend names each narrow part whole, wrapping to more lines, and a setting's options wrap", () => {

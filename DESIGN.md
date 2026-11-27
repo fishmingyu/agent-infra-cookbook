@@ -262,8 +262,11 @@ rules:
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
   arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
   on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it.
-- Under 600px a table of three or more columns stands as one block per row: the row's name, then each value beside
-  the name of its column.
+- Under 600px a table of three or more columns stands as one block per row: the first column's name on a small line
+  of its own, the row's name under it, then each value beside the name of its column. A heading is never run into
+  the row's name, where the two would read as one phrase.
+- Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
+  rows over the stage.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
   wraps to more lines and keeps, through the run, the height of the most any event gives it; a setting's options
   wrap on a phone.
@@ -542,8 +545,10 @@ takes the film's place.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
   of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
   transport's clock counts the events shown, as every figure's does. A step the app's own code takes between messages is a grey row tagged `app`. Rows
-  group under short phase titles. A Run trace's title sums up what its phase did, so it is said with the phase's
-  last event; its row stands from the phase's first event, unseen until then, so no row already shown moves down.
+  group under short phase titles. A Run trace's title sums up what its phase did, so it is said whole with the
+  phase's last event. From the phase's first event its row says, faint, the words before the title's colon ("Run 1"
+  of "Run 1: a wrong fix"), or a title with none, so no row is left blank and none gives the phase away; the two lie
+  in one cell, so no row already shown moves down.
 - **Rows in the form of what they are.** A message keeps its role chip, `user` or `assistant`, and so does a step the
   app or the runtime takes. A tool call is a Tool line: in the chip's column the tool's icon and who ran it, in the
   actor's colour with no fill, so it reads apart from a message, and at the row's end a status pill, Completed,

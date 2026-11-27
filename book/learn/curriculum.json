@@ -4375,9 +4375,24 @@
       ],
       "source": "agent/tools/files.py",
       "code": [
+        "agent/tools/files.py::search",
+        "agent/tools/files.py::read",
         "agent/tools/files.py::edit"
       ],
       "codeSteps": {
+        "Search": [
+          [
+            "if expression.search(line[:MAX_LINE]):",
+            "entry = f\"{file.relative_to(root)"
+          ]
+        ],
+        "Read two lines": [
+          [
+            "if number < offset:",
+            "shown.append(entry)"
+          ],
+          "shown.append(f\"[the file goes on"
+        ],
         "Not unique": [
           "old_text, new_text = _the_one(text, old_text, new_text, path)"
         ],
@@ -4434,7 +4449,29 @@
         "examples/50_workspace.py::model"
       ],
       "codeSteps": {
-        "Read, then fix": [
+        "Run first": [
+          [
+            "done = sum(1 for message in messages",
+            "\"function\": {\"name\": name"
+          ]
+        ],
+        "Read what it names": [
+          [
+            "done = sum(1 for message in messages",
+            "\"function\": {\"name\": name"
+          ]
+        ],
+        "Change one line": [
+          [
+            "done = sum(1 for message in messages",
+            "\"function\": {\"name\": name"
+          ]
+        ],
+        "Run again": [
+          [
+            "done = sum(1 for message in messages",
+            "\"function\": {\"name\": name"
+          ],
           [
             "passed = json.loads(messages[-1][\"content\"])",
             "+ (\"and the tests pass.\" if passed"
@@ -4562,10 +4599,14 @@
       ],
       "source": "agent/ext/checkpoints.py",
       "code": [
+        "agent/ext/checkpoints.py::Checkpoints.mark",
         "agent/ext/checkpoints.py::Checkpoints.save",
         "agent/ext/checkpoints.py::Checkpoints.restore"
       ],
       "codeSteps": {
+        "Open": [
+          "return self._open(label)"
+        ],
         "Save, then write": [
           [
             "if file.exists():",
@@ -4743,35 +4784,6 @@
         "agent/ext/overlay.py::Overlay.discard",
         "agent/ext/overlay.py::Overlay.commit"
       ],
-      "codeSteps": {
-        "Run 1: a wrong fix": [
-          "return copy if held and copy.exists() else file",
-          [
-            "base.setdefault(name, _digest(self.workspace / name))",
-            3
-          ]
-        ],
-        "Discard": [
-          [
-            "dropped = [entry[\"path\"] for entry in self._changes()]",
-            3
-          ]
-        ],
-        "Run 2: the total line": [
-          "return copy if held and copy.exists() else file",
-          [
-            "base.setdefault(name, _digest(self.workspace / name))",
-            3
-          ]
-        ],
-        "Commit": [
-          "if _digest(target) not in (",
-          [
-            "for target, copy in plan:",
-            6
-          ]
-        ]
-      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.59_workspace_layers",
       "reading": [

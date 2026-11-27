@@ -53,6 +53,8 @@ function layersFilm({ writer = "edit_file" } = {}) {
   const draw = (bar, text, changed = []) => bar.splice(0, bar.length,
     ...text.trim().split("\n").map((line) => f.segment(changed.includes(line) ? "tool" : "runtime", part(line), 1)));
   draw(workspace, workspaceText);
+  // The report stands in the workspace before the run starts.
+  const start = f.opening();
   const read = (note) => {
     f.event("model", "tool_calls · read_file(july_report.csv)", "Read before it edits, as the file tools ask.");
     f.event("tool", "→ 5 lines, the last: total,,695", note, { ...call("read_file"), line: 1 });
@@ -121,7 +123,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
       line: 5,
     });
   });
-  return { id: "layers", code: CODE, phases: f.phases };
+  return { id: "layers", code: CODE, phases: f.phases, start };
 }
 
 export const film = {

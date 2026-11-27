@@ -40,6 +40,7 @@ export function recorder(status) {
   const phases = [];
   const bars = {};
   let nextId = 1;
+  const copy = () => Object.fromEntries(Object.entries(bars).map(([key, list]) => [key, list.map((s) => ({ ...s }))]));
   return {
     phases,
     bars,
@@ -50,11 +51,13 @@ export function recorder(status) {
       phases.push({ title, takeaway, events: [] });
     },
     event(actor, label, note, extra = {}) {
-      const copy = Object.fromEntries(Object.entries(bars).map(([key, list]) => [key, list.map((s) => ({ ...s }))]));
       // What the app does between messages is drawn as a grey row.
       const base = { actor, label, note, line: null, aside: actor === "loop" };
-      phases.at(-1).events.push({ ...base, ...extra, bars: copy, counter: status() });
+      phases.at(-1).events.push({ ...base, ...extra, bars: copy(), counter: status() });
     },
+    // The bars as they stand now, before any event: a film that draws something first, such as a file the run
+    // starts from, returns this as its `start`, which the player shows before the first event.
+    opening: copy,
   };
 }
 

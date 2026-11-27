@@ -56,12 +56,17 @@ export function logMarkup(run, at, trace) {
   return run.events
     .map((event, index) => {
       const section = run.phases[event.phase];
-      // A trace's heading sums up what its phase did, so it is said with the phase's last event. Its row stands from
-      // the phase's first event, unseen until then, so the rows already shown under it never move down.
+      // A trace's heading sums up what its phase did, so it is said whole with the phase's last event. From the
+      // phase's first event its row holds the words before its colon ("Run 1" of "Run 1: a wrong fix"), or a heading
+      // with none, faint: no row is left blank, and none gives the phase away. Both lie in one cell, so the rows
+      // already shown under it never move down.
       const reveal = trace ? index + section.events.length - 1 : index;
+      const lead = section.title.split(": ")[0];
+      const words = lead === section.title ? escape(section.title) : `<span class="player-phase-lead">${escape(lead)
+      }</span><span class="player-phase-whole">${escape(section.title)}</span>`;
       const head = event.phase !== phase
         ? `<li class="player-phase${reveal > at ? " is-later" : ""}" data-phase-from="${index}" data-phase-reveal="${
-          reveal}" ${index > at ? "hidden" : ""}>${escape(section.title)}</li>`
+          reveal}" ${index > at ? "hidden" : ""}>${words}</li>`
         : "";
       phase = event.phase;
       const kind = eventKind(event);
@@ -304,7 +309,9 @@ export function mountPlayer(root) {
       }
     } else log.scrollTo({ top: 0, behavior: "instant" });
 
-    const shown = event || { bars: Object.fromEntries(spec.bars.map((bar) => [bar.key, []])), counter: run.events[0].counter };
+    // Before the first event the bars are as the film's `start` draws them, or empty.
+    const shown = event || { bars: run.start ?? Object.fromEntries(spec.bars.map((bar) => [bar.key, []])),
+      counter: run.events[0].counter };
     for (const bar of spec.bars) {
       const segments = shown.bars[bar.key] || [];
       const unnamed = paintBar(el.querySelector(`[data-bar="${bar.key}"]`), segments, bar, animate && !reduced);
