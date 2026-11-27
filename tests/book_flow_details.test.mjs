@@ -105,6 +105,24 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   assert.ok(run.every((state) => /^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72));
 });
 
+test("the skills figure draws the Sessions lines, as Saved Facts does, with every line's name in lower case", () => {
+  const markup = flowMarkup("skills");
+  const edge = (id) => markup.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.match(edge("keep"), /^M152 153H186V52H220$/);
+  assert.match(edge("load"), /^M286 84V140$/);
+  assert.match(edge("read"), /^M220 171H152$/);
+  assert.ok(!markup.includes('data-edge="remember"') && markup.includes('data-part="session"'));
+  const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(names)].sort(),
+    ["call", "instructions", "load", "names", "read", "request", "response", "result", "save", "use"]);
+  // What a step adds to Context reaches it through Session.
+  const run = frames("skills");
+  for (const state of run) for (const id of ["asked", "call", "body", "use"]) {
+    if (state.things[id].is === "is-new" || (id === "body" && state.things.body.show))
+      assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
+  }
+});
+
 test("the saved facts figure lists a fact in a conversation that never mentioned it", () => {
   const run = frames("memory");
   const saved = first(run, (state) => state.things.fact.show);

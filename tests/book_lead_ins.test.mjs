@@ -184,10 +184,10 @@ test("a lesson defines the words its figure uses before the figure", () => {
   const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.match(css, /@media \(max-width: 600px\) \{\n {2}\.sf-flowline\.is-wide \{ display: none; \}\n {2}\.sf-flowline\.is-tall \{ display: block; \}/);
   const down = (d) => [Number(d.match(/^M\d+ (\d+)/)[1]), Number(d.match(/H\d+$/) && d.match(/ (\d+)H\d+$/)[1]), d.split("Q").length - 1];
-  assert.deepEqual(streams(discoverTall, "out").map(down), [[287, 375, 2], [287, 375, 2]]);
-  assert.deepEqual(streams(discoverTall, "back").map(down), [[333, 97, 4], [333, 97, 4]]);
-  assert.deepEqual(streams(callTall, "out").map(down), [[51, 375, 6], [51, 375, 6]]);
-  assert.deepEqual(streams(callTall, "back").map(down), [[333, 9, 6], [333, 9, 6]]);
+  assert.deepEqual(streams(discoverTall, "out").map(down), [[303, 391, 2], [303, 391, 2]]);
+  assert.deepEqual(streams(discoverTall, "back").map(down), [[349, 113, 4], [349, 113, 4]]);
+  assert.deepEqual(streams(callTall, "out").map(down), [[67, 391, 6], [67, 391, 6]]);
+  assert.deepEqual(streams(callTall, "back").map(down), [[349, 25, 6], [349, 25, 6]]);
   for (const [wide, tall] of [[discover, discoverTall], [call, callTall]]) {
     assert.deepEqual(tools(tall), tools(wide));
     for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(tall.includes(`</svg>${part}</span>`), part);

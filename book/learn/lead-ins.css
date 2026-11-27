@@ -430,7 +430,7 @@
 @media (max-width: 600px) {
   .sf-flowline.is-wide { display: none; }
   .sf-flowline.is-tall { display: block; }
-  .sf-flowline.is-tall > small { font-size: var(--text-sm); }
+  .sf-flowline.is-tall > small, .sf-flowline.is-tall .sf-flow-tools .player-chip { font-size: var(--text-xs); }
 }
 .sf-flowline > svg { position: absolute; inset: 0; z-index: 2; overflow: visible; fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
 .sf-flowline .is-line, .sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); }

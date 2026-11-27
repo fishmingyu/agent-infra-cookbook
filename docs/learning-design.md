@@ -397,7 +397,10 @@ which the Sessions figure has too. In Saved facts each conversation has a Contex
 panel of its own, one under the other, over Memory. The conversation that is not running is faded,
 so the start of the second is the whole right side changing. Its overview draws the Sessions lesson's lines, since
 each conversation runs with a Session: the Loop saves a message to Session, Context loads it from there, and the
-model's call and its result enter Context together, as the one batch they are. Updates & expiry is the time axis described above.
+model's call and its result enter Context together, as the one batch they are. Skills draws the same lines: the
+Loop saves the user's task, the model's call and the skill's text to Session, Context loads each from there, and the
+Loop uses Context; the skills' names come up from the file system into Context. Every line's name is in lower case.
+Updates & expiry is the time axis described above.
 Skills lists three skills in the system prompt, a line each in the form the
 catalog writes, `- calendar: Manage calendar events.`; the model asks for one
 skill's text with a tool, the text enters Context only then, and the other two

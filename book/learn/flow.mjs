@@ -600,7 +600,8 @@ const mcp = {
       frames: [
         { caption: "Tools holds the server’s two tools.",
           list: hidden(SLOT.client, WIRE.call), count: { at: [SLOT.tools, ROW[1]], show: true, is: "is-named" },
-          shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" }, call: { ...hidden(79, WIRE.call), is: "is-named" },
+          shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" },
+          call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
         { caption: "Loop calls mcp__example__word_count like any other tool.", active: ["count"],
           call: { at: [SLOT.back, WIRE.call], show: true } },
@@ -1374,9 +1375,10 @@ const facts = {
 // instructions. The context lists every skill by its name and one line; the model asks for a skill's full text
 // with a tool when it judges a task needs it, and the skills it never asks for stay on disk.
 // The overview is a small block at the left, each part at the height of what it holds; the two panels take the
-// rest of the width, with rows large enough to read.
+// rest of the width, with rows large enough to read. Its lines are the Sessions lesson's, as Saved Facts draws them:
+// the Loop saves what a step adds to Session, Context loads it from there, and the Loop uses Context.
 const SKILLS = { model: [20, 30, 132, 44], loop: [20, 140, 132, 44], tools: [20, 378, 132, 44],
-  context: [220, 140, 132, 44], files: [220, 368, 132, 64],
+  session: [220, 20, 132, 64], context: [220, 140, 132, 44], files: [220, 368, 132, 64],
   upper: [400, 20, 620, 324], lower: [400, 358, 620, 164] };
 const rowIn = ([, y]) => (row, show = true) => ({ at: [710, y + 58 + row * 40], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
@@ -1402,10 +1404,13 @@ const skills = {
   detail: true,
   frameMs: 1800,
   size: [1040, 542],
+  // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
+  mirrors: { detailContext: "context", detailFiles: "files" },
   parts: [
     { id: "model", label: "Model Client", box: SKILLS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: SKILLS.loop, kind: "node", as: "loop" },
     { id: "tools", label: "Tools", box: SKILLS.tools, kind: "node", as: "tools" },
+    { id: "session", label: "Session", box: SKILLS.session, kind: "store", as: "session" },
     { id: "context", label: "Context", box: SKILLS.context, kind: "node", as: "context" },
     { id: "files", label: "File System", box: SKILLS.files, kind: "node", outside: true },
     { id: "detailContext", label: "Context", box: SKILLS.upper, kind: "record", as: "context" },
@@ -1414,15 +1419,16 @@ const skills = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "request", x: 70, from: 140, to: 74, label: "Request", labelAt: [36, 111] },
-    { id: "reply", x: 94, from: 74, to: 140, label: "Response", labelAt: [132, 111] },
-    { id: "execute", x: 70, from: 184, to: 378, label: "Call", labelAt: [48, 285] },
-    { id: "return", x: 94, from: 378, to: 184, label: "Result", labelAt: [120, 285] },
-    { id: "read", y: 153, from: 220, to: 152, label: "Use", labelAt: [186, 145] },
-    { id: "remember", y: 171, from: 152, to: 220, label: "Update", labelAt: [186, 189] },
-    { id: "list", x: 286, from: 368, to: 184, label: "Names", labelAt: [312, 280] },
-    { id: "open", y: 391, from: 152, to: 220, label: "Read", labelAt: [186, 383] },
-    { id: "text", y: 409, from: 220, to: 152, label: "Instructions", labelAt: [186, 427] },
+    { id: "request", x: 70, from: 140, to: 74, label: "request", labelAt: [36, 111] },
+    { id: "reply", x: 94, from: 74, to: 140, label: "response", labelAt: [132, 111] },
+    { id: "execute", x: 70, from: 184, to: 378, label: "call", labelAt: [48, 285] },
+    { id: "return", x: 94, from: 378, to: 184, label: "result", labelAt: [120, 285] },
+    { id: "keep", d: "M152 153H186V52H220", label: "save", labelAt: [206, 106] },
+    { id: "load", x: 286, from: 84, to: 140, label: "load", labelAt: [310, 116] },
+    { id: "read", y: 171, from: 220, to: 152, label: "use", labelAt: [186, 189] },
+    { id: "list", x: 286, from: 368, to: 184, label: "names", labelAt: [312, 280] },
+    { id: "open", y: 391, from: 152, to: 220, label: "read", labelAt: [186, 383] },
+    { id: "text", y: 409, from: 220, to: 152, label: "instructions", labelAt: [186, 427] },
     // The dashed guides from Context and the file system to what each holds.
     { d: "M352 140L400 20M352 184L400 344", plain: true },
     { d: "M352 368L400 358M352 432L400 522", plain: true },
@@ -1458,19 +1464,21 @@ const skills = {
     {
       name: "Read a skill",
       frames: [
-        { caption: "The user asks for something a skill covers.", active: ["context", "detailContext"],
+        { caption: "The user asks for something a skill covers.",
+          active: ["loop", "keep", "session", "load", "context", "detailContext"],
           listed: { is: "" }, asked: { show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "listed"], asked: { is: "" } },
         { caption: "The model asks to read the calendar skill.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], call: { show: true, is: "is-new" } },
+          active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"], call: { show: true, is: "is-new" } },
         { caption: "Tools opens that skill’s file.",
           active: ["loop", "execute", "tools", "open", "files", "detailFiles", "calendar"], call: { is: "" } },
         // The text a read returns is a copy of the file's: it leaves the calendar row only as it enters Context,
         // and the row stays where it stands, so no row stands on another.
         { caption: "Its full instructions come back.",
           active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
-        { caption: "Only now do they enter Context.", active: ["loop", "remember", "context", "detailContext", "body"],
+        { caption: "Only now do they enter Context.",
+          active: ["loop", "keep", "session", "load", "context", "detailContext", "body"],
           body: inPrompt(4.6) },
         { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
@@ -1481,7 +1489,8 @@ const skills = {
         { caption: "Loop sends Context, now with the instructions.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "loaded"], loaded: { is: "" } },
         { caption: "The model follows them: it searches before it cancels.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], use: { show: true, is: "is-new" } },
+          active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"],
+          use: { show: true, is: "is-new" } },
         { caption: "The other two skills were never read.", active: ["files", "detailFiles", "expenses", "travel"],
           use: { is: "" } },
       ],
@@ -1512,7 +1521,8 @@ const FOUND = HELD.filter(([name]) => name.startsWith("calendar_"));
 const NEEDED = HELD.filter(([name]) => name === "bash");
 const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
-export const TOOL_SEARCH = { held: HELD, total: 100, offered: [...NEEDED.map(([name]) => name), "find_tools", "call_tool"],
+export const TOOL_SEARCH = { held: HELD, total: 100,
+  offered: [...NEEDED.map(([name]) => name), "find_tools", "call_tool"],
   query: "calendar", found: FOUND.map(([name]) => name), called: ["calendar_search", "calendar_cancel"] };
 const discovery = {
   title: "Cancel Thursday’s Review With One of a Hundred Tools",
@@ -1560,7 +1570,8 @@ const discovery = {
       frames: [
         { caption: "Tools holds a hundred tools.", active: ["held"],
           ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(HELD.length),
-          finder: inOffered(NEEDED.length, false), caller: inOffered(NEEDED.length + 1, false), noneOffered: inOffered(0), noMessages: inSaid(0),
+          finder: inOffered(NEEDED.length, false), caller: inOffered(NEEDED.length + 1, false),
+          noneOffered: inOffered(0), noMessages: inSaid(0),
           ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`,
             inHeld(HELD.findIndex(([held]) => held === name), false)])),
           groups: inSaid(0, false), asked: inSaid(1, false), search: inSaid(2, false), found: inSaid(3, false),
@@ -3393,7 +3404,8 @@ export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessio
   const plan = flowTimeline(id);
   const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
   const after = stateFor(scene, b.stage, b.frame);
-  return flowFocus(planFlowMotion(stateFor(scene, a.stage, a.frame), after, { ...geometry(scene), start: b.frame === 0 }),
+  const before = stateFor(scene, a.stage, a.frame);
+  return flowFocus(planFlowMotion(before, after, { ...geometry(scene), start: b.frame === 0 }),
     after, geometry(scene), widths);
 }
 

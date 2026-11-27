@@ -232,13 +232,15 @@ const flowTips = (ids, which) => ids.slice(1).map((id) =>
 // The same four parts in a column, for a phone's width, where the row would have to shrink its words: the stream
 // runs down the middle of the column (`at`) and along each part's two sides, what Tools holds stands under it to the
 // right of the stream, and a stream's name stands to the right of the first gap it crosses (`names`).
-const TALL = { y: { loop: 8, tools: 96, mcp: 244, server: 332 }, left: 8, at: 82, width: 318, height: 384,
-  names: 237 };
+const TALL = { y: { loop: 24, tools: 112, mcp: 260, server: 348 }, left: 8, at: 82, width: 306, height: 400,
+  names: 231 };
 const tallWay = (ids) => Math.sign(TALL.y[ids[1]] - TALL.y[ids[0]]);
 const tallRing = (id, dir, left) => {
   const [top, bottom, r, x] = [TALL.y[id] + 1, TALL.y[id] + 43, FLOW.corner, TALL.at];
-  const [enter, leave] = dir > 0 ? [top, bottom] : [bottom, top], [edge, turn] = left ? [TALL.left + 1, 1] : [TALL.left + 147, -1];
-  return `L${x} ${enter}H${edge + turn * r}Q${edge} ${enter} ${edge} ${enter + dir * r}V${leave - dir * r}Q${edge} ${leave} ${edge + turn * r} ${leave}H${x}`;
+  const [enter, leave] = dir > 0 ? [top, bottom] : [bottom, top];
+  const [edge, turn] = left ? [TALL.left + 1, 1] : [TALL.left + 147, -1];
+  return `L${x} ${enter}H${edge + turn * r}Q${edge} ${enter} ${edge} ${enter + dir * r}V${leave - dir * r}` +
+    `Q${edge} ${leave} ${edge + turn * r} ${leave}H${x}`;
 };
 const tallRoute = (ids, left) => `M${TALL.at} ${TALL.y[ids[0]] + (tallWay(ids) > 0 ? 43 : 1)}${
   ids.slice(1).map((id) => tallRing(id, tallWay(ids), left)).join("")}`;
@@ -252,17 +254,18 @@ const tallTips = (ids) => ids.slice(1).map((id) => {
 // shorter and paler than the one under it. What uncovers it is blurred too, so its end fades in and is never a
 // cut across the glow. Nothing along the line repeats.
 const flowStream = (ids, which, tall = false) => {
-  const [width, height] = tall ? [TALL.width + 48, TALL.height + 48] : [944, 170];
+  // The column stands its first part near its top, so its glow and the light that uncovers it reach further out.
+  const [edge, width, height] = tall ? [64, TALL.width + 128, TALL.height + 128] : [24, 944, 170];
   const [key, routes, area] = [`sf-flow-${which}-${ids.join("-")}${tall ? "-tall" : ""}`,
     [true, false].map((side) => tall ? tallRoute(ids, side) : flowRoute(ids, which, side)),
-    `filterUnits="userSpaceOnUse" x="-24" y="-24" width="${width}" height="${height}"`];
+    `filterUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}"`];
   const each = (name, more = "") => routes.map((d) => `<path class="${name}"${more} d="${d}"/>`).join("");
   // The heads of its arrows glow with the line that reaches them.
   const tips = `<path class="is-tip" d="${tall ? tallTips(ids) : flowTips(ids, which)}"/>`;
   return `<filter id="${key}-soft" ${area}><feGaussianBlur stdDeviation="1.6"/></filter>
     <filter id="${key}-wide" ${area}><feGaussianBlur stdDeviation="5"/></filter>
     <filter id="${key}-edge" ${area}><feGaussianBlur stdDeviation="4"/></filter>
-    <mask id="${key}" maskUnits="userSpaceOnUse" x="-24" y="-24" width="${width}" height="${height}"><g filter="url(#${key}-edge)">${
+    <mask id="${key}" maskUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}"><g filter="url(#${key}-edge)">${
       each(`is-reveal is-${which}`, ' pathLength="100"')}</g></mask>
     <g class="sf-run is-${which}" mask="url(#${key})">
       <g class="is-halo" filter="url(#${key}-wide)">${each("is-line")}${tips}</g>
@@ -285,7 +288,7 @@ const flowline = (out, back, there, returned, { idle = [], held = [], fresh = []
   const spot = (id, at) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="${at}">${
     id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`;
   // In the column, a stream's name stands beside the first gap it crosses, level with the gap's middle.
-  const beside = (way) => Math.min(TALL.y[way[0]], TALL.y[way[1]]) + 44 + (Math.abs(TALL.y[way[1]] - TALL.y[way[0]]) - 44) / 2 + 8;
+  const beside = ([a, b]) => (Math.min(TALL.y[a], TALL.y[b]) + 44 + Math.max(TALL.y[a], TALL.y[b])) / 2 + 8;
   return `<div class="sf-flowline is-wide" style="width:${width}px;height:${height}px">
     <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
       ${flowStream(out, "out")}${flowStream(back, "back")}</svg>
