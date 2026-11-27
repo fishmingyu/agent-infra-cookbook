@@ -113,6 +113,23 @@ A row holds the child's answer, or `error:` and what stopped it. A failed child
 is one row; the call itself succeeds, and the parent decides what to do about
 the row.
 
+## Subagents or a swarm
+
+Both start children through the same `Subagents` and share its `max_running`.
+What differs is who runs them:
+
+| | [Subagents](phase5-subagents.md) | Swarm |
+| --- | --- | --- |
+| The parent's model calls | `spawn_agent` once for each child, then `wait_agent`, `check_agent` or `send_agent` on each | `run_swarm` once, with one task and a list of items |
+| The tasks | each its own, written by the model | one task, with each item in place of `{item}` |
+| Past `max_running` | the spawn is refused, as a tool error | the item waits its turn, in order |
+| While children run | the parent goes on: it can answer, or message or cancel a child | the call waits until every child stops or the timeout passes |
+| What comes back | each answer, when waited for or as a notice in the next request | one table, a row per item in item order; a failure is its row |
+
+Use subagents when the tasks differ, or a child needs a message while it works.
+Use a swarm when the same job runs over many items and no item needs another's
+answer: one call takes the place of a spawn and a wait for every item.
+
 ## How it runs
 
 ### One bound for every child
@@ -241,6 +258,11 @@ These sources were read on 2026-11-25 at the commits shown:
 
 Here the swarm shares the parent's one subagent bound instead of keeping its own,
 and a failed child is a row that says why.
+
+The name means something else elsewhere. OpenAI's
+[Swarm](https://github.com/openai/swarm/blob/6af0b4caf37dca4526dfd98e9fbd8ce36e7eeb22/README.md),
+now replaced by its Agents SDK, is built on agents and handoffs: an agent passes
+the conversation to another, which is [phase 20](phase20-handoffs.md) here.
 
 Read [swarm.py](../agent/ext/swarm.py) for the implementation,
 [51_agent_swarm.py](../examples/51_agent_swarm.py) for the example and the

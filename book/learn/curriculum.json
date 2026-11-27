@@ -2915,7 +2915,7 @@
       "concepts": [
         {
           "title": "Starting a child",
-          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error."
+          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error. To run **one task over many items**, a swarm queues the items past the cap instead."
         },
         {
           "title": "Collecting answers",
@@ -3200,6 +3200,46 @@
         },
         {
           "kind": "slots"
+        },
+        {
+          "kind": "comparison",
+          "title": "Subagents or a swarm",
+          "columns": [
+            "",
+            "Subagents",
+            "Swarm"
+          ],
+          "rows": [
+            [
+              "The parent’s model calls",
+              "**spawn_agent** once for each child, then waits for, checks or messages each one",
+              "**run_swarm** once, with one task and a list of items"
+            ],
+            [
+              "The tasks",
+              "**Each its own**, written by the model",
+              "**One task**, with each item in place of `{item}`"
+            ],
+            [
+              "Past max_running",
+              "The spawn is **refused**, as a tool error",
+              "The item **waits its turn**, in order"
+            ],
+            [
+              "While children run",
+              "The parent **goes on**: it can answer you, or message or cancel a child",
+              "The call **waits** until every child stops or the timeout passes"
+            ],
+            [
+              "What comes back",
+              "**Each answer**, when waited for or as a notice in the next request",
+              "**One table**, a row per item in item order; a failure is its row"
+            ]
+          ],
+          "footer": [
+            "Choose",
+            "**Subagents** when the tasks differ, or a child needs a message while it works. **A swarm** when the same job runs over many items and no item needs another’s answer."
+          ]
         }
       ],
       "minutes": 8,
@@ -3212,6 +3252,10 @@
         {
           "title": "Time and cost",
           "text": "Elapsed time follows **the longest lane**. Cost is **every child’s requests** added up, however many run at once."
+        },
+        {
+          "title": "Another Swarm",
+          "text": "OpenAI’s **Swarm** library, now replaced by its Agents SDK, is built on **handoffs**: one agent passes the conversation to another. That is the Handoffs lesson. Here a swarm is one task over many items."
         }
       ],
       "source": "agent/ext/swarm.py",
