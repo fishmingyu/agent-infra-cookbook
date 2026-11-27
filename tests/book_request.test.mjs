@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "../book/learn/request-model.mjs";
 
 test("disabled options are absent and every request has only its own input", () => {
@@ -64,4 +65,17 @@ test("invalid drafts still reflect edits while sending stays validated", () => {
   assert.equal(requestDraft(tools).messages[0].content, tools.message);
   assert.throws(() => requestBody(tools));
   assert.deepEqual(requestDraft(initial), requestBody(initial));
+});
+
+test("Send comes before the response's tabs in the page, so focus meets it where a phone draws it", () => {
+  const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+  const page = read("request.html");
+  assert.ok(page.indexOf('id="send"') < page.indexOf('aria-label="Response views"'));
+  // Beside the tabs it stands at their right; on a phone it takes its own row over them, in the page's order.
+  const css = read("request.css");
+  assert.match(css, /\n\.rq-response > \.rq-section-heading \.rq-primary \{ order: 1; \}/);
+  assert.match(css, /@media \(max-width: 560px\) \{[^}]*\}\n {2}\.rq-response > \.rq-section-heading \.rq-primary \{ order: 0; flex: 1 0 100%;/);
+  assert.doesNotMatch(css, /order: -1/);
+  // On a phone the picture over the workbench is as wide as the workbench.
+  assert.match(read("lead-ins.css"), /@media \(max-width: 600px\) \{\n {2}\.lead-section\.is-figure-first \.lead-figure:has\([^)]*\.sf-trip[^)]*\),\n {2}\.lead-figure\.is-small:has\([^)]*\) \{\n {4}width: auto; justify-items: center;/);
 });

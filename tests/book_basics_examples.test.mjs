@@ -131,4 +131,12 @@ test("Retries draws the waits example 54's client takes: retry-after: 2, then a 
   assert.deepEqual(printed.filter((line) => /^ {2}request 1, attempt/.test(line)).map((line) => line.match(/: (\d{3})/)[1]),
     ["429", "503", "200"]);
   assert.ok(printed.includes("stopped: HTTP 400: Invalid request"));
+  // The 429 the lesson shows is the one the example's server sends, body and all.
+  const [specimen] = lesson("retries").resources[0].parts;
+  const [head, body] = specimen.code.split("\n\n");
+  assert.deepEqual(head.split("\n"), ["HTTP/1.1 429 Too Many Requests", "content-type: application/json", "retry-after: 2"]);
+  assert.deepEqual(JSON.parse(body), JSON.parse(python(["-c",
+    "import json, runpy; print(json.dumps(runpy.run_module('examples.54_retries')['ANSWERS'][0][2]))"]).trim().split("\n").at(-1)));
+  // The figure draws an attempt a second long, which the example does not take, and says so under it.
+  assert.match(lesson("retries").resources.find((block) => block.kind === "diagram").note, /answers at once/);
 });

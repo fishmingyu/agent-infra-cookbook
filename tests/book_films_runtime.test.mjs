@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
+import { rowLabel } from "../book/learn/player.mjs";
 import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
@@ -74,6 +75,15 @@ test("the tool walkthrough cross-fades from stage to stage, and its slider steps
   assert.match(css, /\.tw-ghost \.tw-card \{ animation: none; opacity: 1; \}/);
   // The slider takes the arrows as the rest of the walkthrough does, a stage each.
   assert.match(source, /const keys = event\.target === input \? \["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"\] : \["ArrowLeft", "ArrowRight"\];/);
+});
+
+test("a film's row wraps code between its calls and fields, never inside a name or a number", () => {
+  assert.equal(rowLabel("messages.extend(run_calls(response)) · 5 msgs"),
+    "messages.<wbr>extend(<wbr>run_calls(<wbr>response)) · 5 msgs");
+  assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
+  assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
+  const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
+  assert.match(css, /\.player-label \{\n {2}font: 400 var\(--text-xs\) \/ 1\.45 var\(--mono\);\n {2}overflow-wrap: break-word;/);
 });
 
 test("the messages film sends only what the app puts in the request", () => {

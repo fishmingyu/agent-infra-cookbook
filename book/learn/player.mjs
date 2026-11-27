@@ -16,6 +16,11 @@ const PHASE_MS = 650;
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// A row's label wraps where code may: after an opening bracket, a dot between names and a comma with no space after
+// it, so `messages.extend(run_calls(response))` breaks between its calls and never inside an identifier.
+export const rowLabel = (label) =>
+  escape(label).replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=\S)/g, "$&<wbr>");
+
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
   eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
@@ -75,7 +80,7 @@ export function logMarkup(run, at, trace) {
       }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${who(
         event,
         kind,
-      )}<span class="player-label">${escape(event.label)}</span><span class="player-size">${escape(event.size || "")}${
+      )}<span class="player-label">${rowLabel(event.label)}</span><span class="player-size">${escape(event.size || "")}${
         event.status ? status(event.status) : ""
       }</span>${event.seen ? glyph("eye", "Shown to the user") : "<span></span>"}</button></li>`;
     })

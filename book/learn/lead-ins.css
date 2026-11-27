@@ -270,6 +270,13 @@
 .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
 .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) { padding: 16px 20px; }
 .lead-figure.is-small { margin: 0 0 18px; }
+/* On a phone a small picture's card takes the column's width, as every card under it does, the picture centred. */
+@media (max-width: 600px) {
+  .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
+  .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) {
+    width: auto; justify-items: center;
+  }
+}
 .lead-text + .lead-figure.is-small { margin-top: 14px; }
 /* A picture that stands on the page with no frame, under the sentence it shows. */
 .lead-figure.is-plain { padding: 0; border: 0; border-radius: 0; background: transparent; }

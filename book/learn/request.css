@@ -206,10 +206,12 @@
   .rq-limit-row > .rq-label-with-help code { display: none; }
   .rq-response .rq-section-heading { padding-left: 18px; padding-right: 18px; }
 }
-/* On a phone Send takes a row of its own over the response's tabs, so it never covers one. */
+/* Send comes before the response's tabs, as the reader goes from the form to sending to what came back; beside the
+   tabs it stands at their right. On a phone it takes a row of its own over them, so it never covers one. */
+.rq-response > .rq-section-heading .rq-primary { order: 1; }
 @media (max-width: 560px) {
   .rq-response > .rq-section-heading { flex-wrap: wrap; height: auto; gap: 0; padding-top: 12px; }
-  .rq-response > .rq-section-heading .rq-primary { order: -1; flex: 1 0 100%; min-height: 40px; }
+  .rq-response > .rq-section-heading .rq-primary { order: 0; flex: 1 0 100%; min-height: 40px; }
   .rq-response > .rq-section-heading .rq-tabs { flex: 1 0 100%; min-height: 46px; }
 }
 

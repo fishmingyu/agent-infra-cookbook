@@ -447,10 +447,11 @@
   color: var(--actor);
   font: 400 var(--text-xs) / 1.2 var(--mono);
 }
-/* A label may hold a line break, when an event carries two things. */
+/* A label may hold a line break, when an event carries two things. It wraps where rowLabel lets code wrap, and
+   breaks a word only where the word alone is wider than the row. */
 .player-label {
   font: 400 var(--text-xs) / 1.45 var(--mono);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: pre-line;
 }
 .player-size {

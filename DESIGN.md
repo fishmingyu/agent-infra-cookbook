@@ -219,7 +219,8 @@ sent stand on one side and what comes back on the other. Each pair is the readab
 is set in the sans at `body` size, as every answer in the book is; JSON, raw lines and events stay in `mono`. A single
 compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
 and Tokens as "9 in · 44 out", its words and values in the sans with tabular figures. On a phone Send takes a row of
-its own over the response's tabs. What the workbench is not (a scripted model; nothing leaves the page) is one line
+its own over the response's tabs; it comes before them in the page, so focus meets it where it is drawn.
+What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height inside one shared scroll area.
 On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
@@ -261,12 +262,14 @@ rules:
 - A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
   arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
-  on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it.
+  on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it. On a phone a
 - Under 600px a table of three or more columns stands as one block per row: the first column's name on a small line
   of its own, the row's name under it, then each value beside the name of its column. A heading is never run into
   the row's name, where the two would read as one phrase.
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
+  small picture's card is as wide as the cards under it, the picture centred in it.
+  the name of its column.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
   wraps to more lines and keeps, through the run, the height of the most any event gives it; a setting's options
   wrap on a phone.

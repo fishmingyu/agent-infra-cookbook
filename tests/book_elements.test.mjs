@@ -89,7 +89,8 @@ test("a film's log draws a call as a Tool line, an approval as a Confirmation an
     const markup = logMarkup(run, run.events.length - 1, false);
     return markup.split("<li ").slice(1);
   };
-  const row = (list, text) => list.find((item) => item.includes(text));
+  // A label may hold a break opportunity in its code (rowLabel), which the words it is found by do not.
+  const row = (list, text) => list.find((item) => item.replaceAll("<wbr>", "").includes(text));
   const loop = rows("loop", { task: "sum" });
   const added = row(loop, "add(2, 3) → 5");
   assert.match(added, /class="player-row is-call actor-tool"/);

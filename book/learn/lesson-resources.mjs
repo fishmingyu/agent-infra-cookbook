@@ -70,10 +70,11 @@ function resource(block, id) {
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
         <div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
           `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></div></section>`;
+    // A diagram may say under it what it draws otherwise than its example runs, as Retries does its attempts' lengths.
     case "diagram":
       return block.disclosure
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
-        : lessonDiagramMarkup(id);
+        : lessonDiagramMarkup(id) + (block.note ? `<p class="resource-note">${emphasis(block.note)}</p>` : "");
     // The lesson's parts, with the state each holds, played as a flow figure.
     case "flow":
       return flowMarkup(id);
