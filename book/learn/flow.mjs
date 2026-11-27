@@ -3540,7 +3540,8 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         `<button type="button" role="tab" id="flow-tab-${viewId}-${index}" aria-controls="flow-panel-${viewId}"
           data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
           escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
-    <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"` : ` role="tabpanel" id="flow-panel-${viewId}"
+    <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
+      : ` role="tabpanel" id="flow-panel-${viewId}"
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>

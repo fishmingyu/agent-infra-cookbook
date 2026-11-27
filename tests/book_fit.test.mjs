@@ -271,7 +271,7 @@ test("on a 360px phone a schedule keeps its bars' names, and a film keeps the ro
   // Once a schedule has scrolled, a bar that starts under the left fade keeps its name and status just past it, as a
   // bar wider than the view does: Retries' last frame read "uest 1" and "ly" (R7-08).
   const phone = block(read("lesson-diagrams.css"), "@container (max-width: 560px)", ".schedule-bar.is-wide");
-  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.schedule-bar > :is\(\.diagram-name, \.diagram-status\) \{\n {4}position: sticky; left: 28px;/);
+  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.schedule-bar:not\(\.schedule-queue\) > :is\(\.diagram-name, \.diagram-status\) \{\n {4}position: sticky; left: 28px;/);
   // Prompt Caching's Run trace grew 12px at its fifth event, where the first cached part made room for its bracket
   // (R7C-01): a bar any run caches keeps that row from the first event, so no event changes the film's height.
   assert.deepEqual([...cachedBars("caching")], ["request"]);
@@ -314,12 +314,12 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   // The page does the same down a figure taller than the screen: the cells a pill makes appear count among a frame's
   // ends (ML7-10), and where the cause and the effect do not fit the room together the page shows the cause as the
   // pill sets off and goes with it to the effect; a cascade that does not fit plays its groups in turn (ML7-08).
-  assert.match(diagrams, /const ends = boxesOf\(\[\.\.\.\(effects\.at\(-1\) \?\? \[\]\), \.\.\.transfers\.slice\(-1\)\.map\(\(\{ to \}\) => to\), \.\.\.\(after\.then \?\? \[\]\)\]\);/);
+  assert.match(diagrams, /const ends = boxesOf\(\[\.\.\.\(effects\.at\(-1\) \?\? \[\]\), \.\.\.transfers\.slice\(-1\)\.map\(\(\{ to \}\) => to\),\n\s+\.\.\.\(after\.then \?\? \[\]\)\]\);/);
   assert.match(diagrams, /stops: \[\[wait, start\], \[planned\.transfers\.at\(-1\)\.land, end\]\]/);
   assert.match(diagrams, /return \{ wait, frame: \{ stagger: STEP_GAP \}, pan: planned => \{/);
   // Programmatic Tools' Context column stands whole where the cells a frame changes fit the view: at 360 its role
   // chips read "ssistant" (R7-05).
-  assert.match(diagrams, /const whole = at => boxes\.length && high - low <= view\.width \? Math\.min\(Math\.max\(at, high \+ pad - view\.width\), low - pad\) : at;/);
+  assert.match(diagrams, /const whole = at => boxes\.length && high - low <= view\.width\n\s+\? Math\.min\(Math\.max\(at, high \+ pad - view\.width\), low - pad\) : at;/);
   // A growing figure follows the newest version a frame shows and the parent its line comes from, the same under
   // Next and Previous; frame 1 stands on the seed (R7-C3).
   assert.deepEqual(newestShown("self-edit", 0), { newest: "c0", parent: undefined });

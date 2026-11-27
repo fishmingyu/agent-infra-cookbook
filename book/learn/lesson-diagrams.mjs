@@ -427,7 +427,8 @@ export function mountLessonDiagram(root, id) {
     const groups = (after.cascade ?? []).slice(transfers.length ? 0 : 1).map(present).filter(group => group.length);
     const move = transfers.at(-1);
     const [from, to] = move ? [middle(move.from) ?? undefined, middle(move.to) ?? undefined] : [];
-    const keys = [...(after.cascade ?? []).flat(), ...after.changed, ...transfers.flatMap(each => [each.from, each.to])];
+    const keys = [...(after.cascade ?? []).flat(), ...after.changed,
+      ...transfers.flatMap(each => [each.from, each.to])];
     const xs = present(keys);
     const focus = cellsFocus({ xs, effects: groups, from: mode === "play" ? from : undefined, to },
       { left: view.left, width: view.width });
@@ -440,9 +441,11 @@ export function mountLessonDiagram(root, id) {
     // The cells a frame changes that stand in one column no wider than the view show whole, their edge clear of the
     // fade, as the role chips of Programmatic Tools' Context column (R7-05).
     const boxes = keys.map(boxOf).filter(Boolean);
-    const [low, high] = [Math.min(...boxes.map(box => inScene(box.left))), Math.max(...boxes.map(box => inScene(box.right)))];
+    const [low, high] = [Math.min(...boxes.map(box => inScene(box.left))),
+      Math.max(...boxes.map(box => inScene(box.right)))];
     const pad = high - low <= view.width - 2 * EDGE_FADE ? EDGE_FADE : 0;
-    const whole = at => boxes.length && high - low <= view.width ? Math.min(Math.max(at, high + pad - view.width), low - pad) : at;
+    const whole = at => boxes.length && high - low <= view.width
+      ? Math.min(Math.max(at, high + pad - view.width), low - pad) : at;
     // A frame whose moves do not show at once, each in a column of its own, plays them one after another, and the view
     // goes to each as it happens (stepsOf).
     const steps = mode === "play" && !instant ? stepsOf(after, middle, view.width) : null;
@@ -454,7 +457,8 @@ export function mountLessonDiagram(root, id) {
       } };
     }
     if (focus.start === null || instant) {
-      scroller.scrollTo({ left: inside(whole(inside(scrollFor(focus.end)))), behavior: instant ? "instant" : "smooth" });
+      scroller.scrollTo({ left: inside(whole(inside(scrollFor(focus.end)))),
+        behavior: instant ? "instant" : "smooth" });
       return null;
     }
     // Where the pill leaves and lands.
@@ -473,13 +477,11 @@ export function mountLessonDiagram(root, id) {
   // A figure taller than the screen, as Subagents, Agent Teams and Handoffs are on a phone, keeps what a frame changes
   // in the room its held foot leaves (roomFor): every cell the frame changes or makes appear, as wide as a task on
   // the Board is, and where its pills leave and land; where that is taller than the room, its effect, as followCells
-  // ends on it: where its last pill lands and the last group its cascade changes. The page glides there as a view
-  // in its card does, and under Play or a step the frame holds its motion that long (`wait`), so what moves is seen
-  // to move.
-  // What the sentence ends on is among the effect: the cells a pill makes appear as it lands (`then`), as the
-  // refusal that enters the checker's Session (ML7-10). Where the cause and the effect do not fit the room together,
-  // as on a phone, the page shows the cause as the pill sets off and goes down or up with it to the effect, and a
-  // cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
+  // ends on it: where its last pill lands, what that makes appear (`then`), as the refusal that enters the checker's
+  // Session (ML7-10), and the last group its cascade changes. The page glides there as a view in its card does, and
+  // under Play or a step the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause
+  // and the effect do not fit the room together, the page shows the cause as the pill sets off and goes with it to
+  // the effect, and a cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
   let stopRows = () => {};
   function followRows(after, mode) {
     stopRows();
@@ -490,7 +492,8 @@ export function mountLessonDiagram(root, id) {
     const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
       ...transfers.flatMap(({ from, to }) => [from, to])]);
     const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
-    const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to), ...(after.then ?? [])]);
+    const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to),
+      ...(after.then ?? [])]);
     const to = roomFor(el, boxes, ends);
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const page = { get: () => scrollY, set: y => { document.scrollingElement.scrollTop = y; }, on: canvas };
@@ -506,9 +509,13 @@ export function mountLessonDiagram(root, id) {
     }
     const groups = (after.cascade ?? []).map(keys => [keys, boxesOf(keys)]).filter(([, group]) => group.length);
     if (mode === "play" && !instant && !transfers.length && to !== null && groups.length > 1
-      && roomFor(el, groups.at(-1)[1], [], to) === null && groups.some(([, group]) => roomFor(el, group, [], to) !== null)) {
+      && roomFor(el, groups.at(-1)[1], [], to) === null
+      && groups.some(([, group]) => roomFor(el, group, [], to) !== null)) {
       const stops = [];
-      for (const [, group] of groups) stops.push(roomFor(el, group, [], stops.at(-1) ?? scrollY) ?? stops.at(-1) ?? scrollY);
+      for (const [, group] of groups) {
+        const from = stops.at(-1) ?? scrollY;
+        stops.push(roomFor(el, group, [], from) ?? from);
+      }
       const wait = glideFor(scrollY, stops[0]);
       return { wait, frame: { stagger: STEP_GAP }, pan: planned => {
         stopRows = panStops({ ...page, stops: groups.map(([keys], index) =>
@@ -750,7 +757,8 @@ export function mountLessonDiagram(root, id) {
       for (const cell of slot.querySelectorAll("[data-cell]")) {
         const [detail, status] = [cell.querySelector(".diagram-detail"), cell.querySelector(".diagram-status > span")];
         const shown = [detail.textContent, status.textContent];
-        for (const words of slotText.get(cell.dataset.cell)?.details ?? []) for (const state of slotText.get(cell.dataset.cell).statuses) {
+        const { details = [], statuses = [] } = slotText.get(cell.dataset.cell) ?? {};
+        for (const words of details) for (const state of statuses) {
           [detail.textContent, status.textContent] = [words, state];
           tallest = Math.max(tallest, height());
         }

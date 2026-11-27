@@ -266,7 +266,8 @@ export function roomFor(el, boxes, ends = [], from = scrollY) {
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
   const raised = el.querySelector(":scope > :is(.figure-foot, .tw-controls):has(:focus-visible)");
   const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
-  const there = list => extent(list.map(box => ({ top: box.top - from + scrollY, bottom: box.bottom - from + scrollY })));
+  const there = list => extent(list.map(box => ({ top: box.top - from + scrollY,
+    bottom: box.bottom - from + scrollY })));
   const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
     { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
   if (by === null) return null;

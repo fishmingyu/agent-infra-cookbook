@@ -192,7 +192,8 @@ export function playerMarkup(id, { trace = false } = {}) {
           <div class="player-bar-label"><span>${escape(bar.label)}</span>${
             usage && !lean ? usage : `<span data-bar-total="${bar.key}"${lean || usage ? " hidden" : ""}></span>`}</div>
           <div class="player-track${caches.has(bar.key) ? " can-cache" : ""}"><div class="player-segs" data-bar="${
-            bar.key}"></div></div>${lean ? usage : ""}<div class="player-legend" data-bar-legend="${bar.key}"></div></div>`;
+            bar.key}"></div></div>${
+            lean ? usage : ""}<div class="player-legend" data-bar-legend="${bar.key}"></div></div>`;
       })
       .join("")}</div>
     <div class="player-body">
@@ -366,7 +367,8 @@ export function mountPlayer(root) {
     if (current) {
       const top = current.offsetTop - log.offsetTop;
       if (top + current.offsetHeight > log.scrollTop + log.clientHeight || top < log.scrollTop) {
-        const to = Math.min(log.scrollHeight - log.clientHeight, Math.max(0, top + current.offsetHeight - log.clientHeight + 8));
+        const to = Math.min(log.scrollHeight - log.clientHeight,
+          Math.max(0, top + current.offsetHeight - log.clientHeight + 8));
         logBy = to - log.scrollTop;
         log.scrollTo({ top: to, behavior: animate && !reduced ? "smooth" : "instant" });
       }

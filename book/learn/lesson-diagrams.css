@@ -927,8 +927,10 @@
   }
   .schedule-bar.is-wide > :is(.diagram-name, .diagram-status) { left: 28px; }
   /* Once the axis has scrolled, any bar that starts under the left fade, not only one wider than the view, keeps its
-     name and status just past it: Retries' last frame read "uest 1" and "ly" at 360 (R7-08). */
-  .lesson-diagram-scroll[data-more~="left"] .schedule-bar > :is(.diagram-name, .diagram-status) {
+     name and status just past it: Retries' last frame read "uest 1" and "ly" at 360 (R7-08). A queued input, whose
+     words and status stand side by side, keeps them where they are, since pinned apart the words would slide over
+     the status. */
+  .lesson-diagram-scroll[data-more~="left"] .schedule-bar:not(.schedule-queue) > :is(.diagram-name, .diagram-status) {
     position: sticky; left: 28px;
   }
   /* The first time on the axis starts at the axis's edge, inside the card. */

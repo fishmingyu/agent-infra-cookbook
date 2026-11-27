@@ -319,7 +319,8 @@ function toolStage(frame, layout = WIDE) {
     : frame.phase === "reject" ? ["no", cross, frame.error.replace(/\.$/, "")] : ["", "", ""];
   const [tx, ty] = layout.spot.tools;
   const place = `left:${tx + layout.part}px;top:${ty + 52}px;--so-verdict-x:-100%`;
-  return `<div class="so-map-frame" data-scroll-name="The parts the answer passes between"><div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
+  return `<div class="so-map-frame" data-scroll-name="The parts the answer passes between">
+    <div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
     layout.name}:${layout.width}" style="width:${layout.width}px;height:${layout.height}px" role="img"
     aria-label="The parts the answer passes between">
     <svg viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}"
