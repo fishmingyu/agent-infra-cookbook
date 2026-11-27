@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { leadSections, map } from "../book/learn/lead-ins.mjs";
+import { leastUnit } from "../book/learn/lesson-diagrams.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { namedInBar, unnamedInBar } from "../book/learn/player.mjs";
+import { PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
+
+const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+const course = JSON.parse(read("curriculum.json"));
+// The rules a stylesheet sets for one selector, where a rule starts with it, inside whatever block holds them.
+const rule = (css, selector) =>
+  css.match(new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+// The text of the first `@media` or `@container` block whose condition is `condition` and that holds `marker`.
+const block = (css, condition, marker) => {
+  for (let at = css.indexOf(condition); at >= 0; at = css.indexOf(condition, at + 1)) {
+    let depth = 0, end = css.indexOf("{", at);
+    for (let i = end; i < css.length; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}" && --depth === 0) { end = i; break; }
+    }
+    const body = css.slice(at, end);
+    if (body.includes(marker)) return body;
+  }
+  return "";
+};
+
+test("a figure's stage scales to its card from a tablet up, and scrolls inside it only on a phone", () => {
+  assert.equal(PHONE_QUERY, "(max-width: 600px)");
+  // At about 1100px a 1040-wide stage has some 770 of room: it is scaled to fit, with no least zoom.
+  assert.equal(stageZoom(770, 1040, false), 770 / 1040);
+  assert.equal(stageZoom(655, 1040, false), 655 / 1040);
+  assert.equal(stageZoom(1200, 1040, false), 1);
+  // On a phone it stops at the least zoom and the card scrolls; a lesson diagram keeps its size there.
+  assert.equal(stageZoom(306, 1040, true), 0.8);
+  assert.equal(stageZoom(306, 880, true, 1), 1);
+  // Both kinds of figure take their zoom from the one rule.
+  assert.match(read("flow.mjs"), /drawing\.style\.zoom = stageZoom\(room, scene\.size\[0\], matchMedia\(PHONE_QUERY\)\.matches\)/);
+  assert.match(read("lesson-diagrams.mjs"), /stageZoom\(scroller\.clientWidth, parseFloat\(getComputedStyle\(canvas\)\.minWidth\) \|\| 0, phone\.matches, 1\)/);
+});
+
+test("a schedule on a phone keeps a least width for each unit of time, scrolls, and cuts no name", () => {
+  // The unit is as wide as the bar that needs most room for each of its units, and as the times on the axis need.
+  assert.equal(leastUnit([{ content: 90, span: 2 }, { content: 40, span: 1 }], []), 45);
+  assert.equal(leastUnit([{ content: 30, span: 1 }], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 20, after: 20 }]), 68);
+  assert.equal(leastUnit([], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 0, after: 0 }, { at: 2, before: 20, after: 20 }]), 34);
+  const css = read("lesson-diagrams.css");
+  const phone = block(css, "@container (max-width: 560px)", "--unit-min");
+  assert.match(phone, /min-width: calc\(var\(--columns, 1\) \* var\(--unit-min, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
+  // A lane's name stays at the card's edge while the axis scrolls under it.
+  assert.match(phone, /position: sticky; left: 0;/);
+  // Nothing on the axis or in a bar is hidden to make room: no time and no status is left out on a phone.
+  for (const body of [phone, block(css, "@container (max-width: 560px)", "always-on")])
+    assert.ok(!/data-diagram-tick[^{]*\{[^}]*visibility: hidden|diagram-status \{ visibility: hidden/.test(body), body);
+  // Agent Swarm's schedule and Updates & Expiry's days follow the same rule.
+  assert.match(rule(css, ".ss-chart > :is(.ss-axis, .ss-lane, .ss-slots)"), /min-width: calc\(var\(--name-width\) \+ var\(--columns\) \* var\(--unit-min, 0px\)\)/);
+  assert.match(block(css, "@media (max-width: 640px)", ".ss-chart"), /\.ss-chart \{ overflow-x: auto;/);
+  assert.match(block(read("lead-ins.css"), "@media (max-width: 600px)", ".ta-scroll"), /min-width: calc\(var\(--key\) \+ 7 \* var\(--day-min, 0px\)\)/);
+});
+
+test("a still picture's rows wrap their words, its columns stack on a phone, and a wide block of parts turns", () => {
+  const css = read("lead-ins.css");
+  // A row's text wraps; it is never cut to an ellipsis. Every row's chip column is one width.
+  assert.ok(!/text-overflow: ellipsis/.test(rule(css, ".sf-row > span:nth-child(2)")));
+  assert.match(rule(css, ".sf-row .player-chip, .sf-name"), /flex: 0 0 84px/);
+  // Columns and pictures set against each other stand one under another on a phone, the arrow between them.
+  const phone = block(css, "@media (max-width: 600px)", ".sf-compare");
+  assert.match(phone, /\.sf-columns, \.sf-columns\.is-two \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(phone, /\.sf-compare, \.sf-compare\.is-right-wide, \.sf-compare\.has-tree \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(phone, /\.sf-compare > \.sf-arrow svg \{[^}]*transform: rotate\(90deg\)/);
+  // A block of parts wider than it is tall is also drawn turned, with the same parts and the same names.
+  const parts = [[0, 0, "<span>A</span>"], [1, 0, "<span>B</span>"], [2, 0, "<span>C</span>"], [2, 1, "<span>D</span>"]];
+  const wide = map(parts, [{ from: [0, 0], to: [1, 0], there: "ask", back: "answer" }, { from: [2, 0], to: [2, 1], there: "save" }]);
+  assert.ok(wide.includes('class="sf-map can-turn"') && /--w:620px;--h:144px;--tw:384px;--th:244px/.test(wide));
+  const names = (form) => [...wide.matchAll(new RegExp(`<small class="is-${form}"[^>]*>([^<]+)</small>`, "g"))].map((m) => m[1]);
+  assert.deepEqual(names("tall").sort(), names("wide").sort());
+  assert.ok(!map([[0, 0, "A"], [0, 1, "B"]], []).includes("can-turn"), "a block taller than it is wide stays as it is");
+  // Every picture of parts the lessons draw is, turned, at most 400 wide, so a phone's column scales it (fitStills)
+  // by no less than about 0.85 and its words stay readable.
+  for (const lesson of [course.introduction, ...course.lessons]) for (const section of leadSections(lesson.id)) {
+    for (const [, w, tw] of String(section.figure ?? "").matchAll(/class="sf-map[^"]*" style="--w:(\d+)px;--h:\d+px(?:;--tw:(\d+)px)?/g))
+      assert.ok(Number(tw ?? w) <= 400, `${lesson.id}: a block of ${tw ?? w}px`);
+  }
+});
+
+test("a table of three or more columns stacks on a phone, each value under its column's name", () => {
+  for (const lesson of course.lessons) for (const item of (lesson.resources ?? []).flatMap((b) => b.blocks ?? [b])) {
+    if (item.kind !== "comparison") continue;
+    const markup = lessonResourcesMarkup({ ...lesson, resources: [item] });
+    const table = markup.slice(markup.indexOf("<table"), markup.indexOf("</table>"));
+    assert.equal(table.includes("is-stacking"), item.columns.length >= 3, `${lesson.id}: ${item.title}`);
+    if (item.columns.length < 3) continue;
+    // Every value carries the name of its column, so it is labelled when the columns stack.
+    const body = table.slice(table.indexOf("<tbody>"), table.indexOf("</tbody>"));
+    const labels = [...body.matchAll(/<td data-label="([^"]*)"/g)].map((m) => m[1]);
+    assert.equal(labels.length, item.rows.length * (item.columns.length - 1), `${lesson.id}: ${item.title}`);
+    assert.deepEqual([...new Set(labels)], item.columns.slice(1).map((c) => c.replace(/\*\*/g, "").replace(/’/g, "’")),
+      `${lesson.id}: ${item.title}`);
+  }
+  const css = block(read("lead-ins.css"), "@media (max-width: 600px)", ".sf-table.is-stacking");
+  assert.match(css, /\.sf-table\.is-stacking td\[data-label\]::before \{ content: attr\(data-label\)/);
+  assert.match(css, /\.sf-table\.is-stacking thead \{[^}]*clip-path: inset\(50%\)/);
+});
+
+test("a bar's legend names each narrow part whole, wrapping to more lines, and a setting's options wrap", () => {
+  const bar = { capacity: 100 };
+  const parts = [{ label: "system", size: 40 }, { label: "Hello, Ada.", size: 5 }, { label: "Hello, Ada.", size: 5 }];
+  // At 400px the system part holds its name; the short message does not, and is named once under the bar.
+  assert.ok(namedInBar(parts[0], bar, 400) && !namedInBar(parts[1], bar, 400));
+  assert.deepEqual(unnamedInBar(parts, bar, 400).map((p) => p.label), ["Hello, Ada."]);
+  assert.deepEqual(unnamedInBar(parts, bar, 100).map((p) => p.label), ["system", "Hello, Ada."]);
+  const css = read("player.css");
+  assert.match(rule(css, ".player-legend"), /flex-wrap: wrap/);
+  // The legend keeps one height through the run: the player reserves the most lines any event gives it.
+  assert.match(read("player.mjs"), /function reserveLegends\(el, spec, run\)/);
+  // On a phone a setting's options wrap and each stands whole; none scrolls out of sight.
+  const phone = block(css, "@media (max-width: 720px)", ".player-segmented");
+  assert.match(phone, /\.player-head \.player-segmented \{[^}]*flex-wrap: wrap/);
+  assert.ok(!/overflow-x: auto/.test(rule(phone, ".player-head .player-segmented")));
+});
+
+test("a system outside the runtime is sunken in light and a step over the card in dark", () => {
+  const scenes = read("scenes.css");
+  const cut = scenes.indexOf(':root[data-theme="dark"]');
+  assert.match(scenes.slice(0, cut), /--fig-outside-fill: var\(--sunken\);/);
+  assert.match(scenes.slice(cut), /--fig-outside-fill: var\(--stage\);/);
+  // The dark stage fill stands over the dark surface, where the sunken fill would stand under it.
+  const tokens = read("tokens.css");
+  const dark = tokens.slice(tokens.indexOf(':root[data-theme="dark"]'));
+  const hex = (name) => dark.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
+  const light = (value) => [1, 3, 5].reduce((sum, i) => sum + parseInt(value.slice(i, i + 2), 16), 0);
+  assert.ok(light(hex("stage")) > light(hex("surface")) && light(hex("sunken")) < light(hex("surface")));
+  // Every outside part, in a flow figure and in a still picture, takes that fill.
+  for (const [file, selector] of [["tools-walkthrough.css", ".flow-part.is-outside"], ["lead-ins.css", ".sf-part.is-outside"],
+    ["tools-walkthrough.css", ".flow-part.is-filesystem"]])
+    assert.match(rule(read(file), selector), /background: var\(--fig-outside-fill\)/, selector);
+});

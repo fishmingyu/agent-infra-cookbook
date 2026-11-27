@@ -244,6 +244,28 @@ follows it on narrow screens.
   stages.
 - Only `.is-new` rows animate, because a re-render otherwise replays every entrance.
 
+**A figure fits its card at every width.** Nothing in a figure, a still picture, a table or a Run trace stands past
+its card's edge, and nothing is cut where the reader cannot scroll to it. `tests/book_layout.test.mjs` pins these
+rules:
+
+- A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
+  (`stageZoom` in `timeline.mjs`). Only on a phone (600px and under) do they stop shrinking, a flow figure at 0.8
+  and a diagram at its own size, and scroll inside the card.
+- A time axis on a phone (a schedule, Updates & Expiry's days, Agent Swarm's slots) keeps a least width for each
+  unit of its time, measured so that every bar holds its name and widest status whole and every time on the axis
+  stands clear of the next, and scrolls inside its card. A row's name stays at the card's left edge as the axis
+  scrolls under it, and the axis scrolls to keep the clock, or the day picked, in view. A number or a name is
+  never cut to make room.
+- A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
+  starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
+  arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
+  on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it.
+- Under 600px a table of three or more columns stands as one block per row: the row's name, then each value beside
+  the name of its column.
+- A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
+  wraps to more lines and keeps, through the run, the height of the most any event gives it; a setting's options
+  wrap on a phone.
+
 ## Elevation & Depth
 
 Two levels. Words and still figures stand on the page with no frame: a request to scale,
@@ -345,6 +367,8 @@ in the configuration column. Status uses text as well as semantic colour.
   `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
   of text it replaced, so a bar keeps its height. A bar's name and status never leave it: the name ends in an
   ellipsis, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title says both.
+  On a phone neither is cut: the schedule keeps a least width for each unit of time and scrolls inside its card
+  (see "A figure fits its card").
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, and its four stages are marks on the shared timeline under them; each
   stage tells the code card which lines it runs. Its first stage shows no
@@ -365,10 +389,13 @@ in the configuration column. Status uses text as well as semantic colour.
   has it (a shell command, a card with the terminal's icon on its first row); a call that is stopped shows the stop
   mark in the icon's place, so it keeps its width. A part of the runtime has its mark and the colour
   of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
-  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
+  system outside the runtime is `sunken` in light and, in dark, a step over the card's surface (`--stage`), where
+  `sunken` would read as a hole (`--fig-outside-fill` in `scenes.css`). The lesson's part has its class's full colour for its outline and a
   deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
   part: a line stops at one edge and goes on from the other, and the part carries no numbers. The part is wide
-  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands at its
+  enough to hold the thing it handles, which stops inside it and never over its name: a part a thing rests in names
+  itself at its top, 6 under its edge, and the thing stands in the room under the name (`restIn` in `flow.mjs`; a
+  part that holds a pill is 72 tall). A line's name stands at its
   left end, never inside a part, clear of the line by more than half a pill: above it, or below the lower line of a
   pair, so a thing resting on a line never covers a name. A thing on its way rests in the part it goes to, never on a
   line shorter than itself, and never over another thing: a hold gives way as the settlement that replaces it
@@ -442,7 +469,9 @@ in the configuration column. Status uses text as well as semantic colour.
   it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
-  ends it, and under it what a search finds on that day and why. It has no Play.
+  ends it, and under it what a search finds on that day and why. It has no Play. Where a day is too narrow for a
+  save's words and its ending side by side, the ending stands under the words; on a phone the days scroll inside
+  the card, the keys' names stay at its left edge and the day picked is kept in view.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
   rows of two columns on the page: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
   over each row and under the last, and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
@@ -526,8 +555,9 @@ takes the film's place.
   from its cache keeps its full colour, so a colour always says whose a part is and never whether it was cached; a
   bracket in `accent` under the bar spans the cached run from the bar's start, in films and in requests drawn to scale
   alike. A bar drawn past its
-  window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
-  swatch of its colour; the line keeps its height when empty.
+  window marks the excess in `danger`. A part too narrow for its name is named on the line under its bar, with a
+  swatch of its colour, and the names wrap to another line where they do not fit on one, so each is whole; the
+  legend keeps the height of the most lines any event of the run gives it, and keeps it when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
   then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
   and messages, and distinguishes the next request preview from a sent request.
