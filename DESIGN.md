@@ -624,7 +624,7 @@ module marks from the home map. Use neutral surfaces for records and color the i
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
 the value without color.
 
-Lessons 06, 10, 20–30, 35 and 36 use these resources before or after playback, wherever the reader needs them. Where a lesson is
+Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
 side, with no window when the window is not the subject. A diagram reserves

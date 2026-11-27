@@ -51,4 +51,5 @@ export function recorder(status) {
   };
 }
 
-export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// A count and its noun: "1 entry", "2 entries", "3 rows". A noun ending in a consonant and y takes "ies".
+export const plural = (n, word) => `${n} ${n === 1 ? word : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`}`;

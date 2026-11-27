@@ -1535,7 +1535,10 @@ li {
 .code-line.is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-line.is-step::before { color: var(--accent-ink); }
 /* The docstring's fold: a chip at the end of its first line. Its words come from CSS, both laid in one cell. */
+/* The fold pill follows the docstring's first line; where that line runs past the box, the pill stays at the box's
+   right edge, over the line's end, so it is always in view and never cut. */
 .code-fold {
+  position: sticky; right: 10px; z-index: 1;
   display: inline-grid; vertical-align: 1px; min-height: 0; height: 20px; margin-left: 10px; padding: 0 8px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--muted); font: 600 var(--text-xs) / 18px var(--sans); cursor: pointer;
