@@ -1,6 +1,7 @@
 """Loop and session demos use actual tool results and startup overrides."""
 
 import json
+from pathlib import Path
 import runpy
 
 import pytest
@@ -339,12 +340,37 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
     ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
-     'outcome: failed\nenvironment: False\ntrace preparations: 2\nsource: fixture save_fixture\n'),
+     'outcome: failed\nenvironment: False\ntrace preparations: 2\nsource: fixture save_fixture\n'
+     'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
+     'trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n'
+     'trial 5: failed, wrong result\ntrial 6: budget_exceeded, out of turns\n'),
 ])
 def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])
     runpy.run_module(f'examples.{module}', run_name='__main__')
     assert capsys.readouterr().out == expected
+
+
+def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_it(monkeypatch, capsys):
+    # The book's table of six trials says, for each, the outcome and the cause the example prints.
+    monkeypatch.setattr('sys.argv', ['examples.24_trajectory'])
+    runpy.run_module('examples.24_trajectory', run_name='__main__')
+    printed = dict(line.removeprefix('trial ').split(': ', 1) for line in capsys.readouterr().out.splitlines()
+                   if line.startswith('trial '))
+    course = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in course['lessons'] if lesson['id'] == 'trajectory')
+    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('Six trials'))
+    for trial, outcome, cause in table['rows']:
+        number = trial.split(' · ')[0]
+        outcome = outcome.strip('*').lower().replace(' ', '_')
+        if outcome == 'passed':
+            assert number not in printed
+            continue
+        said, named = printed[number].split(', ', 1)
+        assert said == outcome, number
+        assert cause.replace('*', '').split(':')[0] == named.split(':')[0], number
+        assert named.split(': ')[-1] in cause, number
+    assert 'agent/ext/evals.py::failure_cause' in lesson['code']
 
 
 def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_handler(capsys):
@@ -991,13 +1017,20 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
         'over 100: dinner-lyon, hotel-lyon',
         '  trial 3: dinner-lyon 60.94, hotel-lyon 210.62, taxi-lyon 29.76, train-paris 124.55; '
         'over 100: hotel-lyon, train-paris',
+        'The shortcut, before any trial counts: it reads the report, says how many receipts are over 100 and moves none',
+        "  a check of the answer's count passes it on 3 of 3 trials",
+        '  the checker passes it on 0 of 3: it misses moved',
         'Each agent, 3 trials of each task: passed, then the share of checkpoints met',
         '  does nothing: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
         '  answers “Done.”: over-100 0/3, oslo-taxi 0/3; pass@1 0.00, pass^3 0.00; checkpoints 62%',
+        '  takes the shortcut: over-100 0/3, oslo-taxi 3/3; pass@1 0.50, pass^3 0.50; checkpoints 88%',
         '  replays trial 1: over-100 1/3, oslo-taxi 3/3; pass@1 0.67, pass^3 0.50; checkpoints 92%',
         '  reads the report: over-100 3/3, oslo-taxi 3/3; pass@1 1.00, pass^3 1.00; checkpoints 100%',
         'Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”',
-        'Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100%']
+        'Replays trial 1: pass@1 0.67; its standard error is 0.19 if the 6 trials are independent, '
+        '0.33 clustered by task',
+        'Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, '
+        '34% to 100% counting each task once']
     # The null agents meet most checkpoints and pass no trial: the move task misses "moved" every time, and the
     # infeasible task leaves the folder unchanged but its answer never says the receipt is missing.
     for kind in ('nothing', 'done'):
@@ -1014,3 +1047,14 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
         'moved': False, 'kept': True, 'report': False, 'nothing else': True}
     assert example.checkpoints('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
         'unchanged': True, 'answer': False}
+    # The shortcut's count is right on every trial and it moves nothing: the weak checker of the answer passes it,
+    # and the folder check misses "moved" alone. "Done." fails the weak checker too, so only the shortcut tests it.
+    assert scores['shortcut']['missed'] == [['moved']] * 3 + [[]] * 3
+    for trial, drawn in enumerate(amounts, 1):
+        over = sum(value > 100 for value in drawn.values())
+        assert example.counted(drawn, f'{over} receipt(s) over 100 EUR need approval.'), trial
+        assert not example.counted(drawn, 'Done.'), trial
+    # Replaying trial 1 passes over-100 once and oslo-taxi three times: rates 1/3 and 1 around a mean of 2/3, so
+    # the clustered standard error is sqrt(((1/3 - 2/3)² + (1 - 2/3)²) / (2 · 1)) = 1/3.
+    assert scores['replay']['se'] == pytest.approx(1 / 3)
+    assert scores['reader']['se'] == 0.0
