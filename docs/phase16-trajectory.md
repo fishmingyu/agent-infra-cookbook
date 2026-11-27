@@ -81,8 +81,9 @@ not a hard billing ceiling.
 
 ### Can two workers spend the same tokens?
 
-Both read 800 remaining tokens. Each proposes a request estimated at 500.
-Checking each request against its own run permits both to dispatch. A shared
+Both read 800 remaining tokens. Each proposes a request that reserves 520: about
+20 tokens of input and an output cap of 500. Checking each request against its
+own run permits both to dispatch. A shared
 reservation must decide which request owns those tokens before either can
 consume the same balance.
 
@@ -102,7 +103,11 @@ cost. Actual usage can exceed the reservation and is recorded without clipping.
 uv run python -m examples.29_shared_budget
 ```
 
-This offline example runs real child agents against authored usage fixtures.
+This offline example runs real child agents against authored usage fixtures:
+the parent spends 20, child b is refused while child a holds 520, and the
+parent's stream drops after reporting 30 tokens, so nothing is admitted until
+the host settles it at 40. It prints each request's reservation and what it
+spent, which the lesson's figure plays.
 The [reference](reference/shared-budget.md) covers the receipt states, storage
 failures, explicit host recovery and the limits of estimated admission control.
 
@@ -157,7 +162,12 @@ Run `uv run python -m examples.36_tracing`. The [trace journal](reference/tracin
 saves a bounded parent carrier before new child admission and restores it during
 cold activation. Distinct physical attempts share a series and join request and
 budget evidence by receipt identity. `TraceHook` copies current ids into the
-run's audit; it adds nothing to the conversation or provider headers.
+run's audit; it adds nothing to the conversation or provider headers. The example
+ends by printing the parent's trace, each span under its parent with the state
+it ended in: `parent.run`, then `child.activation` under it, then two
+`model.attempt` spans that ended `error` and `response`. The new process stands
+for a worker that starts again after a crash; the crash itself, and marking the
+old span interrupted, are in [the tracing tests](../tests/test_tracing.py).
 
 Two callers waiting on one shared operation are links to a new root. Giving the
 operation two parents would conflate separate execution trees. Trace recovery
