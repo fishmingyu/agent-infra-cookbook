@@ -271,21 +271,6 @@
   font: var(--text-xs) / 1.4 var(--mono);
 }
 .so-figure figcaption strong { font-weight: 600; }
-.so-controls {
-  display: flex; align-items: center; gap: 20px; padding: 12px 20px; border-top: 1px solid var(--line);
-  background: var(--band);
-}
-/* The step the figure stands on and the last, in mono, beside the transport. */
-.so-counter {
-  min-width: 7ch; padding: 0 4px 0 8px; color: var(--muted); font: 500 var(--text-xs) / 1 var(--mono);
-  font-variant-numeric: tabular-nums; text-align: right;
-}
-.so-counter span { color: var(--faint); font-weight: 400; }
-.so-transport { display: flex; flex: none; align-items: center; gap: 6px; }
-.so-controls .button { min-height: 40px; }
-.so-controls [data-output-play] { min-width: 82px; }
-.so-controls [data-output-step-to] { width: 40px; padding-inline: 0; }
-.so-controls input { flex: 1; min-width: 0; height: 24px; accent-color: var(--accent); cursor: pointer; }
 /* The second figure's stage: the parts of the runtime, and one box that rides the arrows between them as the steps
    go. The box is under the parts, so it comes out of one and goes into the next. */
 .so-map-frame { margin-bottom: 20px; overflow-x: auto; }
@@ -393,5 +378,4 @@
   .so-generated pre { font-size: var(--text-xs); }
   .so-token-head { justify-content: flex-start; }
   .so-figure figcaption { min-height: 0; padding: 14px 16px; font-size: var(--text-sm); }
-  .so-controls { gap: 12px; padding: 12px 16px; }
 }

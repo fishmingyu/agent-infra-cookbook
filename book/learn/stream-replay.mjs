@@ -5,6 +5,7 @@
 import { highlightJSON } from "./highlight.mjs";
 import { acceptResponse, clipped, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
+import { chooseTab, tabList } from "./tablist.mjs";
 
 // Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
 const PACE = 800;
@@ -78,9 +79,9 @@ export function streamReplayMarkup() {
       </div>
       <div class="stream-replay-side">
         <div class="rq-tabs" role="tablist" aria-label="Raw views">
-          <button id="tab-raw" role="tab" aria-selected="true" aria-controls="panel-raw" data-view="raw">Raw response</button>
-          <button id="tab-request" role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button>
-          <button id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
+          <button type="button" id="tab-raw" role="tab" aria-selected="true" aria-controls="panel-raw" data-view="raw">Raw response</button>
+          <button type="button" id="tab-request" role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button>
+          <button type="button" id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
         <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" hidden><pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre></div>
         <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0">${note("No response received.")}</div></div>
@@ -166,14 +167,11 @@ export function mountStreamReplay(root) {
     }
     for (const id of ["panel-raw", "panel-events"]) $(id).scrollTop = $(id).scrollHeight;
   }
-  function chooseTab(view) {
+  function showView(view) {
     saved.view = view;
-    for (const tab of box.querySelectorAll("[role=tab]")) {
-      const on = tab.dataset.view === view;
-      tab.setAttribute("aria-selected", String(on));
-      tab.tabIndex = on ? 0 : -1;
-      $(`panel-${tab.dataset.view}`).hidden = !on;
-    }
+    const tabs = [...box.querySelectorAll("[role=tab]")];
+    chooseTab(tabs, tabs.find((tab) => tab.dataset.view === view));
+    for (const tab of tabs) $(`panel-${tab.dataset.view}`).hidden = tab.dataset.view !== view;
   }
   // Plays the replay from its first event, with nothing kept from the replay before it. Events already seen before
   // a re-render are shown at once, at the time they arrived; the rest keep their pace.
@@ -206,28 +204,15 @@ export function mountStreamReplay(root) {
   }
   const onClick = (event) => {
     const tab = event.target.closest("[role=tab]");
-    if (tab) chooseTab(tab.dataset.view);
+    if (tab) showView(tab.dataset.view);
     else if (event.target.closest("#send")) send();
   };
-  // The tabs take the arrow keys, Home and End, as the first lesson's do.
-  const onKey = (event) => {
-    const tab = event.target.closest("[role=tab]");
-    if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const tabs = [...box.querySelectorAll("[role=tab]")], at = tabs.indexOf(tab);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-      : (at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-    chooseTab(tabs[next].dataset.view);
-    tabs[next].focus();
-  };
   box.addEventListener("click", onClick);
-  box.addEventListener("keydown", onKey);
+  const releaseTabs = tabList(box.querySelector("[role=tablist]"), (tab) => showView(tab.dataset.view));
   $("stream").checked = saved.stream;
   $("stream").addEventListener("input", () => { saved.stream = $("stream").checked; preview(); });
-  chooseTab(saved.view);
+  showView(saved.view);
   preview();
   if (saved.times.length) play();
-  return () => {
-    active = false; clearInterval(timer); box.removeEventListener("click", onClick); box.removeEventListener("keydown", onKey);
-  };
+  return () => { active = false; clearInterval(timer); box.removeEventListener("click", onClick); releaseTabs(); };
 }

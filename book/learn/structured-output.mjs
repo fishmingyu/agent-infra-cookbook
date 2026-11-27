@@ -1,12 +1,10 @@
 import { highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
+import { PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const arrow = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 8h19m-6-5 6 5-6 5"/></svg>`;
-const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 const check = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>`;
 const json = value => highlightJSON(JSON.stringify(value, null, 2));
 
@@ -351,7 +349,6 @@ const scenes = {
 };
 // A figure is a stage: its title in a band over the scene, and the transport in a band under it, with the step it
 // stands on and the last.
-const counter = (index, count) => `${index + 1}<span> / ${count}</span>`;
 function figure(id) {
   const scene = scenes[id];
   return `<figure class="so-figure" data-output-figure="${id}" aria-labelledby="so-${id}-figure">
@@ -360,13 +357,9 @@ function figure(id) {
     <figcaption class="so-caption-stack">${scene.frames.map((frame, index) =>
       `<p data-output-caption="${index}" class="${index === 0 ? "is-current" : ""}" aria-hidden="${index !== 0}">${
         captionHTML(frame.caption)}</p>`).join("")}</figcaption>
-    <div class="so-controls"><div class="so-transport"><button class="button secondary" type="button"
-      data-output-step-to="-1" aria-label="Previous step" title="Previous step">${stepIcon(false)}</button><button
-      class="button primary" type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button
-      class="button secondary" type="button" data-output-step-to="1" aria-label="Next step"
-      title="Next step">${stepIcon(true)}</button><output class="so-counter" data-output-counter aria-hidden="true">${
-      counter(0, scene.frames.length)}</output></div><input type="range" min="0" max="${scene.frames.length - 1}"
-      step="1" value="0" aria-label="${scene.name} position"></div>
+    ${timelineMarkup(timelinePlan([{ name: scene.name, frames: scene.frames.length }]), 0, {
+      // Every figure's transport, over a plain track: the steps are one run, not stages.
+      marks: false, step: "step", label: `${scene.name} position`, max: scene.frames.length - 1 })}
   </figure>`;
 }
 
@@ -540,9 +533,9 @@ export function mountStructuredOutput(root) {
   for (const figure of root.querySelectorAll("[data-output-figure]")) {
     const scene = scenes[figure.dataset.outputFigure];
     const host = figure.querySelector(".so-animation");
-    const play = figure.querySelector("[data-output-play]");
+    const play = figure.querySelector('[data-tw="play"]');
     const position = figure.querySelector('input[type="range"]');
-    const [back, next] = figure.querySelectorAll("[data-output-step-to]");
+    const [back, next] = figure.querySelectorAll('[data-tw="frame-back"], [data-tw="frame-next"]');
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const animations = new Set(), valueTweens = new Map();
     let valueFrame = 0, renderId = 0, begun = false;
@@ -661,12 +654,13 @@ export function mountStructuredOutput(root) {
     function controls() {
       const frame = scene.frames[index];
       position.value = index;
+      position.style.setProperty("--fill", `${index / (scene.frames.length - 1) * 100}%`);
       position.setAttribute("aria-valuetext",
         `${captionText(frame.caption)} Step ${index + 1} of ${scene.frames.length}.`);
-      const action = running ? "Pause" : index === scene.frames.length - 1 ? "Replay" : "Play";
-      play.textContent = action; play.setAttribute("aria-label", `${action} ${scene.name}`);
+      timecode(figure, index, scene.frames.length - 1);
+      const action = running ? "pause" : index === scene.frames.length - 1 ? "replay" : "play";
+      playState(play, action); play.setAttribute("aria-label", `${PLAY_WORDS[action]} ${scene.name}`);
       back.disabled = index === 0; next.disabled = index === scene.frames.length - 1;
-      figure.querySelector("[data-output-counter]").innerHTML = counter(index, scene.frames.length);
     }
     function render(moving = false) {
       // A step taken while the last one still moves shows its frame settled: the motion it cuts short started from
@@ -766,7 +760,7 @@ export function mountStructuredOutput(root) {
     // One step: on goes to the next step and plays its motion, back shows the step before as it ended. Play plays
     // the step the figure stands on.
     function step(event) {
-      const by = Number(event.currentTarget.dataset.outputStepTo);
+      const by = event.currentTarget.dataset.tw === "frame-next" ? 1 : -1;
       clearTimeout(timer); running = false;
       index = Math.max(0, Math.min(scene.frames.length - 1, index + by)); begun = true;
       remaining = frameDuration(scene.frames[index]); render(by > 0);

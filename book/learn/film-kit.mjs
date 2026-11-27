@@ -14,6 +14,13 @@ export const ACTORS = {
   error: "error",
 };
 
+// A system message has one colour wherever the book draws it, in a chip, a film's bar or a lead-in's bar: the grey
+// of the app's own code, which writes it. It is never the Session's violet, since the Session does not hold it.
+export const SYSTEM_ACTOR = "runtime";
+/** The actor whose colour a chip or a bar's part takes: its own, or the system's for a system message, named by a
+ *  chip's tag or a part's message role. */
+export const actorOf = (actor, role) => (role === "system" ? SYSTEM_ACTOR : actor);
+
 // What a row of the log is, which decides the form the player draws it in: a message you or the model wrote, a step
 // the app or the runtime takes, a tool call, an approval put to someone or answered, or a child run. An event that is
 // a call, an approval or a child run says so with `kind`, and how it stands with `status`, a key of STATUS in

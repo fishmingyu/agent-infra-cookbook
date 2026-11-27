@@ -1,5 +1,7 @@
 import { highlightJSON, highlightPython } from "./highlight.mjs";
 import { mark as partMark } from "./marks.mjs";
+import { announceStage, mountTimelineGuides, playState, timecode, timelineMarkup, timelinePlan, timelinePosition,
+  timelineSeek } from "./timeline.mjs";
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -160,33 +162,26 @@ export function toolsStep(index, tool = "read_file") {
   return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result, shown) };
 }
 
+// The four stages follow one another, so they play on the shared timeline, one frame each: Play runs them to the
+// end, and each is a numbered mark on the track.
+const STAGE_MS = 4500;
+export const toolsTimeline = () => timelinePlan(stages.map(({ name }) => ({ name, frames: 1 })), { frameMs: STAGE_MS });
+
 export function toolsWalkthroughMarkup() {
   return `<section class="walkthrough tools-walkthrough" aria-label="From a tool definition to a file read" tabindex="-1">
     <header class="tw-head"><h2>From a Tool Definition to a File Read</h2><span>Scripted walkthrough</span></header>
-    <nav class="tw-stages" aria-label="Tool call stages">${stages.map((stage, index) =>
-      `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>
-    <footer class="tw-controls"><div class="flow-transport">
-      <button type="button" class="button secondary" data-tw="back" aria-label="Previous stage" title="Previous stage">${
-        stepIcon(false)}</button>
-      <button type="button" class="button primary" data-tw="play">Play</button>
-      <button type="button" class="button secondary" data-tw="next" aria-label="Next stage" title="Next stage">${
-        stepIcon(true)}</button>
-      <output class="flow-timecode" data-tw-counter aria-hidden="true">${counter(savedStage)}</output></div></footer>
+    ${timelineMarkup(toolsTimeline(), savedStage)}
   </section>`;
 }
-// The stage the walkthrough stands on and the last, as a figure's transport counts them.
-const counter = (stage) => `${stage + 1}<span> / ${stages.length}</span>`;
-const stepIcon = (next) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 
 export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
   if (!el) return;
   let stage = savedStage, tool = savedTool, timer = 0, playing = false;
-  const nextButton = el.querySelector('[data-tw="next"]');
+  const plan = toolsTimeline();
   const playButton = el.querySelector('[data-tw="play"]');
+  const input = el.querySelector('input[type="range"]');
 
   function paint(picked = false) {
     savedStage = stage; savedTool = tool;
@@ -203,15 +198,17 @@ export function mountToolsWalkthrough(root) {
     el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
-    el.querySelector('[data-tw="back"]').disabled = stage === 0;
-    // On the third stage the next one runs the function; on the last, the next one starts again.
-    const label = stage === 2 ? "Run read_file" : stage === 3 ? "Start again" : "Next stage";
-    nextButton.setAttribute("aria-label", label); nextButton.title = label;
-    el.querySelector("[data-tw-counter]").innerHTML = counter(stage);
-    playButton.textContent = playing ? "Pause" : stage === 3 ? "Replay" : "Play";
+    el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach((mark) =>
+      mark.classList.toggle("is-current", Number(mark.dataset.timeMark ?? mark.dataset.timeGuide) === stage));
+    input.value = timelinePosition(plan, stage);
+    input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
+    input.setAttribute("aria-valuetext", `${current.name} ${stage + 1} of ${stages.length}`);
+    timecode(el, stage, plan.end);
+    el.querySelector('[data-tw="frame-back"]').disabled = stage === 0;
+    el.querySelector('[data-tw="frame-next"]').disabled = stage === plan.end;
+    playState(playButton, playing ? "pause" : stage === plan.end ? "replay" : "play");
     el.dataset.playing = String(Boolean(playing));
-    // The code card under the walkthrough marks the lines this stage runs.
-    announceStage(el, stages[stage].name);
+    announceStage(el, current.name);
   }
 
   function pause() { clearTimeout(timer); playing = false; }
@@ -221,17 +218,17 @@ export function mountToolsWalkthrough(root) {
   }
   function tick() {
     if (!el.isConnected) return pause();
-    if (stage === 3) { pause(); paint(); return; }
+    if (stage === plan.end) { pause(); paint(); return; }
     go(stage + 1);
-    if (stage === 3) { pause(); paint(); return; }
-    timer = setTimeout(tick, 4500);
+    if (stage === plan.end) { pause(); paint(); return; }
+    timer = setTimeout(tick, STAGE_MS);
   }
   function play() {
     if (playing) { pause(); paint(); return; }
-    if (stage === 3) go(0);
+    if (stage === plan.end) go(0);
     playing = true;
     paint();
-    timer = setTimeout(tick, 4500);
+    timer = setTimeout(tick, STAGE_MS);
   }
   el.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -247,16 +244,18 @@ export function mountToolsWalkthrough(root) {
       return;
     }
     if (button.hasAttribute("data-tw-stage")) go(Number(button.dataset.twStage));
-    else if (button.dataset.tw === "next") go((stage + 1) % stages.length);
-    else if (button.dataset.tw === "back") go(Math.max(0, stage - 1));
+    else if (button.dataset.tw === "frame-next") go(Math.min(plan.end, stage + 1));
+    else if (button.dataset.tw === "frame-back") go(Math.max(0, stage - 1));
   });
+  input.addEventListener("input", () => { pause(); go(timelineSeek(plan, Number(input.value))); });
+  // The slider takes its own keys; anywhere else in the walkthrough the arrows step from stage to stage.
   el.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (event.target === input || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault(); pause();
-    go(Math.max(0, Math.min(stages.length - 1, stage + (event.key === "ArrowRight" ? 1 : -1))));
+    go(Math.max(0, Math.min(plan.end, stage + (event.key === "ArrowRight" ? 1 : -1))));
   });
+  const releaseGuides = mountTimelineGuides(el);
   paint();
-  return pause;
+  return () => { pause(); releaseGuides(); };
 }
 import { emphasis } from "./text.mjs";
-import { announceStage } from "./timeline.mjs";

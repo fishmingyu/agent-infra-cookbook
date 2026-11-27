@@ -16,47 +16,53 @@
 .player-bars { padding-top: 10px; }
 
 /* The footer: the transport under a hairline; Round two puts it in a band. */
-:is(.walkthrough > .tw-controls, .player-controls) { padding: 12px 20px; background: none; border-top: 1px solid var(--line); }
+:is(.walkthrough, .player, .so-figure) > .tw-controls { padding: 12px 20px; background: none; border-top: 1px solid var(--line); }
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
 
-/* Buttons. Play is the one filled button; the steps are ghost icons. */
-.walkthrough > .tw-controls .flow-transport { gap: 4px; }
-.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]),
-.player-controls .player-icon:not([data-p="toggle"]) {
+/* Buttons. Play is the one filled button; the steps are ghost icons. Every figure has this one transport: a lesson
+   diagram, a flow figure, a walkthrough, a film and the output figures. */
+.tw-controls .flow-transport { gap: 4px; }
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) {
   width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--ink);
 }
-.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled),
-.player-controls .player-icon:not([data-p="toggle"]):hover { background: var(--stage); }
-.walkthrough .flow-transport [data-tw="play"], .player-controls .player-icon[data-p="toggle"] {
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage); }
+.flow-transport [data-tw="play"] {
   min-width: 72px; height: 36px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
   font: 500 var(--text-sm) / 1 var(--sans);
 }
-.player-controls .player-icon[data-p="toggle"] { min-width: 36px; width: 36px; padding: 0; }
-.walkthrough > .tw-controls .button { border-radius: 8px; }
+/* Play, Pause and Replay stand in one cell, the words not said unseen, so the button is as wide as the widest of
+   them and the clock and the track beside it never move (timeline.mjs, playButton). */
+.button.tw-play { display: inline-grid; place-items: center; }
+.tw-play > span { grid-area: 1 / 1; visibility: hidden; }
+.tw-play[data-state="play"] > [data-play="play"], .tw-play[data-state="pause"] > [data-play="pause"],
+.tw-play[data-state="replay"] > [data-play="replay"] { visibility: visible; }
+:is(.walkthrough, .player, .so-figure) > .tw-controls .button { border-radius: 8px; }
 
 /* The slider: a 6px track on the muted fill, its range in the accent, a white thumb ringed in the accent. */
-.walkthrough .flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
-.walkthrough .flow-scrubber input::-webkit-slider-runnable-track {
+.flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
+.flow-scrubber input::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
   background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
 }
-.walkthrough .flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
-.walkthrough .flow-scrubber input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
-.walkthrough .flow-scrubber input::-webkit-slider-thumb {
+.flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.flow-scrubber input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.flow-scrubber input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
   border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-xs);
 }
-.walkthrough .flow-scrubber input::-moz-range-thumb {
+.flow-scrubber input::-moz-range-thumb {
   width: 16px; height: 16px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface);
   box-shadow: var(--shadow-xs);
 }
-.walkthrough .flow-scrubber input:focus-visible::-webkit-slider-thumb {
+.flow-scrubber input:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .flow-time-mark { background: var(--surface); }
-.player-controls .player-progress::before, .player-controls .player-progress i { top: 8px; height: 6px; }
-.player-controls .player-progress::before { background: var(--stage); box-shadow: none; }
+/* A plain track, with no stages marked on it, stands level with the transport beside it, and under it from the left
+   where the row is too narrow for both. */
+.flow-timeline.is-plain { flex-direction: row; flex-wrap: wrap; align-items: center; row-gap: 8px; padding-top: 12px; }
+.flow-timeline.is-plain .flow-scrubber { flex: 1 1 160px; }
 
 /* Tabs: a muted track, 3px round its tabs, the chosen tab raised on the surface. */
 :is(.player-segmented, .code-card .code-tabs) {
@@ -80,10 +86,10 @@
   min-height: 34px; padding: 6px 12px; border: 0; border-radius: 7px; font: 500 var(--text-sm) / 1.3 var(--sans);
 }
 .tw-stages button:hover { background: transparent; color: var(--ink); }
-.tw-stages button[aria-current="step"] {
+.tw-stages button[aria-selected="true"] {
   background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
 }
-.tw-stages button[aria-current="step"] span { color: var(--accent-ink); }
+.tw-stages button[aria-selected="true"] span { color: var(--accent-ink); }
 
 /* What runs now: the bar the clock is in and a part in use are ringed in the accent; nothing glows. */
 .schedule-bar[data-tone="active"] .schedule-elapsed { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 55%, transparent); }
@@ -122,7 +128,7 @@
   padding: 14px 20px; background: var(--band); border-bottom: 1px solid var(--line);
 }
 :is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 14px; }
-:is(.walkthrough > .tw-controls, .player-controls) { background: var(--band); }
+:is(.walkthrough, .player, .so-figure) > .tw-controls { background: var(--band); }
 /* The code card's tabs stand in its title band: 12px over and under a 34px track, then the hairline. */
 .code-card { background: linear-gradient(to bottom, var(--band) 0 58px, var(--line) 58px 59px, var(--surface) 59px); }
 .code-card .code-tabs { margin: 12px 20px; }
@@ -132,12 +138,9 @@
 .button { border-radius: var(--radius-pill); }
 .secondary { background: var(--stage); border-color: transparent; }
 .secondary:hover:not(:disabled) { background: var(--stage-edge); }
-.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]),
-.player-controls .player-icon:not([data-p="toggle"]),
-.walkthrough .flow-transport [data-tw="play"], .player-controls .player-icon[data-p="toggle"],
-.walkthrough > .tw-controls .button { border-radius: var(--radius-pill); }
-.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled),
-.player-controls .player-icon:not([data-p="toggle"]):hover { background: var(--stage-edge); }
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]), .flow-transport [data-tw="play"],
+:is(.walkthrough, .player, .so-figure) > .tw-controls .button { border-radius: var(--radius-pill); }
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage-edge); }
 .icon-button, .lesson-step { border-radius: var(--radius-pill); }
 .lesson-step { border-color: var(--line); }
 /* A track of choices is a pill, and so is the choice raised on it. */

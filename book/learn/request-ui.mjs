@@ -1,6 +1,7 @@
 import { highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
+import { chooseTab, tabList } from "./tablist.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
   const $ = id => root.querySelector(`#${id}`);
@@ -132,13 +133,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   // Two sets of views: the request, set with the form or read as JSON, and the response.
   const groups = [["settings", "request"], ["answer", "raw", "events"]];
   const groupOf = view => groups.find(group => group.includes(view));
-  function chooseTab(view, focus = false) {
-    for (const name of groupOf(view)) {
-      $(`tab-${name}`).setAttribute("aria-selected", String(name === view));
-      $(`tab-${name}`).tabIndex = name === view ? 0 : -1;
-      $(`panel-${name}`).hidden = name !== view;
-    }
-    if (focus) $(`tab-${view}`).focus();
+  function showView(view) {
+    chooseTab(groupOf(view).map((name) => $(`tab-${name}`)), $(`tab-${view}`));
+    for (const name of groupOf(view)) $(`panel-${name}`).hidden = name !== view;
   }
   for (const [key, id] of Object.entries(fields)) $(id).addEventListener("input", () => {
     state[key] = typeof initial[key] === "boolean" ? $(id).checked : numeric.has(key) ?
@@ -152,18 +149,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     catch { $("copy").textContent = "Select JSON to copy"; }
     setTimeout(() => { $("copy").textContent = "Copy JSON"; }, 1800);
   });
-  for (const tab of root.querySelectorAll("[data-view]")) {
-    tab.addEventListener("click", () => chooseTab(tab.dataset.view));
-    tab.addEventListener("keydown", event => {
-      const views = groupOf(tab.dataset.view), index = views.indexOf(tab.dataset.view);
-      if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
-        event.preventDefault();
-        const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 :
-          (index + (event.key === "ArrowRight" ? 1 : views.length - 1)) % views.length;
-        chooseTab(views[next], true);
-      }
-    });
-  }
+  for (const tab of root.querySelectorAll("[data-view]"))
+    tab.addEventListener("click", () => showView(tab.dataset.view));
+  const releaseTabs = [...root.querySelectorAll('[role="tablist"]')].map((list) =>
+    tabList(list, (tab) => showView(tab.dataset.view)));
   function themeLabel() { if (!$("theme")) return; $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"; }
   $("theme")?.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -212,7 +201,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (!event.target.closest(".rq-hint")) closeHints();
   }, { signal: lifetime.signal });
   syncForm(); themeLabel(); preview();
-  return () => { active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort(); };
+  return () => {
+    active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort();
+    releaseTabs.forEach((release) => release());
+  };
 }
 
 // Preserve old links while making the course route the only visible page.

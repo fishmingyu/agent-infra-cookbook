@@ -384,6 +384,10 @@
 .player-phase:first-child {
   padding-top: 0;
 }
+/* A trace's heading keeps its row, unseen, from its phase's first event until its last, when it is said. */
+.player-phase.is-later {
+  visibility: hidden;
+}
 .player-row button {
   display: grid;
   /* The tag column fits nine monospace characters: `assistant`. A film's own tag is held to eight. */
@@ -600,69 +604,11 @@
   margin-bottom: 4px;
 }
 
-.player-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  row-gap: 6px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--line);
-}
-.player-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--sunken);
-  color: var(--ink);
-}
-.player-icon[data-p="toggle"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.player-icon:hover {
-  background: var(--line);
-}
-.player-icon[data-p="toggle"]:hover {
-  background: var(--accent-ink);
-}
-.player-progress {
-  position: relative;
-  flex: 1;
-  height: 22px;
-  cursor: pointer;
-}
-.player-progress::before,
-.player-progress i {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-}
-.player-progress::before {
-  right: 0;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.player-progress i {
-  background: var(--accent);
-  transition: width 240ms ease;
-}
-.player-progress:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* The film's transport is every figure's (stage.css); "shown to the user" stands after the track. */
+.player-controls .player-seen { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .player-seg,
-  .player-track.has-cache::after,
-  .player-progress i {
+  .player-track.has-cache::after {
     transition: none;
   }
 }

@@ -28,7 +28,8 @@ const parses = (text) => { try { JSON.parse(text); return true; } catch { return
 function panel() {
   const nodes = new Map();
   const node = () => ({ innerHTML: "", textContent: "", dataset: {}, checked: true, disabled: false, hidden: false,
-    scrollTop: 0, scrollHeight: 0, addEventListener() {}, setAttribute() {}, replaceChildren() { this.innerHTML = ""; } });
+    scrollTop: 0, scrollHeight: 0, addEventListener() {}, removeEventListener() {}, setAttribute() {},
+    replaceChildren() { this.innerHTML = ""; } });
   const listeners = {};
   const box = {
     querySelector: (selector) => nodes.get(selector) ?? nodes.set(selector, node()).get(selector),

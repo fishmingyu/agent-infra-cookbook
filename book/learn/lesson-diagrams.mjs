@@ -1,9 +1,9 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
-import { emphasis } from "./text.mjs";
-import { announceStage, mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
-  from "./timeline.mjs";
+import { emphasis, plain } from "./text.mjs";
+import { announceStage, mountTimelineGuides, playState, positionText, timecode, timelineFrame, timelineMarkup,
+  timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -115,7 +115,7 @@ export function mountLessonDiagram(root, id) {
   const bars = [...cellNodes.values()].filter(cell => cell.classList.contains("schedule-bar"));
 
   function paint() {
-    const { stage, frame } = timelineFrame(plan, position);
+    const { stage } = timelineFrame(plan, position);
     const { cells, links, time } = current;
     canvas.dataset.frame = position;
     canvas.dataset.stage = stage;
@@ -155,7 +155,9 @@ export function mountLessonDiagram(root, id) {
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);
     input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
-    input.setAttribute("aria-valuetext", `${plan.stages[stage].name}, frame ${frame + 1} of ${plan.stages[stage].frames}`);
+    // The slider says what the frame shows, as a flow figure's does: the stage, its sentence, and where it is.
+    input.setAttribute("aria-valuetext",
+      positionText(plan.stages[stage].name, plain(current.caption), position, plan.end));
     timecode(el, position, plan.end);
     previous.disabled = position === 0;
     next.disabled = position === plan.end;
@@ -163,7 +165,7 @@ export function mountLessonDiagram(root, id) {
   }
 
   function paintPlay() {
-    play.textContent = timer !== null ? "Pause" : finished ? "Replay" : "Play";
+    playState(play, timer !== null ? "pause" : finished ? "replay" : "play");
     el.dataset.playing = String(timer !== null);
   }
 

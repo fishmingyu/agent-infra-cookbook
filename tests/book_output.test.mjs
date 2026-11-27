@@ -246,10 +246,13 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
-  assert.equal((markup.match(/data-output-play/g) || []).length, 2);
+  // Each plays on the transport every figure has: back, Play and next, the clock, and a plain track.
+  assert.equal((markup.match(/data-tw="play"/g) || []).length, 2);
   // Each can be stepped by hand, one step back or one step on.
-  assert.equal((markup.match(/data-output-step-to="-1"/g) || []).length, 2);
-  assert.equal((markup.match(/data-output-step-to="1"/g) || []).length, 2);
+  assert.equal((markup.match(/data-tw="frame-back"/g) || []).length, 2);
+  assert.equal((markup.match(/data-tw="frame-next"/g) || []).length, 2);
+  assert.equal((markup.match(/data-timecode/g) || []).length, 2);
+  assert.equal((markup.match(/class="tw-controls flow-timeline is-plain"/g) || []).length, 2);
   assert.ok(!/role="tab|data-tw-stage|\$\{|one model reply|vocabulary excerpt|alternative/i.test(markup));
   assert.ok(!/tokenization simplified|Illustrative|More tokens|<table|See the full request/.test(markup));
   assert.ok(markup.includes('class="so-request-focus"'));

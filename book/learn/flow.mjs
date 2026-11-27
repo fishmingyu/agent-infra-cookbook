@@ -1,7 +1,9 @@
 import {
   announceStage,
-  mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
+  mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
+  positionText, transportMarkup,
 } from "./timeline.mjs";
+import { chooseTab, tabList } from "./tablist.mjs";
 import { mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
@@ -12,9 +14,6 @@ import { icon, toolIcon } from "./elements.mjs";
 // part does to what passes it. The figure names parts and shows payloads; it carries no code and no sentences.
 // It takes the film's place in the lessons listed in FLOWS.
 
-const stepIcon = (next) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -3342,14 +3341,9 @@ const partLabel = (label, kind, as) => kind === "pane"
     </svg><span class="flow-store-label">${partName(label, as)}</span>`
   : partName(label, as);
 
-// The controls of a figure whose stages are places: play this place, or step through it. Nothing leads from one
-// place to the next.
-const placeControls = () => `<div class="flow-transport">
-  <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous step"
-    title="Previous step">${stepIcon(false)}</button>
-  <button type="button" class="button primary" data-tw="play">Play</button>
-  <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next step"
-    title="Next step">${stepIcon(true)}</button></div>`;
+// The controls of a figure whose stages are places: play this place, or step through it, with the clock counting
+// the place's own steps. Nothing leads from one place to the next.
+const placeControls = (frames) => transportMarkup({ end: frames - 1, step: "step" });
 
 export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
@@ -3395,12 +3389,14 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     aria-label="${escape(scene.title)}" tabindex="-1">
     ${scene.subtitle ? "" : `<header class="tw-head${scene.headRule ? " is-ruled" : ""}"><h2>${escape(scene.title)}</h2></header>`}
     ${metricsMarkup(scene, opening)}
-    ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
+    ${scene.timeline ? "" : `<div class="tw-stages flow-places" role="tablist" style="--tw-count:${scene.stages.length}" aria-label="Places">${
       // A tab is a place: its name, and what is done there. The places stand side by side; none comes first.
       scene.stages.map((stage, index) =>
-        `<button type="button" data-tw-stage="${index}" aria-current="${index === at ? "step" : "false"}"><strong>${
-          escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</nav>`}
-    <div class="flow-viewport"><div class="flow-stage" style="width:${width}px;height:${height}px">
+        `<button type="button" role="tab" id="flow-tab-${viewId}-${index}" aria-controls="flow-panel-${viewId}"
+          data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
+          escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
+    <div class="flow-viewport"${scene.timeline ? "" : ` role="tabpanel" id="flow-panel-${viewId}"
+      aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>
         `<div class="flow-part${top ? " is-top" : ""}${side ? " is-side" : ""}${frame ? " is-frame" : ""}${
@@ -3444,7 +3440,8 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
     <div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${current}${tag}</div></div>
-    ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
+    ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
+      placeControls(plan.stages[at].frames)}</footer>`}
   </section>`;
   return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
     escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
@@ -3472,6 +3469,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const messageKeys = [...el.querySelectorAll("[data-thing]")].filter(node => node.querySelector(".flow-line"))
     .map(node => node.dataset.thing);
   const motion = mountFlowMotion(el);
+  const placeTabs = [...el.querySelectorAll('[role="tab"][data-tw-stage]')];
   let lastWidth = -1;
 
   // A column a little narrower than the stage shrinks it; a much narrower one scrolls it sideways instead.
@@ -3551,9 +3549,13 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       gate.classList.toggle("is-own", [].concat(stages[stage].gate).includes(gate.dataset.gate));
       gate.classList.toggle("is-active", gate.dataset.gate === state.gate);
     });
-    el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
+    if (timeline) el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
+    else {
+      chooseTab(placeTabs, placeTabs[stage]);
+      viewport.setAttribute("aria-labelledby", placeTabs[stage].id);
+    }
     el.querySelector("[data-flow-caption]").textContent = state.caption;
     if (timeline) {
       el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach(mark =>
@@ -3563,12 +3565,12 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       const input = el.querySelector('input[type="range"]');
       input.value = timelinePosition(plan, position());
       input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
-      input.setAttribute("aria-valuetext",
-        `${stages[stage].name}: ${state.caption} ${position() + 1} of ${duration + 1}`);
+      input.setAttribute("aria-valuetext", positionText(stages[stage].name, state.caption, position(), duration));
       timecode(el, position(), duration);
     } else {
       el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
       el.querySelector('[data-tw="frame-next"]').disabled = frame === stages[stage].frames - 1;
+      timecode(el, frame, stages[stage].frames - 1);
     }
     paintPlay();
   }
@@ -3576,7 +3578,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const playing = () => timeline ? through : running;
   function paintPlay() {
     const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
-    el.querySelector('[data-tw="play"]').textContent = playing() ? "Pause" : ended ? "Replay" : "Play";
+    playState(el.querySelector('[data-tw="play"]'), playing() ? "pause" : ended ? "replay" : "play");
     el.dataset.playing = String(playing());
   }
 
@@ -3700,11 +3702,15 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       seek(move);
       return;
     }
-    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    // A figure of places goes from place to place from its tabs, which are a tab list of their own.
+    if (event.defaultPrevented || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     if (timeline) seek(position() + (event.key === "ArrowRight" ? 1 : -1));
     else enter(Math.max(0, Math.min(last, stage + (event.key === "ArrowRight" ? 1 : -1))));
   });
+  // The places are a tab list: the arrow keys, Home and End go from place to place, and each plays on its own.
+  const releaseTabs = timeline ? () => {} : tabList(el.querySelector('[role="tablist"]'),
+    (tab) => enter(Number(tab.dataset.twStage)));
   // The page opens on the stage as it starts, and plays when the reader asks.
   fit();
   paint();
@@ -3723,7 +3729,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const still = () => { if (motion.reduced.matches) motion.clear(); };
   motion.reduced.addEventListener("change", still);
   return () => {
-    stop(); motion.clear(); resize.disconnect(); releaseGuides(); offscreen.disconnect();
+    stop(); motion.clear(); resize.disconnect(); releaseGuides(); releaseTabs(); offscreen.disconnect();
     document.removeEventListener("visibilitychange", hidden);
     motion.reduced.removeEventListener("change", still);
   };

@@ -32,7 +32,7 @@ export function timelineSeek(plan, value) {
   return plan.offsets[stage] + Math.min(frames - 1, Math.round((progress - stage) * intervals));
 }
 
-const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+export const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 
@@ -43,36 +43,62 @@ export function timecode(root, at, end) {
   if (output) output.innerHTML = frameCount(at, end);
 }
 
-export function timelineMarkup(plan, currentStage = 0) {
-  return `<footer class="tw-controls flow-timeline">
-    <div class="flow-transport">
-      <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous frame"
-        title="Previous frame">${stepIcon(false)}</button>
-      <button type="button" class="button primary" data-tw="play">Play</button>
-      <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next frame"
-        title="Next frame">${stepIcon(true)}</button>
-      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, plan.end ?? 0)}</output>
-    </div>
+/** What a figure's slider says of where it stands: the stage, the sentence the frame shows and the frame, counted
+ *  along the whole figure, as "Refuse: The model proposes a command. 1 of 14". */
+export const positionText = (stage, sentence, at, end) => `${stage}: ${sentence} ${at + 1} of ${end + 1}`;
+
+// Play's three words stand in one cell, the two not said unseen, so the button is as wide as the widest and the
+// clock and the track beside it never move when Play turns into Pause or Replay. `playState` says which it is.
+export const PLAY_WORDS = { play: "Play", pause: "Pause", replay: "Replay" };
+export const playButton = (state = "play", extra = "") =>
+  `<button type="button" class="button primary tw-play" data-tw="play" data-state="${state}"${extra}>${
+    Object.entries(PLAY_WORDS).map(([key, word]) => `<span data-play="${key}">${word}</span>`).join("")}</button>`;
+/** Shows `state`, one of play, pause and replay, on a Play button drawn by `playButton`. */
+export function playState(button, state) {
+  if (button && button.dataset.state !== state) button.dataset.state = state;
+}
+
+/** Every figure's transport: back, Play and next, then the clock, the frame shown and the last. `step` names what
+ *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do. */
+export function transportMarkup({ end = 0, step = "frame", counter = true } = {}) {
+  return `<div class="flow-transport">
+      <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous ${step}"
+        title="Previous ${step}">${stepIcon(false)}</button>
+      ${playButton()}
+      <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next ${step}"
+        title="Next ${step}">${stepIcon(true)}</button>${counter ? `
+      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}
+    </div>`;
+}
+
+/** The transport beside the track. Each stage of the plan is marked on the track, its number and name under it;
+ *  `marks: false` leaves the track plain, as a film's is, whose events are not stages. */
+export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "frame",
+  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "" } = {}) {
+  const stages = marks ? plan.stages : [];
+  return `<footer class="tw-controls flow-timeline${marks ? "" : " is-plain"}${classes ? ` ${classes}` : ""}">
+    ${transportMarkup({ end, step })}
     <div class="flow-scrubber">
-      <svg class="flow-timeline-guides" aria-hidden="true">${plan.stages.map((_, index) =>
-        `<path data-time-guide="${index}"/>`).join("")}</svg>
-      <div class="flow-track"><input type="range" min="0" max="${plan.stages.length * 100}" value="0" step="any"
-        aria-label="Playback position"/>
-        <div class="flow-marker-rail" aria-hidden="true">${plan.stages.map((_, index) =>
-          `<span class="flow-time-mark" data-time-mark="${index}" style="--at:${index / plan.stages.length * 100}%"></span>`).join("")}</div>
+      ${marks ? `<svg class="flow-timeline-guides" aria-hidden="true">${stages.map((_, index) =>
+        `<path data-time-guide="${index}"/>`).join("")}</svg>` : ""}
+      <div class="flow-track"><input type="range" min="0" max="${max}" value="0" step="${marks ? "any" : 1}"
+        aria-label="${escape(label)}"/>
+        ${marks ? `<div class="flow-marker-rail" aria-hidden="true">${stages.map((_, index) =>
+          `<span class="flow-time-mark" data-time-mark="${index}" style="--at:${index / stages.length * 100}%"></span>`).join("")}</div>` : ""}
       </div>
-      <div class="flow-checkpoints" style="--tw-count:${plan.stages.length}">${plan.stages.map((stage, index) =>
+      ${marks ? `<div class="flow-checkpoints" style="--tw-count:${stages.length}">${stages.map((stage, index) =>
         `<button type="button" data-tw-stage="${index}" aria-current="${index === currentStage ? "step" : "false"}"
-          style="--point:${index / plan.stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
-        </button>`).join("")}<p class="flow-stage-now" aria-hidden="true">${escape(plan.stages[currentStage]?.name ?? "")}</p></div>
-    </div>
+          style="--point:${index / stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
+        </button>`).join("")}<p class="flow-stage-now" aria-hidden="true">${escape(stages[currentStage]?.name ?? "")}</p></div>` : ""}
+    </div>${after}
   </footer>`;
 }
 
 // Stage labels sit directly below their marks; guides connect the dot to its numbered label.
 export function mountTimelineGuides(root) {
   const panel = root.querySelector(".flow-scrubber");
-  const svg = panel.querySelector(".flow-timeline-guides");
+  const svg = panel?.querySelector(".flow-timeline-guides");
+  if (!svg) return () => {};
   const marks = [...panel.querySelectorAll("[data-time-mark]")];
   const numbers = [...panel.querySelectorAll("[data-tw-stage] > b")];
   const track = panel.querySelector(".flow-checkpoints");

@@ -1,9 +1,9 @@
 import { STATUS, icon, status, toolIcon } from "./elements.mjs";
-import { eventKind } from "./film-kit.mjs";
+import { actorOf, eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
-import { announceStage } from "./timeline.mjs";
+import { announceStage, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -18,10 +18,6 @@ const escape = (value) =>
 
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
-  pause: "M5 3.5v9M11 3.5v9",
-  back: "M11 3.5 5.5 8l5.5 4.5M4 3.5v9",
-  next: "M5 3.5 10.5 8 5 12.5M12 3.5v9",
-  replay: "M3 5a6 6 0 1 1-1 5M3 1v4h4",
   eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   arrow: "M4 8h8m-4-4 4 4-4 4",
   external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
@@ -37,8 +33,10 @@ function place(id) {
   return kept.get(id);
 }
 
-// The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour.
-const chip = (actor, tag) => `<span class="player-chip actor-${actor}">${escape(tag || ACTORS[actor] || actor)}</span>`;
+// The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour. A
+// chip tagged `system` takes the system message's colour, whoever the film says wrote it.
+const chip = (actor, tag) =>
+  `<span class="player-chip actor-${actorOf(actor, tag)}">${escape(tag || ACTORS[actor] || actor)}</span>`;
 
 // A row takes the form of what its event is (eventKind in film-kit.mjs). A message, and a step the app or the runtime
 // takes, keep the actor's chip. A tool call is a Tool line: the tool's icon and who ran it, the call, and a status that
@@ -58,10 +56,12 @@ export function logMarkup(run, at, trace) {
   return run.events
     .map((event, index) => {
       const section = run.phases[event.phase];
-      // Trace headings summarize what happened. Reveal each with its last event.
+      // A trace's heading sums up what its phase did, so it is said with the phase's last event. Its row stands from
+      // the phase's first event, unseen until then, so the rows already shown under it never move down.
       const reveal = trace ? index + section.events.length - 1 : index;
       const head = event.phase !== phase
-        ? `<li class="player-phase" data-phase-reveal="${reveal}" ${reveal > at ? "hidden" : ""}>${escape(section.title)}</li>`
+        ? `<li class="player-phase${reveal > at ? " is-later" : ""}" data-phase-from="${index}" data-phase-reveal="${
+          reveal}" ${index > at ? "hidden" : ""}>${escape(section.title)}</li>`
         : "";
       phase = event.phase;
       const kind = eventKind(event);
@@ -153,15 +153,12 @@ export function playerMarkup(id, { trace = false } = {}) {
           <span class="label">${trace ? "Completed phase" : "Key point"}</span><p data-key-point></p></div>
       </aside>
     </div>
-    <footer class="player-controls">
-      <button type="button" class="player-icon" data-p="back" aria-label="Previous event">${glyph("back")}</button>
-      <button type="button" class="player-icon" data-p="toggle" aria-label="Play">${glyph("play")}</button>
-      <button type="button" class="player-icon" data-p="next" aria-label="Next event">${glyph("next")}</button>
-      <div class="player-progress" data-p="seek" role="slider" tabindex="0" aria-label="Position in the run" aria-valuemin="0" aria-valuemax="${
-        run.events.length
-      }"><i data-progress></i></div>
-      <span class="player-seen">${glyph("eye")} shown to the user</span>
-    </footer>
+    ${timelineMarkup(timelinePlan([{ name: spec.title, frames: run.events.length }]), 0, {
+      // The transport every figure has, over a plain track: a film's events are not stages. The slider runs from
+      // before the first event to the last, and the clock counts the events shown.
+      marks: false, step: "event", label: "Position in the run", end: run.events.length - 1, max: run.events.length,
+      classes: "player-controls", after: `<span class="player-seen">${glyph("eye")} shown to the user</span>`,
+    })}
   </section>`;
 }
 
@@ -186,8 +183,8 @@ function paintBar(box, segments, bar, animate) {
       }
     }
     // A part not yet recorded is hatched. A part a provider read from its cache (Prompt Caching) keeps its colour;
-    // the bracket under the track, set below, marks the cached run.
-    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
+    // the bracket under the track, set below, marks the cached run. A system message is the system's colour.
+    el.className = `player-seg actor-${actorOf(segment.actor, segment.message?.role)}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
     el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
@@ -227,7 +224,8 @@ function paintBar(box, segments, bar, animate) {
 // A part too narrow for its name is named under the bar, in the bar's order.
 function paintLegend(box, unnamed) {
   box.innerHTML = unnamed
-    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
+    .map((s) => `<span class="actor-${actorOf(s.actor, s.message?.role)}"><i
+      class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
     .join("");
 }
 
@@ -265,7 +263,8 @@ export function mountPlayer(root) {
       row.classList.toggle("is-new", animate && !reduced && index === where.at && index === previous + 1);
     }
     for (const head of log.querySelectorAll(".player-phase")) {
-      head.hidden = !preview && Number(head.dataset.phaseReveal) > where.at;
+      head.hidden = !preview && Number(head.dataset.phaseFrom) > where.at;
+      head.classList.toggle("is-later", !preview && Number(head.dataset.phaseReveal) > where.at);
     }
     log.classList.toggle("is-preview", preview);
     log.inert = where.at < 0;
@@ -329,12 +328,18 @@ export function mountPlayer(root) {
       keyPoint.parentElement.hidden = !phase;
       keyPoint.innerHTML = phase ? `<strong>${escape(phase.title)}</strong> ${escape(phase.takeaway)}` : "";
     } else keyPoint.textContent = run.phases[event?.phase ?? 0].takeaway;
-    el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
-    el.querySelector("[data-p=seek]").setAttribute("aria-valuenow", String(where.at + 1));
-    const toggle = el.querySelector("[data-p=toggle]");
-    const end = where.at === run.events.length - 1;
-    toggle.innerHTML = glyph(player.playing ? "pause" : end ? "replay" : "play");
-    toggle.setAttribute("aria-label", player.playing ? "Pause" : end ? "Play again" : "Play");
+    const count = run.events.length;
+    const input = el.querySelector('.player-controls input[type="range"]');
+    input.max = String(count);
+    input.value = String(where.at + 1);
+    input.style.setProperty("--fill", `${((where.at + 1) / count) * 100}%`);
+    input.setAttribute("aria-valuetext",
+      event ? `${where.at + 1} of ${count}: ${event.label}` : `Not started, ${count} events`);
+    timecode(el, where.at, count - 1);
+    el.querySelector('[data-tw="frame-back"]').disabled = where.at < 0;
+    el.querySelector('[data-tw="frame-next"]').disabled = where.at >= count - 1;
+    const end = where.at === count - 1;
+    playState(el.querySelector('[data-tw="play"]'), player.playing ? "pause" : end ? "replay" : "play");
     el.dataset.playing = String(Boolean(player.playing));
   }
 
@@ -371,23 +376,29 @@ export function mountPlayer(root) {
     show(where.at + delta, { animate: delta > 0 });
   }
 
+  // The slider stands on the events shown: 0 before the first, and the count at the last.
+  el.querySelector('.player-controls input[type="range"]').addEventListener("input", (event) => {
+    player.playing = false;
+    clearTimeout(player.timer);
+    show(Number(event.target.value) - 1);
+  });
   el.addEventListener("click", (event) => {
+    const transport = event.target.closest("[data-tw]");
+    if (transport) {
+      const action = transport.dataset.tw;
+      if (action === "play") (player.playing ? pause : play)();
+      else if (action === "frame-back") step(-1);
+      else if (action === "frame-next") step(1);
+      return;
+    }
     const button = event.target.closest("[data-p]");
     if (!button) return;
     const action = button.dataset.p;
     if (action === "play") play();
-    else if (action === "toggle") (player.playing ? pause : play)();
-    else if (action === "back") step(-1);
-    else if (action === "next") step(1);
     else if (action === "jump") {
       player.playing = false;
       clearTimeout(player.timer);
       show(Number(button.dataset.at));
-    } else if (action === "seek") {
-      const box = button.getBoundingClientRect();
-      player.playing = false;
-      clearTimeout(player.timer);
-      show(Math.round(((event.clientX - box.left) / box.width) * run.events.length) - 1);
     } else if (action === "set") {
       const current = run.events[where.at];
       const phase = current && run.phases[current.phase].title;
@@ -398,7 +409,6 @@ export function mountPlayer(root) {
       run = events(id, where.settings);
       log.innerHTML = logMarkup(run, -1, trace);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
-      el.querySelector("[data-p=seek]").setAttribute("aria-valuemax", String(run.events.length));
       if (spec.replayOnChange === false && current) {
         player.playing = false;
         const matches = run.events.filter((e) => run.phases[e.phase].title === phase);

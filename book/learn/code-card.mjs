@@ -3,6 +3,7 @@
 // is the code in the repository; the card shows nothing when a question has none.
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
+import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -74,10 +75,20 @@ export function docstringFold(text) {
   return last - first >= 2 ? [first, last] : null;
 }
 
-// The lines a stage marks, as the course says them: "lines 92–97", "line 12", "lines 3–5, 9".
+// Ranges of lines in order, those that overlap or touch joined into one: [[180, 181], [182, 183], [187, 187]]
+// is [[180, 183], [187, 187]].
+export const mergeRanges = (ranges) => [...ranges].sort(([a], [b]) => a - b).reduce((merged, [first, last]) => {
+  const previous = merged.at(-1);
+  if (previous && first <= previous[1] + 1) previous[1] = Math.max(previous[1], last);
+  else merged.push([first, last]);
+  return merged;
+}, []);
+
+// The lines a stage marks, as the course says them, each line named once: "lines 92–97", "line 12", "lines 3–5, 9".
 export const linesLabel = (ranges) => {
-  const count = ranges.reduce((sum, [first, last]) => sum + last - first + 1, 0);
-  return `${count === 1 ? "line" : "lines"} ${ranges.map(([first, last]) =>
+  const merged = mergeRanges(ranges);
+  const count = merged.reduce((sum, [first, last]) => sum + last - first + 1, 0);
+  return `${count === 1 ? "line" : "lines"} ${merged.map(([first, last]) =>
     first === last ? first : `${first}–${last}`).join(", ")}`;
 };
 
@@ -156,11 +167,8 @@ export function mountCodeCard(root) {
   if (!card) return;
   const runner = readRunner();
   const select = (name) => {
-    for (const tab of card.querySelectorAll("[data-code-tab]")) {
-      const on = tab.dataset.codeTab === name;
-      tab.setAttribute("aria-selected", String(on));
-      tab.tabIndex = on ? 0 : -1;
-    }
+    const tabs = [...card.querySelectorAll("[data-code-tab]")];
+    chooseTab(tabs, tabs.find((tab) => tab.dataset.codeTab === name));
     for (const panel of card.querySelectorAll("[data-code-panel]")) {
       const on = panel.dataset.codePanel === name;
       panel.toggleAttribute("inert", !on);
@@ -237,16 +245,8 @@ export function mountCodeCard(root) {
   // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
   following = new AbortController();
   root.addEventListener("figure-stage", (event) => mark(event.detail.name, true), { signal: following.signal });
-  card.querySelector(".code-tabs").addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const tabs = [...card.querySelectorAll("[data-code-tab]")];
-    const at = tabs.indexOf(document.activeElement);
-    if (at < 0) return;
-    const next = tabs[(at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-    next.focus();
-    select(next.dataset.codeTab);
-    event.preventDefault();
-  });
+  // The card goes with the page, and its keys with it.
+  tabList(card.querySelector(".code-tabs"), (tab) => select(tab.dataset.codeTab));
 }
 
 // The lesson as Markdown, to paste into an assistant and ask about it: its question, idea, notes, code, example and
