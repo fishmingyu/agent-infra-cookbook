@@ -1,6 +1,7 @@
 // The first stage's lessons show what their examples print. Each example runs here for real, offline, and what it
-// prints is held against the page: the Message History and System Prompt films against examples 66 and 47, the Agent
-// Loop film against example 04, the Streaming panel against example 67, and the Retries figure against example 54.
+// prints is held against the page: the Message History and System Prompt films against examples 66 and 47, the Tools
+// walkthrough against example 03, the Agent Loop film against example 04, the Streaming panel against example 67,
+// and the Retries figure against example 54.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { TASKS } from "../book/learn/film-loop.mjs";
 import { events } from "../book/learn/films.mjs";
 import { readSSE } from "../book/learn/request-model.mjs";
 import { replay } from "../book/learn/stream-replay.mjs";
+import { CALL, DEFINITIONS, MESSAGES, toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -57,6 +59,22 @@ test("System Prompt plays what example 47 prints: one rule, sent in front of eve
   const posts = film.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(field(printed, "request"), posts.map((post) => roles(post.bars.request).join(", ")));
   assert.equal(field(printed, "session")[0], roles(film.at(-1).bars.kept).join(", "));
+});
+
+test("The Tools walkthrough plays example 03: its tools, its message, the call and the tool message", { skip: missing }, () => {
+  assert.equal(lesson("tools").example, "uv run python -m examples.03_tools --offline");
+  const printed = run({ lesson: "tools" }).split("\n");
+  const after = (heading) => printed[printed.indexOf(heading) + 1];
+  // The call the model writes, as the raw body carries it, and the tool message the registry returns for it.
+  const [call] = JSON.parse(after("---- raw body ----")).choices[0].message.tool_calls;
+  assert.deepEqual(CALL, call);
+  assert.deepEqual(JSON.parse(after("---- tool results ----")), toolsStep(3).result);
+  // The tools the example registers, as their definitions go in the request, and the one message it sends.
+  const definitions = JSON.parse(python(["-c",
+    "import json; from agent import ToolRegistry; print(json.dumps(ToolRegistry.from_file().definitions()))"]));
+  assert.deepEqual(Object.values(DEFINITIONS), definitions);
+  const source = readFileSync(new URL("examples/03_tools.py", root), "utf8");
+  assert.ok(source.includes(`messages=[${JSON.stringify(MESSAGES[0]).replaceAll(",", ", ").replaceAll(":", ": ")}]`));
 });
 
 test("The Agent Loop's sum is example 04's run, call for call", { skip: missing }, () => {

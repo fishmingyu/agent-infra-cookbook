@@ -1,4 +1,5 @@
-import { highlightJSON, highlightPython } from "./highlight.mjs";
+import { MOTION } from "./figure-motion.mjs";
+import { hangStyle, highlightJSON, highlightPython } from "./highlight.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { announceStage, mountTimelineGuides, playState, timecode, timelineMarkup, timelinePlan, timelinePosition,
   timelineSeek } from "./timeline.mjs";
@@ -6,51 +7,42 @@ import { announceStage, mountTimelineGuides, playState, timecode, timelineMarkup
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
-const FILE_TEXT = "Team sync: Thursday at 10:00.";
-const definition = {
-  type: "function",
-  function: {
-    name: "read_file",
-    description: "Read the text of a local file.",
-    parameters: {
-      type: "object",
-      properties: { path: { type: "string" } },
-      required: ["path"],
-    },
-  },
-};
-// The definitions of the three tools on the first stage's cards. The lesson follows read_file; picking another card
+// What examples/03_tools.py --offline runs, field for field: the tools config/tools.json registers, the one message it
+// sends with their definitions, the call the scripted model answers with, and the tool message the registry returns.
+// tests/book_basics_examples.test.mjs runs the example and compares.
+const numbers = (does) => ({ description: does, parameters: { type: "object", properties: { a: { type: "number" },
+  b: { type: "number" } }, required: ["a", "b"], additionalProperties: false } });
+const address = (does) => ({ description: does, parameters: { type: "object", properties: { url: { type: "string" } },
+  required: ["url"], additionalProperties: false } });
+const define = (name, spec) => ({ type: "function", function: { name, ...spec } });
+// The definitions Tools holds, in the order the example registers them. The lesson follows add; picking another card
 // shows its definition, in the same form.
-const DEFINITIONS = {
-  read_file: definition,
-  add: { type: "function", function: { name: "add", description: "Add two numbers.", parameters: {
-    type: "object", properties: { a: { type: "number" }, b: { type: "number" } }, required: ["a", "b"] } } },
-  web_search: { type: "function", function: { name: "web_search", description: "Search the web.", parameters: {
-    type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
+export const DEFINITIONS = {
+  add: define("add", numbers("Add two finite numbers.")),
+  multiply: define("multiply", numbers("Multiply two finite numbers.")),
+  get_json: define("get_json", address("Read JSON from an HTTP API.")),
+  get_text: define("get_text", address("Read text or the body text of a web page; oversized pages are truncated.")),
 };
-const call = {
-  id: "call_1",
+export const CALL = {
+  id: "sum",
   type: "function",
-  function: { name: "read_file", arguments: '{"path":"notes.txt"}' },
+  function: { name: "add", arguments: '{"a":2,"b":3}' },
 };
-const messages = [
-  { role: "system", content: "Help the user inspect their notes." },
-  { role: "user", content: "What does notes.txt say?" },
-];
+export const MESSAGES = [{ role: "user", content: "Use add to calculate 2 + 3." }];
 
-// Matching tool names, paths and call ids share one mark across the panes; on the first stage the mark follows the
-// tool whose definition is shown.
-const marker = (tool) => (text) => text.replace(new RegExp(`\\b(?:${tool}|notes\\.txt|call_1)\\b`, "g"),
+// Matching tool names and call ids share one mark across the panes; on the first stage the mark follows the tool
+// whose definition is shown.
+const marker = (tool) => (text) => text.replace(new RegExp(`\\b(?:${tool}|sum)\\b`, "g"),
   '<mark class="tw-match">$&</mark>');
-const matched = marker("read_file");
+const matched = marker("add");
 const highlighted = (text, python = false, mark = matched) => (python ? highlightPython : highlightJSON)(text, mark);
 
 // `boxes` puts a line in a box of its part's colour: the line's number to the classes it takes.
 const code = (text, python = false, focus = [], boxes = () => ({}), mark = matched) => {
   const lines = text.split("\n"), boxed = boxes(lines);
   return `<pre class="${python ? "tw-python" : "tw-json"}"><code>${lines.map((line, index) =>
-    `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}${boxed[index] ? ` ${boxed[index]}` : ""}">${
-      highlighted(line, python, mark) || " "}</span>`).join("\n")}</code></pre>`;
+    `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}${boxed[index] ? ` ${boxed[index]}` : ""}"${
+      hangStyle(line)}>${highlighted(line, python, mark) || " "}</span>`).join("\n")}</code></pre>`;
 };
 // A parameter's type on one line, an object of one parameter on one line, and a list of names on one line.
 const json = (value, boxes, mark) => code(JSON.stringify(value, null, 2)
@@ -74,12 +66,13 @@ const pane = (title, content, actor = "runtime") =>
 const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4"/></svg>';
 const PYTHON = `<svg class="tw-py" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z"/></svg>`;
 // The functions a program has, and what Tools holds for each: its name, what it is for, and its parameters. The
-// lesson follows the first; the others are there because Tools holds more than one.
+// lesson follows the first; the others are there because Tools holds more than one. A tool's name need not be its
+// function's: get_json runs read_json. The fourth, get_text, is the "…".
 const TOOLS = [
-  ["read_file", "Read the text of a local file.", "path: string"],
-  ["add", "Add two numbers.", "a: number, b: number"],
-  ["web_search", "Search the web.", "query: string"],
-];
+  ["add", "add", "a: number, b: number"],
+  ["multiply", "multiply", "a: number, b: number"],
+  ["get_json", "read_json", "url: string"],
+].map(([name, fn, takes]) => [name, DEFINITIONS[name].function.description, takes, fn]);
 const up = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4"/></svg>';
 const more = '<span class="tw-more" aria-label="and more">…</span>';
 // The first stage's left pane: Tools above, a card for each tool; the actual functions below, each under the card
@@ -94,7 +87,7 @@ const registered = (tool) => {
       <span class="tw-part is-does">${escape(does)}</span><code class="tw-card-takes tw-part is-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></button>`).join("")}${more}</div></div>
   <div class="tw-ups">${TOOLS.map(() => `<span>${up}</span>`).join("")}<span></span></div>
   <div class="tw-block"><h5>The actual functions</h5><div class="tw-cards">${
-    TOOLS.map(([name]) => `<button class="tw-fn${name === tool ? " is-picked" : ""}" ${pick(name)}>${PYTHON}<code>${mark(name)}</code></button>`).join("")}${more}</div></div>
+    TOOLS.map(([name, , , fn]) => `<button class="tw-fn${name === tool ? " is-picked" : ""}" ${pick(name)}>${PYTHON}<code>${mark(fn)}</code></button>`).join("")}${more}</div></div>
 </div></section>`;
 };
 const stages = [
@@ -110,13 +103,13 @@ const stages = [
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",
     note: "**tools** is a request field alongside **messages**. The model receives the tool description, not the Python code.",
-    panes: () => pane("messages", json(messages), "you") + pane("tools", json([definition]), "model"),
+    panes: () => pane("messages", json(MESSAGES), "you") + pane("tools", json(Object.values(DEFINITIONS)), "model"),
   },
   {
     name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
-    note: "**Nothing has read the file yet.** The next stage runs the registered Python handler with notes.txt.",
+    note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
-    panes: () => pane("Model response · assistant", json({ role: "assistant", tool_calls: [call] }), "model") +
+    panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
       pane("Tools · resolve and call", code([
         'name = call["function"]["name"]',
         "arguments = json.loads(",
@@ -124,16 +117,16 @@ const stages = [
         "",
         "tool = self._tools[name]",
         "result = tool.function(**arguments)",
-      ].join("\n"), true, [4, 5]) + '<div class="tw-binding"><code>"read_file"</code>' + arrow +
-        '<code>read_file(path="notes.txt")</code></div><p class="tw-waiting">Function calls run: <strong>0</strong></p>'),
+      ].join("\n"), true, [4]) + '<div class="tw-binding"><code>"add"</code>' + arrow +
+        '<code>add(a=2, b=3)</code></div><p class="tw-waiting">Function calls run: <strong>0</strong></p>'),
   },
   {
-    name: "Return the result", title: "The **file content** becomes a **tool message**.",
-    note: "**tool_call_id** matches **call_1** in the model response. The next request can carry this result back to the model.",
-    // The file is text, not code, so it keeps the text colour.
-    panes: (result) => pane("notes.txt · file content", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
-      escape(FILE_TEXT) + "</span></code></pre>" +
-      '</div><p class="tw-read">read_file(path="notes.txt") returned this text.</p><p class="tw-waiting">Function calls run: <strong>1</strong></p>', "tool") +
+    name: "Return the result", title: "The **return value** becomes a **tool message**.",
+    note: "**tool_call_id** matches **sum** in the model response. The next request can carry this result back to the model.",
+    // What the function returned, as the tool message's content holds it.
+    panes: (result) => pane("add(a=2, b=3) · return value", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
+      escape(result.content) + "</span></code></pre>" +
+      `</div><p class="tw-read">add(a=2, b=3) returned ${escape(result.content)}.</p><p class="tw-waiting">Function calls run: <strong>1</strong></p>`, "tool") +
       pane("Tool result message", json(result), "tool"),
   },
 ];
@@ -141,24 +134,22 @@ const stages = [
 /** The walkthrough's stages by name, as it announces them to the code card under it. */
 export const TOOLS_STAGES = stages.map((stage) => stage.name);
 
-// A scripted local fixture, like the course films. No model or filesystem I/O.
+// A scripted local fixture, like the course films: add's handler, and the registry's tool message, whose content is
+// the return value as JSON. No model or network I/O.
 function executeCall() {
-  const handlers = { read_file: ({ path }) => {
-    if (path !== "notes.txt") throw new Error("This walkthrough contains notes.txt only.");
-    return FILE_TEXT;
-  } };
-  const args = JSON.parse(call.function.arguments);
-  return { role: "tool", tool_call_id: call.id, content: handlers[call.function.name](args) };
+  const handlers = { add: ({ a, b }) => a + b };
+  const args = JSON.parse(CALL.function.arguments);
+  return { role: "tool", tool_call_id: CALL.id, content: JSON.stringify(handlers[CALL.function.name](args)) };
 }
 
-let savedStage = 0, savedTool = "read_file";
+let savedStage = 0, savedTool = "add";
 
-// One authored state. Only the final state runs the local fixture; no model or filesystem I/O. `tool` is the card
-// picked on the first stage; the later stages follow read_file.
-export function toolsStep(index, tool = "read_file") {
+// One authored state. Only the final state runs the local fixture; no model or network I/O. `tool` is the card
+// picked on the first stage; the later stages follow add.
+export function toolsStep(index, tool = "add") {
   const current = stages[index];
   const result = index === 3 ? executeCall() : null;
-  const shown = Object.hasOwn(DEFINITIONS, tool) ? tool : "read_file"; // `steps.map(toolsStep)` passes an index here
+  const shown = TOOLS.some(([name]) => name === tool) ? tool : "add"; // `steps.map(toolsStep)` passes an index here
   return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result, shown) };
 }
 
@@ -168,8 +159,8 @@ const STAGE_MS = 4500;
 export const toolsTimeline = () => timelinePlan(stages.map(({ name }) => ({ name, frames: 1 })), { frameMs: STAGE_MS });
 
 export function toolsWalkthroughMarkup() {
-  return `<section class="walkthrough tools-walkthrough" aria-label="From a tool definition to a file read" tabindex="-1">
-    <header class="tw-head"><h2>From a Tool Definition to a File Read</h2><span>Scripted walkthrough</span></header>
+  return `<section class="walkthrough tools-walkthrough" aria-label="From a tool definition to a tool result" tabindex="-1">
+    <header class="tw-head"><h2>From a Tool Definition to a Tool Result</h2><span>Scripted walkthrough</span></header>
     <div class="tw-scene" aria-live="polite"></div>
     ${timelineMarkup(toolsTimeline(), savedStage)}
   </section>`;
@@ -183,18 +174,48 @@ export function mountToolsWalkthrough(root) {
   const playButton = el.querySelector('[data-tw="play"]');
   const input = el.querySelector('input[type="range"]');
 
-  function paint(picked = false) {
-    savedStage = stage; savedTool = tool;
-    const current = toolsStep(stage, tool);
+  const scene = el.querySelector(".tw-scene");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let drawn = "";
+
+  // A stage that changes cross-fades: the old one, laid over the new where it stood, fades out over the book's `fade`
+  // and the new one shows through it. The scene keeps one height from stage to stage, so nothing moves.
+  function draw(current, picked) {
+    const ghost = !reduced.matches && scene.childElementCount ? scene.cloneNode(true) : null;
+    if (ghost) {
+      const at = scene.getBoundingClientRect(), box = el.getBoundingClientRect();
+      ghost.removeAttribute("aria-live");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.inert = true;
+      ghost.classList.add("tw-ghost");
+      Object.assign(ghost.style, { left: `${at.left - box.left - el.clientLeft}px`, top: `${at.top - box.top - el.clientTop}px`,
+        width: `${at.width}px`, height: `${at.height}px` });
+      for (const [index, pane] of [...scene.querySelectorAll(".tw-pane")].entries())
+        ghost.querySelectorAll(".tw-pane")[index].dataset.scroll = pane.scrollTop;
+    }
     // A pick redraws the first stage in place: the cards do not arrive again.
-    el.querySelector(".tw-scene").classList.toggle("is-picked", picked);
-    el.querySelector(".tw-scene").innerHTML = `${current.title
+    scene.classList.toggle("is-picked", picked);
+    scene.innerHTML = `${current.title
       ? `<div class="tw-scene-heading"><h3>${emphasis(current.title)}</h3></div>` : ""}
       <div class="tw-panes">${current.panes}</div>${current.note ? `<p class="tw-note">${emphasis(current.note)}</p>` : ""}`;
     // A stage with no line over or under its panes gives that room to the panes, so the controls stay where they
     // are and no empty band stands around the panes.
-    el.querySelector(".tw-scene").classList.toggle("has-no-note", !current.note);
-    el.querySelector(".tw-scene").classList.toggle("has-no-title", !current.title);
+    scene.classList.toggle("has-no-note", !current.note);
+    scene.classList.toggle("has-no-title", !current.title);
+    if (!ghost) return;
+    scene.after(ghost);
+    for (const pane of ghost.querySelectorAll(".tw-pane")) pane.scrollTop = Number(pane.dataset.scroll);
+    // The ghost is opaque, so as it fades the new stage shows through it in the same measure.
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.fade, easing: MOTION.fadeEase })
+      .finished.finally(() => ghost.remove());
+  }
+
+  function paint(picked = false) {
+    savedStage = stage; savedTool = tool;
+    const current = toolsStep(stage, tool);
+    // The scene is drawn again only when its stage or the tool picked changes, so Play and Pause move nothing.
+    if (drawn !== `${stage} ${tool}`) draw(current, picked);
+    drawn = `${stage} ${tool}`;
     el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
@@ -248,11 +269,13 @@ export function mountToolsWalkthrough(root) {
     else if (button.dataset.tw === "frame-back") go(Math.max(0, stage - 1));
   });
   input.addEventListener("input", () => { pause(); go(timelineSeek(plan, Number(input.value))); });
-  // The slider takes its own keys; anywhere else in the walkthrough the arrows step from stage to stage.
+  // The arrows step from stage to stage, on the slider as anywhere else in the walkthrough; the slider also takes Up
+  // and Down, and Home and End go to the first stage and the last.
   el.addEventListener("keydown", (event) => {
-    if (event.target === input || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    const keys = event.target === input ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+    if (!keys.includes(event.key)) return;
     event.preventDefault(); pause();
-    go(Math.max(0, Math.min(plan.end, stage + (event.key === "ArrowRight" ? 1 : -1))));
+    go(Math.max(0, Math.min(plan.end, stage + (["ArrowRight", "ArrowUp"].includes(event.key) ? 1 : -1))));
   });
   const releaseGuides = mountTimelineGuides(el);
   paint();

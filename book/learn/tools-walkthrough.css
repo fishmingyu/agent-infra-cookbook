@@ -834,7 +834,10 @@
 /* Where the walkthrough is too narrow for two panes side by side, as on a phone or beside the sidebar at a small
    window, the panes stand one over the other, and every stage keeps the height of the first, whose cards and
    definition both stand whole. */
-.tools-walkthrough { container: tools-walkthrough / inline-size; }
+.tools-walkthrough { position: relative; container: tools-walkthrough / inline-size; }
+/* The stage just left, laid over the new one where it stood while it fades out, its cards as they were. */
+.tw-ghost { position: absolute; z-index: 1; margin: 0; pointer-events: none; background: var(--surface); }
+.tw-ghost .tw-card { animation: none; opacity: 1; }
 @container tools-walkthrough (max-width: 600px) {
   .tw-scene-heading { min-height: 92px; padding: 12px 16px; }
   .tw-note { min-height: 100px; padding: 12px 16px; }

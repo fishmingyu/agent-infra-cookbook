@@ -597,7 +597,9 @@ A completion card retains status and navigation without repeating the idea to ke
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
-matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
+matching tool names and call ids share a highlight. The walkthrough plays example 03's run with scripted data. A
+stage that changes cross-fades over `fade`, the old one laid over the new where it stood, and the arrow keys step
+from stage to stage, on its slider too.
 
 Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the assembled
 response on the left, the raw response, the raw request and the stream events on the right. Its Try It heading
