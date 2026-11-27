@@ -579,6 +579,9 @@
    stand over it. */
 /* A picture wider than its column scrolls inside its frame. */
 .lead-figure { max-width: 100%; overflow-x: auto; }
+/* A table's links stand at its edges, in a figure that scrolls sideways and so clips them: the figure keeps 4px round
+   its table, its table where it stood, so a focused link's ring stands whole (the layout smoke's ring findings). */
+.lead-figure:has(> .sf-table) { max-width: calc(100% + 8px); margin-inline: -4px; padding-inline: 4px; }
 .sf-stream > .sf-part, .sf-trip > .sf-part { position: relative; z-index: 2; padding-inline: 8px; }
 .sf-lane { position: relative; display: grid; align-items: center; height: 44px; margin-inline: 8px; }
 .sf-lane > svg:first-of-type { position: absolute; inset: 50% 0 auto; width: 100%; height: 10px; transform: translateY(-50%); }

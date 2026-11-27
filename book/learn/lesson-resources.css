@@ -89,7 +89,7 @@
 /* The table itself is the still figures' table; a row's name may wrap, and the last row holds a total. */
 .sf-table.resource-table tbody th { width: auto; white-space: normal; }
 .sf-table.resource-table:has(tfoot) tbody tr:last-child :is(th, td) { padding-bottom: 10px; }
-.sf-table.resource-table tfoot :is(th, td) { padding-bottom: 0; border-top-color: var(--line-strong); }
+.sf-table.resource-table tfoot :is(th, td) { padding-bottom: 4px; border-top-color: var(--line-strong); }
 .sf-table.resource-table tfoot th { font-weight: 600; color: var(--ink); }
 /* A row's verdict is coloured in the column its table names (lesson-resources.mjs, toneColumn). */
 .resource-table tr[data-tone="ok"] td[data-toned] strong { color: var(--ok); }
