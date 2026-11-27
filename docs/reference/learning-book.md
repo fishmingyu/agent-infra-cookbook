@@ -218,15 +218,15 @@ the `example` command; then any `moreExamples`, each an `example` command and a 
 search lists the MCP example that searches a server's hundred tools, a command that does not fit after
 its note moving whole to the next line; then, for a lesson with resources, the Run
 trace, which opens the lesson's film
-under both lists. "In other agents" has the lesson's `reading`: one to three pages on the
-same mechanism. Each has a `source` (the agent), a `title` that starts with the source and says in
+under both lists. "In other agents" has the lesson's `reading`: one to five pages on the
+same mechanism, most often three. Each has a `source` (the agent), a `title` that starts with the source and says in
 two to six words what is worth reading there, a `note` that is the page's own title, and an
 `href`. The source's mark is drawn before the title from `logo-<name>.svg`. A file in a
 repository is linked at the commit that was read; a test checks the form, not that the page
-still exists. A lesson that cites more pages than three names them in its resources, each a link whose words say what the
-page holds, as Programmatic Tools' Code Mode section names Cloudflare's, Anthropic's and the Claude API's. The `project` sentence is kept in the data and no longer shown on the lesson page.
+still exists. A lesson that cites more pages than that names the rest in its resources, each a link whose words say what the
+page holds, as Programmatic Tools' Code Mode section names all five of its sources, two of which Go deeper lists too. The `project` sentence is kept in the data and no longer shown on the lesson page.
 
-The marks in `logo-*.svg` (Claude, OpenAI, Pi, DeepSeek, OpenCode, LangChain, LangGraph) are the
+The marks in `logo-*.svg` (Claude, OpenAI, Pi, DeepSeek, OpenCode, LangChain, LangGraph, Cloudflare) are the
 single-path icons of Simple Icons 16.38.0, which licenses its files CC0-1.0. `logo-huggingface.svg` is a
 plain smiling face drawn for the book in the same form, one path on a 24 by 24 grid, and copies no artwork.
 Each mark is a trademark of its owner and is used only to name the source of a link.

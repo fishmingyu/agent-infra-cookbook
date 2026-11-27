@@ -513,13 +513,16 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.equal(table.footer[0], "Fits none");
   for (const text of [table.footer[1], program.takeaway])
     assert.ok(text.includes("**judge each result**") && plain(text).includes("call one tool at a time"), text);
-  // The page draws every source as a link, and Go deeper keeps its three pages from other agents.
+  // The page draws every source as a link. Go deeper opens with the post that named Code Mode and the API's own page,
+  // both among the section's sources, then keeps its three pages from other agents.
   const markup = lessonResourcesMarkup(program);
   assert.match(markup, /<section class="resource-terms"><h2>Code Mode<\/h2>\s*<p><strong>Code Mode<\/strong> is /);
   for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
     "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"])
     assert.ok(markup.includes(`<a href="${href}" rel="noopener">`), href);
-  assert.deepEqual(program.reading.map((item) => item.source), ["DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
+  assert.deepEqual(program.reading.map((item) => item.source),
+    ["Cloudflare", "Claude API", "DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
+  for (const { href } of program.reading.slice(0, 2)) assert.ok(SOURCES.includes(href), href);
   // The chapter has the same section, with every source the page cites.
   const chapter = read(program.doc);
   assert.match(chapter, /^## Code Mode$/m);

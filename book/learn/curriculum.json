@@ -2601,6 +2601,18 @@
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
         {
+          "source": "Cloudflare",
+          "title": "Cloudflare: Code Mode, tools as TypeScript",
+          "note": "Code Mode: the better way to use MCP",
+          "href": "https://blog.cloudflare.com/code-mode/"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: Python that calls your tools",
+          "note": "Programmatic tool calling",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+        },
+        {
           "source": "DeepSeek Harness",
           "title": "DeepSeek Harness: tools as program globals",
           "note": "PTC runtime",

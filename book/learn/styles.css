@@ -1329,6 +1329,9 @@ button.lesson-step:hover { background: var(--hover); }
 .logo-huggingface {
   --logo: url("logo-huggingface.svg");
 }
+.logo-cloudflare {
+  --logo: url("logo-cloudflare.svg");
+}
 .more-list span {
   font-size: var(--text-sm);
   line-height: 1.45;
