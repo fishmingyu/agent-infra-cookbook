@@ -217,10 +217,12 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
   const ranked = [
     of(item => TRAVELS.has(item.kind) || item.kind === "glide"),
     [...drawn.map(lane => {
-      const [[start], end] = laneEnds(lane);
+      const [begin, end] = laneEnds(lane), [start] = begin;
       const into = boxes.find(({ id }) => id === holders(boxes, end)[0])?.box;
+      // The part a line leaves, as the Workspace the tests import the code from, is where it is seen to come from.
+      const out = boxes.find(({ id }) => id === holders(boxes, begin)[0])?.box;
       return { from: end[0], to: end[0], at: plan.lanes[lane.id].land, head: headOf(boxes, end), lane: lane.id, start,
-        end, reach: into && [into[0], into[0] + into[2]] };
+        end, reach: into && [into[0], into[0] + into[2]], out: out && [out[0], out[0] + out[2]] };
     }), ...of(item => item.kind === "appear" || (item.kind === "look" && item.lit))],
     gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0, head: gate.box[0] }] : [],
   ];
@@ -241,7 +243,7 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
   const tip = last.find(item => item.lane && item.start !== item.from);
   const move = goes ? { key: goes.key, from: goes.item.from[0], to: goes.item.to[0],
     source: extent([thingSpan(boxes, goes.item.from, widths[goes.key])]) }
-    : tip ? { lane: tip.lane, from: tip.start, to: tip.from, source: [tip.start, tip.start] } : null;
+    : tip ? { lane: tip.lane, from: tip.start, to: tip.from, source: tip.out ?? [tip.start, tip.start] } : null;
   return focusOf(spans, last, move);
 }
 

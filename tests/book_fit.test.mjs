@@ -7,10 +7,12 @@ import test from "node:test";
 import { codeCardMarkup } from "../book/learn/code-card.mjs";
 import { moreOf, scrollerRole, snapToLine } from "../book/learn/edges.mjs";
 import { flowMarkup, hasFlow } from "../book/learn/flow.mjs";
-import { glidePage, MOTION } from "../book/learn/figure-motion.mjs";
+import { glidePage, MOTION, panStops } from "../book/learn/figure-motion.mjs";
+import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { motionPlan } from "../book/learn/lesson-diagram-motion.mjs";
 import { codeBreaks } from "../book/learn/highlight.mjs";
 import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
-import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
+import { lessonDiagramMarkup, lessonDiagramState, newestShown, stepsOf } from "../book/learn/lesson-diagrams.mjs";
 import { cachedBars, playerMarkup } from "../book/learn/player.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
 import { structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES, toolLayout } from "../book/learn/structured-output.mjs";
@@ -110,10 +112,10 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
     assert.doesNotMatch(source, /window\.scrollBy|window\.scrollTo|[^.\w]scrollTo\(\{ top|reveal\(\)|scrollIntoView/, file);
     // Every one of them follows (R7-01, R7-03): films and their Run traces, the Tools walkthrough and Structured
     // Output's two figures held their foot on a phone but never glided, so a film's note stood under its transport.
-    assert.match(source, /glidePage\(to, \{ on: \w+, instant: /, file);
+    assert.match(source, /glidePage\(to, \{ on: \w+, instant[:,} ]/, file);
     assert.match(source, /const to = (rows && )?roomFor\((el|figure), /, file);
   }
-  assert.match(read("lesson-diagrams.mjs"), /return mode === "play" \? glide\.wait : 0;/);
+  assert.match(read("lesson-diagrams.mjs"), /return \{ wait: mode === "play" \? glide\.wait : 0 \};/);
   // A film follows its current row and the panel's note, the note its effect, and the row waits for the page.
   const player = read("player.mjs");
   assert.match(player, /const to = roomFor\(el, boxes, note\.height \? \[note\] : \[\]\);/);
@@ -276,6 +278,106 @@ test("on a 360px phone a schedule keeps its bars' names, and a film keeps the ro
   assert.equal(cachedBars("messages").size, 0);
   assert.match(playerMarkup("caching", { trace: true }), /<div class="player-track can-cache"><div class="player-segs" data-bar="request">/);
   assert.match(read("player.css"), /\.player-track:is\(\.has-cache, \.can-cache\) \{\n {2}margin-bottom: 12px;\n\}/);
+});
+
+test("on a phone a frame's moves that do not show at once play in turn, and the view goes to each", () => {
+  // Isolation's "Kim's keys come back": two pills, one down bubblewrap's column and one down Docker's, 320px apart on a
+  // view of 316. The view went straight to Docker's and bubblewrap's never showed (R7-02). They now play in turn, a
+  // gap apart, each column's answer showing as its own pill lands, and the view goes to each as its pill sets off.
+  const [iso, isoBefore] = [lessonDiagramState("isolation", 3), lessonDiagramState("isolation", 2)];
+  const column = (state) => (key) => {
+    const at = state.transfers.findIndex(({ from, to }) => from === key || to === key);
+    return at < 0 ? null : 100 + 320 * at;
+  };
+  const steps = stepsOf(iso, column(iso), 316);
+  assert.deepEqual(steps.frame, { sequence: true, gap: MOTION.travel + 400 });
+  assert.deepEqual(steps.groups, [[100, 100], [420, 420]]);
+  const plan = motionPlan(isoBefore, { ...iso, ...steps.frame }, lessonDiagrams.isolation, "play");
+  assert.ok(plan.transfers[1].depart >= plan.transfers[0].land + MOTION.travel + 400);
+  assert.deepEqual(iso.then.map((key) => plan.moments[key]), plan.transfers.map((move) => move.land));
+  assert.deepEqual(steps.times(plan), plan.transfers.map((move) => move.depart));
+  // Where the view holds both, nothing changes.
+  assert.equal(stepsOf(iso, column(iso), 1200), null);
+  // Agent Teams' shutdown: the lead, then the checker, then the drafter, each in a column of its own. The view went to
+  // the drafter at once, past the lead's call (ML7-07); now each group changes as the view reaches it.
+  const [teams, teamsBefore] = [lessonDiagramState("teams", 15), lessonDiagramState("teams", 14)];
+  assert.match(teams.caption, /shuts both teammates down/);
+  const at = { lead: 100, "lead-heard-3": 100, checker: 400, drafter: 700 };
+  const shutdown = stepsOf(teams, (key) => at[key] ?? null, 316);
+  assert.deepEqual(shutdown.frame, { stagger: MOTION.travel + 400 });
+  const paced = motionPlan(teamsBefore, { ...teams, ...shutdown.frame }, lessonDiagrams.teams, "play");
+  assert.deepEqual(shutdown.times(paced), [0, 960, 1920]);
+  assert.ok(paced.evidence >= 1920, "the sentence waits for the last group");
+  const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /const steps = mode === "play" && !instant \? stepsOf\(after, middle, view\.width\) : null;/);
+  assert.match(diagrams, /const paced = \{ \.\.\.current, \.\.\.along\?\.frame, \.\.\.rows\?\.frame \};/);
+  // The page does the same down a figure taller than the screen: the cells a pill makes appear count among a frame's
+  // ends (ML7-10), and where the cause and the effect do not fit the room together the page shows the cause as the
+  // pill sets off and goes with it to the effect; a cascade that does not fit plays its groups in turn (ML7-08).
+  assert.match(diagrams, /const ends = boxesOf\(\[\.\.\.\(effects\.at\(-1\) \?\? \[\]\), \.\.\.transfers\.slice\(-1\)\.map\(\(\{ to \}\) => to\), \.\.\.\(after\.then \?\? \[\]\)\]\);/);
+  assert.match(diagrams, /stops: \[\[wait, start\], \[planned\.transfers\.at\(-1\)\.land, end\]\]/);
+  assert.match(diagrams, /return \{ wait, frame: \{ stagger: STEP_GAP \}, pan: planned => \{/);
+  // Programmatic Tools' Context column stands whole where the cells a frame changes fit the view: at 360 its role
+  // chips read "ssistant" (R7-05).
+  assert.match(diagrams, /const whole = at => boxes\.length && high - low <= view\.width \? Math\.min\(Math\.max\(at, high \+ pad - view\.width\), low - pad\) : at;/);
+  // A growing figure follows the newest version a frame shows and the parent its line comes from, the same under
+  // Next and Previous; frame 1 stands on the seed (R7-C3).
+  assert.deepEqual(newestShown("self-edit", 0), { newest: "c0", parent: undefined });
+  assert.deepEqual(newestShown("self-edit", 2), { newest: "c2", parent: "c1" });
+  assert.deepEqual(newestShown("self-edit", 6), { newest: "c6", parent: "c0" });
+  assert.deepEqual(newestShown("self-edit", 11), { newest: "c9", parent: "c4" });
+  // Handoffs' Reply keeps the height of its longest reply at the scene's width, so the figure and Play stand still
+  // from frame to frame at 1040–1366 (ML7-04).
+  assert.match(lessonDiagramMarkup("handoffs"), /<div class="hand-slot" data-reserve>/);
+  assert.match(diagrams, /slot\.style\.minHeight = `\$\{Math\.ceil\(tallest\)\}px`;/);
+});
+
+test("the view goes from stop to stop on the travel easing, holds under Pause and gives way to the reader", () => {
+  const saved = ["requestAnimationFrame", "cancelAnimationFrame"].map((key) => globalThis[key]);
+  const frames = [];
+  globalThis.requestAnimationFrame = (step) => frames.push(step);
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const clock = { currentTime: 0, cancel() { this.cancelled = true; } };
+    const on = { animate: () => clock };
+    let at = 0;
+    const stop = panStops({ get: () => at, set: (x) => { at = Math.round(x); }, on, stops: [[560, 100], [1520, 400]] });
+    const seen = (time) => { clock.currentTime = time; frames.shift()(); return at; };
+    // It glides to the first stop over `travel`, arriving as that move starts, holds there, then glides to the next.
+    assert.ok(seen(280) > 0 && seen(560) === 100);
+    // Paused, the clock stands still and so does the view.
+    assert.equal(seen(900), 100);
+    assert.equal(seen(900), 100);
+    const gliding = seen(1240);
+    assert.ok(gliding > 100 && gliding < 400, String(gliding));
+    // The reader scrolls, and it stops where the reader has the view.
+    at = 250;
+    assert.equal(seen(1300), 250);
+    assert.equal(frames.length, 0);
+    assert.ok(clock.cancelled);
+    stop();
+    // Left alone, it arrives at the last stop as that move starts, and stops there.
+    clock.cancelled = false;
+    at = 0;
+    panStops({ get: () => at, set: (x) => { at = Math.round(x); }, on, stops: [[560, 100], [1520, 400]] });
+    for (const time of [560, 1000, 1520]) seen(time);
+    assert.equal(at, 400);
+    assert.equal(frames.length, 0);
+  } finally {
+    ["requestAnimationFrame", "cancelAnimationFrame"].forEach((key, i) => { globalThis[key] = saved[i]; });
+  }
+});
+
+test("the sidebar, search's results and the code card's panels fit what they hold", () => {
+  // The lesson list and the results scroll and fade the edge they hold more past, so a row is never cut through its
+  // letters ("Saved Facts", "Tracing", R7-G1).
+  const app = read("app.mjs");
+  assert.match(app, /const nav = watchEdges\(app\.querySelector\("\.lesson-nav"\)\);/);
+  assert.match(app, /releaseResults = watchEdges\(searchDialog\.querySelector\("\.search-results"\)\);/);
+  // On a phone each of the code card's panels takes its own height, and the code's box finds its marks on its return.
+  const phone = block(read("styles.css"), "@media (max-width: 600px)", ".code-panel { padding: 14px 14px 16px; }");
+  assert.match(phone, /\.code-panel\[aria-hidden="true"\] \{ display: none; \}/);
+  assert.match(read("code-card.mjs"), /if \(name === "code" && marked !== null\) mark\(marked, "instant"\);/);
 });
 
 test("code in a figure's row breaks after its bracket, never inside a name", () => {

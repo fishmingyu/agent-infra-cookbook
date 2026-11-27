@@ -257,19 +257,21 @@ export function rowsFocus({ span: [top, bottom], end = null }, { above, below, m
 // leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
 // the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
 // figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus has raised holds its
-// whole height.
+// whole height. `from` is where the page stands when it goes, as a frame's moves that follow one another are shown
+// in turn: the boxes, measured where the page stands now, are taken as they will stand there.
 const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
-export function roomFor(el, boxes, ends = []) {
+export function roomFor(el, boxes, ends = [], from = scrollY) {
   if (!el.classList.contains("is-tall") || !boxes.length) return null;
   const figure = el.getBoundingClientRect();
   if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
   const raised = el.querySelector(":scope > :is(.figure-foot, .tw-controls):has(:focus-visible)");
   const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
-  const by = rowsFocus({ span: extent(boxes), end: ends.length ? extent(ends) : null },
+  const there = list => extent(list.map(box => ({ top: box.top - from + scrollY, bottom: box.bottom - from + scrollY })));
+  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
     { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
   if (by === null) return null;
-  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, scrollY + by));
-  return Math.abs(to - scrollY) < 1 ? null : to;
+  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
+  return Math.abs(to - from) < 1 ? null : to;
 }
 // The fade over a held foot's top (tools-walkthrough.css).
 export const FOOT_FADE = 16;

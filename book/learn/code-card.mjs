@@ -223,6 +223,8 @@ export function mountCodeCard(root) {
       if (on) panel.removeAttribute("aria-hidden");
       else panel.setAttribute("aria-hidden", "true");
     }
+    // On a phone a hidden panel takes no room, so its code's box could not scroll to the marks: it does on its return.
+    if (name === "code" && marked !== null) mark(marked, "instant");
   };
   const run = (value) => {
     for (const button of card.querySelectorAll("[data-code-runner]"))

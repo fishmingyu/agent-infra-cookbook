@@ -280,7 +280,8 @@ rules:
   the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
   scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
   Code and Run card, whose code fades on both axes where it scrolls sideways past a long line, the workbenches' views
-  and panes, a time axis, and the home map where a phone scrolls it; the Run tab's command wraps instead. One
+  and panes, a time axis, the home map where a phone scrolls it, the sidebar's lessons and search's results; the
+  Run tab's command wraps instead. One
   whose left edge holds names pinned over what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a
   flow figure whose rows name themselves)
   fades only its right edge, and each pinned name fades into what passes under it over 16px, once there is something
@@ -297,7 +298,11 @@ rules:
   its stage, Home or Replay. Where what a frame sends sets off far from
   where the view stands, the view glides there over `travel` on its easing, and the frame's motion, its pill and its
   sentence, wait for it; then the view goes with the pill. A row that lands in a detail panel as the line into the
-  part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. Context
+  part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. A line is
+  seen to come from the part it leaves: where that part and the line's end do not show together, the view starts on
+  the part and goes along the line. Moves that stand in columns a phone cannot show at once, as two sandboxes' pills
+  or a cascade from the lead to each member, play one after another, the view going to each as it starts and holding
+  there while it shows; the cells a frame changes in one column no wider than the view stand whole. Context
   compaction's rows keep their names pinned at the card's left edge while the bars scroll under them, and each frame
   keeps the stretch of the bars it changes, the mark or the window it reaches, in view right of them. A figure of
   places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
@@ -313,7 +318,9 @@ rules:
   their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
   else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
   and status just inside the view's left edge as the axis scrolls under them, so what it holds shows wherever the
-  clock stands; once the axis has scrolled on a phone, so does any bar that starts under the left fade, and a pill sent to it or from it goes straight across the rows from the other end. A tree that
+  clock stands, and a pill sent to it or from it goes straight across the rows from the other end; once the axis
+  has scrolled on a phone, any bar that starts under the left fade keeps its name and status so too. A tree keeps
+  its newest version in view with the parent its line comes from, the same under Next and Previous; one that
   names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
   slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
   it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
@@ -512,7 +519,9 @@ in the configuration column. Status uses text as well as semantic colour.
   What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
   page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
   frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
-  lands, what its cascade changes last), else its top. The glide stops wherever the reader scrolls. A film's change
+  lands, what appears as it lands, what its cascade changes last), else its top; where the cause and the effect do
+  not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect, and a
+  cascade plays its groups in turn, the page going to each. The glide stops wherever the reader scrolls. A film's change
   is its row and the panel's note; the Tools walkthrough's, its stage; Structured Output's, what each step writes or
   checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, and a control
   focused elsewhere in the figure comes into the room. Figures refit

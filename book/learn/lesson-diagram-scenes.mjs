@@ -222,7 +222,7 @@ function handoffScene(_id, spec, _cell, item) {
   return `<div class="diagram-handoffs">
     <div class="hand-roles">${of("role").map(role).join("")}</div>
     <section class="hand-runtime">${of("place").map(place).join("")}
-      <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot">${
+      <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot" data-reserve>${
         of("reply").map(answer).join("")}<span class="hand-empty" data-empty>Nothing yet</span></div></div>
     </section>
   </div>`;

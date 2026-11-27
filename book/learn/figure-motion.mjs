@@ -161,6 +161,39 @@ export function glidePage(to, { on, instant = false }) {
   return { wait: MOTION.travel, stop };
 }
 
+// A view that goes from stop to stop as a frame's moves follow one another, as on a phone where they do not show at
+// once: `stops` are [time, position] in the frame's own time, in order. The view holds on each stop and glides on the
+// travel easing to the next, over `travel` or the time between them where that is shorter, so it arrives as the move
+// there starts. `get` and `set` read and move the view, a scroller's or the page's; the clock runs on `on`, an
+// element of the figure whose effects Pause holds, so it stops with them. It gives way to the reader: once the view
+// stands anywhere but where it put it, it stops there. Returns a function that stops it.
+export function panStops({ get, set, stops, on }) {
+  if (!stops.length) return () => {};
+  const total = Math.max(1, stops.at(-1)[0]);
+  const clock = on.animate([], { duration: total });
+  const from = get();
+  const at = (time) => {
+    let [since, held] = [0, from];
+    for (const [due, to] of stops) {
+      if (time >= due) { [since, held] = [due, to]; continue; }
+      const begin = Math.max(since, due - MOTION.travel);
+      return time <= begin ? held : held + (to - held) * eased(MOTION.travelEase, (time - begin) / (due - begin));
+    }
+    return held;
+  };
+  let frame = 0, last = from;
+  const stop = () => { cancelAnimationFrame(frame); clock.cancel(); };
+  const step = () => {
+    if (Math.abs(get() - last) > 2) return stop();
+    const time = clock.currentTime ?? total;
+    set(at(time));
+    last = get();
+    frame = time < total ? requestAnimationFrame(step) : 0;
+  };
+  frame = requestAnimationFrame(step);
+  return stop;
+}
+
 // A figure that scrolls inside its card goes with what travels, as on a phone: `scroller` comes to `start` as the
 // frame begins and holds there, so the source is seen to change and the pill to set off; then it scrolls on to
 // `end` in step with the pill, whose share of its way `share()` reads from where the pill stands, and arrives as the

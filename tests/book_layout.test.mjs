@@ -417,16 +417,22 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 11);
   assert.equal(flowState("hooks", hooksAt, 11 - flowTimeline("hooks").offsets[hooksAt]).caption,
     "Loop has the model’s reply: two tool calls.");
+  // A line is seen to come from the part it leaves, the Loop (R7-C2).
   assert.deepEqual([sent.span, sent.last, sent.move], [[135, 790], [790, 790],
-    { lane: "call", from: 250, to: 790, source: [250, 250] }]);
+    { lane: "call", from: 250, to: 790, source: [20, 250] }]);
   const along = followPath(onPhone(sent), PHONE);
   assert.ok(shows(along.start, 135, 250) && shows(along.end, 790, 790), JSON.stringify(along));
-  // Commands: the import line reaches /bin/sh and the verdict appears there; the view holds both (R3-C1).
+  // Commands: the import line reaches /bin/sh and the verdict appears there; the view holds both (R3-C1). It sets
+  // off from the Workspace, "the code, its tests", which a phone never showed (R7-C2): the view starts there and goes
+  // with the line to the shell.
   for (const [to, caption] of [[3, "The tests import the code, and one fails."], [10, "The test needs 2 seconds."],
     [15, "The test passes after 2 seconds."]]) {
     const focus = flowFocusAt("commands", to - 1, to, { failing: 120, slow: 120, done: 120 });
     const at = followLeft(onPhone(focus), { ...PHONE, left: 511 });
     assert.ok(shows(at, 490, 720), `${caption} ${at}`);
+    assert.deepEqual(focus.move.source, [830, 1020], caption);
+    const path = followPath(onPhone(focus), { ...PHONE, left: 0 });
+    assert.ok(shows(path.start, 830, 1020) && shows(path.end, 490, 720), `${caption} ${JSON.stringify(path)}`);
   }
   // Tool Search: as the runtime runs a tool, its row in Tools lights while its result appears in Context. The lit
   // row counts as what the frame does, and the view goes back from Context to the tool that runs (R3-06).
@@ -571,7 +577,8 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   // A scene of places does the same: it holds its frame's motion while it glides (`hold`).
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const wait = glideFor\(scroller\.scrollLeft, start\);\n\s+return \{ wait, pan: \(pill\) => \{/);
-  assert.match(diagrams, /const wait = Math\.max\(along\?\.wait \?\? 0, follows \? followRows\(current, moving\) : 0\);\n\s+const held = wait \? \{ \.\.\.current, hold: Math\.max\(current\.hold \?\? 0, wait\) \} : current;/);
+  assert.match(diagrams, /const wait = Math\.max\(along\?\.wait \?\? 0, rows\?\.wait \?\? 0\);/);
+  assert.match(diagrams, /const held = wait \? \{ \.\.\.paced, hold: Math\.max\(current\.hold \?\? 0, wait\) \} : paced;/);
 });
 
 test("on a phone a schedule keeps its clock and the bars a frame changes in view, and a tree goes along its path", () => {

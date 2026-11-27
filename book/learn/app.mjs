@@ -657,8 +657,10 @@ function render(focus = true) {
   mountCodeCard(app);
   // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
   const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
+  // So does the sidebar's list of lessons, so a row past its edge is never cut through its letters (R7-G1).
+  const nav = watchEdges(app.querySelector(".lesson-nav"));
   const [stills, loops] = [fitStills(app), restLoops(app)];
-  releaseStills = () => { stills(); loops(); map(); };
+  releaseStills = () => { stills(); loops(); map(); nav(); };
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
@@ -765,6 +767,7 @@ function activeResult(at) {
   } else field.removeAttribute("aria-activedescendant");
 }
 
+let releaseResults = () => {};
 function openSearch() {
   searchDialog.innerHTML = html`<div class="search-dialog-head">
       <h2 id="search-title">Find your next lesson</h2>
@@ -784,6 +787,9 @@ function openSearch() {
     /></label>
     <div id="search-results" class="search-results" role="listbox" aria-label="Lessons"></div>
     <div class="search-dialog-foot">Search the learning path <kbd>esc</kbd> to close</div>`;
+  // The results fade the edge past which there are more, as every list that scrolls does (R7-G1).
+  releaseResults();
+  releaseResults = watchEdges(searchDialog.querySelector(".search-results"));
   search("");
   searchDialog.showModal();
   searchDialog.querySelector("input").focus();

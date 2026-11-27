@@ -68,24 +68,31 @@ export function motionPlan(before, after, diagram, mode = "play", slots = []) {
       const depart = after.sequence ? leave : base + lead + twins * MOTION.stagger;
       const land = depart + Math.round(travelMs(move) * LANDS);
       transfers.push({ ...move, depart, land });
-      if (after.sequence) leave = land + MOTION.fade;
+      // In a sequence the next pill leaves once this one's change has shown, or `gap` later, where the view must go
+      // from one to the next between them, as on a phone (followCells).
+      if (after.sequence) leave = land + (after.gap ?? MOTION.fade);
     }
   }
   const landed = Math.max(base, ...transfers.map(move => move.land));
   // A cascade is the effects of one cause, in the order they follow it: each group a `stagger` after the one before,
-  // from where the pill lands, or from the frame's start where nothing travels.
+  // from where the pill lands, or from the frame's start where nothing travels; a frame may set its own `stagger`,
+  // where the view goes from group to group, as on a phone.
   const cascade = new Map((after.cascade ?? []).flatMap((group, index) => group.map(id => [id, index])));
+  const stagger = after.stagger ?? MOTION.stagger;
+  // What a pill makes appear shows as it lands; in a sequence with one for each pill, as its own pill lands.
+  const thenAt = id => after.sequence && after.then.length === transfers.length
+    ? transfers[after.then.indexOf(id)].land : landed;
   const moments = {};
   for (const id of changed) {
     const cell = byId.get(id), was = before.cells[id], now = after.cells[id];
     const arrival = transfers.find(move => move.to === id);
     const sent = transfers.find(move => move.from === id);
     if (!play) moments[id] = 0;
-    else if (cascade.has(id)) moments[id] = (transfers.length ? landed : base) + cascade.get(id) * MOTION.stagger;
+    else if (cascade.has(id)) moments[id] = (transfers.length ? landed : base) + cascade.get(id) * stagger;
     else if (arrival) moments[id] = arrival.land;
     // A source that leaves goes as its pill sets off; one that stays shows its change first.
     else if (sent) moments[id] = now.tone === "idle" ? sent.depart : base;
-    else if (after.then?.includes(id)) moments[id] = landed;
+    else if (after.then?.includes(id)) moments[id] = thenAt(id);
     // A bar the clock reaches starts as the cursor reaches it, and one that ends in this frame changes as it ends;
     // any other change is the state at the frame's time, where the clock stops.
     else if (ticking && cell.column !== undefined) {
@@ -137,7 +144,8 @@ export function motionPlan(before, after, diagram, mode = "play", slots = []) {
   const end = Math.max(0, ...ends);
   // The sentence waits for what it describes when something travels, a line grows to a new end or a row waits for its
   // placeholder to go, so it never names a child before the child stands; a cross-fade alone is read as it happens.
-  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length || wait) ? end : 0;
+  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length || wait
+    || after.stagger) ? end : 0;
   return { mode, changed, clock, bars, coverage, transfers, lines, moments, placeholders, end, evidence };
 }
 
@@ -280,9 +288,13 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     ], MOTION.travel, { delay, easing: "linear", finish: () => token.remove() });
   }
 
+  // The plan of the last change entered, whose times a view that goes from move to move follows (`planned`).
+  let last = null;
   function enter(before, after, diagram, mode, snapshot) {
+    last = null;
     if (reduced.matches) return 0;
     const plan = motionPlan(before, after, diagram, mode, slots);
+    last = plan;
 
     // The cursor starts where it stands, which is mid-way when a seek interrupts it, and so does each bar.
     if (cursor && snapshot.cursor) {
@@ -362,6 +374,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   reduced.addEventListener("change", reduceMotion);
   return {
     capture, enter, clear,
+    planned: () => last,
     pause: runner.pause,
     resume: runner.resume,
     dispose() {
