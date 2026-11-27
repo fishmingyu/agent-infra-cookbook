@@ -112,7 +112,7 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
   assert.match(player, /strokeDashoffset: length \}/);
   assert.match(player, /node\.removeAttribute\("marker-end"\)/);
   // On a phone a scene with no clock scrolls to what the frame shows anew.
-  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) \(current\.transfers\?\.length \? followCells : followChange\)\(before, current\);/);
+  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) diagram\.grows \? followChange\(before, current\) : followCells\(current\);/);
   // There the tree is wide enough that a version's name stands beside a Refused pill.
   assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
 });

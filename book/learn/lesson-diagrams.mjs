@@ -255,24 +255,25 @@ export function mountLessonDiagram(root, id) {
   }
 
   // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view:
-  // the cells it changes and where its pills leave and land, set in the middle if they fit, and otherwise the place
-  // the last pill lands. A cell as wide as the card, as a task on the Board is, always shows in part and leads
-  // nowhere. What travels is drawn in the scene, so it scrolls with it.
-  function followCells(before, after) {
+  // the cells the frame itself changes and where its pill leaves and lands, set in the middle if they fit, and
+  // otherwise where the pill lands or, with none, the cell the frame changes first, its cause. A cell as wide as the
+  // card, as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so
+  // it scrolls with it. A seek follows the frame it reaches, as a step does.
+  function followCells(after) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const view = scroller.getBoundingClientRect(), reach = 96;
-    const changed = Object.keys(after.cells).filter(key => JSON.stringify(after.cells[key]) !== JSON.stringify(before.cells[key]));
     const middle = key => {
       const box = cellNodes.get(key)?.getBoundingClientRect();
       return box && box.width && box.width < view.width ? box.left + box.width / 2 : null;
     };
-    const xs = [...changed, ...after.transfers.flatMap(move => [move.from, move.to])].map(middle).filter(x => x !== null);
+    const order = [...(after.cascade ?? []).flat(), ...after.changed];
+    const xs = [...order, ...(after.transfers ?? []).flatMap(move => [move.from, move.to])].map(middle).filter(x => x !== null);
     if (!xs.length) return;
     const [left, right] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
     if (left >= view.left && right <= view.right) return;
-    const landing = after.transfers.map(move => middle(move.to)).filter(x => x !== null).at(-1);
-    const target = right - left <= view.width ? (left + right) / 2 : landing ?? xs.at(-1);
+    const landing = (after.transfers ?? []).map(move => middle(move.to)).filter(x => x !== null).at(-1);
+    const target = right - left <= view.width ? (left + right) / 2 : landing ?? xs[0];
     scroller.scrollTo({ left: scroller.scrollLeft + target - view.left - view.width / 2,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
@@ -308,8 +309,8 @@ export function mountLessonDiagram(root, id) {
     const moving = mode === "tick" || mode === "step" ? "play" : "jump";
     canvas.dataset.settled = String(moving === "jump");
     paint();
-    // A frame whose pills travel follows them and the cells they reach; one that only shows something follows that.
-    if (!playhead) (current.transfers?.length ? followCells : followChange)(before, current);
+    // A figure that grows follows the version a frame shows anew; a scene of places, the place a frame acts on.
+    if (!playhead) diagram.grows ? followChange(before, current) : followCells(current);
     const said = sentencePlan(current, moving, motion.enter(before, current, diagram, moving, snapshot));
     awaitingEvidence = said.at > 0;
     canvas.dataset.settled = String(!awaitingEvidence);

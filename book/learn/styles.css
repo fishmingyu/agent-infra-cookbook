@@ -1215,7 +1215,10 @@ button.lesson-step:hover { background: var(--hover); }
   padding-left: 24px;
   text-indent: -24px;
 }
-.more-list .more-end {
+.more-list a .more-end {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
   white-space: nowrap;
 }
 .more-list .more-end .icon {
