@@ -183,6 +183,16 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // part's two sides: the same streams, the same heads, the same tools and names, and no word scaled down.
   const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.match(css, /@media \(max-width: 600px\) \{\n {2}\.sf-flowline\.is-wide \{ display: none; \}\n {2}\.sf-flowline\.is-tall \{ display: block; \}/);
+  // A head of light is drawn only while it runs, the same share of the cycle as its lights: a blurred group with
+  // nothing lit in it leaves a dark square at the drawing's corner.
+  // A keyframes rule, up to the next rule or comment.
+  const frames = (name) => css.slice(css.indexOf(`@keyframes ${name} `)).split(/\n(?=[@.]|\/\*)/)[0];
+  assert.match(css, /\.sf-flowline \.is-head\.is-out \{ animation: sf-lit-out 7\.6s linear infinite; \}/);
+  assert.match(css, /\.sf-flowline \.is-head\.is-back \{ animation: sf-lit-back 7\.6s linear infinite; \}/);
+  assert.match(frames("sf-head-out"), /34\.2%, 100% \{[^}]*opacity: 0/);
+  assert.match(frames("sf-lit-out"), /0%, 34\.2% \{ visibility: visible; \} 34\.3%, 99\.9% \{ visibility: hidden; \}/);
+  assert.match(frames("sf-head-back"), /0%, 43\.3% \{[^}]*opacity: 0;[\s\S]*77\.6%, 100% \{[^}]*opacity: 0/);
+  assert.match(frames("sf-lit-back"), /0%, 43\.3% \{ visibility: hidden; \} 43\.4%, 77\.6% \{ visibility: visible; \}/);
   const down = (d) => [Number(d.match(/^M\d+ (\d+)/)[1]), Number(d.match(/H\d+$/) && d.match(/ (\d+)H\d+$/)[1]), d.split("Q").length - 1];
   assert.deepEqual(streams(discoverTall, "out").map(down), [[303, 391, 2], [303, 391, 2]]);
   assert.deepEqual(streams(discoverTall, "back").map(down), [[349, 113, 4], [349, 113, 4]]);
