@@ -98,7 +98,7 @@
               "text": "A message the model wrote."
             },
             {
-              "actor": "session",
+              "actor": "runtime",
               "tag": "system",
               "text": "The top-level rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
             },
@@ -129,7 +129,7 @@
         ]
       },
       "doc": "docs/phase1-model.md",
-      "example": "uv run python -m examples.01_chat",
+      "example": "uv run python -m examples.66_message_history",
       "reading": [
         {
           "source": "LangChain",
@@ -222,8 +222,31 @@
       ],
       "source": "agent/tools/registry.py",
       "code": [
-        "agent/tools/registry.py::Tool.definition"
+        "agent/tools/registry.py::Tool.definition",
+        "agent/tools/registry.py::ToolRegistry.definitions",
+        "agent/tools/registry.py::ToolRegistry._run"
       ],
+      "codeSteps": {
+        "Define the tool": [
+          [
+            "def definition(self) -> dict:",
+            9
+          ]
+        ],
+        "Send the request": [
+          "return [tool.definition() for tool in self._tools.values()]"
+        ],
+        "Receive a call": [
+          [
+            "name = call[\"function\"][\"name\"]",
+            "tool = self._tools[name]"
+          ]
+        ],
+        "Return the result": [
+          "result = tool.function(**arguments)",
+          "return ToolExecution(_message(call, bounded), failed"
+        ]
+      },
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
       "reading": [
@@ -264,7 +287,7 @@
       "concepts": [
         {
           "title": "The loop has a name",
-          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer."
+          "text": "The runtime packages this loop as an **Agent**. `agent = Agent(tools=tools)` holds the tools, and `agent.run(\"Compute (2 + 3) + (4 + 5).\")` runs the loop and returns a result whose content is the answer."
         },
         {
           "title": "A cap on requests",
@@ -273,8 +296,49 @@
       ],
       "source": "agent/loop.py",
       "code": [
-        "agent/loop.py::Loop._execute"
+        "agent/loop.py::Loop.run"
       ],
+      "codeSteps": {
+        "Request 1": [
+          "for turn in range(1, self.max_turns + 1):",
+          "request = self.prepare_request(run, sent)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ],
+          "batch = self._execute(run, response.message, calls, request)"
+        ],
+        "Request 2": [
+          "for turn in range(1, self.max_turns + 1):",
+          "request = self.prepare_request(run, sent)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ],
+          "batch = self._execute(run, response.message, calls, request)"
+        ],
+        "Request 3": [
+          "for turn in range(1, self.max_turns + 1):",
+          "request = self.prepare_request(run, sent)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ],
+          "batch = self._execute(run, response.message, calls, request)"
+        ]
+      },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "reading": [
@@ -318,7 +382,7 @@
         "agent/model/stream.py::iter_sse_data"
       ],
       "doc": "docs/reference/agent-loop.md",
-      "example": "uv run python -m examples.07_observe",
+      "example": "uv run python -m examples.67_stream_pieces",
       "reading": [
         {
           "source": "DeepSeek Harness",
@@ -444,7 +508,7 @@
         },
         {
           "title": "A 429 that never passes",
-          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries spend a few seconds, then the error reaches the loop."
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries back off for about a second and a half, then the error reaches the loop."
         }
       ],
       "source": "agent/model/client.py",
@@ -525,25 +589,6 @@
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
-      "takeaway": "A **schema** defines the answer’s fields, types and constraints. **Constrained decoding** filters tokens before sampling. The same schema can define **tool parameters**; strict tool calling constrains their generation too.",
-      "concepts": [
-        {
-          "title": "JSON and schema",
-          "text": "Valid JSON can still have missing fields or the wrong types. The schema defines which structure is accepted."
-        },
-        {
-          "title": "Constrained decoding",
-          "text": "The provider filters invalid next-token candidates using the schema and the text generated so far."
-        },
-        {
-          "title": "A tool for the answer",
-          "text": "Answer fields become tool parameters. With strict tool calling, the provider constrains their generation; the runtime validates and takes the arguments as the answer."
-        },
-        {
-          "title": "Form, not truth",
-          "text": "A schema checks the structure; the runtime must still verify the contents against the source data."
-        }
-      ],
       "source": "agent/model/output.py",
       "code": [
         "agent/model/output.py::parse_output"

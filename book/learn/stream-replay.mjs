@@ -3,7 +3,7 @@
 // message the app has assembled grow beside the lines it arrived as: what the latest line added is filled in
 // both, and a caret stands where the answer last grew. Without a stream the whole answer is one such piece.
 import { highlightJSON } from "./highlight.mjs";
-import { acceptResponse, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
+import { acceptResponse, clipped, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
 
 // Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
@@ -69,7 +69,7 @@ export function streamReplayMarkup() {
   return `<section class="stream-replay request-page" aria-labelledby="stream-try-title">
     <div class="lead-heading stream-replay-head"><h2 id="stream-try-title">Try It</h2><p>Send the same request with stream on and off</p>
       <div class="stream-replay-actions"><div class="rq-toggle-row"><label for="stream">Stream response <code>stream</code></label><input id="stream" type="checkbox" role="switch" checked></div>
-      <button type="button" id="send" class="rq-primary">Send request <span aria-hidden="true">↗</span></button></div></div>
+      <button type="button" id="send" class="rq-primary">Send request <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg></button></div></div>
     <div class="stream-replay-card">
     <div class="stream-replay-split">
       <div class="stream-replay-side">
@@ -87,7 +87,7 @@ export function streamReplayMarkup() {
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>
-    <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
+    <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div><div title="A call’s arguments arrive in pieces too, so the app runs it only once the response has finished."><span>Tool call</span><output id="call-state">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
     </div>
     <p class="stream-replay-note">A scripted model answers here. Its replies are written in advance, and no request leaves this page.</p>
   </section>`;
@@ -135,6 +135,8 @@ export function mountStreamReplay(root) {
     if (fresh[1] > fresh[0]) grewAt = fresh[1];
     paintAnswer();
     $("usage").textContent = tokens(result.usage);
+    // A call that has begun is still arriving until the response has finished.
+    if (result.calls.length) $("call-state").textContent = "Arriving";
   }
   // The same handling as the first lesson's panel, event by event. One block per raw line, so a long one wraps under itself.
   function consume(event) {
@@ -145,7 +147,7 @@ export function mountStreamReplay(root) {
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
-        if (data) { lines = [received.length - sse.split("\n").filter(Boolean).length, received.length]; accept(data); addEvent("SSE", JSON.stringify(data).slice(0, 160)); }
+        if (data) { lines = [received.length - sse.split("\n").filter(Boolean).length, received.length]; accept(data); addEvent("SSE", clipped(JSON.stringify(data))); }
         else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
         sse = "";
       } else { sse += event.text + "\n"; received.push(event.text); }
@@ -160,6 +162,7 @@ export function mountStreamReplay(root) {
       open = false;
       paintAnswer();
       status("Complete", "success"); addEvent("done", "Request finished. No history saved.");
+      $("call-state").textContent = result.calls.length && result.finish === "tool_calls" ? "Ready to run" : "None";
     }
     for (const id of ["panel-raw", "panel-events"]) $(id).scrollTop = $(id).scrollHeight;
   }
@@ -198,7 +201,7 @@ export function mountStreamReplay(root) {
     if ($("send").disabled) return;
     saved.sent = saved.stream = $("stream").checked; saved.started = performance.now(); saved.times = [];
     $("http-status").textContent = "—"; $("event-count").textContent = "0";
-    $("usage").textContent = "—";
+    $("usage").textContent = "—"; $("call-state").textContent = "—";
     play();
   }
   const onClick = (event) => {
@@ -206,11 +209,25 @@ export function mountStreamReplay(root) {
     if (tab) chooseTab(tab.dataset.view);
     else if (event.target.closest("#send")) send();
   };
+  // The tabs take the arrow keys, Home and End, as the first lesson's do.
+  const onKey = (event) => {
+    const tab = event.target.closest("[role=tab]");
+    if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const tabs = [...box.querySelectorAll("[role=tab]")], at = tabs.indexOf(tab);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : (at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+    chooseTab(tabs[next].dataset.view);
+    tabs[next].focus();
+  };
   box.addEventListener("click", onClick);
+  box.addEventListener("keydown", onKey);
   $("stream").checked = saved.stream;
   $("stream").addEventListener("input", () => { saved.stream = $("stream").checked; preview(); });
   chooseTab(saved.view);
   preview();
   if (saved.times.length) play();
-  return () => { active = false; clearInterval(timer); box.removeEventListener("click", onClick); };
+  return () => {
+    active = false; clearInterval(timer); box.removeEventListener("click", onClick); box.removeEventListener("keydown", onKey);
+  };
 }

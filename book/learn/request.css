@@ -84,7 +84,8 @@
 .rq-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr 1.4fr; padding: 18px 24px; border-bottom: 1px solid var(--line); gap: 12px; }
 .rq-metrics div { display: grid; gap: 4px; }
 .rq-metrics span { color: var(--faint); font-size: var(--text-xs); }
-.rq-metrics output { font: var(--text-sm) var(--mono); white-space: nowrap; }
+/* A status, a code and a count are values, set in the sans with figures of one width. */
+.rq-metrics output { font: var(--text-sm) var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rq-tabs { display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 /* Each column's top row holds only its tabs, and the column's one action at its right: what can be chosen is all
    that stands there. The left column sets the request with the form, or shows it as the JSON that is sent. */
@@ -106,7 +107,8 @@
 .rq-empty h3 { color: var(--muted); margin: 8px 0; font-size: var(--text-sm); font-weight: 600; }
 .rq-empty p { margin: 0; font-size: var(--text-xs); line-height: 1.6; }
 .rq-output-panel pre { margin: 0; font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
-.rq-output-panel .rq-prose { font-size: var(--text-body); line-height: 1.6; }
+/* The model's reply is read as prose, in the sans like the rest of the page. */
+.rq-output-panel .rq-prose { font-family: var(--sans); font-size: var(--text-body); line-height: 1.6; white-space: pre-wrap; }
 .rq-output-panel details { margin-top: 18px; color: var(--muted); }
 .rq-output-panel h3 { font-size: var(--text-sm); font-weight: 600; margin: 18px 0 10px; }
 .rq-error { color: var(--danger); background: var(--danger-pale); padding: 12px; border-radius: var(--radius-sm); font-size: var(--text-sm); }
@@ -203,6 +205,12 @@
 @media (max-width: 720px) {
   .rq-limit-row > .rq-label-with-help code { display: none; }
   .rq-response .rq-section-heading { padding-left: 18px; padding-right: 18px; }
+}
+/* On a phone Send takes a row of its own over the response's tabs, so it never covers one. */
+@media (max-width: 560px) {
+  .rq-response > .rq-section-heading { flex-wrap: wrap; height: auto; gap: 0; padding-top: 12px; }
+  .rq-response > .rq-section-heading .rq-primary { order: -1; flex: 1 0 100%; min-height: 40px; }
+  .rq-response > .rq-section-heading .rq-tabs { flex: 1 0 100%; min-height: 46px; }
 }
 
 .rq-tabs { overflow-x: auto; gap: 18px; }

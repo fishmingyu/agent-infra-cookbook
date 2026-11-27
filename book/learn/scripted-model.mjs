@@ -1,7 +1,8 @@
 // The book's model for the first and the streaming lessons: a script, not a provider. It answers each preset message with a reply written in
 // advance, shaped by the request's own fields as a provider would shape it: the system prompt, JSON mode, the
 // offered tools, stop sequences and max_tokens. A token here is one word with the space after it, so the counts
-// are simple to check by eye. Nothing leaves the page.
+// are simple to check by eye; in the tool definitions, which are JSON with no spaces, each word and each run of
+// marks is one. Nothing leaves the page.
 
 // Milliseconds between two stream chunks by default, and the words each chunk carries.
 const PACE = 140;
@@ -40,6 +41,8 @@ export const HEADERS = { "Content-Type": "application/json", Authorization: "Bea
 
 const tokens = (text) => text.match(/\S+\s*|\s+/g) || [];
 const words = (value) => tokens(typeof value === "string" ? value : JSON.stringify(value)).length;
+// A tool definition counted by its pieces: each word of its JSON and each run of marks between words.
+export const pieces = (value) => (JSON.stringify(value).match(/\w+|[^\w\s]+/g) || []).length;
 
 /**
  * The scripted model's whole reply to a request body: { content, call, finish, usage }. `call` is the add call when
@@ -72,7 +75,7 @@ export function scriptedReply(body) {
     call = call && left ? { ...call, arguments: args.slice(0, left - 1).join("") } : null;
     finish = "length";
   }
-  const prompt = body.messages.reduce((sum, m) => sum + words(m.content), 0) + (body.tools ? words(body.tools) : 0);
+  const prompt = body.messages.reduce((sum, m) => sum + words(m.content), 0) + (body.tools ? pieces(body.tools) : 0);
   const completion = tokens(content).length + (call ? 1 + tokens(call.arguments).length : 0);
   return { content, call, finish, usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion } };
 }

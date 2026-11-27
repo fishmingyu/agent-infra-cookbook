@@ -60,6 +60,7 @@
 .stream-replay .rq-metrics div { display: flex; align-items: baseline; gap: 8px; }
 /* A value that updates keeps its width, so the values after it never move while a replay runs. */
 .stream-replay .rq-metrics output { display: inline-block; min-width: 7ch; }
+.stream-replay .rq-metrics #call-state { min-width: 12ch; }
 /* What the panel is not, said once under the card, out of the way of what it shows. */
 .stream-replay-note {
   margin: 10px 0 0;

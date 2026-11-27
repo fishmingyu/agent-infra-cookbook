@@ -1,5 +1,5 @@
 import { highlightJSON } from "./highlight.mjs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens } from "./request-model.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
@@ -107,7 +107,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
-        if (data) { project(data); renderResult(); addEvent("SSE", JSON.stringify(data).slice(0, 160)); }
+        if (data) { project(data); renderResult(); addEvent("SSE", clipped(JSON.stringify(data))); }
         else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
         sse = "";
       } else sse += event.text + "\n";

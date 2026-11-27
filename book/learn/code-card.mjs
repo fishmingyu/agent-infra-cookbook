@@ -110,8 +110,8 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0) {
   </figure>`;
 }
 
-// Needs a key: the two lessons whose examples call a real model.
-const NEEDS_KEY = new Set(["request", "messages"]);
+// The two examples that call a real model, and so need a key; every other example runs offline.
+const NEEDS_KEY = /-m examples\.(01_chat|02_stream)\b/;
 
 export function codeCardMarkup(lesson, runner = "uv") {
   const snippets = lesson.snippets ?? [];
@@ -137,9 +137,9 @@ export function codeCardMarkup(lesson, runner = "uv") {
             label}</button>`).join("")}</div>
         <div class="code-command"><code data-code-command="${escape(lesson.example)}">${
           escape(command(lesson.example, runner))}</code>${copyButton("Copy the command")}</div>
-        <p class="code-note">${NEEDS_KEY.has(lesson.id)
+        <p class="code-note">${NEEDS_KEY.test(lesson.example)
           ? "Calls a real model: set an API key first, as the README says."
-          : "Runs offline from the repository's root: a scripted model answers, so no API key is needed."}</p>
+          : "Runs offline from the repository’s root, so no API key is needed."}</p>
       </div>` : ""}
     </div>
   </section>`;

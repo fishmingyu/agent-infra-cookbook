@@ -218,7 +218,9 @@
 @media (prefers-reduced-motion: reduce) { .ta-now { transition: none; } }
 /* On the first lesson's page the section stands above the workbench: its heading, the two parts, one sentence. */
 .request-embedded .lead-in { margin: 0 0 20px; }
-.request-embedded .lead-section, .request-embedded .lead-section.is-figure-first { padding-bottom: 0; }
+.request-embedded .lead-section { padding-bottom: 0; }
+/* The picture's card keeps the gap a section leaves over the rule under it. */
+.request-embedded .lead-section.is-figure-first { padding-bottom: 28px; }
 /* A section may put its figure before its sentence, when the picture is the definition. */
 .lead-section.is-figure-first .lead-figure { margin: 4px 0 16px; }
 /* A section that ends on the sentence handing over what follows stands close to it. */
@@ -480,8 +482,12 @@
 }
 /* Streaming, one cycle every 4.2 seconds. Pieces leave the model one after another without waiting for the one
    before. Under the Model Client they are one box; whole, it rises behind the Model Client and rides the arrow to
-   the Loop while the next pieces are already on their way. */
-.sf-stream { display: grid; grid-template-columns: 148px 190px 148px 190px 148px; align-items: center; justify-content: safe center; gap: 12px 0; margin: 2px 4px; }
+   the Loop while the next pieces are already on their way. The arrows are `--lane` long, so a narrower column can
+   shorten them and keep the motion. */
+.sf-stream {
+  --lane: 190px; display: grid; grid-template-columns: 148px var(--lane) 148px var(--lane) 148px; align-items: center;
+  justify-content: safe center; gap: 12px 0; margin: 2px 4px;
+}
 /* It stands over the workbench it leads into, so its frame takes the workbench's width. */
 .lead-section.is-figure-first .lead-figure:has(> .sf-stream) { width: auto; }
 .sf-piece {
@@ -497,16 +503,16 @@
 .sf-joined .sf-seg-4 { animation-name: sf-seg-4; animation-delay: 3.65s; }
 @keyframes sf-piece {
   0% { opacity: 1; transform: translate(54px, -50%); }
-  42.86% { opacity: 1; transform: translate(-182px, -50%); }
-  43.33%, 100% { opacity: 0; transform: translate(-182px, -50%); }
+  42.86% { opacity: 1; transform: translate(calc(8px - var(--lane)), -50%); }
+  43.33%, 100% { opacity: 0; transform: translate(calc(8px - var(--lane)), -50%); }
 }
 @keyframes sf-joined {
   0% { opacity: 0; transform: translate(0, 0); }
   2% { opacity: 1; transform: translate(0, 0); }
   52.38% { opacity: 1; transform: translate(0, 0); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
   60.71% { opacity: 1; transform: translate(0, calc(-50% - 34px)); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
-  89.29% { opacity: 1; transform: translate(-338px, calc(-50% - 34px)); }
-  90.48%, 100% { opacity: 0; transform: translate(-338px, calc(-50% - 34px)); }
+  89.29% { opacity: 1; transform: translate(calc(-148px - var(--lane)), calc(-50% - 34px)); }
+  90.48%, 100% { opacity: 0; transform: translate(calc(-148px - var(--lane)), calc(-50% - 34px)); }
 }
 @keyframes sf-seg-0 { 0% { opacity: 0; } 2%, 90.71% { opacity: 1; } 91.19%, 100% { opacity: 0; } }
 @keyframes sf-seg-1 { 0% { opacity: 0; } 2%, 78.81% { opacity: 1; } 79.29%, 100% { opacity: 0; } }
@@ -514,12 +520,93 @@
 @keyframes sf-seg-3 { 0% { opacity: 0; } 2%, 55% { opacity: 1; } 55.48%, 100% { opacity: 0; } }
 @keyframes sf-seg-4 { 0% { opacity: 0; } 2%, 43.1% { opacity: 1; } 43.57%, 100% { opacity: 0; } }
 /* Without motion each picture rests with its boxes on their arrows: a request and a response between the two
-   parts, and the whole reply between the Model Client and the Loop. */
+   parts, and the whole reply between the Model Client and the Loop, with the reply's first pieces still on the
+   Model's arrow, so the picture shows them arriving apart. */
 @media (prefers-reduced-motion: reduce) {
   .sf-piece, .sf-joined, .sf-joined i, .sf-there, .sf-back { animation: none; }
   .sf-joined, .sf-joined i, .sf-there, .sf-back { opacity: 1; }
-  .sf-joined { transform: translate(-169px, calc(-50% - 34px)); }
+  .sf-joined { transform: translate(calc(-74px - var(--lane) / 2), calc(-50% - 34px)); }
   .sf-there, .sf-back { left: 50%; right: auto; transform: translate(-50%, -50%); }
+  .sf-piece { opacity: 1; transform: translate(calc(66px - var(--lane) + var(--i) * 44px), -50%); }
+  .sf-piece:nth-child(n + 4) { visibility: hidden; }
+}
+/* The two pictures fit the column they stand in. Where it is narrower than the stream's full width, its arrows
+   shorten; where it is narrower still, as on a phone, a picture stands upright: the parts one over another and the
+   arrows running down between them, so every part stands whole. What travels keeps its timing and goes up or down
+   instead of across. */
+.lead-section:has(.sf-trip, .sf-stream) { container: moving / inline-size; }
+@container moving (max-width: 920px) {
+  .sf-stream { --lane: 130px; }
+  @media (prefers-reduced-motion: reduce) { .sf-stream .sf-piece:nth-child(n + 3) { visibility: hidden; } }
+}
+@container moving (max-width: 760px) {
+  .sf-stream {
+    --lane: 80px; grid-template-columns: 148px auto; grid-template-rows: 44px var(--lane) 44px var(--lane) 44px;
+    justify-content: start; gap: 0 16px;
+  }
+  .sf-stream > :nth-child(1) { grid-area: 1 / 1; }
+  .sf-stream > :nth-child(2) { grid-area: 2 / 1; }
+  .sf-stream > :nth-child(3) { grid-area: 3 / 1; }
+  .sf-stream > :nth-child(4) { grid-area: 4 / 1; }
+  .sf-stream > :nth-child(5) { grid-area: 5 / 1; }
+  .sf-stream > .sf-joined { grid-area: 3 / 2; justify-self: start; align-self: center; animation-name: sf-joined-up; }
+  .sf-stream .sf-piece { left: 50%; right: auto; top: 0; transform: translate(-50%, calc(var(--lane) + 8px)); animation-name: sf-piece-up; }
+  .sf-stream > .sf-lane { align-self: stretch; height: auto; margin: 8px 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .sf-stream > .sf-joined { transform: translate(calc(-90px - 50%), calc(-22px - var(--lane) / 2)); }
+    .sf-stream .sf-piece { transform: translate(-50%, calc(var(--i) * 32px)); }
+    .sf-stream .sf-piece:nth-child(n + 3) { visibility: hidden; }
+  }
+}
+@container moving (max-width: 540px) {
+  .sf-trip { --lane: 80px; grid-template-columns: repeat(2, 124px); grid-template-rows: 44px var(--lane) 44px; gap: 0 16px; }
+  .sf-trip > .sf-part:first-child { grid-area: 1 / 1 / 2 / 3; }
+  .sf-trip > .sf-part:last-child { grid-area: 3 / 1 / 4 / 3; }
+  .sf-trip > .sf-lane { grid-row: 2; align-self: stretch; height: auto; margin: 8px 0; }
+  .sf-trip > .sf-lane.is-there { grid-column: 1; }
+  .sf-trip > .sf-lane:not(.is-there) { grid-column: 2; }
+  .sf-trip .sf-there, .sf-trip .sf-back { left: 50%; right: auto; top: 0; }
+  .sf-trip .sf-there { transform: translate(-50%, calc(-100% - 8px)); animation-name: sf-there-down; }
+  .sf-trip .sf-back { transform: translate(-50%, calc(var(--lane) + 8px)); animation-name: sf-back-up; }
+  @media (prefers-reduced-motion: reduce) {
+    .sf-trip .sf-there, .sf-trip .sf-back { transform: translate(-50%, calc(var(--lane) / 2 - 50%)); }
+  }
+}
+/* An upright arrow: its line turned to run down, its head at the end it points to. */
+@container moving (max-width: 760px) {
+  .sf-stream > .sf-lane.is-upright > svg:first-of-type { inset: 50% auto auto 50%; width: calc(var(--lane) - 16px); transform: translate(-50%, -50%) rotate(90deg); }
+  .sf-stream > .sf-lane.is-upright .sf-lane-head { left: 50%; top: 0; transform: translateX(-50%) rotate(90deg); }
+}
+@container moving (max-width: 540px) {
+  .sf-trip > .sf-lane.is-upright > svg:first-of-type { inset: 50% auto auto 50%; width: calc(var(--lane) - 16px); transform: translate(-50%, -50%) rotate(90deg); }
+  .sf-trip > .sf-lane.is-upright.is-there > svg:first-of-type { transform: translate(-50%, -50%) rotate(90deg) scaleX(-1); }
+  .sf-trip > .sf-lane.is-upright .sf-lane-head { left: 50%; top: 0; transform: translateX(-50%) rotate(90deg); }
+  .sf-trip > .sf-lane.is-upright.is-there .sf-lane-head { right: auto; top: auto; bottom: 0; transform: translateX(-50%) rotate(-90deg); }
+}
+@keyframes sf-there-down {
+  0%, 6.82% { opacity: 1; transform: translate(-50%, calc(-100% - 8px)); }
+  38.64% { opacity: 1; transform: translate(-50%, calc(var(--lane) + 8px)); }
+  39.09%, 100% { opacity: 0; transform: translate(-50%, calc(var(--lane) + 8px)); }
+}
+@keyframes sf-back-up {
+  0%, 49.55% { opacity: 0; transform: translate(-50%, calc(var(--lane) + 8px)); }
+  50% { opacity: 1; transform: translate(-50%, calc(var(--lane) + 8px)); }
+  81.82% { opacity: 1; transform: translate(-50%, calc(-100% - 8px)); }
+  82.27%, 100% { opacity: 0; transform: translate(-50%, calc(-100% - 8px)); }
+}
+@keyframes sf-piece-up {
+  0% { opacity: 1; transform: translate(-50%, calc(var(--lane) + 8px)); }
+  42.86% { opacity: 1; transform: translate(-50%, calc(-100% - 8px)); }
+  43.33%, 100% { opacity: 0; transform: translate(-50%, calc(-100% - 8px)); }
+}
+/* Upright, the whole reply waits beside the Model Client, goes in behind it, and rides the arrow up to the Loop. */
+@keyframes sf-joined-up {
+  0% { opacity: 0; transform: translate(0, 0); }
+  2% { opacity: 1; transform: translate(0, 0); }
+  52.38% { opacity: 1; transform: translate(0, 0); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  60.71% { opacity: 1; transform: translate(calc(-90px - 50%), 0); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  89.29% { opacity: 1; transform: translate(calc(-90px - 50%), calc(-44px - var(--lane))); }
+  90.48%, 100% { opacity: 0; transform: translate(calc(-90px - 50%), calc(-44px - var(--lane))); }
 }
 /* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. */
 .sf-groups { display: grid; gap: 18px; }

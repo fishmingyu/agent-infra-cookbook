@@ -126,10 +126,10 @@ const ASYNC_ROWS = [["page", "read_html", "Page", "Read Page"], ["sheet", "read_
   ["style", "read_style", "Style", "Read Style"], ["contacts", "fetch_contacts", "Contacts", "Find Contacts"]];
 
 export const lessonDiagrams = {
-  // examples/54_retries.py: the API answers the July receipts request with 429 and then 503, then the reply, and the
-  // loop's next request with 400. The waits are the client's own (agent/model/client.py): what retry-after says, and
-  // for the second retry 0.5 s doubled once, less up to a quarter at random, drawn at its longest. How long an attempt
-  // takes is the example's. The example names shorter waits, so it runs in about a second.
+  // examples/54_retries.py: the API answers the July receipts request with 429 and retry-after: 2 and then 503, then
+  // the reply, and the loop's next request with 400. The waits are the client's own (agent/model/client.py): the 2 s
+  // retry-after says, and for the second retry 0.5 s doubled once, less up to a quarter at random, drawn at its
+  // longest. The example's server answers at once; here an attempt takes a second, and the reply two.
   retries: {
     title: "Sorting the July Receipts Through a 429 and a 503",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
@@ -137,7 +137,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: 9,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
-    axis: "Example Time (s)",
+    axis: "Time (s)",
     rows: [row("Loop", "loop"), row("Model Client", "client"), row("Model API")],
     cells: [
       bar("loop-request-1", 0, 0, 7, "Request 1"),

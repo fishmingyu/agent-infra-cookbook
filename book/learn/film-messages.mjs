@@ -28,7 +28,7 @@ function messagesFilm({ history = true } = {}) {
   const commit = () => kept.forEach((m) => delete m.pending);
 
   f.phase("Turn 1", "The app sends its list and the model answers from it, keeping no record. The app must keep the reply itself.");
-  kept.push(f.segment("you", "my name is Ada", 1));
+  kept.push(f.segment("you", "My name is Ada.", 1));
   f.event("you", '"My name is Ada."', 'You type the first message. The app keeps it in its list, messages, with role "user".', {
     size: "+1 msg",
     seen: true,
@@ -60,7 +60,7 @@ function messagesFilm({ history = true } = {}) {
   );
   // Nothing of the first request is left: the next one is built from the app's list alone.
   send([]);
-  kept.push(f.segment("you", "what is my name?", 1));
+  kept.push(f.segment("you", "What is my name?", 1));
   f.event("you", '"What is my name?"', "Your second message joins the app's list, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
@@ -90,7 +90,7 @@ function messagesFilm({ history = true } = {}) {
       ? "The model finds the name in the request it was sent. Conversation memory is the list your program keeps and resends."
       : "The model answered correctly from what it was sent. The bug is the line that built the request.",
   );
-  kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know.", 1, { pending: true }));
+  kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know your name.", 1, { pending: true }));
   f.event(
     "model",
     history ? '"Your name is Ada."' : `"I don't know your name."`,

@@ -81,15 +81,15 @@ test("the messages film sends only what the app puts in the request", () => {
   const full = run("messages", { history: true });
   const [, second] = full.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(second.bars.request), labels(second.bars.kept));
-  assert.equal(second.bars.request[0].label, "my name is Ada");
+  assert.equal(second.bars.request[0].label, "My name is Ada.");
   assert.ok(full.some((e) => e.actor === "model" && e.seen && e.label.includes("Ada")));
   assert.ok(!full.some((e) => e.skipped && e.actor === "model" && e.label.includes("Ada")));
   assert.equal(full.at(-1).counter.value, "3 / 4");
 
   const alone = run("messages", { history: false });
   const [, last] = alone.filter((e) => e.label.startsWith("chat("));
-  assert.deepEqual(labels(last.bars.request), ["what is my name?"]);
-  assert.ok(labels(last.bars.kept).includes("my name is Ada"), "the fact is kept but not sent");
+  assert.deepEqual(labels(last.bars.request), ["What is my name?"]);
+  assert.ok(labels(last.bars.kept).includes("My name is Ada."), "the fact is kept but not sent");
   assert.ok(alone.some((e) => e.skipped && e.actor === "runtime" && e.label.includes("My name is Ada")));
   assert.ok(alone.some((e) => e.actor === "model" && e.seen && e.label.includes("don't know")));
   assert.equal(alone.at(-1).counter.value, "1 / 4");
@@ -101,13 +101,13 @@ test("the system film puts one rule in front of each request and never in the se
   assert.equal(posts.length, 2);
   for (const post of posts) {
     const [head, ...rest] = post.bars.request;
-    assert.equal(head.actor, "session", "the rule is the first segment of the request");
+    assert.equal(head.actor, "runtime", "the rule is the first segment of the request, in the app's colour");
     assert.equal(head.label, "one sentence");
     assert.equal(head.message.content, "Answer in one sentence.");
     assert.deepEqual(labels(rest), labels(post.bars.kept));
   }
   // The rule is never stored: no state of the session holds it.
-  for (const e of all) assert.ok(e.bars.kept.every((m) => m.actor !== "session"), e.label);
+  for (const e of all) assert.ok(e.bars.kept.every((m) => m.actor !== "runtime"), e.label);
   assert.equal(all.at(-1).bars.kept.length, 4);
   // The rule is set once, before the first question. No row and no line of the code sets it again, and the film
   // offers no setting: a lesson that compares nothing has none.
@@ -129,7 +129,10 @@ test("the system film keeps the next request in view between turns", () => {
   const sent = all.filter((e) => e.label.startsWith("chat("));
   for (const e of sent) {
     assert.equal(e.view.title, "Sent request");
-    const shown = e.view.code.slice(2, -1).map((line) => JSON.parse(line.replace(/,$/, "")));
+    // Each message stands on two lines, its role and then its content.
+    const lines = e.view.code.slice(2, -1);
+    const shown = lines.filter((_, at) => at % 2 === 0).map((line, at) => JSON.parse((line + lines[2 * at + 1]).replace(/,$/, "")));
     assert.deepEqual(shown, e.bars.request.map((m) => m.message));
+    assert.ok(e.view.code.every((line) => line.length <= 52), "no line passes the film's 52 characters");
   }
 });

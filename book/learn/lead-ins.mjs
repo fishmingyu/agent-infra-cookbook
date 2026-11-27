@@ -149,8 +149,9 @@ export function map(parts, links, { gap = 88 } = {}) {
 // joins them as they arrive, and the Loop gets the reply whole. The pieces are the reply of lesson 02.
 const PIECES = ["Hel", "lo", ",", " Ada", "."];
 // An arrow between two parts of a picture that keeps moving, and what rides it. It points left, or right for
-// `there`. What rides it comes out from under the part it leaves and goes in under the part it reaches.
-const lane = (body = "", there = false) => `<span class="sf-lane${there ? " is-there" : ""}">${body}<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+// `there`. What rides it comes out from under the part it leaves and goes in under the part it reaches. On a phone the
+// arrow stands upright, pointing down for `there` and up otherwise (lead-ins.css).
+const lane = (body = "", there = false) => `<span class="sf-lane is-upright${there ? " is-there" : ""}">${body}<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
   <path d="M100 5H1"/></svg><svg class="sf-lane-head" viewBox="0 0 8 10" aria-hidden="true"><path d="M7 1 2 5l5 4"/></svg></span>`;
 // Two parts and a round trip that keeps playing: one thing rides the upper arrow there, then another rides the
 // lower arrow back. Each is named on itself, so the arrows carry no word.

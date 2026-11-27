@@ -95,7 +95,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // back, each named on itself, so no arrow carries a word.
   const trip = leadIn("request", "before");
   assert.ok(trip.includes('class="sf-box sf-there">request<') && trip.includes('class="sf-box sf-back">response<'));
-  assert.ok(trip.includes('class="sf-lane is-there"') && !trip.includes("<small>"));
+  assert.ok(trip.includes('class="sf-lane is-upright is-there"') && !trip.includes("<small>"));
   // An arrow of such a picture carries a word or two: the figure under it says what travels and why.
   for (const picture of [loop, placed])
     for (const [, name] of picture.matchAll(/<small style="[^"]*">([^<]+)<\/small>/g)) assert.ok(name.split(" ").length <= 2, name);

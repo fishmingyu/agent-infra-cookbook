@@ -65,7 +65,8 @@ test("the table marks a status as sent again exactly when the client's rule retr
 test("the figure plays the example's answers, one attempt each, in order", () => {
   const answers = [...example.matchAll(/^\s+\((\d{3}), (\{[^}]*\})/gm)].map(([, status, headers]) => [Number(status), headers]);
   assert.deepEqual(answers.map(([status]) => status), [429, 503, 200, 400, 503]);
-  assert.match(answers[0][1], /"retry-after-ms": "200"/);
+  // The 429 names the wait the page draws, 2 s, in the header the page shows.
+  assert.match(answers[0][1], new RegExp(`"retry-after": "${ANSWERS[0].retryAfter}"`));
   assert.match(answers[4][1], /"x-should-retry": "false"/);
   const attempts = diagram.cells.filter(item => item.id.startsWith("attempt-")).sort((a, b) => a.column - b.column);
   assert.deepEqual(attempts.map(item => final[item.id].status), ["429", "503", "200", "400"]);

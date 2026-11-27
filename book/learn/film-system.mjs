@@ -28,18 +28,22 @@ function systemFilm() {
   }));
   f.bars.request = request;
   f.bars.kept = kept;
-  const head = f.segment("session", current.short, 1, { message: { role: "system", content: current.text } });
+  // The rule is the app's, set outside the conversation: it takes the app's colour, not the Session's.
+  const head = f.segment("runtime", current.short, 1, { message: { role: "system", content: current.text } });
   const send = () => request.splice(0, request.length, head, ...kept.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);
+  // Each message stands on two lines, its role and then its content, so no line passes the film's 52 characters.
+  // `line` names a line as if each message had one; the view marks the first of that message's two lines.
   const inspect = (line = null) => ({
     title: preview ? "Next request preview" : "Sent request",
     code: [
       `system = ${JSON.stringify(current.text)}`,
       "request = [",
-      ...request.map(({ message }) => `  {"role": ${JSON.stringify(message.role)}, "content": ${JSON.stringify(message.content)}},`),
+      ...request.flatMap(({ message }) => [`  {"role": ${JSON.stringify(message.role)},`,
+        `   "content": ${JSON.stringify(message.content)}},`]),
       "]",
     ],
-    line,
+    line: line === null || line === 0 ? line : 2 + 2 * (line - 2),
   });
   const initialView = inspect();
   const record = (actor, label, note, { viewLine = null, ...extra } = {}) =>

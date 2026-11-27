@@ -713,8 +713,7 @@ test("the loop film asks again until a reply has no tool calls, however many req
   const run = (task) => filmEvents("loop", { task }).events;
   for (const [task, requests, calls, stored] of [
     ["hello", 1, 0, 2],
-    ["files", 2, 2, 5],
-    ["copy", 3, 2, 6],
+    ["sum", 3, 3, 7],
   ]) {
     const events = run(task);
     assert.equal(events.at(-1).counter.value, String(requests), task);
@@ -726,17 +725,13 @@ test("the loop film asks again until a reply has no tool calls, however many req
     // The app's own steps are drawn as the grey rows the earlier lessons use.
     for (const e of events.filter((e) => e.actor === "loop")) assert.ok(e.aside, e.label);
   }
-  // A reply may carry text beside its calls; the loop reads only the calls.
-  const spoken = run("copy").findIndex((e) => e.label === 'content: "OK."\ntool_calls: read_file("notes.txt")');
-  assert.equal(run("copy")[spoken + 1].label, "execute the tool");
   // One reply may ask for two calls; a call that needs an earlier result waits for the next request.
-  const labels = (task) => run(task).map((e) => e.label);
-  assert.ok(labels("files").some((label) => label.includes('read_file("a.txt"), read_file("b.txt")')));
-  const copy = labels("copy");
-  assert.ok(copy.indexOf('read_file("notes.txt") → "hi Ada"') < copy.indexOf("request #2 → model · 3 messages"));
-  assert.ok(copy.indexOf("request #2 → model · 3 messages") < copy.indexOf('tool_calls: write_file("copy.txt", "hi Ada")'));
+  const sum = run("sum").map((e) => e.label);
+  assert.ok(sum.includes("tool_calls: add(2, 3), add(4, 5)"));
+  assert.ok(sum.indexOf("add(4, 5) → 9") < sum.indexOf("request #2 → model · 4 messages"));
+  assert.ok(sum.indexOf("request #2 → model · 4 messages") < sum.indexOf("tool_calls: add(5, 9)"));
   // A reply and its results enter history as one batch: a request never carries a part of one.
-  for (const task of ["files", "copy"]) {
+  for (const task of ["sum"]) {
     const events = run(task);
     for (const [i, e] of events.entries()) {
       if (e.label.startsWith("request #")) assert.ok(events[i - 1].bars.history.every((m) => !m.pending), `${task}: ${e.label}`);

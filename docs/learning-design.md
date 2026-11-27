@@ -290,9 +290,14 @@ Seeking and reduced motion update directly. The prose locates decoding inside
 provider generation, outside the harness. This example chooses the most
 probable allowed token to keep the focus on schema enforcement.
 
-Both figures retain their mounted scene elements across frames, and beside Play
-each has a step back and a step on: on plays the step's own motion, back shows
-the step before as it ended. One persistent blue mark, with no outline, moves
+Both figures retain their mounted scene elements across frames. Each is a stage:
+its title, the example it plays, in a band over the scene, and beside Play a step
+back, a step on and the step it stands on and the last. On goes to the next step
+and plays its motion, back shows the step before as it ended, and Play plays the
+step the figure stands on. A step taken while the last one still moves shows its
+frame settled, so quick presses never leave a frame half drawn. Play does not
+scroll the page. Below 600 pixels the candidates stand one under another, each a
+row with its token, its status and its probability. One persistent blue mark, with no outline, moves
 between decoding stages as a stretch: the edge it is heading with goes first
 and the other catches up. Captions stack in one reserved
 grid slot so text changes do not move the controls. Pausing preserves scene
@@ -308,7 +313,11 @@ without string-encoding the JSON. Both code panes use the small reading size.
 
 The figure plays on the parts of the runtime, which stand over the two panes:
 the Interface, the Loop and Tools above, the Model Client and the model below,
-each link one line with a head at both ends. One grey box rides those lines as
+each link one line with a head at both ends. A narrower figure closes up the
+columns while the widest box still rests on a line between two parts; narrower
+still the parts stand in three rows of two (the Interface over the Loop over the
+Model Client, Tools and the model beside them), and where even then a line is
+shorter than the box, as on a phone, the box travels as a dot in its colour. One grey box rides those lines as
 the steps go, named for what it is: the prompt and the schema go from the
 Interface through the Loop and the Model Client to the model; a tool call comes
 back to the Loop and goes on to Tools; a refused call returns to the model as an
@@ -327,7 +336,15 @@ value comparison. Pausing freezes the box and the typing. A step played ends
 with its box under the part it reached; a step only shown, by seeking, stepping
 back or with reduced motion, stands the box on the last arrow of its way.
 Only validated input becomes the answer. This failure example explicitly uses
-`strict: false`; it does not imply strict generation emits invalid tool inputs.
+`strict: false`, and the note under the figure says so: with strict tool calling
+the provider would constrain the input as it does an answer.
+
+The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
+for the schema in `response_format`, `parse_output` checks each answer, and one
+that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+prints, three answers and two notices, each with its role's chip, which
+`tests/book_output.test.mjs` compares with the example run for real. The lesson
+is in the newer form, with no idea to keep, as a deep dive.
 
 A step lasts as long as its box travels at 200 pixels a second, slow enough to
 read its name on the way, then holds for 0.8 seconds; the six reach acceptance

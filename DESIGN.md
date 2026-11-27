@@ -214,10 +214,11 @@ hover, keyboard focus or tap, connected with `aria-describedby`. Response metric
 and view tabs have hover descriptions. The response leads the inspector, with
 Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
 switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
-sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply uses a scoped 16px Georgia/serif
-font for model output, while the surrounding interface keeps Lab Sans. A single
+sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply
+is set in Lab Sans, as the rest of the page is. A single
 compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
-and Tokens as "9 in · 44 out". What the workbench is not (a scripted model; nothing leaves the page) is one line
+and Tokens as "9 in · 44 out", its values in the sans with figures of one width. On a phone Send takes a row of its
+own over the response's tabs. What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height inside one shared scroll area.
 On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
@@ -331,7 +332,8 @@ in the configuration column. Status uses text as well as semantic colour.
   of text it replaced, so a bar keeps its height. A bar's name and status never leave it: the name ends in an
   ellipsis, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title says both.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
-  Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
+  Tools walkthrough shows two panes per stage, with the transport under them: a step back, Play and a step on, and
+  the stage it stands on and the last; each stage tells the code card which lines it runs. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
   the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
   a Python mark and a name under the card it is registered as, beside the definition of one. A card and a function
@@ -537,7 +539,8 @@ matching tool names, paths and call ids share a highlight. The walkthrough uses 
 Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the assembled
 response on the left, the raw response, the raw request and the stream events on the right. Its Try It heading
 carries the switch and Send on its row, outside the card, so the card holds only what comes back; the state of a
-send stands in the status row, as in the first lesson. The switch turns the stream off, and the same response then arrives
+send stands in the status row, as in the first lesson, with the tool call's: arriving while its arguments stream,
+ready to run once the response has finished. The switch turns the stream off, and the same response then arrives
 whole. It sends nothing, and says so in one line under the card.
 
 A film's code is coloured by the book's one rule for code, described under

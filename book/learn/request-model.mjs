@@ -54,6 +54,8 @@ export function requestBody(s) {
 }
 /** A reply's token counts as the status bar shows them: "9 in · 44 out", or "—" before there are any. */
 export const tokens = (usage) => usage?.prompt_tokens == null ? "—" : `${usage.prompt_tokens} in · ${usage.completion_tokens ?? "—"} out`;
+/** An event's data as an Events row shows it: at most `limit` characters, and an ellipsis where it was cut. */
+export const clipped = (text, limit = 160) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
 export function emptyResult() {
   return { content: "", reasoning: "", calls: [], usage: null, finish: null, model: null };
