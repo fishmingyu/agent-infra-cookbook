@@ -1556,7 +1556,10 @@ li {
   display: inline-grid; vertical-align: 1px; min-height: 0; height: 20px; margin-left: 10px; padding: 0 8px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--muted); font: 600 var(--text-xs) / 18px var(--sans); cursor: pointer;
+  /* Where it stands over the line's end, the words fade into it rather than stop at its edge. */
+  box-shadow: -18px 0 10px -4px var(--chip), 12px 0 0 2px var(--chip);
 }
+.code-line.is-step .code-fold { box-shadow: -18px 0 10px -4px var(--accent-pale), 12px 0 0 2px var(--accent-pale); }
 .code-fold:hover { color: var(--ink); background: var(--hover); }
 .code-fold > span { grid-area: 1 / 1; }
 .code-fold > span::after { content: attr(data-text); }
