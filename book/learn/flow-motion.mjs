@@ -82,7 +82,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     else if (!was.show && now.show) kind = play && moved && before.origins?.includes(key) ? "emerge" : "appear";
     // A thing taken out of sight somewhere else is carried there, unless a stage starts and lets it go.
     else if (was.show && !now.show) kind = play && moved && !start ? "carry" : "leave";
-    if (kind) things[key] = { kind, look, from: was.at, to: now.at };
+    // A thing a step starts to use lights up: what the step does is there, as on a line it starts to use.
+    if (kind) things[key] = { kind, look, from: was.at, to: now.at, lit: now.show && after.active.includes(key)
+      && !before.active.includes(key) };
   }
   const ids = boxes.map(({ id }) => id);
   const changed = new Set(ids.filter(id => partLook(before, id) !== partLook(after, id)));
@@ -107,7 +109,18 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   }
   const draws = {};
   const first = moving.length ? Math.min(...moving.map(([, item]) => item.depart)) : lead;
-  for (const lane of lit) draws[lane.id] = { draw: true, depart: first, land: first + Math.round(MOTION.travel * LANDS) };
+  // Lines a step starts to use draw in the order the step names them, each once what lands in the part it leaves
+  // has landed there, so Context loads from Session after the save reaches Session; the first set off together.
+  const chain = [...lit].sort((a, b) => after.active.indexOf(a.id) - after.active.indexOf(b.id));
+  for (const lane of chain) {
+    const source = holders(boxes, lineEnds(lane)[0])[0];
+    const fed = source === undefined ? [] : [
+      ...chain.filter(other => draws[other.id] && holders(boxes, lineEnds(other)[1]).includes(source))
+        .map(other => draws[other.id].land),
+      ...moving.filter(([, item]) => holders(boxes, item.to).includes(source)).map(([, item]) => item.land)];
+    const depart = Math.max(first, ...fed);
+    draws[lane.id] = { draw: true, depart, land: depart + Math.round(MOTION.travel * LANDS) };
+  }
   const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: lineEnds(lane)[1], land: draws[lane.id].land }))];
   const landed = arrivals.length ? Math.max(...arrivals.map(item => item.land)) : 0;
   // The moment what lands at a point, or in a part, arrives.
@@ -156,39 +169,104 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   return { mode, things, parts, lanes: lines, metrics, end: Math.max(0, ...ends) };
 }
 
+// The spans a follow keeps in view, each the stage's x from `from` to `to`, `at` the moment it acts and `head` the
+// left edge of the part it starts in, where that part names itself.
+const extent = items => [Math.min(...items.map(item => item.from)), Math.max(...items.map(item => item.to))];
+const headOf = (boxes, point) => boxes.find(({ id }) => id === holders(boxes, point)[0])?.box[0] ?? point[0];
+const thingSpan = (boxes, [x, y], width = 0) => ({ from: x - width / 2, to: x + width / 2, head: headOf(boxes, [x - width / 2, y]) });
+const focusOf = (spans, last, move = null) =>
+  ({ span: extent(spans), last: extent(last), head: Math.min(...last.map(item => item.head)), move });
+
 // What a frame acts on, for a stage that scrolls inside its card to keep in view, as on a phone: `span`, the stage's
-// x from its left to its right, and `last`, the same for what the frame finishes with. `plan` is the frame's own
-// motion (`play`), `after` the state it ends in, and `widths` each thing's width, so a card is kept whole. What a
-// frame acts on is where each thing that travels, comes out, is carried or appears ends up, the end of each line it
-// starts to draw, and the part whose gate acts; a frame that does none of that keeps in view what changes its look,
-// and else where a thing fades out. Null when nothing changes.
+// x from its left to its right; `last`, the same for what the frame finishes with; `head`, where the part `last`
+// starts in names itself; and `move`, what travels to `last`, from `source`, as `{ key }` for a thing or `{ lane }`
+// for a line, with the x its middle leaves from and lands at. `plan` is the frame's own motion (`play`), `after` the
+// state it ends in, and `widths` each thing's width, so a card is kept whole.
+// What a frame acts on, the strongest first: each thing that travels, comes out, is carried or glides, and each that
+// appears where a line the frame draws sets off; else the end of each line it starts to draw, each other thing that
+// appears and each thing a step starts to use, as a row of a panel that lights; else the part whose gate acts. What
+// it finishes with is the latest of the strongest. A frame that does none of that keeps in view what it names as its
+// subject (`about`), else what changes its look, and else where a thing fades out. Null when nothing changes.
 export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
-  const thing = ([key, item]) => {
-    const [x] = item.kind === "leave" ? item.from : item.to, half = (widths[key] ?? 0) / 2;
-    return { from: x - half, to: x + half, at: item.land ?? item.moment ?? 0 };
-  };
+  const thing = ([key, item]) => ({ ...thingSpan(boxes, item.kind === "leave" ? item.from : item.to, widths[key]),
+    at: item.land ?? item.moment ?? 0, key, item });
   const moves = Object.entries(plan.things);
-  const of = (kinds) => moves.filter(([, item]) => kinds.includes(item.kind)).map(thing);
+  const of = (test) => moves.filter(([, item]) => test(item)).map(thing);
   const gate = boxes.find(({ id }) => id === after.gate);
-  const acts = [...of(["travel", "emerge", "carry", "appear", "glide"]),
-    ...lanes.filter(lane => lane.id && plan.lanes[lane.id]?.draw && laneEnds(lane))
-      .map(lane => ({ from: laneEnds(lane)[1][0], to: laneEnds(lane)[1][0], at: plan.lanes[lane.id].land })),
-    ...(gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0 }] : [])];
-  const spans = acts.length ? acts : of(["look"]).length ? of(["look"]) : of(["leave"]);
+  const drawn = lanes.filter(lane => lane.id && plan.lanes[lane.id]?.draw && laneEnds(lane));
+  // A thing that appears in the part a line it starts to draw leaves is what sends it: it stays the subject.
+  const sends = item => item.kind === "appear" && drawn.some(lane => holders(boxes, item.to)[0] !== undefined
+    && holders(boxes, laneEnds(lane)[0]).includes(holders(boxes, item.to)[0]));
+  const ranked = [
+    of(item => TRAVELS.has(item.kind) || item.kind === "glide" || sends(item)),
+    [...drawn.map(lane => {
+      const [[start], end] = laneEnds(lane);
+      return { from: end[0], to: end[0], at: plan.lanes[lane.id].land, head: headOf(boxes, end), lane: lane.id, start };
+    }), ...of(item => (item.kind === "appear" && !sends(item)) || (item.kind === "look" && item.lit))],
+    gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0, head: gate.box[0] }] : [],
+  ];
+  const acts = ranked.flat();
+  if (!acts.length) {
+    const named = flowSubject(after, { boxes }, widths);
+    if (named) return named;
+  }
+  const spans = acts.length ? acts : of(item => item.kind === "look").length ? of(item => item.kind === "look")
+    : of(item => item.kind === "leave");
   if (!spans.length) return null;
-  const span = (items) => [Math.min(...items.map(item => item.from)), Math.max(...items.map(item => item.to))];
-  const end = Math.max(...spans.map(item => item.at));
-  return { span: span(spans), last: span(spans.filter(item => item.at === end)) };
+  const strongest = acts.length ? ranked.find(group => group.length) : spans;
+  const end = Math.max(...strongest.map(item => item.at));
+  const last = strongest.filter(item => item.at === end);
+  // What carries the reader's eye to the end: a thing on its way there, or else the tip of a line drawn there.
+  const goes = last.find(item => TRAVELS.has(item.item?.kind) && item.item.from[0] !== item.item.to[0]);
+  const tip = last.find(item => item.lane && item.start !== item.from);
+  const move = goes ? { key: goes.key, from: goes.item.from[0], to: goes.item.to[0],
+    source: extent([thingSpan(boxes, goes.item.from, widths[goes.key])]) }
+    : tip ? { lane: tip.lane, from: tip.start, to: tip.from, source: [tip.start, tip.start] } : null;
+  return focusOf(spans, last, move);
+}
+
+// What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, as a
+// focus of the stage's x. Null when it names none.
+export function flowSubject(state, { boxes }, widths = {}) {
+  const items = (state.about ?? []).flatMap(id => {
+    const part = boxes.find(box => box.id === id);
+    if (part) return [{ from: part.box[0], to: part.box[0] + part.box[2], head: part.box[0], at: 0 }];
+    const thing = state.things[id];
+    return thing?.show ? [{ ...thingSpan(boxes, thing.at, widths[id]), at: 0 }] : [];
+  });
+  return items.length ? focusOf(items, items) : null;
 }
 
 // Where a scroller that shows `width` from `left`, and scrolls as far as `max`, should stand to keep a frame's focus
 // in view, at least `margin` in from either edge; null where it already does. A span that fits is centred; where it
-// is wider than the view, what the frame finishes with is.
-export function followLeft({ span, last }, { left, width, max, margin = 48 }) {
-  const [from, to] = span[1] - span[0] <= width - 2 * margin ? span : last;
-  if (from >= left + margin && to <= left + width - margin) return null;
-  const next = Math.round(Math.max(0, Math.min(max, (from + to - width) / 2)));
-  return Math.abs(next - left) < 1 ? null : next;
+// is wider than the view, what the frame finishes with is. What the frame finishes with may itself be wider than the
+// view, as a bar drawn to scale or a row of a panel is: then its start stands `margin` in from the left, and with it
+// the name of the part it starts in (`head`) where that leaves a third of the view to the thing itself.
+export function followLeft({ span, last, head }, { left, width, max, margin = 48 }) {
+  const room = width - 2 * margin;
+  const [from, to] = span[1] - span[0] <= room ? span : last;
+  const next = to - from <= room
+    ? from >= left + margin && to <= left + width - margin ? left : Math.round((from + to - width) / 2)
+    : Math.round((head !== undefined && from - head <= room * 2 / 3 ? Math.min(head, from) : from) - margin);
+  const clamped = Math.max(0, Math.min(max, next));
+  return Math.abs(clamped - left) < 1 ? null : clamped;
+}
+
+// Where the view goes for a frame, so what the frame sends is seen to leave: `end`, where it stands once the frame
+// has played (followLeft, or null where it stays), and `start`, where it stands as the frame begins, or null where
+// it goes straight to `end`. Where what travels sets off (`move.source`) would show at `end`, or a view centred on
+// both it and the focus would hold them, the view simply goes there; else it starts with the source in view and goes
+// on with what travels to `end`.
+export function followPath(focus, view) {
+  const margin = view.margin ?? 48;
+  const end = followLeft(focus, view);
+  const { move, span } = focus;
+  const [from, to] = move?.source ?? [];
+  if (!move || (from >= (end ?? view.left) && to <= (end ?? view.left) + view.width)) return { start: null, end };
+  const both = [Math.min(span[0], from), Math.max(span[1], to)];
+  if (both[1] - both[0] <= view.width - 2 * margin) return { start: null, end: followLeft({ span: both, last: both }, view) };
+  const start = followLeft({ span: move.source, last: move.source }, view) ?? view.left;
+  return { start, end: followLeft(focus, { ...view, left: start }) ?? start };
 }
 
 // What a change of look animates on a thing and on the stage. A property the stylesheet moves itself it keeps.

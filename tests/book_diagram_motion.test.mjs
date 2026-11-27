@@ -116,7 +116,8 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
   assert.match(player, /strokeDashoffset: length \}/);
   assert.match(player, /node\.removeAttribute\("marker-end"\)/);
   // On a phone a scene with no clock scrolls to what the frame shows anew.
-  assert.match(read("lesson-diagrams.mjs"), /if \(!playhead\) diagram\.grows \? followChange\(before, current\) : followCells\(current\);/);
+  assert.match(read("lesson-diagrams.mjs"),
+    /const pan = playhead \|\| !follows \? null : diagram\.grows \? followChange\(before, current\) : followCells\(current, moving\);/);
   // There the tree is wide enough that a version's name stands beside a Refused pill.
   assert.match(css, /@media \(max-width: 600px\) \{\s*\[data-lesson-diagram="self-edit"\] \.diagram-scene \{ min-width: 860px; \}/);
 });
@@ -148,7 +149,7 @@ test("the sentence says a frame once its motion is over, under Play and the next
   assert.match(source, /const moving = mode === "tick" \|\| mode === "step" \? "play" : "jump";/);
   assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, current, diagram, moving, snapshot\)\);/);
   assert.match(source, /if \(awaitingEvidence && mode === "step"\) \{\n\s+settleDue = [^\n]+\n\s+settling = setTimeout\(settle, said\.at\);/);
-  assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump"\);/);
+  assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump", \{ follows \}\);/);
 });
 
 test("Play moves a frame after the sentence it starts from has been read, and the page's first sentence counts as read", () => {
@@ -350,12 +351,23 @@ test("cause before effect in a flow figure: the source changes, the thing travel
       effects++;
       assert.equal(plan.metrics, Math.max(...lands), where);
     }
-    // A line a step starts to use draws with what travels it.
-    for (const lane of Object.values(plan.lanes).filter(lane => lane.draw)) {
-      if (moving.length) assert.equal(lane.depart, Math.min(...moving.map(item => item.depart)), where);
+    // A line a step starts to use draws with what travels it, or, where it leaves a part that something else of the
+    // step reaches, once that has landed there.
+    const drawn = Object.values(plan.lanes).filter(lane => lane.draw);
+    for (const lane of drawn) {
+      const first = moving.length ? Math.min(...moving.map(item => item.depart)) : Math.min(...drawn.map(each => each.depart));
+      assert.ok(lane.depart === first || lands.includes(lane.depart), where);
     }
   }
   assert.ok(effects > 40, effects);
+  // Saved Facts: Context loads from Session only once the save has reached Session, and uses it once loaded; a
+  // result comes back to the Loop before the Loop saves it (R03).
+  const stored = flowMotionPlan("memory", 0, 1);
+  assert.equal(stored.lanes.load.depart, stored.lanes.keep.land);
+  const saved = flowMotionPlan("memory", 4, 5);
+  assert.deepEqual([saved.lanes.keep.depart, saved.lanes.load.depart], [saved.lanes.return.land, saved.lanes.keep.land]);
+  const sent = flowMotionPlan("memory", 1, 2);
+  assert.equal(sent.lanes.request.depart, sent.lanes.read.land);
   const offsets = id => flowTimeline(id).offsets;
   // The hook acts as the read reaches it, and lets the request go only once it has let go of it.
   const read = flowMotionPlan("hooks", offsets("hooks")[1] + 1, offsets("hooks")[1] + 2);

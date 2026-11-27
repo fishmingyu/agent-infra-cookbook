@@ -118,3 +118,21 @@ export function motionRunner(root) {
 
   return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, pause, resume };
 }
+
+// A figure that scrolls inside its card goes with what travels, as on a phone: `scroller` comes to `start` as the
+// frame begins and holds there, so the source is seen to change and the pill to set off; then it scrolls on to
+// `end` in step with the pill, whose share of its way `share()` reads from where the pill stands, and arrives as the
+// pill lands. Each step closes part of the gap, so the view never jumps, and it stops where the pill stops, as under
+// Pause. `done()` says the pill's motion is over. It returns a function that stops it.
+export function panAlong(scroller, { start, end, share, done }) {
+  let frame = 0, at = scroller.scrollLeft;
+  const step = () => {
+    const over = done();
+    const target = over ? end : start + (end - start) * Math.max(0, Math.min(1, share() ?? 0));
+    at = Math.abs(target - at) < 0.5 ? target : at + (target - at) * 0.35;
+    scroller.scrollLeft = at;
+    frame = over && at === end ? 0 : requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}

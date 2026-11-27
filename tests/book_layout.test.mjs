@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { flowFocusAt, flowState, flowTimeline } from "../book/learn/flow.mjs";
-import { followLeft } from "../book/learn/flow-motion.mjs";
+import { followLeft, followPath } from "../book/learn/flow-motion.mjs";
 import { leadSections, map } from "../book/learn/lead-ins.mjs";
-import { leastUnit } from "../book/learn/lesson-diagrams.mjs";
+import { cellsFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { namedInBar, unnamedInBar } from "../book/learn/player.mjs";
 import { PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
@@ -233,10 +233,132 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
         assert.ok(from >= at + 47 && end <= at + 346 - 47, `${id} ${to}: ${from}–${end} from ${at}`);
     }
   }
-  // The figure scrolls as a frame begins, smoothly, and at once under reduced motion.
+  // The figure scrolls as a frame begins, smoothly, and at once under reduced motion; it opens on its first frame's
+  // subject at once; dragging the slider follows once, to the frame it is let go at.
   const flow = read("flow.mjs");
-  assert.match(flow, /paint\(\);\n {4}follow\(before, current\);/);
-  assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: motion\.reduced\.matches \? "instant" : "smooth" \}\)/);
+  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}if \(follows\) follow\(mode\);/);
+  assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
+  assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
+  assert.match(flow, /if \(opening\) follow\("open"\);/);
+  assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
+  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(timeline && event\.target\.matches\('input\[type="range"\]'\)\) follow\("jump"\);/);
+});
+
+// A phone shows 346px of a flow figure's stage, drawn at 0.8 after 20px of padding.
+const PHONE = { left: 0, width: 346, max: 1040 * 0.8 + 40 - 346 };
+const onPhone = (focus) => ({ ...focus, span: focus.span.map((x) => 20 + x * 0.8), last: focus.last.map((x) => 20 + x * 0.8),
+  head: 20 + focus.head * 0.8, move: focus.move && { ...focus.move, source: focus.move.source.map((x) => 20 + x * 0.8) } });
+const shows = (left, from, to) => 20 + from * 0.8 >= left - 1 && 20 + to * 0.8 <= left + PHONE.width + 1;
+
+test("on a phone what is wider than the view keeps its start in view, and the name of the part it starts in", () => {
+  // The rule: a span wider than the view stands its start 48px in, or the part's name where that leaves a third of
+  // the view to the span; where the name stands farther before it, the start alone; nothing moves where it is so.
+  assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 200 }, PHONE), 200 - 48);
+  assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 0 }, PHONE), 300 - 48);
+  assert.equal(followLeft({ span: [100, 900], last: [300, 900], head: 200 }, { ...PHONE, left: 152 }), null);
+  // Compaction draws each request to scale, wider than a phone shows. Every frame keeps the bars' start and the row
+  // names in view, so the summary that takes the oldest turn's place shows beside "Request · compacted" (R01).
+  const bars = { stored: 680, plain: 680, sent: 680, ask: 680 };
+  assert.equal(flowState("compaction", 1, 3).caption, "Session saves the summary; in the request it takes that turn’s place.");
+  let left = 287;
+  for (let to = 1; to <= flowTimeline("compaction").end; to++) {
+    const focus = flowFocusAt("compaction", to - 1, to, bars);
+    if (!focus) continue;
+    assert.equal(focus.head, 20, String(to));
+    left = followLeft(onPhone(focus), { ...PHONE, left }) ?? left;
+    assert.equal(left, 0, String(to));
+  }
+  // Saved Facts' rows are as wide as their panel: listing the fact in Conversation 2 keeps the panel's left edge, its
+  // role chips and each row's start in view (R09), and so does the last frame, which lights a row in two panels.
+  for (const [from, to] of [[9, 10], [13, 14]]) {
+    const focus = flowFocusAt("memory", from, to, { listed: 560, copy: 560, fact: 560, answer: 560 });
+    assert.equal(focus.head, 400);
+    const at = followLeft(onPhone(focus), PHONE);
+    assert.ok(shows(at, 400, 430 + 84), `${to}: ${at}`);
+  }
+  // Workspace's refused edit names line 5 and line 15: the view keeps line 15 and the file's name whole (R3-C8).
+  assert.equal(flowState("workspace", 2, 2).caption, "That text is on line 5 and on line 15, so nothing is written.");
+  const refused = flowFocusAt("workspace", 10, 11, { l15: 180, askEdit: 200 });
+  assert.ok(shows(followLeft(onPhone(refused), { ...PHONE, left: 115 }) ?? 115, 20, 245));
+});
+
+test("on a phone a flow figure opens on what its first frame is about, and a frame that moves nothing keeps its subject", () => {
+  // Each figure whose first frame names a part or a thing past a phone's view opens on it (R3-C8, R3-S5, N-E12): the
+  // user's task in Workspace Tools' Context, the harness, the parent run, the system prompt.
+  for (const [id, from, to] of [["workspace", 875, 875], ["final-state", 780, 1020], ["budget", 420, 650],
+    ["optimize", 310, 690]]) {
+    const focus = flowFocusAt(id, null, 0);
+    assert.deepEqual(focus.span, [from, to], id);
+    const at = followLeft(onPhone(focus), PHONE);
+    assert.ok(at > 0 && shows(at, focus.head, Math.min(to, focus.head + 200)), `${id} ${at}`);
+  }
+  // A figure whose first frame names nothing opens at its left edge.
+  assert.equal(flowFocusAt("sessions", null, 0), null);
+  // Checkpoints: "The copy is still the file as checkpoint 1 found it" changes nothing; it names Checkpoint 1, and
+  // the view goes back to it from the Workspace (R3-C2).
+  const twelfth = flowTimeline("checkpoints").offsets.findLastIndex((offset) => offset <= 12);
+  assert.equal(flowState("checkpoints", twelfth, 12 - flowTimeline("checkpoints").offsets[twelfth]).caption,
+    "The copy is still the file as checkpoint 1 found it.");
+  const still = flowFocusAt("checkpoints", 11, 12);
+  assert.deepEqual(still.span, [20, 280]);
+  assert.ok(shows(followLeft(onPhone(still), { ...PHONE, left: 311 }) ?? 311, 20, 280));
+});
+
+test("on a phone a flow figure follows what the frame is about: what sends a line, and a row that lights", () => {
+  // Commands: the test's verdict appears in /bin/sh as the import line draws to the Workspace; the view ends on the
+  // verdict the sentence names, not on the line's far end (R3-C1).
+  for (const [to, caption] of [[3, "The tests import the code, and one fails."], [10, "The test needs 2 seconds."],
+    [15, "The test passes after 2 seconds."]]) {
+    const focus = flowFocusAt("commands", to - 1, to);
+    assert.deepEqual([focus.span, focus.last], [[550, 830], [550, 550]], caption);
+  }
+  // Tool Search: as the runtime runs a tool, its row in Tools lights while its result appears in Context. The lit
+  // row counts as what the frame does, and the view goes back from Context to the tool that runs (R3-06).
+  for (const [to, tool, key] of [[10, "calendar_search", "ran"], [12, "calendar_cancel", "cancelled"]]) {
+    const focus = flowFocusAt("discovery", to - 1, to, { [tool]: 440, [key]: 440 });
+    assert.deepEqual(focus.span, [40, 1000]);
+    assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 400 }), 20, 300), tool);
+  }
+  // Durable execution: the order system's reply travels back to the worker, farther than the view shows. The view
+  // stands with the order system as the reply leaves, then goes with it to the worker (ML3-01); where the source
+  // already shows, it starts from where it stands.
+  const reply = flowFocusAt("durable", 3, 4);
+  assert.deepEqual(reply.move, { key: "memo", from: 882, to: 170, source: [882, 882] });
+  assert.deepEqual(followPath(onPhone(reply), { ...PHONE, left: 0 }),
+    { start: Math.min(PHONE.max, Math.round(20 + 882 * 0.8 - 173)), end: Math.round((40 + (170 + 296) * 0.8 - 346) / 2) });
+  assert.deepEqual(followPath(onPhone(reply), { ...PHONE, left: 515 }).start, 515);
+  // A trip that a view centred on it holds goes there at once; one whose source shows where the view ends needs
+  // nothing more than the focus does.
+  assert.deepEqual(followPath({ span: [500, 560], last: [500, 560], move: { source: [340, 360] } }, PHONE),
+    { start: null, end: Math.round((340 + 560 - 346) / 2) });
+  assert.deepEqual(followPath({ span: [100, 160], last: [100, 160], move: { source: [200, 220] } }, PHONE),
+    { start: null, end: null });
+  // The view goes with what travels, in step with it, and stops where it stops (figure-motion.mjs `panAlong`).
+  assert.match(read("figure-motion.mjs"), /export function panAlong\(scroller, \{ start, end, share, done \}\)/);
+  assert.match(read("flow.mjs"), /stopPan = panAlong\(viewport, \{ start, end: left \?\? start,/);
+});
+
+test("on a phone a scene of places goes with its pill, ends on a cascade's effects, and a tree follows a named path", () => {
+  const view = { left: 0, width: 360 };
+  // What fits shows whole; what already shows stays.
+  assert.deepEqual(cellsFocus({ xs: [500, 600] }, view), { start: null, end: 550 });
+  assert.equal(cellsFocus({ xs: [150, 200] }, view), null);
+  // A pill that lands farther than the view shows starts the view at its source, then goes to where it lands (ML3-01).
+  assert.deepEqual(cellsFocus({ xs: [100, 900], from: 100, to: 900 }, view), { start: 100, end: 900 });
+  // Where it lands near its source, both show, and nothing pans.
+  assert.deepEqual(cellsFocus({ xs: [100, 900, 200], from: 100, to: 200 }, view), { start: null, end: 150 });
+  // A cascade ends on its effects: Teams' shutdown keeps both Stopped statuses in view, not the lead (ML3-02).
+  assert.deepEqual(cellsFocus({ xs: [100, 500, 640], effects: [[500], [640]] }, view), { start: null, end: 570 });
+  assert.deepEqual(cellsFocus({ xs: [100, 500, 1000], effects: [[500], [1000]] }, view), { start: null, end: 1000 });
+  const diagrams = read("lesson-diagrams.mjs");
+  // Without a pill, a cascade's first group is its cause; the effects are the groups after it.
+  assert.match(diagrams, /const groups = \(after\.cascade \?\? \[\]\)\.slice\(transfers\.length \? 0 : 1\)/);
+  // The scene goes with the pill once it is drawn, and a drag of the slider follows once, where it is let go.
+  assert.match(diagrams, /if \(pan && pill\) pan\(pill\);/);
+  assert.match(diagrams, /input\.addEventListener\("input", \(\) => manualSeek\(timelineSeek\(plan, Number\(input\.value\)\), \{ follows: false \}\)\);/);
+  assert.match(diagrams, /input\.addEventListener\("change", \(\) => \{/);
+  // A tree's frame that only names a path keeps the cells its lines join in view (R3-S4, self-edit's last frame).
+  assert.match(diagrams, /const marked = String\(after\.links\) === String\(before\.links\) \? \[\] : after\.links\.flatMap\(index => diagram\.links\[index\]\);/);
 });
 
 test("on a phone an event's data takes its whole row in Events, and an SSE event's JSON breaks after its commas", () => {

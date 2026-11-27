@@ -4,7 +4,8 @@ import {
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { flowFocus, followLeft, mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
+import { flowFocus, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
+import { panAlong } from "./figure-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -825,9 +826,9 @@ const sessions = {
           off: [...appParts.filter((part) => part !== "app"), "model"],
           metrics: { app: ["exited", "bad"], context: ["0", "warn"] },
           user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true } },
-        { caption: "Session and the saved report remain.", active: ["store", "output", "detailStore", "effect"],
+        { caption: "Session remains, with every message in it.", active: ["store", "detailStore"],
           user: sessionRow(0, false), call: sessionRow(1, false), result: sessionRow(2, false) },
-        {},
+        { caption: "The saved report remains too.", active: ["store", "output", "detailStore", "effect"] },
       ],
     },
     {
@@ -2177,7 +2178,7 @@ const budget = {
     {
       name: "Reserve",
       frames: [
-        { caption: "The parent needs a request: about 20 tokens in, 100 out at most.",
+        { caption: "The parent needs a request: about 20 tokens in, 100 out at most.", about: ["parent"],
           ...startHidden({ pHeld: ledgerRow(1), pAdmitted: runAt("parent"), pRequest: modelAt("parent"),
             pUsage: runAt("parent"), pSpent: ledgerRow(1), aReserve: runAt("a"), aHeld: ledgerRow(2),
             aAdmitted: runAt("a"), aRequest: modelAt("a"), aUsage: runAt("a"), aSpent: ledgerRow(2), bAsk: runAt("b"),
@@ -2483,7 +2484,7 @@ const workspace = {
     {
       name: "Search",
       frames: [
-        { caption: "The user asks for the report total to be fixed.",
+        { caption: "The user asks for the report total to be fixed.", about: ["task"],
           ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
             got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
             edited: wsInTools() }),
@@ -2850,7 +2851,7 @@ const checkpoints = {
         { ask2: { at: inWorkspace }, active: ["write"] },
         { caption: "Edit 2 breaks the export, and the tests fail.", ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
-        { caption: "The copy is still the file as checkpoint 1 found it.", active: [] },
+        { caption: "The copy is still the file as checkpoint 1 found it.", active: [], about: ["store"] },
       ],
     },
     {
@@ -2937,7 +2938,7 @@ const optimizeScene = {
     {
       name: "Run",
       frames: [
-        { caption: "Candidate 0 is the prompt the agent starts with.",
+        { caption: "Candidate 0 is the prompt the agent starts with.", about: ["prompt"],
           ...startHidden({ p3: promptLine(2), p4: promptLine(3), failed1: PENDING, request1: PENDING, proposal1: PROPOSED,
             failed2: PENDING, request2: PENDING, proposal2: PROPOSED, l0: lineageRow(0), l1: lineageRow(1),
             l2: lineageRow(2) }),
@@ -3215,7 +3216,7 @@ const finalState = {
     {
       name: "Draw",
       frames: [
-        { caption: "Trial 2 draws its own amounts, and the harness keeps them.",
+        { caption: "Trial 2 draws its own amounts, and the harness keeps them.", about: ["harness"],
           ...startHidden({ headR: [FOLDER.receipts, FOLDER.head], headA: [FOLDER.approval, FOLDER.head],
             ...Object.fromEntries(RECEIPTS.map(([name], n) => [name, receiptAt(n)])), report: FOLDER.report,
             expect: HARNESS.expect, expect2: HARNESS.expect, task1: AT_LOOP, task2: AT_LOOP, read: AT_TOOLS,
@@ -3337,7 +3338,7 @@ export function flowState(id, stage, to, { layout = id === "sessions" ? "overvie
 const metricValue = (value) => [].concat(value);
 
 function stateFor(scene, stage, to) {
-  const state = { gate: "", off: [], hide: [], down: [], active: [], caption: "", tag: "", origins: [],
+  const state = { gate: "", off: [], hide: [], down: [], active: [], about: [], caption: "", tag: "", origins: [],
     metrics: Object.fromEntries((scene.metrics || []).map(({ id, start = "—" }) => [id, metricValue(start)])),
     things: Object.fromEntries(Object.keys(scene.things).map(key =>
       [key, { at: [0, 0], show: false, is: "", set: {} }])) };
@@ -3358,12 +3359,14 @@ function stateFor(scene, stage, to) {
       if (frame.down) state.down = frame.down;
       if (frame.active) state.active = frame.active;
       if (frame.caption) state.caption = frame.caption;
+      // What a frame names as its subject, where it moves nothing to show it, is its own (flow-motion.mjs).
+      state.about = frame.about ?? [];
       // A metric keeps its value until a frame sets another.
       for (const [key, value] of Object.entries(frame.metrics || {})) state.metrics[key] = metricValue(value);
       // A frame replaces a thing's place and look, and adds to the sizes set on it. A thing a frame puts out of sight
       // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
-        if (["gate", "off", "hide", "down", "active", "caption", "metrics", "tag"].includes(key)) continue;
+        if (["gate", "off", "hide", "down", "active", "about", "caption", "metrics", "tag"].includes(key)) continue;
         const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
         if (change.at === undefined && change.show === undefined) continue;
         state.origins = state.origins.filter((other) => other !== key);
@@ -3408,12 +3411,15 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "s
 }
 
 // What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
-// (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width.
+// (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width. With a `from` of
+// null, what frame `to` is about, as the figure opens on it (`flowSubject`).
 export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
   const plan = flowTimeline(id);
-  const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
+  const b = timelineFrame(plan, to);
   const after = stateFor(scene, b.stage, b.frame);
+  if (from === null) return flowSubject(after, geometry(scene), widths);
+  const a = timelineFrame(plan, from);
   const before = stateFor(scene, a.stage, a.frame);
   return flowFocus(planFlowMotion(before, after, { ...geometry(scene), start: b.frame === 0 }),
     after, geometry(scene), widths);
@@ -3685,7 +3691,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
 
   // Every change of frame moves the same way (flow-motion.mjs): Play and the next-frame button play the frame's own
   // motion, and a seek back or across frames settles at once. It returns when that motion ends.
-  function go(toStage, toFrame, mode) {
+  function go(toStage, toFrame, mode, { follows = true } = {}) {
     const snapshot = motion.capture();
     motion.clear();
     const before = current;
@@ -3694,27 +3700,54 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     saved[id] = stage;
     current = stateFor(scene, stage, frame);
     paint();
-    follow(before, current);
+    stopPan();
+    if (follows) follow(mode);
     const moves = motion.reduced.matches ? "settle" : mode;
     return motion.enter(planFlowMotion(before, current, { ...place, start: frame === 0 }, moves), snapshot);
   }
 
   // A stage that scrolls inside its card, as on a phone, keeps what a frame acts on in view, as a schedule keeps its
-  // clock: where that stands past either edge of what shows, the stage scrolls to centre it, at once under reduced
-  // motion.
-  function follow(before, after) {
+  // clock (flow-motion.mjs): the frame's own change, from the frame before it, whether a step, Play or a seek reached
+  // it, or what a frame with none before it is about. Where the frame sends something farther than the view shows,
+  // the stage stands where it leaves and goes with it to where it lands; anything else it centres, smoothly. The
+  // figure opens on its first frame's subject at once ("open"), and every move is at once under reduced motion.
+  let stopPan = () => {};
+  const prior = () => timeline ? position() > 0 && timelineFrame(plan, position() - 1)
+    : frame > 0 && { stage, frame: frame - 1 };
+  function follow(mode) {
+    stopPan();
     if (viewport.scrollWidth <= viewport.clientWidth + 1) return;
     const box = drawing.getBoundingClientRect(), view = viewport.getBoundingClientRect();
     const scale = box.width / scene.size[0];
     const widths = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
-    const focus = flowFocus(planFlowMotion(before, after, { ...place, start: frame === 0 }), after, place, widths);
+    const from = prior();
+    const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
+    const focus = own ? flowFocus(own, current, place, widths) : flowSubject(current, place, widths);
     if (!focus) return;
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
-    const at = ([from, to]) => [origin + from * scale, origin + to * scale];
-    const left = followLeft({ span: at(focus.span), last: at(focus.last) },
-      { left: viewport.scrollLeft, width: viewport.clientWidth, max: viewport.scrollWidth - viewport.clientWidth });
-    if (left !== null) viewport.scrollTo({ left, behavior: motion.reduced.matches ? "instant" : "smooth" });
+    const at = (x) => origin + x * scale;
+    const screen = { span: focus.span.map(at), last: focus.last.map(at), head: at(focus.head),
+      move: focus.move && { ...focus.move, source: focus.move.source.map(at) } };
+    const room = { left: viewport.scrollLeft, width: viewport.clientWidth, max: viewport.scrollWidth - viewport.clientWidth };
+    const instant = mode === "open" || motion.reduced.matches;
+    const { start, end: left } = mode === "play" && !instant ? followPath(screen, room)
+      : { start: null, end: followLeft(screen, room) };
+    if (start === null) {
+      if (left !== null) viewport.scrollTo({ left, behavior: instant ? "instant" : "smooth" });
+      return;
+    }
+    // What travels: a thing, or the tip of a line as it draws; its share of the way is read from where it stands.
+    const { key, lane } = focus.move;
+    const pill = key !== undefined ? el.querySelector(`[data-thing="${key}"]`) : el.querySelector(`[data-flow-packet="${lane}"]`);
+    const tip = key !== undefined ? pill : pill.querySelector(".flow-tip");
+    stopPan = panAlong(viewport, { start, end: left ?? start,
+      share: () => {
+        const [stageBox, tipBox] = [drawing.getBoundingClientRect(), tip.getBoundingClientRect()];
+        const x = (tipBox.left + tipBox.width / 2 - stageBox.left) / scale;
+        return (x - focus.move.from) / (focus.move.to - focus.move.from);
+      },
+      done: () => !pill.getAnimations().length });
   }
 
   function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }
@@ -3759,11 +3792,11 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     paintPlay();
   }
   // A seek stops playback; one step forward plays that frame's motion, any other settles at once.
-  function seek(to) {
+  function seek(to, { follows = true } = {}) {
     stop();
     const target = Math.max(0, Math.min(duration, to));
     const { stage: toStage, frame: toFrame } = timelineFrame(plan, target);
-    if (target !== position()) go(toStage, toFrame, target === position() + 1 ? "play" : "jump");
+    if (target !== position()) go(toStage, toFrame, target === position() + 1 ? "play" : "jump", { follows });
     remaining = plan.frameMs;
     paintPlay();
   }
@@ -3809,8 +3842,13 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       paintPlay();
     }
   });
+  // Dragging the slider passes many frames: the stage follows once, to the frame it is let go at.
   el.addEventListener("input", (event) => {
-    if (timeline && event.target.matches('input[type="range"]')) seek(timelineSeek(plan, Number(event.target.value)));
+    if (timeline && event.target.matches('input[type="range"]'))
+      seek(timelineSeek(plan, Number(event.target.value)), { follows: false });
+  });
+  el.addEventListener("change", (event) => {
+    if (timeline && event.target.matches('input[type="range"]')) follow("jump");
   });
   el.addEventListener("keydown", (event) => {
     if (event.target.matches("input")) {
@@ -3834,10 +3872,13 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   // The page opens on the stage as it starts, and plays when the reader asks.
   fit();
   paint();
+  // The first fit, before the figure is first painted, opens it on its subject.
   const resize = new ResizeObserver(() => {
     if (viewport.clientWidth === lastWidth) return;
+    const opening = lastWidth < 0;
     lastWidth = viewport.clientWidth;
     fit();
+    if (opening) follow("open");
   });
   resize.observe(viewport);
   const releaseGuides = timeline ? mountTimelineGuides(el) : () => {};
@@ -3849,7 +3890,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const still = () => { if (motion.reduced.matches) motion.clear(); };
   motion.reduced.addEventListener("change", still);
   return () => {
-    stop(); motion.clear(); resize.disconnect(); releaseGuides(); releaseTabs(); offscreen.disconnect();
+    stop(); stopPan(); motion.clear(); resize.disconnect(); releaseGuides(); releaseTabs(); offscreen.disconnect();
     viewport.removeEventListener("scroll", edges);
     document.removeEventListener("visibilitychange", hidden);
     motion.reduced.removeEventListener("change", still);

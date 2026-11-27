@@ -1,5 +1,6 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
+import { panAlong } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis, plain } from "./text.mjs";
 import { announceStage, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode, timelineFrame,
@@ -49,6 +50,27 @@ export function lessonDiagramState(id, position) {
   }
   const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade } = frames[index];
   return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, cells, changed: Object.keys(changes) };
+}
+
+// Where a scene of places that scrolls inside its card keeps what a frame does (followCells), in the screen's x: `xs`,
+// the middles of the cells the frame changes, its cause first; `effects`, the groups of its cascade that follow the
+// cause, the last group last; `from` and `to`, where its last pill leaves and lands; `view`, what shows, and `reach`,
+// the room kept round each middle. All of it is set in the middle if it fits. Else the view ends on the cascade's
+// effects, or its last group, else where the pill lands, else on what the frame changes first, its cause; a pill
+// that sets off farther from there than the view shows starts the view at its source (`start`), so the source is
+// seen to change and the pill to leave, and the view goes on to `end` with it. Null where everything already shows.
+export function cellsFocus({ xs, effects = [], from, to }, { left, width, reach = 96 }) {
+  if (!xs.length) return null;
+  const [low, high] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
+  if (low >= left && high <= left + width) return null;
+  if (high - low <= width) return { start: null, end: (low + high) / 2 };
+  const middle = list => (Math.min(...list) + Math.max(...list)) / 2;
+  const fits = list => Math.max(...list) - Math.min(...list) <= width - 2 * reach;
+  const last = effects.at(-1) ?? [];
+  const end = effects.length && fits(effects.flat()) ? middle(effects.flat()) : last.length && fits(last) ? middle(last)
+    : to ?? xs[0];
+  if (from === undefined) return { start: null, end };
+  return fits([from, end]) ? { start: null, end: (from + end) / 2 } : { start: from, end };
 }
 
 // The least width of one unit of a schedule's time at which nothing in it is cut: every bar holds its name and the
@@ -275,42 +297,65 @@ export function mountLessonDiagram(root, id) {
 
   // A scene with no clock that scrolls inside its card, as a tree does on a phone, keeps in view what the frame
   // changes: the last cell it shows anew, or else the last it changes, is brought to the middle of what shows when it
-  // stands past either edge.
+  // stands past either edge. A frame that changes only which lines it marks, as one that names a path does, keeps the
+  // cells those lines join in view: all of them where they fit, else the first line's parent.
   function followChange(before, after) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const changed = [...cellNodes].filter(([key]) => before.cells[key].tone !== after.cells[key].tone
       || before.cells[key].status !== after.cells[key].status);
     const [, cell] = changed.filter(([key]) => before.cells[key].tone === "idle").at(-1) ?? changed.at(-1) ?? [];
-    if (!cell) return;
-    const box = cell.getBoundingClientRect(), view = scroller.getBoundingClientRect();
-    if (box.left >= view.left + 8 && box.right <= view.right - 8) return;
-    scroller.scrollTo({ left: scroller.scrollLeft + box.left + box.width / 2 - view.left - scroller.clientWidth / 2,
+    const marked = String(after.links) === String(before.links) ? [] : after.links.flatMap(index => diagram.links[index]);
+    const boxes = (cell ? [cell] : marked.map(key => cellNodes.get(key))).map(node => node.getBoundingClientRect());
+    if (!boxes.length) return;
+    const view = scroller.getBoundingClientRect();
+    const [left, right] = [Math.min(...boxes.map(box => box.left)), Math.max(...boxes.map(box => box.right))];
+    if (left >= view.left + 8 && right <= view.right - 8) return;
+    const middle = right - left <= view.width - 16 ? (left + right) / 2 : boxes[0].left + boxes[0].width / 2;
+    scroller.scrollTo({ left: scroller.scrollLeft + middle - view.left - scroller.clientWidth / 2,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
-  // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view:
-  // the cells the frame itself changes and where its pill leaves and lands, set in the middle if they fit, and
-  // otherwise where the pill lands or, with none, the cell the frame changes first, its cause. A cell as wide as the
-  // card, as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so
-  // it scrolls with it. A seek follows the frame it reaches, as a step does.
-  function followCells(after) {
+  // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view
+  // (cellsFocus): the cells the frame itself changes and where its pill leaves and lands. A cell as wide as the card,
+  // as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so it
+  // scrolls with it; where the view goes with a pill, it does so in step with it once the pill is drawn (`pan`), and
+  // stops where the pill stops. A seek follows the frame it reaches, as a step does.
+  let stopPan = () => {};
+  function followCells(after, mode) {
+    stopPan();
     const scroller = el.querySelector(".lesson-diagram-scroll");
-    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
-    const view = scroller.getBoundingClientRect(), reach = 96;
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return null;
+    const view = scroller.getBoundingClientRect();
     const middle = key => {
       const box = cellNodes.get(key)?.getBoundingClientRect();
       return box && box.width && box.width < view.width ? box.left + box.width / 2 : null;
     };
-    const order = [...(after.cascade ?? []).flat(), ...after.changed];
-    const xs = [...order, ...(after.transfers ?? []).flatMap(move => [move.from, move.to])].map(middle).filter(x => x !== null);
-    if (!xs.length) return;
-    const [left, right] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
-    if (left >= view.left && right <= view.right) return;
-    const landing = (after.transfers ?? []).map(move => middle(move.to)).filter(x => x !== null).at(-1);
-    const target = right - left <= view.width ? (left + right) / 2 : landing ?? xs[0];
-    scroller.scrollTo({ left: scroller.scrollLeft + target - view.left - view.width / 2,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    const present = keys => keys.map(middle).filter(x => x !== null);
+    const transfers = after.transfers ?? [];
+    const groups = (after.cascade ?? []).slice(transfers.length ? 0 : 1).map(present).filter(group => group.length);
+    const move = transfers.at(-1);
+    const [from, to] = move ? [middle(move.from) ?? undefined, middle(move.to) ?? undefined] : [];
+    const xs = present([...(after.cascade ?? []).flat(), ...after.changed, ...transfers.flatMap(each => [each.from, each.to])]);
+    const focus = cellsFocus({ xs, effects: groups, from: mode === "play" ? from : undefined, to },
+      { left: view.left, width: view.width });
+    if (!focus) return null;
+    const scrollFor = x => scroller.scrollLeft + x - view.left - view.width / 2;
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (focus.start === null || instant) {
+      scroller.scrollTo({ left: scrollFor(focus.end), behavior: instant ? "instant" : "smooth" });
+      return null;
+    }
+    // In the scene's own x, which does not move as it scrolls: where the pill leaves and lands.
+    const inScene = x => x - view.left + scroller.scrollLeft;
+    const [start, end, leaves, lands] = [scrollFor(focus.start), scrollFor(focus.end), inScene(from), inScene(to)];
+    return (pill) => {
+      stopPan = panAlong(scroller, { start, end, done: () => !pill.isConnected,
+        share: () => {
+          const box = pill.getBoundingClientRect(), now = scroller.getBoundingClientRect();
+          return (box.left + box.width / 2 - now.left + scroller.scrollLeft - leaves) / (lands - leaves);
+        } });
+    };
   }
 
   function paintPlay() {
@@ -332,7 +377,7 @@ export function mountLessonDiagram(root, id) {
     markTime(current.time);
     showCaption(current.caption);
   }
-  function seek(to, mode) {
+  function seek(to, mode, { follows = true } = {}) {
     const snapshot = motion.capture();
     motion.clear();
     clearTimeout(settling);
@@ -345,8 +390,12 @@ export function mountLessonDiagram(root, id) {
     canvas.dataset.settled = String(moving === "jump");
     paint();
     // A figure that grows follows the version a frame shows anew; a scene of places, the place a frame acts on.
-    if (!playhead) diagram.grows ? followChange(before, current) : followCells(current);
+    stopPan();
+    const pan = playhead || !follows ? null : diagram.grows ? followChange(before, current) : followCells(current, moving);
     const said = sentencePlan(current, moving, motion.enter(before, current, diagram, moving, snapshot));
+    // The pill of the frame's last transfer is drawn now, and the view goes with it.
+    const pill = [...canvas.querySelectorAll(".diagram-motions > .diagram-transfer")].at(-1);
+    if (pan && pill) pan(pill);
     awaitingEvidence = said.at > 0;
     canvas.dataset.settled = String(!awaitingEvidence);
     if (awaitingEvidence && before.time !== current.time) markTime(null);
@@ -427,12 +476,12 @@ export function mountLessonDiagram(root, id) {
     schedule(remaining ?? holdLeft());
   }
 
-  function manualSeek(to) {
+  function manualSeek(to, { follows = true } = {}) {
     clearTimeout(timer);
     timer = null;
     const target = Math.max(0, Math.min(plan.end, to));
     finished = target >= plan.end;
-    if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump");
+    if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump", { follows });
     else paintPlay();
     remaining = null;
   }
@@ -445,7 +494,13 @@ export function mountLessonDiagram(root, id) {
     else if (button === next) manualSeek(position + 1);
     else if (button.hasAttribute("data-tw-stage")) manualSeek(plan.offsets[Number(button.dataset.twStage)]);
   });
-  input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value))));
+  // Dragging the slider passes many frames: the scene follows once, to the frame it is let go at.
+  input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value)), { follows: false }));
+  input.addEventListener("change", () => {
+    if (playhead) return;
+    if (diagram.grows) followChange(lessonDiagramState(id, Math.max(0, position - 1)), current);
+    else followCells(current, "jump");
+  });
   el.addEventListener("keydown", event => {
     if (event.target !== input && event.target !== el) return;
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
@@ -524,6 +579,7 @@ export function mountLessonDiagram(root, id) {
   return () => {
     clearTimeout(timer);
     clearTimeout(settling);
+    stopPan();
     motion.dispose();
     offscreen.disconnect();
     resize?.disconnect();
