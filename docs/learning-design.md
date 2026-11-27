@@ -344,10 +344,13 @@ spacing within their own channel. An active path is solid blue and thicker; only
 its label is visible.
 
 The scenario starts with a recorded user request. Model produces the tool call
-and Tools produces the result, in labeled source rows above Context. The complete
-exchange enters Context first. A later step copies those Context rows to Session;
-no new record originates between the lists or appears in both at once. The final
-reply follows the same sequence. These steps follow the ordinary runtime commit
+and Tools produces the result, in labeled source rows above Context. The Loop
+saves the complete exchange to Session, as it hands each batch to the session's
+`add_items`; a later step copies those Session rows into Context, since every
+request is built from what the session holds. No new record originates between
+the lists. The final reply follows the same sequence. The overview draws the
+home map's lines: save from the Loop to Session, load from Session to Context,
+use from Context to the Loop. These steps follow the ordinary runtime commit
 path, without a durable tool checkpoint. App closure clears Context while Session
 and the saved report remain. Resume loads Session into Context before asking the
 model to continue, without replaying the recorded call. One timeline synchronizes

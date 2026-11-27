@@ -47,13 +47,14 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
   assert.equal(leadIn("hooks", "before") + leadIn("hooks", "after"), "");
   // Sessions says its two words and stands its parts still before the figure plays: the figure's own parts, and
   // every line between them under the name the figure gives it when something is on it.
-  const [stores] = leadSections("sessions");
-  assert.equal(leadSections("sessions").length, 1);
+  const [stores, resumed] = leadSections("sessions");
+  assert.equal(leadSections("sessions").length, 2);
+  assert.ok(!resumed.title && !resumed.figure && leadIn("sessions", "after").includes("<strong>1 model turn</strong>"));
   assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**"));
   for (const name of ["Tools", "Loop", "Context", "Session", "File System"]) assert.ok(stores.figure.includes(`${name}</span>`), name);
   assert.ok(!stores.figure.includes("Model Client"));
   assert.deepEqual([...stores.figure.matchAll(/<small[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]).sort(),
-    ["call", "load", "result", "save", "update", "use", "write"]);
+    ["call", "load", "result", "save", "use", "write"]);
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {

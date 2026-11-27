@@ -96,7 +96,9 @@ const tree = (title, ...items) => `<div class="sf-tree">${title ? `<h4>${escape(
 // [column, row, markup], with "on" after it for the part a picture is about and "idle" for one it does without;
 // a link joins two parts that are neighbours in a row or a column, with a name for what
 // goes `there` and, if something comes `back`, a name for that. `gap` is the room between columns, as wide as the
-// longest name over it needs; a lone upright arrow carries its name on the `side` given, right unless said.
+// longest name over it needs; a lone upright arrow carries its name on the `side` given, right unless said. A link
+// to a part in another row and column is one way: down from the middle of the part it leaves, then across into
+// the side of the part it reaches, its name beside the way down.
 const CELL = { w: 148, h: 44, dy: 100 };
 export function map(parts, links, { gap = 88 } = {}) {
   const dx = CELL.w + gap;
@@ -105,7 +107,13 @@ export function map(parts, links, { gap = 88 } = {}) {
   const head = (x, y, dx, dy) => `M${x - 5 * dx - 4 * dy} ${y - 5 * dy - 4 * dx}L${x} ${y}L${x - 5 * dx + 4 * dy} ${y - 5 * dy + 4 * dx}`;
   const name = (text, style) => text && names.push(`<small style="${style}">${escape(text)}</small>`);
   for (const { from: [c1, r1], to: [c2, r2], there = "", back, side = "right" } of links) {
-    if (r1 === r2) {
+    if (r1 !== r2 && c1 !== c2) {
+      const [x, dir] = [c1 * dx + CELL.w / 2, Math.sign(c2 - c1)];
+      const [top, y] = [r1 * CELL.dy + CELL.h + 6, r2 * CELL.dy + CELL.h / 2];
+      const end = dir > 0 ? c2 * dx - 6 : c2 * dx + CELL.w + 6;
+      lines.push(`M${x} ${top}V${y}H${end}${head(end, y, dir, 0)}`);
+      name(there, `left:${x + 10}px;top:${(top + y) / 2}px;transform:translateY(-50%)`);
+    } else if (r1 === r2) {
       // Side by side: the arrow there above, the arrow back below, each name on its own arrow's outer side.
       const dir = Math.sign(c2 - c1), left = Math.min(c1, c2) * dx + CELL.w + 6, right = Math.max(c1, c2) * dx - 6;
       const [a, b] = dir > 0 ? [left, right] : [right, left], y = r1 * CELL.dy + (back === undefined ? 22 : 14);
@@ -327,13 +335,20 @@ const LEAD = {
         title: "Context and Session",
         sub: "Where a conversation is while the app is open, and after it closes",
         text: "**Context** holds the messages of a run while the app is open. **Session** stores them, so they are still there after it closes.",
+        // The home map's lines: the Loop saves each batch to Session, Context loads from Session, and the Loop
+        // uses Context for the next request.
         figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
           [0, 1, outside("File System")], [2, 1, part("session", "Session")]],
         [{ from: [1, 0], to: [0, 0], there: "call", back: "result" },
-          { from: [1, 0], to: [2, 0], there: "update", back: "use" },
+          { from: [2, 0], to: [1, 0], there: "use" },
           { from: [0, 0], to: [0, 1], there: "write" },
-          { from: [2, 0], to: [2, 1], there: "save", back: "load" }]),
+          { from: [1, 0], to: [2, 1], there: "save" },
+          { from: [2, 1], to: [2, 0], there: "load" }]),
       },
+    ],
+    // What examples/06_session.py prints when its second run stops after the tool has answered.
+    after: [
+      { text: "In examples/06_session, the second run stops after add has returned 8. Resumed, it answers **8** in **1 model turn**, from the stored result, without calling add again." },
     ],
   },
   branches: {

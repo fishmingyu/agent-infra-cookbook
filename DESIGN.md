@@ -575,6 +575,8 @@ on the left, and Context and Session on the right. Dashed magnification lines co
 the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
 module. A process outline named "App" holds Model Client, Loop, Tools and the overview's Context; Session and File
 System stand outside it, so closing the app takes only what is inside. Neither half has a heading of its own.
+Its lines are the home map's, named in lower case: the Loop saves each batch to Session ("save", leaving the
+outline under the Loop), Context loads from Session ("load"), and the Loop uses Context for each request ("use").
 Opposing paths have equal spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
 thicker. Do not use dashed highlights or moving dashes for data flow. Center the Session cylinder's label
 inside its body. File System is a compact gray resource region with a plain heading and a document row that appears only
@@ -590,11 +592,13 @@ arrow at its end.
 
 The right view has equal Context and Session panels with 32px rows on a 36px
 pitch. Model Client and Tools messages appear in labeled source rows above Context.
-The completed call/result pair moves into Context first and settles before any
-copy is created. Saving copies those exact Context rows to Session; the copy's
-initial coordinates equal its source coordinates. Final replies follow the same
-source, Context, Session sequence. Resume copies Session into Context before the
-next request. New additions use the success fill, reads use the accent fill,
+The Loop saves the completed call/result pair: the source rows fade where they
+stand and the pair appears in Session, where it settles before any copy is
+created. Context then loads those exact Session rows; the copy's initial
+coordinates equal its Session row, and it rises into Context. Final replies follow
+the same source, Session, Context sequence. Resume loads Session into Context
+before the next request. A row moves only while it shows between Session and
+Context; any other change of place happens while it is unseen. New additions use the success fill, reads use the accent fill,
 and neither uses a row outline. One timeline drives matching highlights in both
 views, with uninterrupted playback, pause and seeking. Reduced motion preserves
 the step sequence without spatial transitions.

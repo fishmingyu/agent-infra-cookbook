@@ -584,7 +584,7 @@
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
       "minutes": 8,
-      "takeaway": "The **runtime** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
+      "takeaway": "The **Loop** saves each completed reply and tool exchange to **Session**, and **Context** is read from Session for every request. Resume loads Session into Context and goes on from there.",
       "concepts": [
         {
           "title": "Completed tool calls",
@@ -597,25 +597,25 @@
       ],
       "source": "agent/context/session.py",
       "code": [
-        "agent/context/session.py::JSONSession.save"
+        "agent/context/session.py::SQLiteSession.add_items",
+        "agent/context/session.py::SQLiteSession.get_log"
       ],
       "codeSteps": {
         "Save results": [
-          "text = json.dumps(",
           [
-            "with NamedTemporaryFile(",
-            "os.replace(temporary, path)"
+            "self._connection.executemany(",
+            "\"INSERT INTO messages (session_id, message) VALUES (?, ?)\", rows)"
           ]
         ],
-        "App closes": [
+        "Resume": [
           [
-            "os.replace(temporary, path)",
-            4
+            "rows = self._connection.execute(",
+            "return [json.loads(text, parse_constant=_invalid_number) for (text,) in rows]"
           ]
         ]
       },
       "doc": "docs/phase4-context.md",
-      "example": "uv run python -m examples.06_session --offline",
+      "example": "uv run python -m examples.06_session --offline --backend sqlite",
       "reading": [
         {
           "source": "Claude Agent SDK",

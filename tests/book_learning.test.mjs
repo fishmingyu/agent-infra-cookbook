@@ -484,7 +484,7 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
 
-test("the sessions film shows message origins, Context updates and later Session copies in order", () => {
+test("the sessions film shows message origins, Session saves and Context copies read from them, in order", () => {
   const figure = flowMarkup("sessions");
   for (const name of ["Context", "Session", "Loop", "Model Client", "Tools", "Report"])
     assert.ok(figure.includes(`>${name}`), name);
@@ -496,6 +496,15 @@ test("the sessions film shows message origins, Context updates and later Session
   assert.ok(figure.includes('data-layout="overview"') && figure.includes('aria-label="Playback position"'));
   assert.ok(figure.includes("data-flow-caption") && figure.includes("Save a Report, Close the App, Open It Again"));
   assert.ok(!figure.includes("Scripted run") && !figure.includes('data-tw="next"'));
+  // The home map's lines: the Loop saves to Session, Context loads from Session, the Loop uses Context. Nothing
+  // goes from the Loop to Context, or from Context to Session. Every line's name is in lower case.
+  const edge = (id) => figure.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.match(edge("save"), /^M256 217V401H360$/);
+  assert.match(edge("load"), /^M426 357V217$/);
+  assert.match(edge("read"), /^M360 185H322$/);
+  assert.ok(!figure.includes('data-edge="remember"') && !figure.includes('data-edge="detailSave"'));
+  const names = [...figure.matchAll(/class="flow-edge-label[^"]*" data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(names)].sort(), ["call", "load", "request", "response", "result", "save", "use", "write"]);
   const stages = flowStages("sessions");
   assert.deepEqual(stages.map(stage => stage.name), ["Save results", "App closes", "Resume"]);
   const frames = stage => [...Array(stages[stage].frames).keys()].map(frame => flowState("sessions", stage, frame));
@@ -511,16 +520,22 @@ test("the sessions film shows message origins, Context updates and later Session
   const first = frames(0);
   assert.equal(first.find(state => state.things.call.show).things.call.at[1], 22, "the call originates at Model");
   assert.equal(first.find(state => state.things.result.show).things.result.at[1], 58, "the result originates at Tools");
+  // The tool's effect, the Loop's save to Session, and Context reading the saved rows are separate steps. A copy
+  // for Context starts on its Session row and rises from there.
   const written = first.findIndex(state => state.things.effect.show);
-  const added = first.findIndex(state => inContext(state.things.call) && inContext(state.things.result));
-  const copied = first.findIndex(state => state.things.keptCall.show);
-  const stored = first.findIndex(state => inSession(state.things.keptResult));
-  assert.ok(written < added && added < copied && copied < stored,
-    "tool effect, completed Context exchange, copy from Context and Session commit are separate steps");
-  assert.deepEqual(first[copied].things.keptCall.at, first[copied].things.call.at);
-  assert.deepEqual(first[copied].things.keptResult.at, first[copied].things.result.at);
-  assert.equal(first[added].things.call.is, "is-new");
+  const stored = first.findIndex(state => inSession(state.things.keptCall) && inSession(state.things.keptResult));
+  const copied = first.findIndex((state, at) => at > stored && state.things.call.show);
+  const read = first.findIndex(state => inContext(state.things.call) && inContext(state.things.result));
+  assert.ok(written < stored && stored < copied && copied < read,
+    "tool effect, Session commit, copy from Session and Context read are separate steps");
+  assert.ok(first[stored].active.includes("save") && first[stored].active.includes("loop"));
+  assert.ok(first[copied].active.includes("load"));
+  assert.deepEqual(first[copied].things.call.at, first[copied].things.keptCall.at);
+  assert.deepEqual(first[copied].things.result.at, first[copied].things.keptResult.at);
   assert.equal(first[stored].things.keptResult.is, "is-new");
+  assert.equal(first[read].things.call.is, "is-new");
+  // A row never flies while it shows: one that changes place between two frames is hidden in at least one of them,
+  // or travels between Session and Context.
   for (const state of first) {
     assert.equal(inContext(state.things.call), inContext(state.things.result), "Context receives the complete exchange");
     assert.equal(inSession(state.things.keptCall), inSession(state.things.keptResult), "Session receives the complete exchange");
@@ -533,17 +548,27 @@ test("the sessions film shows message origins, Context updates and later Session
   const loaded = resumed.findIndex(state => inContext(state.things.result));
   const requested = resumed.findIndex(state => state.active.includes("request"));
   const replied = resumed.findIndex(state => state.things.answer.show);
-  const answerAdded = resumed.findIndex(state => inContext(state.things.answer));
-  const answerCopied = resumed.findIndex(state => state.things.keptAnswer.show);
   const answerStored = resumed.findIndex(state => inSession(state.things.keptAnswer));
-  assert.ok(loaded < requested && requested < replied && replied < answerAdded);
-  assert.ok(answerAdded < answerCopied && answerCopied < answerStored);
+  const answerCopied = resumed.findIndex((state, at) => at > answerStored && state.things.answer.show);
+  const answerRead = resumed.findIndex(state => inContext(state.things.answer));
+  assert.ok(loaded < requested && requested < replied && replied < answerStored);
+  assert.ok(answerStored < answerCopied && answerCopied < answerRead);
   assert.equal(resumed[replied].things.answer.at[1], 22, "the final response also originates at Model");
-  assert.deepEqual(resumed[answerCopied].things.keptAnswer.at, resumed[answerCopied].things.answer.at);
+  assert.deepEqual(resumed[answerCopied].things.answer.at, resumed[answerCopied].things.keptAnswer.at);
   for (const state of resumed) {
     assert.ok(!state.active.includes("execute") && !state.active.includes("write"));
     assert.deepEqual(state.things.effect, stopped.things.effect, "resuming leaves the saved report unchanged");
     assert.deepEqual(state.things.keptResult.at, stopped.things.keptResult.at, "loading retains the recorded message");
+  }
+  // Every row that changes place between two frames is unseen in the first, or goes between Session and Context.
+  const all = [0, 1, 2].flatMap(frames);
+  for (const [at, state] of all.entries()) {
+    if (!at) continue;
+    for (const [key, thing] of Object.entries(state.things)) {
+      const before = all[at - 1].things[key];
+      if (String(before.at) === String(thing.at) || !before.show || !thing.show) continue;
+      assert.ok(inSession(before) && inContext(thing) || inContext(before) && inSession(thing), `${key} flies at ${at}`);
+    }
   }
 });
 

@@ -691,9 +691,12 @@ const output = {
 const said = (role, text) => `${chip(role)}${escape(text)}`;
 const messages = (...rows) => card(...rows).replace("flow-card", "flow-card is-message");
 
-// The labels stay at the lesson's level; the frame order follows the ordinary commit path in Loop._commit:
-// complete the tool exchange, add it to the current context, then record it in the session. Copies start at
-// their context rows only after the context has settled. Resume reads those stored messages back first.
+// The labels stay at the lesson's level; the frame order follows the runtime. The Loop saves each completed batch
+// to the session (its `on_messages`), and every request is built from what the session holds, so Context reads the
+// new messages from Session before the next request. A message from the Model Client or Tools first stands in a
+// source row; saved, it appears in Session, and a copy then rises from its Session row into Context. Resume reads
+// the stored messages back the same way. The overview draws the home map's lines: the Loop saves to Session,
+// Context reads from Session, and the Loop uses Context.
 const line = (role, text, origin = "") => `<div class="flow-line">${origin
   ? `<small class="flow-origin">${escape(origin)}</small>` : ""}${chip(role)}<span>${escape(text)}</span></div>`;
 const contextRow = (row, show = true) => ({ at: [790, 162 + row * 36], show });
@@ -726,18 +729,17 @@ const sessions = {
   ],
   focus: [],
   gates: [],
+  // The layouts in session-layouts.mjs draw these lines where their parts stand.
   lanes: [
-    { id: "request", x: 242, from: 206, to: 108, label: "Request", labelAt: [208, 150], of: "app" },
-    { id: "reply", x: 266, from: 108, to: 206, label: "Response", labelAt: [300, 150], of: "app" },
-    { id: "read", y: 226, from: 148, to: 198, label: "Use", labelAt: [173, 216], of: "app" },
-    { id: "remember", y: 250, from: 198, to: 148, label: "Update", labelAt: [173, 268], of: "app" },
-    { id: "execute", y: 226, from: 310, to: 360, label: "Call", labelAt: [335, 216], of: "app" },
-    { id: "return", y: 250, from: 360, to: 310, label: "Result", labelAt: [335, 268], of: "app" },
-    { id: "save", x: 80, from: 270, to: 356, label: "Save", labelAt: [54, 314], of: "app" },
-    { id: "load", x: 104, from: 356, to: 270, label: "Load", labelAt: [132, 314], of: "app" },
-    { id: "write", x: 416, from: 270, to: 356, label: "Save report", labelAt: [453, 314], of: "app" },
-    { id: "detailSave", x: 1004, from: 294, to: 320, label: "Save to Session", labelAt: [790, 312], of: "detailMemory" },
-    { id: "detailLoad", x: 984, from: 320, to: 294, label: "Load Session", labelAt: [790, 312], of: "detailMemory" },
+    { id: "request", x: 242, from: 206, to: 108, label: "request", labelAt: [208, 150], of: "app" },
+    { id: "reply", x: 266, from: 108, to: 206, label: "response", labelAt: [300, 150], of: "app" },
+    { id: "read", y: 238, from: 148, to: 198, label: "use", labelAt: [173, 228], of: "app" },
+    { id: "execute", y: 226, from: 310, to: 360, label: "call", labelAt: [335, 216], of: "app" },
+    { id: "return", y: 250, from: 360, to: 310, label: "result", labelAt: [335, 268], of: "app" },
+    { id: "save", d: "M254 270V400H148", label: "save", labelAt: [276, 330], of: "app" },
+    { id: "load", x: 92, from: 356, to: 270, label: "load", labelAt: [70, 314], of: "app" },
+    { id: "write", x: 416, from: 270, to: 356, label: "write", labelAt: [446, 314], of: "app" },
+    { id: "detailLoad", x: 786, from: 320, to: 294, label: "load", labelAt: [812, 312], of: "detailMemory" },
   ],
   things: {
     user: line("user", "Save the report."),
@@ -753,14 +755,16 @@ const sessions = {
   },
   stages: [
     {
-      name: "Save results", does: "Context, then Session",
+      name: "Save results", does: "Session, then Context",
       frames: [
+        // What is saved later stands unseen in its Session row from the start, so it appears there and flies from
+        // nowhere.
         { caption: "Start with the recorded user request.",
           active: ["history", "store", "detailMemory", "detailStore"],
           user: contextRow(0), keptUser: sessionRow(0),
           call: hidden(790, 50), result: hidden(790, 86),
-          keptCall: contextRow(1, false), keptResult: contextRow(2, false),
-          answer: hidden(790, 50), keptAnswer: contextRow(3, false),
+          keptCall: sessionRow(1, false), keptResult: sessionRow(2, false),
+          answer: hidden(790, 50), keptAnswer: sessionRow(3, false),
           effect: hidden(416, 416), lost: hidden(790, 208) },
         { caption: "Loop sends Context to the model.",
           active: ["history", "read", "loop", "request", "model", "detailMemory", "user"] },
@@ -770,18 +774,19 @@ const sessions = {
         { caption: "Tools saves the report.", active: ["tools", "write", "output", "call"], effect: { show: true } },
         { caption: "Tools returns the result.", active: ["tools", "return", "loop", "result"],
           result: { show: true, is: "is-response" } },
-        { caption: "Add the completed tool exchange to Context.",
-          active: ["loop", "remember", "history", "detailMemory", "call", "result"],
-          call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" }, metrics: { context: "3" } },
-        { caption: "The completed exchange is now in Context.", active: ["history", "detailMemory"],
+        { caption: "Loop saves the completed tool exchange to Session.",
+          active: ["loop", "save", "store", "detailStore", "keptCall", "keptResult"],
+          call: { show: false, is: "" }, result: { show: false, is: "" },
+          keptCall: { show: true, is: "is-new" }, keptResult: { show: true, is: "is-new" }, metrics: { session: "3" } },
+        { caption: "Session records the completed tool exchange.", active: ["store", "detailStore"],
+          keptCall: { is: "" }, keptResult: { is: "" },
+          call: sessionRow(1, false), result: sessionRow(2, false) },
+        { caption: "Context reads the new messages from Session.",
+          active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "call", "result"],
+          call: { show: true }, result: { show: true } },
+        { call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" }, metrics: { context: "3" } },
+        { caption: "Context holds the completed exchange.", active: ["history", "detailMemory"],
           call: { is: "" }, result: { is: "" } },
-        { caption: "Save the new Context messages to Session.",
-          active: ["history", "save", "store", "detailMemory", "detailStore", "detailSave", "call", "result"],
-          call: { is: "" }, result: { is: "" },
-          keptCall: { show: true, is: "" }, keptResult: { show: true, is: "" } },
-        { keptCall: { ...sessionRow(1), is: "is-new" }, keptResult: { ...sessionRow(2), is: "is-new" } },
-        { caption: "Session records the completed tool exchange.",
-          active: ["store", "detailStore"], keptCall: { is: "" }, keptResult: { is: "" }, metrics: { session: "3" } },
       ],
     },
     {
@@ -792,9 +797,9 @@ const sessions = {
         { caption: "Closing the app clears Context.", active: ["app", "detailMemory"],
           off: [...appParts.filter((part) => part !== "app"), "model"],
           metrics: { app: ["exited", "bad"], context: ["0", "warn"] },
-          user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true },
-          keptCall: { is: "" }, keptResult: { is: "" } },
-        { caption: "Session and the saved report remain.", active: ["store", "output", "detailStore", "effect"] },
+          user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true } },
+        { caption: "Session and the saved report remain.", active: ["store", "output", "detailStore", "effect"],
+          user: sessionRow(0, false), call: sessionRow(1, false), result: sessionRow(2, false) },
         {},
       ],
     },
@@ -803,24 +808,25 @@ const sessions = {
       frames: [
         { caption: "Reopen the app.", off: [], active: ["app", "loop", "detailMemory"], lost: { show: false },
           metrics: { app: "running" } },
-        { caption: "Load Session into Context.",
+        { caption: "Context reads Session.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "user", "call", "result"],
-          user: sessionRow(0), call: sessionRow(1), result: sessionRow(2) },
+          user: { show: true }, call: { show: true }, result: { show: true } },
         { user: contextRow(0), call: contextRow(1), result: contextRow(2), metrics: { context: "3" } },
-        { caption: "Use the restored Context for the next request.",
+        { caption: "Loop sends the restored Context to the model.",
           active: ["history", "read", "loop", "request", "model", "detailMemory", "result"] },
         { caption: "The model answers from the recorded tool result.", active: ["model", "reply", "loop", "answer"],
           answer: { show: true, is: "is-response" } },
-        { caption: "Add the model's answer to Context.",
-          active: ["loop", "remember", "history", "detailMemory", "answer"], answer: { ...contextRow(3), is: "is-new" },
-          metrics: { context: "4" } },
-        { caption: "Context includes the final answer.", active: ["history", "detailMemory"], answer: { is: "" } },
-        { caption: "Save the new answer to Session.",
-          active: ["history", "save", "store", "detailMemory", "detailStore", "detailSave", "answer"],
-          answer: { is: "" }, keptAnswer: { show: true, is: "" } },
-        { keptAnswer: { ...sessionRow(3), is: "is-new" } },
+        { caption: "Loop saves the answer to Session.",
+          active: ["loop", "save", "store", "detailStore", "keptAnswer"],
+          answer: { show: false, is: "" }, keptAnswer: { show: true, is: "is-new" }, metrics: { session: "4" } },
+        { caption: "Session records the answer.", active: ["store", "detailStore"], keptAnswer: { is: "" },
+          answer: sessionRow(3, false) },
+        { caption: "Context reads the answer from Session.",
+          active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "answer"],
+          answer: { show: true } },
+        { answer: { ...contextRow(3), is: "is-new" }, metrics: { context: "4" } },
         { caption: "Session is up to date; the report stays saved.",
-          active: ["store", "output", "detailStore", "effect"], keptAnswer: { is: "" }, metrics: { session: "4" } },
+          active: ["store", "output", "detailStore", "effect"], answer: { is: "" } },
       ],
     },
   ],

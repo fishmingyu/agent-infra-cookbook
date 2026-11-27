@@ -49,29 +49,31 @@ export function sessionLayout(scene, layout) {
     { id: "history", label: "Context", box: [360, 153, 132, 64], kind: "node", as: "context" },
     { id: "store", label: "Session", box: [360, 357, 132, 88], kind: "store", as: "session" },
   );
+  // The home map's lines: the Loop saves each batch to Session, Context reads from Session, and the Loop uses
+  // Context for each request. Saving leaves the app's outline, under the Loop, for the Session outside it.
+  const session0 = expanded ? null : [360, 357, 132, 88];
+  const saveTo = expanded ? [session[0], session[1] + session[3] / 2] : [session0[0], session0[1] + session0[3] / 2];
+  const saveX = loop[0] + loop[2] / 2;
   const lanes = [
     { id: "request", x: model[0] + model[2] / 2 - 12, from: loop[1], to: model[1] + model[3],
-      label: "Request", labelAt: [model[0] + 16, 119], of: "loop" },
+      label: "request", labelAt: [model[0] + 16, 119], of: "loop" },
     { id: "reply", x: model[0] + model[2] / 2 + 12, from: model[1] + model[3], to: loop[1],
-      label: "Response", labelAt: [model[0] + model[2] - 8, 119], of: "loop" },
+      label: "response", labelAt: [model[0] + model[2] - 8, 119], of: "loop" },
     { id: "execute", y: cy - 12, from: loop[0], to: tools[0] + tools[2],
-      label: "Call", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy - 22], of: "tools" },
+      label: "call", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy - 22], of: "tools" },
     { id: "return", y: cy + 12, from: tools[0] + tools[2], to: loop[0],
-      label: "Result", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy + 30], of: "tools" },
-    { id: "read", y: cy - 12, from: expanded ? context[0] : 360, to: loop[0] + loop[2],
-      label: "Use", labelAt: [expanded ? 501 : 341, cy - 22], of: "detailMemory" },
-    { id: "remember", y: cy + 12, from: loop[0] + loop[2], to: expanded ? context[0] : 360,
-      label: "Update", labelAt: [expanded ? 501 : 341, cy + 30], of: "detailMemory" },
+      label: "result", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy + 30], of: "tools" },
+    { id: "read", y: cy, from: expanded ? context[0] : 360, to: loop[0] + loop[2],
+      label: "use", labelAt: [expanded ? 501 : 341, cy - 10], of: "detailMemory" },
+    { id: "save", d: `M${saveX} ${loop[1] + loop[3]}V${saveTo[1]}H${saveTo[0]}`,
+      label: "save", labelAt: [saveX + 22, expanded ? 330 : 300], of: "loop" },
     { id: "write", x: tools[0] + tools[2] / 2, from: tools[1] + tools[3], to: filesystem[1],
-      label: "Write", labelAt: [tools[0] + tools[2] / 2 - 28, 280], of: "tools" },
-    { id: "detailSave", x: 774, from: context[1] + context[3], to: session[1],
-      label: "Save", labelAt: [746, (context[1] + context[3] + session[1]) / 2 + 5], of: "detailMemory" },
-    { id: "detailLoad", x: 798, from: session[1], to: context[1] + context[3],
-      label: "Load", labelAt: [826, (context[1] + context[3] + session[1]) / 2 + 5], of: "detailMemory" },
+      label: "write", labelAt: [tools[0] + tools[2] / 2 - 24, 280], of: "tools" },
+    { id: "detailLoad", x: 786, from: session[1], to: context[1] + context[3],
+      label: "load", labelAt: [812, (context[1] + context[3] + session[1]) / 2 + 5], of: "detailMemory" },
   ];
   if (!expanded) lanes.push(
-    { id: "save", x: 414, from: 217, to: 357, label: "Save", labelAt: [386, 287], of: "history" },
-    { id: "load", x: 438, from: 357, to: 217, label: "Load", labelAt: [466, 287], of: "history" },
+    { id: "load", x: 426, from: 357, to: 217, label: "load", labelAt: [452, 300], of: "history" },
     { d: "M492 153L552 78M492 217L552 260", plain: true, of: "detailMemory" },
     { d: "M492 357L552 310M492 445L552 492", plain: true },
   );

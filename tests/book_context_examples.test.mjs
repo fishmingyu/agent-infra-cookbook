@@ -170,3 +170,32 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
     assert.ok(groups.length === 3 && lesson("caching").resources[0].text.includes("summarize_with_prefix"));
   });
+
+// The Sessions example as its lesson runs it: with SQLite, which saves each batch as the figure's Loop does.
+const sessionRun = (() => {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.06_session", "--offline", "--backend", "sqlite"],
+      { cwd: root, encoding: "utf8", timeout: 60000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+})();
+test("Sessions says what examples/06_session.py prints: a resumed run answers from the stored tool result",
+  { skip: skip(sessionRun) }, () => {
+    assert.equal(lesson("sessions").example, "uv run python -m examples.06_session --offline --backend sqlite");
+    const [, second] = sessionRun.split(/^Stored completed history after .*$/m);
+    const calls = [...sessionRun.matchAll(/"name": "add", "arguments": "\{\\"a\\": (\d+), \\"b\\": (\d+)\}"/g)];
+    const result = second.match(/content: +(\d+)/)[1], turns = second.match(/model turns: +(\d+)/)[1];
+    // The add of the second run was stored before the failure; resumed, it is not called again.
+    assert.match(sessionRun, /Stored completed history after APIConnectionError: simulated failure after the tool completed/);
+    assert.equal(new Set(calls.map(([call]) => call)).size, 2);
+    assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
+    const [said] = leadSections("sessions").filter((section) => !section.title);
+    assert.equal(said.text, `In examples/06_session, the second run stops after add has returned ${result}. Resumed, it ` +
+      `answers **${result}** in **${turns} model turn**, from the stored result, without calling add again.`);
+    // The code card is the store that writes each batch through, and what a resumed run reads back.
+    assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",
+      "agent/context/session.py::SQLiteSession.get_log"]);
+    assert.deepEqual(Object.keys(lesson("sessions").codeSteps), ["Save results", "Resume"]);
+  });
