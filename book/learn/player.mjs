@@ -188,8 +188,7 @@ function paintBar(box, segments, bar, animate) {
     el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
-    const room = (segment.size / bar.capacity) * box.clientWidth;
-    el.textContent = room >= segment.label.length * 8 + 12 ? segment.label : "";
+    el.textContent = namedInBar(segment, bar, box.clientWidth) ? segment.label : "";
     if (!el.textContent && !unnamed.some((s) => s.label === segment.label)) unnamed.push(segment);
     if (replaced && animate) el.animate(
       [{ opacity: 0.2, transform: "translateY(3px)" }, { opacity: 1, transform: "translateY(0)" }],
@@ -221,12 +220,40 @@ function paintBar(box, segments, bar, animate) {
   return unnamed;
 }
 
+// A part carries its name where the name fits in its share of the bar's width.
+export const namedInBar = (segment, bar, width) => (segment.size / bar.capacity) * width >= segment.label.length * 8 + 12;
+// The parts of a bar too narrow for their names, once each, in the bar's order.
+export function unnamedInBar(segments, bar, width) {
+  const unnamed = [];
+  for (const segment of segments)
+    if (!namedInBar(segment, bar, width) && !unnamed.some((s) => s.label === segment.label)) unnamed.push(segment);
+  return unnamed;
+}
+
 // A part too narrow for its name is named under the bar, in the bar's order.
 function paintLegend(box, unnamed) {
   box.innerHTML = unnamed
     .map((s) => `<span class="actor-${actorOf(s.actor, s.message?.role)}"><i
       class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
     .join("");
+}
+
+// A bar's legend wraps where its names do not fit on one line, so every name is shown whole. It keeps, through the
+// whole run, the height of the most lines any event gives it at this width, so no event moves what stands under it.
+function reserveLegends(el, spec, run) {
+  for (const bar of spec.bars) {
+    const legend = el.querySelector(`[data-bar-legend="${bar.key}"]`);
+    const width = el.querySelector(`[data-bar="${bar.key}"]`).clientWidth;
+    const shown = legend.innerHTML;
+    legend.style.height = "auto";
+    let tallest = 0;
+    for (const event of run.events) {
+      paintLegend(legend, unnamedInBar(event.bars[bar.key] || [], bar, width));
+      tallest = Math.max(tallest, legend.offsetHeight);
+    }
+    legend.innerHTML = shown;
+    legend.style.height = `${tallest}px`;
+  }
 }
 
 export function stopPlayer() {
@@ -407,6 +434,7 @@ export function mountPlayer(root) {
       for (const option of button.parentElement.children) option.setAttribute("aria-pressed", String(option === button));
       clearTimeout(player.timer);
       run = events(id, where.settings);
+      reserveLegends(el, spec, run);
       log.innerHTML = logMarkup(run, -1, trace);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
       if (spec.replayOnChange === false && current) {
@@ -427,6 +455,23 @@ export function mountPlayer(root) {
     else if (event.key === " " && !event.target.closest("button")) (player.playing ? pause : play)();
     else return;
     event.preventDefault();
+  });
+  // The legends keep their height at each width the player takes.
+  let reservedFor = el.clientWidth;
+  const sizing = new ResizeObserver(() => {
+    if (active !== player || !el.isConnected) return sizing.disconnect();
+    if (el.clientWidth === reservedFor) return;
+    reservedFor = el.clientWidth;
+    reserveLegends(el, spec, run);
+    show(where.at);
+  });
+  sizing.observe(el);
+  reserveLegends(el, spec, run);
+  // Names are measured in the book's own fonts, which may arrive after the player is drawn.
+  document.fonts?.ready.then(() => {
+    if (active !== player || !el.isConnected) return;
+    reserveLegends(el, spec, run);
+    show(where.at);
   });
   show(where.at);
 }

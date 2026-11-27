@@ -130,8 +130,8 @@
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
 }
-/* On a phone a lean head stacks, centred; its setting keeps the head's width, so options that do not fit scroll
-   sideways under their name instead of spilling past both edges. */
+/* On a phone a lean head stacks, centred; its setting keeps the head's width, so options that do not fit wrap under
+   their name instead of spilling past both edges. */
 @media (max-width: 720px) {
   .player-head.is-lean .player-settings {
     align-self: stretch;
@@ -263,9 +263,13 @@
   background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, transparent 3px 7px);
   color: var(--muted);
 }
-/* One line under a bar: the names of parts too narrow to carry them. It keeps its height when empty. */
+/* Under a bar, the names of parts too narrow to carry them: one line, or more where they do not fit, so a name is
+   shown whole. The player keeps the height of the most lines any event gives it (player.mjs), so the legend keeps
+   its height when empty and as names come and go. */
 .player-legend {
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 4px 12px;
   height: 18px;
   padding-top: 4px;
@@ -667,19 +671,20 @@
     padding-left: 14px;
     padding-right: 14px;
   }
-  /* A setting with long options puts them under its name, and scrolls sideways only if they still do not fit. */
+  /* A setting with long options puts them under its name, and where they still do not fit on one line they wrap,
+     each option whole and the rows filled, on a track rounded as a figure's tabs are. */
   .player-setting {
     flex-wrap: wrap;
     min-width: 0;
     max-width: 100%;
   }
-  .player-segmented {
+  .player-head .player-segmented {
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+    border-radius: 14px;
   }
   .player-segmented button {
-    flex: none;
+    flex: 1 0 auto;
   }
   .player-seen {
     display: none;
