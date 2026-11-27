@@ -194,7 +194,7 @@
 /* A running program drawn as a window with a title bar, the disk under it, and a file on the disk. */
 .flow-part.is-window, .flow-part.is-disk, .flow-part.is-file { place-items: start; padding: 9px 14px; }
 .flow-part.is-window::after { content: ""; position: absolute; inset: 34px 0 auto; border-top: 1px solid var(--line); }
-.flow-part.is-disk { border-color: var(--line); background: var(--sunken); font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.flow-part.is-disk { border-color: var(--line); background: var(--fig-outside-fill); font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .flow-part.is-file {
   padding: 9px 6px; border-color: var(--accent); background: var(--accent-pale);
   font: 600 var(--text-xs) / 1.2 var(--mono); color: var(--accent-ink);
@@ -430,9 +430,10 @@
 /* A server's tool by the server's own name, and by the name the MCP client gives it on its way to Tools. */
 .flow-served .flow-named, .is-named .flow-served .flow-raw { display: none; }
 .is-named .flow-served .flow-named { display: inline; }
-/* A part whose name sits at its top leaves room for what lands in it; a part outside the project is sunken. */
-.flow-part.is-top { align-items: start; padding-top: 8px; }
-.flow-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
+/* A part whose name sits at its top, 6 under its edge, leaves room under the name for what rests in it; a part
+   outside the project is sunken. */
+.flow-part.is-top { align-items: start; padding-top: 5px; }
+.flow-part.is-outside { border-color: var(--fig-group-line); background: var(--fig-outside-fill); }
 /* A command is a card of rows; the mark on its first row shows only once it has been stopped. */
 .flow-card .flow-mark { display: none; }
 .flow-added .flow-mark { display: block; }
@@ -531,9 +532,9 @@
 /* External files and magnified session records. */
 .flow-part.is-filesystem {
   align-content: start; justify-items: start; padding: 14px 12px;
-  border: 1px solid var(--line-strong); background: var(--sunken); color: var(--ink);
+  border: 1px solid var(--line-strong); background: var(--fig-outside-fill); color: var(--ink);
 }
-.flow-part.is-filesystem.is-active { border-color: var(--line-strong); background: var(--sunken); }
+.flow-part.is-filesystem.is-active { border-color: var(--line-strong); background: var(--fig-outside-fill); }
 .session-filesystem-title { font: 600 var(--text-sm) / 1.2 var(--sans); }
 .session-record-cylinder { position: absolute; inset: 0; width: 100%; height: 100%; }
 .session-file {
@@ -587,7 +588,7 @@
   stroke: var(--fig-store); fill: var(--fig-store-active);
 }
 .flow-part.is-record[class*="c-"].is-active { border-color: var(--line-strong); background: var(--surface); }
-.flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--sunken); color: var(--ink); }
+.flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--fig-outside-fill); color: var(--ink); }
 /* A figure of places, with no parts and arrows between them: a row or a column holds its content with no box around
    it, and a hairline parts it from the next. A row that is a part of the runtime keeps its class's fill. */
 .flow-part.is-side, .flow-part.is-side.is-active { border-color: transparent; }

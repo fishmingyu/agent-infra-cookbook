@@ -10,6 +10,9 @@
   --fig-stroke: var(--line-strong);
   --fig-node: var(--surface);
   --fig-external: var(--sunken);
+  /* A system outside the runtime: a folder, a model's API, a workspace. Sunken in light; in dark the sunken fill
+     would read as a hole in the card, so it stands a step over the surface instead. */
+  --fig-outside-fill: var(--sunken);
   --fig-region: var(--boundary);
   --fig-outside: var(--warn);
   --fig-accent: var(--accent);
@@ -66,6 +69,7 @@
   --fig-store-active: color-mix(in srgb, var(--actor-session) 28%, var(--surface));
   --fig-loop-pale: color-mix(in srgb, var(--accent) 28%, var(--surface));
   --fig-group-line: color-mix(in srgb, var(--wire) 75%, var(--surface));
+  --fig-outside-fill: var(--stage);
 }
 .engineering-viewport {
   background: var(--fig-bg);

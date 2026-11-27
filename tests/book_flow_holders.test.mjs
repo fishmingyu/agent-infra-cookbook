@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -211,4 +211,74 @@ test("a metric's box holds every value it takes, so a step that changes it moves
   const figure = flowMarkup("durable");
   const box = figure.slice(figure.indexOf('data-metric="orders"'), figure.indexOf('data-metric="journal"'));
   assert.deepEqual([...box.matchAll(/<i aria-hidden="true">([^<]+)<\/i>/g)].map((m) => m[1]), ["0", "1", "2"]);
+});
+
+// Where a part's name stands and how large a pill is, at the book's sizes: a name is 15px Lab Sans at 600, under
+// 7.6px a letter, after its mark's 24px tile and a 6px gap; a pill is one line of 13px Lab Mono, 7.5px a letter, with
+// 10px of padding and a 1px border a side, a call's tool icon and gap before it, and 26px tall.
+const NAME = { letter: 7.6, mark: 30, line: 18, tile: 24 };
+const PILL = { letter: 7.5, edges: 22, icon: 19, height: 26 };
+const strip = (markup) => markup.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x").trim();
+function flowParts(id) {
+  const markup = flowMarkup(id).replace(/\s+/g, " ");
+  return [...markup.matchAll(/<div class="flow-part([^"]*)" data-part="([^"]*)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px">(.*?)(?=<span class="flow-held"|<\/div>)/g)]
+    .map(([, cls, part, x, y, w, h, body]) => ({ cls, part, box: [x, y, w, h].map(Number), marked: body.includes("part-mark"),
+      name: partName(body), labelAt: Number(body.match(/^\s*<span style="top:(\d+)px">/)?.[1]) }));
+}
+// A part's name: its marked name, a pane's heading, the label a lesson's part sets, or the words it starts with.
+const partName = (body) => strip(body.match(/<span class="flow-name">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] ?? body.match(/^\s*<span style="top:\d+px">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.split("<")[0]);
+// The box a part's name takes: where the lesson's part says, in its corner, at its top, at its left, or at its middle.
+function nameBox({ cls, box: [x, y, w, h], marked, name, labelAt }) {
+  const width = name.length * NAME.letter + (marked ? NAME.mark : 0), height = marked ? NAME.tile : NAME.line;
+  if (/is-focus/.test(cls)) return [x + (w - width) / 2, y + labelAt - height / 2, width, height];
+  if (/is-frame|is-record|is-pane/.test(cls)) return [x + 9, y + 7, width, height];
+  if (/is-top/.test(cls)) return [x + (w - width) / 2, y + 6, width, height];
+  if (/is-side/.test(cls)) return [x + 17, y + (h - height) / 2, width, height];
+  return [x + (w - width) / 2, y + (h - height) / 2, width, height];
+}
+// A pill is a thing of one line, and the box it takes standing at `at`; any other thing has no size here.
+function pillBox(body, [x, y]) {
+  if (!/^<span class="flow-pill/.test(body.trim())) return null;
+  // A secret and its mask take turns in one place, so the pill is as wide as the longer of the two.
+  const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/);
+  const words = secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
+    : strip(body);
+  const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);
+  return [x - width / 2, y - PILL.height / 2, width, PILL.height];
+}
+const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+// A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.
+const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
+// Pills whose words are longer than the part they rest in, which the lessons' own figures shorten or widen (the
+// coding audit's C4 and C5, and Durable's keyed write); each comes off this list as its lesson's fix lands.
+const PENDING = new Set(["durable keyed", "testloop answer", "workspace edited", "workspace found", "workspace twice"]);
+
+test("a pill resting in a part stands inside it and never on the part's name", () => {
+  const ids = course.lessons.map((item) => item.id).filter(hasFlow);
+  assert.ok(ids.length >= 20, ids.join());
+  const wrong = [];
+  for (const id of ids) {
+    const parts = flowParts(id).filter((part) => !/is-divider|is-bare|is-store|is-filesystem/.test(part.cls) && part.name);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 0; frame < stage.frames; frame++) {
+        const state = flowState(id, s, frame);
+        for (const [key, thing] of Object.entries(state.things)) {
+          const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+          if (!box) continue;
+          // The part it rests in is the smallest that holds its middle; one on a line rests in none.
+          const [x, y] = thing.at;
+          const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+            && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+          if (!holder) continue;
+          const where = `${id} · ${stage.name} ${frame + 1} · ${key} in ${holder.part}`;
+          if (meets(box, nameBox(holder))) wrong.push(`${where} covers its name`);
+          if (!within(box, holder.box) && !PENDING.has(`${id} ${key}`)) wrong.push(`${where} leaves it`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
 });

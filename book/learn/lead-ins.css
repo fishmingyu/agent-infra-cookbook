@@ -98,7 +98,7 @@
 .sf-part.c-data .part-mark { color: var(--fig-store); }
 .sf-part.c-reach .part-mark { color: var(--fig-tool); }
 .sf-part.c-yours .part-mark { color: var(--fig-you); }
-.sf-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
+.sf-part.is-outside { border-color: var(--fig-group-line); background: var(--fig-outside-fill); }
 .sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
 /* Lists of messages set side by side, in columns or with an arrow between two (`is-rows`): a row's words wrap

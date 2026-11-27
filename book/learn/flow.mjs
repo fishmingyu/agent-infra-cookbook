@@ -1581,14 +1581,23 @@ const discovery = {
   ],
 };
 
+// A part a thing rests in names itself at its top (`top`), and the thing stands in the room under the name, never on
+// it: `restIn` is the middle of that room. The name's band is the part's padding, its mark's 24px tile and a gap, and
+// a part that holds a pill (26px) is 72 tall, so the pill stands clear of both its name and its lower edge.
+const NAME_BAND = 34;
+const restIn = ([x, y, w, h]) => [x + w / 2, Math.round(y + NAME_BAND + (h - NAME_BAND) / 2)];
+
 // Three holders of state, side by side: a worker process with the Loop and Tools in it, the run journal it writes
 // to, and the order system outside the runtime. A crash takes the process and what is only in its memory; the
 // journal and the order system keep theirs. A new process takes the old one's place under its own name.
 // A store lists its records one to a row under its name; a write to the outside world runs below the journal.
-const HOLD = { worker: [20, 20, 300, 276], loop: [44, 60, 252, 56], tools: [44, 196, 252, 56],
+const HOLD = { worker: [20, 20, 300, 276], loop: [44, 52, 252, 72], tools: [44, 184, 252, 72],
   store: [400, 20, 270, 176], outside: [744, 20, 276, 276] };
-const AT = { loop: [170, 88], tools: [170, 224], memory: [170, 274], store: 535, outside: 882,
+const AT = { loop: restIn(HOLD.loop), tools: restIn(HOLD.tools), memory: [170, 274], store: 535, outside: 882,
   stored: [70, 102, 134, 166], kept: [86, 120], save: 78, read: 102, write: 216, reply: 240 };
+// The two lines inside the process, between the Loop's lower edge and the top of Tools.
+const HOLD_INSIDE = [{ x: 150, from: HOLD.loop[1] + HOLD.loop[3], to: HOLD.tools[1] },
+  { x: 190, from: HOLD.tools[1], to: HOLD.loop[1] + HOLD.loop[3] }];
 const storeRow = (n) => [AT.store, AT.stored[n]];
 const keptRow = (n) => [AT.outside, AT.kept[n]];
 // In Durable execution and Durable approvals the Loop and Tools name themselves at their top, and a thing either
