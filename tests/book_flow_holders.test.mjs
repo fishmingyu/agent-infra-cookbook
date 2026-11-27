@@ -103,7 +103,11 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(crash.down, ["worker-a"]);
   assert.deepEqual(crash.off, ["loop", "tools"]);
   assert.ok(!crash.things.memo.show && crash.things.none.show && crash.things.first.show);
-  assert.equal(metric(crash, "result"), "nothing saved warn");
+  // The journal holds an attempt with no result; the model has been told nothing yet, until Resume tells it.
+  assert.deepEqual([metric(crash, "journal"), metric(crash, "result")], ["attempt 1 · no result warn", "—"]);
+  const told = frames("durable").find((state) => metric(state, "result") !== "—");
+  assert.deepEqual([told.stage, metric(told, "result")], ["Resume", "effect unknown warn"]);
+  assert.match(told.caption, /^The model is told/);
   // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/durable.py
   // does, the model is told so, and there is still one order.
   const resumed = atEnd("durable", "Resume");
@@ -131,10 +135,16 @@ test("a pending decision outlives the worker and binds to the call it is for", (
     assert.equal(metric(state, "pending"), "1");
   }
   assert.deepEqual(stopped.down, ["worker-a"]);
+  // Worker B's run pauses again on the pending decision, as DurableSession.claim raises Paused; only after Kim's
+  // decision does the app resume it, and Worker B reads the approval before Tools records the order.
+  assert.ok(resumed.things.paused.show && !resumed.things.read.show);
+  const readAt = run.findIndex((state) => state.things.readApproved.show);
+  assert.ok(run[readAt - 1].things.approved.show && run[readAt - 1].things.paused.show && !run[readAt].things.paused.show);
+  assert.match(run[readAt].caption, /resumes the run/);
   // Nothing is recorded until the decision is saved with its call.
   const approvedAt = run.findIndex((state) => state.things.approved.show);
   const orderAt = run.findIndex((state) => state.things.order.show);
-  assert.ok(approvedAt > 0 && orderAt > approvedAt);
+  assert.ok(approvedAt > 0 && orderAt > readAt && readAt > approvedAt);
   assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
   // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
   const resultAt = run.findIndex((state) => state.things.result41.show);

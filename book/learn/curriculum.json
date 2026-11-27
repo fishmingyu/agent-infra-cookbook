@@ -3390,6 +3390,9 @@
           "note": "Sizes are illustrative; the example counts messages instead: 2, 4 and 6."
         },
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "comparison",
           "title": "Subagent, handoff or team",
           "columns": [
@@ -3527,7 +3530,7 @@
         },
         {
           "title": "Worker messages",
-          "text": "A message stays in the recipient’s inbox until they **acknowledge it**, even if they read it twice."
+          "text": "A message stays in the recipient’s mailbox until they **acknowledge it**, even if they read it twice."
         }
       ],
       "source": "agent/ext/coordination.py",

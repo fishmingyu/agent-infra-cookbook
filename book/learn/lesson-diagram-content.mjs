@@ -142,6 +142,31 @@ const [uname, cat, curl] = isolationAttempts;
 const ASYNC_ROWS = [["page", "read_html", "Page", "Read Page"], ["sheet", "read_xls", "Sheet", "Read Sheet"],
   ["style", "read_style", "Style", "Read Style"], ["contacts", "fetch_contacts", "Contacts", "Find Contacts"]];
 
+// Handoffs: the roles of examples/52_handoffs.py, each its section of the system prompt and the tools a request offers
+// while it is active, its own and then a transfer for each role it may hand to, as the example prints them.
+export const HANDOFF_ROLES = [
+  ["triage", "You are triage. Hand questions about expenses and refunds to policy, and changes to the report to "
+    + "writer. Do not answer yourself.", ["transfer_to_policy", "transfer_to_writer"]],
+  ["policy", "You are policy. Answer from the expense policy, which read_policy returns. Hand changes to the report "
+    + "to writer.", ["read_policy", "transfer_to_triage", "transfer_to_writer"]],
+  ["writer", "You are writer. Change the July report with the draft tools, then say what changed.",
+    ["read_draft", "add_to_draft", "transfer_to_policy"]],
+];
+export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemized receipt, "
+  + "and a card statement is not one.", "Added it to the July report."];
+// A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
+// state, the next request and the reply's batch, one at a time.
+const role = (id, section) => ({ ...cell(id, capital(id)), kind: "role", section });
+const offered = (owner, name) => ({ ...cell(`${owner}-${name}`, name), kind: "tool", member: owner });
+const place = (id, title, detail = "") => ({ ...cell(id, title, detail), kind: "place" });
+const reply = (id, title) => ({ ...cell(id, title), kind: "reply" });
+// What the active role does and what changes with it: its head and its tools light, every other role's go quiet.
+const activeRole = name => Object.fromEntries(HANDOFF_ROLES.flatMap(([id, , tools]) => [
+  [id, id === name ? state("Active", "active", "") : state("", "quiet", "")],
+  ...tools.map(tool => [`${id}-${tool}`, state("", id === name ? "active" : "quiet", "")])]));
+const roleCells = name => [name, ...HANDOFF_ROLES.find(([id]) => id === name)[2].map(tool => `${name}-${tool}`)];
+const asked = (n, name, messages) => state(`Request ${n}`, "active", `${name}’s section and tools · ${messages} messages`);
+
 export const lessonDiagrams = {
   // examples/54_retries.py: the API answers the July receipts request with 429 and retry-after: 2 and then 503, then
   // the reply, and the loop's next request with 400. The waits are the client's own (agent/model/client.py): the 2 s
@@ -200,9 +225,10 @@ export const lessonDiagrams = {
   },
   // The first two groups play examples/10_subagents.py: with max_running=1 the spawn for requests is refused while
   // httpx is read; with two readers the parent waits for the requests reader, and the httpx reader, which stops
-  // first, reaches it as a notice. The last group plays the meals reader of examples/56_async_subagents.py: a parent
-  // that never calls wait_agent answers you while its children read, and the report waits on a dashed line until the
-  // parent's next request, which your next message starts. The time units are illustrative: the examples release
+  // first, reaches it as a notice. The last group plays examples/56_async_subagents.py: a parent that never calls
+  // wait_agent answers you while its travel and meals readers read, and the meals report waits on a dashed line until
+  // the parent's next request, which your next message starts; the travel reader is still reading then, past the
+  // axis's end. The time units are illustrative: the examples release
   // each read in turn. Each group, One Child too, draws the readers' lanes over the parent's, so the comparison, the
   // parent's own work, always stands in the parent's lane. tests/book_multi_agent_examples.test.mjs runs both examples
   // and compares.
@@ -222,6 +248,7 @@ export const lessonDiagrams = {
       row("Meals Reader"),
       row("Parent", "loop"),
       row("Parent", "loop"),
+      row("Travel Reader"),
     ],
     cells: [
       bar("serial-a", 0, 0, 2, "Read httpx"),
@@ -232,6 +259,8 @@ export const lessonDiagrams = {
       bar("parallel-b", 2, 0, 3, "Read requests"),
       bar("parent-wait", 3, 0, 3, "wait_agent: requests"),
       bar("parallel-compare", 3, 3, 2, "Compare"),
+      // The travel reader is still reading when the axis ends, so its bar runs on past the end.
+      { ...bar("talk-a", 7, 0, 7, "Read travel"), open: true },
       bar("talk-b", 4, 0, 3, "Read meals"),
       { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
       bar("talk-answer", 5, 0, 2, "Answer you"),
@@ -270,7 +299,7 @@ export const lessonDiagrams = {
         }, { time: 5, during: "**Comparing the licences**" })),
       stage("Without Waiting",
         frame("spawn_agent returns at once, and this parent **never calls wait_agent**: it starts readers for travel and meals, and tells you so.", {
-          "talk-answer": state("Answering"), "talk-b": state("Reading"),
+          "talk-answer": state("Answering"), "talk-a": state("Reading"), "talk-b": state("Reading"),
         }, { time: 0 }),
         frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
           "talk-answer": state("Answered", "ok"),
@@ -282,7 +311,7 @@ export const lessonDiagrams = {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
         frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the report waited for your message.", {
-          "talk-next": state("210.00 EUR", "ok"),
+          "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
         }, { time: 6, during: "The parent **reads the report**." })),
     ],
   },
@@ -537,10 +566,13 @@ export const lessonDiagrams = {
         }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] })),
       stage("Refused",
         frame("It adds a checker, then a drafter, each with **a Session of its own**. With max_running = 1 **the drafter waits** for the run slot.", {
-          lead: state("Waiting for mail", "quiet", "add_teammate × 2"),
+          lead: state("Running", "active", "add_teammate × 2"),
           checker: state("Running", "active", ""), drafter: state("Waiting", "quiet", ""),
           "checker-task": shown(), "drafter-task": shown(),
         }, { cascade: [["lead"], ["checker", "checker-task"], ["drafter", "drafter-task"]] }),
+        frame("The lead’s run ends there. It **waits for mail**: each teammate’s run that ends reaches it as an idle notice.", {
+          lead: state("Waiting for mail", "quiet", ""),
+        }),
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
         }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
@@ -586,6 +618,70 @@ export const lessonDiagrams = {
           lead: state("Answered", "ok", "shutdown_teammate × 2"), "lead-heard-3": shown(),
           checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
         }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] })),
+    ],
+  },
+  // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs
+  // extension's state. Each request carries the active role's section and offers its tools over the same history; a
+  // transfer is a tool call, and the role changes only once its whole batch is saved, with the state, so the second
+  // question starts with policy. One pill travels a step: the reply's call or answer, down its role's column into
+  // the reply. tests/book_multi_agent_examples.test.mjs runs the example and compares.
+  handoffs: {
+    title: "One Conversation Passed From Role to Role",
+    cells: [
+      ...HANDOFF_ROLES.flatMap(([id, section, tools]) => [role(id, section), ...tools.map(tool => offered(id, tool))]),
+      place("you", "You"),
+      place("state", "Handoffs State", "the active role, saved with each batch"),
+      place("request", "Next Request"),
+      reply("call-1", "transfer_to_policy()"),
+      reply("call-2", "read_policy(\"hotel\")"),
+      reply("answer-1", HANDOFF_ANSWERS[0]),
+      reply("call-3", "transfer_to_writer()"),
+      reply("call-4", "add_to_draft(policy’s answer)"),
+      reply("answer-2", HANDOFF_ANSWERS[1]),
+    ],
+    stages: [
+      stage("Triage first",
+        frame("You ask why your hotel refund was rejected. **Request 1** carries triage’s section and offers only its tools: **a transfer for each role** it may hand to.", {
+          you: state("", "active", "Why was my hotel refund rejected?"), state: state("triage", "active"),
+          ...activeRole("triage"), request: asked(1, "triage", 2),
+        }, { cascade: [["you"], ["state"], roleCells("triage"), ["request"]] })),
+      stage("Hand it on",
+        frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
+          "call-1": state("Running", "active", ""),
+        }, { transfers: [down("triage", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
+        frame("It returns from triage, to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
+          "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
+          ...activeRole("policy"),
+        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")] })),
+      stage("Policy answers",
+        frame("**Request 2** carries policy’s section and tools over **the same history**: the question, the call and its result.", {
+          request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
+        }),
+        frame("Policy calls **read_policy**, which only it has.", {
+          "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
+        }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
+        frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
+          request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
+        }, { transfers: [down("policy", "answer-1", "answer")], then: ["answer-1"] })),
+      stage("The next question",
+        frame("You ask to add it to the July report. The state still names **policy**, so **request 4** starts with policy.", {
+          you: state("", "active", "Add it to the July report"), request: asked(4, "policy", 8),
+          "answer-1": state("", "idle", ""),
+        }, { cascade: [["you"], ["answer-1"], ["request"]] }),
+        frame("The report is writer’s work, so policy calls **transfer_to_writer**.", {
+          "call-3": state("Running", "active", ""),
+        }, { transfers: [down("policy", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
+        frame("Once that batch is saved, with the state, **writer is active**.", {
+          "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
+          ...activeRole("writer"),
+        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")] }),
+        frame("**Request 5** offers writer’s tools. Writer adds policy’s answer, read from the history, to the report.", {
+          request: asked(5, "writer", 10), "call-3": state("", "idle", ""),
+          "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
+        }, { transfers: [down("writer", "call-4", "add_to_draft(…)")], then: ["call-4"] }),
+        frame("In **request 6** writer answers you: the line is in the July report.", {
+          request: asked(6, "writer", 12), "call-4": state("", "idle", ""), "answer-2": state("Answered", "ok", ""),
+        }, { transfers: [down("writer", "answer-2", "answer")], then: ["answer-2"] })),
     ],
   },
   // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user

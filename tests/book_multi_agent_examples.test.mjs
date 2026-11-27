@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
 import { flowStages, flowState } from "../book/learn/flow.mjs";
-import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { HANDOFF_ANSWERS, HANDOFF_ROLES, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -134,6 +134,22 @@ test("the Subagents figure plays examples/10_subagents.py and the meals reader o
   assert.ok(idle >= 0 && idle < done && done < next && next < report, JSON.stringify([idle, done, next, report]));
   assert.ok(later.slice(done, next).includes(end["talk-b"].status));
   assert.match(later, /wait_agent calls: 0$/m);
+  // The parent starts a reader for each category it was asked about, and the figure draws both. The travel reader is
+  // still running when your next message has been answered, so its bar runs to the axis's end and it reads on.
+  const spawned = lines(later).filter(line => line.trim().startsWith("spawn_agent(")).map(line => line.match(/July (\w+) receipts/)[1]);
+  const diagram = lessonDiagrams.subagents;
+  const group = frames("subagents").filter(frame => Object.keys(frame.changes).some(key => key.startsWith("talk-")));
+  assert.deepEqual(spawned, ["travel", "meals"]);
+  for (const category of spawned) {
+    const reader = diagram.rows.findIndex(row => row.name === `${category[0].toUpperCase()}${category.slice(1)} Reader`);
+    assert.ok(reader >= 0 && diagram.cells.some(cell => cell.row === reader), category);
+  }
+  assert.equal(group[0].changes["talk-a"].status, "Reading");
+  assert.equal(cell("subagents", "talk-a").column + cell("subagents", "talk-a").span, diagram.columns);
+  assert.ok(cell("subagents", "talk-a").open, "the bar runs on past the axis's end");
+  assert.match(later.slice(report), /list_agents\(\) -> agent-1 running/);
+  assert.ok(later.indexOf("(agent-1 completed: Travel") > later.indexOf("assistant: Meals come to"));
+  assert.notEqual(end["talk-a"].tone, "ok");
 });
 
 test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
@@ -182,4 +198,74 @@ test("the Agent Coordination figure plays examples/22_coordination.py, with the 
   // The report holds both sections at revision 2, as the figure's last frame does.
   assert.match(printed, /^report, revision 2: Introduction: .+ \| Appendix: .+$/m);
   assert.ok(last.things.intro.show && last.things.appendix.show && last.things.rev2.show);
+});
+
+test("the Handoffs figure plays examples/52_handoffs.py: each role's section and tools, its requests, calls and answers", skip, () => {
+  const printed = lines(python(["-m", "examples.52_handoffs"]));
+  const source = readFileSync(new URL("examples/52_handoffs.py", root), "utf8").replace(/"\s*\n\s*"/g, "");
+  const diagram = lessonDiagrams.handoffs, steps = frames("handoffs");
+  const states = steps.map((_, index) => lessonDiagramState("handoffs", index).cells);
+  // Each role's section is its prompt in the example, and its tools are those a request offers while it is active.
+  const requests = printed.filter(line => /^ {2}request \d/.test(line)).map(line =>
+    line.match(/request (\d+) +(\w+) +(\d+) messages +tools: (.+)$/).slice(1));
+  for (const [id, section, tools] of HANDOFF_ROLES) {
+    assert.ok(source.includes(`"${id}": Role("${section}"`), id);
+    assert.equal(cell("handoffs", id).section, section);
+    assert.deepEqual(diagram.cells.filter(item => item.member === id).map(item => item.title), tools, id);
+    for (const [, role, , offered] of requests) if (role === id) assert.deepEqual(offered.split(", "), tools, id);
+  }
+  // The requests, in order: the role each carries and how many messages, as the Next Request row says them.
+  const asked = states.map(cells => [cells.request.status, cells.request.detail]).filter(([status], index, all) =>
+    status && (index === 0 || status !== all[index - 1][0]));
+  assert.deepEqual(asked, requests.map(([n, role, messages]) =>
+    [`Request ${n}`, `${role}’s section and tools · ${messages} messages`]));
+  // Each call the example makes travels as one pill from the role that made it, in order; the two answers too.
+  const calls = printed.filter(line => /^ +calls /.test(line)).map(line => line.trim().slice("calls ".length));
+  const pills = steps.flatMap(step => step.transfers).filter(move => move.text !== "answer");
+  assert.deepEqual(pills.map(move => move.text.split("(")[0]), calls);
+  // What each call returns is what the example's tool returns: the policy's text, and the report's one line.
+  const returned = key => states.find(cells => cells[key].tone === "ok")[key].detail.replace(/^→ /, "");
+  assert.ok(source.includes(`POLICY = {"hotel": "${returned("call-2")}"}`), returned("call-2"));
+  assert.match(source, /return \{"month": "July", "lines": len\(DRAFT\)\}/);
+  assert.equal(returned("call-4"), '{"month": "July", "lines": 1}');
+  assert.match(readFileSync(new URL("agent/ext/handoffs.py", root), "utf8"), /return \{"from": active, "to": target\}/);
+  assert.equal(returned("call-1"), '{"from": "triage", "to": "policy"}');
+  const answers = printed.filter(line => line.startsWith("answer: ")).map(line => line.slice("answer: ".length));
+  assert.deepEqual(answers, HANDOFF_ANSWERS);
+  assert.deepEqual(["answer-1", "answer-2"].map(key => cell("handoffs", key).title), answers);
+  // A transfer changes the role only after its batch: the frame its call travels in keeps the role, and the next
+  // frame names the new one, which the next request carries. The role a question ends with is the one the example
+  // prints, and the second question starts with it.
+  for (const [at, step] of steps.entries()) {
+    const transfer = step.transfers.find(move => move.text.startsWith("transfer_to_"));
+    if (!transfer) continue;
+    const to = transfer.text.slice("transfer_to_".length, -2);
+    assert.notEqual(states[at].state.status, to);
+    assert.equal(states[at + 1].state.status, to);
+    assert.equal(states[at + 1][to].status, "Active");
+  }
+  const roles = printed.filter(line => line.startsWith("active role: ")).map(line => line.slice("active role: ".length));
+  const answered = key => states.find(cells => cells[key].tone === "ok").state.status;
+  assert.deepEqual([answered("answer-1"), answered("answer-2")], roles);
+});
+
+test("the Durable Approvals figure plays examples/21_approvals.py: Worker B pauses again, then resumes after Kim decides", skip, () => {
+  const printed = lines(python(["-m", "examples.21_approvals"]));
+  const all = flowStages("approvals").flatMap((stage, s) =>
+    [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("approvals", s, frame) })));
+  const at = name => all.filter(state => state.stage === name).at(-1);
+  // Worker A pauses at order 41; Worker B's resume finds the decision pending and pauses again, asking nobody.
+  const pause41 = "paused: order-41 waits for a decision; attempts: order-41 0, order-99 0";
+  assert.deepEqual(printed.slice(0, 4), [pause41, "orders recorded: none", pause41, "approved: order-41, by kim"]);
+  assert.ok(at("Resume").things.paused.show && at("Resume").things.pending.show);
+  assert.equal(at("Resume").metrics.orders[0], "0");
+  // Kim's decision is saved, and the run, resumed again, records order 41 and pauses at order 99.
+  const decided = all.findIndex(state => state.things.approved.show);
+  const resumed = all.findIndex(state => state.things.readApproved.show);
+  assert.ok(decided < resumed && all[decided].things.paused.show && !all[resumed].things.paused.show);
+  assert.equal(printed[4], "paused: order-99 waits for a decision; attempts: order-41 1, order-99 0");
+  assert.equal(printed[5], "orders recorded: order-41");
+  const last = all.at(-1);
+  assert.ok(last.things.order.show && last.things.pending99.show);
+  assert.deepEqual([last.metrics.orders[0], last.metrics.pending[0]], ["1", "1"]);
 });

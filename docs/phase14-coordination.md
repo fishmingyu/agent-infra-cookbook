@@ -36,7 +36,7 @@ ada  read_mail: nothing
 Bo's refused publication changes nothing: the appendix task stays `running`
 and Bo's, and its draft stays in Bo's folder. The host gives Bo revision 1,
 and the merged report is published against it. Bo's mail names him as its
-sender because his tools do, and it stays in Ada's inbox, read twice, until
+sender because his tools do, and it stays in Ada's mailbox, read twice, until
 she acknowledges it. The scripted client makes the
 example deterministic; it demonstrates the harness contract, not a live
 model's competence. Tests check actual state and denied effects.

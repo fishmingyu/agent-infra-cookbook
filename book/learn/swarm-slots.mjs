@@ -60,6 +60,16 @@ export const axisSpan = (maxRunning) => (maxRunning === 1 ? COLUMNS : swarmSched
 // An amount is shown whole or not at all: never cut. A bar is this many pixels wider than the words it shows.
 const BAR_INSET = 17;
 
+// On a phone a bar has room for its name alone, and a title shows nowhere there, so the table the parent gets stands
+// under the chart in words: each item's row in item order, its total or the failed clerk's word in the bar's pill, and
+// the parent's answer. Its rows are the same for any number picked, so it never changes. Wider, the bars hold them.
+export const tableMarkup = () => `<div class="ss-table">
+      <p>The table run_swarm returns, in item order</p>
+      <ul>${ITEMS.map(({ item, answer, error }) => `<li${error ? ' class="is-error"' : ""}><span>${title(item)}</span><span
+        class="ss-pill">${escape(error ? UNREADABLE : answer)}</span></li>`).join("")}<li class="is-answer"><span>Answer</span><span
+        class="ss-pill">${ITEMS.filter((item) => !item.error).length} of ${SLOTS} totals</span></li></ul>
+    </div>`;
+
 export function swarmSlotsMarkup() {
   const ticks = Array.from({ length: COLUMNS / 2 + 1 }, (_, i) => i * 2);
   const lines = [...new Set(Array.from({ length: SLOTS }, (_, n) => slotsLine(n + 1)))];
@@ -88,6 +98,7 @@ export function swarmSlotsMarkup() {
           escape(error ? UNREADABLE : answer)}</span></div>`).join("")}</div>
       </div>
     </div>
+    ${tableMarkup()}
     <div class="flow-foot is-ruled"><div class="flow-said-now"><p aria-live="polite" data-slots-line></p>${
       lines.map((line) => `<p aria-hidden="true">${emphasis(line)}</p>`).join("")}</div></div>
   </section>`;

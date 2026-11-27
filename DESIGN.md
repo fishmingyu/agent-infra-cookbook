@@ -192,10 +192,10 @@ sentence only where the figure ends in bare text; elsewhere the stage ends at it
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
-where a name would reach the next number, every name stands under its number, in two lines at most, breaking only
-between words. Where a name would still be cut, or would stand within 12px of the next, close enough that the two
-read as one phrase, the numbers stand alone and the current stage's name stands whole on one line, starting under
-its own number and held inside the track: a name is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+where a name would reach the next number, every name stands under its number, on one line. Where a name would then
+be wider than its number's room, and so wrap, or would stand within 12px of the next, close enough that the two read
+as one phrase, the numbers stand alone and the current stage's name stands whole on one line, starting under its own
+number and held inside the track: a name is whole on one line or not shown, in every figure. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -260,14 +260,18 @@ rules:
   48px in, or, where it is wider than the view, what the frame finishes with, at once under reduced motion; a figure
   of places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
   keeps its three members side by side on a phone and scrolls, so its sentence and controls stand a screen under
-  what a step changes, not three.
+  what a step changes, not three; its Board stands pinned at the card's left edge, as wide as the card, so whichever
+  member is in view every task shows its id, name and status. Handoffs keeps its three roles so, its places pinned
+  under them in the same way.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
   the axis scrolls to keep the clock, or the day picked, in view. Agent Swarm's slots span only the run picked, so
   they keep the card's width; each bar ends in a status pill as the diagram over it draws its last frame (a total in
-  `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is left to the bar's title. A number or a
-  name is never cut to make room.
+  `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is left to the bar's title. On a phone,
+  where a bar holds its name alone and no title can be read, the table run_swarm returns stands under the chart in
+  words, each row's pill under or beside its name, and the parent's answer. A number or a name is never cut to make
+  room.
 - A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
   arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned

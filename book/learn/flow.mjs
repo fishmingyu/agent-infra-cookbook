@@ -1740,7 +1740,7 @@ const durable = {
       off: ["loop", "tools"],
       frames: [
         { caption: "Worker A stops before it saves the result; its confirmation is lost.", memo: { show: false }, none: { show: true },
-          metrics: { result: ["nothing saved", "warn"] } },
+          metrics: { journal: ["attempt 1 · no result", "warn"] } },
       ],
     },
     {
@@ -1791,8 +1791,9 @@ const durable = {
 
 // Durable approvals (agent/ext/durable.py, examples/21_approvals.py). A call that needs a person's decision is
 // saved with that decision pending, and no attempt is spent. A worker that stops leaves both in the journal; the
-// next worker waits for the same decision and asks nobody again. The decision is saved with the call it is for,
-// so the tool runs once it is approved, and a second call gets a decision of its own. The question leaves the
+// next worker resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The
+// decision is saved with the call it is for, and the app resumes the run once more, so the tool runs once it is
+// approved, and a second call gets a decision of its own. The question leaves the
 // call it is about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands
 // on the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
@@ -1825,6 +1826,8 @@ const approvals = {
     approved: `<span class="flow-pill is-entry">${MARK.done}41: approved</span>`,
     asked: `<span class="flow-pill is-there">order 41 to review</span>`,
     read: record("41: decision pending"),
+    paused: `<span class="flow-pill is-notice">Paused</span>`,
+    readApproved: record("41: approved"),
     write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     confirmed: `<span class="flow-pill is-result">order 41 recorded</span>`,
@@ -1839,7 +1842,7 @@ const approvals = {
       frames: [
         { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
-          write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(2),
+          paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(2),
           call99: REST.loop, pending99: storeRow(3) }),
           call: { at: REST.loop, show: true, is: "" } },
         { caption: "The call is saved with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
@@ -1862,19 +1865,23 @@ const approvals = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal." },
-        { caption: "It finds the decision still pending, so it waits and asks nobody again.",
-          read: { show: true, at: REST.loop }, active: ["read"] },
+        { caption: "Worker B starts on the same journal and resumes the run." },
+        { caption: "It reads order 41’s decision, still pending.", read: { show: true, at: REST.loop }, active: ["read"] },
+        { caption: "So the run pauses again: it asks nobody and spends no attempt.", read: { show: false },
+          paused: { show: true }, active: [] },
       ],
     },
     {
       name: "Decide",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Kim approves order 41, and the decision is saved with its call.", read: { show: false },
+        { caption: "Kim approves order 41, and the decision is saved with its call.",
           asked: { show: false }, pending: { show: false }, approved: { show: true, is: "is-landed", at: storeRow(1) },
           active: ["decide"], metrics: { pending: "0", decision: ["approved", "ok"] } },
-        { caption: "The checks pass, and Tools records order 41.", write: { show: true }, active: [] },
+        { caption: "The app resumes the run, and Worker B reads the approval.", paused: { show: false },
+          readApproved: { show: true, at: REST.loop }, active: ["read"] },
+        { caption: "The checks pass, and Tools records order 41.", readApproved: { show: false }, write: { show: true },
+          active: [] },
         { write: { show: false, at: [AT.outside, AT.write] }, order: { show: true }, active: ["write"], metrics: { orders: "1" } },
         { caption: "The order system confirms it to Tools.", confirmed: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved with the call, and the call is done.", confirmed: { show: false },

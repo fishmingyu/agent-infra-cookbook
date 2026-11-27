@@ -42,7 +42,8 @@ function schedule(id, spec, cell) {
       ${name(spec.rows[index].name, spec.rows[index].part)}
       <div class="diagram-lane-bars">
         ${spec.cells.filter(item => item.row === index).map(item =>
-          cell(item.id, { variant: item.waiting ? "schedule-bar schedule-queue" : "schedule-bar", timed: true, reveal: true })).join("")}
+          cell(item.id, { variant: `schedule-bar${item.waiting ? " schedule-queue" : ""}${item.open ? " is-open" : ""}`,
+            timed: true, reveal: true })).join("")}
       </div>
     </div>`;
   return `<div class="diagram-schedule" style="--columns:${spec.columns}">
@@ -71,7 +72,7 @@ function schedule(id, spec, cell) {
         <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
         <div class="schedule-group">
           ${name("Without Waiting", "multi")}
-          ${lane(4)}${lane(5)}
+          ${lane(7)}${lane(4)}${lane(5)}
         </div>` : id === "swarm" ? `
         ${lane(0)}
         <div class="schedule-group">
@@ -156,11 +157,14 @@ function teamScene(_id, spec, _cell, item) {
     return `<div class="team-row${def.role === "user" ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
       <span class="team-text">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
   };
+  // What a task needs and who holds it at which revision stand together, columns of the row on a wide card and one
+  // line under its name on a phone.
   const task = def => {
     const [, state] = item(def.id);
     return `<div class="team-task" ${revealed(def, state)}><span class="team-task-id">${escape(def.title)}</span>
-      <span class="team-task-what">${escape(def.what)}</span><span class="team-needs">${escape(def.needs)}</span>
-      ${changing(state.detail, state.status)}</div>`;
+      <span class="team-task-what">${escape(def.what)}</span><span class="team-task-more"><span class="team-needs">${
+        escape(def.needs)}</span><span class="diagram-detail">${escape(state.detail)}</span></span>
+      <span class="diagram-status"><span>${escape(state.status)}</span></span></div>`;
   };
   // A member's Session stands over its mailbox, so the mailbox is the last place in its column, next to the lane over
   // the Board along which mail goes from one member to another: a message rises from the lane into a mailbox, and
@@ -175,6 +179,46 @@ function teamScene(_id, spec, _cell, item) {
     <div class="team-lane" data-lane aria-hidden="true"></div>
     <section class="team-board"><div class="team-board-head">${name("Board · Task List")}</div>
       <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty" data-empty>No tasks yet</span></div>
+    </section>
+  </div>`;
+}
+
+// Handoffs: the roles side by side, each its section of the system prompt and the tools a request offers while it is
+// active; under them, across all three, the runtime's places: what you wrote last, the handoffs extension's state, the
+// next request and the reply, whose call or answer stands one at a time in one cell. As in Agent Teams nothing joins
+// them: a reply's call travels down its role's column into the reply.
+function handoffScene(_id, spec, _cell, item) {
+  const of = kind => spec.cells.filter(c => c.kind === kind);
+  const tool = def => {
+    const [, state] = item(def.id);
+    return `<code class="hand-tool" data-cell="${def.id}" data-tone="${state.tone}">${escape(def.title)}${
+      changing(state.detail, state.status)}</code>`;
+  };
+  const role = def => {
+    const [, state] = item(def.id);
+    return `<section class="hand-role" data-member="${def.id}">
+      <div class="hand-head" data-cell="${def.id}" data-tone="${state.tone}">${name(def.title, "multi")}${
+        changing(state.detail, state.status)}</div>
+      <div class="hand-place"><h4>Section</h4><p class="hand-section">${escape(def.section)}</p></div>
+      <div class="hand-place"><h4>Tools</h4><div class="hand-tools">${
+        spec.cells.filter(c => c.kind === "tool" && c.member === def.id).map(tool).join("")}</div></div>
+    </section>`;
+  };
+  const place = def => {
+    const [, state] = item(def.id);
+    return `<div class="hand-row" data-cell="${def.id}" data-tone="${state.tone}"><span class="hand-name">${
+      escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
+  };
+  const answer = def => {
+    const [, state] = item(def.id);
+    return `<div class="hand-reply${def.id.startsWith("answer") ? " is-answer" : ""}" ${revealed(def, state)}><span
+      class="hand-call">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
+  };
+  return `<div class="diagram-handoffs">
+    <div class="hand-roles">${of("role").map(role).join("")}</div>
+    <section class="hand-runtime">${of("place").map(place).join("")}
+      <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot">${
+        of("reply").map(answer).join("")}<span class="hand-empty" data-empty>Nothing yet</span></div></div>
     </section>
   </div>`;
 }
@@ -255,6 +299,7 @@ const scenes = {
   swarm: schedule,
   async: schedule,
   teams: teamScene,
+  handoffs: handoffScene,
   steering: schedule,
   "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">

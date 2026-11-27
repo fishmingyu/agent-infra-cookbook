@@ -178,6 +178,11 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
+/* A bar still running when the axis ends (`open`) runs on past it: its plan fades out at the axis's end. */
+.schedule-bar.is-open { margin-right: 0; }
+.schedule-bar.is-open::before, .schedule-bar.is-open .schedule-elapsed {
+  border-radius: 4px 0 0 4px; mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+}
 /* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. A bar in a
    part's pale fill runs in that part's fill in use, which the theme sets: on the dark surface the pale fill already
    holds a fifth of the colour, so a share mixed here would be lost against it. */
@@ -491,14 +496,104 @@
   padding: 6px 10px;
 }
 .team-task + .team-task { border-top: 1px solid var(--line); }
+.team-task-more { display: contents; }
 .team-task-id { font: 600 var(--text-xs) / 1.4 var(--mono); color: var(--ink); }
 .team-task-what { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
 .team-needs { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
 .team-task .diagram-detail { font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
 .team-task .diagram-status { text-align: right; }
+/* Handoffs: three roles side by side, each its section of the system prompt and the tools a request offers while it is
+   active, parted by hairlines as Agent Teams' members are; the active role's band and tools are lit, the others quiet.
+   Under them, across the three, the runtime's places as rows of a list: what you wrote last, the extension's state,
+   the next request and the reply, whose calls and answers share one cell, unseen until their frame, so nothing moves. */
+[data-lesson-diagram="handoffs"] .diagram-scene { min-width: 680px; }
+.diagram-handoffs { display: grid; gap: 16px; }
+.diagram-handoffs [data-cell] { --pill-ink: var(--muted); --pill-fill: transparent; --pill-edge: var(--line-strong); }
+.diagram-handoffs [data-cell][data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); --pill-edge: transparent; }
+.diagram-handoffs [data-cell][data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
+.hand-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto; row-gap: 10px; }
+.hand-role { display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; row-gap: 10px; padding: 0 14px; }
+.hand-role:first-child { padding-left: 0; }
+.hand-role:last-child { padding-right: 0; }
+.hand-role + .hand-role { border-left: 1px solid var(--line); }
+.hand-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+  padding: 6px 10px; border-radius: 6px; background: var(--chip);
+}
+.hand-head[data-tone="active"] { background: var(--fig-model-pale); }
+.hand-head .diagram-name { min-height: 24px; }
+.hand-head[data-tone="quiet"] .diagram-name, .hand-head[data-tone="idle"] .diagram-name { color: var(--muted); }
+.hand-head .diagram-detail { display: none; }
+.hand-place { display: grid; align-content: start; gap: 4px; }
+.hand-place h4 { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.hand-section { margin: 0; color: var(--ink); font: 400 var(--text-xs) / 1.45 var(--sans); }
+.hand-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+/* A tool the next request offers is lit; one it does not offer stands as an outline. */
+.hand-tool {
+  padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: transparent;
+  color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono);
+}
+.hand-tool[data-tone="active"] { border-color: transparent; background: var(--fig-tool-pale); color: var(--ink); }
+.hand-tool :is(.diagram-detail, .diagram-status) { display: none; }
+.hand-runtime { display: grid; border-top: 1px solid var(--line); padding-top: 6px; }
+.hand-row {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px;
+  min-height: 32px; padding: 6px 10px;
+}
+.hand-row + .hand-row { border-top: 1px solid var(--line); }
+.hand-name { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
+.hand-row > .diagram-detail { display: block; min-height: 1.4em; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--sans); }
+.hand-row[data-cell="you"] > .diagram-detail { font-size: var(--text-sm); }
+.hand-row[data-cell="request"] > .diagram-detail, .hand-row[data-cell="state"] > .diagram-detail { color: var(--muted); }
+.hand-row.is-reply { grid-template-columns: 132px minmax(0, 1fr); }
+.hand-slot { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hand-slot > * { grid-area: 1 / 1; }
+.hand-reply {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px;
+}
+.hand-reply[aria-hidden="true"] { visibility: hidden; }
+.hand-call { color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.hand-reply.is-answer { grid-template-columns: minmax(0, 1fr) auto; }
+.hand-reply.is-answer .hand-call { font: 400 var(--text-sm) / 1.4 var(--sans); }
+.hand-reply.is-answer > .diagram-detail { display: none; }
+.hand-reply > .diagram-detail { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.hand-empty { align-self: start; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
+.hand-slot:has(> [aria-hidden="false"]) > .hand-empty { visibility: hidden; }
+
 /* On a phone the team keeps its three columns side by side, as wide as a tablet draws them, and scrolls inside its
    card: stood one under another they made a figure three screens tall, with its sentence and controls far under what
-   a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). */
+   a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). Handoffs
+   keeps its three roles so, over its places, in the same way. */
+@media (max-width: 600px) {
+  /* The Board does not scroll with the members: it is as wide as the card shows, and a pixel more, so followCells
+     still reads a task as a row that always shows, and it is pinned at the card's left edge, whichever member is in
+     view. Its negative margins let it reach the scene's edges, so the pin holds from the first member to the last.
+     Its words keep clear of the faded edges, and each task is two lines: its id, name and status, then what it needs
+     and who holds it at which revision, a line kept for them before they show. */
+  :is([data-lesson-diagram="teams"], [data-lesson-diagram="handoffs"]) .lesson-diagram-scroll { container-type: inline-size; }
+  :is(.team-board, .hand-runtime) {
+    position: sticky; left: 0; z-index: 1; justify-self: start; width: calc(100cqw + 1px);
+    margin-inline: calc(-1 * var(--scene-padding));
+  }
+  .team-board-head { margin-inline: 30px; }
+  /* Handoffs' places under its roles do the same: each row its name over its words and status, clear of the edges,
+     and each call or answer of the reply as wide as the row, the call and its status over what it returned. */
+  .hand-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 30px; }
+  .hand-row > .hand-name { grid-column: 1 / -1; }
+  .hand-row.is-reply { grid-template-columns: minmax(0, 1fr); padding-inline: 0; }
+  .hand-row.is-reply > .hand-name, .hand-reply, .hand-empty { padding-inline: 30px; }
+  .hand-reply, .hand-reply.is-answer { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .hand-reply > .diagram-detail { grid-column: 1 / -1; grid-row: 2; }
+  .team-task {
+    grid-template-columns: 22px minmax(0, 1fr) 92px; grid-template-rows: auto auto; row-gap: 2px; column-gap: 8px;
+    padding: 6px 30px;
+  }
+  .team-task-what { font-size: var(--text-xs); }
+  .team-task-more { grid-column: 2 / -1; grid-row: 2; display: flex; gap: 5px; min-height: 1.4em; }
+  .team-task .diagram-status { grid-column: 3; grid-row: 1; }
+  .team-needs:empty { display: none; }
+  .team-needs:not(:empty) + .diagram-detail::before { content: "· "; }
+}
 
 /* Isolation Levels: four levels side by side under the page whose order they run. Each is its lines over the walls
    between it and the host's kernel, and the host's kernel runs along the foot under all four, with what a way out needs
@@ -877,7 +972,9 @@
   justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--radius-sm);
   background: var(--ok-pale); color: var(--ok); font: 400 var(--text-xs) / 16px var(--sans); white-space: nowrap;
 }
-.ss-bar > span::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ss-bar > span::before, .ss-pill::before {
+  content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
 .ss-bar.is-tight > span { visibility: hidden; }
 .ss-bar.is-error { background: var(--danger-pale); color: var(--danger); }
 .ss-bar.is-error > span { background: var(--danger-pale); color: var(--danger); }
@@ -887,11 +984,29 @@
 @media (forced-colors: active) { .ss-bar { border-color: CanvasText; } .ss-bar > span { border: 1px solid CanvasText; } }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }
 @media (prefers-reduced-motion: reduce) { .swarm-slots, .ss-bar, .ss-ticks span { transition: none; } }
+/* The table run_swarm returns, in words, stands under the chart only on a phone, where a bar shows no amount. */
+.ss-table { display: none; }
+.ss-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--radius-sm);
+  background: var(--ok-pale); color: var(--ok); font: 400 var(--text-xs) / 16px var(--sans); white-space: nowrap;
+}
+.ss-table .is-error .ss-pill { background: var(--danger-pale); color: var(--danger); }
+@media (forced-colors: active) { .ss-pill { border: 1px solid CanvasText; } }
 /* On a phone a unit of the knob's time keeps the least width at which every bar holds its name whole (`--unit-min`,
    which swarm-slots.mjs measures), so the chart scrolls inside its card, the lanes' names pinned at its left edge; a
-   bar shows no amount there, which stays in its title. */
+   bar shows no amount there, and no title can be read on a phone, so the table under the chart says each row's total,
+   the failed clerk's word and the parent's answer, two to a line, a pill under its name where the line is short. */
 @media (max-width: 600px) {
-  .swarm-slots { --name-width: 52px; --lane: 40px; }
+  .swarm-slots { --name-width: 72px; --lane: 40px; }
+  .ss-table { display: grid; gap: 6px; padding: 0 16px 14px; }
+  .ss-table > p { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+  .ss-table ul {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0; padding: 0; list-style: none;
+  }
+  .ss-table li {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; min-width: 0;
+    color: var(--ink); font: 600 var(--text-xs) / 1.3 var(--sans);
+  }
   .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
   .ss-chart { overflow-x: auto; padding-inline: 16px; }
   .ss-chart > :is(.ss-axis, .ss-lane, .ss-slots) { min-width: calc(var(--name-width) + var(--ss-span) * var(--unit-min, 0px)); }

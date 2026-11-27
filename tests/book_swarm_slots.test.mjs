@@ -58,6 +58,19 @@ test("the axis spans what the pick needs, and an amount is shown whole or not at
   assert.doesNotMatch(rule(".ss-bar > span"), /ellipsis/);
   assert.match(rule(".ss-bar.is-tight > span"), /visibility: hidden/);
   for (const { item, answer, error } of ITEMS) assert.match(swarmSlotsMarkup(), new RegExp(`data-bar="${item}" title="[^"]*${error ?? answer}"`));
+  // A phone shows no title, and its bars no amount, so the table run_swarm returns stands under the chart in words
+  // there: every row in item order with the pill its bar has, the failure in danger, and the parent's answer.
+  const table = swarmSlotsMarkup().match(/<div class="ss-table">([\s\S]*?)<\/div>/)[1];
+  const rows = [...table.matchAll(/<li( class="([\w-]+)")?><span>([^<]+)<\/span><span\s+class="ss-pill">([^<]+)<\/span><\/li>/g)]
+    .map(([, , tone, name, pill]) => [name, pill, tone ?? ""]);
+  assert.deepEqual(rows, [...ITEMS.map(({ item, answer, error }) => [item[0].toUpperCase() + item.slice(1),
+    error ? "Unreadable" : answer, error ? "is-error" : ""]), ["Answer", "5 of 6 totals", "is-answer"]]);
+  const parent = lessonDiagrams.swarm.stages.at(-1).frames.at(-1).changes["parent-join"].status;
+  assert.equal(rows.at(-1)[1], parent);
+  const phone = css.slice(css.indexOf("@media (max-width: 600px) {\n  .swarm-slots"));
+  assert.match(rule(".ss-table"), /display: none/);
+  assert.match(phone, /\.ss-table \{ display: grid;/);
+  assert.match(phone, /\.ss-bar > span \{ display: none; \}/);
   // The bars and the axis glide on registered numbers of the knob's own, which no other figure reads.
   for (const name of ["span", "from", "to", "slot"]) assert.match(css, new RegExp(`@property --ss-${name} \\{ syntax: "<number>"`));
 });

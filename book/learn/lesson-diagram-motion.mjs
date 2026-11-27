@@ -292,14 +292,15 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
     }
 
-    // A placeholder gives way as the first row arrives and returns as the last one leaves.
+    // A placeholder gives way as the first row arrives and returns as the last one leaves, never over it: it has gone
+    // as the row starts to show, and comes back once the row has gone, so their words never share the spot.
     empties.forEach((node, index) => {
       const now = shown(node);
       if (now === snapshot.empties[index]) return;
       const rows = [...node.parentElement.querySelectorAll(":scope > [data-cell]")]
         .map(row => plan.moments[row.dataset.cell]).filter(moment => moment !== undefined);
-      if (now) fadeIn(node, Math.max(0, ...rows));
-      else fadeOut(node, rows.length ? Math.min(...rows) : 0);
+      if (now) fadeIn(node, Math.max(0, ...rows) + (rows.length ? MOTION.fade : 0));
+      else fadeOut(node, Math.max(0, (rows.length ? Math.min(...rows) : 0) - MOTION.fade));
     });
     // A line stands with the end it leads to; one the plan grows is drawn from its start, its arrowhead put back
     // once its tip has arrived.

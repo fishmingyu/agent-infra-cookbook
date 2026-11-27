@@ -160,7 +160,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     tag: "ada",
   });
   mail = 0;
-  f.event("tool", "ack_mail(1) → read_mail() → nothing", "Only the recipient can acknowledge, and only then does the message leave her inbox.", { ...call("ack_mail"), tag: "ada" });
+  f.event("tool", "ack_mail(1) → read_mail() → nothing", "Only the recipient can acknowledge, and only then does the message leave her mailbox.", { ...call("ack_mail"), tag: "ada" });
   return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 }
 
