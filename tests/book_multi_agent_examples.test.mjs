@@ -271,10 +271,13 @@ test("the Durable Approvals figure plays examples/21_approvals.py: Worker B paus
 });
 
 test("a cascade, a row's name and a phone's view say what the run did: Teams, Handoffs, Durable and Subagents", () => {
-  // Teams: the lead answers after both teammates are stopped, as the example shuts them down before its result.
-  const shutdown = frames("teams").at(-1);
-  assert.match(shutdown.caption, /shuts both teammates down\*\* and answers/);
-  assert.deepEqual(shutdown.cascade.map(group => group[0]), ["checker", "drafter", "lead"]);
+  // Teams: the lead's shutdown call shows first, then both teammates stop; the lead answers only in the frame after,
+  // as the example shuts them down before its result.
+  const [shutdown, answer] = frames("teams").slice(-2);
+  assert.match(shutdown.caption, /shuts both teammates down/);
+  assert.deepEqual(shutdown.cascade.map(group => group[0]), ["lead", "checker", "drafter"]);
+  assert.equal(shutdown.changes.lead.status, "Running");
+  assert.equal(answer.changes.lead.status, "Answered");
   // Handoffs: the row under the state is the request whose reply stands under it, not a next one.
   assert.equal(cell("handoffs", "request").title, "Request");
   // Durable: the crash is the frame's subject, so a phone's view rests on the worker that stops.

@@ -19,14 +19,15 @@ test("a chip names you and the model by the role of their messages, and the loop
   assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
 });
 
-test("a film's code box names the file and the lines that hold its code, or says the code is an outline of the file", async () => {
+test("a film's code box names the file and the lines that hold its code, says the code is an outline, or says what it holds", async () => {
   const { sourceLink } = await import("../book/learn/player.mjs");
   // The file, then what of it the code is, kept whole with the link's mark.
   const named = (spec, kind) => new RegExp(`<span>${spec.source.replace(/\./g, "\\.")},</span><span class="player-code-kind">${kind} <svg`);
   for (const [id, spec] of Object.entries(films)) {
     const link = sourceLink(spec);
     if (!spec.lines) {
-      assert.match(link, named(spec, "in outline"), id);
+      // A box that holds something other than code says what (`shows`), as the System film's request does.
+      assert.match(link, named(spec, spec.shows ?? "in outline"), id);
       assert.match(link, new RegExp(`href="[^"#]*${spec.source.replace(/\./g, "\\.")}"`), id);
       continue;
     }
@@ -108,3 +109,8 @@ for (const [id, spec] of Object.entries(films)) {
     assert.ok(endings.size > 1 || !spec.controls.length, `${id}: changing a setting changes the run`);
   });
 }
+
+test("the System film's box holds the request example 47 builds, and its link says so", () => {
+  assert.equal(films.system.source, "examples/47_system_prompt.py");
+  assert.equal(films.system.shows, "the request it builds");
+});

@@ -134,8 +134,10 @@ export { snapToLine };
 
 // Under a film's code, the file that holds it: with the lines it stands on where the code is the file's own
 // (`lines`), and said to be an outline of that file where it is a sketch of it.
-export const sourceLink = ({ source, lines }) => {
-  const [href, kind] = lines ? [`#L${lines[0]}-L${lines[1]}`, `lines ${lines[0]}–${lines[1]}`] : ["", "in outline"];
+// The link under a film's code: the file and lines that hold it, "in outline" for a sketch of the runtime's code, or
+// what the box holds instead (`shows`), such as the request an example builds.
+export const sourceLink = ({ source, lines, shows }) => {
+  const [href, kind] = lines ? [`#L${lines[0]}-L${lines[1]}`, `lines ${lines[0]}–${lines[1]}`] : ["", shows ?? "in outline"];
   return `<a href="${onGitHub(source)}${href}" rel="noopener"><span>${escape(source)},</span><span class="player-code-kind">${
     kind} ${glyph("external")}</span></a>`;
 };

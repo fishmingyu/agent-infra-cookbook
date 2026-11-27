@@ -90,7 +90,7 @@ const INDEXES = {
 // What each phase of questions shows, by index: [why the first hit is what it is].
 const LESSONS = {
   bm25: [
-    "No chunk holds cab or airport. The taxi chunk shares only covered, and two chunks that share a and to come first.",
+    "No chunk holds cab or airport. The taxi chunk shares only covered, and two chunks that share a, to or is come first.",
     "Only one chunk holds 6420, a rare word, so it scores far above the other codes.",
     "The deadline chunk shares no word with the question. BM25 cannot score it at all.",
     "Questions in the handbook’s own words: BM25 finds both.",

@@ -614,10 +614,13 @@ export const lessonDiagrams = {
         frame("The checker goes idle, and the lead hears **Totals check: 1050**.", {
           checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"),
         }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-3"] }),
-        frame("The lead **shuts both teammates down** and answers: the July report is ready.", {
-          lead: state("Answered", "ok", "shutdown_teammate × 2"), "lead-heard-3": shown(),
+        frame("The lead **shuts both teammates down**.", {
+          lead: state("Running", "active", "shutdown_teammate × 2"), "lead-heard-3": shown(),
           checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
-        }, { cascade: [["checker"], ["drafter"], ["lead", "lead-heard-3"]] })),
+        }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] }),
+        frame("Then it answers: **the July report is ready**.", {
+          lead: state("Answered", "ok", "shutdown_teammate × 2"),
+        })),
     ],
   },
   // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs

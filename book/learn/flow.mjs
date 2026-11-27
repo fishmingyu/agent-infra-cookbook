@@ -1341,7 +1341,7 @@ const facts = {
       off: ["detailSecond"],
       hide: ["guideSecond"],
       frames: [
-        { caption: "A conversation starts from the system prompt.", active: ["context", "detailFirst"],
+        { caption: "A conversation starts from the system prompt.", active: ["context", "detailFirst"], about: ["system"],
           notStarted: { ...inSecond(0), is: "is-faint" }, nothingSaved: inSaved(0),
           system: { ...inFirst(0), is: "" }, said: { ...inFirst(1, false), is: "" }, call: { ...inFirst(2, false), is: "" },
           result: { ...inFirst(3, false), is: "" }, fact: inSaved(0, false), copy: inSaved(0, false),

@@ -125,7 +125,9 @@ function systemFilm() {
 
 export const film = {
   title: "A Rule in Front of Every Request",
-  source: "agent/loop.py",
+  // The box holds the request itself, as the example builds it, not code.
+  source: "examples/47_system_prompt.py",
+  shows: "the request it builds",
   // As the film before it: one line of head, the setting at its right, the bars named at their left. The lesson
   // before taught the list of messages and its name, so here it is the Session.
   lean: true,

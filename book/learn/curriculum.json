@@ -437,7 +437,12 @@
       "summary": "Text shows as it arrives; a call waits for the whole response.",
       "minutes": 5,
       "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "Server-sent events",
+          "text": "A streamed response arrives as **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply. The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The last piece’s **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run."
+        }
+      ],
       "source": "agent/model/stream.py",
       "code": [
         "agent/model/stream.py::iter_sse_data"
@@ -3528,7 +3533,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**.",
+      "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**, and only for a worker who presents its claim’s revision and **the report revision it read**: a write over a newer report is refused, never silently applied.",
       "concepts": [
         {
           "title": "Ownership",
@@ -3613,7 +3618,7 @@
         },
         {
           "title": "Waking a teammate",
-          "text": "An idle teammate **starts its next run** with the message. A busy one reads it **before its next request**: the message queues, as with LangChain’s enqueue, and interrupts nothing."
+          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short, so a message never interrupts a request already in flight, as with LangChain’s enqueue."
         },
         {
           "title": "Not a permission",
