@@ -904,7 +904,7 @@ const branches = {
       name: "Fork",
       hide: ["fork", "forkReply"],
       frames: [
-        { caption: "Session 1 points at the last of four messages.",
+        { caption: "Session 1 points at the last of four messages.", about: ["a2", "first"],
           u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
           u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
           u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
@@ -918,7 +918,7 @@ const branches = {
     {
       name: "Rewind",
       frames: [
-        { caption: "Both sessions share the first two messages.",
+        { caption: "Both sessions share the first two messages.", about: ["u1", "a1"],
           u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
           u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
           u3: { at: [NODE.x[2], NODE.second], show: true }, a3: { at: [NODE.x[3], NODE.second], show: true },
@@ -1229,7 +1229,7 @@ const retrieval = {
           result: { is: "" }, ...best(() => ({ is: "" })) },
         { caption: "It answers, and names the passage it used.", active: ["context", "c1"],
           answer: { show: true, is: "is-new" } },
-        { caption: "The other two passages were never sent.", active: ["memory"], answer: { is: "" } },
+        { caption: "The other two passages were never sent.", active: ["memory"], answer: { is: "" }, about: ["memory"] },
       ],
     },
   ],
