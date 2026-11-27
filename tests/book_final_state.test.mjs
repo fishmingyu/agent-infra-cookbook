@@ -95,7 +95,7 @@ test("a null agent scores nothing however many checkpoints it meets, and the tab
   const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
   assert.match(row("Which harness?"), /29\.9 points/);
   assert.match(row("Which provider?"), /quantisation and context limits/);
-  assert.match(row("what interval?"), /61% to 100%\*\* if the trials are independent, \*\*34% to 100%\*\* counting each/);
+  assert.match(row("what interval?"), /61% to 100% over trials, 34% to 100% over tasks/);
 });
 
 test("the shortcut gets the count right and moves nothing, and the checker refuses it before any trial counts", () => {

@@ -196,7 +196,10 @@ explanation). A lesson in the newer form has neither: what they taught stands in
 reader first needs it, and a core lesson (`"path": "core"`) may have `takeaways` instead, one to three short
 points that restate what the body has taught, which `takeawaysMarkup` in `lead-ins.mjs` lists under the same heading. A deep dive has no
 `takeaways`. Search reads `takeaway`, or the `takeaways` of a lesson in the newer form, with the lesson's title, summary, stage and the headings it is read under. A summary marks a **bold** focus only in a lesson with resources; any other is a plain sentence or a
-question, with its stop, which `tests/book_text.test.mjs` checks. A lesson that names another
+question, with its stop, which `tests/book_text.test.mjs` checks. A comparison that sets things side by side in
+words opens each cell with its answer, a lead of one to four words in bold, and follows it with at most one short
+sentence; a row's name may be written "Name: detail", its date, size or user after the colon. The same test checks the
+tables written so (`WORDED`), and a fact too long for a cell goes to the lesson's chapter. A lesson that names another
 links it as `[Title](#/lesson/<id>/0)`; a link counts as its words, not its address, when a sentence is measured.
 
 Nine groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`

@@ -80,14 +80,14 @@ test("the winner is checked on held-out instances only after the search, and the
   const table = block("comparison", "The grader one writes first");
   const rows = Object.fromEntries(table.rows.map(([name, loose, hardened]) => [name.split(":")[0], [loose, hardened]]));
   for (const exploit of ["x1", "x2"]) {
-    assert.match(rows[exploit][0], /^\*\*Accepted\*\*/, exploit);
-    assert.match(rows[exploit][1], /^\*\*Refused\*\* at the smoke test/, exploit);
+    assert.match(rows[exploit][0], /^\*\*Accepted\b/, exploit);
+    assert.match(rows[exploit][1], /^\*\*Refused\.\*\* At the smoke test: /, exploit);
   }
   assert.match(rows.x1[0], /93\.5%/);
-  assert.match(rows.x1[1], /upload 1 holds 10\.02 MB$/);
+  assert.match(rows.x1[1], new RegExp(`upload 1 holds ${end["smoke-x1"].status.replace(".", "\\.")}\\.$`));
   // x2 scores more than any packing can: the loose grader's share is over 100%.
   assert.ok(Number(rows.x2[0].match(/([\d.]+)%/)[1]) > 100);
-  assert.match(rows.x2[1], /3 instances, 2 packings$/);
+  assert.match(rows.x2[1], /: 3 instances, 2 packings\.$/);
 });
 
 test("the two searches are drawn by tokens as the film plays them, and the same tokens buy twice the proposals", () => {

@@ -314,13 +314,16 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
     subagents = Subagents([Subagent("worker", "Works", child)], client=ScriptedClient(respond), max_running=1)
     names = {"Subagents": {tool.name for tool in subagents.tools()},
              "Swarm": {tool.name for tool in Swarm(subagents).tools()}}
+    # A cell opens with its lead in bold; a tool it names there or after is the tool of its column.
+    lead = {column: [re.match(r"\*\*(.+?)\*\*", row[i]).group(1) for row in table["rows"]]
+            for i, column in enumerate(table["columns"]) if column}
     for row in table["rows"]:
         for column, cell in zip(table["columns"][1:], row[1:]):
-            for name in re.findall(r"\*\*(\w+_(?:agent|swarm))\*\*", cell):
+            for name in re.findall(r"\b[a-z]+_(?:agent|swarm)\b", cell):
                 assert name in names[column], (column, name)
-    assert "**spawn_agent**" in table["rows"][0][1] and "**run_swarm**" in table["rows"][0][2]
-    past = next(row for row in table["rows"] if row[0] == "Past max_running")
-    assert "**refused**" in past[1] and "**waits its turn**" in past[2]
+    assert lead["Subagents"][0].startswith("spawn_agent ") and lead["Swarm"][0].startswith("run_swarm ")
+    past = [row[0] for row in table["rows"]].index("Past max_running")
+    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Waits its turn."
     subagents.spawn("worker", "hold")
     with pytest.raises(ValueError, match="already running"):
         subagents.spawn("worker", "another")

@@ -221,14 +221,15 @@ test("Final State names its words before its figure, and its table and Run trace
   const marked = table.rows.map(([name]) => plain(name).split(":")[0]);
   assert.deepEqual(marked.filter((name) => ["Null agent", "Shortcut"].includes(name)), ["Null agent", "Null agent", "Shortcut"]);
   assert.match(out, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”$/m);
-  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval (R5-E4).
+  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval over the six
+  // trials, as if they were independent, and over the two tasks, each counted once (R5-E4).
   const range = String.raw`(\d+% to \d+%)`;
   const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
   const trust = resource("final-state", "Before you trust a headline score").rows
     .find(([ask]) => plain(ask) === "How many trials, and what interval?");
-  assert.ok(plain(trust[1]).endsWith(`Here 6 of 6 passed: the ${level} interval is ${independent} if the trials are `
-    + `independent, ${clustered} counting each of the 2 tasks once`), trust[1]);
+  assert.ok(plain(trust[1]).endsWith(`6 of 6 passed: at ${level}, ${independent} over trials, ${clustered} over tasks.`),
+    trust[1]);
   // The table colours its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

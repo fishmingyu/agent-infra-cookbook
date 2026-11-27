@@ -127,3 +127,44 @@ test("a summary carries a bold focus only in a lesson with resources; any other 
     else assert.match(lesson.summary, /^[^*]+[.?]$/, `${lesson.id}: ${lesson.summary}`);
   }
 });
+
+// A comparison table that compares in words, rather than in counts, opens each cell with its answer: a bold lead of one
+// to four words, which the page sets on a line of its own, then at most one short sentence under it, of about 14 words
+// and never more than 16. A row's name may be written "Name: detail", and its detail stands on a muted line under it.
+const WORDED = {
+  "final-state": ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score"],
+  resolved: ["Five coding benchmarks, as their sources report them"],
+  program: ["This runtime’s program beside Code Mode"],
+  evolve: ["The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust"],
+  "self-edit": ["What the claims of recursive self-improvement rest on"],
+  isolation: ["What each level shares with the host"],
+  subagents: ["Anthropic’s research lead and this runtime"],
+  async: ["Three ways to run the reads"],
+  optimize: ["How others keep a prompt change"],
+  swarm: ["Subagents or a swarm"],
+  retries: ["What the client sends again"],
+  durable: ["What the next worker can do"],
+};
+
+test("a worded table's cell opens with a lead of one to four words, and at most one short sentence follows it", () => {
+  const words = (text) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]/g, "").split(/\s+/).filter(Boolean);
+  const wrong = [];
+  for (const [id, titles] of Object.entries(WORDED)) {
+    const lesson = course.lessons.find((item) => item.id === id);
+    for (const title of titles) {
+      const table = lesson.resources.flatMap((block) => block.blocks ?? [block]).find((block) => block.title === title);
+      assert.ok(table, `${id}: ${title}`);
+      for (const row of table.rows) for (const cell of row.slice(1)) {
+        const [, lead, rest] = cell.match(/^\*\*(.+?)\*\*(.*)$/) ?? [];
+        if (!lead) { wrong.push(`${id}: no lead: ${cell}`); continue; }
+        if (words(lead).length > 4) wrong.push(`${id}: a lead of ${words(lead).length} words: ${cell}`);
+        // The detail is a sentence of its own, so it reads the same under the lead or after it.
+        if (rest && !/^ [A-Z0-9`[(a-z]/.test(rest)) wrong.push(`${id}: the lead runs into its detail: ${cell}`);
+        if (rest && !/[.?!”)]$/.test(lead + rest)) wrong.push(`${id}: no full stop: ${cell}`);
+        if (words(rest).length > 16) wrong.push(`${id}: a detail of ${words(rest).length} words: ${cell}`);
+        if (/[.?!] [A-Z]/.test(rest.replace(/\[[^\]]*\]\([^)]*\)/g, "link"))) wrong.push(`${id}: two sentences: ${cell}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});

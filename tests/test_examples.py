@@ -1095,7 +1095,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
         score = re.search(r"accepted, ([\d.]+%)", lines[at + 1]).group(1)
         refusal = lines[at + 2].split('refused at smoke: ')[1]
-        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('at the smoke test: ')[1]), name
+        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':
             assert f"scores it {score}" in captions and refusal.endswith(book['last']['smoke-x1']['status'])
 

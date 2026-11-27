@@ -498,13 +498,19 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.deepEqual(table.columns, ["", "This runtime", "Code Mode", "Programmatic tool calling"]);
   assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
     "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
-  // This runtime's column says what program.py does: the helpers it allows, what run returns, and no sandbox.
+  // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
+  // counts steps, calls and bytes, that run_program's description names the tools, what run returns, and no sandbox.
   const here = Object.fromEntries(table.rows.map(([point, runtime]) => [point, plain(runtime)]));
   const code = read("agent/ext/program.py");
   const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
-  assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}`));
+  assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}.`));
+  assert.match(code, /for node in ast\.walk\(tree\):[\s\S]*?state\.block\(tree\.body\)/);
+  for (const budget of ["max_steps", "max_calls", "MAX_CREATED"]) assert.ok(code.includes(budget), budget);
+  assert.match(here["What limits it"], /^The language\. Checked whole before it runs; steps, calls and bytes are counted\.$/);
+  assert.match(code, /Tool\('run_program', f'Run bounded Python-subset code using tools: \{listed\}\./);
+  assert.match(here["How it learns the tools"], /^Their names\. From run_program’s description/);
   assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
-  assert.equal(here["What returns to the context"], "result and the call count");
+  assert.equal(here["What returns to the context"], "result and call count");
   assert.ok(code.includes("not an operating-system sandbox") && here["Where it runs"].includes("no operating-system sandbox"));
   // Nowhere does a failure undo the calls before it, as the lesson's note on the call limit says of this runtime.
   const failed = table.rows.find(([point]) => point === "Earlier calls, when one fails").slice(1).map(plain);
