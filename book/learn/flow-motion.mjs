@@ -245,6 +245,31 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
   return focusOf(spans, last, move);
 }
 
+// What a frame changes, as the stage's y from its top to its bottom, for a figure taller than the screen to keep in
+// the room its held foot leaves (timeline.mjs `roomFor`), as Tool Search's new Context rows: each thing that moves,
+// appears, leaves or changes its look, where it stood and where it stands (`heights` gives each thing's height, `at`
+// being its middle); each part whose look changes, its gate's included; each line a step starts to use; and the parts
+// the frame names (`about`): `span`, from its top to its bottom, and `end`, where the things it changes stand after
+// it, its effect, or null. Null where nothing changes.
+export function flowRows(before, after, { boxes, lanes }, heights = {}) {
+  const ys = [], ends = [];
+  const thing = ([, y], height = 0, into = ys) => into.push(y - height / 2, y + height / 2);
+  for (const key of Object.keys(after.things)) {
+    const was = before.things[key], now = after.things[key];
+    if (was.show === now.show && same(was.at, now.at) && thingLook(before, key) === thingLook(after, key)) continue;
+    if (was.show) thing(was.at, heights[key]);
+    if (now.show) [ys, ends].forEach(into => thing(now.at, heights[key], into));
+  }
+  for (const { id, box: [, y, , height] } of boxes)
+    if (partLook(before, id) !== partLook(after, id) || (after.about ?? []).includes(id)) ys.push(y, y + height);
+  for (const lane of lanes) {
+    const line = lane.id && after.active.includes(lane.id) && !before.active.includes(lane.id) && lineEnds(lane);
+    if (line) ys.push(...line.map(([, y]) => y));
+  }
+  const extent = list => [Math.min(...list), Math.max(...list)];
+  return ys.length ? { span: extent(ys), end: ends.length ? extent(ends) : null } : null;
+}
+
 // What a frame is about, where it opens a figure or moves nothing: the parts and things it names in `about`, and any
 // stretch of the stage it names by its x, `[from, to]`, as the end of a bar drawn to scale, as a focus of the stage's
 // x. Null when it names none.

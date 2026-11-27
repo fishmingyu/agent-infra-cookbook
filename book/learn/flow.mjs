@@ -1,12 +1,12 @@
 import {
-  announceStage, holdFoot, PHONE_QUERY, stageZoom,
+  announceStage, holdFoot, PHONE_QUERY, roomFor, stageZoom,
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { deferPlan, flowFocus, flowOpening, flowSubject, followLeft, followPath, mountFlowMotion, planFlowMotion }
-  from "./flow-motion.mjs";
-import { glideFor, panAlong } from "./figure-motion.mjs";
+import { deferPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, mountFlowMotion,
+  planFlowMotion } from "./flow-motion.mjs";
+import { glideFor, glidePage, panAlong } from "./figure-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -3752,7 +3752,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     current = stateFor(scene, stage, frame);
     paint();
     stopPan();
-    const wait = follows ? follow(mode) : 0;
+    const wait = follows ? Math.max(follow(mode), followRows(before, mode)) : 0;
     const moves = motion.reduced.matches ? "settle" : mode;
     const own = planFlowMotion(before, current, { ...place, start: frame === 0 }, moves);
     return motion.enter(deferPlan(own, wait), snapshot);
@@ -3817,6 +3817,24 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       },
       done: () => !pill.getAnimations().length });
     return wait;
+  }
+
+  // A figure taller than the screen, as Tool Search is on a phone, keeps what a frame changes in the room its held
+  // foot leaves (flowRows, roomFor): the page glides there, and under Play or a step the frame waits for it.
+  let stopRows = () => {};
+  function followRows(before, mode) {
+    stopRows();
+    stopRows = () => {};
+    const box = drawing.getBoundingClientRect(), scale = box.height / scene.size[1];
+    const heights = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
+      .map((node) => [node.dataset.thing, node.getBoundingClientRect().height / scale]));
+    const rows = flowRows(before, current, place, heights);
+    const onScreen = ([top, bottom]) => ({ top: box.top + top * scale, bottom: box.top + bottom * scale });
+    const to = rows && roomFor(el, [onScreen(rows.span)], rows.end ? [onScreen(rows.end)] : []);
+    if (rows === null || to === null) return 0;
+    const glide = glidePage(to, { on: drawing, instant: motion.reduced.matches });
+    stopRows = glide.stop;
+    return mode === "play" ? glide.wait : 0;
   }
 
   function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }
@@ -3908,7 +3926,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       seek(timelineSeek(plan, Number(event.target.value)), { follows: false });
   });
   el.addEventListener("change", (event) => {
-    if (timeline && event.target.matches('input[type="range"]')) follow("jump");
+    if (!timeline || !event.target.matches('input[type="range"]')) return;
+    follow("jump");
+    const from = prior();
+    if (from) followRows(stateFor(scene, from.stage, from.frame), "jump");
   });
   el.addEventListener("keydown", (event) => {
     if (event.target.matches("input")) {
@@ -3951,7 +3972,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const still = () => { if (motion.reduced.matches) motion.clear(); };
   motion.reduced.addEventListener("change", still);
   return () => {
-    stop(); stopPan(); motion.clear(); resize.disconnect(); releaseGuides(); releaseFoot(); releaseTabs();
+    stop(); stopPan(); stopRows(); motion.clear(); resize.disconnect(); releaseGuides(); releaseFoot(); releaseTabs();
     offscreen.disconnect();
     viewport.removeEventListener("scroll", edges);
     document.removeEventListener("visibilitychange", hidden);

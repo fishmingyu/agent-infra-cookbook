@@ -544,8 +544,22 @@
   :is(.sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new) {
   stroke-dashoffset: 0; opacity: 1;
 }
-/* A moving picture off the screen holds where it is, and goes on from there when it is back. */
-.lead-figure[data-motion="paused"] * { animation-play-state: paused; }
+/* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
+   has paused with its control. */
+.lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused; }
+/* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
+   transport's. It stands only where the picture moves by itself. */
+.lead-figure:has(> .lead-motion) { position: relative; }
+/* A request's round trip reaches its card's top right corner, so its card keeps a row over it for the control. */
+.lead-section .lead-figure:has(> .lead-motion):has(.sf-trip) { padding-top: 52px; }
+.lead-motion {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px;
+  min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--stage); color: var(--ink);
+}
+.lead-motion:hover { background: var(--stage-edge); }
+.lead-motion svg { grid-area: 1 / 1; }
+.lead-motion[aria-pressed="true"] .is-pause, .lead-motion:not([aria-pressed="true"]) .is-play { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .lead-motion { display: none; } }
 /* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
    three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
 .sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }

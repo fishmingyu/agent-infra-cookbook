@@ -6,12 +6,13 @@ import test from "node:test";
 
 import { moreOf, snapToLine } from "../book/learn/edges.mjs";
 import { flowMarkup, hasFlow } from "../book/learn/flow.mjs";
+import { glidePage, MOTION } from "../book/learn/figure-motion.mjs";
 import { codeBreaks } from "../book/learn/highlight.mjs";
-import { LOOP_CYCLES, loopPlay } from "../book/learn/lead-ins.mjs";
+import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
-import { isTall, LEAST_ZOOM, stageZoom } from "../book/learn/timeline.mjs";
+import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const course = JSON.parse(read("curriculum.json"));
@@ -61,29 +62,91 @@ test("from 1024px up every figure fits its card with its words at 11px: the side
   assert.match(rule(read("tools-walkthrough.css"), ".walkthrough"), /min-width: 0;\s*overflow: clip;/);
 });
 
-test("Play never moves the page, and a figure taller than the screen keeps its sentence and controls in view", () => {
+test("a figure taller than the screen keeps its sentence and transport in view, and what a frame changes over them", () => {
   // Subagents (1,177px), Agent Teams, Isolation and Programmatic Tools are taller than a phone's screen.
   assert.equal(isTall(1177, 844, 56), true);
   assert.equal(isTall(700, 844, 56), false);
   const css = read("tools-walkthrough.css");
-  // The sentence and the controls stand as one, so as a tall figure comes into view the controls never cover it.
-  assert.match(css, /\.walkthrough\.is-tall > :is\(\.figure-foot, \.tw-controls\) \{ position: sticky; bottom: 0; z-index: 6; \}/);
+  // The sentence and the controls stand as one, so as a tall figure comes into view the controls never cover it: a
+  // lesson diagram's, a flow's and a walkthrough's, a film's transport (R6-02) and Structured Output's caption over
+  // its transport (R6-01), each card clipping without scrolling so its foot can hold.
+  assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\) \{\n {2}position: sticky; bottom: calc\(-1 \* var\(--foot-hung, 0px\)\); z-index: 6;\n\}/);
+  assert.match(css, /\.so-figure\.is-tall > figcaption \{ position: sticky; bottom: var\(--foot-held, 0px\); z-index: 6; background: var\(--surface\); \}/);
   assert.match(css, /\.walkthrough\.is-tall > \.figure-foot \{ background: var\(--surface\); \}/);
+  assert.match(rule(read("player.css"), ".player"), /overflow: clip;/);
+  assert.match(rule(read("structured-output.css"), ".so-figure"), /overflow: clip;/);
   assert.match(lessonDiagramMarkup("teams"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   // The controls keep their band and their own rules' weight inside the foot (`:where` adds none).
   assert.match(read("stage.css"), /:is\(\.walkthrough, :where\(\.walkthrough > \.figure-foot\), \.player, \.so-figure\) > \.tw-controls \{ background: var\(--band\); \}/);
+  // On a phone the held foot is the sentence and the transport's one row: the track and the stages' names under it
+  // hang past the screen's foot. Agent Teams' foot was 242px at 390×844 and covered the Board (ML6-02); it holds 143.
+  assert.equal(footHung(944, 832), 100);
+  assert.equal(footHung(844, 840), 0);
   const timeline = read("timeline.mjs");
-  assert.match(timeline, /el\.classList\.toggle\("is-tall", isTall\(el\.offsetHeight, innerHeight, header\)\);/);
-  for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs"]) {
+  assert.match(timeline, /const hung = tall && phone\.matches && row\n\s+\? footHung\(foot\.getBoundingClientRect\(\)\.bottom, row\.getBoundingClientRect\(\)\.bottom\) : 0;/);
+  assert.match(timeline, /el\.style\.setProperty\("--foot-held", `\$\{foot\.offsetHeight - hung\}px`\);/);
+  for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs"])
+    assert.match(read(file), /const releaseFoot = holdFoot\(el\);/, file);
+  assert.match(read("player.mjs"), /player\.releaseFoot = holdFoot\(el\);/);
+  assert.match(read("structured-output.mjs"), /const releaseFoot = holdFoot\(figure\);/);
+  // What a frame changes stands in the room the held foot leaves, between the header and the foot's fade, 12px in:
+  // the page scrolls as little as it must; where the change is taller than the room, its effect shows, else its top.
+  const room = { above: 56, below: 844 - 143 - 16 };
+  assert.equal(rowsFocus({ span: [200, 600] }, room), null);
+  assert.equal(rowsFocus({ span: [500, 760] }, room), 760 - (685 - 12));
+  assert.equal(rowsFocus({ span: [20, 300] }, room), 20 - 68);
+  assert.equal(rowsFocus({ span: [-200, 760], end: [700, 760] }, room), 760 - 673);
+  assert.equal(rowsFocus({ span: [300, 1200] }, room), 300 - 68);
+  // Only that follow moves the page, gliding as a view in its card does, and the frame waits for it under Play.
+  for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs", "player.mjs", "structured-output.mjs"]) {
     const source = read(file);
-    assert.match(source, /const releaseFoot = holdFoot\(el\);/, file);
-    // Nothing a figure's controls do scrolls the page (ML5-01): not Play, not a step, not a stage.
-    assert.doesNotMatch(source, /window\.scrollBy|window\.scrollTo|[^.\w]scrollTo\(\{ top|reveal\(\)/, file);
+    assert.doesNotMatch(source, /window\.scrollBy|window\.scrollTo|[^.\w]scrollTo\(\{ top|reveal\(\)|scrollIntoView/, file);
+    if (/glidePage\(/.test(source)) assert.match(source, /const to = (rows && )?roomFor\(el, /, file);
   }
+  assert.match(read("lesson-diagrams.mjs"), /return mode === "play" \? glide\.wait : 0;/);
   // Agent Teams' Session rows sit closer on a phone, so the room the lead's four rows keep is shorter.
   const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
   assert.match(phone, /\.team-row \{ min-height: 26px; padding: 3px 8px; column-gap: 6px; \}/);
+});
+
+test("the page glides to what a frame changes on the travel easing, holds under Pause and gives way to the reader", () => {
+  const saved = ["requestAnimationFrame", "cancelAnimationFrame", "scrollTo", "scrollY"].map((key) => globalThis[key]);
+  const frames = [];
+  globalThis.requestAnimationFrame = (step) => frames.push(step);
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.scrollY = 0;
+  globalThis.scrollTo = ({ top }) => { globalThis.scrollY = Math.round(top); };
+  try {
+    const clock = { currentTime: 0, cancel() { this.cancelled = true; } };
+    const on = { animate: (keyframes, { duration }) => (assert.equal(duration, MOTION.travel), clock) };
+    // A short way goes at once, and the frame does not wait; a longer one glides over `travel`, and the frame waits.
+    assert.equal(glidePage(20, { on }).wait, 0);
+    globalThis.scrollY = 0;
+    const { wait, stop } = glidePage(400, { on });
+    assert.equal(wait, MOTION.travel);
+    const seen = [];
+    for (let time = 0; time <= MOTION.travel / 2; time += 16) {
+      clock.currentTime = time;
+      frames.shift()();
+      seen.push(scrollY);
+    }
+    assert.ok(seen.every((y, i) => !i || y >= seen[i - 1]) && seen.at(-1) > 200 && seen.at(-1) < 400, seen.join(" "));
+    // Paused, its clock stands still, and so does the page.
+    const paused = scrollY;
+    frames.shift()();
+    assert.equal(scrollY, paused);
+    // The reader scrolls: the glide stops where the reader has the page.
+    globalThis.scrollY = paused + 120;
+    clock.currentTime = MOTION.travel * 0.75;
+    frames.shift()();
+    assert.equal(scrollY, paused + 120);
+    assert.equal(frames.length, 0);
+    assert.ok(clock.cancelled);
+    stop();
+  } finally {
+    ["requestAnimationFrame", "cancelAnimationFrame", "scrollTo", "scrollY"].forEach((key, i) => { globalThis[key] = saved[i]; });
+  }
 });
 
 test("every scroller fades the edge it holds more past, and pinned names fade into what passes under them", () => {
@@ -142,13 +205,29 @@ test("code in a figure's row breaks after its bracket, never inside a name", () 
   assert.equal(codeBreaks("messages.extend(run_calls(response))"), "messages.<wbr>extend(<wbr>run_calls(<wbr>response))");
 });
 
-test("a picture that keeps moving plays its cycles on the screen, then rests as it stands without motion", () => {
+test("a picture that keeps moving plays its cycles on the screen, then rests, and its control pauses it", () => {
   // WCAG 2.2.2: the MCP opener's two streams, Talk to an LLM's round trip and Streaming's pieces stop (R5-05).
   assert.equal(LOOP_CYCLES, 3);
   assert.equal(loopPlay([{ duration: 7600, delay: 0 }, { duration: 7600, delay: 600 }]), 3 * 7600 + 600);
   assert.equal(loopPlay([]), 0);
   const css = read("lead-ins.css");
-  assert.match(css, /\.lead-figure\[data-motion="paused"\] \* \{ animation-play-state: paused; \}/);
+  assert.match(css, /\.lead-figure:is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{ animation-play-state: paused; \}/);
+  // Three cycles are still 22.8s of the MCP opener: each moving picture has a control in its card's corner that
+  // pauses it and plays it on (R6-10), and a picture with a control in it is a group, so the control stays in reach.
+  for (const id of ["request", "stream", "mcp"]) {
+    const markup = leadIn(id, "before") + leadIn(id, "after");
+    const loops = [...markup.matchAll(/<div class="lead-figure[^"]*" role="(\w+)"[^>]*>/g)].filter((m) =>
+      /sf-(trip|stream|flowline)/.test(markup.slice(m.index, markup.indexOf("</section>", m.index))));
+    assert.ok(loops.length && loops.every((m) => m[1] === "group"), id);
+    assert.equal((markup.match(/<button type="button" class="lead-motion" data-lead-motion aria-pressed="false"/g) ?? []).length,
+      loops.length, id);
+  }
+  assert.match(motionControl(), /aria-label="Pause the motion" title="Pause the motion">/);
+  const rest = read("lead-ins.mjs");
+  assert.match(rest, /if \(figure\.dataset\.motion === "run"\) hold\(figure, "held"\);\n\s+else if \(figure\.dataset\.motion === "still"\) restart\(figure\);/);
+  assert.match(rest, /if \(figure\.dataset\.motion === "still" \|\| figure\.dataset\.motion === "held"\) return;/);
+  assert.match(css, /\.lead-motion \{\n {2}position: absolute; top: 12px; right: 12px;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.lead-motion \{ display: none; \} \}/);
   for (const still of [
     /\.lead-figure\[data-motion="still"\] :is\(\.sf-flowline \.is-head, \.sf-flowline \.is-head \.is-light\) \{\s+display: none; animation: none;\s+\}/,
     /\.lead-figure\[data-motion="still"\] :is\(\.sf-piece, \.sf-joined, \.sf-joined i, \.sf-there, \.sf-back\) \{ animation: none; \}/,

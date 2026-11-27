@@ -9,6 +9,7 @@ import {
   CODE_ROOM, aboutMarkup, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges,
   needsKey, snippetFolds, stageGaps,
 } from "../book/learn/code-card.mjs";
+import { showLines } from "../book/learn/edges.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { films, events } from "../book/learn/films.mjs";
@@ -148,12 +149,36 @@ test("as the page opens, each code box stands at the first lines the figure's st
   assert.match(card, /if \(figure\) mark\(figure\.dataset\.figureStage, "instant"\);/);
   assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
   // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters (R5-04), and
-  // the edge it holds more past fades over a line's height.
-  assert.match(card, /block\.scrollTo\(\{ top: snapToLine\(Math\.max\(0, to\), tops, block\.scrollHeight - block\.clientHeight\),\s+behavior: reduced \|\| scroll === "instant" \? "instant" : "smooth" \}\);/);
-  assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block\)\)/);
-  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
-    /\.code-block \{\s+--fade: 20px;/);
+  // the edge it holds more past fades over a line's height, so a mark in that band is not yet in view (showLines).
+  assert.match(card, /const to = showLines\(\{ top: first\.offsetTop, bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+at: block\.scrollTop, height: block\.clientHeight, max: block\.scrollHeight - block\.clientHeight,\s+fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+if \(scroll && to !== null\) block\.scrollTo\(\{ top: to,/);
+  // Code scrolls sideways past a long line on a phone, and at 1024 in Updates & Expiry, Indexes, Retrieval and Caching:
+  // the box fades each edge it holds more past, on both axes (R6C-01, ML6-01).
+  assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block, "xy"\)\)/);
+  const styles = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(styles, /\.code-block \{\s+--fade: 20px;/);
+  assert.match(styles, /\[data-fade="xy"\]:not\(\[data-more=""\]\) \{\n {2}mask-image:\n {4}linear-gradient\(to bottom, var\(--more-above, black\)[^;]*\n {4}linear-gradient\(to right, var\(--more-left, black\)[^;]*;\n {2}mask-composite: intersect;/);
+  for (const side of ["above", "below", "left", "right"])
+    assert.match(styles, new RegExp(`\\[data-fade="xy"\\]\\[data-more~="${side}"\\] \\{ --more-${side}: transparent; \\}`));
+  // The Run tab's command wraps rather than scrolling past the card's edge, so every word of it shows on a phone.
+  assert.match(styles, /\.code-command > code \{\n {2}flex: 1; min-width: 0; color: var\(--ink\); white-space: pre-wrap; overflow-wrap: anywhere;/);
   assert.doesNotMatch(card, /scrollIntoView|window\.scroll/);
+});
+
+test("the code box shows a stage's marks clear of its fades, snapping down where the last mark drives it (R6-05)", () => {
+  // The Agent Loop at "Request 1 · tool calls": 464px of marks from 159 in a 482px box that scrolls as far as 216,
+  // its lines 20.8px apart from 12, fading 20px at an edge it holds more past. At 138 the last mark stood 3px under
+  // the box; now both ends stand inside it, the same depth into a fade.
+  const tops = Array.from({ length: 40 }, (_, i) => 12 + 20.8 * i);
+  const box = { tops, height: 482, max: 216, fade: 20 };
+  const at = showLines({ top: 159, bottom: 623, at: 138, ...box });
+  assert.ok(159 >= at && 623 <= at + 482, String(at));
+  assert.equal(at, 150);
+  // Marks that fit between the fades stand clear of both, the box's top on a line's top, below the target if need be.
+  const clear = showLines({ top: 300, bottom: 600, at: 0, ...box });
+  assert.ok(tops.some((top) => Math.abs(top - clear) < 0.5) && 300 >= clear + 20 && 600 <= clear + 482 - 20, String(clear));
+  // A mark in the foot's fade band is not yet in view; at the box's end the foot does not fade.
+  assert.notEqual(showLines({ top: 450, bottom: 471, at: 0, ...box }), null);
+  assert.equal(showLines({ top: 678, bottom: 698, at: 216, ...box }), null);
 });
 
 test("a stage's lines are named under the code, every stage's words laid in one cell", () => {

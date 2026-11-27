@@ -136,6 +136,31 @@ export function eased(curve, x) {
 export const GLIDE_FROM = 24;
 export const glideFor = (from, to) => Math.abs(to - from) > GLIDE_FROM ? MOTION.travel : 0;
 
+// The page goes to `to`, as a figure taller than the screen keeps what a frame changes in the room its held foot
+// leaves (timeline.mjs `roomFor`): over `travel` on its easing, as a view that scrolls inside its card glides, its
+// clock on `on`, an element of the figure whose effects Pause holds, so it stops with them; at once where `instant`.
+// It gives way to the reader: once the page stands anywhere but where the glide put it, it stops there. Returns how
+// long the frame waits for it, and a function that stops it.
+export function glidePage(to, { on, instant = false }) {
+  if (instant || Math.abs(to - scrollY) <= GLIDE_FROM) {
+    scrollTo({ top: to, behavior: instant ? "instant" : "smooth" });
+    return { wait: 0, stop: () => {} };
+  }
+  const from = scrollY;
+  const clock = on.animate([], { duration: MOTION.travel });
+  let frame = 0, at = from;
+  const stop = () => { cancelAnimationFrame(frame); clock.cancel(); };
+  const step = () => {
+    if (Math.abs(scrollY - at) > 2) return stop();
+    const share = Math.min(1, (clock.currentTime ?? MOTION.travel) / MOTION.travel);
+    scrollTo({ top: from + (to - from) * eased(MOTION.travelEase, share), behavior: "instant" });
+    at = scrollY;
+    frame = share < 1 ? requestAnimationFrame(step) : 0;
+  };
+  frame = requestAnimationFrame(step);
+  return { wait: MOTION.travel, stop };
+}
+
 // A figure that scrolls inside its card goes with what travels, as on a phone: `scroller` comes to `start` as the
 // frame begins and holds there, so the source is seen to change and the pill to set off; then it scrolls on to
 // `end` in step with the pill, whose share of its way `share()` reads from where the pill stands, and arrives as the

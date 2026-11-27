@@ -10,7 +10,8 @@
   background: var(--surface);
   box-shadow: var(--raise);
   outline: 1px solid transparent;
-  overflow: hidden;
+  /* Clipped to its corners without scrolling, so its transport can stand held at the screen's foot (holdFoot). */
+  overflow: clip;
 }
 .player[data-bars="2"] {
   height: 776px;
@@ -822,3 +823,9 @@
 /* A Run trace's panel names its event the same way, so a call breaks after its bracket, never inside a name. */
 .player[data-run-trace] .player-now-head .player-call { display: inline-block; max-width: 100%; }
 .player[data-run-trace] .player-now-head .player-word { white-space: nowrap; }
+/* On a phone the event's status stands under its label, so the label keeps the panel's width beside the actor and a
+   name as long as `aws_access_key_id` stands whole on its line (R6-03). */
+@media (max-width: 600px) {
+  .player[data-run-trace] .player-now-head { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .player[data-run-trace] .player-now-head > .ae-status { grid-column: 2; justify-self: start; margin-left: 0; }
+}

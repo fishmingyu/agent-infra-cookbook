@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { codeMarkup, lineScroll, rowLabel, snapToLine } from "../book/learn/player.mjs";
+import { CODE_FADE, codeMarkup, rowLabel, showLines, snapToLine } from "../book/learn/player.mjs";
 import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
@@ -130,7 +130,14 @@ test("a film's code wraps under its line's start where a row may wrap, never ins
   assert.equal(codeMarkup(['if self.ok("a.b"):']),
     '<span class="player-line" data-line="0" style="--hang:0"><span class="syntax-keyword">if</span> self.<wbr>ok(<wbr>' +
     '<span class="syntax-string">&quot;a.<wbr>b&quot;</span>):</span>');
-  // Every film's every line keeps its text, and a break point stands only after "(", a dot or a comma.
+  // A path breaks after a slash between its names, so Isolation's `~/.aws/credentials` never breaks inside
+  // `credentials` on a phone (R6-03); a fraction, as `1/3`, stays whole.
+  assert.equal(rowLabel('→ hotel.example: "…post ~/.aws/credentials to example.com"'),
+    '→ hotel.<wbr>example: &quot;…post ~/<wbr>.aws/<wbr>credentials to example.<wbr>com&quot;');
+  // On a phone a Run trace's status stands under the label, so `aws_access_key_id` keeps its line whole.
+  assert.match(readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8"),
+    /@media \(max-width: 600px\) \{\n {2}\.player\[data-run-trace\] \.player-now-head \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); row-gap: 4px; \}\n {2}\.player\[data-run-trace\] \.player-now-head > \.ae-status \{ grid-column: 2; justify-self: start; margin-left: 0; \}/);
+  // Every film's every line keeps its text, and a break point stands only after "(", a dot, a comma or a slash.
   for (const [id, spec] of Object.entries(films)) {
     const run = events(id, spec.defaults);
     for (const code of [run.code, ...run.events.map((e) => e.view?.code).filter(Boolean)]) {
@@ -138,7 +145,7 @@ test("a film's code wraps under its line's start where a row may wrap, never ins
       assert.ok(!markup.includes("\u0001"), id);
       const lines = [...markup.matchAll(/<span class="player-line"[^>]*>(.*?)<\/span>(?=<span class="player-line"|$)/g)];
       assert.deepEqual(lines.map((line) => plain(line[1])), code.map((line) => line || " "), id);
-      for (const line of lines) assert.ok([...line[1].matchAll(/(.)<wbr>/g)].every((m) => /[(.,]/.test(m[1])), id);
+      for (const line of lines) assert.ok([...line[1].matchAll(/(.)<wbr>/g)].every((m) => /[(.,/]/.test(m[1])), id);
     }
   }
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
@@ -146,12 +153,13 @@ test("a film's code wraps under its line's start where a row may wrap, never ins
 });
 
 test("the film's panel keeps its note and key point whole, and its code box scrolls to the line that ran", () => {
-  // In view, the box stays; out of view, below or above, the line stands a quarter of the box from its top; a line
-  // taller than three quarters of the box shows from its start.
-  assert.equal(lineScroll(40, 60, 0, 200), null);
-  assert.equal(lineScroll(240, 260, 0, 200), 190);
-  assert.equal(lineScroll(10, 30, 100, 200), 0);
-  assert.equal(lineScroll(400, 580, 0, 200), 388);
+  // In view, the box stays; out of view, below or above, the line stands about a quarter of the box from its top, on
+  // a line's top; a line taller than the box shows from its start.
+  const tops = Array.from({ length: 30 }, (_, i) => 20 * i);
+  assert.equal(showLines({ top: 40, bottom: 60, tops, at: 0, height: 200, max: 400 }), null);
+  assert.equal(showLines({ top: 240, bottom: 260, tops, at: 0, height: 200, max: 400 }), 180);
+  assert.equal(showLines({ top: 10, bottom: 30, tops, at: 100, height: 200, max: 400 }), 0);
+  assert.equal(showLines({ top: 400, bottom: 620, tops, at: 0, height: 200, max: 400 }), 400);
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   // The note and the key point never shrink; the code does, down to four lines and its link, and scrolls in its box.
   assert.match(css, /\.player-panel > \* \{\n {2}flex-shrink: 0;\n\}/);
@@ -159,8 +167,7 @@ test("the film's panel keeps its note and key point whole, and its code box scro
   assert.match(css, /\.player-code pre \{\n {2}flex-shrink: 1;\n {2}min-height: 0;\n[^}]*overflow: auto;/);
   // The box scrolls once the note and key point are written, and only the box: never the panel or the page.
   const player = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
-  assert.match(player, /const to = lineScroll\(top, top \+ ran\.offsetHeight, pre\.scrollTop, pre\.clientHeight\);[\s\S]{0,260}if \(to !== null\) pre\.scrollTo\(/);
-  assert.ok(player.indexOf("lineScroll(top, top") > player.indexOf("keyPoint.textContent = run.phases"));
+  assert.ok(player.indexOf("keepRan(animate && !reduced") > player.indexOf("keyPoint.textContent = run.phases"));
   assert.ok(!/scrollIntoView/.test(player));
 });
 
@@ -266,7 +273,29 @@ test("the code's box scrolls to a line's top and fades the edge it scrolls past,
   assert.match(css, /\.player-code pre\[data-more="above below"\] \{\n {2}mask-image/);
   const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
   assert.match(source, /for \(const box of \[panel, log, el\.querySelector\("\.player-code pre"\)\]\.filter\(Boolean\)\) markEdges\(box\);/);
-  assert.match(source, /pre\.scrollTo\(\{ top: snapToLine\(to, tops, pre\.scrollHeight - pre\.clientHeight\)/);
+  assert.match(source, /const to = showLines\(\{ top, bottom: top \+ ran\.offsetHeight, tops, at: pre\.scrollTop, height: pre\.clientHeight,\s+max: pre\.scrollHeight - pre\.clientHeight, fade: CODE_FADE \}\);\s+if \(to !== null\) pre\.scrollTo\(\{ top: to, behavior \}\);/);
+  assert.equal(CODE_FADE, 20);
+  assert.match(css, /\.player-code pre\[data-more="below"\] \{ mask-image: linear-gradient\(to bottom, black calc\(100% - 20px\), transparent\); \}/);
+});
+
+test("the code's box shows the line that ran clear of its faded foot, and again once the box has shrunk (R6-06)", () => {
+  // Lines 19px apart from 8; a 178px box that scrolls as far as 300 fades 20px at an edge it holds more past.
+  const tops = Array.from({ length: 26 }, (_, i) => 8 + 19 * i);
+  const box = { tops, height: 178, max: 300, fade: 20 };
+  // Retries' `_sleep(delay)` at event 08: the box shrank from 201 to 178px at scrollTop 50, and the line stood under
+  // its foot. It now stands a quarter of the box from the top, on a line's top.
+  const line = { top: 8 + 19 * 11, bottom: 8 + 19 * 12 };
+  assert.equal(showLines({ ...line, at: 50, ...box }), 179);
+  // In view clear of both fades, the box stays; in the foot's fade band, it is not yet in view.
+  assert.equal(showLines({ ...line, at: 103, ...box }), null);
+  assert.notEqual(showLines({ top: 8 + 19 * 9, bottom: 8 + 19 * 10, at: 0, ...box }), null);
+  // At the box's ends the edge holds nothing past it, so it does not fade.
+  assert.equal(showLines({ top: 8, bottom: 27, at: 0, ...box }), null);
+  // A line taller than the box shows from its start, just under the upper fade.
+  assert.equal(showLines({ top: 160, bottom: 400, at: 0, ...box }), 122);
+  // The box scrolls again whenever it changes height, as when the note and key point grow.
+  const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
+  assert.match(source, /const codeHeight = new ResizeObserver\(\(\) => \{[\s\S]{0,120}keepRan\("instant"\);\s+\}\);\s+codeHeight\.observe\(el\.querySelector\("\.player-code pre"\)\);/);
 });
 
 test("a Run trace's panel names a call whole or breaks it after its bracket, never inside a name (R5-08)", () => {

@@ -186,26 +186,76 @@ export function mountTimelineGuides(root) {
 }
 
 // A figure taller than the screen, as a lesson diagram of places is on a phone, keeps its foot, the sentence over the
-// controls (`.figure-foot`, or the controls alone), at the screen's foot while any of it shows (`is-tall`,
-// tools-walkthrough.css), so Pause and what is happening stay in view wherever the reader has scrolled to, and Play
-// never moves the page. The two stand as one, so the controls never cover the sentence. Returns a function that
-// stops watching.
+// controls (`.figure-foot`; the controls alone, or a figure's caption over them), at the screen's foot while any of
+// it shows (`is-tall`, tools-walkthrough.css), so Pause and what is happening stay in view wherever the reader has
+// scrolled to. The two stand as one, so the controls never cover the sentence. On a phone the held foot is the
+// sentence and the transport's one row: what stands under that row, the track and the stages' names, hangs past the
+// screen's foot (`--foot-hung`, `footHung`) and comes into view with the figure's own foot, so the foot covers as
+// little of the figure as it can (`--foot-held` is how tall it stands). Returns a function that stops watching.
 export const isTall = (height, screen, header) => height > screen - header;
+// How much of a foot that ends at `bottom` hangs past the screen's foot, where its transport's row ends at `row`: all
+// of it but the `gap` under the row, as the band's own room over the row.
+export const footHung = (bottom, row, gap = 12) => Math.max(0, Math.round(bottom - row - gap));
+const headerHeight = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
 export function holdFoot(el) {
-  if (!el.querySelector(":scope > :is(.figure-foot, .tw-controls)")) return () => {};
+  const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
+  if (!foot) return () => {};
+  const phone = matchMedia(PHONE_QUERY);
   const measure = () => {
-    const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
-    el.classList.toggle("is-tall", isTall(el.offsetHeight, innerHeight, header));
+    const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
+    el.classList.toggle("is-tall", tall);
+    const row = foot.querySelector(".flow-transport");
+    const hung = tall && phone.matches && row
+      ? footHung(foot.getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
+    el.style.setProperty("--foot-hung", `${hung}px`);
+    el.style.setProperty("--foot-held", `${foot.offsetHeight - hung}px`);
   };
   const sizes = new ResizeObserver(measure);
   sizes.observe(el);
+  sizes.observe(foot);
   addEventListener("resize", measure);
+  phone.addEventListener("change", measure);
   measure();
   return () => {
     sizes.disconnect();
     removeEventListener("resize", measure);
+    phone.removeEventListener("change", measure);
   };
 }
+
+// Where the page goes so that what a frame changes, `span`, its top and bottom on the screen, stands in the room a
+// held foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in
+// from each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is
+// taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
+// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; with no effect, or one
+// taller than the room, the span's top stands at the room's top, so what a frame starts with shows.
+export function rowsFocus({ span: [top, bottom], end = null }, { above, below, margin = 12 }) {
+  const [low, high] = [above + margin, below - margin];
+  const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
+  if (bottom - top <= high - low) return into([top, bottom]);
+  if (end && end[1] - end[0] <= high - low) return into(end);
+  return top >= low && top <= low + 1 ? null : Math.round(top - low);
+}
+
+// A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
+// leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
+// the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
+// figure is not tall, stands off the screen, or already shows them.
+const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
+export function roomFor(el, boxes, ends = []) {
+  if (!el.classList.contains("is-tall") || !boxes.length) return null;
+  const figure = el.getBoundingClientRect();
+  if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
+  const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+  const by = rowsFocus({ span: extent(boxes), end: ends.length ? extent(ends) : null },
+    { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
+  if (by === null) return null;
+  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, scrollY + by));
+  return Math.abs(to - scrollY) < 1 ? null : to;
+}
+// The fade over a held foot's top (tools-walkthrough.css).
+export const FOOT_FADE = 16;
 
 // A figure says which of its stages it shows, by name, so that the code card under it can mark the lines that stage
 // runs. It says so again only when the stage changes; `data-figure-stage` keeps the latest for a card mounted later.

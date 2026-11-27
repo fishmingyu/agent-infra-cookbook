@@ -43,9 +43,10 @@ export const hangingLines = (source, highlight = highlightJSON) => source.split(
 // Coloured compact JSON, as an SSE line or an event carries it, with a break point after each comma outside a tag and
 // after a key's colon, so it wraps between its fields, or between a key and its value, and never inside a name.
 // Where code may wrap, in a row's label, a figure's row or a film's code: after an opening bracket, at a dot between
-// names and after a comma with no space after it, so `messages.extend(run_calls(response))` breaks between its calls
-// and `expense(member="ada")` after its bracket, never inside an identifier. `codeBreaks` marks them in escaped text.
-export const CODE_BREAKS = /\((?=[^\s)])|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g;
+// names, after a comma with no space after it and after a slash between a path's names, so
+// `messages.extend(run_calls(response))` breaks between its calls, `expense(member="ada")` after its bracket and
+// `~/.aws/credentials` after a slash, never inside an identifier. `codeBreaks` marks them in escaped text.
+export const CODE_BREAKS = /\((?=[^\s)])|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])|(?<=[\w.~])\/(?=[A-Za-z_.~])/g;
 export const codeBreaks = (text) => text.replace(CODE_BREAKS, "$&<wbr>");
 export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\/span>):/g, "$&<wbr>");
 

@@ -1,10 +1,10 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
-import { glideFor, MOTION, panAlong } from "./figure-motion.mjs";
+import { glideFor, glidePage, MOTION, panAlong } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis, plain } from "./text.mjs";
-import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, stageZoom, timecode,
-  timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
+import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, roomFor, stageZoom,
+  timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -410,6 +410,29 @@ export function mountLessonDiagram(root, id) {
     } };
   }
 
+  // A figure taller than the screen, as Subagents, Agent Teams and Handoffs are on a phone, keeps what a frame changes
+  // in the room its held foot leaves (roomFor): every cell the frame changes or makes appear, as wide as a task on
+  // the Board is, and where its pills leave and land; where that is taller than the room, its effect, as followCells
+  // ends on it: where its last pill lands and the last group its cascade changes. The page glides there as a view
+  // in its card does, and under Play or a step the frame holds its motion that long (`wait`), so what moves is seen
+  // to move.
+  let stopRows = () => {};
+  function followRows(after, mode) {
+    stopRows();
+    stopRows = () => {};
+    const transfers = after.transfers ?? [];
+    const boxesOf = keys => [...new Set(keys)].map(key => cellNodes.get(key)?.getBoundingClientRect())
+      .filter(box => box?.height);
+    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...transfers.flatMap(({ from, to }) => [from, to])]);
+    const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
+    const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to)]);
+    const to = roomFor(el, boxes, ends);
+    if (to === null) return 0;
+    const glide = glidePage(to, { on: canvas, instant: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    stopRows = glide.stop;
+    return mode === "play" ? glide.wait : 0;
+  }
+
   function paintPlay() {
     playState(play, timer !== null ? "pause" : finished ? "replay" : "play");
     el.dataset.playing = String(timer !== null);
@@ -445,8 +468,10 @@ export function mountLessonDiagram(root, id) {
     stopPan();
     const along = playhead || !follows ? null
       : diagram.grows ? followChange(before, current) : followCells(current, moving);
-    // While the view glides to where the pill sets off, the frame holds its motion (followCells).
-    const held = along?.wait ? { ...current, hold: Math.max(current.hold ?? 0, along.wait) } : current;
+    // While the view glides to where the pill sets off (followCells), or the page to where the frame's change shows
+    // (followRows), the frame holds its motion.
+    const wait = Math.max(along?.wait ?? 0, follows ? followRows(current, moving) : 0);
+    const held = wait ? { ...current, hold: Math.max(current.hold ?? 0, wait) } : current;
     const said = sentencePlan(current, moving, motion.enter(before, held, diagram, moving, snapshot));
     // The pill of the frame's last transfer is drawn now, and the view goes with it.
     const pill = [...canvas.querySelectorAll(".diagram-motions > .diagram-transfer")].at(-1);
@@ -544,6 +569,7 @@ export function mountLessonDiagram(root, id) {
   // Dragging the slider passes many frames: the scene follows once, to the frame it is let go at.
   input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value)), { follows: false }));
   input.addEventListener("change", () => {
+    followRows(current, "jump");
     if (playhead) return;
     if (diagram.grows) followChange(lessonDiagramState(id, Math.max(0, position - 1)), current);
     else followCells(current, "jump");
@@ -629,6 +655,7 @@ export function mountLessonDiagram(root, id) {
     clearTimeout(timer);
     clearTimeout(settling);
     stopPan();
+    stopRows();
     motion.dispose();
     offscreen.disconnect();
     resize?.disconnect();

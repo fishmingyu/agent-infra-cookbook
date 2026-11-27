@@ -192,12 +192,20 @@
 .flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
 .flow-foot.is-ruled { padding-top: 14px; }
 .flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
-/* A figure taller than the screen (timeline.mjs holdFoot) keeps its foot, the sentence over the controls, at the
-   screen's foot while any of it shows, the two as one: the scene passes under them, fading into the sentence's
-   ground as it goes. At rest, where the figure's foot is on the screen, it stands where it always does. */
-.walkthrough.is-tall > :is(.figure-foot, .tw-controls) { position: sticky; bottom: 0; z-index: 6; }
+/* A figure taller than the screen (timeline.mjs holdFoot), a film and Structured Output's figures as well as a
+   lesson diagram, a flow and a walkthrough, keeps its foot, the sentence over the controls, at the screen's foot
+   while any of it shows, the two as one: the scene passes under them, fading into the sentence's ground as it goes.
+   On a phone the foot holds the sentence and the transport's one row: the track and the stages' names under it hang
+   past the screen's foot (`--foot-hung`), so the frame keeps the room. At rest, where the figure's foot is on the
+   screen, it stands where it always does, whole. Structured Output's caption, a figure's own, stands held over the
+   controls (`--foot-held`), and a film, which has no sentence, holds its transport. */
+:is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
+  position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
+}
+.so-figure.is-tall > figcaption { position: sticky; bottom: var(--foot-held, 0px); z-index: 6; background: var(--surface); }
 .walkthrough.is-tall > .figure-foot { background: var(--surface); }
-.walkthrough.is-tall > .figure-foot::before {
+:is(.walkthrough.is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls,
+  .so-figure.is-tall > figcaption)::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface));
 }

@@ -899,8 +899,11 @@
 /* On a phone a schedule keeps a least width for each unit of its time and scrolls inside its card: the width at which
    every bar holds its name and its widest status whole and every time on the axis stands clear of the next
    (`--unit-min`, which lesson-diagrams.mjs measures). A lane's name stands over its bars, on the surface over the
-   cursor, and stays at the card's left edge while the axis scrolls under it. Placed last, and under the lesson's own
-   figure, to outrank each figure's name width. */
+   cursor, and stays 12px in from the card's left edge while the axis scrolls under it, its surface reaching to the
+   edge; at rest it stands where it does. Once the axis has scrolled, a bar or a time passing under that edge fades
+   out over 24px under the names (`data-more`, lesson-diagrams.mjs), so no word shows cut there; a bar wider than the
+   view keeps its words clear of the fade. Placed last, and under the lesson's own figure, to outrank each figure's
+   name width. */
 @container (max-width: 560px) {
   .lesson-diagram[data-lesson-diagram] .diagram-scene:has(.diagram-schedule) {
     min-width: calc(var(--columns, 1) * var(--unit-min, 0px) + 2 * var(--scene-padding));
@@ -909,9 +912,20 @@
   .diagram-schedule :is(.diagram-axis, .diagram-lane) { grid-template-columns: minmax(0, 1fr); }
   .diagram-schedule :is(.diagram-axis, .diagram-lane) > .diagram-name,
   .diagram-schedule .schedule-group > .diagram-name {
-    position: sticky; left: 0; z-index: 3; width: max-content; padding-right: 6px; background: var(--surface);
+    position: sticky; left: 12px; z-index: 3; width: max-content; padding-right: 6px; background: var(--surface);
+    box-shadow: -12px 0 var(--surface);
   }
   .diagram-schedule .schedule-group .diagram-lane > .diagram-name { padding-left: 0; }
+  .diagram-schedule :is(.diagram-ticks, .diagram-lane-bars)::before {
+    content: ""; position: sticky; left: 0; z-index: 2; display: block; width: 24px; height: 100%;
+    grid-row: 1; grid-column: 1 / -1; justify-self: start; align-self: stretch; pointer-events: none;
+    visibility: hidden; background: linear-gradient(to right, var(--surface), transparent);
+  }
+  .diagram-schedule .diagram-ticks > span { top: 0; }
+  .lesson-diagram-scroll[data-more~="left"] .diagram-schedule :is(.diagram-ticks, .diagram-lane-bars)::before {
+    visibility: visible;
+  }
+  .schedule-bar.is-wide > :is(.diagram-name, .diagram-status) { left: 28px; }
   /* The first time on the axis starts at the axis's edge, inside the card. */
   .diagram-schedule [data-diagram-tick="0"] { transform: none; }
   /* A bar's status keeps its fill and gives up its dot, so a unit of time needs less room. */
@@ -1026,9 +1040,15 @@
   .ss-chart { overflow-x: auto; padding-inline: 16px; }
   .ss-chart > :is(.ss-axis, .ss-lane, .ss-slots) { min-width: calc(var(--name-width) + var(--ss-span) * var(--unit-min, 0px)); }
   .ss-ticks span.is-past { display: none; }
-  .ss-name { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; background: var(--surface); }
-  /* A pinned name fades into the time passing under it, so a bar scrolled under it fades out at its edge. */
-  .ss-name::after {
+  /* A pinned name stands where it does at rest, 16px in from the card's edge (a sticky box keeps to its scroller's
+     padding), its surface reaching to the edge, so nothing scrolls past it there. Once the chart has scrolled, it
+     fades into the time passing under it, so a bar scrolled under it fades out at its edge; at rest nothing is under
+     it, and the axis's first time and every bar's start show whole. */
+  .ss-name {
+    position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center;
+    background: var(--surface); box-shadow: -16px 0 var(--surface);
+  }
+  .ss-chart[data-more~="left"] .ss-name::after {
     content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 16px; pointer-events: none;
     background: linear-gradient(to right, var(--surface), transparent);
   }

@@ -1,6 +1,6 @@
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
-import { PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { holdFoot, PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -786,8 +786,11 @@ export function mountStructuredOutput(root) {
     document.addEventListener("visibilitychange", visibility);
     motion.addEventListener("change", motionChanged);
     visibility(); render();
+    // A figure taller than the screen, as both are on a phone, keeps its caption and transport at the screen's foot.
+    const releaseFoot = holdFoot(figure);
     dispose.push(() => {
       clearTimeout(timer); running = false; renderId += 1; cancelMotion(); viewport.disconnect(); size.disconnect();
+      releaseFoot();
       play.removeEventListener("click", toggle); position.removeEventListener("input", seek);
       back.removeEventListener("click", step); next.removeEventListener("click", step);
       document.removeEventListener("visibilitychange", visibility);

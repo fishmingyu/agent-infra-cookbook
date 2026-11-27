@@ -1535,6 +1535,18 @@ li {
 [data-fade="x"][data-more="left right"] {
   mask-image: linear-gradient(to right, transparent, black var(--fade-in), black var(--fade-out), transparent);
 }
+/* A box that scrolls both ways, as the Code card's code does on a phone, fades each edge it holds more past: one
+   gradient on each axis, the box kept where both keep it. */
+[data-fade="xy"]:not([data-more=""]) {
+  mask-image:
+    linear-gradient(to bottom, var(--more-above, black), black var(--fade-in), black var(--fade-out), var(--more-below, black)),
+    linear-gradient(to right, var(--more-left, black), black var(--fade-in), black var(--fade-out), var(--more-right, black));
+  mask-composite: intersect;
+}
+[data-fade="xy"][data-more~="above"] { --more-above: transparent; }
+[data-fade="xy"][data-more~="below"] { --more-below: transparent; }
+[data-fade="xy"][data-more~="left"] { --more-left: transparent; }
+[data-fade="xy"][data-more~="right"] { --more-right: transparent; }
 [data-fade]:focus-visible, [data-fade]:has([data-open] > [role="tooltip"]) { mask-image: none; }
 
 /* Mobile sizes of what the desktop rules set from the scale. */
@@ -1587,8 +1599,9 @@ li {
 }
 .code-copy:hover { background: var(--hover); color: var(--ink); }
 .code-copy .icon { width: 14px; height: 14px; }
-/* About 22 lines show; a longer snippet scrolls inside its box, the numbers with it, and fades over a line's height
-   the edge it holds more past (`data-fade`). Each line is a block that carries its own number, drawn by CSS so that
+/* About 22 lines show; a longer snippet scrolls inside its box, the numbers with it, and a line longer than the box
+   scrolls sideways; the box fades over 20px each edge it holds more past (`data-fade="xy"`), so a line is cut through
+   its letters at neither its foot nor its right edge. Each line is a block that carries its own number, drawn by CSS so that
    selecting or copying the code never takes the numbers. */
 .code-block {
   --fade: 20px;
@@ -1656,8 +1669,10 @@ li {
   display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 8px 8px 14px;
   border-radius: var(--radius); background: var(--chip);
 }
+/* The command wraps where the card is narrower than it, as on a phone, at its spaces first, so every word of it shows;
+   Copy takes it as one line. */
 .code-command > code {
-  flex: 1; min-width: 0; overflow-x: auto; color: var(--ink); white-space: nowrap;
+  flex: 1; min-width: 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
   font: 400 var(--text-sm) / 1.4 var(--mono);
 }
 .code-command .code-copy { margin-left: 0; }

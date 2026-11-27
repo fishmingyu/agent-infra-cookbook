@@ -451,10 +451,12 @@ export const lessonDiagrams = {
           transfers: [move("r-run", "r-got", `${dollars(programTotal)} · ${programCalls.length} calls`)],
         }),
         frame("Request 2: the model **answers**.", { "r-answer": shown(), "r-requests": shown(requests(2)) })),
+      // The five, then the two, as the sentence says them: on a phone, where the two columns stand apart, the view ends
+      // on the two (followCells), and the five has stood in view since request 5.
       stage("Compare",
         frame(`The same ${dollars(programTotal)}: **${word(programCalls.length + 1)} requests** with every row in Context, or **two** with only the result.`, {
           "l-requests": state("", "active", requests(programCalls.length + 1)), "r-requests": state("", "active", requests(2)),
-        })),
+        }, { cascade: [["l-requests"], ["r-requests"]] })),
     ],
   },
   // examples/15_async_tools.py, on an illustrative clock (ASYNC_RUN in film-async.mjs): the page read is slow, the

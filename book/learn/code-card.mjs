@@ -1,7 +1,7 @@
 // The code behind a lesson and the command that runs its example, as two tabs of one card under the lesson's figures.
 // The build resolves each question's `code` references into `snippets` read from the checkout, so the code shown
 // is the code in the repository; the card shows nothing when a question has none.
-import { snapToLine, watchEdges } from "./edges.mjs";
+import { showLines, watchEdges } from "./edges.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -314,19 +314,15 @@ export function mountCodeCard(root) {
         unfold(snippet, line.dataset.folded, true);
       const block = snippet.querySelector(".code-block");
       const last = [...snippet.querySelectorAll(".code-line.is-step")].at(-1);
-      const top = first.offsetTop, bottom = last.offsetTop + last.offsetHeight;
-      const shown = top >= block.scrollTop && bottom <= block.scrollTop + block.clientHeight;
-      // A quarter of the box above the first marked line, unless the last would then stand under the box.
-      let to = top - block.clientHeight / 4;
-      if (bottom - to > block.clientHeight) to = Math.min(top - 12, bottom - block.clientHeight + 12);
-      // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters; the edge
-      // it holds more past fades (watchEdges).
+      // A quarter of the box above the first marked line, unless the last would then stand under the box's foot or
+      // its fade: it stops on the top of a line it can reach, so its upper edge never cuts a line through its
+      // letters, and the edge it holds more past fades (watchEdges), so a mark in that band is not yet in view.
       const tops = [...block.querySelectorAll(".code-line")].filter((line) => line.offsetParent)
         .map((line) => line.offsetTop);
-      if (scroll && !shown) {
-        block.scrollTo({ top: snapToLine(Math.max(0, to), tops, block.scrollHeight - block.clientHeight),
-          behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
-      }
+      const to = showLines({ top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight, tops,
+        at: block.scrollTop, height: block.clientHeight, max: block.scrollHeight - block.clientHeight,
+        fade: parseFloat(getComputedStyle(block).getPropertyValue("--fade")) || 0 });
+      if (scroll && to !== null) block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
     }
   };
   const figure = root.querySelector("[data-figure-stage]");
@@ -334,7 +330,9 @@ export function mountCodeCard(root) {
   // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
   following = new AbortController();
   root.addEventListener("figure-stage", (event) => mark(event.detail.name, "smooth"), { signal: following.signal });
-  const edges = [...card.querySelectorAll(".code-block")].map((block) => watchEdges(block));
+  // Code scrolls down a long snippet, and sideways past a long line where the card is narrow, as on a phone: each
+  // edge it holds more past fades, so a line is never cut through its letters at the card's right edge either.
+  const edges = [...card.querySelectorAll(".code-block")].map((block) => watchEdges(block, "xy"));
   following.signal.addEventListener("abort", () => edges.forEach((release) => release()));
   // The card goes with the page, and its keys with it.
   tabList(card.querySelector(".code-tabs"), (tab) => select(tab.dataset.codeTab));

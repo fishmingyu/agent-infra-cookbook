@@ -68,8 +68,15 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   const css = read("lesson-diagrams.css");
   const phone = block(css, "@container (max-width: 560px)", "--unit-min");
   assert.match(phone, /min-width: calc\(var\(--columns, 1\) \* var\(--unit-min, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
-  // A lane's name stays at the card's edge while the axis scrolls under it.
-  assert.match(phone, /position: sticky; left: 0;/);
+  // A lane's name stays 12px in from the card's edge while the axis scrolls under it, its surface reaching to the
+  // edge, so it never sits flush on it ("Slot 1", "Time Units", ML6-04).
+  assert.match(phone, /\.diagram-schedule \.schedule-group > \.diagram-name \{\n {4}position: sticky; left: 12px; z-index: 3;[^}]*box-shadow: -12px 0 var\(--surface\);/);
+  // Once the axis has scrolled, a bar or a time passing under the left edge fades out over 24px under the names, so
+  // no word shows cut there ("or the table", "UR", "ered", "n 3"); at rest nothing fades. A bar wider than the view
+  // keeps its words clear of the fade.
+  assert.match(phone, /\.diagram-schedule :is\(\.diagram-ticks, \.diagram-lane-bars\)::before \{\n {4}content: ""; position: sticky; left: 0; z-index: 2; display: block; width: 24px;[^}]*grid-column: 1 \/ -1;[^}]*visibility: hidden; background: linear-gradient\(to right, var\(--surface\), transparent\);/);
+  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.diagram-schedule :is\(\.diagram-ticks, \.diagram-lane-bars\)::before \{\n {4}visibility: visible;/);
+  assert.match(phone, /\.schedule-bar\.is-wide > :is\(\.diagram-name, \.diagram-status\) \{ left: 28px; \}/);
   // Nothing on the axis or in a bar is hidden to make room: no time and no status is left out on a phone.
   for (const body of [phone, block(css, "@container (max-width: 560px)", "always-on")])
     assert.ok(!/data-diagram-tick[^{]*\{[^}]*visibility: hidden|diagram-status \{ visibility: hidden/.test(body), body);
@@ -79,7 +86,10 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   const knob = block(css, "@media (max-width: 600px)", ".ss-chart");
   assert.match(knob, /\.ss-chart \{ overflow-x: auto;/);
   assert.match(knob, /min-width: calc\(var\(--name-width\) \+ var\(--ss-span\) \* var\(--unit-min, 0px\)\)/);
-  assert.match(knob, /\.ss-name \{ position: sticky; left: 0;/);
+  assert.match(knob, /\.ss-name \{\n {4}position: sticky; left: 0;[^}]*background: var\(--surface\); box-shadow: -16px 0 var\(--surface\);/);
+  // Its names fade into the chart only once it has scrolled: at rest the "0" and every bar's start show whole.
+  assert.match(knob, /\.ss-chart\[data-more~="left"\] \.ss-name::after \{/);
+  assert.doesNotMatch(css, /(^|\n)\s*\.ss-name::after \{/);
   // Updates & Expiry's days keep a readable width on a phone and scroll inside the card under their keys.
   const days = block(read("lead-ins.css"), "@media (max-width: 600px)", ".ta-scroll");
   assert.match(days, /\.ta-scroll \{[^}]*overflow-x: auto/);
@@ -281,12 +291,12 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   // The figure scrolls as a frame begins, smoothly, and at once under reduced motion; it opens on its first frame's
   // subject at once; dragging the slider follows once, to the frame it is let go at.
   const flow = read("flow.mjs");
-  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const wait = follows \? follow\(mode\) : 0;/);
+  assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const wait = follows \? Math\.max\(follow\(mode\), followRows\(before, mode\)\) : 0;/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
   assert.match(flow, /if \(opening\) follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
-  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(timeline && event\.target\.matches\('input\[type="range"\]'\)\) follow\("jump"\);/);
+  assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
 });
 
 // A phone shows 346px of a flow figure's stage, drawn at 0.8 after 20px of padding.
@@ -561,7 +571,7 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   // A scene of places does the same: it holds its frame's motion while it glides (`hold`).
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const wait = glideFor\(scroller\.scrollLeft, start\);\n\s+return \{ wait, pan: \(pill\) => \{/);
-  assert.match(diagrams, /const held = along\?\.wait \? \{ \.\.\.current, hold: Math\.max\(current\.hold \?\? 0, along\.wait\) \} : current;/);
+  assert.match(diagrams, /const wait = Math\.max\(along\?\.wait \?\? 0, follows \? followRows\(current, moving\) : 0\);\n\s+const held = wait \? \{ \.\.\.current, hold: Math\.max\(current\.hold \?\? 0, wait\) \} : current;/);
 });
 
 test("on a phone a schedule keeps its clock and the bars a frame changes in view, and a tree goes along its path", () => {

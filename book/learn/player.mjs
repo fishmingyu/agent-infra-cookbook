@@ -1,10 +1,10 @@
-import { markEdges, snapToLine } from "./edges.mjs";
+import { markEdges, showLines, snapToLine } from "./edges.mjs";
 import { STATUS, icon, status, toolIcon } from "./elements.mjs";
 import { actorOf, eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
-import { announceStage, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { announceStage, holdFoot, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -119,18 +119,10 @@ export function codeMarkup(code) {
   }</span>`).join("");
 }
 
-// Where the code's box scrolls to show the line that ran, as the code card scrolls to its marks: null where the line
-// stands whole in view, else a quarter of the box above it, unless its end would then stand under the box. `top` and
-// `bottom` are the line's edges in the box's content, `scrollTop` and `height` the box's.
-export function lineScroll(top, bottom, scrollTop, height) {
-  if (top >= scrollTop && bottom <= scrollTop + height) return null;
-  let to = top - height / 4;
-  if (bottom - to > height) to = Math.min(top - 12, bottom - height + 12);
-  return Math.max(0, Math.round(to));
-}
-
-// A scroll target is moved up to the top of a line the box can reach (snapToLine, edges.mjs).
-export { snapToLine };
+// The code's box scrolls to show the line that ran as the code card scrolls to its marks (showLines, edges.mjs): it
+// stops on a line's top, and the line stands clear of the edge it fades over this many pixels (player.css).
+export const CODE_FADE = 20;
+export { showLines, snapToLine };
 
 // Under a film's code, the file that holds it: with the lines it stands on where the code is the file's own
 // (`lines`), and said to be an outline of that file where it is a sketch of it.
@@ -307,6 +299,7 @@ function reserveLegends(el, spec, runs) {
 
 export function stopPlayer() {
   if (active) clearTimeout(active.timer);
+  active?.releaseFoot?.();
   active = null;
 }
 
@@ -423,20 +416,29 @@ export function mountPlayer(root) {
     const end = where.at === count - 1;
     playState(el.querySelector('[data-tw="play"]'), player.playing ? "pause" : end ? "replay" : "play");
     el.dataset.playing = String(Boolean(player.playing));
-    // The code gives up height to the note and the key point (player.css), and its own box scrolls to the line that
-    // ran, once both are written; the panel and the page stay where they are.
-    const pre = el.querySelector(".player-code pre");
-    const ran = pre.querySelector(".player-line.is-current");
-    if (ran) {
-      const top = ran.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop;
-      const to = lineScroll(top, top + ran.offsetHeight, pre.scrollTop, pre.clientHeight);
-      const tops = [...pre.querySelectorAll(".player-line")].map((line) =>
-        line.getBoundingClientRect().top - pre.getBoundingClientRect().top - pre.clientTop + pre.scrollTop);
-      if (to !== null) pre.scrollTo({ top: snapToLine(to, tops, pre.scrollHeight - pre.clientHeight),
-        behavior: animate && !reduced ? "smooth" : "instant" });
-    }
+    keepRan(animate && !reduced ? "smooth" : "instant");
     edges();
   }
+
+  // The code gives up height to the note and the key point (player.css), and its own box scrolls to the line that
+  // ran once both are written, and again whenever the box changes height, so the line stands clear of the box's
+  // faded edges (showLines); the panel and the page stay where they are.
+  function keepRan(behavior) {
+    const pre = el.querySelector(".player-code pre");
+    const ran = pre.querySelector(".player-line.is-current");
+    if (!ran) return;
+    const origin = pre.getBoundingClientRect().top + pre.clientTop - pre.scrollTop;
+    const top = ran.getBoundingClientRect().top - origin;
+    const tops = [...pre.querySelectorAll(".player-line")].map((line) => line.getBoundingClientRect().top - origin);
+    const to = showLines({ top, bottom: top + ran.offsetHeight, tops, at: pre.scrollTop, height: pre.clientHeight,
+      max: pre.scrollHeight - pre.clientHeight, fade: CODE_FADE });
+    if (to !== null) pre.scrollTo({ top: to, behavior });
+  }
+  const codeHeight = new ResizeObserver(() => {
+    if (active !== player || !el.isConnected) return codeHeight.disconnect();
+    keepRan("instant");
+  });
+  codeHeight.observe(el.querySelector(".player-code pre"));
 
   // The panel, the log and the code's box keep their height. Where what one holds is taller, it scrolls, and the edge
   // past which there is more fades (player.css), as a figure that scrolls inside its card does: so a row or a line
@@ -546,6 +548,8 @@ export function mountPlayer(root) {
     show(where.at);
   });
   sizing.observe(el);
+  // A film taller than the screen, as every one is on a phone, keeps its transport at the screen's foot.
+  player.releaseFoot = holdFoot(el);
   reserveLegends(el, spec, runs);
   // Names are measured in the book's own fonts, which may arrive after the player is drawn.
   document.fonts?.ready.then(() => {

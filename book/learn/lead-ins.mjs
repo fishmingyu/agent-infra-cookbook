@@ -949,6 +949,22 @@ const LEAD = {
   },
 };
 
+// A picture that keeps moving (LOOPS) has a control in its card's corner to pause its motion and play it on
+// (restLoops), as WCAG 2.2.2 asks of motion that starts by itself and lasts more than five seconds. A picture with
+// a control in it is a group, so its controls stay in reach of assistive technology; a still one is an image.
+const LOOPING = /class="sf-(?:trip|stream|flowline)\b/;
+const MOTION_ICONS = `<svg class="is-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+  <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <svg class="is-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+  <path d="M5 3.5v9l7.5-4.5L5 3.5Z" fill="currentColor"/></svg>`;
+export const motionControl = () => `<button type="button" class="lead-motion" data-lead-motion aria-pressed="false"
+  aria-label="Pause the motion" title="Pause the motion">${MOTION_ICONS}</button>`;
+const pictureOf = (classes, label, figure) => {
+  const looping = LOOPING.test(figure);
+  return `<div class="${classes}" role="${looping || /<(?:input|button)\b/.test(figure) ? "group" : "img"}" aria-label="${
+    escape(label)}">${figure}${looping ? motionControl() : ""}</div>`;
+};
+
 const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands }) => {
   // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
   if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
@@ -958,8 +974,7 @@ const section = ({ title, sub, text, then, figure, note, figureFirst, bare, word
   if (bare) {
     // A picture its sentence leads to is a small one, in a frame no wider than itself; a `plain` one has no frame
     // and is as wide as the text.
-    const [picture, words] = [`<div class="lead-figure${plain ? " is-plain" : wordsFirst ? " is-small" : ""}" role="img" aria-label="${
-      escape(bare)}">${figure}</div>`,
+    const [picture, words] = [pictureOf(`lead-figure${plain ? " is-plain" : wordsFirst ? " is-small" : ""}`, bare, figure),
       text ? `<p class="lead-text">${emphasis(text)}</p>` : ""];
     // `then` is a sentence after the picture that leads on to the next section.
     const after = then ? `<p class="lead-text is-then">${emphasis(then)}</p>` : "";
@@ -969,7 +984,7 @@ const section = ({ title, sub, text, then, figure, note, figureFirst, bare, word
   // A few words after the figure that need no heading: what the reader has just watched, named.
   if (!title) return `<section class="lead-section"><p class="lead-text">${emphasis(text)}</p>${
     note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
-  const picture = figure ? `<div class="lead-figure${plain ? " is-plain" : ""}" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
+  const picture = figure ? pictureOf(`lead-figure${plain ? " is-plain" : ""}`, title, figure) : "";
   const words = text ? `<p class="lead-text">${emphasis(text)}</p>` : "";
   return `<section class="lead-section${figureFirst ? " is-figure-first" : ""}">
     <div class="lead-heading"><h2>${escape(title)}</h2>${sub ? `<p>${escape(sub)}</p>` : ""}</div>
@@ -1039,8 +1054,9 @@ export function fitStills(root) {
 
 // A picture that keeps moving (a request's round trip, a stream, the MCP Client's two streams) plays only while it is
 // on the screen, holding where it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests
-// as it stands without motion (`data-motion="still"`, lead-ins.css): nothing moves for longer than a reader can
-// pause it. Choosing what it shows (Discover, Call) plays it again. Returns a function that stops watching.
+// as it stands without motion (`data-motion="still"`, lead-ins.css). Its control pauses it where it stands
+// (`data-motion="held"`, kept off the screen and back) and plays it on, or plays a picture at rest again from its
+// start, as choosing what it shows (Discover, Call) does (R6-10). Returns a function that stops watching.
 const LOOPS = ".sf-trip, .sf-stream, .sf-flowline";
 export const LOOP_CYCLES = 3;
 // How long a picture plays: its cycles, and the latest of its pieces to set off.
@@ -1055,40 +1071,65 @@ export function restLoops(root) {
     const { duration, delay } = animation.effect.getComputedTiming();
     return { duration: Number(duration) || 0, delay: Number(delay) || 0 };
   });
-  const rest = (figure) => { figure.dataset.motion = "still"; left.delete(figure); };
-  const hold = (figure) => {
+  // The control says whether the picture moves: pressed while it does not, at rest or held.
+  const show = (figure) => {
+    const button = figure.querySelector("[data-lead-motion]");
+    if (!button) return;
+    const still = figure.dataset.motion === "still" || figure.dataset.motion === "held";
+    const word = figure.dataset.motion === "still" ? "Play the motion again" : still ? "Play the motion" : "Pause the motion";
+    button.setAttribute("aria-pressed", String(still));
+    button.setAttribute("aria-label", word);
+    button.title = word;
+  };
+  const rest = (figure) => { figure.dataset.motion = "still"; left.delete(figure); show(figure); };
+  const hold = (figure, as = "paused") => {
     clearTimeout(timers.get(figure));
     if (figure.dataset.motion !== "run") return;
     left.set(figure, Math.max(0, left.get(figure) - (performance.now() - started.get(figure))));
-    figure.dataset.motion = "paused";
+    figure.dataset.motion = as;
+    show(figure);
   };
   const run = (figure) => {
-    if (figure.dataset.motion === "still") return;
+    if (figure.dataset.motion === "still" || figure.dataset.motion === "held") return;
     if (!left.has(figure)) left.set(figure, loopPlay(timings(figure)));
     figure.dataset.motion = "run";
     started.set(figure, performance.now());
     timers.set(figure, setTimeout(() => rest(figure), left.get(figure)));
+    show(figure);
   };
   const seen = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) (isIntersecting ? run : hold)(target);
   });
-  const again = (event) => {
-    const figure = event.currentTarget;
+  const restart = (figure) => {
     clearTimeout(timers.get(figure));
     left.delete(figure);
     delete figure.dataset.motion;
     requestAnimationFrame(() => run(figure));
   };
+  const again = (event) => restart(event.currentTarget);
+  const toggle = (event) => {
+    const figure = event.target.closest("[data-lead-motion]")?.closest(".lead-figure");
+    if (!figure) return;
+    if (figure.dataset.motion === "run") hold(figure, "held");
+    else if (figure.dataset.motion === "still") restart(figure);
+    else {
+      figure.dataset.motion = "paused";
+      run(figure);
+    }
+  };
   for (const figure of figures) {
     figure.dataset.motion = "paused";
     seen.observe(figure);
     figure.addEventListener("change", again);
+    figure.addEventListener("click", toggle);
+    show(figure);
   }
   return () => {
     seen.disconnect();
     for (const figure of figures) {
       clearTimeout(timers.get(figure));
       figure.removeEventListener("change", again);
+      figure.removeEventListener("click", toggle);
     }
   };
 }

@@ -71,8 +71,9 @@
 .so-ways .sf-map { margin-bottom: 28px; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
+/* Clipped to its corners without scrolling, so its caption and transport can stand held at the screen's foot. */
 .so-figure {
-  margin: 24px 0 14px; overflow: hidden; border-radius: var(--radius-card); background: var(--surface);
+  margin: 24px 0 14px; overflow: clip; border-radius: var(--radius-card); background: var(--surface);
   box-shadow: var(--raise); outline: 1px solid transparent; container-type: inline-size;
 }
 /* The stage's title stands in a band over the scene, as a window's title bar does. */
