@@ -1665,7 +1665,7 @@ const durable = {
     unknown: `<span class="flow-pill is-notice">effect unknown</span>`,
     again: callPill("record_order", "record order 41"),
     second: `<span class="flow-pill is-there">${MARK.stop}order 41</span>`,
-    keyed: callPill("record_order", "record order 41 · key order-41"),
+    keyed: callPill("record_order", "order 41 · key order-41"),
     known: `<span class="flow-pill is-result">already recorded: order 41</span>`,
   },
   stages: [

@@ -251,9 +251,6 @@ function pillBox(body, [x, y]) {
 const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 // A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.
 const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
-// Pills whose words are longer than the part they rest in, which the lessons' own figures shorten or widen (the
-// coding audit's C4 and C5, and Durable's keyed write); each comes off this list as its lesson's fix lands.
-const PENDING = new Set(["durable keyed", "testloop answer", "workspace edited", "workspace found", "workspace twice"]);
 
 test("a pill resting in a part stands inside it and never on the part's name", () => {
   const ids = course.lessons.map((item) => item.id).filter(hasFlow);
@@ -275,7 +272,7 @@ test("a pill resting in a part stands inside it and never on the part's name", (
           if (!holder) continue;
           const where = `${id} · ${stage.name} ${frame + 1} · ${key} in ${holder.part}`;
           if (meets(box, nameBox(holder))) wrong.push(`${where} covers its name`);
-          if (!within(box, holder.box) && !PENDING.has(`${id} ${key}`)) wrong.push(`${where} leaves it`);
+          if (!within(box, holder.box)) wrong.push(`${where} leaves it`);
         }
       }
     });
