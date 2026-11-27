@@ -19,6 +19,8 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
 const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
 const SAID = ["Add Hotel Lumen's July invoice to the report.", "Your team's approved total is $1,005."];
+// Quoted as written: what a person types, as the examples send it.
+const SAID_IZE = ["Summarize the answer", "Summarize the page"];
 
 function shown(id) {
   const lesson = lessons.find((item) => item.id === id);
@@ -32,8 +34,11 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
   const wrong = [];
   for (const { id } of lessons) for (const text of shown(id)) {
     if (SAID.includes(text)) continue;
-    if (/[A-Za-z]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
+    if (/[A-Za-z0-9]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
+    // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
+    const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);
+    if (ize && !SAID_IZE.some((quote) => text.includes(quote))) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
   }
   assert.deepEqual(wrong, []);
 });
@@ -43,5 +48,24 @@ test("a count's noun in a film takes its plural: 2 entries, never 2 entrys", () 
     assert.doesNotMatch(String(event.label), /\b\d+ \w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${event.label}`);
     for (const bar of Object.values(event.bars ?? {})) for (const segment of bar)
       assert.doesNotMatch(String(segment.label), /\b\d+ \w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${segment.label}`);
+  }
+});
+
+test("the design notes and the reference name the lessons with resources by the numbers the book shows", async () => {
+  const { lessonNumber } = await import("../book/learn/learning-path.mjs");
+  const pages = [course.introduction, ...course.lessons];
+  const numbers = course.lessons.filter((lesson) => lesson.resources?.length).map((lesson) => Number(lessonNumber(pages, lesson)));
+  // Runs of three or more as a range: 06, 10, 13, 20, 22–33, 38–42 and 45–48.
+  const runs = [];
+  for (const n of numbers) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const named = runs.flatMap(([a, b]) => b - a >= 2 ? [`${pad(a)}–${pad(b)}`] : b > a ? [pad(a), pad(b)] : [pad(a)]);
+  const list = `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+  for (const doc of ["DESIGN.md", "docs/learning-design.md", "docs/reference/learning-book.md"]) {
+    const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+    assert.ok(text.includes(list), `${doc} names the lessons with resources as ${list}`);
   }
 });

@@ -135,7 +135,7 @@ function teamsFilm({ checker = "idle" } = {}) {
   claim("T3", "checker", "T1 and T2 are completed now, so the same claim succeeds.");
   tasks.T3 = "completed";
   show();
-  f.event("tool", "publish_task T3 · travel 840 + meals 210 = 1050", "The totals and T3's completion change in one transaction.", {
+  f.event("tool", "publish_task T3 · travel 840 + meals 210 = 1050", "The totals and T3’s completion change in one transaction.", {
     ...call("publish_task"),
     tag: "checker",
   });

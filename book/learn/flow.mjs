@@ -2831,7 +2831,7 @@ const searchRun = (...outcomes) => results(["sAdd", "sMul", "sTight"], outcomes)
 const heldRun = (...outcomes) => results(["hAdd", "hMul"], outcomes);
 const OK = "is-landed", NO = "is-stopped";
 const optimizeScene = {
-  title: "A Rule Kept, a Memorized Answer Rejected",
+  title: "A Rule Kept, a Memorised Answer Rejected",
   timeline: true,
   wires: true,
   frameMs: 1500,

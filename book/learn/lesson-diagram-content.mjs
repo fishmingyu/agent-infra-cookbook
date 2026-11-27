@@ -618,7 +618,7 @@ export const lessonDiagrams = {
         }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
         frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
           "request-3": state("Summary", "ok"),
-        }, { time: 13, during: "The model **summarizes its answer**." })),
+        }, { time: 13, during: "The model **summarises its answer**." })),
     ],
   },
   // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,

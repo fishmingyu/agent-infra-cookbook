@@ -142,7 +142,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     finish(a, "It stops while the parent waits for agent-2. Its record is kept; the parent has not been told.");
     finish(b, "The slower read ends. It sets the earliest time the comparison can start.");
     delivered(b, "wait_agent returns the answer and marks agent-2 reported, so no notice will repeat it.");
-    commit(1, "One answer is in history. agent-1's is still waiting.");
+    commit(1, "One answer is in history. agent-1’s is still waiting.");
   }
 
   const saved = { 1: "One slot costs two units.", 2: "Two slots save two units.", 4: "Extra slots save nothing more." }[maxRunning];
