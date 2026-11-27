@@ -4483,7 +4483,7 @@
         },
         {
           "title": "Refused with a count",
-          "text": "When the old text occurs twice, or nowhere, nothing is written. The model is told how many times it occurs, and to add lines around it."
+          "text": "When the old text occurs more than once, or nowhere, nothing is written. More than once, the model is told how many times and to add lines around it; nowhere, to read the file and copy the lines exactly."
         }
       ],
       "source": "agent/tools/files.py",
@@ -5028,7 +5028,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Score only **the trials that reached the model**. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
+      "takeaway": "Score every trial except an **error**, one the run could not finish or grade, such as a lost connection or a grader that failed. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5253,7 +5253,7 @@
       "group": "evaluation",
       "title": "Resolved",
       "short": "Resolved",
-      "summary": "A coding task is **resolved** when its hidden tests pass on a **fresh copy** of the agent’s patch",
+      "summary": "A coding task is **resolved** when its hidden and visible tests pass on a **fresh copy of the repository** with the agent’s patch applied",
       "resources": [
         {
           "kind": "specimen",
