@@ -18,10 +18,11 @@ const escape = (value) =>
 
 // A row's label wraps where code may: after an opening bracket, a dot between names and a comma with no space after
 // it, so `messages.extend(run_calls(response))` breaks between its calls and never inside an identifier.
-// A short call (`add(4, 5)`) stays on one line; a long one may break after "(", between names or after a bare comma.
+// A short call (`add(4, 5)`) stays whole on one line, and breaks the same way only where the row is narrower than it;
+// a long one may break after "(", between names or after a bare comma.
 const breakable = (text) => text.replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g, "$&<wbr>");
 export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\))/).map((part, index) =>
-  index % 2 && part.length <= 24 ? `<span class="player-call">${part}</span>` : breakable(part)).join("");
+  index % 2 && part.length <= 24 ? `<span class="player-call">${breakable(part)}</span>` : breakable(part)).join("");
 
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
@@ -383,7 +384,19 @@ export function mountPlayer(root) {
     const end = where.at === count - 1;
     playState(el.querySelector('[data-tw="play"]'), player.playing ? "pause" : end ? "replay" : "play");
     el.dataset.playing = String(Boolean(player.playing));
+    edges();
   }
+
+  // The panel keeps its height. Where what it holds is taller, as a phone's stacked panel often is, it scrolls, and
+  // the edge past which there is more fades (player.css), as a figure that scrolls inside its card does.
+  const panel = el.querySelector(".player-panel");
+  function edges() {
+    const more = [];
+    if (panel.scrollTop > 1) more.push("above");
+    if (panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1) more.push("below");
+    panel.dataset.more = more.join(" ");
+  }
+  panel.addEventListener("scroll", edges, { passive: true });
 
   function pause() {
     player.playing = false;

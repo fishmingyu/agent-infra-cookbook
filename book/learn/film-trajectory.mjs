@@ -92,8 +92,9 @@ function trajectoryFilm({ grading = "backend" } = {}) {
     }[grading],
   );
   outcome = "passed";
-  f.event("runtime", 'check_answer("Saved.") → [] · passed', "The string matches exactly. That proves the answer, not the file.", {
-    tag: "check",
+  // An answer check's row is the call and what it returns; its tag says the outcome, as in Evaluation's film.
+  f.event("runtime", 'check_answer("Saved.") → []', "The string matches exactly. That proves the answer, not the file.", {
+    tag: "passed",
     line: 2,
   });
   if (grading === "none") {

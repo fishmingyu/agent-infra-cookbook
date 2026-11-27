@@ -138,11 +138,13 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
     const label = opens < 0 ? "" : shut[opens][2] ? `Show the docstring's other ${hidden} lines`
       : `Show the ${hidden === 1 ? "line" : `${hidden} lines`} folded under this one`;
     const control = opens < 0 ? "" : foldPill(`data-code-fold="${opens}"`, hidden, label);
-    // A stage's gap folds under its first line, behind a pill that shows only while that stage is marked.
+    // A stage's gap folds under its first line, behind a pill that shows only while that stage is marked and opens
+    // that gap alone. A gap is named by its stage and its first line: "0:53".
     const pills = gaps.filter(({ first }) => first === number).map(({ at: stage, first, last }) =>
-      foldPill(`data-code-gap="${stage}" hidden`, last - first, `Show the ${last - first} lines between the marked ones`))
-      .join("");
-    const under = gaps.filter(({ first, last }) => number > first && number <= last).map(({ at: stage }) => stage);
+      foldPill(`data-code-gap="${stage}:${first}" hidden`, last - first,
+        `Show the ${last - first} lines between the marked ones`)).join("");
+    const under = gaps.filter(({ first, last }) => number > first && number <= last)
+      .map(({ at: stage, first }) => `${stage}:${first}`);
     return `<span class="code-line" data-line="${number}"${folded < 0 ? "" : ` data-folded="${folded}"`}${
       under.length ? ` data-gaps="${under.join(" ")}"` : ""}>${markup}${control}${pills}</span>`;
   });
@@ -255,31 +257,38 @@ export function mountCodeCard(root) {
     }
   });
   // The figure above says which stage it shows; the lines that stage runs are marked, and the code's own box scrolls
-  // to them when they are out of its view. The page itself never moves. A stage the lesson names no lines for, or a
-  // Run trace's phase, leaves nothing marked.
+  // to them when they are out of its view: at once as the page opens, smoothly as the figure moves on. The page
+  // itself never moves. A stage the lesson names no lines for, or a Run trace's phase, leaves nothing marked.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const steps = JSON.parse(card.dataset.steps || "{}");
   const stages = Object.keys(steps);
   // A stage whose marked lines stand further apart than the box shows folds the lines between them while it is
-  // marked; its pill opens them, and a gap the reader opened stays open.
+  // marked. Each gap's pill opens that gap alone, and it stays open while its stage is marked; a stage marked again
+  // folds its gaps again, so every line it marks shows at once. A gap is named by its stage and first line, "0:53".
   const opened = new Set();
-  const gapsOf = (line) => (line.dataset.gaps ?? "").split(" ").filter(Boolean).map(Number);
+  let marked = null;
+  const gapsOf = (line) => (line.dataset.gaps ?? "").split(" ").filter(Boolean);
+  const stageOf = (gap) => Number(gap.split(":")[0]);
   const showGaps = (snippet, at) => {
+    const open = (gap) => opened.has(`${snippet.dataset.snippet}:${gap}`);
     for (const line of snippet.querySelectorAll("[data-gaps]"))
-      line.classList.toggle("is-gapped", gapsOf(line).includes(at) && !opened.has(`${snippet.dataset.snippet}:${at}`));
+      line.classList.toggle("is-gapped", gapsOf(line).some((gap) => stageOf(gap) === at && !open(gap)));
     for (const pill of snippet.querySelectorAll("[data-code-gap]")) {
-      const own = Number(pill.dataset.codeGap) === at;
+      const own = stageOf(pill.dataset.codeGap) === at;
       pill.hidden = !own;
-      pill.setAttribute("aria-expanded", String(own && opened.has(`${snippet.dataset.snippet}:${at}`)));
+      pill.setAttribute("aria-expanded", String(own && open(pill.dataset.codeGap)));
     }
   };
   function openGap(pill, open) {
     const snippet = pill.closest(".code-snippet"), key = `${snippet.dataset.snippet}:${pill.dataset.codeGap}`;
     if (open) opened.add(key);
     else opened.delete(key);
-    showGaps(snippet, Number(pill.dataset.codeGap));
+    showGaps(snippet, stageOf(pill.dataset.codeGap));
   }
+  // `scroll` is false, "smooth" or "instant".
   const mark = (stage, scroll) => {
+    if (stage !== marked) opened.clear();
+    marked = stage;
     for (const snippet of card.querySelectorAll(".code-snippet")) {
       const ranges = (steps[stage] ?? []).filter(([index]) => index === Number(snippet.dataset.snippet))
         .map(([, from, to]) => [from, to]);
@@ -305,14 +314,16 @@ export function mountCodeCard(root) {
       // A quarter of the box above the first marked line, unless the last would then stand under the box.
       let to = top - block.clientHeight / 4;
       if (bottom - to > block.clientHeight) to = Math.min(top - 12, bottom - block.clientHeight + 12);
-      if (scroll && !shown) block.scrollTo({ top: Math.max(0, to), behavior: reduced ? "instant" : "smooth" });
+      if (scroll && !shown) {
+        block.scrollTo({ top: Math.max(0, to), behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
+      }
     }
   };
   const figure = root.querySelector("[data-figure-stage]");
-  if (figure) mark(figure.dataset.figureStage, false);
+  if (figure) mark(figure.dataset.figureStage, "instant");
   // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
   following = new AbortController();
-  root.addEventListener("figure-stage", (event) => mark(event.detail.name, true), { signal: following.signal });
+  root.addEventListener("figure-stage", (event) => mark(event.detail.name, "smooth"), { signal: following.signal });
   // The card goes with the page, and its keys with it.
   tabList(card.querySelector(".code-tabs"), (tab) => select(tab.dataset.codeTab));
 }
@@ -320,7 +331,9 @@ export function mountCodeCard(root) {
 // The lesson as Markdown, to paste into an assistant and ask about it: its question, idea, notes, code, example and
 // links, all from the course data. Bold stays as Markdown's own **.
 export function lessonMarkdown(lesson) {
-  const lines = [`# ${lesson.title}`, "", plain(lesson.summary).replace(/\.$/, "") + "."];
+  // A summary is a statement, which ends here with a full stop, or a question, which keeps its question mark.
+  const summary = plain(lesson.summary).replace(/\.$/, "");
+  const lines = [`# ${lesson.title}`, "", summary.endsWith("?") ? summary : summary + "."];
   const idea = lesson.takeaway ? [lesson.takeaway] : lesson.takeaways ?? [];
   if (idea.length)
     lines.push("", "## The idea to keep", "", ...idea.map((point) => (idea.length > 1 ? `- ${point}` : point)));

@@ -4538,10 +4538,12 @@
       ],
       "source": "agent/tools/shell/command.py",
       "code": [
+        "examples/50_workspace.py::STEPS",
         "examples/50_workspace.py::model"
       ],
       "codeSteps": {
         "Run first": [
+          "\"command\": TEST_COMMAND}),  # before any change",
           [
             "done = sum(1 for message in messages",
             "\"function\": {\"name\": name"
@@ -4549,20 +4551,20 @@
         ],
         "Read what it names": [
           [
-            "done = sum(1 for message in messages",
-            "\"function\": {\"name\": name"
+            "(\"search_files\"",
+            "(\"read_file\""
           ]
         ],
         "Change one line": [
           [
-            "done = sum(1 for message in messages",
-            "\"function\": {\"name\": name"
+            "# expenses[1:] is in total()",
+            "\"new_text\": \"for expense in expenses)\"}"
           ]
         ],
         "Run again": [
           [
-            "done = sum(1 for message in messages",
-            "\"function\": {\"name\": name"
+            "(\"run_command\", {\"command\": TEST_COMMAND}),\n]",
+            1
           ],
           [
             "passed = json.loads(messages[-1][\"content\"])",
@@ -4911,7 +4913,7 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "How often is the agent **correct** on repeated runs of one task",
+      "summary": "How often is the agent **correct** on repeated runs of one task?",
       "resources": [
         {
           "kind": "specimen",
@@ -5170,7 +5172,7 @@
         },
         {
           "title": "Read the failures",
-          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words: **no action**, **tool error**, **wrong result** or **out of turns**."
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; these six trials show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
       "source": "agent/ext/evals.py",
@@ -5553,7 +5555,7 @@
             ],
             [
               "**Which provider?**",
-              "One open-weight model is served with different **quantization and context limits**, so a comparison pins the provider too",
+              "One open-weight model is served with different **quantisation and context limits**, so a comparison pins the provider too",
               "[Hugging Face](https://huggingface.co/blog/agentic-evals) pinned one provider per model: gpt-oss-120b passed 13 of 24 rollouts on DeepInfra, and 11 of 24 on the default (23 Nov 2026)"
             ],
             [
@@ -5595,7 +5597,7 @@
           "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the evaluator stay the same."
         }
       ],
-      "source": "examples/65_final_state.py",
+      "source": "agent/ext/evals.py",
       "code": [
         "examples/65_final_state.py::July.prepare",
         "examples/65_final_state.py::July.observe",
@@ -5669,7 +5671,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, and later requests are refused."
+          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "Not a billing limit",

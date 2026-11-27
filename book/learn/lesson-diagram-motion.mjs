@@ -112,8 +112,9 @@ export function motionPlan(before, after, diagram, mode = "play") {
     ...Object.values(moments).map(moment => moment + MOTION.fade),
   ];
   const end = Math.max(0, ...ends);
-  // The sentence waits for what it describes when something travels; a cross-fade alone is read as it happens.
-  const evidence = play && (clockMs || transfers.length || after.hold || coverage.length) ? end : 0;
+  // The sentence waits for what it describes when something travels, or a line grows to a new end, so it never names
+  // a child before the child stands; a cross-fade alone is read as it happens.
+  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length) ? end : 0;
   return { mode, changed, clock, bars, coverage, transfers, lines, moments, end, evidence };
 }
 

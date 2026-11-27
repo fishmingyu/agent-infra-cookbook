@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
 import { leadIn } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -137,6 +137,65 @@ test("Edit, test, fix makes the example's six calls in its order, and passes on 
   assert.match(out, /answer: total\(\) began at the second expense\. It now adds every one, and the tests pass\./);
   assert.equal(thing("testloop", "answer"), "“… and the tests pass.”");
   assert.equal(lesson("testloop").source, "agent/tools/shell/command.py");
+});
+
+test("Edit, test, fix marks the call each stage makes, tags only its fix, and says where the example runs the tests", skip, () => {
+  // The code card as the build resolves it: the example's STEPS, then the scripted model that takes them.
+  const script = "import json, sys; sys.path.insert(0, 'scripts'); import build_book; "
+    + "lesson = next(l for l in json.load(open('book/learn/curriculum.json', encoding='utf-8'))['lessons'] if l['id'] == 'testloop'); "
+    + "snippets = [build_book.snippet(r) for r in lesson['code']]; "
+    + "print(json.dumps({'snippets': snippets, 'steps': build_book.code_steps(lesson['codeSteps'], snippets)}))";
+  const { snippets, steps } = JSON.parse(python(["-c", script]));
+  assert.deepEqual(snippets.map(({ name }) => name), ["STEPS", "model"]);
+  const lineOf = (index, number) => snippets[index].text.split("\n")[number - snippets[index].line];
+  // The tools of the STEPS lines a stage marks, in order; the comment over the edits explains the refused one.
+  const tools = (stage) => steps[stage].filter(([index]) => index === 0).flatMap(([, first, last]) =>
+    Array.from({ length: last - first + 1 }, (_, i) => lineOf(0, first + i).match(/^\s*\("(\w+)"/)?.[1]).filter(Boolean));
+  // The calls each stage of the figure draws, as the figure's pills name their tools.
+  const drawn = Object.fromEntries(flowStages("testloop").map((stage) => [stage.name, []]));
+  let before = {};
+  for (const state of frames("testloop")) {
+    for (const [key, { show }] of Object.entries(state.things))
+      if (show && !before[key]?.show && toolOf("testloop", key)) drawn[state.stage].push(toolOf("testloop", key));
+    before = state.things;
+  }
+  for (const stage of Object.keys(drawn)) assert.deepEqual(tools(stage), drawn[stage], stage);
+  // No two stages mark the same lines; the first shows how the model takes a step, the last how it answers.
+  const marked = Object.values(steps).map((ranges) => JSON.stringify(ranges));
+  assert.equal(new Set(marked).size, marked.length);
+  assert.match(lineOf(1, steps["Run first"][1][1]), /done = sum\(1 for message in messages/);
+  assert.match(lineOf(1, steps["Run again"][1][1]), /passed = json\.loads/);
+  // Running the tests first is the habit taught, not a problem: the opening frame carries no tag, and the Problem tag
+  // stands from the failure the run finds; the last stage is the fix.
+  const tagged = frames("testloop").map((state) => [state.stage, state.tag]);
+  assert.deepEqual(tagged[0], ["Run first", ""]);
+  assert.equal(frames("testloop").find((state) => state.tag === "problem").caption, "One test fails: the total is 275, not 585.");
+  assert.deepEqual([...new Set(tagged.filter(([stage]) => stage !== "Run first").map((pair) => pair.join(":")))],
+    ["Read what it names:", "Change one line:", "Run again:fix"]);
+  // The figure draws the tests in a sandbox; the example's default runs them without one and approves the command.
+  const example = read("examples/50_workspace.py");
+  assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="none"/);
+  assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
+  const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
+  assert.ok(after.includes("The example runs the tests without a sandbox by default, and approves only the test command. "
+    + "With --sandbox bwrap, seatbelt or docker, they run in one."), after);
+});
+
+test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {
+  const plan = flowTimeline("commands");
+  let verdicts = 0;
+  for (let to = 1; to <= plan.end; to++) {
+    const motion = flowMotionPlan("commands", to - 1, to);
+    if (!motion.lanes.reads?.draw) continue;
+    // The line draws from the Workspace into /bin/sh; what the shell shows next appears as it lands.
+    const lane = motion.lanes.reads;
+    const shown = Object.values(motion.things).filter((item) => item.kind === "appear");
+    assert.ok(shown.length, `frame ${to}`);
+    for (const item of shown) assert.ok(item.moment >= lane.land, `frame ${to}: ${item.moment} before ${lane.land}`);
+    verdicts++;
+  }
+  assert.equal(verdicts, 3);
+  assert.match(read("book/learn/flow.mjs"), /\{ id: "reads", label: "import", y: 124, from: 830, to: 720, nameAt: 758 \}/);
 });
 
 test("the failure the Edit, test, fix lead-in shows is what the example's tests print under its command", skip, () => {

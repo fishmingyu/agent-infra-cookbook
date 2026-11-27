@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { lessonMarkdown } from "../book/learn/code-card.mjs";
 import { AGENTS as FINAL_AGENTS, AMOUNTS } from "../book/learn/film-final-state.mjs";
 import { AGENTS as RESOLVED_AGENTS } from "../book/learn/film-resolved.mjs";
 import { events } from "../book/learn/films.mjs";
@@ -81,11 +82,20 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const rates = Object.fromEntries(run.filter((e) => /^pass[@^]/.test(e.label)).map((e) => [e.label.split(" ")[0], e.label.split(" = ").at(-1)]));
   assert.deepEqual(rates, { "pass@1": "0.67", "pass@3": "1.00", "pass^3": "0.00" });
   assert.equal(run.filter((e) => e.label.startsWith("new session · empty")).length, 3);
-  // Each answer check names the outcome it gives: the failed check as the report names it, with its outcome.
+  // Each answer check's tag names the outcome it gives; the failed check returns what the report names.
   const checks = run.filter((e) => e.label.startsWith("check_answer("));
-  assert.deepEqual(checks.map((e) => e.label.split(" · ").at(-1)), ["passed", "failed", "passed"]);
+  assert.deepEqual(checks.map((e) => e.tag), ["passed", "failed", "passed"]);
   const failedCheck = nested.find((line) => line.startsWith("trial 2: failed: ")).split(": ").at(-1);
-  assert.ok(checks[1].label.includes(`["${failedCheck}"]`), checks[1].label);
+  assert.equal(checks[1].label, `check_answer("15") → ["${failedCheck}"]`);
+  // With trial 3 lost to a connection error, the Run trace prints the rates as the report prints multiply's, with the
+  // same character where too few trials were scored, and its notes name that character.
+  const lost = events("eval", { trial3: "api" }).events;
+  const shown = Object.fromEntries(lost.filter((e) => /^pass[@^]/.test(e.label)).map((e) => [e.label.split(" ")[0], e.label.split(" = ").at(-1)]));
+  const [, at1, at3, hat3] = multiply.find((line) => line.startsWith("pass@1 ")).match(/^pass@1 (\S+) pass@3 (\S+) pass\^3 (\S+)$/);
+  assert.deepEqual([shown["pass@3"], shown["pass^3"]], [at3, hat3]);
+  assert.equal(at1, "0.00");
+  for (const e of lost.filter((e) => /^pass[@^]3/.test(e.label))) assert.ok(e.note.includes(`prints "${at3}"`), e.note);
+  assert.ok(!lost.some((e) => /–/.test(e.label + e.note)), "no en dash stands for the report's mark");
 });
 
 test("Outcomes' budget specimen and Run trace carry the numbers and the tool the example prints", (t) => {
@@ -214,4 +224,19 @@ test("a table's tone colours the column that holds its verdict, and every toned 
       });
     }
   }
+});
+
+test("Outcomes names the causes its six trials show as the example prints them, and Evaluation asks its question", (t) => {
+  // The concept lists what these trials show, in the runtime's words, and says so; failure_cause has more.
+  const notes = Object.fromEntries(lesson("trajectory").concepts.map(({ title, text }) => [title, plain(text)]));
+  const listed = notes["Read the failures"].match(/these six trials show (.+)\.$/)[1].split(/, | and /);
+  const command = lesson("trajectory").example.split(" ");
+  const out = python(...command.slice(command.indexOf("-m") + 1));
+  if (out === null) return t.skip("python3 is not installed");
+  const trials = [...out.matchAll(/^trial (\d+): \w+, (.+)$/gm)];
+  assert.equal(Number(out.match(/^trials: passed (\d+)/m)[1]) + trials.length, 6);
+  assert.deepEqual(listed, [...new Set(trials.map(([, , cause]) => cause.replace(/: \w+$/, "")))]);
+  // Evaluation's summary asks a question and ends with its question mark; the copied Markdown keeps it.
+  assert.match(lesson("eval").summary, /^How often .+\?$/);
+  assert.match(lessonMarkdown(lesson("eval")), /^How often is the agent correct on repeated runs of one task\?$/m);
 });

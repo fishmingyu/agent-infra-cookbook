@@ -802,7 +802,7 @@ const LEAD = {
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"]),
         // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills a worker.
-        note: "The example runs **Save first** and **Attempts**. A worker killed mid-run, and its spans marked interrupted, are run by tests/test_tracing.py.",
+        note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks its spans interrupted.",
       },
     ],
   },
@@ -866,6 +866,10 @@ const LEAD = {
           ${legend(["system", "system prompt, tool definitions"], ["user", "task and edits"], ["tool", "test output"])}`,
       },
     ],
+    after: [
+      // examples/50_workspace.py's default is --sandbox none, where its approve callback lets the test command alone run.
+      { text: "The example runs the tests **without a sandbox** by default, and approves only the test command. With `--sandbox bwrap`, `seatbelt` or `docker`, they run in one." },
+    ],
   },
   commands: {
     before: [
@@ -889,8 +893,8 @@ const LEAD = {
       },
     ],
     after: [
-      // What examples/50_workspace.py prints, and the test that runs the figure's second edit and new file.
-      { text: "The example saves **report_export.py** before its one edit and puts it back. The figure’s second edit and new file are run by tests/test_checkpoints.py." },
+      // What examples/50_workspace.py prints, and the test that makes the figure's second edit and new file.
+      { text: "The example saves **report_export.py** before its one edit and puts it back. tests/test_checkpoints.py makes the figure’s second edit and its new file." },
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",

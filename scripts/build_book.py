@@ -54,18 +54,27 @@ def build(out: Path = HTML) -> None:
 def snippet(reference: str) -> dict:
     """The source of `file::Name` or `file::Class.method` in this checkout: {file, name, line, text}.
 
-    `line` is the first line's number in the file, its decorators included. Raises ValueError for a name the file
-    does not define at that place, and OSError or SyntaxError for a file that cannot be read as Python.
+    A name is a function or class the file defines, or a name a statement of the file's own assigns, as
+    `STEPS = [...]` does. `line` is the first line's number in the file, its decorators included. Raises ValueError
+    for a name the file does not define at that place, and OSError or SyntaxError for a file that cannot be read as
+    Python.
     """
     file, _, name = reference.partition("::")
     source = (ROOT / file).read_text(encoding="utf-8")
     node = ast.parse(source)
+
+    def names(child) -> list[str]:
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return [child.name]
+        targets = child.targets if isinstance(child, ast.Assign) else [child.target] if isinstance(
+            child, ast.AnnAssign) else []
+        return [target.id for target in targets if isinstance(target, ast.Name)]
+
     for part in name.split("."):
-        node = next((child for child in getattr(node, "body", []) if isinstance(
-            child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child.name == part), None)
+        node = next((child for child in getattr(node, "body", []) if part in names(child)), None)
         if node is None:
             raise ValueError(f"{file} defines no {name}")
-    first = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
+    first = min([node.lineno, *(decorator.lineno for decorator in getattr(node, "decorator_list", []))])
     text = textwrap.dedent("\n".join(source.splitlines()[first - 1:node.end_lineno]))
     return {"file": file, "name": name, "line": first, "text": text}
 

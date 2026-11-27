@@ -94,6 +94,22 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   assert.ok(end.caption.includes(`${available} tokens`));
 });
 
+test("the budget's notes say when the ledger refuses, and its numbers stay level two to a row on a phone", () => {
+  // Usage over a reservation is recorded in full; the ledger refuses later requests once the allowance is overdrawn,
+  // as reserve() does when spent and held pass max_tokens.
+  const course = JSON.parse(read("book/learn/curriculum.json"));
+  const concept = course.lessons.find((item) => item.id === "budget").concepts
+    .find((item) => item.title === "An estimate, then the real count").text;
+  assert.match(concept, /recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused\.$/);
+  assert.match(read("agent/ext/budget.py"), /'overrun': max\(0, spent \+ held - self\.max_tokens\)/);
+  assert.match(read("agent/ext/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
+  // A label short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
+  // share, so two in a row stand level under names of one line or two.
+  assert.ok(flowMarkup("budget").includes("<span>Held in flight</span>"));
+  assert.match(read("book/learn/tools-walkthrough.css"),
+    /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
+});
+
 test("the tracing figure plays the example's trace: one parent, an activation under it and two attempts", (t) => {
   const out = python(["-m", "examples.36_tracing"]);
   if (out === null) return t.skip("python3 is not installed");
@@ -147,6 +163,10 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.deepEqual([...new Set(names)], [...new Set(spans.map(({ name }) => name))]);
   assert.ok(lead.figure.includes(">interrupted<") && !out.includes("interrupted"));
   assert.deepEqual(flowStages("tracing").map((stage) => stage.name).slice(0, 2).map((name) => lead.note.includes(`**${name}**`)), [true, true]);
-  assert.match(lead.note, /tests\/test_tracing\.py/);
-  assert.match(read("examples/36_tracing.py"), /its spans marked interrupted, are run by\s+tests\/test_tracing\.py/);
+  // The note says the figure's stages are the figure's, and who does what in the test: it kills the worker, and the
+  // host marks the spans interrupted, as test_tracing.py's journal.recover does.
+  assert.match(lead.note, /^The example plays the figure’s first two stages, /);
+  assert.match(lead.note, /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans interrupted\.$/);
+  assert.match(read("tests/test_tracing.py"), /worker\.kill\(\)[\s\S]*journal\.recover\(span\['id'\], span\['revision'\], actor='host'/);
+  assert.match(read("examples/36_tracing.py"), /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans\s+interrupted\./);
 });

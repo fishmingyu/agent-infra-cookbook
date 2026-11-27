@@ -39,7 +39,13 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   assert.deepEqual(tags("trajectory"), []);
   assert.deepEqual(tags("budget"), ["problem", "fix"]);
   assert.deepEqual(tags("tracing"), ["problem", "fix"]);
-  for (const id of CODING) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  for (const id of CODING.filter((id) => id !== "testloop")) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
+  // failure the run finds.
+  assert.deepEqual(tags("testloop"), ["fix"]);
+  const run = frames("testloop").filter((state) => state.stage === "Run first");
+  assert.deepEqual(run.map((state) => state.tag), ["", "", "", "problem", "problem", "problem"]);
+  assert.match(run[3].caption, /^One test fails/);
   for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
 });
 

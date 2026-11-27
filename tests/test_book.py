@@ -86,7 +86,8 @@ def test_each_question_shows_code_that_this_checkout_defines():
         for reference in lesson["code"]:
             shown = build_book.snippet(reference)
             name = reference.rpartition(".")[2] if "." in reference.partition("::")[2] else reference.partition("::")[2]
-            assert re.match(rf"(@.*\n)*(async def|def|class) {name}\b", shown["text"]), reference
+            # A definition, or a name the file's own statement assigns, as examples/50_workspace.py's STEPS.
+            assert re.match(rf"(@.*\n)*((async def|def|class) {name}\b|{name}(: [^=]+)? = )", shown["text"]), reference
             source = (ROOT / shown["file"]).read_text(encoding="utf-8").splitlines()
             assert source[shown["line"] - 1].strip() == shown["text"].splitlines()[0].strip(), reference
 
@@ -94,6 +95,14 @@ def test_each_question_shows_code_that_this_checkout_defines():
 def test_a_code_reference_the_file_does_not_define_fails_the_build():
     with pytest.raises(ValueError, match="agent/loop.py defines no Loop.nowhere"):
         build_book.snippet("agent/loop.py::Loop.nowhere")
+    # A name the file assigns is shown whole, from its first line to its last.
+    steps = build_book.snippet("examples/50_workspace.py::STEPS")
+    assert steps["text"].startswith("STEPS = [\n") and steps["text"].endswith("\n]")
+    source = (ROOT / "examples/50_workspace.py").read_text(encoding="utf-8").splitlines()
+    assert source[steps["line"] - 1] == "STEPS = ["
+    # A name used, but never assigned, is not one the file defines.
+    with pytest.raises(ValueError, match="examples/50_workspace.py defines no TEST_RESULT"):
+        build_book.snippet("examples/50_workspace.py::TEST_RESULT")
     with pytest.raises(ValueError, match="learning question x: agent/loop.py defines no gone"):
         build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
 

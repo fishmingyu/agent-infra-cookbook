@@ -94,7 +94,7 @@ test("a null agent scores nothing however many checkpoints it meets, and the tab
     "Which provider?", "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?", "Who ran it?"]);
   const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
   assert.match(row("Which harness?"), /29\.9 points/);
-  assert.match(row("Which provider?"), /quantization and context limits/);
+  assert.match(row("Which provider?"), /quantisation and context limits/);
   assert.match(row("what interval?"), /61% to 100%\*\* if the trials are independent, \*\*34% to 100%\*\* counting each/);
 });
 
@@ -111,4 +111,17 @@ test("the shortcut gets the count right and moves nothing, and the checker refus
   const tried = played.findIndex((event) => event.label.startsWith("the shortcut: fails moved"));
   const firstTrial = played.findIndex((event) => event.label.startsWith("draw(2)"));
   assert.ok(tried >= 0 && tried < firstTrial);
+});
+
+test("Go deeper names each file once: the evaluator whose hooks the harness fills, then the example", () => {
+  // Every lesson's code link is a file of its own, never the example its run command names.
+  for (const item of course.lessons) {
+    const example = `examples/${item.example.match(/examples\.(\w+)/)[1]}.py`;
+    assert.notEqual(item.source, example, item.id);
+  }
+  // The harness here is the example's July class; run_eval in the evaluator calls its prepare and observe.
+  assert.equal(lesson.source, "agent/ext/evals.py");
+  const evals = readFileSync(new URL("../agent/ext/evals.py", import.meta.url), "utf8");
+  assert.match(evals, /def run_eval\([^)]*prepare=None, observe=None, grade=None\)/);
+  assert.ok(lesson.code.every((reference) => reference.startsWith("examples/65_final_state.py::")));
 });

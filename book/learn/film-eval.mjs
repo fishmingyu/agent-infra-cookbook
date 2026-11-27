@@ -19,7 +19,8 @@ const comb = (n, k) => {
 // pass_at_k and pass_hat_k in agent/ext/evals.py: None when fewer than k trials were scored.
 const passAt = (n, c, k) => (n < k ? null : n - c < k ? 1 : 1 - comb(n - c, k) / comb(n, k));
 const passHat = (n, c, k) => (n < k ? null : comb(c, k) / comb(n, k));
-const rate = (value) => (value === null ? "–" : value.toFixed(2));
+// A rate as format_report prints it: two places, or "-" where too few trials were scored.
+const rate = (value) => (value === null ? "-" : value.toFixed(2));
 // A no-break space keeps "trial 1" on one line in its chip.
 const trialTag = (n) => `trial\u00a0${n}`;
 
@@ -49,13 +50,14 @@ function evalFilm({ trial3 = "pass" } = {}) {
     recorded.push(f.segment("model", `trial ${n}`, 1, { pending: true }));
     f.event("session", `new session · empty · trial ${n}`, note, { tag: trialTag(n), line: 1 });
   };
+  // An answer check's row is the call and what it returns; its tag says the outcome the check gives the trial.
   const settle = (n, outcome, label, note, line) => {
     outcomes.push(outcome);
     const [actor, text] = LOOK[outcome];
     const trial = { ...recorded[n - 1], actor, label: text, pending: false };
     recorded[n - 1] = trial;
     if (outcome !== "error") scored.push(trial);
-    f.event("runtime", label, note, { tag: label.startsWith("check_answer") ? "check" : trialTag(n), line });
+    f.event("runtime", label, note, { tag: label.startsWith("check_answer") ? outcome : trialTag(n), line });
   };
   const answer = (n, reply, note) =>
     f.event("model", `3 requests · add ×3 → "${reply}"`, note, { tag: trialTag(n), line: 1 });
@@ -69,10 +71,10 @@ function evalFilm({ trial3 = "pass" } = {}) {
   f.phase("Trials 1 and 2", "A wrong answer still counts as a scored trial.");
   start(1, "Trial 1 is open. The score still has no checked trials.");
   answer(1, "14", "The model adds 2 + 3, then 4 + 5, then 5 + 9.");
-  settle(1, "passed", 'check_answer("14") → [] · passed', "The first scored trial also gives the first pass.", 2);
+  settle(1, "passed", 'check_answer("14") → []', "The first scored trial also gives the first pass.", 2);
   start(2, "Trial 2 starts fresh. Trial 1 stays in the record.");
   answer(2, "15", "Same prompt, another sample: this time the model mis-adds.");
-  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"] · failed", "One expectation failed, so the trial failed. The denominator grows to two; passes stay at one.", 2);
+  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"]", "One expectation failed, so the trial failed. The denominator grows to two; passes stay at one.", 2);
 
   f.phase(
     "Trial 3",
@@ -98,7 +100,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
     settle(3, "budget_exceeded", 'outcome = "budget_exceeded" · scored', "A scored failure, as a wrong answer is. The record keeps its pending calls.", 3);
   } else {
     answer(3, "14", "Trial 3 returns 14, as the example’s does.");
-    settle(3, "passed", 'check_answer("14") → [] · passed', "The score is now two passes in three scored trials.", 2);
+    settle(3, "passed", 'check_answer("14") → []', "The score is now two passes in three scored trials.", 2);
   }
 
   const n = scoredCount();
@@ -121,14 +123,14 @@ function evalFilm({ trial3 = "pass" } = {}) {
   });
   const any = passAt(n, c, 3);
   const anyNote = any === null
-    ? "Two scored trials are too few for a sample of three, so the report prints –, as it does for multiply."
+    ? "Two scored trials are too few for a sample of three, so the report prints \"-\", as it does for multiply."
     : any === 1
       ? `At least one of 3 passes: only ${plural(n - c, "scored trial")} failed, so every sample of three holds a pass.`
       : "Some samples of three hold no pass.";
   f.event("runtime", `pass@3 = pass_at_k(${n}, ${c}, 3) = ${rate(any)}`, anyNote, { tag: "summary", line: 6 });
   const all = passHat(n, c, 3);
   const allNote = all === null
-    ? "Too few scored trials again: pass^3 is – until three trials are scored."
+    ? "Too few scored trials again: the report prints \"-\" for pass^3 until three are scored."
     : all === 0
       ? "All 3 pass: no sample of three does. Succeeding once is not succeeding every time."
       : `All 3 pass in ${comb(c, 3)} of the ${comb(n, 3)} possible samples of three.`;

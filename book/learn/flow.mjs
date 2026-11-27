@@ -2118,7 +2118,7 @@ const budget = {
   frameMs: 1500,
   size: [1040, 316],
   metrics: [
-    { id: "held", label: "Held for requests in flight", start: "0" },
+    { id: "held", label: "Held in flight", start: "0" },
     { id: "spent", label: "Spent", start: "0" },
     { id: "free", label: "Available", start: "800" },
     { id: "admit", label: "New requests", start: "admitted" },
@@ -2564,7 +2564,7 @@ const testloop = {
     { id: "edit", label: "search, read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
     { id: "run", label: "run", y: 240, from: 300, to: 380 },
     { id: "out", label: "exit code", y: 276, from: 380, to: 300 },
-    { id: "reads", label: "import", y: 256, from: 670, to: 744 },
+    { id: "reads", label: "import", y: 256, from: 744, to: 670 },
   ],
   things: {
     l4: wsPill("4 · def total(expenses):", "is-there"),
@@ -2585,8 +2585,8 @@ const testloop = {
   },
   stages: [
     {
+      // Running the tests first is the habit the lesson teaches: the Problem tag stands from the failure it finds.
       name: "Run first",
-      tag: "problem",
       frames: [
         { caption: "Before it changes anything, the model runs the tests.",
           ...startHidden({ l5new: fixRow(1), running: atSandbox, fail: atSandbox, search: atTools, read: atTools,
@@ -2597,7 +2597,7 @@ const testloop = {
         { run1: { at: atTools } },
         { caption: "The tests run in the sandbox and import the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },
-        { caption: "One test fails: the total is 275, not 585.", running: { show: false },
+        { caption: "One test fails: the total is 275, not 585.", running: { show: false }, tag: "problem",
           fail: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
         { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atTools, is: "" },
           active: ["out"] },
@@ -2679,7 +2679,8 @@ const commands = {
   lanes: [
     { id: "start", label: "start", y: 100, from: 270, to: 380, nameAt: 290 },
     { id: "back", label: "result", y: 150, from: 380, to: 270, nameAt: 290 },
-    { id: "reads", label: "import", y: 124, from: 720, to: 830, nameAt: 758 },
+    // The code comes into the shell as the tests import it, so the verdict shows once it has arrived.
+    { id: "reads", label: "import", y: 124, from: 830, to: 720, nameAt: 758 },
   ],
   things: {
     held: wsPill("the code, its tests", "is-there"),
@@ -3338,11 +3339,13 @@ function stateFor(scene, stage, to) {
       if (s > stage || (s === stage && f > to)) return;
       state.gate = frame.gate || "";
       // A stage starts with the parts it does without faded and the processes that have exited marked; a frame
-      // may fade others, or bring them back. Whether a stage shows a problem or its fix holds for the whole stage.
+      // may fade others, or bring them back. Whether a stage shows a problem or its fix holds for the whole stage,
+      // or from the frame that shows it (`tag` on a frame) to the stage's end.
       if (f === 0) {
         [state.off, state.hide, state.down] = [part.off || [], part.hide || [], part.down || []];
         state.tag = part.tag || "";
       }
+      if (frame.tag !== undefined) state.tag = frame.tag;
       if (frame.off) state.off = frame.off;
       if (frame.hide) state.hide = frame.hide;
       if (frame.down) state.down = frame.down;
@@ -3353,7 +3356,7 @@ function stateFor(scene, stage, to) {
       // A frame replaces a thing's place and look, and adds to the sizes set on it. A thing a frame puts out of sight
       // at a place of its own is in `origins`, and comes out of there when it is next shown (flow-motion.mjs).
       for (const [key, change] of Object.entries(frame)) {
-        if (["gate", "off", "hide", "down", "active", "caption", "metrics"].includes(key)) continue;
+        if (["gate", "off", "hide", "down", "active", "caption", "metrics", "tag"].includes(key)) continue;
         const thing = Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
         if (change.at === undefined && change.show === undefined) continue;
         state.origins = state.origins.filter((other) => other !== key);
@@ -3450,7 +3453,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
   const opening = stateFor(scene, at, 0);
   // A stage that shows a problem, or the fix for it, says so before its number; the tag keeps its place, unseen,
   // in a stage that has none, so the line beside it never moves.
-  const tag = scene.stages.some((stage) => stage.tag)
+  const tag = scene.stages.some((stage) => stage.tag || stage.frames.some((frame) => frame.tag))
     ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
       TAGS[opening.tag || "problem"]}</span>${Object.values(TAGS).map((word) => `<span aria-hidden="true">${word}</span>`).join("")}</span>` : "";
   // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in

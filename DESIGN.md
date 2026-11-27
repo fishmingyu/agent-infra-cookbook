@@ -371,7 +371,7 @@ in the configuration column. Status uses text as well as semantic colour.
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
-  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once.
+  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
   Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
@@ -385,7 +385,8 @@ in the configuration column. Status uses text as well as semantic colour.
   `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
   of text it replaced, so a bar keeps its height. A bar's name and status never leave it: a name the bar cannot hold
   whole is left out, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title
-  says both. A schedule keeps the width it has in a desktop's card (1040px), so a narrower card scales the whole scene
+  says both. Where one bar gives up its dot, every pill of that schedule does, so the dot never comes and goes with
+  the length of a word. A schedule keeps the width it has in a desktop's card (1040px), so a narrower card scales the whole scene
   and every word shrinks together instead of a bar giving its words up.
   On a phone neither is cut: the schedule keeps a least width for each unit of time and scrolls inside its card
   (see "A figure fits its card").
@@ -558,7 +559,8 @@ takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
-  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height.
+  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height; a panel holding
+  more scrolls, and fades the edge past which there is more, as a figure that scrolls does.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
   of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
   transport's clock counts the events shown, as every figure's does. A step the app's own code takes between messages is a grey row tagged `app`. Rows

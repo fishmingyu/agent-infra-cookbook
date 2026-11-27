@@ -53,6 +53,23 @@ test("a child is proposed, then graded in the sandbox stage by stage, and only w
   assert.deepEqual(x1, ["Smoke Test"]);
 });
 
+test("every child the example proposes stands on a bar of the model's row, and a shared bar shows the best of its children", () => {
+  // A bar's title names its children: "c1, c2", "c3" or "c4–c10".
+  const named = (title) => title.split(", ").flatMap((part) => {
+    const [first, last = first] = part.split("–").map((id) => Number(id.slice(1)));
+    return Array.from({ length: last - first + 1 }, (_, i) => `c${first + i}`);
+  });
+  const proposed = spec.cells.filter((cell) => spec.rows[cell.row].name === "Model");
+  assert.deepEqual(proposed.flatMap((cell) => named(cell.title)), CHILDREN.map((child) => child.id));
+  // c1 and c2 share their bars: two diffs, two valid packings, and c1's 92.6%, the better of the two.
+  const first = CHILDREN.slice(0, 2);
+  assert.deepEqual(first.map((child) => child.from), ["c0", "c0"]);
+  assert.deepEqual(["propose-c1", "smoke-c1"].map((id) => end[id].status), ["2 diffs", "2 valid"]);
+  const best = first.map((child) => Number.parseFloat(child.kept)).sort((a, b) => b - a)[0];
+  assert.equal(end["search-c1"].status, `${best}%`);
+  assert.ok(frames.some((frame) => frame.caption.includes(`c2, worst fit, gets ${first[1].kept}`)));
+});
+
 test("the winner is checked on held-out instances only after the search, and the exploit is refused", () => {
   const held = frames.findIndex((frame) => "held" in frame.changes);
   assert.ok(held > frames.findIndex((frame) => frame.changes.best?.status === "c5 · 93.3%"));

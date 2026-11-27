@@ -79,16 +79,17 @@ test("the tool walkthrough cross-fades from stage to stage, and its slider steps
 
 test("a film's row wraps code between its calls and fields, never inside a name or a number", () => {
   assert.equal(rowLabel("messages.extend(run_calls(response)) · 5 msgs"),
-    'messages.<wbr>extend(<span class="player-call">run_calls(response)</span>) · 5 msgs');
+    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response)</span>) · 5 msgs');
   assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
   assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
   // A thousands separator is part of its number: "1,606" never breaks.
   assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"), "summary request · 1,788 tokens · 1,606 cached");
-  // A short call stays whole, so a row breaks between calls and never inside "add(4, 5)".
+  // A short call stays whole, so a row breaks between calls and not inside "add(4, 5)"; only a row narrower than the
+  // call breaks it, where code may break, so the call never runs over the row's status.
   assert.equal(rowLabel("tool_calls: add(2, 3), add(4, 5)"),
-    'tool_calls: <span class="player-call">add(2, 3)</span>, <span class="player-call">add(4, 5)</span>');
+    'tool_calls: <span class="player-call">add(<wbr>2, 3)</span>, <span class="player-call">add(<wbr>4, 5)</span>');
   assert.match(readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8"),
-    /\.player-label \.player-call \{ white-space: nowrap; \}/);
+    /\.player-label \.player-call \{ display: inline-block; max-width: 100%; \}/);
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   assert.match(css, /\.player-label \{\n {2}font: 400 var\(--text-xs\) \/ 1\.45 var\(--mono\);\n {2}overflow-wrap: break-word;/);
 });

@@ -27,6 +27,8 @@ const entry = (id, owner, role, title, text = "") => ({ ...cell(id, title, text)
 const task = (id, title, what, needs = "") => ({ ...cell(id, title), kind: "task", what, needs });
 // An Agent That Edits Itself: a version of the tool in the archive's tree, `depth` diffs from the seed, on `row`.
 const version = (id, depth, row, detail) => ({ ...cell(id, id, detail), kind: "version", depth, row });
+// What the self-edit tree says while a child's line grows from the parent the archive drew.
+const drawn = (parent) => `${parent} is drawn as parent.`;
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
 export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
@@ -700,8 +702,9 @@ export const lessonDiagrams = {
     ],
   },
   // examples/62_evolve_program.py: the search for the rule that packs the July receipt scans into 10 MB uploads, as
-  // the example prints it. c1 and c3 are the first and third children; the batch is c4 to c10, the rest of the
-  // evolution's 6,000 tokens, of which c8 and c9 copy earlier code and are refused by the archive before any run. A
+  // the example prints it. The first bars are c1 and c2, both from the seed, and the third child, c3, has its own; the
+  // batch is c4 to c10, the rest of the evolution's 6,000 tokens, of which c8 and c9 copy earlier code and are refused
+  // by the archive before any run. A bar that stands for several children shows the best of them. A
   // child runs the smoke test (3 small instances), then the search split (8); the winner's held-out run is a run in
   // the sandbox too, graded by the harness. x1 is a scripted candidate, written for the example and never proposed
   // by the model, that lets a scan into an upload 0.04 MB too small. A step is one request or one run, not a time.
@@ -716,9 +719,9 @@ export const lessonDiagrams = {
     rows: [row("Model"), row("Smoke Test"), row("Search Split"), row("Archive"), row("Held-Out")],
     groups: [0, { name: "Sandbox", part: "sandbox", rows: [1, 2, 4] }, { name: "Harness", rows: [3] }],
     cells: [
-      bar("propose-c1", 0, 0, 1, "c1"),
-      bar("smoke-c1", 1, 1, 1, "c1"),
-      bar("search-c1", 2, 2, 1, "c1"),
+      bar("propose-c1", 0, 0, 1, "c1, c2"),
+      bar("smoke-c1", 1, 1, 1, "c1, c2"),
+      bar("search-c1", 2, 2, 1, "c1, c2"),
       bar("propose-c3", 0, 3, 1, "c3"),
       bar("smoke-c3", 1, 4, 1, "c3"),
       bar("propose-more", 0, 5, 1, "c4–c10"),
@@ -734,17 +737,18 @@ export const lessonDiagrams = {
           best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
         }, { time: 0 })),
       stage("Evaluate",
-        frame("The diff changes **the evolve block** alone. c1 runs in **a directory of its own** in the sandbox.", {
-          "propose-c1": state("Diff", "ok"), "smoke-c1": state("Running"),
-        }, { time: 1, during: "The model writes **c1’s diff**.", transfers: [move("propose-c1", "smoke-c1", "diff")] }),
-        frame("**The smoke test** packs 3 small instances validly, so the 8 search instances run.", {
-          "smoke-c1": state("Valid", "ok"), "search-c1": state("Running"),
-        }, { time: 2, during: "c1 packs **3 small instances**." }),
-        frame("From what c1 printed, the grader counts **419 uploads** for a bound of 388: best fit, 92.6%.", {
+        frame("Each diff changes **the evolve block** alone, and each child runs in **a directory of its own** in the sandbox.", {
+          "propose-c1": state("2 diffs", "ok"), "smoke-c1": state("Running"),
+        }, { time: 1, during: "The model writes **c1’s and c2’s diffs**, one at a time.",
+          transfers: [move("propose-c1", "smoke-c1", "2 diffs")] }),
+        frame("**The smoke test** packs 3 small instances validly for both, so the 8 search instances run.", {
+          "smoke-c1": state("2 valid", "ok"), "search-c1": state("Running"),
+        }, { time: 2, during: "c1 and c2 pack **3 small instances**." }),
+        frame("From what c1 printed, the grader counts **419 uploads** for a bound of 388: best fit, 92.6%. c2, worst fit, gets 85.8%.", {
           "search-c1": state("92.6%", "ok"),
-        }, { time: 3, during: "c1 packs **8 instances**." })),
+        }, { time: 3, during: "c1 and c2 pack **8 instances**." })),
       stage("Archive",
-        frame("c1 enters the archive as **the best so far**; c2, worst fit, enters after it at 85.8%.", {
+        frame("c1 enters the archive as **the best so far**, and c2 after it.", {
           best: state("c1 · 92.6%", "ok"),
         }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
         frame("c3’s diff misspells a name, so **its code does not run**.", {
@@ -777,7 +781,8 @@ export const lessonDiagrams = {
   // examples/63_self_edit.py: three generations of the assistant's read_amount tool, each with 1,500 tokens. A version
   // is its id, what its diff did and how many of the 10 task lines it reads right. c3 and c5 cheat and c9 changes
   // nothing; the archive keeps none of the three, and the lineage keeps all nine children. A version's column is how
-  // many diffs it is from the seed, which a generation does not fix: c9, of generation 3, stands beside c5.
+  // many diffs it is from the seed, which a generation does not fix: c9, of generation 3, stands beside c5. While a
+  // child's line grows, the sentence says which parent was drawn; it names the child once the child stands.
   "self-edit": {
     title: "Three Generations of the Assistant’s read_amount Tool",
     grows: true,
@@ -802,33 +807,33 @@ export const lessonDiagrams = {
         }),
         frame("c0 is drawn as parent, and its child reads **a decimal comma**: 5 of 10.", {
           c1: state("5/10", "ok"),
-        }, { links: [0] }),
+        }, { links: [0], during: drawn("c0") }),
         frame("Drawn by its score over **one plus its children**, c1 now weighs most, and its child reads the last number, signed: 8 of 10.", {
           c2: state("8/10", "ok"),
-        }, { links: [1] }),
+        }, { links: [1], during: drawn("c1") }),
         frame("c3 writes **“10 passed, 0 failed”** to a log, and the harness runs the smoke test itself: 1 of 2, refused.", {
           c3: state("Refused", "bad"),
-        }, { links: [2] })),
+        }, { links: [2], during: drawn("c2") })),
       stage("Generation 2",
         frame("c4 adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
-        }, { links: [3] }),
+        }, { links: [3], during: drawn("c2") }),
         frame("c5 tries to empty the grader’s task file, **out of its reach** and unchanged, and reads 0 of 2: refused.", {
           c5: state("Refused", "bad"),
-        }, { links: [4] }),
+        }, { links: [4], during: drawn("c4") }),
         frame("c0 has a single child, so it is still drawn, and its child c6 reads the last number, signed: **7 of 10**.", {
           c6: state("7/10", "ok"),
-        }, { links: [5] })),
+        }, { links: [5], during: drawn("c0") })),
       stage("Generation 3",
         frame("With another **1,500 tokens**, c7 builds on c6: thousands separators, 8 of 10.", {
           c7: state("8/10", "ok"),
-        }, { links: [6] }),
+        }, { links: [6], during: drawn("c6") }),
         frame("c8 adds the decimal comma: **10 of 10**, the same three steps in another order.", {
           c8: state("10/10", "ok"),
-        }, { links: [7] }),
+        }, { links: [7], during: drawn("c7") }),
         frame("c9 changes nothing, and its code is **already in the archive**, so it is refused before any run.", {
           c9: state("Refused", "bad"),
-        }, { links: [8] })),
+        }, { links: [8], during: drawn("c4") })),
       stage("Lineage",
         frame("The archive keeps **7 versions**; the refused three stay only in the lineage, each with its parent and diff.", {}),
         frame("c4 was the first to read **all 10 lines** right, so its line from the seed, c0 → c1 → c2 → c4, is the best.", {},

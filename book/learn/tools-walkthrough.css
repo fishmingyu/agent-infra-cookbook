@@ -177,9 +177,11 @@
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
 /* On a phone two numbers stand to a row, as Agent swarm's do, so three or four take two rows over the stage and not
-   a column of their own; an odd last one takes the whole row. */
+   a column of their own; an odd last one takes the whole row. A number's name and its value are two rows of the
+   grid they share, so two in a row stand level under names of one line or two. */
 @media (max-width: 600px) {
   .flow-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
+  .flow-metric { grid-row: span 2; grid-template-rows: subgrid; }
   .flow-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 /* The foot of a stepped figure: the sentence for the current step. No line parts it from the figure above, except

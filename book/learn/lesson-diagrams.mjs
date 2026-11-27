@@ -24,6 +24,11 @@ export function sentencePlan(frame, mode, evidence) {
   return { now: frame.during ?? null, at: Math.max(evidence, cue) };
 }
 
+// How long Play keeps a frame once its sentence shows: long enough to read it, less the time it has already been read
+// (`shownFor`, in ms), and never less than the figure's frame.
+export const holdFor = (text, frameMs, shownFor = 0) =>
+  Math.max(frameMs, 350 + text.split(/\s+/).length * 230 - shownFor);
+
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
   const frames = diagram.stages.flatMap(stage => stage.frames);
@@ -59,11 +64,17 @@ export function leastUnit(bars, ticks, gap = 8) {
   return Math.ceil(unit);
 }
 
-// The same, measured on the scene as it is drawn: each bar's name, with its mark, and each status its frames give it.
-function scheduleUnit(canvas, diagram) {
+// Every status each cell of a diagram takes over its frames.
+function cellStatuses(diagram) {
   const statuses = new Map(diagram.cells.map(cell => [cell.id, new Set()]));
   for (const { frames } of diagram.stages) for (const { changes } of frames)
     for (const [key, change] of Object.entries(changes)) if (change.status) statuses.get(key)?.add(change.status);
+  return statuses;
+}
+
+// The same, measured on the scene as it is drawn: each bar's name, with its mark, and each status its frames give it.
+function scheduleUnit(canvas, diagram) {
+  const statuses = cellStatuses(diagram);
   const bars = [...canvas.querySelectorAll(".schedule-bar")].map(bar => {
     const cell = diagram.cells.find(item => item.id === bar.dataset.cell);
     const style = getComputedStyle(bar);
@@ -133,19 +144,22 @@ export function mountLessonDiagram(root, id) {
   const playhead = el.querySelector(".diagram-time-cursor");
   const ticks = [...el.querySelectorAll("[data-diagram-tick]")];
   const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion);
-  // The frame stays readable after the movement and while the caption is read.
-  const holdFor = text => Math.max(plan.frameMs, 350 + text.split(/\s+/).length * 230);
   let position = positions.get(id) ?? 0;
   let timer = null;
   let dueAt = 0;
   let current = lessonDiagramState(id, position);
-  let remaining = holdFor(current.caption);
+  // What is left of a paused frame's time, or null when Play goes on from the sentence (holdFor). The sentence the
+  // page opens on has stood since it loaded (`shownAt` is -Infinity), so Play's first move comes a frame after it.
+  let remaining = null;
+  let shownAt = -Infinity;
   let finished = position === plan.end;
   let awaitingEvidence = false;
+  const holdLeft = () => holdFor(current.caption, plan.frameMs, performance.now() - shownAt);
 
   function showCaption(text) {
     caption.innerHTML = emphasis(text);
     caption.dataset.position = position;
+    if (text === current.caption) shownAt = performance.now();
   }
 
   function markTime(time) {
@@ -157,7 +171,13 @@ export function mountLessonDiagram(root, id) {
 
   // A bar's name and status stay inside the bar, each whole or not at all: a name the bar cannot hold is left out,
   // and a status pill too wide for it first gives up its dot, then its words, keeping the dot alone. The bar's title
-  // holds both in full.
+  // holds both in full. One rule holds for the whole diagram: where one bar cannot hold the widest status it ever
+  // takes with its dot, every status goes without (`tight`), so a dot never comes and goes with a word's length.
+  const room = cell => {
+    const style = getComputedStyle(cell);
+    const inside = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
+    return inside - (style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0);
+  };
   function fit(cell) {
     const label = cell.querySelector(".diagram-label");
     label.classList.remove("is-unnamed");
@@ -165,15 +185,30 @@ export function mountLessonDiagram(root, id) {
     const status = cell.querySelector(".diagram-status > span");
     status.classList.remove("is-tight", "is-dot");
     if (!status.textContent) return;
-    const style = getComputedStyle(cell);
-    const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
-    const beside = style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0;
+    const space = room(cell);
+    if (tight) status.className = "is-tight";
     for (const narrower of ["is-tight", "is-dot"]) {
-      if (beside + status.offsetWidth <= room) return;
+      if (status.offsetWidth <= space) return;
       status.className = narrower;
     }
   }
   const bars = [...cellNodes.values()].filter(cell => cell.classList.contains("schedule-bar"));
+  const statuses = cellStatuses(diagram);
+  let tight = false;
+  function measureTight() {
+    tight = bars.some(bar => {
+      const pill = bar.querySelector(".diagram-status > span");
+      const [text, narrowed] = [pill.textContent, pill.className];
+      pill.className = "";
+      const space = room(bar);
+      const wide = [...statuses.get(bar.dataset.cell)].some(words => {
+        pill.textContent = words;
+        return pill.offsetWidth > space;
+      });
+      [pill.textContent, pill.className] = [text, narrowed];
+      return wide;
+    });
+  }
 
   function paint() {
     const { stage } = timelineFrame(plan, position);
@@ -336,7 +371,7 @@ export function mountLessonDiagram(root, id) {
     timer = null;
     if (awaitingEvidence) {
       settle();
-      schedule(holdFor(current.caption));
+      schedule(holdLeft());
       return;
     }
     if (position === plan.end) {
@@ -345,7 +380,7 @@ export function mountLessonDiagram(root, id) {
       return;
     }
     const evidenceAt = seek(position + 1, "tick");
-    schedule(evidenceAt || holdFor(current.caption));
+    schedule(evidenceAt || holdLeft());
   }
 
   function schedule(delay) {
@@ -358,10 +393,10 @@ export function mountLessonDiagram(root, id) {
   function settleReducedMotion() {
     if (!awaitingEvidence) return;
     settle();
-    remaining = holdFor(current.caption);
+    remaining = null;
     if (timer !== null) {
       clearTimeout(timer);
-      schedule(remaining);
+      schedule(holdLeft());
     }
   }
 
@@ -375,10 +410,12 @@ export function mountLessonDiagram(root, id) {
         window.scrollBy({ top: bounds.top - inset, behavior: "instant" });
       }
     });
+    // Replay goes back to the first frame, whose sentence the reader has read, and moves on a frame later.
     if (finished) {
       finished = false;
       seek(0, "jump");
-      remaining = holdFor(current.caption);
+      shownAt = -Infinity;
+      remaining = null;
     }
     // Play takes over a step still under way: its tick shows the sentence when the motion is over, then holds it.
     if (settling !== null) {
@@ -387,7 +424,7 @@ export function mountLessonDiagram(root, id) {
       remaining = Math.max(0, settleDue - performance.now());
     }
     motion.resume();
-    schedule(remaining);
+    schedule(remaining ?? holdLeft());
   }
 
   function manualSeek(to) {
@@ -397,7 +434,7 @@ export function mountLessonDiagram(root, id) {
     finished = target >= plan.end;
     if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump");
     else paintPlay();
-    remaining = holdFor(current.caption);
+    remaining = null;
   }
 
   el.addEventListener("click", event => {
@@ -427,7 +464,10 @@ export function mountLessonDiagram(root, id) {
   document.addEventListener("visibilitychange", visibility);
 
   let resize;
-  const refit = new ResizeObserver(() => bars.forEach(fit));
+  const refit = new ResizeObserver(() => {
+    measureTight();
+    bars.forEach(fit);
+  });
   if (bars.length) refit.observe(canvas);
   if (linkNodes.length) {
     // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
@@ -463,6 +503,7 @@ export function mountLessonDiagram(root, id) {
     }
     const zoom = stageZoom(scroller.clientWidth, parseFloat(getComputedStyle(canvas).minWidth) || 0, phone.matches, 1);
     if (zoom < 1) canvas.style.zoom = String(zoom);
+    if (bars.length) measureTight();
     edges();
   };
   // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css).

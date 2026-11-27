@@ -137,8 +137,8 @@ test("the eval film leaves errors out of the denominator and scores budget exhau
   );
   assert.deepEqual(api.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label), [
     "pass@1 = pass_at_k(2, 1, 1) = 0.50",
-    "pass@3 = pass_at_k(2, 1, 3) = –",
-    "pass^3 = pass_hat_k(2, 1, 3) = –",
+    "pass@3 = pass_at_k(2, 1, 3) = -",
+    "pass^3 = pass_hat_k(2, 1, 3) = -",
   ]);
 
   const budget = events("eval", { trial3: "budget" }).events;
@@ -179,7 +179,7 @@ test("the trajectory film keeps the failed call on the record and never passes a
   for (const grading of ["none", "backend", "down"]) {
     const run = events("trajectory", { grading }).events;
     // The answer string matches in every setting.
-    assert.ok(run.some((e) => e.label === 'check_answer("Saved.") → [] · passed'));
+    assert.ok(run.some((e) => e.label === 'check_answer("Saved.") → []' && e.tag === "passed"));
     // The failed save is on Run.audit whatever the grader reads.
     assert.ok(labels(run.at(-1).bars.evidence).includes("save failed"));
     // Each request fits the budget: reported usage, the estimated input and the reserved output.

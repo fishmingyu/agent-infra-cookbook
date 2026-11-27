@@ -162,6 +162,32 @@ test("a bar's legend names each narrow part whole, wrapping to more lines, and a
   assert.ok(!/overflow-x: auto/.test(rule(phone, ".player-head .player-segmented")));
 });
 
+test("a player's panel keeps its height, and where it holds more, as on a phone, it scrolls and fades that edge", () => {
+  const css = read("player.css");
+  // Under 1024px the panel keeps a fixed height, so the transport under it never moves.
+  assert.match(block(css, "@media (max-width: 1023px)", ".player-panel"), /\.player-panel \{\s*height: 340px;/);
+  assert.match(rule(css, ".player-panel"), /overflow-y: auto;/);
+  // The edge past which there is more fades, as a figure's does inside its card.
+  assert.match(rule(css, '.player-panel[data-more="below"]'), /mask-image: linear-gradient\(to bottom, black calc\(100% - 32px\), transparent\);/);
+  assert.match(rule(css, '.player-panel[data-more="above"]'), /mask-image: linear-gradient\(to top,/);
+  assert.match(rule(css, '.player-panel[data-more="above below"]'), /mask-image: linear-gradient\(to bottom, transparent, black 32px,/);
+  const player = read("player.mjs");
+  assert.match(player, /if \(panel\.scrollTop \+ panel\.clientHeight < panel\.scrollHeight - 1\) more\.push\("below"\);/);
+  assert.match(player, /panel\.addEventListener\("scroll", edges, \{ passive: true \}\);/);
+  assert.match(player, /el\.dataset\.playing = String\(Boolean\(player\.playing\)\);\n\s+edges\(\);/);
+});
+
+test("code in a lesson's words is set alike everywhere: in its notes, its resources and its lead-ins", () => {
+  const inline = /font: 400 var\(--text-xs\) \/ 1 var\(--mono\);\s*color: var\(--ink\);/;
+  assert.match(read("styles.css"), new RegExp(`\\.takeaway-points code,\\n\\.keep-notes code \\{\\s*${inline.source}`));
+  assert.match(rule(read("lesson-resources.css"),
+    ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
+  assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code"), inline);
+  // Evaluation's lost connection names the report's mark as code, which these rules set.
+  const lesson = (id) => course.lessons.find((item) => item.id === id);
+  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints as <code>-<\/code>/);
+});
+
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {
   const scenes = read("scenes.css");
   const cut = scenes.indexOf(':root[data-theme="dark"]');

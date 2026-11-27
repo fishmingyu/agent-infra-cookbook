@@ -625,7 +625,8 @@ summary {
   font-weight: 600;
   color: var(--ink);
 }
-.takeaway-points code {
+.takeaway-points code,
+.keep-notes code {
   font: 400 var(--text-xs) / 1 var(--mono);
   color: var(--ink);
 }

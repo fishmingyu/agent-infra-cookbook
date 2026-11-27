@@ -99,9 +99,9 @@ test("a stage whose marked lines stand further apart than the box shows folds th
   const markup = codeCardMarkup({ ...lesson, snippets: [{ file: "agent/x.py", name: "f", line: 1, text }],
     steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
   // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
-  assert.equal((markup.match(/data-gaps="0"/g) ?? []).length, 31);
-  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0" hidden aria-expanded="false" aria-label="Show the 31 lines/);
-  assert.doesNotMatch(markup, /data-code-gap="1"/);
+  assert.equal((markup.match(/data-gaps="0:3"/g) ?? []).length, 31);
+  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden aria-expanded="false" aria-label="Show the 31 lines/);
+  assert.doesNotMatch(markup, /data-code-gap="1:/);
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
   // With their gaps folded, both stages' marked lines fit the box at once.
   const room = (ranges) => {
@@ -114,8 +114,32 @@ test("a stage whose marked lines stand further apart than the box shows folds th
   // The card folds a stage's gaps as the stage is marked, and the pill opens them.
   const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
   assert.match(card, /showGaps\(snippet, stages\.indexOf\(stage\)\);/);
+  // Two gaps of one stage are two pills, each over the lines of its own gap: One Program's "5 more lines" opens five.
+  const program = ["def run(program):", ...Array.from({ length: 39 }, (_, i) => `    x${i} = ${i}`)].join("\n");
+  const two = codeCardMarkup({ ...lesson, snippets: [{ file: "agent/x.py", name: "run", line: 52, text: program }],
+    steps: { "One Program": [[0, 52, 52], [0, 59, 61], [0, 86, 86], [0, 89, 89]] } });
+  const pills = two.split('<span class="code-line"').slice(1).flatMap((line) =>
+    [...line.matchAll(/data-code-gap="([^"]+)"[^>]*><span data-text="(\d+) more lines"/g)]
+      .map(([, gap, count]) => [Number(line.match(/data-line="(\d+)"/)[1]), gap, Number(count)]));
+  assert.deepEqual(pills, [[53, "0:53", 5], [62, "0:62", 23]]);
+  for (const [, gap, count] of pills) assert.equal((two.match(new RegExp(`data-gaps="${gap}"`, "g")) ?? []).length, count);
+  // The card opens the gap its pill names, and no other; a stage marked anew folds its gaps again, so every line it
+  // marks shows at once.
+  assert.match(card, /key = `\$\{snippet\.dataset\.snippet\}:\$\{pill\.dataset\.codeGap\}`/);
+  assert.match(card, /gapsOf\(line\)\.some\(\(gap\) => stageOf\(gap\) === at && !open\(gap\)\)/);
+  assert.match(card, /if \(stage !== marked\) opened\.clear\(\);/);
   assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
     /\.code-line\.is-gapped, \.code-fold\[hidden\] \{ display: none; \}/);
+});
+
+test("as the page opens, each code box stands at the first lines the figure's stage marks, without moving the page", () => {
+  const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
+  // On mount the stage the figure shows is marked and each snippet's box scrolls to it at once; as the figure moves
+  // on, smoothly. Only the box scrolls.
+  assert.match(card, /if \(figure\) mark\(figure\.dataset\.figureStage, "instant"\);/);
+  assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
+  assert.match(card, /block\.scrollTo\(\{ top: Math\.max\(0, to\), behavior: reduced \|\| scroll === "instant" \? "instant" : "smooth" \}\);/);
+  assert.doesNotMatch(card, /scrollIntoView|window\.scroll/);
 });
 
 test("a stage's lines are named under the code, every stage's words laid in one cell", () => {

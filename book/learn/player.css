@@ -520,6 +520,16 @@
 .player-panel > * {
   flex-shrink: 0;
 }
+/* A panel that holds more than its height scrolls, and fades the edge past which there is more (player.mjs). */
+.player-panel[data-more="below"] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
+}
+.player-panel[data-more="above"] {
+  mask-image: linear-gradient(to top, black calc(100% - 32px), transparent);
+}
+.player-panel[data-more="above below"] {
+  mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent);
+}
 /* Three lines of note are reserved, so the key point below keeps its place from event to event. */
 .player-now {
   min-height: calc(var(--text-sm) * 1.5 * 3 + 28px);
@@ -737,5 +747,6 @@
   }
 }
 
-/* A short call in a row's label stays whole on one line (rowLabel); the row breaks between calls. */
-.player-label .player-call { white-space: nowrap; }
+/* A short call in a row's label stays whole on one line (rowLabel); the row breaks between calls. A call wider than
+   the row breaks inside it, where rowLabel lets code break, so it never runs over the row's status. */
+.player-label .player-call { display: inline-block; max-width: 100%; }

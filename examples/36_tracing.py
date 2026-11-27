@@ -1,6 +1,6 @@
 """A reader started in a new process finds its parent in the trace journal, and its retried request is two spans
-side by side under it, offline. A worker killed mid-run, and its spans marked interrupted, are run by
-tests/test_tracing.py.
+side by side under it, offline. tests/test_tracing.py kills a worker mid-run, and the host marks its spans
+interrupted.
 
 The new process remembers nothing of its caller, as a worker that starts again after a crash does. Two callers
 that wait on one piece of shared work are links to it, and it has no parent. All replies are authored by a local

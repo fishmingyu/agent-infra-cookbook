@@ -11,7 +11,7 @@ import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { FRAME_MS, MOTION, motionPlan, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
-import { lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
+import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
 
 const read = name => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -101,6 +101,10 @@ test("in a figure that grows, a new end's line is drawn from its parent and the 
       assert.equal(line.duration, MOTION.grow);
       assert.equal(plan.moments[to], line.delay + Math.round(MOTION.grow * LANDS), `${id}: ${to}`);
       assert.ok(plan.end >= line.delay + line.duration);
+      // The sentence names the child only once it stands; meanwhile the cue names the parent its line leaves.
+      const said = sentencePlan(after, "play", plan.evidence);
+      assert.ok(said.at >= plan.moments[to] + MOTION.fade, `${id}: ${to}`);
+      assert.equal(said.now, `${diagram.links[line.index][0]} is drawn as parent.`, `${id}: ${to}`);
       drawn++;
     }
     // A seek draws no line: it settles at once.
@@ -145,6 +149,24 @@ test("the sentence says a frame once its motion is over, under Play and the next
   assert.match(source, /const said = sentencePlan\(current, moving, motion\.enter\(before, current, diagram, moving, snapshot\)\);/);
   assert.match(source, /if \(awaitingEvidence && mode === "step"\) \{\n\s+settleDue = [^\n]+\n\s+settling = setTimeout\(settle, said\.at\);/);
   assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump"\);/);
+});
+
+test("Play moves a frame after the sentence it starts from has been read, and the page's first sentence counts as read", () => {
+  // A frame stays long enough to read its sentence, never less than the figure's frame.
+  assert.equal(holdFor("one two three", 1750), 1750);
+  const long = "The archive holds the seed, first fit. The model reads it with its uploads per instance and answers with a diff.";
+  assert.equal(holdFor(long, 1750), 350 + 21 * 230);
+  // What has already been read comes off it: the sentence a page opens on has stood since the page loaded.
+  assert.equal(holdFor(long, 1750, 2000), 350 + 21 * 230 - 2000);
+  assert.equal(holdFor(long, 1750, Infinity), 1750);
+  const source = read("lesson-diagrams.mjs");
+  assert.match(source, /let remaining = null;\n\s+let shownAt = -Infinity;/);
+  assert.match(source, /const holdLeft = \(\) => holdFor\(current\.caption, plan\.frameMs, performance\.now\(\) - shownAt\);/);
+  assert.match(source, /if \(text === current\.caption\) shownAt = performance\.now\(\);/);
+  assert.match(source, /schedule\(remaining \?\? holdLeft\(\)\);/);
+  // A step or a seek leaves no time of its own: Play starts again from how long the sentence has stood.
+  assert.match(source, /else paintPlay\(\);\n\s+remaining = null;/);
+  assert.doesNotMatch(source, /remaining = holdFor\(/);
 });
 
 test("a seek, backwards or across frames, settles everything at once and sends no pill", () => {
@@ -229,6 +251,12 @@ test("the cursor stands under the bars, which are opaque, and a bar's words stay
   // A pill too wide for its bar gives up its dot, then its words, at the same height.
   assert.match(rule(".diagram-status > span.is-tight::before"), /display: none;/);
   assert.match(rule(".diagram-status > span.is-dot"), /font-size: 0;/);
+  // One rule for a whole diagram: where one bar cannot hold the widest status it ever takes with its dot, every
+  // status starts without it, so the dot never comes and goes with the length of a word.
+  const source = read("lesson-diagrams.mjs");
+  assert.match(source, /if \(tight\) status\.className = "is-tight";/);
+  assert.match(source, /tight = bars\.some\(bar => \{[\s\S]*?\[\.\.\.statuses\.get\(bar\.dataset\.cell\)\]\.some\(words => \{/);
+  assert.match(source, /if \(bars\.length\) measureTight\(\);/);
 });
 
 test("one set of tokens: both figures move with figure-motion.mjs, and every stylesheet with its --motion-* mirror", () => {
