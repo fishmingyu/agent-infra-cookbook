@@ -366,8 +366,10 @@ in the configuration column. Status uses text as well as semantic colour.
   the bars and over the grid, so it never crosses a bar's words; a wait's dashed line keeps its words on the surface.
   A lesson diagram's status is a status pill of its cell's tone, so a schedule reads as a queue of tasks: running in
   `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
-  of text it replaced, so a bar keeps its height. A bar's name and status never leave it: the name ends in an
-  ellipsis, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title says both.
+  of text it replaced, so a bar keeps its height. A bar's name and status never leave it: a name the bar cannot hold
+  whole is left out, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title
+  says both. A schedule whose short bars must keep their names (Async Tools) sets a least width for its scene, so a
+  narrower card scales it instead.
   On a phone neither is cut: the schedule keeps a least width for each unit of time and scrolls inside its card
   (see "A figure fits its card").
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
