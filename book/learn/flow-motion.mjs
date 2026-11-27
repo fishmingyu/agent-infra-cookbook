@@ -182,11 +182,12 @@ const focusOf = (spans, last, move = null) =>
 // starts in names itself; and `move`, what travels to `last`, from `source`, as `{ key }` for a thing or `{ lane }`
 // for a line, with the x its middle leaves from and lands at. `plan` is the frame's own motion (`play`), `after` the
 // state it ends in, and `widths` each thing's width, so a card is kept whole.
-// What a frame acts on, the strongest first: each thing that travels, comes out, is carried or glides, and each that
-// appears where a line the frame draws sets off; else the end of each line it starts to draw, each other thing that
-// appears and each thing a step starts to use, as a row of a panel that lights; else the part whose gate acts. What
-// it finishes with is the latest of the strongest. A frame that does none of that keeps in view what it names as its
-// subject (`about`), else what changes its look, and else where a thing fades out. Null when nothing changes.
+// What a frame acts on, the strongest first: each thing that travels, comes out, is carried or glides; else the end
+// of each line a step starts to draw, each thing that appears and each thing a step starts to use, as a row of a
+// panel that lights; else the part whose gate acts. What it finishes with is the latest of the strongest, so a line
+// drawn from where a thing appears ends the frame where it lands, and the view goes along it (`move`, followPath). A
+// frame that does none of that keeps in view what it names as its subject (`about`), else what changes its look,
+// and else where a thing fades out. Null when nothing changes.
 export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
   const thing = ([key, item]) => ({ ...thingSpan(boxes, item.kind === "leave" ? item.from : item.to, widths[key]),
     at: item.land ?? item.moment ?? 0, key, item });
@@ -194,15 +195,12 @@ export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
   const of = (test) => moves.filter(([, item]) => test(item)).map(thing);
   const gate = boxes.find(({ id }) => id === after.gate);
   const drawn = lanes.filter(lane => lane.id && plan.lanes[lane.id]?.draw && laneEnds(lane));
-  // A thing that appears in the part a line it starts to draw leaves is what sends it: it stays the subject.
-  const sends = item => item.kind === "appear" && drawn.some(lane => holders(boxes, item.to)[0] !== undefined
-    && holders(boxes, laneEnds(lane)[0]).includes(holders(boxes, item.to)[0]));
   const ranked = [
-    of(item => TRAVELS.has(item.kind) || item.kind === "glide" || sends(item)),
+    of(item => TRAVELS.has(item.kind) || item.kind === "glide"),
     [...drawn.map(lane => {
       const [[start], end] = laneEnds(lane);
       return { from: end[0], to: end[0], at: plan.lanes[lane.id].land, head: headOf(boxes, end), lane: lane.id, start };
-    }), ...of(item => (item.kind === "appear" && !sends(item)) || (item.kind === "look" && item.lit))],
+    }), ...of(item => item.kind === "appear" || (item.kind === "look" && item.lit))],
     gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0, head: gate.box[0] }] : [],
   ];
   const acts = ranked.flat();

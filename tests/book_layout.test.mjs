@@ -305,12 +305,22 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
 });
 
 test("on a phone a flow figure follows what the frame is about: what sends a line, and a row that lights", () => {
-  // Commands: the test's verdict appears in /bin/sh as the import line draws to the Workspace; the view ends on the
-  // verdict the sentence names, not on the line's far end (R3-C1).
+  // A line drawn from where a thing appears: Hooks' reply appears in the Loop as the call line draws to Tools. The
+  // view stands on the Loop as the frame begins, so the reply is seen, and goes along the line to Tools.
+  const sent = flowFocusAt("hooks", 10, 11);
+  const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 11);
+  assert.equal(flowState("hooks", hooksAt, 11 - flowTimeline("hooks").offsets[hooksAt]).caption,
+    "Loop has the model’s reply: two tool calls.");
+  assert.deepEqual([sent.span, sent.last, sent.move], [[135, 790], [790, 790],
+    { lane: "call", from: 250, to: 790, source: [250, 250] }]);
+  const along = followPath(onPhone(sent), PHONE);
+  assert.ok(shows(along.start, 135, 250) && shows(along.end, 790, 790), JSON.stringify(along));
+  // Commands: the import line reaches /bin/sh and the verdict appears there; the view holds both (R3-C1).
   for (const [to, caption] of [[3, "The tests import the code, and one fails."], [10, "The test needs 2 seconds."],
     [15, "The test passes after 2 seconds."]]) {
-    const focus = flowFocusAt("commands", to - 1, to);
-    assert.deepEqual([focus.span, focus.last], [[550, 830], [550, 550]], caption);
+    const focus = flowFocusAt("commands", to - 1, to, { failing: 120, slow: 120, done: 120 });
+    const at = followLeft(onPhone(focus), { ...PHONE, left: 511 });
+    assert.ok(shows(at, 490, 720), `${caption} ${at}`);
   }
   // Tool Search: as the runtime runs a tool, its row in Tools lights while its result appears in Context. The lit
   // row counts as what the frame does, and the view goes back from Context to the tool that runs (R3-06).
