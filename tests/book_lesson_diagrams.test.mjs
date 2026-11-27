@@ -46,7 +46,7 @@ test("lessons 06, 10, 13, 20, 22–33, 38–40 and 43–46 provide static readin
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["06", "24", "25", "29", "22", "23", "28", "32", "33", "45", "46"]);
+    ["06", "24", "25", "29", "22", "23", "28", "32", "33", "45", "46", "20"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);

@@ -189,6 +189,58 @@ function versionTree(_id, spec, _cell, item) {
     spec.cells.map(c => node(c)).join("")}</div>`;
 }
 
+// Code breaks after a slash or an underscore, where a path or a name parts, before it breaks inside a word.
+const breakable = text => escape(text).replace(/([/_])/g, "$1<wbr>");
+
+// Isolation Levels: four levels side by side, from the one that shares most with the host, under the page whose order
+// they run. Each level is the command's lines over the walls between it and the host's kernel, outward; the host's
+// kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
+// nothing joins them: an attempt travels from its line to where it stops. Every line, output and way out holds its
+// room unseen until its frame, so nothing moves as they appear.
+function isolationScene(_id, spec, _cell, item) {
+  const of = (kind, level) => spec.cells.filter(c => c.kind === kind && (!level || c.level === level));
+  // A place no frame gives a status keeps no room for one.
+  const said = new Set(spec.stages.flatMap(({ frames }) => frames.flatMap(frame =>
+    Object.entries(frame.changes).filter(([, change]) => change.status).map(([key]) => key))));
+  const place = (def, className, inner = "") => {
+    const [, state] = item(def.id);
+    const shown = ["line", "out", "way"].includes(def.kind) ? revealed(def, state)
+      : `data-cell="${def.id}" data-tone="${state.tone}"`;
+    // An attempt lands on the status it becomes.
+    const words = def.kind === "page" || (def.kind === "out" && !def.note)
+      ? `<span class="diagram-detail">${breakable(state.detail)}</span><span class="diagram-status"><span></span></span>`
+      : ["wall", "kernel"].includes(def.kind) ? `<span class="diagram-detail">${escape(state.detail)}</span>
+        <span class="diagram-status"><span data-anchor="status">${escape(state.status)}</span></span>`
+        : changing(state.detail, state.status);
+    return `<div class="${className}${said.has(def.id) ? "" : " is-silent"}" ${shown}>${inner}${words}</div>`;
+  };
+  const [page] = of("page");
+  const level = (head, index) => {
+    const at = head.level, [kernel] = of("kernel", at), [way] = of("way", at);
+    const lines = of("line", at).flatMap(line => {
+      const out = of("out", at).find(item => item.id === `${line.id}-out`);
+      return [place(line, "iso-line", `<code class="iso-command">${breakable(line.title)}</code>`),
+        place(out, `iso-out${out.note ? " is-note" : ""}`)];
+    });
+    return `<section class="iso-level" data-level="${at}" style="--at:${index + 1}">
+      <div class="iso-box">
+        ${place(head, "iso-head", name(head.title, "sandbox"))}
+        <div class="iso-run">${lines.join("")}<span class="iso-empty" data-empty>Nothing run yet</span></div>
+        <div class="iso-walls">${of("wall", at).map(wall => place(wall, "iso-wall", name(wall.title))).join("")}</div>
+      </div>
+      ${place(kernel, "iso-kernel", name(kernel.title))}
+      ${place(way, "iso-way", name(way.title))}
+    </section>`;
+  };
+  return `<div class="diagram-isolation">
+    ${place(page, "iso-page", `${name(page.title)}<span class="iso-what">${escape(page.what)}</span>`)}
+    <div class="iso-levels">
+      <div class="iso-host"><span>Host Kernel · ${escape(spec.kernel)}</span></div>
+      ${of("head").map(level).join("")}
+    </div>
+  </div>`;
+}
+
 const scenes = {
   retries: schedule,
   subagents: schedule,
@@ -207,6 +259,7 @@ const scenes = {
   program: programScene,
   evolve: schedule,
   "self-edit": versionTree,
+  isolation: isolationScene,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {

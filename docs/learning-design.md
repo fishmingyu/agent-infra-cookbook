@@ -506,6 +506,9 @@ Each lesson then exposes the relevant mechanism:
   a draft from an older revision is refused and stays with its worker.
 - Agent teams: the lead, the drafter and the checker side by side, each with its mailbox and Session,
   over the Board's task list; a message moves from a mailbox into a Session only before a request.
+- Isolation levels: a process sandbox, a container, gVisor and a microVM side by side over the host's
+  kernel; one page's order stops at the first wall that refuses or answers it, and only under the two
+  levels this runtime has does it reach the host.
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
@@ -560,7 +563,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 06 · Retries | A 429 and what the client makes of it; what is sent again and what is not | A request through a 429 and a 503 to its reply, then a second request's 400, on a time axis: the client waits as told, backs off, and passes the 400 to the loop. |
 | 10 · Prompt caching | Three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colours; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
 | 13 · Search indexes | A search the reader runs: any question over the handbook, under any of the four indexes, every chunk's score and what matched; how BM25, vectors and their fusion score one chunk; one chunk without and with its context; where each index ranks five July answers; the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
-| 20 · Isolation levels | Five levels, what each shares with the host and what it costs; where a service's key lives | The optional Run trace sends one page's order through Bubblewrap and Docker: the kernel, the files and the network each reaches. |
+| 20 · Isolation levels | Five levels, what each shares with the host and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the host's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
 | 22 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count | The data follows each approach into Context, on the page. |
 | 23 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 24 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers; a fourth stage keeps the parent talking to you while a child reads. |

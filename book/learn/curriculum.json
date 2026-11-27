@@ -2113,6 +2113,9 @@
       "summary": "A sandbox shares **part of the host**; the less it shares, the **more a way out needs**",
       "resources": [
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "comparison",
           "title": "What each level shares with the host",
           "columns": [
@@ -2203,18 +2206,15 @@
         "agent/tools/shell/sandbox.py::Docker._start"
       ],
       "codeSteps": {
-        "The page's order": [
-          "if not any(word in name.upper() for word in SECRET_WORDS)"
-        ],
-        "The kernel": [
+        "The Kernel": [
           "args += [\"--unshare-user\", \"--unshare-pid\", \"--unshare-ipc\"]",
           "args = [self.binary, \"run\", \"-d\", \"--rm\", \"--init\""
         ],
-        "The files": [
+        "The Files": [
           "\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\"",
           "\"-v\", f\"{workspace}:{workspace}\""
         ],
-        "The network": [
+        "The Network": [
           "socket_path = self._proxy_for(policy).unix_path()",
           "args.append(\"--unshare-net\")",
           "args += [\"--network\", \"none\"]"

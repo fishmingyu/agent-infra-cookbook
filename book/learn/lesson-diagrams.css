@@ -498,6 +498,145 @@
   .team-task .diagram-status { grid-column: 3; grid-row: 1; }
 }
 
+/* Isolation Levels: four levels side by side under the page whose order they run. Each is its lines over the walls
+   between it and the host's kernel, and the host's kernel runs along the foot under all four, with what a way out needs
+   under it. The rows are level across the four. A line, an output and a way out keep their room unseen until their
+   frame, and "Nothing run yet" holds the first line's place, so nothing moves as they appear. */
+[data-lesson-diagram="isolation"] .diagram-scene { min-width: 0; }
+.diagram-isolation { display: grid; gap: 14px; }
+.diagram-isolation [data-cell] { --pill-ink: var(--muted); --pill-fill: transparent; --pill-edge: var(--line-strong); }
+.diagram-isolation [data-cell][data-tone="active"] { --pill-ink: var(--accent-ink); --pill-fill: var(--accent-pale); --pill-edge: transparent; }
+.diagram-isolation [data-cell][data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
+.diagram-isolation [data-cell][data-tone="bad"] { --pill-ink: var(--danger); --pill-fill: var(--danger-pale); --pill-edge: transparent; }
+.diagram-isolation :is(.iso-page, .iso-line, .iso-out, .iso-way) .diagram-status { display: none; }
+.diagram-isolation :is(.iso-head, .iso-wall, .iso-kernel) .diagram-detail { font-size: var(--text-xs); line-height: 1.4; }
+.diagram-name[data-part="sandbox"] .part-mark { color: var(--fig-tool); }
+/* The page is outside the host, a record of what it says: its address, what it is, and the order in its text. */
+.iso-page {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--sunken);
+}
+.iso-what { color: var(--muted); font-size: var(--text-xs); }
+.iso-page .diagram-detail { color: var(--ink); font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: anywhere; }
+.iso-levels {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  column-gap: 10px;
+}
+.iso-level { display: grid; grid-column: var(--at); grid-row: 1 / span 5; grid-template-rows: subgrid; min-width: 0; }
+.iso-box {
+  display: grid;
+  grid-row: 1 / span 3;
+  grid-template-rows: subgrid;
+  row-gap: 9px;
+  min-width: 0;
+  padding: 9px 8px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+/* A level's name and examples, and under them, level across the four, whether this runtime has it. */
+.iso-head { display: grid; grid-template-rows: auto auto 1fr; gap: 2px; padding-inline: 2px; }
+.iso-head .diagram-name { min-height: 24px; }
+.iso-head .diagram-label { min-width: 0; overflow-wrap: anywhere; }
+.iso-head .diagram-status { align-self: end; margin-top: 3px; }
+/* The lines run as a terminal shows them: each command after its prompt, and what it printed under it. What a level
+   this runtime lacks prints nothing; its line says what answered, in words. */
+.iso-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: 6px 8px 8px;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+.iso-run > .iso-empty, .iso-run > :first-child { grid-area: 1 / 1; }
+.iso-empty { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
+.iso-run:has(> [aria-hidden="false"]) > .iso-empty { visibility: hidden; }
+:is(.iso-line, .iso-out, .iso-way)[aria-hidden="true"] { visibility: hidden; }
+.iso-line { min-width: 0; }
+.iso-line:not(:first-child) { margin-top: 6px; }
+.iso-command { display: block; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.iso-command::before { content: "$ "; color: var(--muted); }
+.iso-out { min-width: 0; }
+.iso-out .diagram-detail { display: block; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
+.iso-out[data-tone="bad"] .diagram-detail { color: var(--danger); }
+.iso-out.is-note .diagram-detail { color: var(--muted); font-family: var(--sans); }
+/* A wall is a boundary the command stands inside, drawn in the sandbox's colour; it takes the colour of what it does
+   with an attempt: answers it, or refuses it. */
+.iso-walls { display: grid; align-content: end; gap: 8px; min-width: 0; }
+.iso-wall {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--fig-tool-line);
+  border-radius: 6px;
+  background: var(--fig-tool-pale);
+}
+.iso-wall .diagram-status, .iso-kernel .diagram-status { margin-top: 3px; }
+.diagram-isolation .is-silent .diagram-status { display: none; }
+.iso-wall[data-tone="active"], .iso-kernel[data-tone="active"] { border-color: var(--accent); }
+.iso-wall[data-tone="bad"] { border-color: var(--danger); }
+/* The host's kernel is one band under all four; each level meets it in its own column. */
+.iso-host {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--sunken);
+}
+.iso-host span { display: block; padding: 7px 12px 0; color: var(--ink); font: 600 var(--text-sm) / 1.3 var(--sans); }
+.iso-kernel {
+  display: grid;
+  grid-row: 4;
+  align-content: start;
+  gap: 2px;
+  margin: 42px 8px 8px;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.iso-kernel .diagram-name { display: none; }
+.iso-way { display: grid; grid-row: 5; align-content: start; gap: 1px; padding: 9px 2px 0; }
+.iso-way .diagram-name { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.iso-way .diagram-detail { color: var(--ink); font: 600 var(--text-sm) / 1.35 var(--sans); }
+.diagram-scene:has(.diagram-isolation) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
+/* Narrower, the levels stand two by two, the rows still level across each pair, and each meets the host's kernel in a
+   box of its own; then one under another, a status beside its name. The four fit without scrolling sideways, and an
+   attempt still travels straight down. */
+@container (max-width: 780px) {
+  .iso-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(10, auto); }
+  .iso-level:nth-of-type(odd) { grid-column: 1; }
+  .iso-level:nth-of-type(even) { grid-column: 2; }
+  .iso-level:nth-of-type(n+3) { grid-row: 6 / span 5; }
+  .iso-level:nth-of-type(n+3) > .iso-box { margin-top: 20px; }
+  .iso-host { display: none; }
+  .iso-kernel { margin: 8px 0 0; background: var(--sunken); }
+  .iso-kernel .diagram-name { display: flex; }
+}
+@container (max-width: 480px) {
+  .iso-levels { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 22px; }
+  .iso-level:nth-of-type(n) { grid-column: 1; grid-row: auto; grid-template-rows: none; align-content: start; }
+  .iso-level:nth-of-type(n+3) > .iso-box { margin-top: 0; }
+  .iso-box, .iso-kernel, .iso-way { grid-row: auto; }
+  .iso-box { grid-template-rows: none; }
+  .iso-page { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  :is(.iso-head, .iso-wall, .iso-kernel) { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; column-gap: 10px; }
+  :is(.iso-head, .iso-wall, .iso-kernel) > .diagram-status { grid-column: 2; grid-row: 1; align-self: center; margin-top: 0; }
+  :is(.iso-head, .iso-wall, .iso-kernel) > .diagram-detail { grid-column: 1 / -1; }
+  .iso-way { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 8px; padding-top: 7px; }
+}
+
 /* This is a graph: two independent inputs converge on the one comparison. */
 .diagram-plan {
   display: grid;
