@@ -428,9 +428,13 @@ def test_shared_budget_example_uses_real_child_loops_and_keeps_unknown_cost(caps
         'child b blocked before dispatch: True\n'
         'after child a: 100 spent; 0 held\n'
         'new child b attempt: completed\n'
-        'stream usage: uncertain\n'
+        'stream usage: uncertain, 30 known\n'
         'unknown cost blocks otherwise affordable requests: True\n'
-        'after reconciliation: 360 spent; 440 available\n')
+        'after reconciliation: 360 spent; 440 available\n'
+        'ledger: parent reserved 120, settled at 20\n'
+        'ledger: child a reserved 520, settled at 80\n'
+        'ledger: child b reserved 520, settled at 220\n'
+        'ledger: parent reserved 120, settled at 40\n')
 
 
 def test_native_decision_budget_example_shares_chat_usage_and_accounts_cancelled_answers(capsys):
@@ -457,7 +461,9 @@ def test_tracing_example_restores_cold_child_parent_and_distinct_physical_attemp
     import_module('examples.36_tracing').main()
     assert capsys.readouterr().out == (
         'restored caller: True\nphysical attempts: 2\nretry siblings: True\nrequest receipts linked: True\n'
-        'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n')
+        'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n'
+        'span parent.run: under -, ok\nspan child.activation: under parent.run, ok\n'
+        'span model.attempt: under child.activation, error\nspan model.attempt: under child.activation, response\n')
 
 
 def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(capsys):

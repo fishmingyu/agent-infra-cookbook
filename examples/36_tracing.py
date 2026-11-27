@@ -1,4 +1,11 @@
-"""Always-offline cold child activation, physical retries and shared-work links across processes."""
+"""A reader started in a new process finds its parent in the trace journal, and its retried request is two spans
+side by side under it, offline. A worker killed mid-run, and its spans marked interrupted, are run by
+tests/test_tracing.py.
+
+The new process remembers nothing of its caller, as a worker that starts again after a crash does. Two callers
+that wait on one piece of shared work are links to it, and it has no parent. All replies are authored by a local
+HTTP server.
+"""
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +33,7 @@ def configuration(path, endpoint):
         admit=ledger.observer('worker', estimate=lambda body: 20, reserve_output=80)))
     agent = Agent(client=Client(base_url=endpoint, api_key='offline', max_retries=1, on_attempt=observe),
                   hooks=[TraceHook()], compact_at=None)
-    children = ChildJournal(path / 'children.sqlite', [ChildDefinition('worker', 'Read', agent,
+    children = ChildJournal(path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
         replay_safe=True)], parent='supervisor')
     return trace, children, evidence, ledger
 
@@ -54,9 +61,10 @@ def main():
             path = Path(directory)
             endpoint = f'http://127.0.0.1:{http.server_port}'
             trace, children, evidence, ledger = configuration(path, endpoint)
-            with trace.span('caller.a') as caller:
-                trace.admit_child(children, 'accepted-work', 'worker', 'Read one record')
-            with trace.span('caller.b') as other:
+            # The parent saves the reader's parent with the work, and its own span ends before any worker starts.
+            with trace.span('parent.run') as caller:
+                trace.admit_child(children, 'accepted-work', 'reader', 'Read one record')
+            with trace.span('other.run') as other:
                 pass
             with trace.span('shared.work', parent=None, links=[caller.context, other.context]) as shared:
                 pass
@@ -75,6 +83,9 @@ def main():
             print('shared work parents: 0; links:', len(record['links']))
             print('known usage:', ledger.snapshot()['spent'])
             print('passive reopen adds requests:', len(received) - len(attempts))
+            names = {span['id']: span['name'] for span in reopened.spans()}
+            for span in reopened.spans(caller.context.trace_id):
+                print(f"span {span['name']}: under {names.get(span['parent'], '-')}, {span['state']}")
     finally:
         http.shutdown()
         http.server_close()

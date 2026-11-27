@@ -5574,7 +5574,9 @@
       ],
       "source": "agent/ext/budget.py",
       "code": [
-        "agent/ext/budget.py::TokenLedger.reserve"
+        "agent/ext/budget.py::TokenLedger.reserve",
+        "agent/ext/budget.py::TokenLedger._observe",
+        "agent/ext/budget.py::TokenLedger.resolve"
       ],
       "codeSteps": {
         "Reserve": [
@@ -5582,6 +5584,10 @@
           [
             "connection.execute('INSERT INTO token_attempts '",
             "'reserve before dispatch')"
+          ],
+          [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
           ]
         ],
         "No room": [
@@ -5590,11 +5596,24 @@
             "f\"cannot reserve {tokens}"
           ]
         ],
+        "Settle": [
+          [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
+          ]
+        ],
         "Cost unknown": [
           [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
+          ],
+          [
             "if state['uncertain']:",
-            "raise ConfigError("
+            "raise ConfigError('token scope has unresolved usage"
           ]
+        ],
+        "Settle by hand": [
+          "return self._host_change(id, revision, actor=actor, reason=reason, tokens=tokens)"
         ]
       },
       "doc": "docs/reference/shared-budget.md",
@@ -5607,10 +5626,10 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
         },
         {
-          "source": "Claude Code",
-          "title": "Claude Code: a budget for a whole session",
-          "note": "Manage costs effectively",
-          "href": "https://code.claude.com/docs/en/costs"
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: one spend cap over subagents",
+          "note": "Cap subagent depth, concurrency, and spend",
+          "href": "https://code.claude.com/docs/en/agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
         }
       ],
       "path": "deep-dive",
@@ -5635,29 +5654,47 @@
           "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
         },
         {
-          "title": "A carrier, not a grant",
-          "text": "What passes to another process is two ids. It carries no prompt, credentials or permission, and never enters the model’s context."
+          "title": "Two ids and nothing more",
+          "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
         }
       ],
       "source": "agent/ext/tracing.py",
       "code": [
-        "agent/ext/tracing.py::TraceJournal.span"
+        "agent/ext/tracing.py::TraceJournal.span",
+        "agent/ext/tracing.py::TraceJournal.admit_child",
+        "agent/ext/tracing.py::TraceJournal.activate_child",
+        "agent/ext/tracing.py::TraceObserver.__call__",
+        "agent/ext/tracing.py::TraceReceipt.outcome",
+        "agent/ext/tracing.py::TraceJournal.recover"
       ],
       "codeSteps": {
         "Save first": [
           [
             "span = self.start(name, **options)",
             "token = _CURRENT.set(span.context)"
-          ]
+          ],
+          "before_admit=lambda: self.remember(self._child_key(children, request_id)))",
+          "span.finish('ok')"
         ],
         "Attempts": [
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
           [
-            "except BaseException as error:",
-            "span.finish(state, {'error_type'"
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
           ]
         ],
         "Start again": [
-          "span.finish('ok')"
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
+          "span.finish(state, {'child_status': status"
+        ],
+        "Close": [
+          "self._finish(id, revision, 'interrupted'"
         ]
       },
       "doc": "docs/reference/tracing.md",
