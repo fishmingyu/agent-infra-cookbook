@@ -35,7 +35,7 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
   for (const missing of ["gVisor", "microVM", "remote"]) assert.match(runtime, new RegExp(missing));
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
-  assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot>/);
+  assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot class="is-conclusion">/);
 });
 
 test("a command never gets a variable named like a credential, as the page says", () => {

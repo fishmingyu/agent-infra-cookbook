@@ -340,7 +340,9 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   // A table's links stand at its edges, in a figure that scrolls sideways (Resolved's, Final State's and Evolve's
   // benchmarks, Search Indexes' foot): the figure keeps 4px round the table, where the table stood, for their rings.
   assert.match(read("lead-ins.css"), /\.lead-figure:has\(> \.sf-table\) \{ max-width: calc\(100% \+ 8px\); margin-inline: -4px; padding-inline: 4px; \}/);
-  assert.match(read("lesson-resources.css"), /\.sf-table\.resource-table tfoot :is\(th, td\) \{ padding-bottom: 4px;/);
+  // A total keeps 4px under it; a conclusion, as Search Indexes' foot is, holds its link inside its panel's padding.
+  assert.match(read("lesson-resources.css"), /\.resource-table > tfoot\.is-total :is\(th, td\) \{ padding-bottom: 4px;/);
+  assert.match(read("lesson-resources.css"), /\.resource-conclusion \{\n {2}display: grid; gap: 4px; padding: 14px 20px 16px;/);
   // A button filled with the accent, as every figure's Play is, rings outside itself: an inset ring is drawn in its
   // own fill and shows nothing (R8-01, safety and tools). No rule that rings a figure's buttons inside them reaches a
   // filled one without this one winning.

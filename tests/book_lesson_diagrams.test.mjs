@@ -34,8 +34,8 @@ test("lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 provide static readin
     if (diagram) assert.ok(lessonDiagrams[lesson.id], lesson.id);
   }
   const score = lessonResourcesMarkup(readings.find(lesson => lesson.id === "eval"));
-  assert.match(score, /A lost connection<\/dt><dd><strong>Not scored<\/strong>/);
-  assert.match(score, /<tfoot>[\s\S]*2 passed<\/strong> out of <strong>3 scored/);
+  assert.match(score, /A lost connection<\/dt><dd><strong class="cell-lead">Not scored<\/strong>/);
+  assert.match(score, /<tfoot class="is-conclusion">[\s\S]*2 passed<\/strong> out of <strong>3 scored/);
   assert.doesNotMatch(score, /data-tw|data-player/);
   const program = lessonResourcesMarkup(readings.find(lesson => lesson.id === "program"));
   // The program is shown once, in the figure that runs it.

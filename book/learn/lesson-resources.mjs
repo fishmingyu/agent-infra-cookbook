@@ -21,26 +21,87 @@ export const toneColumn = (block) => {
   return at;
 };
 
-// A table of three or more columns stacks on a phone (lesson-resources.css): each row stands as a block, its name
-// over its values, each value under the name of its column, which `data-label` carries.
+// Lesson text a table or a list of terms holds, with the marks of text.mjs. Links, code and bold spans are kept
+// whole: a split never falls inside one.
+const KEPT = /\[[^\]]+\]\((?:#\/|https:\/\/)[^)\s]+\)|`[^`]+`|\*\*.+?\*\*/g;
+
+// A row's name written "Name: detail" parts at its first ": " outside a link, code or bold span: the name stands on
+// its own line and the detail, quieter, under it ("A shadow git repository: Cline"). Gives [name, detail, the mark
+// that parted them]; a name with none is [name, "", ""].
+export function nameParts(text) {
+  const kept = [...text.matchAll(KEPT)].map(match => [match.index, match.index + match[0].length]);
+  for (let at = text.indexOf(": "); at >= 0; at = text.indexOf(": ", at + 1))
+    if (!kept.some(([start, end]) => at >= start && at < end)) return [text.slice(0, at), text.slice(at + 2), ": "];
+  return [text, "", ""];
+}
+
+// A cell that opens with a bold span answers first: the span is its lead, on a line of its own, and the rest its
+// detail under it ("**Yes.** Nothing came back…"). The stop, comma or colon that parted the two, inside the span or
+// after it, is left to the line break; it stays in the text a screen reader or a copy reads. Gives [lead, detail,
+// mark]; a cell that opens otherwise has no lead: [null, text, ""].
+export function leadParts(text) {
+  const open = /^\*\*(.+?)\*\*/.exec(text);
+  if (!open) return [null, text, ""];
+  const [, lead, inside] = /^(.*?)([.,:;]?)$/.exec(open[1]);
+  const [after] = /^[.,:;]?\s*/.exec(text.slice(open[0].length));
+  return [lead, text.slice(open[0].length + after.length), inside + after];
+}
+
+// What parts a name from its detail, or a lead from its: unseen, since a line break does its work on the page.
+const parted = (mark) => mark.trim() ? `<span class="cell-sep">${emphasis(mark)}</span>` : " ";
+
+// A row's name: its own line, then its detail.
+export const rowName = (text) => {
+  const [name, detail, mark] = nameParts(text);
+  return detail ? `${emphasis(name)}${parted(mark)}<span class="row-detail">${emphasis(detail)}</span>` : emphasis(text);
+};
+
+// A value: its lead and detail, or plain text.
+export const cellText = (text) => {
+  const [lead, detail, mark] = leadParts(text);
+  if (lead === null) return emphasis(text);
+  return `<strong class="cell-lead">${emphasis(lead)}</strong>${
+    detail ? `${parted(mark)}<span class="cell-detail">${emphasis(detail)}</span>` : ""}`;
+};
+
+// The row names' column takes a share of the table set by its longest name (the part before a detail) and its
+// heading, from 14% for a number to 26% for a phrase, and the value columns share the rest equally
+// (`table-layout: fixed`), so alternatives set side by side always compare at one width.
+export function nameShare(block) {
+  const names = block.rows.map(([name]) => plain(nameParts(name)[0]).length);
+  return Math.min(26, Math.max(14, Math.round(Math.max(plain(block.columns[0]).length, ...names) * 0.6 + 8)));
+}
+
+// Every value of a table, and of its total, is a few words, so on a phone two stand side by side.
+export const compactValues = (block) => [...block.rows, ...(block.footer?.length > 2 ? [block.footer] : [])]
+  .every(cells => cells.slice(1).every(cell => plain(cell).length <= 24));
+
+// A table of three or more columns stacks on a phone (lead-ins.css): each row stands as a block under its name,
+// each value under the name of its column, which `data-label` carries; where every value is a few words
+// (`is-compact`), two stand side by side. A footer of two cells is the table's conclusion, its label over its text,
+// in one cell across the table; a footer of more cells is a total, one in each column.
+
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
   const toned = block.rowTones ? toneColumn(block) : -1;
   const stacks = block.columns.length >= 3;
+  const kind = stacks ? ` is-stacking${compactValues(block) ? " is-compact" : ""}` : "";
   const label = index => stacks && block.columns[index] ? ` data-label="${emphasis(plain(block.columns[index]))}"` : "";
-  // A value's words stand in one span, so stacked beside its label they stay one block.
-  const value = (cell, index) => `<td${label(index)}${index === toned ? " data-toned" : ""}>${
-    stacks ? `<span>${emphasis(cell)}</span>` : emphasis(cell)}</td>`;
-  const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row"${label(0)}>${emphasis(cells[0])}</th>
+  const value = (cell, index) => `<td${label(index)}${index === toned ? " data-toned" : ""}>${cellText(cell)}</td>`;
+  const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row"${label(0)}>${rowName(cells[0])}</th>
     ${cells.slice(1).map((cell, index) => value(cell, index + 1)).join("")}</tr>`;
   const id = headingId(block.title);
+  const footer = !block.footer ? "" : block.footer.length > 2
+    ? `<tfoot class="is-total"><tr><th scope="row">${emphasis(block.footer[0])}</th>
+      ${block.footer.slice(1).map((cell, index) => value(cell, index + 1)).join("")}</tr></tfoot>`
+    : `<tfoot class="is-conclusion"><tr><td colspan="${block.columns.length}"><div class="resource-conclusion">
+      <b>${emphasis(block.footer[0])}</b> <p>${emphasis(block.footer[1])}</p></div></td></tr></tfoot>`;
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
-    <div class="lead-figure"><table class="sf-table resource-table${stacks ? " is-stacking" : ""}" aria-labelledby="${id}">
+    <div class="lead-figure"><table class="sf-table resource-table${kind}" aria-labelledby="${id}"
+      style="--name-share: ${nameShare(block)}%">
     <thead><tr>${headings}</tr></thead>
-    <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>
-    ${block.footer ? `<tfoot><tr><th scope="row">${emphasis(block.footer[0])}</th>
-      ${block.footer.length > 2 ? block.footer.slice(1).map((cell, index) => value(cell, index + 1)).join("")
-        : `<td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td>`}</tr></tfoot>` : ""}</table></div></section>`;
+    <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>${footer}</table>
+    </div></section>`;
 }
 
 // A part's code, coloured. Compact JSON has no space to wrap at, so where a phone wraps a line (lesson-resources.css)
@@ -67,11 +128,12 @@ function resource(block, id) {
       return specimen(block);
     case "comparison":
       return comparison(block);
-    // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do.
+    // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do. A term
+    // is a row's name and its meaning a value: "Name: detail" and a leading bold span part as they do in a table.
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
         ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
-          `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></div></section>`;
+          `<div><dt>${rowName(term)}</dt><dd>${cellText(meaning)}</dd></div>`).join("")}</dl></div></section>`;
     // A diagram may say under it what it draws otherwise than its example runs, as Retries does its attempts' lengths.
     case "diagram":
       return block.disclosure
