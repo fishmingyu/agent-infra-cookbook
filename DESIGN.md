@@ -130,7 +130,7 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used in films, and on the home map, where a colour says what a part does in a run. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`; a `system` message is the runtime's grey wherever it is drawn, in a chip, a film's bar or a lead-in's bar, since the app writes it and the Session does not hold it (`actorOf` in `film-kit.mjs`). Used in films, and on the home map, where a colour says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
@@ -215,10 +215,10 @@ and view tabs have hover descriptions. The response leads the inspector, with
 Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
 switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
 sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply
-is set in Lab Sans, as the rest of the page is. A single
+is set in the sans at `body` size, as every answer in the book is; JSON, raw lines and events stay in `mono`. A single
 compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
-and Tokens as "9 in · 44 out", its values in the sans with figures of one width. On a phone Send takes a row of its
-own over the response's tabs. What the workbench is not (a scripted model; nothing leaves the page) is one line
+and Tokens as "9 in · 44 out", its words and values in the sans with tabular figures. On a phone Send takes a row of
+its own over the response's tabs. What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height inside one shared scroll area.
 On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
@@ -258,7 +258,11 @@ card, is a **stage**, drawn as a window, after Docker's product cards: the scene
 `line` hairline under it, as a window's title bar; and its transport in a `--band` of the same shade under a hairline.
 The Code and Run card's tabs stand in its title band. The transport has round 36px step buttons, one Play pill in the
 accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px track on `--stage` fills in the
-accent to the frame under a white thumb ringed in the accent. Readouts and the film's inspector are `--stage` cells, a
+accent to the frame under a white thumb ringed in the accent. Every played figure has this one transport
+(`timeline.mjs`): a lesson diagram, a flow figure, the Tools walkthrough, a film and the Structured Output figures.
+Play, Pause and Replay stand in one cell, the words not said unseen, so the counter and the track beside it never
+move. A figure whose stages follow one another marks them on its track; a film's track, whose events are not
+stages, and the output figures' are plain, and a figure of places counts the steps of the place shown. Readouts and the film's inspector are `--stage` cells, a
 step over the surface in either theme. What runs now is ringed in the accent and nothing glows; a planned bar is
 opaque, so the time grid does not run through it. No texture lies under a scene. Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
@@ -289,11 +293,21 @@ in the configuration column. Status uses text as well as semantic colour.
   painted in `ink` through the drawing, so it changes with the theme as the name beside it does. The colours inside
   the two files are for the browser tab, which follows the system's light or dark setting and not the book's theme.
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
+- **Tab lists:** the request's and the stream's views, Code and Run, and a figure's places are each one tab list
+  (`tablist.mjs`): the chosen tab is the list's one stop for Tab, and the arrow keys, Home and End move the choice
+  along it, choosing the tab the focus reaches.
+- **Search:** a dialog whose top stays 12% down the window while its results filter, so the field never moves under
+  the caret. The field takes the soft accent ring. The arrow keys move through the results, the one they stand on on
+  an `accent-pale` fill, and Enter opens it, or the first.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
+  On a phone it is a drawer over the page: closed, it is inert, so Tab never walks the links it holds off the screen;
+  opened from the menu button, the focus goes to the current lesson, and closed, back to the button. The mark that
+  stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
-  done. An asterisk after the name marks a deep dive, as in the sidebar.
+  done. An asterisk after the name marks a deep dive, as in the sidebar. A lesson's summary is a line without a
+  closing stop wherever it stands: under the title, in the path and in search.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge
   is the `--raise` hairline, with a transparent outline that forced colours draw in its place.
@@ -317,7 +331,7 @@ in the configuration column. Status uses text as well as semantic colour.
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
-  in one cell. The code's own box scrolls to those lines when they are out of its view; the page never moves.
+  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view; the page never moves.
   Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
@@ -332,8 +346,8 @@ in the configuration column. Status uses text as well as semantic colour.
   of text it replaced, so a bar keeps its height. A bar's name and status never leave it: the name ends in an
   ellipsis, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title says both.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
-  Tools walkthrough shows two panes per stage, with the transport under them: a step back, Play and a step on, and
-  the stage it stands on and the last; each stage tells the code card which lines it runs. Its first stage shows no
+  Tools walkthrough shows two panes per stage, and its four stages are marks on the shared timeline under them; each
+  stage tells the code card which lines it runs. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
   the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
   a Python mark and a name under the card it is registered as, beside the definition of one. A card and a function
@@ -343,7 +357,9 @@ in the configuration column. Status uses text as well as semantic colour.
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
   marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
-  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
+  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. The places are a tab
+  list over the stage, its panel. A figure's slider says the stage, the sentence and the frame, as "Refuse: The model
+  proposes a command. 1 of 14", in a lesson diagram as in a flow figure. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
   a message is its role chip and a bar, a tool call is a pill with its tool's icon before the call, as a Tool line
   has it (a shell command, a card with the terminal's icon on its first row); a call that is stopped shows the stop
@@ -458,7 +474,9 @@ in the configuration column. Status uses text as well as semantic colour.
   without fades out in 160ms, then what it brings fades in over 400ms, 35ms apart; what stays is not drawn again.
   With reduced motion both change at once. Under the map, starting where its key starts, one sentence in `ink` says
   what the stage shown is about, after the stage's number in an `accent` circle of 22, as the axis shows it; the
-  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under it.
+  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under its key,
+  and the item shown keeps its `accent-pale` block, on its own button. The map starts at the column's left edge at
+  every width.
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
@@ -466,11 +484,16 @@ in the configuration column. Status uses text as well as semantic colour.
   application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
   soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
   before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
-  lesson's tab on one row and the four colours on the next, with no rule above. A lesson the reader has completed
-  fills its tab in `accent` with its number in `on-accent`, and once one is, the key adds that filled tab as
-  "completed"; a tab shared by a unit's parts fills only when every part is done. Every key is a short noun in
-  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
-  keys stand on five equal columns, so the second row lines up under the first.
+  lesson's tab on one row, the four colours and "completed" on the next, and on a third what a chosen stage marks:
+  "new part", outlined in `accent`, and "changed part", the mark a stage puts at the corner of a part it changes. A
+  lesson the reader has completed fills its tab in `accent` with its number in `on-accent`, and once one is, the key
+  shows that filled tab as "completed"; a tab shared by a unit's parts fills only when every part is done. An entry
+  the map does not draw now keeps its cell unseen, so the key is as tall at every stage. Every key is a short noun in
+  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code,
+  completed; new part, changed part), and the keys stand on five equal columns, so each row lines up under the
+  first. The key stands outside the map's own box: on a phone, where the map scrolls sideways, it wraps on two
+  columns under it. The change mark is drawn, Lucide's pencil on a `warn-pale` disc, and its title, which shows on
+  hover, and its name for a screen reader say what the stage changes there.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 
@@ -484,9 +507,10 @@ takes the film's place.
   never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
   narrow to set the two side by side, the log stands over the panel and each keeps a fixed height.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
-  of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
-  steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
-  group under short phase titles.
+  of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
+  transport's clock counts the events shown, as every figure's does. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+  group under short phase titles. A Run trace's title sums up what its phase did, so it is said with the phase's
+  last event; its row stands from the phase's first event, unseen until then, so no row already shown moves down.
 - **Rows in the form of what they are.** A message keeps its role chip, `user` or `assistant`, and so does a step the
   app or the runtime takes. A tool call is a Tool line: in the chip's column the tool's icon and who ran it, in the
   actor's colour with no fill, so it reads apart from a message, and at the row's end a status pill, Completed,
@@ -560,6 +584,8 @@ SVG fallbacks, instead of its former Inter/system stack.
 ## Do's and Don'ts
 
 - Do let a heading state the point in sentence case. A figure's title is the exception: it is set in title case.
+- Do call each page a lesson wherever the interface names one: search, completion, the footer and the links on.
+  A link to a lesson names it as its title does, in title case, with the drawn arrow.
 - Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.
 - Don't number sections unless the order is information the reader needs.
 - Don't use a serif display face, italic accent words, gradient text, glass or blur, or a cream ground.
@@ -630,7 +656,8 @@ recognizable example on first use. Keep the material in reading order, visible w
 A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
 module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
-the value without color.
+the value without color. A row's tone colours the verdict in the one column its table names (`toneColumn`, its last
+by default), so the same verdict has the same colour in every lesson.
 
 Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
