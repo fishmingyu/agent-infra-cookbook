@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -103,6 +104,7 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.match(out, /^restored caller: True$/m);
 
   const thing = said("tracing");
+  const end = atEnd("tracing", "Close");
   const [parent, activation, ...attempts] = spans;
   // The parent's span ends once its work is saved, before any worker starts, as the example's does.
   assert.equal(thing("runDone"), `${parent.name} · ${parent.state}`);
@@ -114,11 +116,19 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.ok(run.find((state) => state.things.act1.show).caption.includes(`under ${activation.under}`));
   // The two attempts end as the example's do, side by side under the activation; the first is the example's 503.
   assert.ok(attempts.every((span) => span.under === activation.name));
-  assert.deepEqual([thing("try1Done"), thing("try2")], attempts.map((span, n) => `↳ attempt ${n + 1} · ${span.state}`));
+  // Each span is drawn under the name the runtime gives it, numbered where two share one.
+  assert.deepEqual([thing("try1Done"), thing("try2")], attempts.map((span, n) => `↳ ${span.name} ${n + 1} · ${span.state}`));
   assert.equal(thing("failed"), "HTTP 503");
   assert.match(read("examples/_offline.py"), /def request_evidence_replies[\s\S]*?\(503, /);
   // The activation that a fresh worker starts ends as the example's does.
-  assert.equal(thing("act2Done"), `↳ activation 2 · ${activation.state}`);
+  assert.equal(thing("act2Done"), `↳ ${activation.name} 2 · ${activation.state}`);
+  assert.equal(thing("act1"), `↳ ${activation.name} 1 · open`);
+  // A span stands from its left edge, a step in for each span it runs under, so spans of one depth line up.
+  const depth = { runDone: 0, act1: 1, act1Done: 1, act2Done: 1, try1Done: 2, try2: 2 };
+  const left = Object.fromEntries(Object.keys(depth).map((key) => [key, end.things[key].at[0]]));
+  for (const [key, n] of Object.entries(depth)) assert.equal(left[key] - left.runDone, n * (left.act1 - left.runDone), key);
+  assert.ok(left.act1 > left.runDone);
+  assert.ok(flowMarkup("tracing").match(/data-thing="act1">\s*<span class="flow-pill is-tree/), "a span is a row of a tree");
   // Every state a span is drawn in is one agent/ext/tracing.py gives a span, or open.
   const states = new Set(read("agent/ext/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
     .map((word) => word.slice(1, -1)));
@@ -127,7 +137,16 @@ test("the tracing figure plays the example's trace: one parent, an activation un
     assert.ok(state === "open" || states.has(state), `${key}: ${state}`);
   }
   // At the end every span has ended, and the journal holds the five the figure saved.
-  const end = atEnd("tracing", "Close");
   assert.deepEqual([metric(end, "spans"), metric(end, "open")], ["5", "0"]);
   assert.equal(["runDone", "act1Done", "try1Done", "try2", "act2Done"].filter((key) => end.things[key].show).length, 5);
+  // The lead-in's table names the spans as the runtime does, and says which stages the example runs: the crash and
+  // the span marked interrupted are the test's, as the example's docstring says.
+  const [, lead] = leadSections("tracing");
+  const body = lead.figure.slice(lead.figure.indexOf("<tbody>"));
+  const names = [...body.matchAll(/<tr><th[^>]*>([^<]+)<\/th>/g)].map(([, name]) => name.replace(/ \d$/, ""));
+  assert.deepEqual([...new Set(names)], [...new Set(spans.map(({ name }) => name))]);
+  assert.ok(lead.figure.includes(">interrupted<") && !out.includes("interrupted"));
+  assert.deepEqual(flowStages("tracing").map((stage) => stage.name).slice(0, 2).map((name) => lead.note.includes(`**${name}**`)), [true, true]);
+  assert.match(lead.note, /tests\/test_tracing\.py/);
+  assert.match(read("examples/36_tracing.py"), /its spans marked interrupted, are run by\s+tests\/test_tracing\.py/);
 });

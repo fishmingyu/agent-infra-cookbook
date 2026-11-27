@@ -246,7 +246,8 @@ function pillBox(body, [x, y]) {
   const words = secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
     : strip(body);
   const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);
-  return [x - width / 2, y - PILL.height / 2, width, PILL.height];
+  // A row of a tree (`is-tree`) stands from its left edge; any other pill is placed by its centre.
+  return [body.includes("is-tree") ? x : x - width / 2, y - PILL.height / 2, width, PILL.height];
 }
 const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 // A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.

@@ -394,6 +394,8 @@
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
 }
 .flow-thing.is-shown { opacity: 1; }
+/* A row of a tree, as a span in a trace journal, stands from its left edge, so rows a step in line up. */
+.flow-thing:has(> .flow-pill.is-tree) { transform: translate(var(--x), calc(var(--y) - 50%)); }
 .flow-card {
   display: grid; gap: 4px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--surface);

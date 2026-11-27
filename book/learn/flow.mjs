@@ -2244,14 +2244,17 @@ const budget = {
 // journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. Recovery marks the old
 // span interrupted; it runs nothing again. The crash is the one step the example does not run: tests/test_tracing.py
-// kills a worker and recovers its spans.
-const TRACE = { journal: [20, 20, 320, 276], parent: [420, 20, 260, 104], worker: [420, 144, 260, 152],
-  reader: [444, 176, 212, 104], model: [780, 144, 240, 152] };
-// A span's row in the journal, a step in for each span it runs under.
-const spanRow = (n, depth = 0) => [150 + depth * 30, 64 + n * 38];
-const spanPill = (text, tone = "is-entry") => `<span class="flow-pill ${tone}">${text}</span>`;
+// kills a worker and recovers its spans. Spans carry the runtime's names, child.activation and model.attempt.
+const TRACE = { journal: [20, 20, 360, 276], parent: [450, 20, 260, 104], worker: [450, 144, 260, 152],
+  reader: [474, 176, 212, 104], model: [800, 144, 220, 152] };
+// A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
+// (`is-tree` stands a pill from its left edge). The note of the reader's parent, a pill placed by its centre, starts
+// where the top row does.
+const spanRow = (n, depth = 0) => [36 + depth * 24, 64 + n * 38];
+const NOTE_ROW = [153, 102];
+const spanPill = (text, tone = "is-entry") => `<span class="flow-pill is-tree ${tone}">${text}</span>`;
 // What the reader holds rests under its name; what the parent and the Model API hold, under theirs.
-const IN_READER = [550, 254], IN_PARENT = [550, 84], IN_MODEL = [900, 240];
+const IN_READER = [580, 254], IN_PARENT = [580, 84], IN_MODEL = [910, 240];
 const tracing = {
   title: "A Trace Across a Restart",
   timeline: true,
@@ -2274,12 +2277,12 @@ const tracing = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "p-save", label: "save", y: 64, from: 420, to: 340 },
-    { id: "w-save", label: "save", y: 210, from: 444, to: 340 },
-    { id: "w-read", label: "read", y: 240, from: 340, to: 444 },
+    { id: "p-save", label: "save", y: 64, from: 450, to: 380 },
+    { id: "w-save", label: "save", y: 210, from: 474, to: 380 },
+    { id: "w-read", label: "read", y: 240, from: 380, to: 474 },
     // A line that leaves the worker names itself past the worker's outline.
-    { id: "send", label: "request", y: 214, from: 656, to: 780, nameAt: 690 },
-    { id: "reply", label: "reply", y: 240, from: 780, to: 656, nameAt: 690 },
+    { id: "send", label: "request", y: 214, from: 686, to: 800, nameAt: 720 },
+    { id: "reply", label: "reply", y: 240, from: 800, to: 686, nameAt: 720 },
   ],
   things: {
     run: spanPill("parent.run · open"),
@@ -2288,18 +2291,18 @@ const tracing = {
     hand: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
     binding: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
     read: `<span class="flow-pill">parent.run</span>`,
-    act1: spanPill("↳ activation 1 · open"),
-    act1Open: spanPill("↳ activation 1 · still open", "is-notice"),
-    act1Done: spanPill("↳ activation 1 · interrupted", "is-notice"),
-    try1: spanPill("↳ attempt 1 · open"),
-    try1Done: spanPill("↳ attempt 1 · error"),
-    try2: spanPill("↳ attempt 2 · response"),
+    act1: spanPill("↳ child.activation 1 · open"),
+    act1Open: spanPill("↳ child.activation 1 · still open", "is-notice"),
+    act1Done: spanPill("↳ child.activation 1 · interrupted", "is-notice"),
+    try1: spanPill("↳ model.attempt 1 · open"),
+    try1Done: spanPill("↳ model.attempt 1 · error"),
+    try2: spanPill("↳ model.attempt 2 · response"),
     request: `<span class="flow-pill">request</span>`,
     failed: `<span class="flow-pill">${MARK.stop}HTTP 503</span>`,
     replied: `<span class="flow-pill">response</span>`,
     read2: `<span class="flow-pill">parent.run</span>`,
-    act2: spanPill("↳ activation 2 · open"),
-    act2Done: spanPill(`${MARK.done}↳ activation 2 · ok`),
+    act2: spanPill("↳ child.activation 2 · open"),
+    act2Done: spanPill(`${MARK.done}↳ child.activation 2 · ok`),
   },
   stages: [
     {
@@ -2307,14 +2310,14 @@ const tracing = {
       hide: BEFORE_CRASH,
       frames: [
         { caption: "The parent run starts, and its span is saved first.",
-          ...startHidden({ runDone: spanRow(0), hand: IN_PARENT, binding: spanRow(1), read: IN_READER,
+          ...startHidden({ runDone: spanRow(0), hand: IN_PARENT, binding: NOTE_ROW, read: IN_READER,
             act1: spanRow(2, 1), act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2),
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
             replied: IN_READER, read2: IN_READER, act2: spanRow(5, 1), act2Done: spanRow(5, 1) }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
         { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
           active: [] },
-        { hand: { at: spanRow(1) }, active: ["p-save"] },
+        { hand: { at: NOTE_ROW }, active: ["p-save"] },
         { caption: "That note is not a span: it says where the reader’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
         { caption: "The parent run ends, and the reader’s work waits for a worker.", run: { show: false },
@@ -2348,7 +2351,7 @@ const tracing = {
       off: ["reader"],
       frames: [
         { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
-        { caption: "Nothing ended activation 1, so the journal shows it still open.", act1: { show: false },
+        { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
           act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
       ],
     },
@@ -2369,8 +2372,9 @@ const tracing = {
       name: "Close",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The host marks activation 1 interrupted, which runs nothing again.", act1Open: { show: false },
-          act1Done: { show: true }, act2Done: { is: "" }, active: [], metrics: { open: "0" } },
+        { caption: "The host marks the first activation interrupted, and runs nothing again.",
+          act1Open: { show: false }, act1Done: { show: true }, act2Done: { is: "" }, active: [],
+          metrics: { open: "0" } },
       ],
     },
   ],
