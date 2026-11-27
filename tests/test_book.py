@@ -24,6 +24,27 @@ def test_the_run_tab_says_an_example_in_the_book_apostrophe():
         assert not re.search(r"[A-Za-z0-9]'[a-z]", prose), (lesson["id"], prose)
 
 
+def test_the_run_tab_sets_every_command_and_flag_as_code():
+    # A flag or a shell command outside backticks is set as prose, and a phone breaks it after its dashes.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    shown = 0
+    for lesson in course["lessons"]:
+        about = lesson.get("exampleAbout", "")
+        prose = re.sub(r"`[^`]*`", "", about)
+        assert not re.search(r"(?<![\w-])--\w", prose), (lesson["id"], prose)
+        assert not re.search(r"\b(?:curl|sh|cat) (?:[\w~/.-]+\.\w+|>|-\w)", prose), (lesson["id"], prose)
+        # A flag the command passes, other than --offline, is the run the tab describes, so the tab names it.
+        for flag in re.findall(r"--(?!offline)[\w-]+", lesson.get("example", "")):
+            if "--backend" not in flag:
+                assert f"`{flag}" in about, (lesson["id"], flag)
+                shown += 1
+    assert shown >= 3
+    # Sandbox's command adds --sandbox to example 08, whose docstring opens with the run without it: the lesson says
+    # its own run.
+    sandbox = next(lesson for lesson in course["lessons"] if lesson["id"] == "sandbox")
+    assert sandbox["exampleAbout"].startswith("With `--sandbox auto`")
+
+
 def test_every_object_in_the_curriculum_names_each_key_once():
     # JSON keeps the last of two equal keys without a word, so a merge that joins two edits can hide one of them.
     def once(pairs):

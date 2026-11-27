@@ -155,7 +155,7 @@ def curly(text: str) -> str:
 def with_code(course: dict) -> dict:
     """The course with each question's `snippets`, from its `code` references, the lines each stage of its figure
     runs (`steps`, from `codeSteps`), the blocks it folds (`folds`, from `codeFolds`) and the docstring of its
-    example."""
+    example, unless the question says its run in its own `exampleAbout`."""
     failures = []
     for lesson in [course.get("introduction", {}), *course.get("lessons", [])]:
         if "code" in lesson:
@@ -167,7 +167,8 @@ def with_code(course: dict) -> dict:
                     lesson["folds"] = code_folds(lesson["codeFolds"], lesson["snippets"], lesson.get("steps", {}))
             except (OSError, SyntaxError, ValueError) as error:
                 failures.append(f"learning question {lesson['id']}: {error}")
-        if "example" in lesson:
+        # A lesson whose command's flags change what the example does says that run in its own `exampleAbout`.
+        if "example" in lesson and "exampleAbout" not in lesson:
             module = re.search(r"-m (examples\.\w+)", lesson["example"])[1]
             path = ROOT / (module.replace(".", "/") + ".py")
             if path.is_file():

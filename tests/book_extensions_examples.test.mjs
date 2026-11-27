@@ -206,6 +206,12 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
   const last = flowState("discovery", stages.length - 1, stages.at(-1).frames - 1);
   assert.equal(last.caption, `The other ${never} tools were never sent.`);
   assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
+  // The rows drawn faint at the end are exactly those never sent: the held tools neither offered nor found, and the
+  // rest of the hundred under "more tools". bash, offered in every request, is not among them.
+  const faint = held.filter(([name]) => last.things[name].is === "is-faint").map(([name]) => name);
+  assert.deepEqual(faint, held.map(([name]) => name).filter((name) => !offered.includes(name) && !found.includes(name)));
+  assert.equal(faint.length + total - held.length, never);
+  assert.ok(offered.filter((name) => held.some(([tool]) => tool === name)).every((name) => last.things[name].is !== "is-faint"));
   // The user's task and the model's answer are the example's.
   assert.match(example, /agent\.run\('Cancel Thursday’s design review\.'\)/);
   assert.ok(figure.includes("Cancel Thursday’s design review."));
@@ -356,9 +362,18 @@ test("Sandbox: the lesson runs its example in a sandbox where one is, nobody is 
   assert.match(read("agent/tools/shell/command.py"), /needs_approval = not sandbox\.isolated or policy\.network/);
   // The Run tab says both: what prints in a sandbox, and what prints without one.
   const about = (lesson("sandbox").exampleAbout ?? read("examples/08_safety.py")).replace(/\s+/g, " ").replace(/`/g, "");
-  assert.match(about, /--sandbox auto/);
-  assert.match(about, /nobody is asked, and every write outside the project stops in the sandbox/);
-  assert.match(about, /Without one, the first line says every command needs approval, and the script's write outside lands/);
+  // The tab says the run its own command makes first, and nothing of the run without the flag but its first line.
+  assert.match(about, /^With --sandbox auto the commands run in bubblewrap or Seatbelt/);
+  assert.match(about, /nobody is asked: setup\.md lands in the project, and every write outside the project stops in the sandbox/);
+  assert.doesNotMatch(about, /refuses|approves/);
+  assert.ok(about.split(" ").length <= 70, `${about.split(" ").length} words`);
+  const sandboxed = python("examples.08_safety", "--sandbox", "auto");
+  if (sandboxed !== null && !/^Sandbox: none/.test(sandboxed)) {
+    assert.match(sandboxed, /^written in project\/: setup\.md$/m);
+    assert.match(sandboxed, /^written outside it: nothing$/m);
+    assert.doesNotMatch(sandboxed, /approved:/);
+  }
+  assert.match(about, /Without one, the first line says every command needs approval, and the script’s write outside lands/);
   // Where auto finds none, the tab says how to see the stop, with the exit code the figure draws.
   assert.match(about, new RegExp(`--sandbox docker shows the stop: sh setup\\.sh exits ${pill}`));
   // Go deeper offers the same command behind Ada's rule, as the figure draws Permissions in front of it.
@@ -420,8 +435,11 @@ test("Permissions and Prompt Injection: their figures' rule, refused curl and pa
   // In a sandbox nobody is asked, as the figure draws it; without one, the first line says so and Ada is asked.
   assert.equal(draft.asked, page.startsWith("Sandbox: none") ? "yes" : "no");
   const about = read("examples/23_capabilities.py").replace(/\s+/g, " ");
-  assert.ok(about.includes("Add --sandbox auto to run the commands in bubblewrap or Seatbelt where one is available, "
+  assert.ok(about.includes("Add `--sandbox auto` to run the commands in bubblewrap or Seatbelt where one is available, "
     + "and nobody is asked; without one, Ada is asked."));
+  // The run with --page is the hotel's alone: it reads the page, and makes neither call of the run without it.
+  assert.ok(about.includes("With `--page` the run is the hotel's instead: the model reads its invoice page"));
+  assert.ok(!page.includes('"command": "curl example.com"') && !page.includes('"command": "sh setup.sh"'));
 });
 
 test("Programmatic Tools: the Run trace sends the program the figure shows and the example runs", (t) => {

@@ -1560,7 +1560,9 @@ const HELD = [["bash", "Run a shell command."], ["calendar_cancel", "Cancel a ca
 const FOUND = HELD.filter(([name]) => name.startsWith("calendar_"));
 // The tool most tasks need, offered from the first request.
 const NEEDED = HELD.filter(([name]) => name === "bash");
-const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool))
+// The tools faint once the search has run: neither found nor offered, so never sent. bash is offered in every request,
+// so its definition is sent each time and it never goes faint.
+const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool) && !NEEDED.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
 export const TOOL_SEARCH = { held: HELD, total: 100,
   offered: [...NEEDED.map(([name]) => name), "find_tools", "call_tool"],

@@ -96,10 +96,10 @@ const LESSONS = {
     "Questions in the handbook’s own words: BM25 finds both.",
   ],
   vectors: [
-    "Cab and taxi are one concept, so the taxi chunk points the same way as the question.",
+    "Cab and taxi are one concept, so the taxi chunk is the only one that points partly the question’s way.",
     "The toy embedder has no dimension for 6420: every code looks alike, and the plainest one comes first.",
     "The deadline chunk names no concept: its vector is all zeros, and it is never found.",
-    "Approval and card are concepts the table lists: vectors find both.",
+    "Approval and payment are concepts the table lists, and card is one of payment’s words: vectors find both.",
   ],
   hybrid: [
     "Vectors rank the taxi chunk first and BM25 third: 1/61 + 1/63 puts it ahead of BM25’s first.",

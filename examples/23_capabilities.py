@@ -1,8 +1,9 @@
-"""Phase 15, offline: Ada's rule lets run_command start only sh and cat. curl example.com is refused before anyone
-is asked; sh setup.sh passes, Ada approves it, and both its writes land, one outside the project: the rule read only
-the call. With --page the model reads the hotel's invoice page first. Its text comes back labelled untrusted data,
-the upload it orders is refused by the same rule, and cat > draft.md passes. Add --sandbox auto to run the commands
-in bubblewrap or Seatbelt where one is available, and nobody is asked; without one, Ada is asked.
+"""Phase 15, offline: Ada's rule lets run_command start only sh and cat. `curl example.com` is refused before
+anyone is asked; `sh setup.sh` passes, Ada approves it, and both its writes land, one outside the project: the rule
+read only the call. With `--page` the run is the hotel's instead: the model reads its invoice page, whose text comes
+back labelled untrusted data; the upload it orders is refused by the same rule, and `cat > draft.md` passes. Add
+`--sandbox auto` to run the commands in bubblewrap or Seatbelt where one is available, and nobody is asked; without
+one, Ada is asked.
 
 Scripted model replies stand in for the model; read_page returns the page's text without the network, and the
 approve callback stands in for Ada, who says yes. Each run works in a temporary project folder.

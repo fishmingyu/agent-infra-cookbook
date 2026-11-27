@@ -179,6 +179,9 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     assert.match(read("examples/55_prompt_cache.py"),
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
     assert.ok(groups.length === 3 && lesson("caching").resources[0].text.includes("summarize_with_prefix"));
+    // The bracket under a request spans what it read from the cache, not the part that differs.
+    assert.match(lesson("caching").resources[0].text,
+      /the \*\*bracket under a request\*\* spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends\./);
   });
 
 // The Sessions example as its lesson runs it: with SQLite, which saves each batch as the figure's Loop does.

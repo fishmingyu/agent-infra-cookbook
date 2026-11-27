@@ -10,6 +10,7 @@ import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../boo
 import { events } from "../book/learn/films.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { CONCEPTS } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -169,6 +170,38 @@ test("the film plays each index's run: what it finds first, and how many answers
   }
   // The deadline chunk is found first by the contextual index alone.
   assert.deepEqual(INDEXES.map((index) => answerRank(index, 2)), [0, 0, 0, 1]);
+});
+
+test("every concept the film names is a concept of the toy embedder's table, and every word it gives one is the table's", () => {
+  const names = Object.keys(CONCEPTS);
+  let named = 0;
+  for (const index of INDEXES) {
+    const run = events("indexes", { index });
+    const texts = [...run.phases.map((phase) => phase.takeaway), ...run.events.map((event) => event.note)];
+    for (const text of new Set(texts)) {
+      // "X and Y are concepts", "X is a concept", "the X concept": each X is a key of the table.
+      for (const [, ...words] of text.matchAll(/\b(\w+) and (\w+) are concepts\b|\b(\w+) is a concept\b|\bthe (\w+) concept\b/gi))
+        for (const word of words.filter(Boolean)) {
+          assert.ok(names.includes(word.toLowerCase()), `${index}: ${word} is not a concept: ${text}`);
+          named += 1;
+        }
+      // "card is one of payment’s words": the word is among that concept's phrases.
+      for (const [, word, concept] of text.matchAll(/\b(\w+) is one of (\w+)’s words\b/g))
+        assert.ok(CONCEPTS[concept]?.includes(word), `${index}: ${word} is not one of ${concept}’s words`);
+      // "Cab and taxi are one concept": both are phrases of the same concept.
+      for (const [, a, b] of text.matchAll(/\b(\w+) and (\w+) are one concept\b/g))
+        assert.ok(Object.values(CONCEPTS).some((phrases) => phrases.includes(a.toLowerCase()) && phrases.includes(b)),
+          `${index}: ${a} and ${b} are not one concept`);
+      // "a vector over the toy embedder’s 12 concepts": the table's size.
+      for (const [, count] of text.matchAll(/(\d+) concepts\b/g)) assert.equal(Number(count), names.length, text);
+    }
+  }
+  assert.ok(named >= 2, "the vectors run names the concepts it finds");
+  // A cosine of 0.50 is half the question's way, not the same way: the film says so of the taxi chunk.
+  const taxi = events("indexes", { index: "vectors" }).phases.map((phase) => phase.takeaway)
+    .find((text) => text.startsWith("Cab and taxi"));
+  assert.equal(HITS.vectors[0][0], "handbook.md:3 0.50");
+  assert.doesNotMatch(taxi, /the same way/);
 });
 
 test("Anthropic's numbers are marked as Anthropic's and linked, and the reductions follow from the rates", () => {

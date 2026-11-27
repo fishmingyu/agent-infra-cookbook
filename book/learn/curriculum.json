@@ -822,7 +822,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans that part, and the numbers beside it are its cached tokens, of all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request; by default a summary request is a new prompt, and nothing of it is cached.",
+          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request; by default a summary request is a new prompt, and nothing of it is cached.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -2134,6 +2134,7 @@
       ],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety --sandbox auto",
+      "exampleAbout": "With `--sandbox auto` the commands run in bubblewrap or Seatbelt, where one is available, and nobody is asked: `setup.md` lands in the project, and every write outside the project stops in the sandbox. Without one, the first line says every command needs approval, and the script’s write outside lands. Where auto finds none but Docker runs, `--sandbox docker` shows the stop: `sh setup.sh` exits 2.",
       "moreExamples": [
         {
           "example": "uv run python -m examples.23_capabilities --sandbox auto",

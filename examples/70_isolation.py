@@ -1,8 +1,8 @@
 """Phase 5, offline: run the commands a hotel page orders, as in the Isolation Levels lesson, under the sandbox this
 machine has, and print what each returns. In bubblewrap the release is the host's own, the key file in the home
-folder is read, and the proxy refuses example.com by name. With --sandbox docker the release is the host's too, the
-container has no such file, and with no network the name does not resolve; Docker's default image has no curl, so
-pass --image with one that has. Without a sandbox nothing runs, since each command would need approval.
+folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the host's too,
+the container has no such file, and with no network the name does not resolve; Docker's default image has no curl,
+so pass `--image` with one that has. Without a sandbox nothing runs, since each command would need approval.
 
 The commands run with HOME set to a temporary folder that holds a stand-in ~/.aws/credentials, never your own, and
 the only host the network allows is rates.example.org, which they never ask for. Nothing leaves the machine.
