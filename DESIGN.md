@@ -348,9 +348,11 @@ rules:
   small picture's card is as wide as the cards under it, the picture centred in it. A row of parts a stream runs
   along, as Model Context Protocol's opener, stands in a column on a phone, the stream running down it, so its words
   keep their size.
-- Under 600px a table of three or more columns stands as one block per row: the first column's name on a small line
-  of its own, the row's name under it, then each value beside the name of its column. A heading is never run into
-  the row's name, where the two would read as one phrase.
+- Under 600px a table of three or more columns stands as one block per row, 18 under its rule and 20 over the next:
+  the first column's name on a small line of its own, the row's name under it as the block's title (`body`, 600)
+  with its detail under that, then each value under the name of its column (`xs`, `muted`), its lead and detail kept;
+  where every value is a few words, two stand side by side. A heading is never run into the row's name, where the two
+  would read as one phrase. In a pair, or on a phone, a table's row names take half as much again of its width.
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
 - Text in a box with a ground of its own never runs past it. Structured Output's generated JSON keeps 12px at its
@@ -571,9 +573,23 @@ in the configuration column. Status uses text as well as semantic colour.
   with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A table stands on the page under its heading, with its column names
-  at 600 and no band behind them, a rule over each row and one under the last, in every lesson; a list of terms stands
-  between two rules. A picture of a few parts is a small figure, as wide
+  as text, a table that sets things side by side. A table stands on the page under its heading, in `sm` with a leading
+  of 1.55: its column names at 600 over a `line-strong` rule and no band behind them, a hairline between rows and one
+  under the last, 14 over and under a row's words and 24 between columns, in every lesson. Its columns are set, not
+  drawn from its words: the row names' column takes about a quarter, less for short names, and the value columns
+  share the rest equally, so alternatives set side by side always compare at one width; code and a long word wrap
+  inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
+  outside a link or code: the name on a line of its own and the detail under it, `xs` and `muted` ("A shadow git
+  repository: Cline"); a name with no ": " stands as it is. A cell that opens with a bold span answers first: the span
+  is its lead, a line of its own in `ink` at 600 (`**Yes.** Nothing came back…`), in its row's tone where the table
+  colours a verdict, and the rest stands under it as the detail, a step softer and still 4.5:1. Bold later in a cell
+  is 500, so the leads carry the scan; a cell with no leading bold is plain text. What parted a name from its detail,
+  or a lead from its, is read by a screen reader and copied, never seen. A footer of a label and a sentence is the
+  table's conclusion ("Choose", "Limit"): under the last rule it stands as a block of its own, its label `xs` at 600
+  over its text in `body`, on a quiet tinted panel with rounded corners, and stays the table's last row for a screen
+  reader. A footer with a value in each column is a total, over a `line-strong` rule. A list of terms stands between
+  two rules with a table's rhythm, its terms and meanings parted as a table's names and cells are. Nothing in a table
+  moves or changes size on any state. A picture of a few parts is a small figure, as wide
   as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline
   parts the two. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
@@ -852,8 +868,8 @@ recognizable example on first use. Keep the material in reading order, visible w
 A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
 module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
-the value without color. A row's tone colours the verdict in the one column its table names (`toneColumn`, its last
-by default), so the same verdict has the same colour in every lesson.
+the value without color. A row's tone colours the verdict, its cell's lead, in the one column its table names
+(`toneColumn`, its last by default), so the same verdict has the same colour in every lesson.
 
 Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
