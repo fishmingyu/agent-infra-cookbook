@@ -293,6 +293,12 @@
   .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { position: static; }
   .rq-response > .rq-metrics { position: static; }
 }
+/* Stacked, a response pane keeps one height, 420px, and scrolls inside, its edges fading (edges.mjs), as Streaming's do:
+   the Raw response and the events no longer grow the workbench by thousands of pixels on a phone, and a change of tab
+   moves nothing under it (R7-04). */
+@container rq-page (max-width: 899px) {
+  .rq-workbench .rq-output-panel { height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+}
 
 .rq-request-toolbar .rq-badge.is-invalid { color: var(--danger); }
 

@@ -106,7 +106,7 @@ export function streamReplayMarkup() {
     <div class="stream-replay-split">
       <div class="stream-replay-side">
         <div class="rq-tabs"><h3 id="answer-title">Response</h3><p class="stream-replay-key"><mark class="stream-new">Added by the latest event</mark></p></div>
-        <div class="rq-output-panel" id="panel-answer" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
+        <div class="rq-output-panel" id="panel-answer" role="region" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
       </div>
       <div class="stream-replay-side">
         <div class="rq-tabs" role="tablist" aria-label="Raw views">
@@ -115,7 +115,7 @@ export function streamReplayMarkup() {
           <button type="button" id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
         <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" hidden><pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre></div>
-        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0">${note("No response received.")}</div></div>
+        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0" role="region" aria-label="Raw response lines">${note("No response received.")}</div></div>
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>

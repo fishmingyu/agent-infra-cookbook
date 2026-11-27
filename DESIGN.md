@@ -313,7 +313,7 @@ rules:
   their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
   else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
   and status just inside the view's left edge as the axis scrolls under them, so what it holds shows wherever the
-  clock stands, and a pill sent to it or from it goes straight across the rows from the other end. A tree that
+  clock stands; once the axis has scrolled on a phone, so does any bar that starts under the left fade, and a pill sent to it or from it goes straight across the rows from the other end. A tree that
   names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
   slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
   it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
@@ -368,7 +368,9 @@ Controls are pills and circles, after bencho.dev: a button with words, a track o
 on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a button with only an icon, a step of the
 transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
 fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
-`line-strong` edge, and takes focus with a soft accent ring. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
+`line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
+stop for the keyboard named for what it holds, and takes a button's 2px accent ring, inside the edge of a figure's
+stage, with no edge faded while it has the focus. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
 and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
 `--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
 is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step numbers and the completion mark.
@@ -689,7 +691,9 @@ takes the film's place.
 - **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
   stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
   puts each on its own line. A label wraps after an opening bracket, at a dot between names, after a slash between a
-  path's names or after a comma with no space; a short call stays whole with the brackets and the comma or colon
+  path's names or after a comma with no space; a longer call keeps its last word with the brackets that close it, and
+  where the log is as narrow as a small phone leaves it every row's size stands under its text; a short call stays
+  whole with the brackets and the comma or colon
   after it, so no line starts with them, and
   a hyphenated name is one word. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.

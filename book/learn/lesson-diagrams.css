@@ -926,6 +926,11 @@
     visibility: visible;
   }
   .schedule-bar.is-wide > :is(.diagram-name, .diagram-status) { left: 28px; }
+  /* Once the axis has scrolled, any bar that starts under the left fade, not only one wider than the view, keeps its
+     name and status just past it: Retries' last frame read "uest 1" and "ly" at 360 (R7-08). */
+  .lesson-diagram-scroll[data-more~="left"] .schedule-bar > :is(.diagram-name, .diagram-status) {
+    position: sticky; left: 28px;
+  }
   /* The first time on the axis starts at the axis's edge, inside the card. */
   .diagram-schedule [data-diagram-tick="0"] { transform: none; }
   /* A bar's status keeps its fill and gives up its dot, so a unit of time needs less room. */

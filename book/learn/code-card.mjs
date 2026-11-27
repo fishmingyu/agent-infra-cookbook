@@ -159,7 +159,7 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds 
       <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
       <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
     </figcaption>
-    <pre class="code-block"><code>${lines.join("")}</code></pre>
+    <pre class="code-block" data-scroll-name="${escape(name)}, code"><code>${lines.join("")}</code></pre>
   </figure>`;
 }
 

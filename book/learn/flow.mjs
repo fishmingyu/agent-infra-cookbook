@@ -3,6 +3,7 @@ import {
   mountTimelineGuides, playState, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
   positionText, transportMarkup,
 } from "./timeline.mjs";
+import { markEdges } from "./edges.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { deferPlan, flowFocus, flowOpening, flowRows, flowSubject, followLeft, followPath, mountFlowMotion,
   planFlowMotion } from "./flow-motion.mjs";
@@ -3539,7 +3540,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         `<button type="button" role="tab" id="flow-tab-${viewId}-${index}" aria-controls="flow-panel-${viewId}"
           data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
           escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
-    <div class="flow-viewport"${scene.timeline ? "" : ` role="tabpanel" id="flow-panel-${viewId}"
+    <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"` : ` role="tabpanel" id="flow-panel-${viewId}"
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>
@@ -3634,12 +3635,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     drawing.style.setProperty("--name-scale", Math.max(1, LEAST_NAME / size / zoom));
     edges();
   }
-  // A stage that scrolls says on which side there is more of it: that edge fades (tools-walkthrough.css).
+  // A stage that scrolls says on which side there is more of it: that edge fades (tools-walkthrough.css), and where it
+  // is not a place's panel, named by its tab, it is a named stop for the keyboard (markEdges).
   function edges() {
-    const more = [];
-    if (viewport.scrollLeft > 1) more.push("left");
-    if (viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1) more.push("right");
-    viewport.dataset.more = more.join(" ");
+    markEdges(viewport, "x");
   }
   viewport.addEventListener("scroll", edges, { passive: true });
 

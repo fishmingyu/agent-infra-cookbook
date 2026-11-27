@@ -4,14 +4,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { moreOf, snapToLine } from "../book/learn/edges.mjs";
+import { codeCardMarkup } from "../book/learn/code-card.mjs";
+import { moreOf, scrollerRole, snapToLine } from "../book/learn/edges.mjs";
 import { flowMarkup, hasFlow } from "../book/learn/flow.mjs";
 import { glidePage, MOTION } from "../book/learn/figure-motion.mjs";
 import { codeBreaks } from "../book/learn/highlight.mjs";
 import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
+import { cachedBars, playerMarkup } from "../book/learn/player.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
-import { structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES } from "../book/learn/structured-output.mjs";
+import { structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES, toolLayout } from "../book/learn/structured-output.mjs";
 import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
 import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
@@ -198,6 +200,16 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   const thursday = axisScroll([day(3), [day(3)[0], day(4)[1]], [day(2)[0], day(3)[1]]], view);
   assert.ok(thursday + 84 <= day(3)[0] && day(4)[1] <= thursday + 314 - 28, String(thursday));
   assert.equal(axisScroll([day(0), [day(0)[0], day(1)[1]]], view), null);
+  // At 360 the week shows 284px, 172 between the key and the fade, and a two-day save is 179px wide, so passed whole
+  // it was cut under the fade ("Use Rust examp", "Report due Mo"). A save passes the span of its words and how it
+  // ends, "Report due Monday" over "saved", 151px from its start, which fits (R7C-02).
+  const narrow = { ...view, width: 284, max: 428 };
+  const words = [day(3)[0], day(3)[0] + 151];
+  const at = axisScroll([day(3), words, [day(2)[0], day(2)[0] + 151]], narrow);
+  assert.ok(at + 84 <= words[0] && words[1] <= at + 284 - 28 + 0.5, String(at));
+  assert.ok(day(4)[1] > axisScroll([day(3), [day(3)[0], day(4)[1]]], narrow) + 284 - 28);
+  assert.match(read("time-axis.mjs"),
+    /const words = \(node\) => \[span\(node\)\[0\], Math\.max\(\.\.\.\[\.\.\.node\.children\]\.map\(\(child\) => span\(child\)\[1\]\)\)\];/);
   // Talk to an LLM's workbench: side by side each column's view scrolls on its own under its tabs (R5-02).
   const wide = block(read("request.css"), "@container rq-page (min-width: 900px)", "tabpanel");
   assert.match(wide, /\.rq-workbench \{ grid-template-columns: [^;]+; height: var\(--workbench-height\);\s+grid-template-rows: minmax\(0, 1fr\); overflow: clip; \}/);
@@ -221,6 +233,49 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   assert.match(read("app.mjs"), /watchEdges\(app\.querySelector\("\.runtime-map > \.engineering-viewport"\), "x"\)/);
   // A scroll target stops on a line top the box can reach (R5-07).
   assert.equal(snapToLine(90, [8, 27, 46, 65, 84], 66), 65);
+});
+
+test("a box that scrolls is a named stop for the keyboard and wears the book's ring", () => {
+  // Chrome makes a box that scrolls a Tab stop; Durable's code box took it with the browser's 1px ring and no name, so a
+  // screen reader read the whole function (ML7-09). While it scrolls it is a region named for what it holds.
+  assert.deepEqual(scrollerRole("DurableSession.claim, code", true),
+    { tabindex: "0", role: "region", "aria-label": "DurableSession.claim, code" });
+  assert.deepEqual(scrollerRole("DurableSession.claim, code", false), { tabindex: null, role: null, "aria-label": null });
+  assert.match(read("edges.mjs"), /if \(box\.dataset\.more !== more\) box\.dataset\.more = more;\n {2}nameScroller\(box, more !== ""\);/);
+  // Every scroller a lesson has carries its name: the code card's snippets, a film's code, the Tools walkthrough's
+  // panes, a lesson diagram's scene, a flow's stage that is no place's panel, Structured Output's map, Agent Swarm's
+  // slots and Updates & Expiry's week; a lesson diagram's scene and a flow's stage say what they hold through markEdges.
+  assert.match(codeCardMarkup({ id: "durable", snippets: [{ file: "agent/ext/durable.py", name: "DurableSession.claim",
+    line: 298, text: "def claim(self, call: dict) -> dict:\n    return call" }] }),
+  /<pre class="code-block" data-scroll-name="DurableSession\.claim, code">/);
+  assert.match(playerMarkup("loop"), /<pre data-scroll-name="agent\/loop\.py, [^"]+"><code>/);
+  assert.match(toolsStep(2).panes, /<section class="tw-pane" data-scroll-name="Tools · resolve and call">/);
+  assert.match(lessonDiagramMarkup("handoffs"), /<div class="lesson-diagram-scroll" data-scroll-name="[^"]+">/);
+  assert.match(flowMarkup("durable"), /<div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
+  assert.match(structuredOutputMarkup(), /<div class="so-map-frame" data-scroll-name="The parts the answer passes between">/);
+  assert.match(read("swarm-slots.mjs"), /<div class="ss-chart" data-scroll-name="The slots over time">/);
+  assert.match(read("time-axis.mjs"), /<div class="ta-scroll" data-scroll-name="The saves, day by day">/);
+  for (const file of ["lesson-diagrams.mjs", "flow.mjs"]) assert.match(read(file), /markEdges\((scroller|viewport), "x"\)/, file);
+  // The ring is a button's, 2px of accent; a figure's stage takes it inside its edge, and no fade cuts it.
+  const styles = read("styles.css");
+  assert.match(styles, /\[data-more\]:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: 2px; mask-image: none !important; \}/);
+  assert.match(styles, /:is\(\.lesson-diagram-scroll, \.flow-viewport, \.ss-chart, \.ta-scroll, \.so-map-frame, \.tw-pane\):focus-visible \{\n {2}outline-offset: -2px;/);
+  // Streaming's raw lines, which take the focus to scroll, are named and ringed too.
+  assert.match(read("stream-replay.mjs"), /<div id="raw" class="stream-replay-raw" tabindex="0" role="region" aria-label="Raw response lines">/);
+  assert.match(read("stream-replay.css"), /\.stream-replay-raw:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
+});
+
+test("on a 360px phone a schedule keeps its bars' names, and a film keeps the row its cache bracket needs", () => {
+  // Once a schedule has scrolled, a bar that starts under the left fade keeps its name and status just past it, as a
+  // bar wider than the view does: Retries' last frame read "uest 1" and "ly" (R7-08).
+  const phone = block(read("lesson-diagrams.css"), "@container (max-width: 560px)", ".schedule-bar.is-wide");
+  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.schedule-bar > :is\(\.diagram-name, \.diagram-status\) \{\n {4}position: sticky; left: 28px;/);
+  // Prompt Caching's Run trace grew 12px at its fifth event, where the first cached part made room for its bracket
+  // (R7C-01): a bar any run caches keeps that row from the first event, so no event changes the film's height.
+  assert.deepEqual([...cachedBars("caching")], ["request"]);
+  assert.equal(cachedBars("messages").size, 0);
+  assert.match(playerMarkup("caching", { trace: true }), /<div class="player-track can-cache"><div class="player-segs" data-bar="request">/);
+  assert.match(read("player.css"), /\.player-track:is\(\.has-cache, \.can-cache\) \{\n {2}margin-bottom: 12px;\n\}/);
 });
 
 test("code in a figure's row breaks after its bracket, never inside a name", () => {
@@ -277,7 +332,15 @@ test("on a small phone (360px) a card's head, a file, an answer and a map stand 
   assert.match(read("lesson-resources.css"),
     /@media \(max-width: 380px\) \{ \.search-demo \.tw-head \.player-segmented button \{ padding-inline: 9px; \} \}/);
   assert.match(read("lead-ins.css"), /@media \(max-width: 380px\) \{ \.sf-doc \{ padding-inline: 10px; \} \}/);
-  assert.match(read("structured-output.css"), /@media \(max-width: 380px\) \{ \.so-generated pre \{ padding-inline: 12px; \} \}/);
+  assert.match(read("structured-output.css"),
+    /@media \(max-width: 380px\) \{ \.so-generated pre \{ padding-inline: 12px; \} \.so-spot > \.sf-part \{ padding-inline: 4px; \} \}/);
+  // At 360 the tool figure's map scrolled 20px and cut "Matches the schema" (R7-09): its card leaves 284px, where its
+  // parts narrow to 122px, as far as Model Client's name allows, and the map fits.
+  for (const width of [284, 300, 314]) {
+    const layout = toolLayout(width);
+    assert.ok(layout.width <= width && layout.part >= 121, `${width}: ${layout.width}, ${layout.part}`);
+  }
+  assert.equal(toolLayout(284).part, 122);
   assert.match(read("structured-output.mjs"),
     /figure\.querySelectorAll\("\.so-map-frame"\)\]\.map\(\(frame\) => watchEdges\(frame, "x"\)\)/);
 });

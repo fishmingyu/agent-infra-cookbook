@@ -116,6 +116,10 @@ test("the workbench stands its columns side by side by its own width, so from 10
   // 1017 at 1100px, 975 at 1280px.
   assert.match(css, /\n\.rq-workbench \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\n\.request-main \{ container: rq-page \/ inline-size; \}\n@container rq-page \(min-width: 900px\) \{\n {2}\.rq-workbench \{ grid-template-columns: minmax\(340px, \.85fr\) minmax\(0, 1\.15fr\);/);
+  // Stacked, a response pane keeps one height and scrolls: the Raw response grew the workbench from 989 to 3,949px
+  // at 390, and a change of tab moved the page by thousands of pixels (R7-04).
+  assert.match(css, /@container rq-page \(max-width: 899px\) \{\n {2}\.rq-workbench \.rq-output-panel \{ height: 420px; overflow-y: auto; overscroll-behavior: contain; \}/);
+  assert.match(readLearn("request-ui.mjs"), /\.rq-workbench \[role=tabpanel\]"\)\]\.map\(\(panel\) => watchEdges\(panel\)\)/);
   // Where the reply's column cannot hold the four measurements on one line, they stand two by two.
   assert.match(css, /\n\.rq-response \{ container: rq-response \/ inline-size; \}\n@container rq-response \(400px <= width < 600px\) \{\n {2}\.rq-response > \.rq-metrics \{ display: grid; grid-template-columns: repeat\(2, max-content\);/);
   // Streaming's panel stands its answer beside its raw lines by the same width, and stacks them under it.

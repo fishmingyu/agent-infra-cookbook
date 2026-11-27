@@ -1551,6 +1551,13 @@ li {
 [data-fade="xy"][data-more~="left"] { --more-left: transparent; }
 [data-fade="xy"][data-more~="right"] { --more-right: transparent; }
 [data-fade]:focus-visible, [data-fade]:has([data-open] > [role="tooltip"]) { mask-image: none; }
+/* A box that scrolls is a stop for the keyboard, named for what it holds (nameScroller, edges.mjs), and takes the
+   book's ring as a button does; a figure's stage, which fills a card that clips it, takes it just inside its edge.
+   While it has the focus no edge fades, whatever rule fades it, so the ring is whole. */
+[data-more]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; mask-image: none !important; }
+:is(.lesson-diagram-scroll, .flow-viewport, .ss-chart, .ta-scroll, .so-map-frame, .tw-pane):focus-visible {
+  outline-offset: -2px;
+}
 
 /* Mobile sizes of what the desktop rules set from the scale. */
 @media (max-width: 720px) {

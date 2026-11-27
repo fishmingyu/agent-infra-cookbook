@@ -167,14 +167,20 @@ const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["c
 const NAMES = { interface: "Interface", loop: "Loop", tools: "Tools", client: "Model Client" };
 // The widest box, "prompt + schema" (130px), and a pixel either side of it on a line.
 const REST = 132;
+// The least width a part of the three-row layout takes: Model Client's mark and name, 113px, and 4px each side, as a
+// small phone pads a part (structured-output.css).
+const PART_LEAST = 121;
 export function toolLayout(width = 824) {
   const pitch = Math.min(338, (width - 148) / 2);
   if (pitch - 148 - 16 >= REST) {
     return { name: "wide", part: 148, width: 2 * pitch + 148, height: 144, spot: { interface: [0, 0], loop: [pitch, 0],
       tools: [2 * pitch, 0], client: [pitch, 100], model: [2 * pitch, 100] } };
   }
-  const right = Math.max(width - 132, 132 + 40);
-  return { name: right - 132 - 16 >= REST ? "narrow" : "dot", part: 132, width: right + 132, height: 236,
+  // On a small phone the parts narrow, as far as Model Client's name allows, so the two columns and the 40px between
+  // them fit the card and the map does not scroll (R7-09).
+  const part = Math.max(PART_LEAST, Math.min(132, Math.floor((width - 40) / 2)));
+  const right = Math.max(width - part, part + 40);
+  return { name: right - part - 16 >= REST ? "narrow" : "dot", part, width: right + part, height: 236,
     spot: { interface: [0, 0], loop: [0, 96], tools: [right, 96], client: [0, 192], model: [right, 192] } };
 }
 const WIDE = toolLayout();
@@ -313,7 +319,7 @@ function toolStage(frame, layout = WIDE) {
     : frame.phase === "reject" ? ["no", cross, frame.error.replace(/\.$/, "")] : ["", "", ""];
   const [tx, ty] = layout.spot.tools;
   const place = `left:${tx + layout.part}px;top:${ty + 52}px;--so-verdict-x:-100%`;
-  return `<div class="so-map-frame"><div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
+  return `<div class="so-map-frame" data-scroll-name="The parts the answer passes between"><div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
     layout.name}:${layout.width}" style="width:${layout.width}px;height:${layout.height}px" role="img"
     aria-label="The parts the answer passes between">
     <svg viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}"

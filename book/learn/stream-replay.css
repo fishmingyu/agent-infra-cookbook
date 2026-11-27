@@ -35,6 +35,8 @@
 /* One block per received line, ruled off like an event; a wrapped line hangs under its own start, and breaks at a
    space or after a comma between fields (fieldBreaks), inside a word only where the word alone is wider than the pane. */
 .stream-replay-raw { font: var(--text-xs) / 1.6 var(--mono); }
+/* The raw lines take the keyboard's focus to scroll, and the book's ring, inside the pane that clips them. */
+.stream-replay-raw:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* What a panel says while it holds nothing is a sentence of the page's, not data. */
 .stream-replay-empty { font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
 .stream-replay-raw p {

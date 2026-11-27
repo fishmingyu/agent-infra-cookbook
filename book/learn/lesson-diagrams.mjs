@@ -1,3 +1,4 @@
+import { markEdges } from "./edges.mjs";
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { glideFor, glidePage, MOTION, panAlong } from "./figure-motion.mjs";
@@ -156,7 +157,8 @@ export function lessonDiagramMarkup(id) {
   const figure = `<section class="walkthrough lesson-diagram${diagram.subtitle ? " has-outside-title" : ""}" data-lesson-diagram="${id}"
     aria-labelledby="lesson-diagram-title" tabindex="0">
     ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
-    <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
+    <div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
+      lessonDiagramScene(id, diagram, current, stage)}</div>
     <div class="figure-foot"><div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       now}</div></div>
     ${timelineMarkup(plan, stage)}</div>
@@ -636,13 +638,9 @@ export function mountLessonDiagram(root, id) {
     if (bars.length) measureTight();
     edges();
   };
-  // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css).
-  const edges = () => {
-    const more = [];
-    if (scroller.scrollLeft > 1) more.push("left");
-    if (scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1) more.push("right");
-    scroller.dataset.more = more.join(" ");
-  };
+  // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css), and it is a
+  // named stop for the keyboard (markEdges).
+  const edges = () => markEdges(scroller, "x");
   scroller.addEventListener("scroll", edges, { passive: true });
   const sizing = new ResizeObserver(() => fitScene());
   sizing.observe(scroller);

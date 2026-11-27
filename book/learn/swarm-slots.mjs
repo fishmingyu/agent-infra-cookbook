@@ -65,7 +65,7 @@ export function swarmSlotsMarkup() {
     </header>
     <div class="ss-metrics">${metric("table", "Table complete at")}${metric("answer", "Parent answers at")}${
       metric("requests", "Clerk requests")}${metric("atOnce", "At most at once")}</div>
-    <div class="ss-chart">
+    <div class="ss-chart" data-scroll-name="The slots over time">
       <div class="ss-axis"><span class="ss-name">Time Units</span><div class="ss-ticks">${ticks.map((tick) =>
         `<span data-tick="${tick}" style="--tick:${tick}"${tick > axisSpan(START) ? ' class="is-past"' : ""}>${tick}</span>`)
         .join("")}</div></div>

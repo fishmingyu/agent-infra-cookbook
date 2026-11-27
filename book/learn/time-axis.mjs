@@ -52,7 +52,7 @@ export function timeAxisMarkup() {
   return `<section class="walkthrough time-axis" aria-label="What a search finds, day by day" style="--now:${START}">
     <header class="tw-head"><h2>What a Search Finds, Day by Day</h2></header>
     <div class="ta-body">
-      <div class="ta-scroll">
+      <div class="ta-scroll" data-scroll-name="The saves, day by day">
         <div class="ta-grid">
           <span class="ta-corner">saved under</span>
           ${DAYS.map((day, index) => `<span class="ta-day" data-day="${index}">${day}</span>`).join("")}
@@ -121,8 +121,11 @@ export function mountTimeAxis(root) {
     const view = scroller.getBoundingClientRect();
     const span = (node) => { const box = node.getBoundingClientRect();
       return [box.left - view.left + scroller.scrollLeft, box.right - view.left + scroller.scrollLeft]; };
-    const left = axisScroll([el.querySelector(`[data-day="${day}"]`), ...foundOn(day)
-      .map((id) => el.querySelector(`[data-save="${id}"]`))].map(span), { left: scroller.scrollLeft,
+    // A save shows whole where its words and how it ends show: from its start to the end of the longer of the two,
+    // which on a small phone, its two lines one over the other, is less than its two days (R7C-02).
+    const words = (node) => [span(node)[0], Math.max(...[...node.children].map((child) => span(child)[1]))];
+    const left = axisScroll([span(el.querySelector(`[data-day="${day}"]`)), ...foundOn(day)
+      .map((id) => words(el.querySelector(`[data-save="${id}"]`)))], { left: scroller.scrollLeft,
       width: scroller.clientWidth, key: el.querySelector(".ta-corner").offsetWidth, fade: 28,
       max: scroller.scrollWidth - scroller.clientWidth });
     if (left !== null) scroller.scrollTo({ left,

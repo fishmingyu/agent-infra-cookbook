@@ -51,7 +51,9 @@ export const codeBreaks = (text) => text.replace(CODE_BREAKS, "$&<wbr>");
 // A shell command wraps only between its words, each word whole where it fits its line (`.cmd-word`, styles.css), so
 // a flag never breaks after its dashes (`--` / `sandbox`) as a browser would break a hyphen. `text` is escaped; what a
 // reader copies is the command as it is.
-export const commandWords = (text) => text.split(" ").map((word) => `<span class="cmd-word">${word}</span>`).join(" ");
+// A module path wider than its line breaks only after a dot between its names (`examples.` / `66_message_history`).
+export const commandWords = (text) => text.split(" ").map((word) =>
+  `<span class="cmd-word">${word.replace(/(?<=[A-Za-z_]\w*)\.(?=\w)/g, ".<wbr>")}</span>`).join(" ");
 export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\/span>):/g, "$&<wbr>");
 
 // Python source, one line or many. The name after def or class is the defined name.

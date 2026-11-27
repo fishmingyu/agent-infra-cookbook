@@ -308,7 +308,7 @@
 }
 /* What a request read from its provider's cache, as Prompt Caching plays it: a bracket under the track from its start
    to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colours. */
-.player-track.has-cache {
+.player-track:is(.has-cache, .can-cache) {
   margin-bottom: 12px;
 }
 .player-track.has-cache::after {
@@ -381,6 +381,15 @@
    and status stand under its text, as on a phone, so the text keeps the room its code needs to wrap whole. */
 @container player-log (max-width: 440px) {
   .player-row:is(.is-call, .is-approval, .is-child) .player-size {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
+}
+/* Narrower still, as a 360px phone leaves the log, a message's or a step's size ("+1 msg") stands under its text too,
+   so its code has the row's width to wrap whole ("fetch_contacts", `r["message"])`). */
+@container player-log (max-width: 320px) {
+  .player-row .player-size:not(:empty) {
     grid-row: 2;
     grid-column: 2 / 4;
     justify-self: start;

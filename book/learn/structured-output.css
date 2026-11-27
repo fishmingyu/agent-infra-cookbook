@@ -158,7 +158,7 @@
 .so-generated-text { display: inline-block; flex: none; min-width: 0; white-space: pre; }
 .so-generated-text.is-typing { overflow: hidden; }
 /* On a small phone (360px) the answer's box keeps less room at its sides, so the whole answer stands in it. */
-@media (max-width: 380px) { .so-generated pre { padding-inline: 12px; } }
+@media (max-width: 380px) { .so-generated pre { padding-inline: 12px; } .so-spot > .sf-part { padding-inline: 4px; } }
 .so-fragment { position: relative; z-index: 2; display: inline-block; color: var(--accent-ink); }
 [data-output-prefix] { display: inline-block; }
 .so-caret {

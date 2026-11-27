@@ -43,7 +43,7 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   for (const [tool, takes] of [["multiply", ["a", "b"]], ["get_json", ["url"]]]) {
     const picked = toolsStep(0, tool);
     // The definition shown comes first; every other is laid unseen under it, so the pane keeps one height.
-    const [seen, ...unseen] = picked.panes.split("Tool definition")[1].split('<div class="is-unseen" aria-hidden="true">');
+    const [seen, ...unseen] = picked.panes.split("Tool definition</h4>")[1].split('<div class="is-unseen" aria-hidden="true">');
     const shown = text({ panes: seen });
     assert.equal(unseen.length, 3, tool);
     assert.match(shown, new RegExp(`"name": "${tool}"`), tool);
@@ -99,6 +99,10 @@ test("a film's row wraps code between its calls and fields, never inside a name 
     '<span class="player-word">over-100</span> 1/3 · <span class="player-word">oslo-taxi</span> 3/3');
   assert.match(readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8"),
     /\.player-label \.player-word \{ white-space: nowrap; \}/);
+  // A call too long to stay whole keeps its last word with the brackets that close it, so at 360px Message History
+  // reads `append(` / `r["message"])`, never `r["message"]` / `)` (R7-05).
+  assert.equal(rowLabel('messages.append(r["message"]) · 2 msgs'),
+    'messages.<wbr>append(<wbr>r[&quot;<span class="player-word">message&quot;])</span> · 2 msgs');
   // An empty call is never parted from its closing bracket.
   assert.equal(rowLabel("ask_model() · 1 msg"), '<span class="player-call">ask_model()</span> · 1 msg');
   // A line may break before and after a call's box (a word's span is no box): in every film's every row, the box
@@ -117,6 +121,9 @@ test("a film's row wraps code between its calls and fields, never inside a name 
   // call such as `expense(member="bo")` keeps the room to wrap whole.
   assert.match(css, /\.player-log-box \{[^}]*container: player-log \/ inline-size;/);
   assert.match(css, /@container player-log \(max-width: 440px\) \{\n {2}\.player-row:is\(\.is-call, \.is-approval, \.is-child\) \.player-size \{\n {4}grid-row: 2;\n {4}grid-column: 2 \/ 4;/);
+  // As narrow as a 360px phone leaves the log, every row's size stands under its text: a step's "+1 msg" kept Async
+  // Tools' label to 100px, which broke "fetch_contac" / "ts" (R7-06).
+  assert.match(css, /@container player-log \(max-width: 320px\) \{\n {2}\.player-row \.player-size:not\(:empty\) \{\n {4}grid-row: 2;\n {4}grid-column: 2 \/ 4;/);
 });
 
 test("a film's code wraps under its line's start where a row may wrap, never inside a name", () => {

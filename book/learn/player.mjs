@@ -27,8 +27,16 @@ const breakable = codeBreaks;
 // A hyphenated name (`oslo-taxi`, `2026-08-31`) is one word, never broken at its hyphen (`.player-word`).
 const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/, "").length;
 const words = (markup) => breakable(markup.replace(/\w+(?:-\w+)+/g, '<span class="player-word">$&</span>'));
+// A call too long to stay whole keeps its last word with the brackets and quotes that close it, one word, so where it
+// breaks no line starts with them: `messages.append(` / `r["message"])`, never `r["message"]` / `)` (R7-05).
+const CLOSING = /[\w-]*(?:&quot;|&#39;)?[)\]]+(?:[),:;\]]|&quot;|&#39;)*$/;
+const closed = (part) => {
+  const tail = part.match(CLOSING)?.[0];
+  return tail ? `${words(part.slice(0, -tail.length))}<span class="player-word">${tail}</span>` : words(part);
+};
 export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\)[),:;\]]*)/).map((part, index) =>
-  index % 2 && drawn(part) <= 24 ? `<span class="player-call">${words(part)}</span>` : words(part)).join("");
+  !(index % 2) ? words(part) : drawn(part) <= 24 ? `<span class="player-call">${words(part)}</span>` : closed(part))
+  .join("");
 
 const glyphs = {
   play: "M5 3.5v9l7.5-4.5L5 3.5Z",
@@ -129,11 +137,20 @@ export { showLines, snapToLine };
 // (`lines`), and said to be an outline of that file where it is a sketch of it.
 // The link under a film's code: the file and lines that hold it, "in outline" for a sketch of the runtime's code, or
 // what the box holds instead (`shows`), such as the request an example builds.
+// The film's code box, as a stop for the keyboard where it scrolls, is named as that link names it.
+export const codeName = ({ source, lines, shows }) =>
+  `${source}, ${lines ? `lines ${lines[0]}–${lines[1]}` : shows ?? "in outline"}`;
 export const sourceLink = ({ source, lines, shows }) => {
   const [href, kind] = lines ? [`#L${lines[0]}-L${lines[1]}`, `lines ${lines[0]}–${lines[1]}`] : ["", shows ?? "in outline"];
   return `<a href="${onGitHub(source)}${href}" rel="noopener"><span>${escape(source)},</span><span class="player-code-kind">${
     kind} ${glyph("external")}</span></a>`;
 };
+
+// The bars a film reads from a provider's cache in some event of some run: each keeps the row its bracket stands in
+// from the first event (`.can-cache`), so the film never grows when the first cached part arrives (R7C-01).
+export const cachedBars = (id) => new Set(everySetting(films[id]).flatMap((settings) => events(id, settings).events)
+  .flatMap((event) => Object.entries(event.bars ?? {})).filter(([, segments]) => segments.some((s) => s.cached))
+  .map(([key]) => key));
 
 export function playerMarkup(id, { trace = false } = {}) {
   const spec = films[id];
@@ -144,6 +161,7 @@ export function playerMarkup(id, { trace = false } = {}) {
   // A lean film has a head of one line: its title, and its setting at the right. It shows
   // no count, and its bars carry their names at the left and no total. Every Run trace is lean.
   const lean = Boolean(spec.lean) || trace;
+  const caches = cachedBars(id);
   const settings = !spec.controls.length ? "" : `<div class="player-settings">${spec.controls
       .map(
         (control) =>
@@ -173,7 +191,8 @@ export function playerMarkup(id, { trace = false } = {}) {
         return `<div class="player-bar${lean ? " is-side" : ""}${usage ? " has-usage" : ""}" data-bar-row="${bar.key}">
           <div class="player-bar-label"><span>${escape(bar.label)}</span>${
             usage && !lean ? usage : `<span data-bar-total="${bar.key}"${lean || usage ? " hidden" : ""}></span>`}</div>
-          <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div></div>${lean ? usage : ""}<div class="player-legend" data-bar-legend="${bar.key}"></div></div>`;
+          <div class="player-track${caches.has(bar.key) ? " can-cache" : ""}"><div class="player-segs" data-bar="${
+            bar.key}"></div></div>${lean ? usage : ""}<div class="player-legend" data-bar-legend="${bar.key}"></div></div>`;
       })
       .join("")}</div>
     <div class="player-body">
@@ -182,7 +201,7 @@ export function playerMarkup(id, { trace = false } = {}) {
         <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
-        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre>${sourceLink(spec)}</div>
+        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre data-scroll-name="${escape(codeName(spec))}"><code>${codeMarkup(view?.code || run.code)}</code></pre>${sourceLink(spec)}</div>
         <div class="player-now" data-now></div>
         <div class="player-key" ${trace ? "hidden" : ""}>
           <span class="label">${trace ? "Completed phase" : "Key point"}</span><p data-key-point></p></div>
