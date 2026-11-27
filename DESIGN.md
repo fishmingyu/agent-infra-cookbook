@@ -221,8 +221,12 @@ The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
 options; Input and its User message label share one line above the list of preset
 messages. Each configuration entry has a help control showing its short explanation on
-hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
-and view tabs have hover descriptions. The response leads the inspector, with
+hover, keyboard focus or tap, connected with `aria-describedby`, its focus ring hugging the round button so it
+stands clear of the label; one opened by focus, from Tab or a tap, stays while the button has it and follows the
+button as the page scrolls it into view. Elapsed and
+Tokens say how they are counted with the same control; the other metrics and the view tabs have hover
+descriptions. The Output limit's code name, `max_tokens`, gives way only where the form's own column is under 410px
+wide, whatever the window. The response leads the inspector, with
 Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
 switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
 sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply
@@ -235,7 +239,10 @@ its own over the response's tabs; it comes before them in the page, so focus mee
 What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height.
-On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
+The form and the response stand side by side where the workbench is 900px wide or more, whatever the window (a
+container query), so from 1024px, under the drawer, as beside the sidebar at 1280px; under that the form stands over
+the response. Where the response's column is too narrow for the four metrics on one line, they stand two by two.
+Side by side it is as tall as its form needs, 600, or the window under the top bar where that is less; each
 column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
 as a tab that is not one; Reset is a plain button. The measurement
 row stays at its bottom edge. The active output fills the right column. Each column's view scrolls on its own under
@@ -370,8 +377,8 @@ is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step 
 
 The Request workbench uses a configuration column and a wider inspection column
 inside one outlined surface. Request preview, last-sent snapshot and response
-remain distinct. On wide screens the workbench keeps one height, with its tabs and metrics in view and each column's
-view scrolling on its own; input edits do not clear the last response. Optional fields expand
+remain distinct. Where its two columns stand side by side the workbench keeps one height, with its tabs and metrics
+in view and each column's view scrolling on its own; input edits do not clear the last response. Optional fields expand
 in the configuration column. Status uses text as well as semantic colour.
 
 - **The mark:** an open ring with a dot in its opening, and in it one stroke that goes round once, crosses itself at
@@ -702,7 +709,9 @@ response on the left, the raw response, the raw request and the stream events on
 carries the switch and Send on its row, outside the card, so the card holds only what comes back; the state of a
 send stands in the status row, as in the first lesson, with the tool call's: arriving while its arguments stream,
 ready to run once the response has finished. The switch turns the stream off, and the same response then arrives
-whole. It sends nothing, and says so in one line under the card.
+whole. It sends nothing, and says so in one line under the card. Its two sides stand side by side by the same rule
+as the first lesson's workbench, where the card is 900px wide or more, and one over the other under that; Elapsed
+and Tokens have the same help buttons.
 
 A film's code is coloured by the book's one rule for code, described under
 "Colors". Source links use secondary colour, and the

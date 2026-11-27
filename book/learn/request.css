@@ -16,10 +16,12 @@
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
 .rq-footer a { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-footer a:hover { text-decoration: underline; }
-.rq-workbench { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(0, 1.15fr); align-items: stretch; border-radius: var(--radius-card); box-shadow: var(--raise); outline: 1px solid transparent; overflow: clip; }
+/* The form stands over the response; where the workbench is wide enough, the two stand side by side (the container
+   query at the foot of this sheet). */
+.rq-workbench { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; border-radius: var(--radius-card); box-shadow: var(--raise); outline: 1px solid transparent; overflow: clip; }
 /* The workbench is a region a keyboard can reach; its ring replaces the card's unseen outline. */
 .rq-workbench:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rq-config { background: var(--surface); border-right: 1px solid var(--line-strong); }
+.rq-config { background: var(--surface); border-bottom: 1px solid var(--line-strong); }
 .rq-section-heading { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 .rq-section-heading h2 { font-size: var(--text-sm); font-weight: 600; margin: 0; }
 .rq-text-button, .rq-theme { border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; padding: 10px 6px; cursor: pointer; font-size: var(--text-xs) !important; }
@@ -83,7 +85,8 @@
 .rq-status[data-state=loading] { color: var(--accent-ink); }
 .rq-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr 1.4fr; padding: 18px 24px; border-bottom: 1px solid var(--line); gap: 12px; }
 .rq-metrics div { display: grid; gap: 4px; }
-.rq-metrics span { color: var(--faint); font-size: var(--text-xs); }
+/* A measurement's name; its help button and the explanation that opens are spans of their own. */
+.rq-metrics div > span:first-child { color: var(--faint); font-size: var(--text-xs); }
 /* A status, a code and a count are values, set in the sans with figures of one width. */
 .rq-metrics output { font: var(--text-sm) var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rq-tabs { display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
@@ -131,8 +134,7 @@
 @media (max-width: 1000px) { .rq-heading { align-items: start; } .rq-section-heading, .rq-config fieldset { padding-left: 18px; padding-right: 18px; } }
 @media (max-width: 720px) {
   .rq-heading { display: block; } .rq-heading h1 { font-size: var(--text-xl); }
-  .rq-workbench { grid-template-columns: 1fr; }
-  .rq-config { border-right: 0; border-bottom: 1px solid var(--line-strong); } .rq-heading p:not(.lesson-meta) { font-size: var(--text-sm); }
+  .rq-heading p:not(.lesson-meta) { font-size: var(--text-sm); }
   .request-page .brand-sub { display: none; } .request-page .brand > span { font-size: var(--text-sm); }
   .request-page .brand-mark { width: 24px; height: 24px; }
   .request-page .topbar { padding: 0 16px; gap: 12px; flex-wrap: wrap; height: auto; min-height: 64px; }
@@ -156,10 +158,6 @@
   padding-top: 28px;
   padding-bottom: 24px;
 }
-@media (max-width: 1100px) {
-  .request-embedded .rq-workbench { grid-template-columns: 1fr; }
-  .request-embedded .rq-config { border-right: 0; border-bottom: 1px solid var(--line-strong); }
-}
 @media (max-width: 720px) {
   .rq-heading .rq-primary { margin-top: 18px; }
 }
@@ -168,12 +166,8 @@
 .rq-config .rq-input-heading label { margin: 0; font-weight: 400; }
 .rq-config .rq-input-heading + textarea { clear: both; }
 
-.rq-limit-row > label { white-space: nowrap; }
 .rq-limit-row .rq-limit-value { margin: 0; flex: 0 0 auto; }
 .rq-limit-value input { width: 72px !important; }
-@media (max-width: 720px) {
-  .rq-limit-row > label code { display: none; }
-}
 
 /* Keep the live reply and its send action together; inspect the payload on demand. */
 .rq-inspect { position: static; }
@@ -189,11 +183,15 @@
   min-height: 24px; min-width: 24px; border: 0; border-radius: var(--radius-pill); background: transparent;
   color: var(--faint); cursor: help; }
 .rq-help-trigger:hover, .rq-help-trigger:focus-visible { color: var(--ink); background: var(--hover); }
+/* A help button's ring hugs the round button, so it stands clear of the words on either side of it. */
+.request-page .rq-help-trigger:focus-visible { outline-offset: 0; }
 /* A choice of message: the browser's own control is drawn flat, as a field of the form, with a chevron of the book's
    icons at its end. The chevron is a mask, so it takes its colour from the tokens. */
 .rq-select { position: relative; display: block; }
 .rq-select > select { appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
-  border-radius: var(--radius); box-shadow: 0 1px 2px var(--hover); transition: border-color 120ms ease-out; }
+  border-radius: var(--radius); box-shadow: 0 1px 2px var(--hover); transition: border-color 120ms ease-out;
+  /* A message longer than the column ends in an ellipsis, never cut through a letter; the list shows it whole. */
+  text-overflow: ellipsis; }
 .rq-select > select:hover { border-color: var(--wire); }
 .rq-select::after {
   content: ""; position: absolute; top: 50%; right: 12px; width: 16px; height: 16px; margin-top: -8px;
@@ -208,10 +206,14 @@
 .rq-hint[data-open] .rq-tooltip { visibility: visible; }
 .rq-config .rq-input-heading .rq-label-with-help { flex: 1; }
 .rq-config .rq-limit-row > .rq-label-with-help > label { flex: 0 1 auto; white-space: nowrap; }
-.rq-limit-row .rq-label-with-help { gap: 2px; }
-@media (max-width: 1100px) { .rq-inspect { position: static; } }
-@media (max-width: 720px) {
+/* The Output limit row holds its label, the field's name in code, the help button, the count and the switch on one
+   line, some 360 wide. Where the form's own column is too narrow for all of them, whatever the window, the code name
+   gives way. */
+.rq-config { container: rq-form / inline-size; }
+@container rq-form (max-width: 409px) {
   .rq-limit-row > .rq-label-with-help code { display: none; }
+}
+@media (max-width: 720px) {
   .rq-response .rq-section-heading { padding-left: 18px; padding-right: 18px; }
 }
 /* Send comes before the response's tabs, as the reader goes from the form to sending to what came back; beside the
@@ -234,14 +236,22 @@
 .rq-metrics { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
   gap: 6px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 0; }
 .rq-metrics div { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.rq-metrics span, .rq-metrics output { font-size: var(--text-xs); }
+.rq-metrics div > span:first-child, .rq-metrics output { font-size: var(--text-xs); }
+/* Elapsed and Tokens say how they are counted with a help button, as the form's options do; it stands centred on
+   the line and takes no more of the row's height than the words. */
+.rq-metrics .rq-hint { align-self: center; margin-block: -3px; }
+/* Where the reply's column is too narrow for the four measurements on one line, they stand two by two, in two
+   columns, rather than leaving Tokens alone on a second line. A phone's column wraps them as they fit. */
+.rq-response { container: rq-response / inline-size; }
+@container rq-response (400px <= width < 600px) {
+  .rq-response > .rq-metrics { display: grid; grid-template-columns: repeat(2, max-content); justify-content: space-between; }
+}
 /* A value that updates is as wide as the longest it shows: "Request failed", a scripted reply's "3.78 s" and
    "13 in · 22 out". A reply then moves none of the values across the row. */
 .rq-response > .rq-metrics output { min-width: 3ch; }
 .rq-response > .rq-metrics #status, .rq-response > .rq-metrics #usage { min-width: 14ch; }
 .rq-response > .rq-metrics #elapsed { min-width: 6ch; }
 #finish { font-size: var(--text-xs); }
-@media (max-width: 1400px) { .rq-limit-row > .rq-label-with-help code { display: none; } }
 @media (max-width: 720px) {
   .rq-metrics { justify-content: flex-start; gap: 6px 14px; padding: 9px 18px; }
 }
@@ -264,12 +274,17 @@
 }
 .rq-response > .rq-metrics { flex-shrink: 0; }
 
-/* Side by side, the workbench keeps one height, with its tabs over each column and the measurements under the reply
-   always in view. Each column's view scrolls on its own under its tabs, so opening More options scrolls the form and
-   not the reply, and a long list of events scrolls the events and not the form; the edge a view holds more past
-   fades (edges.mjs), so no line is cut through its letters at the tabs or the measurements. */
-@media (min-width: 1101px) {
-  .rq-workbench { height: var(--workbench-height); grid-template-rows: minmax(0, 1fr); overflow: clip; }
+/* The form and the response stand side by side where the workbench is 900 wide or more, whatever the window: from
+   1024px the sidebar is a drawer, so the card is as wide there as beside the sidebar at 1280px. Side by side, the
+   workbench keeps one height, with its tabs over each column and the measurements under the reply always in view.
+   Each column's view scrolls on its own under its tabs, so opening More options scrolls the form and not the reply,
+   and a long list of events scrolls the events and not the form; the edge a view holds more past fades (edges.mjs),
+   so no line is cut through its letters at the tabs or the measurements. */
+.request-main { container: rq-page / inline-size; }
+@container rq-page (min-width: 900px) {
+  .rq-workbench { grid-template-columns: minmax(340px, .85fr) minmax(0, 1.15fr); height: var(--workbench-height);
+    grid-template-rows: minmax(0, 1fr); overflow: clip; }
+  .rq-config { border-right: 1px solid var(--line-strong); border-bottom: 0; }
   .rq-config, .rq-response { display: flex; flex-direction: column; min-height: 0; }
   .rq-inspect { min-height: 0; }
   .rq-workbench [role="tabpanel"] { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

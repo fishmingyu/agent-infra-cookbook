@@ -102,7 +102,13 @@
         </div>
         <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" hidden><pre id="raw" tabindex="0">No response received.</pre></div>
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
-        <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div title="Seconds from clicking Send until the reply is complete."><span>Elapsed</span><output id="elapsed">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
+        <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><span class="rq-hint">
+          <button type="button" class="rq-help-trigger" aria-label="Explain elapsed time" aria-describedby="elapsed-help">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
+          <span id="elapsed-help" class="rq-tooltip" role="tooltip">Seconds from clicking Send until the reply is complete.</span></span><output id="elapsed">—</output></div><div><span>Tokens</span><span class="rq-hint">
+          <button type="button" class="rq-help-trigger" aria-label="Explain tokens" aria-describedby="usage-help">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
+          <span id="usage-help" class="rq-tooltip" role="tooltip">Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words.</span></span><output id="usage">—</output></div></div>
       </section>
 
     </div>

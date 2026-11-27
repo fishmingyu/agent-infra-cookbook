@@ -68,14 +68,19 @@
   color: var(--faint);
   font-size: var(--text-xs);
 }
+/* The answer and the raw lines stand one over the other where the card is under 900 wide, whatever the window, as
+   the first lesson's workbench stacks its form over its response. */
+.stream-replay-card { container: stream-replay / inline-size; }
+@container stream-replay (max-width: 899px) {
+  .stream-replay-split { grid-template-columns: minmax(0, 1fr); }
+  .stream-replay-side + .stream-replay-side { border-left: 0; border-top: 1px solid var(--line); }
+  .stream-replay .rq-output-panel { height: 280px; }
+  .stream-replay #panel-answer { height: 400px; }
+}
 @media (max-width: 760px) {
   /* Send stays at the right of the Try It row; the switch takes a row of its own. */
   .stream-replay-actions { display: contents; }
   .stream-replay-actions .rq-primary { order: 1; margin-left: auto; }
   .stream-replay-actions .rq-toggle-row { order: 2; width: 100%; justify-content: space-between; }
-  .stream-replay-split { grid-template-columns: minmax(0, 1fr); }
-  .stream-replay-side + .stream-replay-side { border-left: 0; border-top: 1px solid var(--line); }
-  .stream-replay .rq-output-panel { height: 280px; }
-  .stream-replay #panel-answer { height: 400px; }
   .stream-replay .rq-metrics { gap: 10px 32px; padding: 14px 18px; }
 }

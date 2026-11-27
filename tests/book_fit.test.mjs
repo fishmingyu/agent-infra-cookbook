@@ -174,8 +174,8 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   assert.ok(thursday + 84 <= day(3)[0] && day(4)[1] <= thursday + 314 - 28, String(thursday));
   assert.equal(axisScroll([day(0), [day(0)[0], day(1)[1]]], view), null);
   // Talk to an LLM's workbench: side by side each column's view scrolls on its own under its tabs (R5-02).
-  const wide = block(read("request.css"), "@media (min-width: 1101px)", "tabpanel");
-  assert.match(wide, /\.rq-workbench \{ height: var\(--workbench-height\); grid-template-rows: minmax\(0, 1fr\); overflow: clip; \}/);
+  const wide = block(read("request.css"), "@container rq-page (min-width: 900px)", "tabpanel");
+  assert.match(wide, /\.rq-workbench \{ grid-template-columns: [^;]+; height: var\(--workbench-height\);\s+grid-template-rows: minmax\(0, 1fr\); overflow: clip; \}/);
   assert.match(wide, /\.rq-workbench \[role="tabpanel"\] \{ flex: 1 1 0; min-height: 0; overflow-y: auto;/);
   assert.match(read("request-ui.mjs"), /root\.querySelectorAll\("\.rq-workbench \[role=tabpanel\]"\)\]\.map\(\(panel\) => watchEdges\(panel\)\)/);
   // Streaming's raw lines stand with the newest block's top at the panel's top, on a line's top (R5-03).

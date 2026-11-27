@@ -6,6 +6,7 @@ import { fieldBreaks, hangingLines, hangStyle, highlightJSON } from "./highlight
 import { acceptResponse, clipped, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
 import { lineTops, snapToLine, watchEdges } from "./edges.mjs";
+import { mountHints } from "./hints.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 
 // Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
@@ -89,6 +90,10 @@ const escape = (value) =>
   String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** What a panel says while it holds nothing. */
 const note = (text) => `<span class="stream-replay-empty">${escape(text)}</span>`;
+/** A help button and the explanation it opens on hover, focus or a tap (hints.mjs), as the first lesson's has. */
+const hint = (id, label, text) => `<span class="rq-hint"><button type="button" class="rq-help-trigger" aria-label="${
+  label}" aria-describedby="${id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span id="${
+  id}" class="rq-tooltip" role="tooltip">${escape(text)}</span></span>`;
 
 export function streamReplayMarkup() {
   // The section's own heading hands the panel to the reader, with the switch and Send on its row; the card under it
@@ -114,7 +119,7 @@ export function streamReplayMarkup() {
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>
-    <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div><div title="A call’s arguments arrive in pieces too, so the app runs it only once the response has finished."><span>Tool call</span><output id="call-state">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
+    <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span>${hint("elapsed-help", "Explain elapsed time", "Seconds from clicking Send until the reply is complete.")}<output id="elapsed">—</output></div><div title="A call’s arguments arrive in pieces too, so the app runs it only once the response has finished."><span>Tool call</span><output id="call-state">—</output></div><div><span>Tokens</span>${hint("usage-help", "Explain tokens", "Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words.")}<output id="usage">—</output></div></div>
     </div>
     <p class="stream-replay-note">A scripted model answers here. Its replies are written in advance, and no request leaves this page.</p>
   </section>`;
@@ -257,9 +262,11 @@ export function mountStreamReplay(root) {
   showView(saved.view);
   preview();
   const releaseEdges = [...box.querySelectorAll(".rq-output-panel")].map((panel) => watchEdges(panel));
+  // Elapsed and Tokens say how they are counted with a help button, as the first lesson's measurements do.
+  const hints = mountHints(box);
   if (saved.times.length) play();
   return () => {
     active = false; clearInterval(timer); box.removeEventListener("click", onClick); releaseTabs();
-    releaseEdges.forEach((release) => release());
+    releaseEdges.forEach((release) => release()); hints.release();
   };
 }

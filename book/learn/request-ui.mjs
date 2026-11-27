@@ -3,6 +3,7 @@ import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSS
   from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 import { watchEdges } from "./edges.mjs";
+import { mountHints } from "./hints.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
@@ -21,31 +22,8 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   window.addEventListener("resize", fitWorkbench, { signal: lifetime.signal });
   fitWorkbench();
 
-  const hints = [...root.querySelectorAll(".rq-hint")];
-  function closeHints(except) {
-    for (const hint of hints) if (hint !== except) hint.removeAttribute("data-open");
-  }
-  function showHint(hint) {
-    closeHints(hint);
-    const tip = hint.querySelector(".rq-tooltip"), box = hint.getBoundingClientRect();
-    hint.dataset.open = "";
-    const width = tip.offsetWidth, height = tip.offsetHeight;
-    tip.style.left = `${Math.max(12, Math.min(box.left, innerWidth - width - 12))}px`;
-    tip.style.top = `${box.bottom + height + 8 < innerHeight ? box.bottom + 6 : box.top - height - 6}px`;
-  }
-  for (const hint of hints) {
-    const trigger = hint.querySelector("button");
-    hint.addEventListener("mouseenter", () => showHint(hint));
-    hint.addEventListener("mouseleave", () => hint.removeAttribute("data-open"));
-    trigger.addEventListener("focus", () => showHint(hint));
-    trigger.addEventListener("blur", () => hint.removeAttribute("data-open"));
-    trigger.addEventListener("click", () => showHint(hint));
-    trigger.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeHints(); }
-    });
-  }
-  window.addEventListener("scroll", () => closeHints(), { capture: true, signal: lifetime.signal });
-  window.addEventListener("resize", () => closeHints(), { signal: lifetime.signal });
+  // The form's options and the measurements under the reply each explain themselves with a help button.
+  const hints = mountHints(root);
 
   const fields = { message: "message", stream: "stream", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
@@ -166,7 +144,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   });
   $("request-form").addEventListener("submit", async event => {
     event.preventDefault(); if (busy) return;
-    closeHints();
+    hints.close();
     let body; try { body = requestBody(state); } catch { preview(); return; }
     busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; started = performance.now();
     $("response-error").hidden = true; $("empty").hidden = true; $("answer-result").hidden = false;
@@ -201,14 +179,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       busy = false; controls.forEach(control => { control.disabled = false; }); syncForm(); preview();
     }
   });
-  root.addEventListener("pointerdown", event => {
-    if (!event.target.closest(".rq-hint")) closeHints();
-  }, { signal: lifetime.signal });
   syncForm(); themeLabel(); preview();
   // Side by side, each column's view scrolls under its tabs on its own, and fades the edge it holds more past.
   const releaseEdges = [...root.querySelectorAll(".rq-workbench [role=tabpanel]")].map((panel) => watchEdges(panel));
   return () => {
-    active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort();
+    active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort(); hints.release();
     releaseTabs.forEach((release) => release());
     releaseEdges.forEach((release) => release());
   };
