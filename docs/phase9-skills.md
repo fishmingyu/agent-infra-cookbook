@@ -19,6 +19,9 @@ uv run python -m examples.17_skills
 uv run python -m examples.69_tool_search
 ```
 
+`17_skills` writes three skills to disk and runs a catalog without tool search: the system prompt lists each skill
+under `Catalog.listing`'s heading, the model reads the calendar skill with `read_skill`, then searches the calendar
+before it cancels, and the other two skills are never read, as the book's Skills figure draws it.
 `69_tool_search` holds a hundred tools, keeps `bash` resident and names twelve groups. A search for "calendar"
 finds three tools, two of them are called through call_tool, and 96 definitions are never sent, as the book's Tool
 Search figure draws it.

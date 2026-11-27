@@ -334,3 +334,25 @@ test("a pill resting in a part stands inside it and never on the part's name", (
   }
   assert.deepEqual(wrong, []);
 });
+
+test("a line's name between two parts stays in the gap between them, held at 11px on a stage shrunk to its card", () => {
+  // At 1100 pixels a flow figure's card has 763 pixels for its stage; a line's name is scaled back up to 11px on the
+  // screen (LEAST_NAME), so on a shrunk stage it takes more of the stage. A lower-case name in the book's sans is
+  // about 0.42em a letter: "instructions" measured 55px at 11px.
+  const ROOM = 763, LETTER = 0.42 * 11;
+  const wrong = [];
+  for (const id of course.lessons.map((item) => item.id).filter(hasFlow)) {
+    const figure = flowMarkup(id);
+    const zoom = Math.min(1, ROOM / Number(figure.match(/<svg class="flow-lines" width="(\d+)"/)[1]));
+    for (const [, edge, x, y, name] of figure.matchAll(
+      /<text class="flow-edge-label[^"]*" data-edge-label="([^"]+)"[^>]*\s+x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([^<]+)</g)) {
+      // Only a line that runs straight across between two parts has a gap the name must fit.
+      const run = figure.match(new RegExp(`data-edge="${edge}"\\s+d="M(\\d+) (\\d+)H(\\d+)"`));
+      if (!run || Math.abs(Number(run[2]) - Number(y)) > 24) continue;
+      const [from, to] = [Number(run[1]), Number(run[3])].sort((a, b) => a - b);
+      const half = (name.length * LETTER) / zoom / 2;
+      if (Number(x) - half < from || Number(x) + half > to) wrong.push(`${id} · ${edge} "${name}" needs ${Math.round(half * 2)} of ${to - from}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});

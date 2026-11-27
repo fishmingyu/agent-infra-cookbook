@@ -101,7 +101,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
-| [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
+| [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety`, `70_isolation` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children`, `56_async_subagents` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
@@ -133,6 +133,7 @@ contracts, open pull requests and work that still needs an implementation.
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
+`70_isolation` runs three commands in the sandbox the machine has, with a stand-in key file, and none without one;
 `10_subagents` and `11_mcp` to `26_decisions` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
 `27_swarm_scheduling` is always offline and terminates real local worker processes

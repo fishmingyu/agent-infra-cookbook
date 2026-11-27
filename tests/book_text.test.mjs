@@ -81,3 +81,10 @@ test("the design notes and the reference name the lessons with resources by the 
     assert.ok(text.includes(list), `${doc} names the lessons with resources as ${list}`);
   }
 });
+
+test("a summary carries a bold focus only in a lesson with resources; any other is a plain sentence or a question", () => {
+  for (const lesson of course.lessons) {
+    if (lesson.resources?.length) assert.match(lesson.summary, /\*\*.+\*\*/, lesson.id);
+    else assert.match(lesson.summary, /^[^*]+[.?]$/, `${lesson.id}: ${lesson.summary}`);
+  }
+});

@@ -627,9 +627,11 @@ const LEAD = {
         title: "What the model sees",
         sub: "The same three things as for any tool",
         text: "To the model, a server’s tool **looks like any other**, with a name, a description and parameters. Its **name** and the end of its description say which server offers it.",
-        // The two tools of examples/mcp_server.py, as McpServer.tools names and describes them.
+        // The runtime's own read_file (file_tools in agent/tools/files.py), its description cut after the first
+        // sentence, beside the two tools of examples/mcp_server.py, as McpServer.tools names and describes them.
         figure: held("tools", "Tools", `<div class="sf-tools">${[
-          ["Local", "read_file", "Read the text of a local file.", ["path: string"]],
+          ["Local", "read_file", "Read lines of a text file in the workspace, numbered. …",
+            ["path: string", "offset: integer", "limit: integer"]],
           ["From the MCP server", mcpName(MCP_TOOLS[0]), `Count the words of a text. (MCP server ${MCP_SERVER})`,
             ["text: string"]],
           ["From the MCP server", mcpName(MCP_TOOLS[1]), `Return a text in capital letters. (MCP server ${MCP_SERVER})`,
@@ -671,7 +673,7 @@ const LEAD = {
       {
         title: "Sandbox",
         sub: "A boundary around the running command",
-        text: "Both gates read the call. A **sandbox** is a boundary the operating system puts around the command while it runs.",
+        text: "Approval and permissions read the call. A **sandbox** is a boundary the operating system puts around the command while it runs.",
       },
     ],
     after: [
@@ -693,7 +695,7 @@ const LEAD = {
       {
         text: "A sandbox is a wall between a command and your machine: a **process sandbox** such as bubblewrap, a **container** such as Docker, a **user-space kernel** such as gVisor, or a **microVM**, which runs a kernel of its own over a **hypervisor**.",
         // Where the figure's lines come from, since this runtime has two of the four levels.
-        note: "The bubblewrap and Docker lines are what this runtime’s run_command returned for each command on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. The example under Run meets one wall for real: in bubblewrap, a write outside the workspace fails on the host’s read-only files.",
+        note: "The bubblewrap and Docker lines are what this runtime’s run_command returned for each command on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. The example under Run runs the first three commands in the sandbox your machine has, with a stand-in key file, and prints what each returns.",
       },
     ],
   },

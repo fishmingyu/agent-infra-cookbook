@@ -687,12 +687,19 @@
 .flow-line.is-block .player-chip { margin-top: 1px; }
 .flow-said-lines { display: grid; min-width: 0; }
 .flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); }
+/* The skills catalog's heading is longer than its row: it wraps onto a second line, which the figure leaves room
+   for. */
+.flow[data-flow="skills"] .flow-said-lines > span { white-space: normal; }
 .flow-thing.is-new .flow-line.is-block { background: transparent; }
 .flow-thing.is-new .flow-line.is-block .is-added { background: var(--ok-pale); }
 /* What an empty panel says until its first row arrives. */
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
+/* A description longer than its column wraps under its own start, the name beside its first line. */
+.flow.has-detail .flow-line.is-tool.is-wrapped {
+  height: auto; align-items: start; white-space: normal; line-height: 18px;
+}
 /* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
    lower line of a pair. On the line a place is on, the name takes the line's colour. */
 /* A stage shrunk to its card shrinks its words with it; a line's name, the smallest of them, is scaled back up from

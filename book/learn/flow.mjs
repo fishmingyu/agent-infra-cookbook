@@ -233,10 +233,11 @@ const MOVED = {
     <span class="flow-row">sh · cat</span></div>`,
   // What the model is told when a call is refused, and when a started command fails: the error's type, as the
   // registry writes it ({"type": "Rejected"} for a no from the user, {"type": "Refused"} for a rule's), and the
-  // command's exit code.
+  // command's exit code: 2, as /bin/sh returns for a write it cannot make where it is dash, as on Debian, Ubuntu and
+  // in the Docker image (examples/08_safety.py prints it; bash returns 1).
   rejected: `<span class="flow-pill is-file">rejected</span>`,
   refused: `<span class="flow-pill is-file">refused</span>`,
-  failed: `<span class="flow-pill is-file">exit 1</span>`,
+  failed: `<span class="flow-pill is-file">exit 2</span>`,
   // The two writes the started command makes: one inside the project, one outside it.
   inside: `<span class="flow-pill is-file">${MARK.done}setup.md</span>`,
   outside: `<span class="flow-pill is-file">${MARK.stop}config</span>`,
@@ -308,6 +309,7 @@ const safety = {
 
 // Permissions. The application says what this run may do; a call outside that is refused where it arrives and
 // nobody is asked. A call inside it goes on to Approval, and what the command then writes no rule has seen.
+// examples/23_capabilities.py runs it: the rule, curl refused, sh setup.sh approved and both its writes landing.
 const BOTH = ["permissions", "approval"];
 const PERMISSION_THINGS = ["rule", "other", "script", "say", "refused", "inside", "outside", "idle"];
 const capabilities = {
@@ -399,12 +401,13 @@ const sandbox = {
 };
 
 // Prompt injection. The picture of the three controls, with what the model reads drawn under it: Context under the
-// Loop, and a page on the web under Tools, which a second tool reads (examples/23_capabilities.py). The page's text
-// comes back with an order planted in it. On its way out of Tools the hook that checks permissions labels it, as
-// Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's request. The model
-// does what the order says; Permissions refuses the call before anyone is asked, and the refusal, the runtime's
-// own message, carries no label. The command Ada's task needs is inside the rule: it goes on to Approval, which asks
-// nobody for a command in the sandbox, and runs there. Every part the three lessons share stands where it stood.
+// Loop, and a page on the web under Tools, which a second tool reads (examples/23_capabilities.py --page). The
+// page's text comes back with an order planted in it. On its way out of Tools the hook that checks permissions
+// labels it, as Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's
+// request. The model does what the order says; Permissions refuses the call before anyone is asked, and the
+// refusal, the runtime's own message, carries no label. The command Ada's task needs is inside the rule: it goes on
+// to Approval, which asks nobody for a command in the sandbox, and runs there. Every part the three lessons share
+// stands where it stood.
 const PAGE = { read: 252, box: [474, 316, 230, 130], at: [589, 391] };
 const CONTEXT = { box: [20, 316, 434, 130], ask: [98, 391], text: [235, 391], refused: [374, 391] };
 // The page's text rests in Permissions while it is labelled, above the line its result leaves Tools on, so the
@@ -1378,9 +1381,9 @@ const facts = {
 // The overview is a small block at the left, each part at the height of what it holds; the two panels take the
 // rest of the width, with rows large enough to read. Its lines are the Sessions lesson's, as Saved Facts draws them:
 // the Loop saves what a step adds to Session, Context loads it from there, and the Loop uses Context.
-const SKILLS = { model: [20, 30, 132, 44], loop: [20, 140, 132, 44], tools: [20, 378, 132, 44],
-  session: [220, 20, 132, 64], context: [220, 140, 132, 44], files: [220, 368, 132, 64],
-  upper: [400, 20, 620, 324], lower: [400, 358, 620, 164] };
+const SKILLS = { model: [20, 30, 132, 44], loop: [20, 140, 132, 44], tools: [20, 431, 132, 44],
+  session: [220, 20, 132, 64], context: [220, 140, 132, 44], files: [220, 421, 132, 64],
+  upper: [400, 20, 620, 377], lower: [400, 411, 620, 164] };
 const rowIn = ([, y]) => (row, show = true) => ({ at: [710, y + 58 + row * 40], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
 // The three skills of the lesson, in the figure and in the pictures before it: a name, the description a request
@@ -1393,9 +1396,10 @@ export const SKILL_FILES = [
 ];
 const skill = (name, does, lines) => `<div class="flow-line is-passage"><span class="flow-source">${name}</span>
   <span>${does}</span><span class="flow-tag"><i class="when-live">${lines} lines</i></span></div>`;
-// The system prompt as Catalog.listing (agent/ext/skills.py) leaves it: its own words, then a line for each skill,
-// "- name: description", under a heading the figure leaves out. A message of several lines; `.is-added` marks the
-// lines the catalog added.
+// The system prompt as Catalog.listing (agent/ext/skills.py) leaves it: its own words, then the catalog's heading,
+// which tells the model read_skill exists, and a line for each skill, "- name: description". A message of several
+// lines, the blank line between the two parts left out; `.is-added` marks the lines the catalog added.
+export const SKILLS_HEADING = "Available skills (read_skill loads instructions; permissions remain unchanged):";
 export const skillLine = ([name, does]) => `- ${name}: ${does}`;
 const promptWith = (first, added) => `<div class="flow-line is-block">${chip("system")}<span class="flow-said-lines">${
   [first, ...added].map((text, index) => `<span${index ? ' class="is-added"' : ""}>${escape(text)}</span>`).join("")}</span></div>`;
@@ -1404,7 +1408,7 @@ const skills = {
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 542],
+  size: [1040, 595],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
   mirrors: { detailContext: "context", detailFiles: "files" },
   parts: [
@@ -1422,17 +1426,19 @@ const skills = {
   lanes: [
     { id: "request", x: 70, from: 140, to: 74, label: "request", labelAt: [36, 111] },
     { id: "reply", x: 94, from: 74, to: 140, label: "response", labelAt: [132, 111] },
-    { id: "execute", x: 70, from: 184, to: 378, label: "call", labelAt: [48, 285] },
-    { id: "return", x: 94, from: 378, to: 184, label: "result", labelAt: [120, 285] },
+    { id: "execute", x: 70, from: 184, to: 431, label: "call", labelAt: [48, 311] },
+    { id: "return", x: 94, from: 431, to: 184, label: "result", labelAt: [120, 311] },
     { id: "keep", d: "M152 153H186V52H220", label: "save", labelAt: [206, 106] },
     { id: "load", x: 286, from: 84, to: 140, label: "load", labelAt: [310, 116] },
     { id: "read", y: 171, from: 220, to: 152, label: "use", labelAt: [186, 189] },
-    { id: "list", x: 286, from: 368, to: 184, label: "names", labelAt: [312, 280] },
-    { id: "open", y: 391, from: 152, to: 220, label: "read", labelAt: [186, 383] },
-    { id: "text", y: 409, from: 220, to: 152, label: "instructions", labelAt: [186, 427] },
+    { id: "list", x: 286, from: 421, to: 184, label: "names", labelAt: [312, 306] },
+    // A skill's text comes back on "text": a name short enough for the gap between Tools and File System at any
+    // width, where a line's name is held at 11px on the screen.
+    { id: "open", y: 444, from: 152, to: 220, label: "read", labelAt: [186, 436] },
+    { id: "text", y: 462, from: 220, to: 152, label: "text", labelAt: [186, 480] },
     // The dashed guides from Context and the file system to what each holds.
-    { d: "M352 140L400 20M352 184L400 344", plain: true },
-    { d: "M352 368L400 358M352 432L400 522", plain: true },
+    { d: "M352 140L400 20M352 184L400 397", plain: true },
+    { d: "M352 421L400 411M352 485L400 575", plain: true },
   ],
   things: {
     ...Object.fromEntries(SKILL_FILES.map(([name, does, , lines]) => [name, skill(name, does, lines)])),
@@ -1440,7 +1446,7 @@ const skills = {
     body: skill("calendar", SKILL_FILES[0][2][0], SKILL_FILES[0][3]),
     // The system prompt, before and after the catalog lists the skills in it.
     system: line("system", "You are a helpful assistant."),
-    listed: promptWith("You are a helpful assistant.", SKILL_FILES.map(skillLine)),
+    listed: promptWith("You are a helpful assistant.", [SKILLS_HEADING, ...SKILL_FILES.map(skillLine)]),
     asked: line("user", "Cancel Thursday’s design review."),
     call: line("assistant", "Tool call: read the calendar skill"),
     loaded: line("tool", SKILL_FILES[0][2][0]),
@@ -1450,16 +1456,17 @@ const skills = {
     {
       name: "List skills",
       frames: [
-        // The listed system prompt is four lines: it stands where the system prompt's first row does, and the
-        // messages after it a row and a half further down, so the line between them clears it.
+        // The listed system prompt is six lines, its heading taking two: it stands where the system prompt's first
+        // row does. The rule between two rows stands halfway between their middles, so the user's message stands
+        // as far under the block as the block is taller than a row, and the rule meets the block's lower edge.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
           calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(0.575, false), asked: inPrompt(2.6, false), call: inPrompt(3.6, false),
-          loaded: inPrompt(4.6, false), use: inPrompt(5.6, false) },
+          system: inPrompt(0), listed: inPrompt(1.025, false), asked: inPrompt(3.925, false),
+          call: inPrompt(4.925, false), loaded: inPrompt(5.925, false), use: inPrompt(6.925, false) },
         { caption: "Only each skill’s name and its line on what it is for go to Context.",
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
-        { caption: "The system prompt lists them, one line for each skill.", active: ["context", "detailContext"],
-          system: { show: false }, listed: { show: true, is: "is-new" } },
+        { caption: "The system prompt lists them under a heading that says how to read one.",
+          active: ["context", "detailContext"], system: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1480,7 +1487,7 @@ const skills = {
           active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
         { caption: "Only now do they enter Context.",
           active: ["loop", "keep", "session", "load", "context", "detailContext", "body"],
-          body: inPrompt(4.6) },
+          body: inPrompt(5.925) },
         { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
     },
@@ -1506,12 +1513,20 @@ const skills = {
 // runtime runs under the tool's own name. The list never changes, so every request starts the same way.
 // examples/69_tool_search.py runs this: its tools, in this order, the list a request offers, what the search finds
 // and what is called; tests/book_extensions_examples.test.mjs holds the figure to what it prints (`TOOL_SEARCH`).
-// Three lists, and no overview: this lesson is about which list a tool is in.
-const LISTS = { held: [20, 20, 480, 512], offered: [540, 20, 480, 160], said: [540, 196, 480, 336] };
+// Three lists, and no overview: this lesson is about which list a tool is in. The offered list is taller than its
+// three rows, since the two controls' descriptions take three lines and two.
+const LISTS = { held: [20, 20, 480, 554], offered: [540, 20, 480, 202], said: [540, 238, 480, 336] };
 const listRow = ([x, y, w]) => (row, show = true) => ({ at: [x + w / 2, y + 50 + row * 36], show });
 const inHeld = listRow(LISTS.held), inOffered = listRow(LISTS.offered), inSaid = listRow(LISTS.said);
-const toolRow = (name, does) =>
-  `<div class="flow-line is-tool"><span class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
+const toolRow = (name, does, wrapped = false) => `<div class="flow-line is-tool${wrapped ? " is-wrapped" : ""}"><span
+  class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
+// The two controls as the runtime describes them (Catalog.search_tool and call_tool in agent/ext/skills.py): the
+// start of each description, to the end of a sentence or a clause, and a mark for the rest. A row 34 high holds one
+// line; find_tools's three lines and call_tool's two stand under bash with the same 2px between rows.
+export const CONTROLS = { find_tools: "Search the names and descriptions of tools that are not offered. …",
+  call_tool: "Call a tool that find_tools returned, by its name, …" };
+const controlAt = (y, show = true) => ({ at: [LISTS.offered[0] + LISTS.offered[2] / 2, y], show });
+const CONTROL_Y = { finder: 122, caller: 181 };
 const HELD = [["bash", "Run a shell command."], ["calendar_cancel", "Cancel a calendar event."],
   ["calendar_create", "Create a calendar event."], ["calendar_search", "Search calendar events."],
   ["expenses_file", "File an expense report."], ["expenses_list", "List expense reports."],
@@ -1532,7 +1547,7 @@ const discovery = {
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 552],
+  size: [1040, 594],
   // A request carries the definition of every tool it offers; what a search finds arrives in its result instead.
   metrics: [
     { id: "held", label: "Tools the runtime holds", start: "100" },
@@ -1550,8 +1565,8 @@ const discovery = {
   things: {
     ...Object.fromEntries(HELD.map(([name, does]) => [name, toolRow(name, does)])),
     more: EMPTY(`${100 - HELD.length} more tools`),
-    finder: toolRow("find_tools", "Search the other tools."),
-    caller: toolRow("call_tool", "Call a tool a search found."),
+    finder: toolRow("find_tools", CONTROLS.find_tools, true),
+    caller: toolRow("call_tool", CONTROLS.call_tool, true),
     // The tools the request offers from the start, as copies of those Tools holds.
     ...Object.fromEntries(NEEDED.map(([name, does]) => [`${name}_offered`, toolRow(name, does)])),
     groups: line("system", "Groups: calendar · expenses · …"),
@@ -1571,7 +1586,7 @@ const discovery = {
       frames: [
         { caption: "Tools holds a hundred tools.", active: ["held"],
           ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(HELD.length),
-          finder: inOffered(NEEDED.length, false), caller: inOffered(NEEDED.length + 1, false),
+          finder: controlAt(CONTROL_Y.finder, false), caller: controlAt(CONTROL_Y.caller, false),
           noneOffered: inOffered(0), noMessages: inSaid(0),
           ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`,
             inHeld(HELD.findIndex(([held]) => held === name), false)])),

@@ -1317,7 +1317,10 @@ button.lesson-step:hover { background: var(--hover); }
   line-height: 1.45;
   color: var(--muted);
 }
+/* A command wraps before it rather than inside it, and inside it only where it is wider than its line. */
 .more-list code {
+  display: inline-block;
+  max-width: 100%;
   font: var(--text-xs) / 1.5 var(--mono);
   overflow-wrap: anywhere;
 }

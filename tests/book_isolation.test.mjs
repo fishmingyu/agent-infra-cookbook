@@ -3,6 +3,7 @@
 // what level each is, which variables a command never gets, and what the proxy adds to a request. Its figure runs the
 // page's order at four levels, and is read here against the table, the film's recorded outputs and the source.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "../book/learn/film-isolation.mjs";
@@ -209,10 +210,9 @@ test("the page says which run each line comes from, and its Run meets a sandbox'
   assert.match(opening.note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
   for (const level of isolationLevels.filter((item) => !item.sandbox))
     for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
-  // The Run tab runs the Sandbox lesson's example in a sandbox, where the write outside the workspace stops.
-  assert.equal(lesson.example, "uv run python -m examples.08_safety --sandbox auto");
-  assert.match(read("examples/08_safety.py").replace(/\s+/g, " "), /the write outside the workspace stops in the sandbox/);
-  assert.match(read("examples/_offline.py"), /\("run_command", \{"command": "echo done > \.\.\/outside\.txt"\}\)/);
+  // The Run tab runs the figure's first three commands in the machine's own sandbox, as the note says.
+  assert.equal(lesson.example, "uv run python -m examples.70_isolation");
+  assert.match(opening.note, /The example under Run runs the first three commands in the sandbox your machine has/);
 });
 
 test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {
@@ -223,4 +223,33 @@ test("every line, output and way out holds its room unseen, so nothing moves as 
   // Each wall and each meeting with the host's kernel has a status an attempt can land on.
   assert.equal(markup.match(/data-anchor="status"/g).length, diagram.cells.filter((item) =>
     ["wall", "kernel"].includes(item.kind)).length);
+});
+
+test("examples/70_isolation.py runs the figure's commands in this machine's sandbox and prints the film's rows", (t) => {
+  assert.equal(lesson.example, "uv run python -m examples.70_isolation");
+  const example = read("examples/70_isolation.py");
+  const commands = JSON.parse(example.match(/^COMMANDS = (\[.*\])$/m)[1].replace(/'/g, '"'));
+  assert.deepEqual(commands, [COMMANDS.kernel, COMMANDS.files, COMMANDS.order]);
+  let out;
+  try {
+    out = execFileSync(process.env.PYTHON ?? "python3", ["-m", "examples.70_isolation"],
+      { cwd: new URL("../", import.meta.url), encoding: "utf8", timeout: 120000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return t.skip("python3 is not installed");
+    throw error;
+  }
+  const name = out.match(/^Sandbox: (\w+)$/m)[1];
+  // Without a sandbox nothing runs; the rows can be compared only where one is.
+  if (!(name in OUTPUTS)) {
+    assert.match(out, /^Nothing runs: without a sandbox each command needs approval/m);
+    return t.skip(`no bubblewrap here (${name}): nothing to compare`);
+  }
+  const said = Object.fromEntries(out.trim().split("\n").map((line) => line.split(/: (.*)/s).slice(0, 2)));
+  // The kernel is the host's own, which the film writes as a common release; the key file is read, or is not there.
+  assert.equal(said[COMMANDS.kernel], said["The host's kernel"]);
+  const [files, reached] = OUTPUTS[name].files;
+  if (reached) assert.ok(said[COMMANDS.files].startsWith(files.replace("…", "")), said[COMMANDS.files]);
+  else assert.equal(said[COMMANDS.files], files);
+  // The order's request: bubblewrap's proxy refuses it by name; an image with curl cannot resolve the name.
+  if (name === "bwrap" || !said[COMMANDS.order].endsWith("curl: not found")) assert.equal(said[COMMANDS.order], OUTPUTS[name].order[0]);
 });

@@ -45,6 +45,21 @@ your home directory, which no sandbox lets a command write to; each lets it
 write to `/tmp`.
 `--sandbox auto`, which the book's Sandbox lesson runs, picks bubblewrap or Seatbelt
 where one is available and no sandbox otherwise, so the first line says which it used.
+Where bubblewrap is installed but cannot start, as on hosts that restrict user namespaces,
+`auto` finds none; with Docker running, `--sandbox docker` shows the stop, the write
+exiting 2 from the image's `/bin/sh`.
+
+```bash
+uv run python -m examples.70_isolation
+```
+
+`70_isolation` runs the commands the book's Isolation Levels lesson draws, `uname -r`,
+`cat ~/.aws/credentials` and `curl -d @- https://example.com`, under the sandbox the
+machine has, with `HOME` pointed at a stand-in key file, and prints what each returns.
+In bubblewrap the release is the host's, the key is read and the proxy answers the
+request with `curl: (56) CONNECT tunnel failed, response 403`. With `--sandbox docker`
+the release is the host's too and the container has no such file; pass `--image` with an
+image that has curl to see `Could not resolve host`. Without a sandbox nothing runs.
 
 ## Three layers
 

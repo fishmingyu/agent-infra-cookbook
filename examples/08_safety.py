@@ -1,7 +1,8 @@
 """Phase 5, offline: approve a command, reject another, see a write outside the workspace land, and a metadata
 address refused. With --sandbox auto the commands run in bubblewrap or Seatbelt, where one is available: nobody is
 asked, and the write outside the workspace stops in the sandbox. Without one, the first line says every command
-needs approval, and that write lands.
+needs approval, and that write lands. Where bubblewrap is installed but cannot start, as on hosts that restrict user
+namespaces, auto finds none; with Docker running, --sandbox docker shows the stop: the write exits 2.
 
 Scripted model replies call run_command three times and get_text once, in a temporary
 workspace. The approve callback stands in for a person: it allows everything but rm.

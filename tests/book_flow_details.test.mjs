@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
+import { SKILLS_HEADING, bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
 import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
@@ -29,7 +29,9 @@ test("figures with an overview and detail name the runtime's parts as the home m
     for (const name of ["Model Client", "Loop", "Tools", "Context"]) assert.ok(figure.includes(`${name}</span>`), `${id}: ${name}`);
     assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"), id);
     // No setting to choose, no code, and no line of the figure names a class, a method or a file of the runtime.
-    assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(figure), id);
+    // A tool's name stands only where the runtime's own text says it to the model: the skills catalog's heading.
+    const said = figure.replaceAll(SKILLS_HEADING, "");
+    assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);
     assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && caption.length <= 72), id);
@@ -114,7 +116,7 @@ test("the skills figure draws the Sessions lines, as Saved Facts does, with ever
   assert.ok(!markup.includes('data-edge="remember"') && markup.includes('data-part="session"'));
   const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
   assert.deepEqual([...new Set(names)].sort(),
-    ["call", "instructions", "load", "names", "read", "request", "response", "result", "save", "use"]);
+    ["call", "load", "names", "read", "request", "response", "result", "save", "text", "use"]);
   // What a step adds to Context reaches it through Session.
   const run = frames("skills");
   for (const state of run) for (const id of ["asked", "call", "body", "use"]) {
