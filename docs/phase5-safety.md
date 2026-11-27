@@ -34,6 +34,8 @@ The model receives the rejection and the refusal as tool results and answers
 from them. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
 `--sandbox docker`, both commands run inside the sandbox without asking, so
 `notes.txt` is deleted; the metadata address is refused either way.
+`--sandbox auto`, which the book's Sandbox lesson runs, picks bubblewrap or Seatbelt
+where one is available and no sandbox otherwise, so the first line says which it used.
 
 ## Three layers
 

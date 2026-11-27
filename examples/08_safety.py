@@ -1,4 +1,5 @@
 """Phase 5, offline: approve a command, reject another, and see a metadata address refused.
+With --sandbox auto the commands run in bubblewrap or Seatbelt, where one is available, and nobody is asked.
 
 Scripted model replies call run_command twice and get_text once, in a temporary
 workspace. The approve callback stands in for a person: it allows everything but rm.
