@@ -291,7 +291,7 @@
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded."
         }
       ],
       "source": "agent/loop.py",
@@ -575,7 +575,7 @@
         },
         {
           "title": "A 429 that never passes",
-          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries back off for about a second and a half, then the error reaches the loop."
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries wait 0.5 and 1 second, less a little jitter, then the error reaches the loop."
         }
       ],
       "source": "agent/model/client.py",
