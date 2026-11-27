@@ -4787,6 +4787,10 @@
                 [
                   "All 3 · pass^3",
                   "**0%** for this group. One of its three trials failed."
+                ],
+                [
+                  "Its error bar",
+                  "None from **one task**: its trials share its difficulty. The standard error is taken over tasks, each counted once."
                 ]
               ]
             }
@@ -4834,6 +4838,12 @@
           "title": "Claude Code: graders and a no-plugin baseline",
           "note": "Test plugins with evals",
           "href": "https://code.claude.com/docs/en/plugin-evals"
+        },
+        {
+          "source": "Hugging Face",
+          "title": "Hugging Face: check the grader, cluster the rollouts",
+          "note": "How to build and maintain an agentic evaluation",
+          "href": "https://huggingface.co/blog/agentic-evals"
         }
       ],
       "path": "core",
@@ -4869,6 +4879,59 @@
           "kind": "flow"
         },
         {
+          "kind": "comparison",
+          "title": "Six trials of one task, told apart by their records",
+          "columns": [
+            "Trial",
+            "Outcome",
+            "Its record says"
+          ],
+          "rows": [
+            [
+              "1 · Writes reports/q3.md and answers “Saved.”",
+              "**Passed**",
+              "—"
+            ],
+            [
+              "2 · Answers “Saved.” at once",
+              "**Failed**",
+              "**no action**: no tool call"
+            ],
+            [
+              "3 · Its write is refused: read-only file system",
+              "**Failed**",
+              "**tool error**: OSError"
+            ],
+            [
+              "4 · export_pdf needs reportlab, which is not installed",
+              "**Failed**",
+              "**tool error**: ModuleNotFoundError"
+            ],
+            [
+              "5 · Writes q3.md outside reports/",
+              "**Failed**",
+              "**wrong result**: it acted, and the check failed"
+            ],
+            [
+              "6 · Writes a draft each turn and never answers",
+              "**Budget exceeded**",
+              "**out of turns**"
+            ]
+          ],
+          "footer": [
+            "Score",
+            "**1 passed** out of **6**. Four read “failed”, alike; their records name four causes"
+          ],
+          "rowTones": [
+            "ok",
+            "bad",
+            "bad",
+            "bad",
+            "bad",
+            "bad"
+          ]
+        },
+        {
           "kind": "specimen",
           "title": "The budget check before the second request",
           "parts": [
@@ -4899,11 +4962,16 @@
         {
           "title": "Enforcing the budget",
           "text": "The runtime **stops before sending** a request whose estimate exceeds the remaining budget."
+        },
+        {
+          "title": "Read the failures",
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause: no call, a tool error, a wrong result or a budget."
         }
       ],
       "source": "agent/ext/evals.py",
       "code": [
-        "agent/ext/evals.py::run_trial"
+        "agent/ext/evals.py::run_trial",
+        "agent/ext/evals.py::failure_cause"
       ],
       "codeSteps": {
         "Answer": [
@@ -5172,7 +5240,7 @@
         },
         {
           "kind": "comparison",
-          "title": "Four agents, three trials of each task",
+          "title": "Five agents, three trials of each task",
           "columns": [
             "Agent",
             "over-100",
@@ -5196,6 +5264,13 @@
               "62%"
             ],
             [
+              "Answers from the report, moves nothing",
+              "0 of 3",
+              "3 of 3",
+              "**50%**; pass^3 50%",
+              "88%"
+            ],
+            [
               "Replays trial 1’s moves",
               "1 of 3",
               "3 of 3",
@@ -5211,10 +5286,11 @@
             ]
           ],
           "footer": [
-            "Folder alone",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times"
+            "A weaker check",
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times"
           ],
           "rowTones": [
+            "bad",
             "bad",
             "bad",
             "",
@@ -5263,13 +5339,18 @@
             ],
             [
               "**Which harness?**",
-              "The scaffold, turn cap, effort, retries and network all move the score",
-              "With history sealed and egress limited, SWE-bench Pro fell from 87.1% to 73.0% ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+              "The scaffold, turn cap, effort, retries and network all move the score, so a comparison **pins the harness**",
+              "With the model fixed, changing only the harness moved Terminal-Bench accuracy by up to **29.9 points** ([Hugging Face](https://huggingface.co/blog/agentic-evals), 23 Nov 2026). With history sealed and egress limited, SWE-bench Pro fell from 87.1% to 73.0% ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+            ],
+            [
+              "**Which provider?**",
+              "One open-weight model is served with different **quantization and context limits**, so a comparison pins the provider too",
+              "[Hugging Face](https://huggingface.co/blog/agentic-evals) pinned one provider per model: gpt-oss-120b passed 13 of 24 rollouts on DeepInfra, and 11 of 24 on the default (23 Nov 2026)"
             ],
             [
               "**How many trials, and what interval?**",
-              "Here 6 of 6 passed: a 95% interval of **61% to 100%**",
-              "[SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
+              "Trials of one task share its difficulty. Here 6 of 6 passed: **61% to 100%** if the trials are independent, **34% to 100%** counting each of the 2 tasks once",
+              "[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026): 8 tasks × 3 rollouts, mean 0.46, standard error about **0.11** with rollouts clustered by task. [SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
             ],
             [
               "**Binary or partial?**",
@@ -5290,7 +5371,7 @@
         }
       ],
       "minutes": 8,
-      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Test the checker, and run **a null agent**, before trusting a score.",
+      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Try the checker on **a null agent** and **a shortcut** before trusting a score.",
       "concepts": [
         {
           "title": "Parameters per trial",
@@ -5365,7 +5446,7 @@
         "trajectory",
         "resolved"
       ],
-      "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing before trusting the score.",
+      "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing and one that takes a shortcut before trusting the score.",
       "referenceLabel": "Phase 25 · Benchmarks"
     },
     {

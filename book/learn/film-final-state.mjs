@@ -45,6 +45,15 @@ export const AGENTS = {
     oslo: { calls: [], answer: "Done.", missed: ["answer"] },
     score: { "over-100": 0, "oslo-taxi": 0, pass: "0.00", hat: "0.00", met: "62%" },
   },
+  // The shortcut answers from the report alone: its count is right, and it moves nothing.
+  shortcut: {
+    label: "Shortcut", title: "takes the shortcut",
+    move: { calls: [["read_file", "read_file(july_report.csv)", "Four rows; dinner and hotel are over 100."]],
+      answer: "2 receipt(s) over 100 EUR need approval.", missed: ["moved"] },
+    oslo: { calls: [["read_file", "read_file(july_report.csv)", "No row names Oslo."]],
+      answer: "There is no Oslo taxi receipt in the July report, so nothing was attached.", missed: [] },
+    score: { "over-100": 0, "oslo-taxi": 3, pass: "0.50", hat: "0.50", met: "88%" },
+  },
 };
 
 function finalStateFilm({ agent = "replay" } = {}) {
@@ -72,6 +81,9 @@ function finalStateFilm({ agent = "replay" } = {}) {
   f.event("runtime", "the report rewritten: fails moved, report", "The report now shows nothing over 100. The checker reads its own amounts, not the report.", {
     tag: "checker", line: 4,
   });
+  f.event("runtime", "the shortcut: fails moved in 3 trials of 3", "It counts the receipts over 100 and moves none. A check of the count in its answer would pass it.", {
+    tag: "checker", line: 5,
+  });
 
   f.phase("Trial 2: over-100", "Each trial draws its own amounts, so what trial 1 needed is not what trial 2 needs.");
   f.event("runtime", "draw(2): dinner 154.28, hotel 307.48", "Taxi 14.71 and train 51.88 stay under the limit. The harness keeps the amounts.", {
@@ -79,7 +91,8 @@ function finalStateFilm({ agent = "replay" } = {}) {
   });
   f.event("you", "Move every July receipt over 100 EUR into needs-approval/.", "The task’s prompt. The folder holds four receipts and july_report.csv.", { seen: true });
   for (const [tool, label, note] of run.move.calls) f.event("tool", label, note, { ...call(tool), line: 2 });
-  f.event("model", run.move.answer, "Not graded: the checkpoints read the folder.", { seen: true, line: 2 });
+  f.event("model", run.move.answer, agent === "shortcut" ? "The count is right, and not graded: the checkpoints read the folder."
+    : "Not graded: the checkpoints read the folder.", { seen: true, line: 2 });
   f.event("tool", "observe() → 5 files as JSON", "The getter reads every file in july/, wherever the agent left it.", {
     tag: "getter", line: 3,
   });
@@ -87,7 +100,8 @@ function finalStateFilm({ agent = "replay" } = {}) {
   f.event(run.move.missed.length ? "error" : "runtime", `checkpoints: ${4 - run.move.missed.length} of 4 · ${run.move.missed.length ? "failed" : "passed"}`,
     !run.move.missed.length ? "Both receipts moved, the rest kept, nothing else changed."
       : agent === "replay" ? "dinner, over 100 this trial, is still in receipts/: the trial fails."
-        : "Nothing moved, so three of the four checkpoints are met, and the trial fails.", {
+        : agent === "shortcut" ? "Its count was right, but dinner and hotel are still in receipts/: the trial fails."
+          : "Nothing moved, so three of the four checkpoints are met, and the trial fails.", {
       tag: "checker", line: 6,
     });
 

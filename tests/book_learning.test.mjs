@@ -184,13 +184,16 @@ test("every lesson names one to three pages from other agents: whose it is, its 
   // on structured output plays and no agent's documentation explains. openai.github.io holds the OpenAI Agents SDK's
   // documentation, which Handoffs reads for the handoff that is a tool, and www.anthropic.com one article: how the
   // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
+  // huggingface.co holds one post: how an agentic evaluation is built, its grader checked and its rollouts clustered,
+  // which Evaluation reads.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
-    "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com"];
+    "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
+    "huggingface.co"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
     "OpenAI Agents SDK": "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
-    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai" };
+    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai", "Hugging Face": "huggingface" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);

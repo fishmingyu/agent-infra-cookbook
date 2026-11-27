@@ -1276,6 +1276,9 @@ button.lesson-step:hover { background: var(--hover); }
 .logo-langgraph {
   --logo: url("logo-langgraph.svg");
 }
+.logo-huggingface {
+  --logo: url("logo-huggingface.svg");
+}
 .more-list span {
   font-size: var(--text-sm);
   line-height: 1.45;

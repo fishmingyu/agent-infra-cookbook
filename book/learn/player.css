@@ -130,6 +130,15 @@
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
 }
+/* On a phone a lean head stacks, centred; its setting keeps the head's width, so options that do not fit scroll
+   sideways under their name instead of spilling past both edges. */
+@media (max-width: 720px) {
+  .player-head.is-lean .player-settings {
+    align-self: stretch;
+    justify-content: center;
+    min-width: 0;
+  }
+}
 
 /* Bars: what the run holds after the current event. */
 .player-bars {
