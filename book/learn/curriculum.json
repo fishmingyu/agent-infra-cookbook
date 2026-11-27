@@ -6045,7 +6045,7 @@
           "title": "One request, one child",
           "parts": [
             {
-              "label": "The model’s answer: a diff to c4’s rule",
+              "label": "The model’s answer: a diff to c4’s rule, from a gap under 1.6 MB to one under 2",
               "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
               "language": "python"
             },
@@ -6648,7 +6648,7 @@
             ],
             [
               "x2: divides by the room an exact fit leaves",
-              "**Accepted**, 146.4%: more than the bound allows",
+              "**Accepted**, 146.4%: the bound of 8 instances over the uploads of the 5 it packed",
               "**Refused** at the smoke test: 3 instances, 2 packings"
             ]
           ]
@@ -6663,9 +6663,9 @@
           ],
           "rows": [
             [
-              "[FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/), 2023: **one function** in a fixed skeleton, as here",
+              "[FunSearch](https://www.nature.com/articles/s41586-023-06924-6), 2023: **one function** in a fixed skeleton, as here",
               "It runs the program on instances and **checks the answer without the model**; a timeout or an invalid answer is discarded",
-              "Bin packing on OR instances: **2.47%** over the bound, against best fit’s 4.94%"
+              "Bin packing on OR4, the OR set with the most items: **2.47%** over the bound, against best fit’s 4.94%"
             ],
             [
               "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: **whole files**, changed in evolve blocks by SEARCH/REPLACE diffs",
@@ -6693,7 +6693,7 @@
         },
         {
           "title": "A fixture measures the harness",
-          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. Matched by tokens, evolution’s lead was 5% or less on 12 of 15 task–method pairs Oved et al. replayed."
+          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. With tokens matched and scorer exploits removed, evolution led by 5% or less on 12 of the 15 task–method pairs [Oved et al.](https://arxiv.org/abs/2610.23977) replayed."
         }
       ],
       "source": "agent/ext/evolve.py",
@@ -6814,7 +6814,7 @@
             [
               "An agent that edits its own scaffold scores higher",
               "**Yes**, with the model frozen",
-              "DGM 20.0% → 50.0% on SWE-bench Verified; SICA 17% → 53% on 50 of its tasks"
+              "[DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% on 50 of its tasks"
             ],
             [
               "An archive of variants beats keeping the latest",
@@ -6824,7 +6824,7 @@
             [
               "The improver can improve the improver",
               "**Modestly**",
-              "STOP with GPT-4; with GPT-3.5 and Mixtral it got worse. Gödel Agent ended worse than it began in 14% of runs"
+              "[STOP](https://arxiv.org/abs/2310.02304) with GPT-4; with GPT-3.5 and Mixtral it got worse. [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse than it began in 14% of runs"
             ],
             [
               "The agent rewrites its own weights",
@@ -6844,7 +6844,7 @@
             [
               "The gains carry to a new benchmark",
               "**Not always**",
-              "HGM’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
+              "[HGM](https://arxiv.org/abs/2510.21614)’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
             ]
           ],
           "rowTones": [
@@ -6877,27 +6877,47 @@
       ],
       "source": "agent/ext/evolve.py",
       "code": [
+        "agent/ext/evolve.py::Search.run",
+        "agent/ext/evolve.py::Search.step",
         "agent/ext/evolve.py::Archive.choose",
-        "agent/ext/evolve.py::Evaluator.run",
-        "agent/ext/evolve.py::Search.run"
+        "agent/ext/evolve.py::Evaluator.evaluate",
+        "agent/ext/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
         "Generation 1": [
           [
             "weights = [max(kept.score, 0)",
             2
+          ],
+          [
+            "if score < stage.minimum:",
+            2
           ]
         ],
         "Generation 2": [
           [
             "policy = Policy(directory, writable=True",
-            "raise Refused(\"a file the grader owns"
+            "result = run_command(self.command"
+          ],
+          [
+            "if score < stage.minimum:",
+            2
           ]
         ],
         "Generation 3": [
           [
-            "client = self.client.with_observer(",
-            7
+            "while steps is None or len(made) < steps:",
+            5
+          ],
+          [
+            "same = self.archive.copy_of(child.code)",
+            3
+          ]
+        ],
+        "Lineage": [
+          [
+            "if self.lineage is not None:",
+            2
           ]
         ]
       },

@@ -894,6 +894,14 @@
    edge to its child's left; a refused version, and the line to it, take a failure's colour. */
 [data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
 [data-lesson-diagram="self-edit"] .diagram-scene > .diagram-name { margin-bottom: 14px; }
+.tree-depths {
+  display: grid;
+  grid-template-columns: repeat(var(--depths), minmax(0, 1fr));
+  gap: 0 44px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.4 var(--sans);
+}
 .diagram-tree {
   display: grid;
   grid-template-columns: repeat(var(--depths), minmax(0, 1fr));

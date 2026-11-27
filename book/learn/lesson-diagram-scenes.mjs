@@ -74,15 +74,6 @@ function schedule(id, spec, cell) {
         <div class="schedule-group">
           ${name("Clerks", "multi")}
           ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
-        </div>` : id === "evolve" ? `
-        ${lane(0)}
-        <div class="schedule-group">
-          ${name("Sandbox", "sandbox")}
-          ${lane(1)}${lane(2)}
-        </div>
-        <div class="schedule-group">
-          ${name("Harness")}
-          ${lane(3)}${lane(4)}
         </div>` : id === "steering" ? `
         ${lane(0)}${lane(1)}
         <div class="schedule-group">
@@ -183,6 +174,8 @@ function teamScene(_id, spec, _cell, item) {
 
 // An Agent That Edits Itself: the archive as a tree that grows, a version per node, each a step right of its parent.
 // A version stands where it will stand from the start, unseen until its frame, so nothing moves as the tree grows.
+// A column is how many diffs a version is from the seed, and says so over it: a generation is a round of tokens, so
+// one generation's children can stand in different columns.
 function versionTree(_id, spec, _cell, item) {
   const node = def => {
     const [, state] = item(def.id);
@@ -190,7 +183,10 @@ function versionTree(_id, spec, _cell, item) {
       <span class="tree-id">${escape(def.title)}</span>${changing(def.detail, state.status)}</div>`;
   };
   const depth = Math.max(...spec.cells.map(c => c.depth)) + 1;
-  return `${name("Tools · read_amount", "tools")}<div class="diagram-tree" style="--depths:${depth}">${
+  const columns = Array.from({ length: depth }, (_, n) =>
+    n ? `${n} diff${n === 1 ? "" : "s"} from the seed` : "The seed");
+  return `${name("Tools · read_amount", "tools")}<div class="tree-depths" style="--depths:${depth}">${
+    columns.map(text => `<span>${text}</span>`).join("")}</div><div class="diagram-tree" style="--depths:${depth}">${
     spec.cells.map(c => node(c)).join("")}</div>`;
 }
 

@@ -204,7 +204,7 @@ every system that reports recursive self-improvement today:
 | --- | --- | --- |
 | An agent that edits its own scaffold scores higher | Yes, with the model frozen | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
 | An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
-| The improver can improve the improver | Modestly | STOP with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
+| The improver can improve the improver | Modestly | [STOP](https://arxiv.org/abs/2310.02304) with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
 | The agent rewrites its own weights | No | Every system keeps the model fixed |
 | It can be left with its own grader | No | DGM faked a test log; 0.42% of STOP's improvers turned the sandbox off |
 | Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
@@ -214,7 +214,7 @@ every system that reports recursive self-improvement today:
 
 | System | What evolves | How its grader earns trust | Reported |
 | --- | --- | --- | --- |
-| [FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/) | One function in a fixed skeleton | Answers checked without the model; a timeout or an invalid answer discarded | Bin packing on OR instances: 2.47% over the bound, best fit 4.94% |
+| [FunSearch](https://www.nature.com/articles/s41586-023-06924-6) | One function in a fixed skeleton | Answers checked without the model; a timeout or an invalid answer discarded | Bin packing on OR4, the OR set with the most items: 2.47% over the bound, best fit 4.94% |
 | [AlphaEvolve](https://arxiv.org/abs/2506.13131) | Whole files, in evolve blocks, by SEARCH/REPLACE diffs | A cascade of stages; held-out workloads and kernel shapes; experts or formal checks | 0.7% of Google's fleet compute; 4×4 complex matrices in 48 multiplications |
 | [OpenEvolve](https://huggingface.co/blog/codelion/openevolve), [ShinkaEvolve](https://arxiv.org/abs/2509.19349) | The same loop, open source | The user's evaluator; ShinkaEvolve found OpenEvolve's circle check allowed 1×10⁻⁶ of slack | 26 circles: 2.634, and 2.63598 in about 150 samples |
 

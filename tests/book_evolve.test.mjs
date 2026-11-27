@@ -34,10 +34,23 @@ test("a child is proposed, then graded in the sandbox stage by stage, and only w
   const c1 = CHILDREN.find((child) => child.id === "c1");
   const c5 = CHILDREN.find((child) => child.id === "c5");
   assert.deepEqual([end["search-c1"].status, end["search-more"].status], [c1.kept, c5.kept]);
-  // Seven more children, of which two copy earlier code and never run: five pass the smoke test.
+  // Seven more children, of which two copy earlier code and never run: five pass the smoke test. The figure says so
+  // before the five run, so 7 diffs and 5 valid never read as two smoke-test failures.
   const more = CHILDREN.slice(3);
   assert.equal(more.length, 7);
-  assert.equal(`${more.filter((child) => !child.refused?.startsWith("archive")).length} valid`, end["smoke-more"].status);
+  const copies = more.filter((child) => child.refused?.startsWith("archive")).length;
+  assert.equal(`${more.length} diffs`, end["propose-more"].status);
+  assert.equal(`${more.length - copies} valid`, end["smoke-more"].status);
+  const told = frames.findIndex((frame) => frame.caption.includes("copy earlier code"));
+  assert.ok(told >= 0 && told < frames.findIndex((frame) => frame.changes["smoke-more"]?.status.endsWith("valid")));
+  assert.match(frames[told].caption, new RegExp(`${["zero", "one", "two", "three"][copies]} copy earlier code`));
+  // The runs are the sandbox's, the held-out run too; the harness keeps the archive. x1 is scripted, so it has no
+  // request on the model's row.
+  const group = (name) => spec.groups.find((item) => item.name === name).rows.map((row) => spec.rows[row].name);
+  assert.deepEqual(group("Sandbox"), ["Smoke Test", "Search Split", "Held-Out"]);
+  assert.deepEqual(group("Harness"), ["Archive"]);
+  const x1 = spec.cells.filter((cell) => cell.title === "x1").map((cell) => spec.rows[cell.row].name);
+  assert.deepEqual(x1, ["Smoke Test"]);
 });
 
 test("the winner is checked on held-out instances only after the search, and the exploit is refused", () => {

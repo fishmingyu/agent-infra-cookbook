@@ -48,7 +48,8 @@ test("the two cheaters and the copy are refused and never enter the archive, and
   const archive = run.at(-1).bars.archive.map((part) => part.label.split(" ")[0]);
   assert.deepEqual(archive, ["c0", ...children.filter((child) => child.kept).map((child) => child.id)]);
   assert.ok(refused.every((id) => !archive.includes(id)));
-  assert.match(frames.at(-1).caption, new RegExp(`\\*\\*${archive.length} versions\\*\\*`));
+  const lineage = spec.stages.find((stage) => stage.name === "Lineage").frames;
+  assert.ok(lineage.some((frame) => frame.caption.includes(`**${archive.length} versions**`)));
   // A refused copy never runs: no sandbox call follows the archive's refusal.
   run.forEach((event, index) => {
     if (event.label.startsWith("refused: a copy")) assert.notEqual(run[index + 1]?.kind, "call");
@@ -66,10 +67,29 @@ test("each generation spends its own allowance, and the lineage frame follows th
   for (let id = best; parentOf[id]; id = parentOf[id]) path.unshift(spec.links.findIndex(([, to]) => to === id));
   assert.deepEqual(frames.at(-1).links, path);
   assert.equal(best, "c4");
+  // The frame that marks that path says whose it is and why.
+  assert.match(frames.at(-1).caption, new RegExp(`^${best} was the first to read \\*\\*all 10 lines\\*\\* right`));
+  // A column is a version's distance from the seed in diffs, and says so; a generation is a round of tokens.
+  const depths = /class="tree-depths"[^>]*><span>The seed<\/span><span>1 diff from the seed<\/span>/;
+  assert.match(lessonDiagramMarkup("self-edit"), depths);
   // A line to a version not drawn yet is hidden, so the tree grows with the frames.
   assert.equal(spec.grows, true);
   assert.match(lessonDiagramMarkup("self-edit"), /class="diagram-tree"/);
   const lineage = lesson.resources.find((item) => item.kind === "comparison").rows.map(([claim, holds]) => [claim, holds]);
   assert.deepEqual(lineage.filter(([, holds]) => /^\*\*No\*\*/.test(holds)).map(([claim]) => claim),
     ["The agent rewrites its own weights", "It can be left with its own grader"]);
+});
+
+test("each stage of the code card marks the code its frames run", () => {
+  const marked = (stage) => JSON.stringify(lesson.codeSteps[stage]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), spec.stages.map((stage) => stage.name));
+  // c3 and c5 are refused at the smoke test by scoring under its minimum; the digest check never fires in the run.
+  for (const stage of ["Generation 1", "Generation 2"]) {
+    assert.match(marked(stage), /if score < stage\.minimum:/, stage);
+  }
+  assert.doesNotMatch(marked("Generation 2"), /a file the grader owns/);
+  // Generation 3 spends a new allowance, and c9 is refused as a copy before any run.
+  assert.match(marked("Generation 3"), /while steps is None/);
+  assert.match(marked("Generation 3"), /self\.archive\.copy_of\(child\.code\)/);
+  assert.match(marked("Lineage"), /if self\.lineage is not None:/);
 });

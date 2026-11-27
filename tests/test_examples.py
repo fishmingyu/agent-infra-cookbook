@@ -992,6 +992,56 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         '5,899 tokens', '2,981 tokens', '10 proposals', '19 proposals']
     assert [group['label'] for group in figure['groups']] == [
         'By proposals, 10 each: 93.3% against 92.6%', 'By tokens, 6,000 each: 93.3% against 92.8%']
+    # Its film lists this run's children, and its figure, specimen and tables quote this run's numbers.
+    book = book_data(
+        'import { CHILDREN, REQUESTS } from "./book/learn/film-evolve.mjs"; '
+        'import { lessonDiagrams } from "./book/learn/lesson-diagram-content.mjs"; '
+        'import { lessonDiagramState } from "./book/learn/lesson-diagrams.mjs"; '
+        'console.log(JSON.stringify({ children: CHILDREN, requests: REQUESTS.evolution, '
+        'captions: lessonDiagrams.evolve.stages.flatMap((stage) => stage.frames.map((frame) => frame.caption)), '
+        'first: lessonDiagramState("evolve", 0).cells, last: lessonDiagramState("evolve", Infinity).cells }))')
+    if book is None:
+        return
+    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*)", line).groups()
+               for line in lines if re.match(r"  c\d+ +from ", line)]
+    assert [(child['id'], child['from']) for child in book['children']] == [(id, parent) for id, parent, *_ in printed]
+    for child, (_, _, tokens, verdict), request in zip(book['children'], printed, book['requests']):
+        assert int(tokens) == sum(request), child['id']
+        refused = verdict.startswith('refused at ')
+        said = verdict.removeprefix('refused at ') if refused else verdict.split(': kept, ')[1]
+        assert said == child.get('refused', child.get('kept')), child['id']
+    seed, uploads, lower = re.search(r"first fit: ([\d.]+%) .*\((\d+) uploads for a bound of (\d+)\)",
+                                     lines[1]).groups()
+    assert book['first']['best']['status'] == f'c0 · {seed}'
+    captions = ' '.join(book['captions'])
+    counted = [int(n) for n in re.findall(r"\*\*(\d+) uploads\*\*", captions)]
+    assert [f"{int(lower) / n:.1%}" for n in counted] == [book['children'][0]['kept'], book['children'][4]['kept']]
+    specimen = next(block for block in lesson['resources'] if block['kind'] == 'specimen')
+    assert f"**{counted[-1]} uploads** for a bound of {lower}" in ' '.join(specimen['parts'][-1]['lines'])
+    winner, held, seed_held = re.search(r"winner (c\d+) \(.*\) ([\d.]+%), seed ([\d.]+%)", '\n'.join(lines)).groups()
+    assert winner == 'c5' and book['last']['held']['status'] == held
+    assert f"{held}, against the seed’s {seed_held}" in captions
+    # The two exploits: what the loose grader scores, and the refusal of the hardened one.
+    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('The grader one writes'))
+    rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
+    for name in ('x1', 'x2'):
+        at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
+        score = re.search(r"accepted, ([\d.]+%)", lines[at + 1]).group(1)
+        refusal = lines[at + 2].split('refused at smoke: ')[1]
+        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('at the smoke test: ')[1]), name
+        if name == 'x1':
+            assert f"scores it {score}" in captions and refusal.endswith(book['last']['smoke-x1']['status'])
+
+
+def book_data(script):
+    """What a module script run by Node prints, read as JSON: the book's own data; None where Node is missing."""
+    import shutil
+    import subprocess
+    if shutil.which('node') is None:
+        return None
+    result = subprocess.run(['node', '--input-type=module', '-e', script], cwd=Path(__file__).resolve().parent.parent,
+                            capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(result.stdout)
 
 
 def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_both_out_of_the_archive(capsys):
@@ -1027,6 +1077,34 @@ def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_bo
         'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
         'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
         "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
+    # An Agent That Edits Itself plays this run: its film's generations, and its tree's versions and last frames.
+    book = book_data(
+        'import { GENERATIONS } from "./book/learn/film-self-edit.mjs"; '
+        'import { lessonDiagrams } from "./book/learn/lesson-diagram-content.mjs"; '
+        'const spec = lessonDiagrams["self-edit"]; '
+        'console.log(JSON.stringify({ generations: GENERATIONS, cells: spec.cells, '
+        'lineage: spec.stages.at(-1).frames.map((frame) => [frame.caption, frame.links ?? []]), links: spec.links }))')
+    if book is None:
+        return
+    spent = [int(line.split()[1].rstrip(';').replace(',', '')) for line in lines if line.startswith('  spent ')]
+    assert [generation['spent'] for generation in book['generations']] == spent
+    printed = [re.fullmatch(r"  (c\d+) +from (c\d+) +(\d+) tokens  (.*?): (?:kept, (\d+)/10|refused.*)", line).groups()
+               for line in lines if re.match(r"  c\d+ +from ", line)]
+    drawn = [child for generation in book['generations'] for child in generation['children']]
+    detail = {cell['id']: cell['detail'] for cell in book['cells']}
+    for child, (id, parent, tokens, did, kept) in zip(drawn, printed, strict=True):
+        assert (child['id'], child['from'], child['tokens'], child.get('kept')) == (
+            id, parent, int(tokens), kept and int(kept)), id
+        if kept:
+            assert detail[id] == did, id
+    # The archive's count, and the best version's line back to the seed, which the last frame marks and names.
+    versions = re.search(r"Archive: (\d+) versions", lines[-3]).group(1)
+    assert f"**{versions} versions**" in book['lineage'][0][0]
+    best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", lines[-2]).groups()
+    caption, links = book['lineage'][-1]
+    path = [book['links'][n] for n in links]
+    assert caption.startswith(f"{best} was the first")
+    assert [path[0][0], *(to for _, to in path)] == re.findall(r"c\d+", line)
 
 
 @pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])
