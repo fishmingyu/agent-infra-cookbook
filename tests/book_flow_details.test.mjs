@@ -45,14 +45,17 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   const places = ["handbook.md", "Memory", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
   assert.ok(places.every((at) => at > 0) && places.every((at, index) => !index || at > places[index - 1]));
   assert.ok(!figure.includes("data-edge") && !figure.includes(">Loop<") && !figure.includes("flow-wire-name"));
-  // The document is shown as its lines and never as its words: a passage is ten lines or more, named by the lines
-  // it came from, and no sentence of the handbook is in the figure.
-  assert.deepEqual(handbookPassages.map(({ source }) => source), ["lines 1-12", "lines 14-23", "lines 25-37", "lines 39-49"]);
-  for (const { source, text } of handbookPassages) {
-    assert.ok(text.split("\n").length >= 10 && figure.includes(`>${source}<`), source);
+  // The document is shown as its lines and never as its words: a passage is named by the file and the lines it
+  // came from, and no sentence of the handbook is in the figure but the one the answer quotes. The headings stand
+  // in the document and are never cut out.
+  assert.deepEqual(handbookPassages.map(({ source }) => source),
+    ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"]);
+  for (const { source, text } of handbookPassages.slice(1)) {
+    assert.ok(figure.includes(`>${source}<`), source);
     assert.ok(!figure.includes(text.split("\n")[0]), source);
   }
   assert.equal(figure.split('class="flow-para"').length - 1, 4);
+  assert.equal(figure.split('class="flow-para is-heading"').length - 1, 3);
   // The document is cut where it stands: every paragraph is there from the first frame and stays, and a passage
   // leaves its paragraph for Memory.
   assert.deepEqual(shown(run[0], "d1", "d2", "d3", "d4"), [true, true, true, true]);
@@ -73,10 +76,11 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
     assert.ok(run[read].things[`s${n}`].at[0] > 430 && run[read].things[`s${n}`].at[0] < 698);
   }
   assert.ok(run.every((state) => !/is-matched|is-scored|is-best/.test(state.things.p1.is)));
-  // The scores are BM25's, as the runtime computes it, on the handbook's own words.
-  const scores = bm25("How many days of paid leave do staff get?", handbookPassages.map(({ text }) => text));
-  assert.deepEqual(scores.map((score) => score.toFixed(1)), ["4.2", "3.2", "0.8", "0.5"]);
-  for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(1)}</b>`));
+  // The scores are BM25's, as the runtime computes it, on each passage's name and words.
+  const scores = bm25("How many days of paid leave do staff get?",
+    handbookPassages.map(({ source, text }) => `${source} ${text}`));
+  assert.deepEqual(scores.map((score) => score.toFixed(2)), ["3.52", "2.80", "1.04", "0.65"]);
+  for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(2)}</b>`));
   // The lesson's table says a search by words finds nothing for a word no passage has.
   assert.deepEqual(bm25("holidays", handbookPassages.map(({ text }) => text)), [0, 0, 0, 0]);
   const matched = first(run, (state) => state.things.s1.is.includes("is-matched"));
@@ -85,12 +89,16 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   assert.ok(read < matched && matched < scored && scored < returned);
   assert.deepEqual(["s1", "s2", "s3", "s4"].map((key) => run[returned].things[key].is.includes("is-best")),
     [true, true, false, false]);
-  // A copy starts on its passage in the search and lands in Context; Memory keeps all four where they were.
+  // A copy starts on its passage in the search and lands in Context, inside the tool's result, which appears with
+  // it; Memory keeps all four where they were.
   assert.deepEqual(run[returned].things.c1.at, run[returned].things.s1.at);
   assert.ok(run[returned + 1].things.c1.at[0] > 710);
+  assert.ok(!run[returned].things.result.show && run[returned + 1].things.result.show);
+  assert.ok(figure.includes('class="flow-piece is-result"><span class="player-chip actor-tool">tool</span>'));
   for (const key of ["p1", "p2", "p3", "p4"]) assert.deepEqual(run.at(-1).things[key].at, run[saved].things[key].at, key);
-  // The answer comes after the passages, and names the lines of the best one.
-  assert.ok(returned < first(run, (state) => state.things.answer.show) && figure.includes("20 days a year (lines 1-12)."));
+  // The answer comes after the passages, and names the best one.
+  assert.ok(returned < first(run, (state) => state.things.answer.show)
+    && figure.includes("Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)"));
   // The question's words are marked in the question, and where they stand in a passage's lines.
   assert.ok(figure.includes('<b class="flow-word">paid</b>') && /class="flow-text"><i style="width:\d+px"><b style=/.test(figure));
   assert.equal(run.at(-1).caption, "The other two passages were never sent.");

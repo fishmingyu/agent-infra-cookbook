@@ -694,13 +694,23 @@
 .flow-para-n { display: grid; flex: 0 0 18px; align-content: space-between; justify-items: end; }
 .flow-para-n i { font: normal 400 var(--text-xs) / 1 var(--mono); color: var(--faint); }
 .is-cut .flow-para { background: var(--sunken); }
+/* A line of the handbook is as tall as its number, so a number stands beside its line; a heading is a darker line
+   and is never cut out. */
+.flow[data-flow="retrieval"] .flow-para .flow-text { --line-gap: 6px; }
+.flow[data-flow="retrieval"] .flow-para .flow-text > i { margin-block: 5px; }
+.flow[data-flow="retrieval"] .flow-para-n { gap: 6px; align-content: start; }
+.flow[data-flow="retrieval"] .flow-para-n i { line-height: 13px; }
+.flow-para.is-heading .flow-text > i { background: var(--faint); }
+/* The tool's result in Context: its role, with the passages it returned inside it. */
+.flow-piece.is-result { height: 132px; align-content: start; }
+.flow-passage.is-quoted { background: var(--surface); }
 /* A passage: the lines it came from, and those lines in small. Its score stands beside it in the search: a bar
    to scale, and the number. */
 .flow-passage {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 164px; height: 48px; padding: 0 8px;
-  border-radius: var(--radius-sm); background: var(--sunken);
+  position: relative; display: grid; align-content: center; justify-items: start; gap: 6px; width: 164px; height: 48px;
+  padding: 0 10px; border-radius: var(--radius-sm); background: var(--sunken);
 }
-.flow .flow-passage .flow-source { flex: 0 0 72px; text-align: left; color: var(--ink); }
+.flow .flow-passage .flow-source { text-align: left; color: var(--ink); }
 .flow-passage .flow-text { --line-bar: 2px; --line-gap: 1px; }
 .flow-score {
   position: absolute; left: calc(100% + 10px); top: 50%; display: flex; align-items: center; gap: 6px;

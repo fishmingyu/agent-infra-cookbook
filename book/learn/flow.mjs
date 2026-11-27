@@ -1002,63 +1002,37 @@ const passage = (source, text) =>
   `<div class="flow-line is-passage"><span class="flow-source">${escape(source)}</span><span>${escape(text)}</span></div>`;
 
 // Retrieval, as examples/49_documents.py does it, drawn as four places side by side: the document, Memory, the
-// search and Context. The document is real text that the figure shows only as its lines. A paragraph is cut out
-// where it stands and becomes a passage named by the lines it came from, which is saved. A search scores every
-// saved passage against the question; copies of the two best enter the context, and the answer names its lines.
-const HANDBOOK = `Full-time staff get 20 days of paid leave a year.
-The count starts on the first of January.
-New staff earn leave from their first month.
-Ask your manager two weeks before you go.
-A request is answered within three working days.
-Unused days carry over for three months.
-After that the unused days are lost.
-Weekends are not counted as leave.
-Sick days are recorded apart from leave.
-A doctor's note is needed after three sick days.
-Parents receive twelve more weeks after a birth.
-Leave without pay needs a director's approval.
+// search and Context. The document is the example's handbook, which the figure shows only as its lines. It is cut
+// at its blank lines; a heading is left out, and every other piece becomes a passage named by the file and the
+// lines it came from, which is saved. A search scores every saved passage against the question, its name and its
+// text together, as Knowledge.search does; copies of the two best enter the context as one tool result, and the
+// answer names its passage. The scores, the passages and the answer are the ones the example prints.
+const HANDBOOK = `# Leave
 
-Part-time staff get paid leave by their hours.
-Someone working half the week receives ten days.
-Hours are taken from the signed contract.
-A change in hours applies from the next month.
-Extra hours are paid, not added to leave.
-Shifts are published two weeks ahead.
-Swap a shift with a colleague through the rota.
-A swap needs the team lead's agreement.
-Breaks follow the same rules as full-time work.
-Training is held on your usual work days.
+Full-time staff get 20 days of paid leave a year.
+Unused days carry over for three months.
+
+Part-time staff get paid leave in proportion to their hours.
+
+# Expenses
 
 Receipts are due within 30 days of the purchase.
-Send them through the expenses form.
-Each claim names the project it belongs to.
 Travel over 500 dollars needs approval before booking.
-Book trains in standard class.
-Flights are economy under six hours.
-Hotels are covered up to the city rate.
-Meals on a trip are covered up to a daily limit.
-Taxis are covered when no train runs.
-Mileage is refunded per kilometre for a private car.
-Claims are refunded with the next salary.
-A claim without a receipt is refused.
-Gifts to clients need a manager's approval.
+
+# Remote work
 
 Staff may work remotely two days a week.
-Core hours are 10:00 to 15:00 office time.
-Remote days are agreed with the team lead.
-Join the morning call from wherever you are.
-The company lends a laptop and a screen.
-Use the VPN on any network outside the office.
-Keep client files off private devices.
-Working abroad needs approval a month ahead.
-A desk is booked through the office calendar.
-Visitors sign in at the front desk.
-The office closes at 20:00 on weekdays.`;
-// The document cut at its blank lines, each paragraph with the lines it spans.
-const DOC = HANDBOOK.split("\n\n").reduce((pieces, text) => {
+Core hours are 10:00 to 15:00 in the office time zone.`;
+// The document cut at its blank lines, as the example's passages() cuts it: each piece with the lines it spans,
+// a heading set apart, and every other piece named by the file and its lines.
+const PIECES = HANDBOOK.split("\n\n").reduce((pieces, text) => {
   const first = pieces.length ? pieces.at(-1).last + 2 : 1, lines = text.split("\n");
-  return [...pieces, { first, last: first + lines.length - 1, lines, text, source: `lines ${first}-${first + lines.length - 1}` }];
+  const last = first + lines.length - 1;
+  return [...pieces, { first, last, lines, text, heading: text.startsWith("#"),
+    source: `handbook.md:${first === last ? first : `${first}-${last}`}` }];
 }, []);
+const HEADINGS = PIECES.filter((piece) => piece.heading);
+const DOC = PIECES.filter((piece) => !piece.heading);
 export const handbookPassages = DOC.map(({ source, text }) => ({ source, text }));
 const QUESTION = "How many days of paid leave do staff get?";
 const wordsOf = (text) => text.toLowerCase().match(/\w+/g) || [];
@@ -1075,8 +1049,11 @@ export function bm25(query, texts) {
     return score + idf * frequency * 2.2 / (frequency + 1.2 * (0.25 + 0.75 * words.length / average));
   }, 0));
 }
-const SCORES = bm25(QUESTION, DOC.map((piece) => piece.text));
+// Knowledge.search ranks a passage's key with its text, so its name counts as words of the passage.
+export const SCORES = bm25(QUESTION, DOC.map((piece) => `${piece.source} ${piece.text}`));
 const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, index]) => index);
+// The example's scripted model answers with the first line of the best passage and names it.
+export const ANSWER = `${DOC[BEST[0]].lines[0]} (${DOC[BEST[0]].source})`;
 // A text with the words it shares with the other side marked, so a search can light them.
 const shared = (text, other) => {
   const terms = new Set(wordsOf(other));
@@ -1093,28 +1070,32 @@ const textLines = (lines, perChar) => `<span class="flow-text">${lines.map((line
 // A message in Context or the question the search was given: what it is on a short first line, then its words.
 const piece = (head, text, kind = "") => `<div class="flow-piece${kind ? ` is-${kind}` : ""}">${head}<p>${text}</p></div>`;
 const said3 = (role, text) => piece(chip(role), text);
-// A paragraph where it stands in the file: its first and last line numbers beside its lines.
-const paragraph = ({ first, last, lines }) =>
-  `<div class="flow-para"><span class="flow-para-n"><i>${first}</i><i>${last}</i></span>${textLines(lines, 2.5)}</div>`;
-// A passage wherever it goes: the lines it came from and those lines in small. In the search it has its score.
+// A piece where it stands in the file: its first and last line numbers beside its lines, one number for one line.
+// A heading is a line of its own, and is never cut out.
+const paragraph = ({ first, last, lines, heading }) =>
+  `<div class="flow-para${heading ? " is-heading" : ""}"><span class="flow-para-n"><i>${first}</i>${
+    last === first ? "" : `<i>${last}</i>`}</span>${textLines(lines, 2.1)}</div>`;
+// A passage wherever it goes: its name, and its lines in small under it. In the search it has its score.
 const passageCard = ({ source, lines }, score) =>
   `<div class="flow-passage"><span class="flow-source">${escape(source)}</span>${textLines(lines, 1.2)}${
     score === undefined ? "" : `<span class="flow-score"><i style="--w:${Math.round(score / Math.max(...SCORES) * 34)}px"></i><b>${
-      score.toFixed(1)}</b></span>`}</div>`;
-// Four columns. A paragraph is 5 high for a line and 6 for its own margin, 6 from the next; a passage card, a
-// message and the question are a row each in the column they stand in. Context has two messages, the two
-// passages the search returned and the answer.
-const PLACE = { doc: [20, 20, 196, 336], memory: [228, 20, 190, 336], search: [430, 20, 268, 336], context: [710, 20, 282, 336] };
-const SAID = [84, 142, 200, 254, 312];
-const COLUMN = { doc: 118, memory: 323, search: 526, query: 564, context: 851, sent: 808 };
-const FIRST = 60;
-const BLOCK = DOC.reduce((tops, { lines }) => [...tops, tops.at(-1) + lines.length * 5 + 6 + 6], [FIRST])
-  .slice(0, -1).map((top, index) => top + (DOC[index].lines.length * 5 + 6) / 2);
-const inDoc = (index, show = true) => ({ at: [COLUMN.doc, BLOCK[index]], show });
+      score.toFixed(2)}</b></span>`}</div>`;
+// Four columns. A line of the file stands LINE under the one before it; a passage card, a message and the question
+// are a row each in the column they stand in. Context holds the question, the model's call, the tool's result with
+// the two passages in it, and the answer.
+const PLACE = { doc: [20, 20, 196, 380], memory: [228, 20, 190, 380], search: [430, 20, 268, 380],
+  context: [710, 20, 282, 380] };
+const COLUMN = { doc: 118, memory: 323, search: 526, query: 564, context: 851, sent: 818 };
+const SAID = { question: 88, call: 148, result: 246, answer: 356 };
+const SENT = [232, 284];
+const FIRST = 60, LINE = 19;
+const lineAt = (number) => FIRST + 12 + (number - 1) * LINE;
+const middle = ({ first, last }) => (lineAt(first) + lineAt(last)) / 2;
+const inDoc = (index, show = true) => ({ at: [COLUMN.doc, middle(DOC[index])], show });
 const inStore = (row, show = true) => ({ at: [COLUMN.memory, FIRST + 24 + row * 54], show });
 const inSearch = (row, show = true) => ({ at: [COLUMN.search, FIRST + 86 + row * 54], show });
-const inRequest = (row, show = true) => ({ at: [COLUMN.context, SAID[row]], show });
-const sent = (row, show = true) => ({ at: [COLUMN.sent, SAID[row]], show });
+const inRequest = (name, show = true) => ({ at: [COLUMN.context, SAID[name]], show });
+const sent = (rank, show = true) => ({ at: [COLUMN.sent, SENT[rank]], show });
 const each = (prefix, change) => Object.fromEntries(DOC.map((_, index) => [`${prefix}${index + 1}`, change(index)]));
 const best = (change) => Object.fromEntries(BEST.map((index, rank) => [`c${rank + 1}`, change(index, rank)]));
 const emptyNote = (text) => `<div class="flow-piece is-note">${text}</div>`;
@@ -1125,7 +1106,7 @@ const retrieval = {
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1012, 376],
+  size: [1012, 420],
   parts: [
     { id: "doc", label: "handbook.md", box: PLACE.doc, kind: "record" },
     { id: "memory", label: "Memory", box: PLACE.memory, kind: "record", as: "memory" },
@@ -1136,16 +1117,18 @@ const retrieval = {
   gates: [],
   lanes: [],
   things: {
+    ...Object.fromEntries(HEADINGS.map((heading, index) => [`h${index + 1}`, paragraph(heading)])),
     ...each("d", (index) => paragraph(DOC[index])),
     // A passage as Memory keeps it, the copy the search scores, and the copy of each of the best two that
-    // enters the context.
+    // enters the context, inside the tool's result.
     ...each("p", (index) => passageCard(DOC[index])),
     ...each("s", (index) => passageCard(DOC[index], SCORES[index])),
-    ...best((index) => passageCard(DOC[index])),
+    result: `<div class="flow-piece is-result">${chip("tool")}</div>`,
+    ...best((index) => passageCard(DOC[index]).replace('class="flow-passage"', 'class="flow-passage is-quoted"')),
     question: said3("user", shared(QUESTION, HANDBOOK)),
     query: piece("", shared(QUESTION, HANDBOOK), "query"),
-    call: said3("assistant", "Tool call: search the handbook"),
-    answer: said3("assistant", `20 days a year (${escape(DOC[BEST[0]].source)}).`),
+    call: said3("assistant", "Tool call: search_knowledge"),
+    answer: said3("assistant", escape(ANSWER)),
     noMessages: emptyNote("No messages yet"),
     nothingSaved: emptyNote("Nothing saved yet"),
     noSearch: emptyNote("No search yet"),
@@ -1155,17 +1138,22 @@ const retrieval = {
       name: "Cut and save",
       frames: [
         { caption: "A document is one long text.", active: [],
+          ...Object.fromEntries(HEADINGS.map((heading, index) =>
+            [`h${index + 1}`, { at: [COLUMN.doc, lineAt(heading.first)], show: true, is: "" }])),
           ...each("d", (index) => ({ ...inDoc(index), is: "" })),
           ...each("p", (index) => ({ ...inDoc(index, false), is: "" })),
           ...each("s", (index) => ({ ...inStore(index, false), is: "" })),
           ...best((index) => inSearch(index, false)),
-          question: { ...inRequest(0, false), is: "" }, call: inRequest(1, false), answer: inRequest(4, false),
-          query: { at: [COLUMN.context, SAID[0]], show: false, is: "" },
+          result: { ...inRequest("result", false), is: "" },
+          question: { ...inRequest("question", false), is: "" }, call: inRequest("call", false),
+          answer: inRequest("answer", false),
+          query: { at: [COLUMN.context, SAID.question], show: false, is: "" },
           noMessages: { at: [COLUMN.context, FIRST + 14], show: true },
           nothingSaved: { at: [COLUMN.memory, FIRST + 14], show: true },
           noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
-        { caption: "It is cut where a paragraph ends.", ...each("d", () => ({ is: "is-cut" })) },
-        { caption: "Each piece is saved in Memory as a passage, named by its lines.", active: ["memory"],
+        { caption: "It is cut at its blank lines, and the headings are left out.",
+          ...each("d", () => ({ is: "is-cut" })) },
+        { caption: "Each piece is saved in Memory, named by the file and its lines.", active: ["memory"],
           nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },
       ],
     },
@@ -1187,16 +1175,16 @@ const retrieval = {
         { caption: "The two with the highest scores are returned.", active: ["search"],
           ...each("s", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
           ...best((index) => ({ ...inSearch(index), is: "is-matched" })) },
-        { caption: "Copies of them enter Context as the tool result.", active: ["context"],
-          ...best((_, rank) => ({ ...sent(rank + 2), is: "is-new" })) },
+        { caption: "Copies of them enter Context as the tool’s result.", active: ["context"],
+          result: { show: true, is: "is-new" }, ...best((_, rank) => ({ ...sent(rank), is: "is-new" })) },
       ],
     },
     {
       name: "Answer",
       frames: [
         { caption: "The model reads the question and the two passages.", active: ["context", "question", "c1", "c2"],
-          ...best(() => ({ is: "" })) },
-        { caption: "It answers, and names the lines it used.", active: ["context", "c1"],
+          result: { is: "" }, ...best(() => ({ is: "" })) },
+        { caption: "It answers, and names the passage it used.", active: ["context", "c1"],
           answer: { show: true, is: "is-new" } },
         { caption: "The other two passages were never sent.", active: ["memory"], answer: { is: "" } },
       ],

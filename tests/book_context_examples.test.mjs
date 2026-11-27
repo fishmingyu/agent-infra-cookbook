@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { ANSWER, SCORES, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
 import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -87,3 +87,22 @@ test("Saved facts lists the fact as examples/14_memory.py does: a user message u
     const { system2, listed: row, asked } = run[shownAt + 1].things;
     assert.ok(system2.at[1] < row.at[1] && row.at[1] < asked.at[1]);
   });
+
+const documents = example("49_documents");
+test("Retrieval cuts, scores and answers as examples/49_documents.py does", { skip: skip(documents) }, () => {
+  // The figure's handbook is the example's: the same passages, under the same names.
+  const handbook = read("examples/49_documents.py").match(/HANDBOOK = """([\s\S]*?)"""/)[1];
+  const pieces = handbook.split("\n\n").filter((piece) => !piece.startsWith("#"));
+  assert.deepEqual(handbookPassages.map(({ text }) => text), pieces);
+  assert.match(documents, new RegExp(`^handbook: ${handbookPassages.length} passages saved`));
+  // The two passages the search returns, with their scores, and the answer that names the first.
+  const found = [...documents.matchAll(/found: (\S+) · score ([\d.]+) · /g)].map(([, key, score]) => [key, score]);
+  const ranked = handbookPassages.map(({ source }, index) => [source, SCORES[index].toFixed(2)])
+    .sort((a, b) => b[1] - a[1]).slice(0, 2);
+  assert.deepEqual(found, ranked);
+  assert.equal(documents.match(/answer: (.*)/)[1], ANSWER);
+  assert.ok(flowMarkup("retrieval").includes(ANSWER));
+  // The model's one tool is the runtime's search, and its call says so.
+  assert.match(documents, /tools \['search_knowledge'\]/);
+  assert.equal(text(thing("retrieval", "call")), "assistant Tool call: search_knowledge");
+});
