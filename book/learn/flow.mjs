@@ -2892,7 +2892,7 @@ const checkpoints = {
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
           metrics: { copies: "2 files" } },
-        { ask3: { at: inWorkspace }, active: ["write"] },
+        { caption: "Only then is notes.md written.", ask3: { at: inWorkspace }, active: ["write"] },
         { ask3: { show: false }, notes: { show: true }, active: [] },
       ],
     },
