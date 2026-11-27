@@ -1,3 +1,4 @@
+import { watchEdges } from "./edges.mjs";
 import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
 import { holdFoot, PLAY_WORDS, playState, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
@@ -345,19 +346,20 @@ const scenes = {
   tool: { name: "answer via tool call", title: "A Total Sent as a String Goes Back for Another Try",
     frames: TOOL_FRAMES, view: toolCallMarkup },
 };
-// A figure is a stage: its title in a band over the scene, and the transport in a band under it, with the step it
-// stands on and the last.
+// A figure is a stage: its title in a band over the scene, and its caption over the transport in a band under it,
+// with the step it stands on and the last; the two are one foot (`figure-foot`), which a figure taller than the
+// screen holds at the screen's foot (holdFoot), so they never part or overlap.
 function figure(id) {
   const scene = scenes[id];
   return `<figure class="so-figure" data-output-figure="${id}" aria-labelledby="so-${id}-figure">
     <header class="so-head"><h3 id="so-${id}-figure">${escape(scene.title)}</h3></header>
     <div class="so-animation">${scene.view(scene.frames[0])}</div>
-    <figcaption class="so-caption-stack">${scene.frames.map((frame, index) =>
+    <figcaption class="figure-foot"><div class="so-caption-stack">${scene.frames.map((frame, index) =>
       `<p data-output-caption="${index}" class="${index === 0 ? "is-current" : ""}" aria-hidden="${index !== 0}">${
-        captionHTML(frame.caption)}</p>`).join("")}</figcaption>
+        captionHTML(frame.caption)}</p>`).join("")}</div>
     ${timelineMarkup(timelinePlan([{ name: scene.name, frames: scene.frames.length }]), 0, {
       // Every figure's transport, over a plain track: the steps are one run, not stages.
-      marks: false, step: "step", label: `${scene.name} position`, max: scene.frames.length - 1 })}
+      marks: false, step: "step", label: `${scene.name} position`, max: scene.frames.length - 1 })}</figcaption>
   </figure>`;
 }
 
@@ -788,9 +790,12 @@ export function mountStructuredOutput(root) {
     visibility(); render();
     // A figure taller than the screen, as both are on a phone, keeps its caption and transport at the screen's foot.
     const releaseFoot = holdFoot(figure);
+    // The map of parts scrolls sideways where the card is narrower than it, as on a small phone, and fades that edge.
+    const releaseEdges = [...figure.querySelectorAll(".so-map-frame")].map((frame) => watchEdges(frame, "x"));
     dispose.push(() => {
       clearTimeout(timer); running = false; renderId += 1; cancelMotion(); viewport.disconnect(); size.disconnect();
       releaseFoot();
+      releaseEdges.forEach((release) => release());
       play.removeEventListener("click", toggle); position.removeEventListener("input", seek);
       back.removeEventListener("click", step); next.removeEventListener("click", step);
       document.removeEventListener("visibilitychange", visibility);

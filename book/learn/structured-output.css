@@ -157,6 +157,8 @@
 .so-generated pre code { display: flex; align-items: center; width: max-content; min-height: 1.55em; }
 .so-generated-text { display: inline-block; flex: none; min-width: 0; white-space: pre; }
 .so-generated-text.is-typing { overflow: hidden; }
+/* On a small phone (360px) the answer's box keeps less room at its sides, so the whole answer stands in it. */
+@media (max-width: 380px) { .so-generated pre { padding-inline: 12px; } }
 .so-fragment { position: relative; z-index: 2; display: inline-block; color: var(--accent-ink); }
 [data-output-prefix] { display: inline-block; }
 .so-caret {
@@ -269,7 +271,7 @@
 .so-check { min-height: 180px; gap: 10px; }
 .so-check > span:last-child { font-size: var(--text-xs); color: var(--ok); }
 .so-figure .is-unrevealed { visibility: hidden; }
-.so-figure figcaption {
+.so-figure .so-caption-stack {
   min-height: 56px;
   padding: 16px 20px;
   border-top: 1px solid var(--line);
@@ -280,13 +282,13 @@
 .so-caption-stack { display: grid; }
 .so-figure .so-caption-stack p { grid-area: 1 / 1; max-width: none; margin: 0; visibility: hidden; }
 .so-figure .so-caption-stack p.is-current { visibility: visible; }
-.so-figure figcaption code {
+.so-figure .so-caption-stack code {
   padding: 2px 4px;
   border-radius: var(--radius-sm);
   background: var(--sunken);
   font: var(--text-xs) / 1.4 var(--mono);
 }
-.so-figure figcaption strong { font-weight: 600; }
+.so-figure .so-caption-stack strong { font-weight: 600; }
 /* The second figure's stage: the parts of the runtime, and one box that rides the arrows between them as the steps
    go. The box is under the parts, so it comes out of one and goes into the next. */
 .so-map-frame { margin-bottom: 20px; overflow-x: auto; }
@@ -392,5 +394,5 @@
   .so-lesson .so-tool-json { height: 380px; font-size: var(--text-xs); }
   .so-generated pre { font-size: var(--text-xs); }
   .so-token-head { justify-content: flex-start; }
-  .so-figure figcaption { min-height: 0; padding: 14px 16px; font-size: var(--text-sm); }
+  .so-figure .so-caption-stack { min-height: 0; padding: 14px 16px; font-size: var(--text-sm); }
 }

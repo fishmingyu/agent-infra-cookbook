@@ -161,6 +161,8 @@
    keeps its place whatever is asked, so the reader's eye stays on a row while its bar and marks change; the context a
    model wrote stands over every chunk and reads as faint where the index does not read it. */
 .search-demo .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+/* On a small phone (360px) the four indexes' names keep a little less room round them, so the track fits the card. */
+@media (max-width: 380px) { .search-demo .tw-head .player-segmented button { padding-inline: 9px; } }
 .sd-ask { display: grid; gap: 10px; padding: 16px 20px 6px; }
 .sd-ask label { font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 .sd-input {

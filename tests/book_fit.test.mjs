@@ -11,6 +11,7 @@ import { codeBreaks } from "../book/learn/highlight.mjs";
 import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
 import { lessonDiagramMarkup } from "../book/learn/lesson-diagrams.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
+import { structuredOutputMarkup } from "../book/learn/structured-output.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
 import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
@@ -71,14 +72,16 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   // lesson diagram's, a flow's and a walkthrough's, a film's transport (R6-02) and Structured Output's caption over
   // its transport (R6-01), each card clipping without scrolling so its foot can hold.
   assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\) \{\n {2}position: sticky; bottom: calc\(-1 \* var\(--foot-hung, 0px\)\); z-index: 6;\n\}/);
-  assert.match(css, /\.so-figure\.is-tall > figcaption \{ position: sticky; bottom: var\(--foot-held, 0px\); z-index: 6; background: var\(--surface\); \}/);
-  assert.match(css, /\.walkthrough\.is-tall > \.figure-foot \{ background: var\(--surface\); \}/);
+  assert.match(css, /:is\(\.walkthrough, \.so-figure\)\.is-tall > \.figure-foot \{ background: var\(--surface\); \}/);
+  // Structured Output's caption holds its sentence over its transport, one foot, so as the figure comes into view
+  // from below the two never stand over each other (the layout smoke's R6-01 overlap).
+  assert.match(structuredOutputMarkup(), /<figcaption class="figure-foot"><div class="so-caption-stack">[\s\S]*?<\/div>\s*<footer class="tw-controls[\s\S]*?<\/footer><\/figcaption>\s*<\/figure>/);
   assert.match(rule(read("player.css"), ".player"), /overflow: clip;/);
   assert.match(rule(read("structured-output.css"), ".so-figure"), /overflow: clip;/);
   assert.match(lessonDiagramMarkup("teams"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   assert.match(flowMarkup("durable"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   // The controls keep their band and their own rules' weight inside the foot (`:where` adds none).
-  assert.match(read("stage.css"), /:is\(\.walkthrough, :where\(\.walkthrough > \.figure-foot\), \.player, \.so-figure\) > \.tw-controls \{ background: var\(--band\); \}/);
+  assert.match(read("stage.css"), /:is\(\.walkthrough, :where\(:is\(\.walkthrough, \.so-figure\) > \.figure-foot\), \.player, \.so-figure\) > \.tw-controls \{ background: var\(--band\); \}/);
   // On a phone the held foot is the sentence and the transport's one row: the track and the stages' names under it
   // hang past the screen's foot. Agent Teams' foot was 242px at 390×844 and covered the Board (ML6-02); it holds 143.
   assert.equal(footHung(944, 832), 100);
@@ -235,4 +238,18 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   // Without motion a piece the picture does not show takes no room, so the frame never scrolls for it.
   assert.match(css, /\.sf-piece:nth-child\(n \+ 4\) \{ display: none; \}/);
   assert.match(read("app.mjs"), /const \[stills, loops\] = \[fitStills\(app\), restLoops\(app\)\];/);
+});
+
+test("on a small phone (360px) a card's head, a file, an answer and a map stand inside their card", () => {
+  // The layout smoke at 360 found Agent Swarm's knob 22px and its title 8px past the card, the search demo's indexes
+  // 8px, Test Loop's failing test 5px and Structured Output's answer 5px; its map of parts scrolled with no fade.
+  const diagrams = read("lesson-diagrams.css");
+  assert.match(diagrams, /\.swarm-slots \.tw-head > \* \{ max-width: 100%; \}/);
+  assert.match(diagrams, /\.ss-knob \{ display: inline-flex; flex-wrap: wrap; justify-content: center;/);
+  assert.match(read("lesson-resources.css"),
+    /@media \(max-width: 380px\) \{ \.search-demo \.tw-head \.player-segmented button \{ padding-inline: 9px; \} \}/);
+  assert.match(read("lead-ins.css"), /@media \(max-width: 380px\) \{ \.sf-doc \{ padding-inline: 10px; \} \}/);
+  assert.match(read("structured-output.css"), /@media \(max-width: 380px\) \{ \.so-generated pre \{ padding-inline: 12px; \} \}/);
+  assert.match(read("structured-output.mjs"),
+    /figure\.querySelectorAll\("\.so-map-frame"\)\]\.map\(\(frame\) => watchEdges\(frame, "x"\)\)/);
 });

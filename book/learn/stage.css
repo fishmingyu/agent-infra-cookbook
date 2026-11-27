@@ -16,7 +16,7 @@
 .player-bars { padding-top: 10px; }
 
 /* The footer: the transport under a hairline; Round two puts it in a band. */
-:is(.walkthrough, :where(.walkthrough > .figure-foot), .player, .so-figure) > .tw-controls {
+:is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls {
   padding: 12px 20px; background: none; border-top: 1px solid var(--line);
 }
 .lesson-diagram .flow-timeline { border-top-color: var(--line); }
@@ -39,7 +39,7 @@
 .tw-play > span { grid-area: 1 / 1; visibility: hidden; }
 .tw-play[data-state="play"] > [data-play="play"], .tw-play[data-state="pause"] > [data-play="pause"],
 .tw-play[data-state="replay"] > [data-play="replay"] { visibility: visible; }
-:is(.walkthrough, :where(.walkthrough > .figure-foot), .player, .so-figure) > .tw-controls .button {
+:is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls .button {
   border-radius: 8px;
 }
 
@@ -132,7 +132,7 @@
   padding: 14px 20px; background: var(--band); border-bottom: 1px solid var(--line);
 }
 :is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 14px; }
-:is(.walkthrough, :where(.walkthrough > .figure-foot), .player, .so-figure) > .tw-controls { background: var(--band); }
+:is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls { background: var(--band); }
 /* The code card's tabs stand in its title band: 12px over and under a 34px track, then the hairline. */
 .code-card { background: linear-gradient(to bottom, var(--band) 0 58px, var(--line) 58px 59px, var(--surface) 59px); }
 .code-card .code-tabs { margin: 12px 20px; }
@@ -143,7 +143,7 @@
 .secondary { background: var(--stage); border-color: transparent; }
 .secondary:hover:not(:disabled) { background: var(--stage-edge); }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]), .flow-transport [data-tw="play"],
-:is(.walkthrough, :where(.walkthrough > .figure-foot), .player, .so-figure) > .tw-controls .button {
+:is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls .button {
   border-radius: var(--radius-pill);
 }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage-edge); }

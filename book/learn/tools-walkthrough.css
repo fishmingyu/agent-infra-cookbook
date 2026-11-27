@@ -197,15 +197,13 @@
    while any of it shows, the two as one: the scene passes under them, fading into the sentence's ground as it goes.
    On a phone the foot holds the sentence and the transport's one row: the track and the stages' names under it hang
    past the screen's foot (`--foot-hung`), so the frame keeps the room. At rest, where the figure's foot is on the
-   screen, it stands where it always does, whole. Structured Output's caption, a figure's own, stands held over the
-   controls (`--foot-held`), and a film, which has no sentence, holds its transport. */
+   screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds its sentence
+   over its controls, and a film, which has no sentence, holds its transport. */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
   position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
 }
-.so-figure.is-tall > figcaption { position: sticky; bottom: var(--foot-held, 0px); z-index: 6; background: var(--surface); }
-.walkthrough.is-tall > .figure-foot { background: var(--surface); }
-:is(.walkthrough.is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls,
-  .so-figure.is-tall > figcaption)::before {
+:is(.walkthrough, .so-figure).is-tall > .figure-foot { background: var(--surface); }
+:is(:is(.walkthrough, .so-figure).is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls)::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface));
 }

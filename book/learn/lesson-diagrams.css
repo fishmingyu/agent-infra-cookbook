@@ -948,7 +948,10 @@
   transition: --ss-span var(--glide);
 }
 .swarm-slots .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-.ss-knob { display: inline-flex; align-items: center; gap: 10px; }
+/* The title wraps within the head, and on a small phone (360px) the knob's name stands over its numbers, so neither
+   runs past the card. */
+.swarm-slots .tw-head > * { max-width: 100%; }
+.ss-knob { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
 .ss-knob > code { color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); }
 .ss-knob button { min-width: 36px; font-variant-numeric: tabular-nums; }
 /* The knob is a radio group, so the chosen number says aria-checked; it is raised as a chosen tab is. */
