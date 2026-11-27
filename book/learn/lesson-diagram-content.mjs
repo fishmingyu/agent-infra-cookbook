@@ -649,7 +649,7 @@ export const lessonDiagrams = {
         frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
           "call-1": state("Running", "active", ""),
         }, { transfers: [down("triage", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
-        frame("It returns from triage, to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
+        frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
         }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")] })),

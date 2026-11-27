@@ -1764,7 +1764,7 @@ const durable = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal." },
+        { caption: "Worker B starts on the same journal.", about: ["worker-b"] },
         { caption: "It reads an attempt with no saved result.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
           none: { show: false }, interrupted: { show: true }, active: ["save"],
@@ -1873,7 +1873,7 @@ const approvals = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "The worker stops while the review is open, before any attempt." },
+        { caption: "The worker stops while the review is open, before any attempt.", about: ["worker-a"] },
       ],
     },
     {
@@ -1881,7 +1881,7 @@ const approvals = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal and resumes the run." },
+        { caption: "Worker B starts on the same journal and resumes the run.", about: ["worker-b"] },
         { caption: "It reads order 41’s decision, still pending.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "So the run pauses again: it asks nobody and spends no attempt.", read: { show: false },
           paused: { show: true }, active: [] },
