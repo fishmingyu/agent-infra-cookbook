@@ -251,10 +251,11 @@ rules:
 - A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
   (`stageZoom` in `timeline.mjs`). Only on a phone (600px and under) do they stop shrinking, a flow figure at 0.8
   and a diagram at its own size, and scroll inside the card.
-- A time axis on a phone (a schedule, Updates & Expiry's days, Agent Swarm's slots) keeps a least width for each
-  unit of its time, measured so that every bar holds its name and widest status whole and every time on the axis
-  stands clear of the next, and scrolls inside its card. A row's name stays at the card's left edge as the axis
-  scrolls under it, and the axis scrolls to keep the clock, or the day picked, in view. A number or a name is
+- A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
+  measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
+  next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
+  the axis scrolls to keep the clock, or the day picked, in view. Agent Swarm's slots span only the run picked, so
+  they keep the card's width, and an amount too long for its bar is left to the bar's title. A number or a name is
   never cut to make room.
 - A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the

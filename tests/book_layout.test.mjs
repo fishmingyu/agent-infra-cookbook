@@ -54,10 +54,13 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   // Nothing on the axis or in a bar is hidden to make room: no time and no status is left out on a phone.
   for (const body of [phone, block(css, "@container (max-width: 560px)", "always-on")])
     assert.ok(!/data-diagram-tick[^{]*\{[^}]*visibility: hidden|diagram-status \{ visibility: hidden/.test(body), body);
-  // Agent Swarm's schedule and Updates & Expiry's days follow the same rule.
-  assert.match(rule(css, ".ss-chart > :is(.ss-axis, .ss-lane, .ss-slots)"), /min-width: calc\(var\(--name-width\) \+ var\(--columns\) \* var\(--unit-min, 0px\)\)/);
-  assert.match(block(css, "@media (max-width: 640px)", ".ss-chart"), /\.ss-chart \{ overflow-x: auto;/);
-  assert.match(block(read("lead-ins.css"), "@media (max-width: 600px)", ".ta-scroll"), /min-width: calc\(var\(--key\) \+ 7 \* var\(--day-min, 0px\)\)/);
+  // Agent Swarm's axis spans only the run picked, so its chart keeps the card's width and clips what lies past it.
+  assert.match(rule(css, ".ss-chart"), /overflow: hidden/);
+  assert.doesNotMatch(block(css, "@media (max-width: 640px)", ".ss-chart"), /overflow-x: auto/);
+  // Updates & Expiry's days keep a readable width on a phone and scroll inside the card under their keys.
+  const days = block(read("lead-ins.css"), "@media (max-width: 600px)", ".ta-scroll");
+  assert.match(days, /\.ta-scroll \{[^}]*overflow-x: auto/);
+  assert.match(days, /\.ta-scroll > \* \{ min-width: 712px; \}/);
 });
 
 test("a still picture's rows wrap their words, its columns stack on a phone, and a wide block of parts turns", () => {
@@ -66,7 +69,7 @@ test("a still picture's rows wrap their words, its columns stack on a phone, and
   assert.ok(!/text-overflow: ellipsis/.test(rule(css, ".sf-row > span:nth-child(2)")));
   assert.match(rule(css, ".sf-row .player-chip, .sf-name"), /flex: 0 0 84px/);
   // Columns and pictures set against each other stand one under another on a phone, the arrow between them.
-  const phone = block(css, "@media (max-width: 600px)", ".sf-compare");
+  const phone = block(css, "@media (max-width: 600px)", ".sf-compare.has-tree >");
   assert.match(phone, /\.sf-columns, \.sf-columns\.is-two \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(phone, /\.sf-compare, \.sf-compare\.is-right-wide, \.sf-compare\.has-tree \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(phone, /\.sf-compare > \.sf-arrow svg \{[^}]*transform: rotate\(90deg\)/);

@@ -5022,8 +5022,7 @@
             "bad",
             "bad",
             "bad"
-          ],
-          "toneColumn": "Outcome"
+          ]
         },
         {
           "kind": "specimen",
@@ -5397,8 +5396,7 @@
             "bad",
             "",
             "ok"
-          ],
-          "toneColumn": "Trials passed"
+          ]
         },
         {
           "kind": "comparison",
@@ -6858,8 +6856,7 @@
             "bad",
             "bad",
             ""
-          ],
-          "toneColumn": "Holds?"
+          ]
         }
       ],
       "minutes": 9,

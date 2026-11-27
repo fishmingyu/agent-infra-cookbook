@@ -15,6 +15,16 @@ LEARN = ROOT / "book" / "learn"
 SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
 
 
+def test_every_object_in_the_curriculum_names_each_key_once():
+    # JSON keeps the last of two equal keys without a word, so a merge that joins two edits can hide one of them.
+    def once(pairs):
+        keys = [key for key, _ in pairs]
+        assert len(keys) == len(set(keys)), sorted({key for key in keys if keys.count(key) > 1})
+        return dict(pairs)
+
+    json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"), object_pairs_hook=once)
+
+
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
     out = tmp_path / "html"
     build_book.build(out)  # ends with check(), which raises on a broken local link, anchor or asset
