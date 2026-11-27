@@ -1,5 +1,8 @@
+/* The card clips what it holds to its round corners without scrolling, so its foot can stand sticky (holdFoot); it
+   is as wide as its column, never as wide as a stage it holds. */
 .walkthrough {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   margin-bottom: 32px;
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -33,8 +36,8 @@
 }
 .tw-stages button span { margin-right: 10px; color: var(--faint); }
 .tw-stages button:hover { background: var(--hover); }
-.tw-stages button[aria-current="step"] { color: var(--accent-ink); background: var(--accent-pale); border-bottom-color: var(--accent); }
-.tw-stages button[aria-current="step"] span { color: inherit; }
+.tw-stages button[aria-selected="true"] { color: var(--accent-ink); background: var(--accent-pale); border-bottom-color: var(--accent); }
+.tw-stages button[aria-selected="true"] span { color: inherit; }
 .tw-scene-heading { display: flex; align-items: center; min-height: 67px; padding: 12px 20px; }
 .tw-scene-heading h3 { margin: 0; font: 400 var(--text-body) / 1.45 var(--sans); color: var(--ink); }
 .tw-scene-heading strong, .tw-note strong { font-weight: 600; color: var(--ink); }
@@ -49,8 +52,11 @@
 .walkthrough pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere; }
 .walkthrough pre code { display: block; white-space: normal; font: 400 var(--text-xs) / 1.65 var(--mono); color: var(--ink); }
 .walkthrough .tw-python code { font-size: var(--text-sm); }
-.tw-code-line { display: block; white-space: pre-wrap; }
-.tw-focus-line { margin-inline: -8px; padding-inline: 8px; border-radius: var(--radius-sm); background: var(--accent-pale); }
+.tw-code-line { display: block; padding-left: var(--hang-at); white-space: pre-wrap; }
+.tw-focus-line {
+  margin-inline: -8px; padding-inline: calc(8px + var(--hang-at)) 8px;
+  border-radius: var(--radius-sm); background: var(--accent-pale);
+}
 .walkthrough .tw-match { padding: 1px 2px; border-radius: 2px; background: var(--accent-pale); color: var(--accent-ink); font: inherit; font-weight: 600; }
 .tw-binding { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tw-binding code { font: 600 var(--text-sm) / 1.55 var(--mono); color: var(--accent-ink); }
@@ -63,7 +69,6 @@
 .tw-read { margin-top: 24px; font-size: var(--text-xs); color: var(--faint); }
 .tw-note { min-height: 63px; margin: 0; padding: 12px 20px; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .tw-controls { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
-.tw-controls [data-tw="next"] { margin-left: auto; }
 /* Every figure's controls are one bar: 12px over and under, 20px at the sides, buttons 40px high. */
 .tw-controls .button { gap: 8px; min-height: 40px; padding: 7px 12px; font-size: var(--text-sm); }
 .walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
@@ -71,6 +76,12 @@
    A narrow page scrolls the stage sideways rather than shrinking it. */
 .flow { margin-top: 16px; }
 .flow-viewport { overflow-x: auto; padding: 24px 20px; }
+/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it. */
+.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
+.flow-viewport[data-more="left right"] {
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+}
 .flow-stage { position: relative; margin: 0 auto; }
 .flow-lines { position: absolute; inset: 0; }
 .flow-lines path { fill: none; stroke: var(--wire); stroke-width: 1.5; }
@@ -96,7 +107,8 @@
   position: relative; flex: none; width: calc(var(--w) * 1px); height: 100%; opacity: var(--w);
   background: var(--actor-fill); box-shadow: inset -1px 0 var(--surface);
 }
-.is-moving .flow-seg { transition: width 480ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out; }
+/* A segment grows or shrinks to its new size as a measure does, under Play and a seek alike. */
+.flow-seg { transition: width var(--motion-grow) var(--motion-ease), opacity var(--motion-fade) ease-out; }
 .flow-seg > b {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap;
   font: 400 var(--text-xs) / 1 var(--mono); color: var(--series-ink);
@@ -120,18 +132,23 @@
   gap: 4px; white-space: nowrap; font: normal 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
 .flow-tick.is-end > em { transform: translateX(-100%); }
-.flow-tick .flow-mark { display: none; }
+/* A mark changes its colour, never its weight, so its words keep their width. The window's stop mark keeps its room,
+   left of a name that ends at the mark, and shows once the request is over. */
+.flow-tick:not(.is-end) .flow-mark { display: none; }
+.flow-tick.is-end .flow-mark { visibility: hidden; }
 .is-reached .flow-tick:not(.is-end) { border-left-color: var(--accent); }
-.is-reached .flow-tick:not(.is-end) > em { color: var(--accent-ink); font-weight: 600; }
+.is-reached .flow-tick:not(.is-end) > em { color: var(--accent-ink); }
 .is-over .flow-window { background: var(--danger-pale); }
-.is-over .flow-tick.is-end > em { color: var(--danger); font-weight: 600; }
-.is-over .flow-tick.is-end .flow-mark { display: block; }
-/* The turn about to be summarised. */
-.is-old .flow-seg.is-old-turn {
+.is-over .flow-tick.is-end > em { color: var(--danger); }
+.is-over .flow-tick.is-end .flow-mark { visibility: visible; }
+/* The turn about to be summarised: stripes laid over it, which fade in and out. */
+.flow-seg.is-old-turn::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity var(--motion-fade) ease-out;
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 8px);
 }
-/* A part a stage does without, and the lines to it. */
-.flow-part, .flow-lines path { transition: opacity 200ms ease-out; }
+.is-old .flow-seg.is-old-turn::before { opacity: 1; }
+/* A part a stage does without, and the lines to it. What changes on the stage moves with flow-motion.mjs, which fades
+   it at the moment it changes. */
 .flow-part.is-off { border-style: dashed; opacity: 0.45; }
 .flow-lines path.is-off { opacity: 0.3; }
 .flow-gate.is-off { opacity: 0.35; }
@@ -143,7 +160,6 @@
 }
 /* A process that has exited: its outline and name turn to the failure colour. What ran in it is faded by the
    stage, and a new process that takes its place is drawn in the same outline under its own name. */
-.flow-part.is-frame { transition: border-color 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out; }
 .flow-part.is-frame.is-down { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
 /* The numbers a reader compares from step to step. Each has a box of its own width, so a change moves nothing. */
@@ -151,7 +167,7 @@
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; padding: 14px 20px 0;
 }
 .flow-metric {
-  display: grid; align-content: start; gap: 2px; min-height: 54px; padding: 7px 12px;
+  position: relative; display: grid; align-content: start; gap: 2px; min-height: 54px; padding: 7px 12px;
   border-radius: var(--radius); background: var(--chip);
 }
 .flow-metric > span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
@@ -159,15 +175,41 @@
 .flow-metric-values { display: grid; }
 .flow-metric-values > * { grid-area: 1 / 1; font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .flow-metric-values > i { visibility: hidden; font-style: normal; }
-.flow-metric-values > b { color: var(--ink); transition: color 180ms ease-out; }
+.flow-metric-values > b { color: var(--ink); }
 .flow-metric[data-tone="ok"] b { color: var(--ok); }
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
+/* On a phone two numbers stand to a row, as Agent swarm's do, so three or four take two rows over the stage and not
+   a column of their own; an odd last one takes the whole row. A number's name and its value are two rows of the
+   grid they share, so two in a row stand level under names of one line or two. */
+@media (max-width: 600px) {
+  .flow-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
+  .flow-metric { grid-row: span 2; grid-template-rows: subgrid; }
+  .flow-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* The foot of a stepped figure: the sentence for the current step. No line parts it from the figure above, except
    where the figure ends in bare text. */
 .flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
 .flow-foot.is-ruled { padding-top: 14px; }
 .flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
+/* A figure taller than the screen (timeline.mjs holdFoot), a film and Structured Output's figures as well as a
+   lesson diagram, a flow and a walkthrough, keeps its foot, the sentence over the controls, at the screen's foot
+   while any of it shows, the two as one: the scene passes under them, fading into the sentence's ground as it goes.
+   On a phone the foot holds the sentence and the transport's one row: the track and the stages' names under it hang
+   past the screen's foot (`--foot-hung`), so the frame keeps the room. At rest, where the figure's foot is on the
+   screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds its sentence
+   over its controls, and a film, which has no sentence, holds its transport. */
+:is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
+  position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
+}
+/* A control the keyboard reaches in the part that hangs, the slider or a stage's name, raises the whole foot while it
+   has the focus, so the focused control is never under the screen's foot (WCAG 2.4.11). */
+:is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls):has(:focus-visible) { bottom: 0; }
+:is(.walkthrough, .so-figure).is-tall > .figure-foot { background: var(--surface); }
+:is(:is(.walkthrough, .so-figure).is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls)::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface));
+}
 .flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .flow-step-said .flow-said-now { flex: 1; }
 /* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
@@ -190,7 +232,7 @@
 /* A running program drawn as a window with a title bar, the disk under it, and a file on the disk. */
 .flow-part.is-window, .flow-part.is-disk, .flow-part.is-file { place-items: start; padding: 9px 14px; }
 .flow-part.is-window::after { content: ""; position: absolute; inset: 34px 0 auto; border-top: 1px solid var(--line); }
-.flow-part.is-disk { border-color: var(--line); background: var(--sunken); font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.flow-part.is-disk { border-color: var(--line); background: var(--fig-outside-fill); font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .flow-part.is-file {
   padding: 9px 6px; border-color: var(--accent); background: var(--accent-pale);
   font: 600 var(--text-xs) / 1.2 var(--mono); color: var(--accent-ink);
@@ -221,7 +263,6 @@
 .flow-n {
   display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
   border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 var(--text-xs) / 1 var(--mono);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-gate { position: absolute; transform: translate(-50%, -50%); }
 .flow-gate.is-own { border-color: var(--accent); color: var(--accent-ink); }
@@ -232,7 +273,7 @@
 .flow-places button { display: grid; align-content: center; justify-items: start; gap: 2px; min-height: 60px; text-align: left; }
 .flow-places strong { font-weight: 600; color: var(--ink); }
 .flow-places small { font-size: var(--text-xs); line-height: 1.35; color: var(--muted); }
-.flow-places [aria-current="step"] strong { color: var(--accent-ink); }
+.flow-places [aria-selected="true"] strong { color: var(--accent-ink); }
 .flow-places button + button { border-left: 1px solid var(--line); }
 /* The overview and message detail share one clock and one active step. */
 .flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); text-wrap: pretty; }
@@ -277,33 +318,31 @@
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 /* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
    mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
-   neighbour's number; a name takes two lines at most and breaks only between words. */
-/* Room for the number and two lines of name: 4 + 23 + 6 + 2 × 15.6 + 2 for a descender, and the border. */
-.flow-checkpoints.is-stacked { height: 72px; margin-top: 8px; }
+   neighbour's number; a name keeps to one line, and where one would not fit its button the numbers stand alone. */
+/* Room for the number and one line of name: 4 + 23 + 6 + 15.6 + 2 for a descender + 4, and the border. */
+.flow-checkpoints.is-stacked { height: 58px; margin-top: 8px; }
 .flow-checkpoints.is-stacked button {
   flex-direction: column; align-items: center; width: min(84px, calc((100% - 32px) / var(--tw-count) - 4px));
   height: auto; padding: 4px 2px; transform: translateX(-50%);
 }
-.flow-checkpoints.is-stacked strong {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  flex: none; padding-bottom: 2px; white-space: normal; text-align: center;
-}
+.flow-checkpoints.is-stacked strong { flex: none; padding-bottom: 2px; white-space: nowrap; text-align: center; }
 /* The first mark stands at the track's start, where a centred name would reach past the figure's edge: its number stays
    under the mark and its name starts there. */
 .flow-checkpoints.is-stacked button:first-of-type { align-items: flex-start; transform: translateX(-11.5px); }
 .flow-checkpoints.is-stacked button:first-of-type strong { text-align: left; }
-/* Where a name would still be cut, or one of its words is wider than its button, the numbers stand alone: each name
-   is kept for a screen reader, and the current stage's name stands whole on one line under the numbers, centred
-   under the track, or, where the track is narrower than the name, reaching left under the buttons beside it. */
+/* Where a name on one line would be wider than its button, or two names stand too close, the numbers stand alone:
+   each name is kept for a screen reader, and the current stage's name stands whole on one line, starting under its
+   own number and held inside the track (timeline.mjs places it), or, where the track is narrower than the name,
+   reaching left from the track's end under the buttons beside it. */
 .flow-stage-now { display: none; }
 .flow-checkpoints.is-numbered { height: 52px; }
 .flow-checkpoints.is-numbered strong {
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .flow-checkpoints.is-numbered .flow-stage-now {
-  display: block; position: absolute; top: 34px; right: 0; width: max-content; min-width: 100%; max-width: 100cqw;
+  display: block; position: absolute; top: 34px; left: 0; width: max-content; max-width: 100cqw;
   margin: 0; overflow: hidden;
-  font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink); text-align: center;
+  font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink); text-align: left;
   white-space: nowrap; text-overflow: ellipsis;
 }
 .flow-part.is-effect {
@@ -326,9 +365,10 @@
 .flow-record-rules { position: absolute; pointer-events: none; }
 .flow-record-rule {
   position: absolute; width: var(--row-width); height: 1px; background: var(--line);
-  transform: translate(-50%, -50%); opacity: 0; transition: opacity 180ms ease-out;
+  transform: translate(-50%, -50%); opacity: 0; transition: opacity var(--motion-fade) ease-out;
 }
-.flow-record-rule.is-visible { opacity: 1; transition-delay: 220ms; }
+/* A rule between two rows fades in once the new row's fill has cleared. */
+.flow-record-rule.is-visible { opacity: 1; transition-delay: var(--motion-fade); }
 .flow-part.is-store { border: 0; background: transparent; }
 .flow-store-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flow-store-shape path { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
@@ -341,10 +381,7 @@
 .flow-part.is-active { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
 .flow-part.is-frame.is-active, .flow-part.is-store.is-active { background: transparent; }
 .flow-part.is-store.is-active .flow-store-shape path { stroke: var(--accent); fill: var(--accent-pale); }
-.flow[data-flow="sessions"] .flow-line {
-  height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out;
-}
-.flow[data-flow="sessions"] .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
+.flow[data-flow="sessions"] .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex: 0 0 76px; text-align: center; }
 .flow-origin {
   display: none; position: absolute; right: calc(100% + 8px); top: 50%;
@@ -360,15 +397,16 @@
 .flow-edge-label.is-off { opacity: 0; }
 /* A line's name that says what the line is, not what is moving on it, stays shown. */
 .flow-edge-label.is-still { opacity: 1; }
+/* A still name of a line whose part a stage does without fades with it, as a line's name over it does. */
+.flow-edge-label.is-still.is-off { opacity: 0.3; }
 .flow-lines path[data-edge].is-active { stroke: var(--accent); stroke-width: 2.4; }
 .flow-lines marker path.flow-active-head { fill: var(--accent); }
-/* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. */
+/* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. At rest the line is
+   whole; flow-motion.mjs draws it from 0 as the step that uses it plays, with what travels it. */
 @property --flow-progress { syntax: "<number>"; inherits: true; initial-value: 0; }
 .has-data-flow .flow-lines path[data-edge].is-active { stroke: var(--wire); stroke-width: 1.2; }
-.flow-data { display: none; position: absolute; inset: 0; pointer-events: none; }
-.flow-data.is-active:not(.is-off):not(.is-gone) {
-  display: block; animation: flow-data-draw var(--flow-frame-ms) linear both; animation-play-state: paused;
-}
+.flow-data { position: absolute; inset: 0; pointer-events: none; visibility: hidden; --flow-progress: 1; }
+.flow-data.is-active:not(.is-off):not(.is-gone) { visibility: visible; }
 .flow-trail { position: absolute; inset: 0; }
 .flow-trail path {
   fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 1 1;
@@ -381,16 +419,15 @@
 }
 .flow-tip svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .flow-tip path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.is-playing.is-flow-visible .flow-data.is-active { animation-play-state: running; }
-.flow.is-seeking .flow-data.is-active { animation: none; --flow-progress: 1; }
-@keyframes flow-data-draw { from { --flow-progress: 0; } to { --flow-progress: 1; } }
-/* A thing is placed by its centre. Only a stage that is playing lets it travel, and it arrives decelerating. */
+/* A thing is placed by its centre. flow-motion.mjs moves it from where it stood: it travels, fades in or out in
+   place, or settles after a seek. */
 .flow-thing {
   position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
   transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
 }
 .flow-thing.is-shown { opacity: 1; }
-.is-moving .flow-thing { transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out; }
+/* A row of a tree, as a span in a trace journal, stands from its left edge, so rows a step in line up. */
+.flow-thing:has(> .flow-pill.is-tree) { transform: translate(var(--x), calc(var(--y) - 50%)); }
 .flow-card {
   display: grid; gap: 4px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--surface);
@@ -401,11 +438,11 @@
 /* The line a hook adds opens in place, between the messages it sits between. */
 .flow-added {
   display: grid; grid-template-rows: 0fr; margin-top: -4px;
-  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1), margin-top 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: grid-template-rows var(--motion-grow) var(--motion-ease), margin-top var(--motion-grow) var(--motion-ease);
 }
 .flow-added > .flow-row {
   min-height: 0; overflow: hidden; padding-inline: 6px; border-radius: var(--radius-sm);
-  background: var(--ok-pale); color: var(--ok);
+  background: var(--ok-pale); color: var(--ok); transition: padding var(--motion-grow) var(--motion-ease);
 }
 .has-line .flow-added { grid-template-rows: 1fr; margin-top: 0; }
 .has-line .flow-added > .flow-row { padding-block: 3px; }
@@ -416,7 +453,6 @@
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--actor-model);
   border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); white-space: nowrap;
   font: 400 var(--text-xs) / 1.3 var(--mono);
-  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-pill .flow-mark { display: none; }
 /* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's colour, then the call. A
@@ -431,9 +467,17 @@
 .flow-masked { display: none; color: var(--muted); }
 .is-masked .flow-secret { display: none; }
 .is-masked .flow-masked { display: inline; }
-/* A part whose name sits at its top leaves room for what lands in it; a part outside the project is sunken. */
-.flow-part.is-top { align-items: start; padding-top: 8px; }
-.flow-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
+/* A server's tool by the server's own name, and by the name the MCP client gives it on its way to Tools. */
+.flow-served .flow-named, .is-named .flow-served .flow-raw { display: none; }
+.is-named .flow-served .flow-named { display: inline; }
+/* A call to a server's tool carries the tool's mark alone until MCP Client gives it the server's name for the tool;
+   the tool it names lights in Tools as it is made. */
+.is-named .flow-pill > .flow-served { display: none; }
+.flow-thing.is-active > .flow-served { box-shadow: 0 0 0 2px var(--accent); }
+/* A part whose name sits at its top, 6 under its edge, leaves room under the name for what rests in it; a part
+   outside the project is sunken. */
+.flow-part.is-top { align-items: start; padding-top: 5px; }
+.flow-part.is-outside { border-color: var(--fig-group-line); background: var(--fig-outside-fill); }
 /* A command is a card of rows; the mark on its first row shows only once it has been stopped. */
 .flow-card .flow-mark { display: none; }
 .flow-added .flow-mark { display: block; }
@@ -458,6 +502,8 @@
 .flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+/* A line of a file the model has found or read: the accent a pointer has, on the line where it stands. */
+.is-read .flow-pill { border-color: var(--accent); color: var(--accent-ink); }
 /* A task, a prompt's line or a draft that a check decides: its two marks share one cell and keep their room while
    neither shows, so a result changes colour and moves no text. Not yet decided, it is quiet; under test, accent. */
 .flow-marks { display: grid; }
@@ -504,12 +550,11 @@
 .flow-gate:empty { width: 14px; height: 14px; }
 /* A tool a part holds from the start sits on its row; a tool that arrives later comes to rest on the next one. */
 .flow-held { position: absolute; left: 50%; transform: translate(-50%, -50%); font-weight: 400; }
-/* With reduced motion a thing changes place without travelling; colour and the opening line still show the change. */
+/* With reduced motion a flow figure shows each frame settled: flow-motion.mjs moves nothing, and nothing the stylesheet
+   moves itself is left to transition. */
 @media (prefers-reduced-motion: reduce) {
-  .flow-data.is-active:not(.is-off):not(.is-gone) { animation: none; --flow-progress: 1; }
-  .flow-thing, .flow-part, .flow-lines path, .flow-n, .flow-pill, .flow-added,
-  .is-moving .flow-thing, .is-moving .flow-seg,
-  .flow[data-flow="sessions"] .flow-line, .flow-record-rule { transition: none; }
+  .flow :is(.flow-seg, .flow-added, .flow-added > .flow-row, .flow-record-rule, .flow-score > i),
+  .flow .flow-seg::before { transition: none; }
 }
 @media (max-width: 720px) {
   .tw-head { align-items: flex-start; flex-direction: column; gap: 4px; padding: 14px 16px; }
@@ -533,9 +578,9 @@
 /* External files and magnified session records. */
 .flow-part.is-filesystem {
   align-content: start; justify-items: start; padding: 14px 12px;
-  border: 1px solid var(--line-strong); background: var(--sunken); color: var(--ink);
+  border: 1px solid var(--line-strong); background: var(--fig-outside-fill); color: var(--ink);
 }
-.flow-part.is-filesystem.is-active { border-color: var(--line-strong); background: var(--sunken); }
+.flow-part.is-filesystem.is-active { border-color: var(--line-strong); background: var(--fig-outside-fill); }
 .session-filesystem-title { font: 600 var(--text-sm) / 1.2 var(--sans); }
 .session-record-cylinder { position: absolute; inset: 0; width: 100%; height: 100%; }
 .session-file {
@@ -589,11 +634,35 @@
   stroke: var(--fig-store); fill: var(--fig-store-active);
 }
 .flow-part.is-record[class*="c-"].is-active { border-color: var(--line-strong); background: var(--surface); }
-.flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--sunken); color: var(--ink); }
+.flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--fig-outside-fill); color: var(--ink); }
 /* A figure of places, with no parts and arrows between them: a row or a column holds its content with no box around
    it, and a hairline parts it from the next. A row that is a part of the runtime keeps its class's fill. */
 .flow-part.is-side, .flow-part.is-side.is-active { border-color: transparent; }
 .flow-part.is-side:not([class*="c-"]) { border-radius: 0; background: transparent; }
+/* A row's name stays at the card's left edge while a stage that scrolls inside its card goes on under it, as a
+   schedule's lanes do (flow.mjs's follow keeps what a frame changes right of it): it stands on its row's own fill, as
+   tall as the row, over the bar that passes under it, from the card's own edge: past the viewport's 20px of padding,
+   counted in the stage's pixels (`--stage-zoom`, flow.mjs). Faded, the row keeps that fill and fades its words. */
+.flow-part.is-side > :is(.flow-name, .flow-rowname) {
+  position: sticky; left: calc(-20px / var(--stage-zoom, 1)); z-index: 1; align-self: stretch; align-content: center;
+  margin-left: -16px; padding: 0 12px 0 16px; background: var(--surface);
+  border-top-left-radius: inherit; border-bottom-left-radius: inherit;
+}
+.flow-part.is-side[class*="c-"] > :is(.flow-name, .flow-rowname) { background: inherit; }
+/* Once the stage has scrolled under it, a pinned name fades into its row over 16px, so a bar or a tag passing under
+   it fades out at its edge rather than standing cut as a stray letter. The fade is the name's own ground. */
+.flow-viewport[data-more~="left"] .flow-part.is-side > :is(.flow-name, .flow-rowname)::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 100%; width: 16px; pointer-events: none;
+  background: inherit; mask-image: linear-gradient(to right, black, transparent);
+}
+.flow-part.is-side.is-off { opacity: 1; }
+.flow-part.is-side.is-off > .flow-rowname { color: color-mix(in srgb, var(--ink) 45%, var(--surface)); }
+.flow-part.is-side.is-off > .flow-rowname small { color: color-mix(in srgb, var(--muted) 45%, var(--surface)); }
+/* Its left edge holds those names, so only its right edge fades. */
+.flow-viewport:has(.flow-part.is-side)[data-more="left"] { mask-image: none; }
+.flow-viewport:has(.flow-part.is-side)[data-more="left right"] {
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
 .flow-part.is-side:not([class*="c-"]) ~ .flow-part.is-side::before {
   content: ""; position: absolute; inset: -15px 0 auto; border-top: 1px solid var(--line);
 }
@@ -616,8 +685,7 @@
 .flow.has-detail .flow-viewport { padding: 12px 16px 24px; }
 .flow.has-detail .flow-timeline { padding-bottom: 6px; }
 .flow.has-detail .flow-stage { --row-width: 432px; }
-.flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out; }
-.flow.has-detail .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
+.flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow.has-detail .flow-line .player-chip, .flow.has-detail .flow-source { flex: 0 0 76px; text-align: center; }
 .flow.has-detail .flow-lines path:not([data-edge]) { stroke: var(--line-strong); stroke-dasharray: 4 5; }
 .flow-source { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); white-space: nowrap; }
@@ -653,18 +721,42 @@
 }
 .flow:is([data-flow="memory"], [data-flow="skills"], [data-flow="discovery"]) .flow-line :is(.player-chip, .flow-source) { flex-basis: 96px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex-basis: 92px; }
+/* Saved facts lists the facts in one message of two lines: the runtime's heading, then the facts with their ids. */
+.flow[data-flow="memory"] .flow-line.is-two { height: 52px; white-space: pre-line; line-height: 1.3; }
+/* A message of several lines, such as a system prompt the skills catalog has listed its skills in: the chip stands
+   by its first line, and only the lines just added take the new fill. */
+.flow-line.is-block,
+.flow:is([data-flow="memory"], [data-flow="skills"], [data-flow="sessions"], [data-flow="discovery"]) .flow-line.is-block {
+  height: auto; align-items: start; padding-block: 4px; line-height: 18px;
+}
+.flow-line.is-block .player-chip { margin-top: 1px; }
+.flow-said-lines { display: grid; min-width: 0; }
+.flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); }
+/* The skills catalog's heading is longer than its row: it wraps onto a second line, which the figure leaves room
+   for. */
+.flow[data-flow="skills"] .flow-said-lines > span { white-space: normal; }
+.flow-thing.is-new .flow-line.is-block { background: transparent; }
+.flow-thing.is-new .flow-line.is-block .is-added { background: var(--ok-pale); }
 /* What an empty panel says until its first row arrives. */
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
+/* A description longer than its column wraps under its own start, the name beside its first line. */
+.flow.has-detail .flow-line.is-tool.is-wrapped {
+  height: auto; align-items: start; white-space: normal; line-height: 18px;
+}
 /* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
    lower line of a pair. On the line a place is on, the name takes the line's colour. */
+/* A stage shrunk to its card shrinks its words with it; a line's name, the smallest of them, is scaled back up from
+   its end nearest the line so it stands at 11px on the screen (flow.mjs sets --name-scale), and at its own size on a
+   stage drawn at full size. */
 .flow-wire-name {
-  position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
-  color: var(--muted); transition: opacity 200ms ease-out, color 200ms ease-out;
+  position: absolute; transform-origin: left bottom; transform: translateY(-100%) scale(var(--name-scale, 1));
+  white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
+.flow-wire-name.is-below { transform-origin: left top; transform: scale(var(--name-scale, 1)); }
+.flow-edge-label { transform-box: fill-box; transform-origin: center; transform: scale(var(--name-scale, 1)); }
 /* An active line is told by its colour: weight never signals state. */
-.flow-wire-name.is-below { transform: none; }
 .flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }
@@ -674,43 +766,55 @@
 .flow-piece {
   position: relative; display: grid; gap: 3px; justify-items: start; width: 250px; padding: 6px 10px 7px;
   border-radius: var(--radius-sm); background: var(--sunken);
-  color: var(--ink); transition: background-color 220ms ease-out;
+  color: var(--ink);
 }
 .flow-piece > p { margin: 0; font: 400 var(--text-xs) / 1.4 var(--sans); }
 .flow-piece.is-query { width: 240px; }
 .flow-thing.is-new .flow-piece, .flow-thing.is-new .flow-passage { background: var(--ok-pale); }
 .flow-thing.is-best .flow-passage { background: var(--accent-pale); }
 /* A word the question and a passage share, lit while the search compares them. */
-.flow-word { font-weight: inherit; border-radius: 2px; transition: background-color 260ms ease-out; }
+.flow-word { font-weight: inherit; border-radius: 2px; }
 .is-matched .flow-word { background: var(--accent-pale); box-shadow: 0 0 0 2px var(--accent-pale); }
 /* A text as its lines alone: a bar for each line, and on it a mark for each word of the question, lit by the
    search. */
 .flow-text { display: grid; gap: var(--line-gap, 2px); justify-items: start; }
 .flow-text > i { position: relative; display: block; height: var(--line-bar, 3px); border-radius: 1px; background: var(--line-strong); }
-.flow-text b { position: absolute; top: 0; height: 100%; border-radius: 1px; transition: background-color 260ms ease-out; }
+.flow-text b { position: absolute; top: 0; height: 100%; border-radius: 1px; }
 .is-matched .flow-text b { background: var(--accent); }
 /* A paragraph in the file: its lines, and beside them the numbers of the first and the last. Cut out, it has a
    ground of its own. */
 .flow-para {
   display: flex; gap: 8px; width: 176px; padding: 3px 8px; border-radius: var(--radius-sm);
-  transition: background-color 220ms ease-out;
 }
 .flow-para-n { display: grid; flex: 0 0 18px; align-content: space-between; justify-items: end; }
 .flow-para-n i { font: normal 400 var(--text-xs) / 1 var(--mono); color: var(--faint); }
 .is-cut .flow-para { background: var(--sunken); }
+/* A line of the handbook is as tall as its number, so a number stands beside its line; a heading is a darker line
+   and is never cut out. */
+.flow[data-flow="retrieval"] .flow-para .flow-text { --line-gap: 6px; }
+.flow[data-flow="retrieval"] .flow-para .flow-text > i { margin-block: 5px; }
+.flow[data-flow="retrieval"] .flow-para-n { gap: 6px; align-content: start; }
+.flow[data-flow="retrieval"] .flow-para-n i { line-height: 13px; }
+.flow-para.is-heading .flow-text > i { background: var(--faint); }
+/* The tool's result in Context: its role, with the passages it returned inside it. */
+.flow-piece.is-result { height: 132px; align-content: start; }
+.flow-passage.is-quoted { background: var(--surface); }
 /* A passage: the lines it came from, and those lines in small. Its score stands beside it in the search: a bar
    to scale, and the number. */
 .flow-passage {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 164px; height: 48px; padding: 0 8px;
-  border-radius: var(--radius-sm); background: var(--sunken); transition: background-color 220ms ease-out;
+  position: relative; display: grid; align-content: center; justify-items: start; gap: 6px; width: 164px; height: 48px;
+  padding: 0 10px; border-radius: var(--radius-sm); background: var(--sunken);
 }
-.flow .flow-passage .flow-source { flex: 0 0 72px; text-align: left; color: var(--ink); }
+.flow .flow-passage .flow-source { text-align: left; color: var(--ink); }
 .flow-passage .flow-text { --line-bar: 2px; --line-gap: 1px; }
 .flow-score {
   position: absolute; left: calc(100% + 10px); top: 50%; display: flex; align-items: center; gap: 6px;
-  transform: translateY(-50%); opacity: 0; transition: opacity 220ms ease-out;
+  transform: translateY(-50%); opacity: 0;
 }
-.flow-score > i { display: block; width: 0; height: 8px; border-radius: 2px; background: var(--fig-store); transition: width 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+.flow-score > i {
+  display: block; width: 0; height: 8px; border-radius: 2px; background: var(--fig-store);
+  transition: width var(--motion-grow) var(--motion-ease);
+}
 .flow-score > b { font: 400 var(--text-xs) / 1 var(--mono); color: var(--muted); }
 .is-scored .flow-score { opacity: 1; }
 .is-scored .flow-score > i { width: var(--w); }
@@ -734,7 +838,7 @@
 .tw-part.is-does { --part-line: color-mix(in srgb, var(--ok) 45%, var(--surface)); --part-pale: var(--ok-pale); }
 .tw-part.is-takes { --part-line: var(--fig-store-line); --part-pale: var(--fig-store-pale); }
 .tw-card > .tw-part { padding: 5px 8px; border-radius: var(--radius-sm); }
-.tw-code-line.tw-part { margin-inline: -8px; padding-inline: 7px; border-block: 0; }
+.tw-code-line.tw-part { margin-inline: -8px; padding-inline: calc(7px + var(--hang-at)) 7px; border-block: 0; }
 .tw-code-line.tw-part.is-first { margin-top: 4px; padding-top: 2px; border-top: 1px solid var(--part-line); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .tw-code-line.tw-part.is-last { margin-bottom: 4px; padding-bottom: 2px; border-bottom: 1px solid var(--part-line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
 .tw-code-line.tw-part.is-first.is-last { border-radius: var(--radius-sm); }
@@ -766,6 +870,27 @@
 .tw-scene.has-no-title .tw-panes { border-top: 0; }
 .tw-scene.has-no-note.has-no-title .tw-panes { height: 495px; }
 .tw-scene.has-no-title .tw-pane { display: grid; align-content: center; }
+/* The first stage's left pane refits to its width. Where three cards have room for their widest name, they stand
+   side by side over the functions they are registered as; narrower, each card is a row (its name and parameters on
+   one line, what it is for under them), one arrow stands for all three, and the functions stand in one row under it. */
+.tw-pane.is-registry { container-type: inline-size; }
+@container (max-width: 470px) {
+  .tw-block { gap: 10px; }
+  .tw-block.is-tools .tw-cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tw-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 8px; padding: 6px; }
+  .tw-card > .tw-part { padding-block: 3px; }
+  .tw-card > .tw-card-name { grid-area: 1 / 1; }
+  .tw-card > .tw-card-takes { grid-area: 1 / 2; display: flex; flex-wrap: wrap; gap: 0 10px; justify-self: start; min-height: 0; }
+  .tw-card > .is-does { grid-area: 2 / 1 / 3 / 3; min-height: 0; }
+  .tw-block.is-tools .tw-more { text-align: left; line-height: 0.6; }
+  .tw-ups { grid-template-columns: minmax(0, 1fr); }
+  .tw-ups span { height: 20px; }
+  .tw-ups span:not(:first-child) { display: none; }
+  .tw-block:not(.is-tools) .tw-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tw-fn { gap: 6px; padding: 8px; }
+  .tw-fn code { font-size: var(--text-xs); }
+  .tw-block:not(.is-tools) .tw-more { flex: none; width: 16px; }
+}
 /* The definition shown, over every other laid unseen in one cell, so the pane is as tall as the longest. */
 .tw-definitions { display: grid; min-width: 0; }
 .tw-definitions > * { grid-area: 1 / 1; min-width: 0; }
@@ -773,4 +898,20 @@
 @media (max-width: 720px) {
   .tw-scene.has-no-note .tw-panes { grid-template-rows: 285px 465px; height: 750px; }
   .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 331px 511px; height: 842px; }
+}
+/* Where the walkthrough is too narrow for two panes side by side, as on a phone or beside the sidebar at a small
+   window, the panes stand one over the other, and every stage keeps the height of the first, whose cards and
+   definition both stand whole. */
+.tools-walkthrough { position: relative; container: tools-walkthrough / inline-size; }
+/* The stage just left, laid over the new one where it stood while it fades out, its cards as they were. */
+.tw-ghost { position: absolute; z-index: 1; margin: 0; pointer-events: none; background: var(--surface); }
+.tw-ghost .tw-card { animation: none; opacity: 1; }
+@container tools-walkthrough (max-width: 600px) {
+  .tw-scene-heading { min-height: 92px; padding: 12px 16px; }
+  .tw-note { min-height: 100px; padding: 12px 16px; }
+  .tw-pane { padding: 16px; }
+  .tw-pane + .tw-pane { border-left: 0; border-top: 1px solid var(--line); }
+  .tw-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: 380px 448px; height: 828px; }
+  .tw-scene.has-no-note .tw-panes { grid-template-rows: 380px 548px; height: 928px; }
+  .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 510px 510px; height: 1020px; }
 }

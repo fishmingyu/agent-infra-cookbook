@@ -34,10 +34,40 @@ test("a child is proposed, then graded in the sandbox stage by stage, and only w
   const c1 = CHILDREN.find((child) => child.id === "c1");
   const c5 = CHILDREN.find((child) => child.id === "c5");
   assert.deepEqual([end["search-c1"].status, end["search-more"].status], [c1.kept, c5.kept]);
-  // Seven more children, of which two copy earlier code and never run: five pass the smoke test.
+  // Seven more children, of which two copy earlier code and never run: five pass the smoke test. The figure says so
+  // before the five run, so 7 diffs and 5 valid never read as two smoke-test failures.
   const more = CHILDREN.slice(3);
   assert.equal(more.length, 7);
-  assert.equal(`${more.filter((child) => !child.refused?.startsWith("archive")).length} valid`, end["smoke-more"].status);
+  const copies = more.filter((child) => child.refused?.startsWith("archive")).length;
+  assert.equal(`${more.length} diffs`, end["propose-more"].status);
+  assert.equal(`${more.length - copies} valid`, end["smoke-more"].status);
+  const told = frames.findIndex((frame) => frame.caption.includes("copy earlier code"));
+  assert.ok(told >= 0 && told < frames.findIndex((frame) => frame.changes["smoke-more"]?.status.endsWith("valid")));
+  assert.match(frames[told].caption, new RegExp(`${["zero", "one", "two", "three"][copies]} copy earlier code`));
+  // The runs are the sandbox's, the held-out run too; the harness keeps the archive. x1 is scripted, so it has no
+  // request on the model's row.
+  const group = (name) => spec.groups.find((item) => item.name === name).rows.map((row) => spec.rows[row].name);
+  assert.deepEqual(group("Sandbox"), ["Smoke Test", "Search Split", "Held-Out"]);
+  assert.deepEqual(group("Harness"), ["Archive"]);
+  const x1 = spec.cells.filter((cell) => cell.title === "x1").map((cell) => spec.rows[cell.row].name);
+  assert.deepEqual(x1, ["Smoke Test"]);
+});
+
+test("every child the example proposes stands on a bar of the model's row, and a shared bar shows the best of its children", () => {
+  // A bar's title names its children: "c1, c2", "c3" or "c4–c10".
+  const named = (title) => title.split(", ").flatMap((part) => {
+    const [first, last = first] = part.split("–").map((id) => Number(id.slice(1)));
+    return Array.from({ length: last - first + 1 }, (_, i) => `c${first + i}`);
+  });
+  const proposed = spec.cells.filter((cell) => spec.rows[cell.row].name === "Model");
+  assert.deepEqual(proposed.flatMap((cell) => named(cell.title)), CHILDREN.map((child) => child.id));
+  // c1 and c2 share their bars: two diffs, two valid packings, and c1's 92.6%, the better of the two.
+  const first = CHILDREN.slice(0, 2);
+  assert.deepEqual(first.map((child) => child.from), ["c0", "c0"]);
+  assert.deepEqual(["propose-c1", "smoke-c1"].map((id) => end[id].status), ["2 diffs", "2 valid"]);
+  const best = first.map((child) => Number.parseFloat(child.kept)).sort((a, b) => b - a)[0];
+  assert.equal(end["search-c1"].status, `${best}%`);
+  assert.ok(frames.some((frame) => frame.caption.includes(`c2, worst fit, gets ${first[1].kept}`)));
 });
 
 test("the winner is checked on held-out instances only after the search, and the exploit is refused", () => {

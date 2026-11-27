@@ -4,7 +4,7 @@ Select current scoped evidence before ranking; expiry and deletion do not resurr
 
 ## The question
 
-Ada first preferred Python, then changed the preference to Rust until time 20. Both revisions remain in the archive. Search Rust before and after expiry without reviving the superseded Python preference.
+A week of saves under two keys. The user prefers Python examples on Monday and Rust on Wednesday, until Friday; the report is due Friday, then Monday, and on Saturday the deadline is deleted. Every revision remains in the archive. Search each day without reviving a superseded value once the newest has expired or been deleted.
 
 The Python example below exercises real handlers through the runtime. The browser lesson on
 retrieval uses the same store for a different job, [searching a document](#search-a-document), and the
@@ -18,6 +18,21 @@ After the [setup](../README.md#quickstart):
 ```bash
 uv run python -m examples.19_retrieval
 ```
+
+```text
+Mon  save language             language: Use Python examples. (revision 1)  deadline: nothing
+Tue  save deadline             language: Use Python examples. (revision 1)  deadline: Report due Friday. (revision 1)
+Wed  save language until Fri   language: Use Rust examples. (revision 2)  deadline: Report due Friday. (revision 1)
+Thu  save deadline             language: Use Rust examples. (revision 2)  deadline: Report due Monday. (revision 2)
+Fri  language expires          language: nothing  deadline: Report due Monday. (revision 2)
+     the model searches 'Python examples': 0 found
+Sat  delete deadline           language: nothing  deadline: nothing
+Sun                            language: nothing  deadline: nothing
+older saves found: 0
+```
+
+Each day searches by the key, which is ranked with the text. The lesson
+[Updates & expiry](../book/learn/time-axis.mjs) draws the same week on a time axis.
 
 The scripted client makes the example deterministic; it demonstrates the harness
 contract, not a live model's competence. Tests check actual state and denied effects.

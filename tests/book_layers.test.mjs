@@ -52,6 +52,10 @@ test("with run_command the second fix lands in the workspace at once, and no dif
   assert.deepEqual(run[command].bars.upper, []);
   assert.equal(run.find((e) => e.label.startsWith("diff ·") && run.indexOf(e) > command).label, "diff · no change");
   assert.equal(run.at(-1).label, "commit() → nothing");
+  // The answer after the command says the workspace already holds the change; after an edit, that it does not yet.
+  const answers = (settings) => events("layers", settings).events.filter((e) => RUNS.some((r) => r.answer === e.label));
+  assert.equal(answers({ writer: "run_command" })[1].note, "The answer. The workspace already holds the change.");
+  assert.ok(answers({ writer: "edit_file" }).every((e) => e.note === "The answer. Nothing in the workspace has changed yet."));
 });
 
 test("the layer the page describes is the one agent/ext/overlay.py keeps", () => {
@@ -69,7 +73,19 @@ test("the layer the page describes is the one agent/ext/overlay.py keeps", () =>
   const [lower, upper, diff] = lesson.resources.find((block) => block.kind === "specimen").parts;
   assert.equal(`${lower.code}\n`, REPORT);
   assert.equal(`${upper.code}\n`, REPORT.replace(RUNS[1].edit.old_text, RUNS[1].edit.new_text));
-  assert.deepEqual(diff.lines.slice(1), RUNS[1].diff);
+  // The diff is the example's output for the second run, in the code's type: the path and change, then the lines.
+  assert.deepEqual(diff.code.split("\n"), ["july_report.csv modified", ...RUNS[1].diff]);
+  assert.ok(example.includes(`print(f"diff: {entry['path']} {entry['change']}")`));
+  // Before the run's first event the workspace already holds the report, line for line, and the layer nothing.
+  const { start } = events("layers");
+  assert.deepEqual(start.workspace.map((segment) => segment.label),
+    ["header", ...REPORT.trim().split("\n").slice(1).map((line) => line.split(",").filter(Boolean).join(" "))]);
+  assert.deepEqual(start.upper, []);
+  assert.match(read("book/learn/player.mjs"), /bars: run\.start \?\? /);
+  // The page has no stepped figure, only the Run trace under Go deeper, far below the code card: the card marks
+  // nothing rather than marks a reader could not see change.
+  assert.ok(!lesson.resources.some((block) => ["flow", "diagram"].includes(block.kind)));
+  assert.equal(lesson.codeSteps, undefined);
 });
 
 test("the comparison names what each way covers and what it costs, with the layer and checkpoints among them", () => {
@@ -79,7 +95,9 @@ test("the comparison names what each way covers and what it costs, with the laye
   assert.ok(table.rows.every((row) => row.length === 3 && row.every(Boolean) && row[0].includes(": ")));
   const way = (words) => table.rows.find(([name]) => name.includes(words));
   assert.match(way("before it changes")[0], /checkpoints here/);
-  assert.match(way("before it changes")[2], /command's writes are not saved/);
+  // A restore puts back what the file tools saved, whatever changed it since; a file only a command wrote is not
+  // saved, by checkpoints here or in Claude Code.
+  assert.match(way("before it changes")[2], /only a command changed is not saved/);
   assert.match(way("upper layer")[2], /Commands see the workspace/);
   assert.match(way("worktree")[1], /commands included/);
   const markup = lessonResourcesMarkup(lesson);

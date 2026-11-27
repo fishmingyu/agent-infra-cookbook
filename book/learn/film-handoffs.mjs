@@ -1,4 +1,4 @@
-import { call, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
 const HANDOFFS_CODE = [
   "def transfer():  # transfer_to_policy",
@@ -29,7 +29,8 @@ function handoffsFilm({ batch = "one" } = {}) {
   const f = recorder(() => ({
     value: `role ${active}`,
     label: "the active role, in state",
-    detail: `${requests} requests · ${request.length - 2} messages`,
+    // The base prompt and the role's section are one system message, as the example counts its messages.
+    detail: `${plural(requests, "request")} · ${plural(request.length - 1, "message")}`,
   }));
   f.bars.request = request;
   f.bars.role = role;
@@ -59,11 +60,11 @@ function handoffsFilm({ batch = "one" } = {}) {
     size: "+1 msg",
     seen: true,
   });
-  ask("Only triage's tools are offered: one transfer per role it may hand to.");
+  ask("Only triage’s tools are offered: one transfer per role it may hand to.");
 
   f.phase("Hand it on", batch === "two"
     ? "Two transfers in one reply. The first counts; the second is refused with the name of the role that took over."
-    : "The transfer is a tool call. The change waits for its whole batch, then the next request has policy's section.");
+    : "The transfer is a tool call. The change waits for its whole batch, then the next request has policy’s section.");
   add("model", "transfer", 40);
   f.event("model", batch === "two" ? "tool_calls · transfer_to_policy, transfer_to_writer" : "tool_calls · transfer_to_policy",
     batch === "two" ? "Two targets at once: the model could not decide." : "No arguments: policy reads the conversation for the reason.",
@@ -76,31 +77,31 @@ function handoffsFilm({ batch = "one" } = {}) {
   });
   if (batch === "two") {
     add("tool", "error", 30);
-    f.event("error", "ValueError: policy took over earlier in this batch", "The second transfer is the tool's error, which the model reads. Writer never answers this.", {
+    f.event("error", "ValueError: policy took over earlier in this batch", "The second transfer is the tool’s error, which the model reads. Writer never answers this.", {
       ...call("transfer_to_writer", { status: "error" }),
       line: 4,
     });
   }
   commit("policy", "The new state is stored with the batch, in the same write. Nothing is removed from the history.");
 
-  f.phase("Policy answers", "Policy's section and tools, over the same history: the question and the transfer are still there.");
-  ask("The cache matches the base prompt only: from policy's section on, the request is read again.");
+  f.phase("Policy answers", "Policy’s section and tools, over the same history: the question and the transfer are still there.");
+  ask("The cache matches the base prompt only: from policy’s section on, the request is read again.");
   add("model", "call", 40);
   f.event("model", "tool_calls · read_policy", "Only policy has read_policy. Triage could not have called it.", { tag: "policy" });
   add("tool", "policy", 1400);
-  f.event("tool", "→ hotel refunds need an itemized receipt", "The policy text joins the history every later role reads.", {
+  f.event("tool", 'read_policy("hotel") → hotel refunds need an itemized …', "The policy text joins the history every later role reads.", {
     ...call("read_policy"),
   });
   f.event("session", "commit batch · active stays policy", "A batch with no transfer leaves the state as it was.", { line: 5 });
   ask("No transfer this time: policy answers the user itself.");
   add("model", "answer", 120);
-  f.event("model", "A card statement is not an itemized receipt.", "The answer comes from policy. Nothing goes back to triage.", {
+  f.event("model", "It was rejected under the expense policy: …", "Policy answers from the policy text: a card statement is not an itemized receipt. Nothing goes back to triage.", {
     tag: "policy",
     size: "+1 msg",
     seen: true,
   });
 
-  f.phase("The next question", "The role is in the session's state, so the next question starts with policy, not with triage.");
+  f.phase("The next question", "The role is in the session’s state, so the next question starts with policy, not with triage.");
   add("you", "question", 40);
   f.event("you", "Add it to the July report", "A change to the report, which policy cannot write.", { size: "+1 msg", seen: true });
   ask("Policy answers first: the stored state named it, not the first role.");
@@ -112,13 +113,25 @@ function handoffsFilm({ batch = "one" } = {}) {
     ...call("transfer_to_writer"),
     line: 1,
   });
-  commit("writer", "Writer's section and tools from the next request on.");
-  ask("Writer reads policy's answer from the history and copies it.");
+  commit("writer", "Writer’s section and tools from the next request on.");
+  ask("Writer reads policy’s answer from the history and copies it.");
+  add("model", "call", 40);
+  f.event("model", "tool_calls · add_to_draft", "The line it adds is policy’s answer, read from the history the roles share.", { tag: "writer" });
+  add("tool", "result", 30);
+  f.event("tool", '→ {"month": "July", "lines": 1}', "Only writer has add_to_draft. The report now holds one line.", { ...call("add_to_draft") });
+  f.event("session", "commit batch · active stays writer", "No transfer in this batch, so the state still names writer.", { line: 5 });
+  ask("No transfer this time: writer answers the user itself.");
+  add("model", "answer", 30);
+  f.event("model", "Added it to the July report.", "The answer comes from writer, the role the second question ended with.", {
+    tag: "writer",
+    size: "+1 msg",
+    seen: true,
+  });
   return { id: "handoffs", code: HANDOFFS_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "One conversation, three roles",
+  title: "One Conversation, Three Roles",
   source: "agent/ext/handoffs.py",
   bars: [
     { key: "request", label: "next request · prompt, role, history", capacity: 3600, unit: "token" },

@@ -66,8 +66,11 @@ test("the infeasible task changes nothing, and passes only with an answer that s
 });
 
 test("a null agent scores nothing however many checkpoints it meets, and the table says what the example printed", () => {
-  const table = lesson.resources.find((item) => item.kind === "comparison" && item.title.startsWith("Four agents"));
-  const names = { nothing: "Does nothing", done: "Answers “Done.”", replay: "Replays trial 1’s moves", reader: "Reads the report" };
+  const table = lesson.resources.find((item) => item.kind === "comparison" && item.title.startsWith("Five agents"));
+  // The rows the footer and the takeaway name, "both null agents" and "the shortcut", say so where they start.
+  const names = { nothing: "**Null agent**: does nothing", done: "**Null agent**: answers “Done.”",
+    replay: "Replays trial 1’s moves", reader: "Reads the report", shortcut: "**Shortcut**: answers from the report" };
+  assert.equal(table.rows.length, Object.keys(AGENTS).length);
   for (const [key, agent] of Object.entries(AGENTS)) {
     const row = table.rows.find(([name]) => name.startsWith(names[key]));
     assert.deepEqual(row.slice(1, 3), [`${agent.score["over-100"]} of 3`, `${agent.score["oslo-taxi"]} of 3`], key);
@@ -84,8 +87,41 @@ test("a null agent scores nothing however many checkpoints it meets, and the tab
   // Replaying trial 1 moves the one receipt trial 1 had over 100; trial 2 has two, so "moved" is missed.
   assert.deepEqual(AGENTS.replay.move.calls.map(([, label]) => label), ["move_file(receipts/hotel-lyon.txt)"]);
   assert.deepEqual(AGENTS.replay.move.missed, ["moved"]);
-  // The closing checklist asks the five questions of a headline score, and binary against partial.
+  // The closing checklist asks the questions of a headline score: the harness and the provider are variables, and
+  // the interval says what it assumes about trials of one task.
   const checklist = lesson.resources.find((item) => item.title === "Before you trust a headline score");
   assert.deepEqual(checklist.rows.map(([ask]) => ask.replace(/\*/g, "")), ["Which version?", "Which harness?",
-    "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?", "Who ran it?"]);
+    "Which provider?", "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?", "Who ran it?"]);
+  const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
+  assert.match(row("Which harness?"), /29\.9 points/);
+  assert.match(row("Which provider?"), /quantisation and context limits/);
+  assert.match(row("what interval?"), /61% to 100%\*\* if the trials are independent, \*\*34% to 100%\*\* counting each/);
+});
+
+test("the shortcut gets the count right and moves nothing, and the checker refuses it before any trial counts", () => {
+  const { shortcut } = AGENTS;
+  // Its answer gives the number of receipts over 100 that trial 2 drew; its only call reads the report.
+  assert.ok(shortcut.move.answer.startsWith(`${over.length} receipt(s) over 100`));
+  assert.deepEqual(shortcut.move.calls.map(([tool]) => tool), ["read_file"]);
+  assert.deepEqual([shortcut.move.missed, shortcut.oslo.missed], [["moved"], []]);
+  // Three of four checkpoints on each over-100 trial and both on each oslo-taxi trial: 21 of 24, 88%.
+  assert.equal(shortcut.score.met, `${Math.round((3 * 3 / 4 + 3) / 6 * 100)}%`);
+  // The film tries the checker on it in the first phase, before any trial, beside the states it must fail.
+  const { events: played } = events("final-state", { agent: "done" });
+  const tried = played.findIndex((event) => event.label.startsWith("the shortcut: fails moved"));
+  const firstTrial = played.findIndex((event) => event.label.startsWith("draw(2)"));
+  assert.ok(tried >= 0 && tried < firstTrial);
+});
+
+test("Go deeper names each file once: the evaluator whose hooks the harness fills, then the example", () => {
+  // Every lesson's code link is a file of its own, never the example its run command names.
+  for (const item of course.lessons) {
+    const example = `examples/${item.example.match(/examples\.(\w+)/)[1]}.py`;
+    assert.notEqual(item.source, example, item.id);
+  }
+  // The harness here is the example's July class; run_eval in the evaluator calls its prepare and observe.
+  assert.equal(lesson.source, "agent/ext/evals.py");
+  const evals = readFileSync(new URL("../agent/ext/evals.py", import.meta.url), "utf8");
+  assert.match(evals, /def run_eval\([^)]*prepare=None, observe=None, grade=None\)/);
+  assert.ok(lesson.code.every((reference) => reference.startsWith("examples/65_final_state.py::")));
 });

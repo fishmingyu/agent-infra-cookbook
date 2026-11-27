@@ -36,7 +36,7 @@ function cachingFilm({ change = "history" } = {}) {
   let second = 7;
   const f = recorder(() => ({
     value: `${n(last[1])} cached`,
-    label: "the last request's usage",
+    label: "the last request’s usage",
     detail: `${sent} requests · ${n(last[0])} tokens in the last`,
   }));
   f.bars.request = request;
@@ -154,15 +154,18 @@ function cachingFilm({ change = "history" } = {}) {
 export const film = {
   title: "Three July Questions and the Cache",
   source: "examples/55_prompt_cache.py",
-  bars: [{ key: "request", label: "request · bracket: read from cache", capacity: 3000, unit: "token", context: true }],
+  // No window is the subject, so the bar reads out no share of one: 3,000 tokens is only its scale, and each
+  // request's tokens and cached tokens stand in its row.
+  bars: [{ key: "request", label: "request · bracket: read from cache", capacity: 3000, unit: "token" }],
   controls: [
     {
       key: "change",
-      label: "what changes",
+      // The three conversations of the page, in its words.
+      label: "conversation",
       options: [
-        { value: "nothing", label: "nothing" },
-        { value: "clock", label: "the time" },
-        { value: "history", label: "the history" },
+        { value: "nothing", label: "stable prompt" },
+        { value: "clock", label: "a clock in it" },
+        { value: "history", label: "compacts" },
       ],
     },
   ],

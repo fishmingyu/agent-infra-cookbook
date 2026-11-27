@@ -1,4 +1,4 @@
-import { highlightPython } from "./highlight.mjs";
+import { codeBreaks, hangingLines, highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
 import { programMembers } from "./lesson-diagram-content.mjs";
 
@@ -22,7 +22,6 @@ function datum(cell, state, options) {
       <span class="plan-coverage-track"><i class="plan-coverage-fill"></i><span></span><span></span><span></span></span>
     </div>` : ""}
     ${timed ? '<i class="schedule-elapsed" aria-hidden="true"></i>' : ""}
-    ${cell.id === "request-4" ? '<i data-anchor="page-arrival" aria-hidden="true"></i><i data-anchor="style-arrival" aria-hidden="true"></i>' : ""}
   </div>`;
 }
 
@@ -43,7 +42,8 @@ function schedule(id, spec, cell) {
       ${name(spec.rows[index].name, spec.rows[index].part)}
       <div class="diagram-lane-bars">
         ${spec.cells.filter(item => item.row === index).map(item =>
-          cell(item.id, { variant: item.waiting ? "schedule-bar schedule-queue" : "schedule-bar", timed: true, reveal: true })).join("")}
+          cell(item.id, { variant: `schedule-bar${item.waiting ? " schedule-queue" : ""}${item.open ? " is-open" : ""}`,
+            timed: true, reveal: true })).join("")}
       </div>
     </div>`;
   return `<div class="diagram-schedule" style="--columns:${spec.columns}">
@@ -61,7 +61,10 @@ function schedule(id, spec, cell) {
           ${name(item.name, item.part)}
           ${item.rows.map(lane).join("")}
         </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
-        ${lane(0)}
+        <div class="schedule-group">
+          ${name("One Child", "multi")}
+          ${lane(0)}${lane(6)}
+        </div>
         <div class="schedule-group">
           ${name("Two Children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
@@ -69,21 +72,12 @@ function schedule(id, spec, cell) {
         <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
         <div class="schedule-group">
           ${name("Without Waiting", "multi")}
-          ${lane(4)}${lane(5)}
+          ${lane(7)}${lane(4)}${lane(5)}
         </div>` : id === "swarm" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Clerks", "multi")}
           ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
-        </div>` : id === "evolve" ? `
-        ${lane(0)}
-        <div class="schedule-group">
-          ${name("Sandbox", "sandbox")}
-          ${lane(1)}${lane(2)}
-        </div>
-        <div class="schedule-group">
-          ${name("Harness")}
-          ${lane(3)}${lane(4)}
         </div>` : id === "steering" ? `
         ${lane(0)}${lane(1)}
         <div class="schedule-group">
@@ -110,21 +104,25 @@ const changing = (detail, status) => `<span class="diagram-detail">${escape(deta
   <span class="diagram-status"><span>${escape(status)}</span></span>`;
 const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
 
+// A row's code wraps where code may (codeBreaks), as `expense(` / `member="ada")`, never inside a name; prose as prose.
+const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
+
 // Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
 // a Tools item is a call and what it returned.
 function programScene(_id, spec, _cell, item) {
   const row = key => {
     const [def, state] = item(key);
     return `<div class="program-row${def.prose ? " is-prose" : ""}" ${revealed(def, state)}>
-      <span class="player-chip actor-${ACTOR[def.role]}">${def.role}</span><span class="program-text">${escape(def.title)}</span>
+      <span class="player-chip actor-${ACTOR[def.role]}">${def.role}</span><span class="program-text">${
+        codeText(def)}</span>
       ${changing(state.detail, state.status)}</div>`;
   };
   const called = key => {
     const [def, state] = item(key);
-    const program = def.kind === "program" ? `<pre class="program-source"><code>${highlightPython(spec.code)}</code></pre>
+    const program = def.kind === "program" ? `<pre class="program-source"><code>${hangingLines(spec.code, highlightPython)}</code></pre>
       <span class="program-inner"><span>members() · expense() × ${programMembers.length}</span> called inside the program</span>` : "";
     return `<div class="program-call${program ? " is-program" : ""}" ${revealed(def, state)}>
-      <span class="program-text">${escape(def.title)}</span>${changing(state.detail, state.status)}${program}</div>`;
+      <span class="program-text">${codeText(def)}</span>${changing(state.detail, state.status)}${program}</div>`;
   };
   const count = key => {
     const [def, state] = item(key);
@@ -145,7 +143,7 @@ function programScene(_id, spec, _cell, item) {
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
 // Session, side by side; the Board's task list stands under them. Nothing joins them: what moves is drawn moving.
-const CHIP = { user: "you", notice: "runtime" };
+const CHIP = { user: "you", assistant: "model", notice: "runtime", tool: "tool" };
 function teamScene(_id, spec, _cell, item) {
   const of = (kind, owner) => spec.cells.filter(c => c.kind === kind && (!owner || c.member === owner));
   const head = def => {
@@ -160,30 +158,80 @@ function teamScene(_id, spec, _cell, item) {
   };
   const entry = def => {
     const [, state] = item(def.id);
-    return `<div class="team-row${def.role === "user" ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
+    // What a person or a model writes is prose; a notice's header and a tool's call are code.
+    return `<div class="team-row${["user", "assistant"].includes(def.role) ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
       <span class="team-text">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
   };
+  // What a task needs and who holds it at which revision stand together, columns of the row on a wide card and one
+  // line under its name on a phone.
   const task = def => {
     const [, state] = item(def.id);
     return `<div class="team-task" ${revealed(def, state)}><span class="team-task-id">${escape(def.title)}</span>
-      <span class="team-task-what">${escape(def.what)}</span><span class="team-needs">${escape(def.needs)}</span>
-      ${changing(state.detail, state.status)}</div>`;
+      <span class="team-task-what">${escape(def.what)}</span><span class="team-task-more"><span class="team-needs">${
+        escape(def.needs)}</span><span class="diagram-detail">${escape(state.detail)}</span></span>
+      <span class="diagram-status"><span>${escape(state.status)}</span></span></div>`;
   };
+  // A member's Session stands over its mailbox, so the mailbox is the last place in its column, next to the lane over
+  // the Board along which mail goes from one member to another: a message rises from the lane into a mailbox, and
+  // from the mailbox into the Session's last row, crossing nobody's rows.
   const member = def => `<section class="team-member" data-member="${def.id}">${head(def)}
-    <div class="team-place"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
-      <span class="team-empty" data-empty>Empty</span></div></div>
     <div class="team-place"><h4>Session</h4><div class="team-slot">${of("entry", def.id).map(entry).join("")}</div></div>
+    <div class="team-place is-mailbox"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
+      <span class="team-empty" data-empty>Empty</span></div></div>
   </section>`;
   return `<div class="diagram-team">
     <div class="team-members">${of("member").map(member).join("")}</div>
+    <div class="team-lane" data-lane aria-hidden="true"></div>
     <section class="team-board"><div class="team-board-head">${name("Board · Task List")}</div>
       <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty" data-empty>No tasks yet</span></div>
     </section>
   </div>`;
 }
 
+// Handoffs: the roles side by side, each its section of the system prompt and the tools a request offers while it is
+// active; under them, across all three, the runtime's places: what you wrote last, the handoffs extension's state, the
+// next request and the reply, whose call or answer stands one at a time in one cell. As in Agent Teams nothing joins
+// them: a reply's call travels down its role's column into the reply.
+function handoffScene(_id, spec, _cell, item) {
+  const of = kind => spec.cells.filter(c => c.kind === kind);
+  const tool = def => {
+    const [, state] = item(def.id);
+    return `<code class="hand-tool" data-cell="${def.id}" data-tone="${state.tone}">${escape(def.title)}${
+      changing(state.detail, state.status)}</code>`;
+  };
+  const role = def => {
+    const [, state] = item(def.id);
+    return `<section class="hand-role" data-member="${def.id}">
+      <div class="hand-head" data-cell="${def.id}" data-tone="${state.tone}">${name(def.title, "multi")}${
+        changing(state.detail, state.status)}</div>
+      <div class="hand-place"><h4>Section</h4><p class="hand-section">${escape(def.section)}</p></div>
+      <div class="hand-place"><h4>Tools</h4><div class="hand-tools">${
+        spec.cells.filter(c => c.kind === "tool" && c.member === def.id).map(tool).join("")}</div></div>
+    </section>`;
+  };
+  const place = def => {
+    const [, state] = item(def.id);
+    return `<div class="hand-row" data-cell="${def.id}" data-tone="${state.tone}"><span class="hand-name">${
+      escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
+  };
+  const answer = def => {
+    const [, state] = item(def.id);
+    return `<div class="hand-reply${def.id.startsWith("answer") ? " is-answer" : ""}" ${revealed(def, state)}><span
+      class="hand-call">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
+  };
+  return `<div class="diagram-handoffs">
+    <div class="hand-roles">${of("role").map(role).join("")}</div>
+    <section class="hand-runtime">${of("place").map(place).join("")}
+      <div class="hand-row is-reply"><span class="hand-name">Reply</span><div class="hand-slot" data-reserve>${
+        of("reply").map(answer).join("")}<span class="hand-empty" data-empty>Nothing yet</span></div></div>
+    </section>
+  </div>`;
+}
+
 // An Agent That Edits Itself: the archive as a tree that grows, a version per node, each a step right of its parent.
 // A version stands where it will stand from the start, unseen until its frame, so nothing moves as the tree grows.
+// A column is how many diffs a version is from the seed, and says so over it: a generation is a round of tokens, so
+// one generation's children can stand in different columns.
 function versionTree(_id, spec, _cell, item) {
   const node = def => {
     const [, state] = item(def.id);
@@ -191,7 +239,10 @@ function versionTree(_id, spec, _cell, item) {
       <span class="tree-id">${escape(def.title)}</span>${changing(def.detail, state.status)}</div>`;
   };
   const depth = Math.max(...spec.cells.map(c => c.depth)) + 1;
-  return `${name("Tools · read_amount", "tools")}<div class="diagram-tree" style="--depths:${depth}">${
+  const columns = Array.from({ length: depth }, (_, n) =>
+    n ? `${n} diff${n === 1 ? "" : "s"} from the seed` : "The seed");
+  return `${name("Tools · read_amount", "tools")}<div class="tree-depths" style="--depths:${depth}">${
+    columns.map(text => `<span>${text}</span>`).join("")}</div><div class="diagram-tree" style="--depths:${depth}">${
     spec.cells.map(c => node(c)).join("")}</div>`;
 }
 
@@ -253,11 +304,12 @@ const scenes = {
   swarm: schedule,
   async: schedule,
   teams: teamScene,
+  handoffs: handoffScene,
   steering: schedule,
   "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
-      ${name("Quarter Coverage", "loop")}
+      ${name("Quarter Coverage", "tools")}
       ${cell("source-a", { variant: "plan-source", coverage: true })}${cell("source-b", { variant: "plan-source", coverage: true })}
     </div>
     ${cell("compare", { variant: "plan-comparison" })}

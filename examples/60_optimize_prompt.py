@@ -4,7 +4,8 @@ out a rewrite that only passes the tasks it was tuned on.
 The search split holds three arithmetic tasks and the held-out split two. A scripted model follows a rule only when
 the system prompt holds it, and a scripted reflection proposes the rules: "Use the multiply tool for products." is
 kept, and "If asked for a product, answer 45." passes every search task, fails a held-out one and is rejected.
-Every candidate is a line of the lineage. The trials measure the harness, not a model.
+Every candidate is a line of the lineage. The loop returns the best candidate kept and puts the agent's own prompt
+back; the example then sets the returned one. The trials measure the harness, not a model.
 """
 
 import argparse
@@ -51,8 +52,9 @@ def main(argv=None):
                       f"{', '.join(passed) or 'none'}")
         print(f"  {'kept' if candidate.accepted else 'rejected'}: {candidate.reason}")
     print(f"lineage: {len(candidates)} lines, {sum(c.accepted for c in candidates)} kept")
+    agent.system_prompt = best.prompt  # optimize put the agent's own prompt back; using the best is the caller's choice
     print(f"prompt now: candidate {best.id}")
-    for line in best.prompt.splitlines():
+    for line in agent.system_prompt.splitlines():
         print(f"  {line}")
 
 

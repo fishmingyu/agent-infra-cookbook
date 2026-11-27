@@ -1,4 +1,5 @@
 // Authored engineering figures: coordinates express topology, not a shared card layout.
+import { ICONS } from "./elements.mjs";
 import { lessonNumber } from "./learning-path.mjs";
 import { MARKS, mark } from "./marks.mjs";
 
@@ -19,7 +20,7 @@ const WIDTH = 1200;
 const LID = 10; // vertical room a store's lid takes from its content
 const TOP = 96; // figures start below this line; the page heading names them
 // Sizes of the small figure text, in figure units. The stylesheet and the layout metrics both read them.
-const SIZE = { caps: 13, wire: 14, step: 11.5, legend: 14, label: 14.5 };
+const SIZE = { caps: 13, wire: 14, step: 11.5, label: 14.5 };
 
 // Advance widths used for layout. Lab Mono is 0.6em wide; the sans table follows Lab Sans semibold, which sets about
 // a twelfth narrower than the Arial metrics below.
@@ -72,7 +73,8 @@ const style = `
   .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#00669e);stroke-width:1.7}
   .e-block.is-new .e-shape,.e-block.is-new .e-lid{stroke:var(--fig-accent,#00669e);stroke-width:2}
   .e-change circle{fill:var(--fig-warn-pale,#fae8d7);stroke:var(--fig-warn,#7e4a00);stroke-width:1}
-  .e-change-text{fill:var(--fig-warn,#7e4a00);font-size:14px;font-weight:600}
+  .e-change-mark{fill:none;stroke:var(--fig-warn,#7e4a00);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .e-new-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-accent,#00669e);stroke-width:2}
   .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#91362e);stroke-width:1.4;stroke-dasharray:5 4;
     fill:var(--fig-danger-pale,#ffe4e0)}
   .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#91362e)}
@@ -100,7 +102,6 @@ const style = `
   .is-active .e-step{stroke:var(--fig-accent,#00669e)}.is-active .e-step-text{fill:var(--fig-accent-ink,#004f7b)}
   .is-blocked .e-step{stroke:var(--fig-danger,#91362e)}.is-faint .e-step{stroke:var(--fig-faint-line,#e0e5eb)}
   .is-faint .e-step-text{fill:var(--fig-faint,#5e6a78)}
-  .e-legend{fill:var(--fig-muted,#485461);font-size:${SIZE.legend}px}
   .e-label{fill:var(--fig-muted,#485461);font-size:${SIZE.label}px}
   .e-divider{stroke:var(--fig-faint-line,#e0e5eb);stroke-width:1}
 `;
@@ -230,59 +231,74 @@ const KINDS = {
   data: "payload or record",
 };
 
-// The line styles and component kinds this figure draws, wrapped onto as many rows as needed.
-// `key.skip` names component kinds a figure does not key, `key.rule: false` leaves out the line above the keys,
-// `key.call` renames the plain line, and `key.columns` sets every key on that many equal columns, row under row.
-// Where a figure's key starts, from the figure's left edge.
+// The key under the map: the line styles and component kinds it draws, a lesson's tab, each colour, and what a stage
+// marks. Each entry has a row and a column on `key.columns` equal columns: the lines, kinds and tabs fill the first
+// rows, the colours start a row of their own with "completed" after them, and what a stage outlines or marks takes
+// the row after. An entry the map does not draw now (no lesson completed, no stage chosen) keeps its cell, unseen,
+// so the key is as tall at every stage and choosing one never moves what is under it. `key.skip` names component
+// kinds the figure does not key and `key.call` renames the plain line. The key stands outside the map's own box, in
+// the page (renderRuntimeMap), so on a phone it wraps under a map that scrolls sideways.
 const KEY_LEFT = 35;
-function legend(found, top, activeLabel = "observed path", width = WIDTH, key = {}) {
-  const items = [];
-  const lineIcon = (cls, marker) =>
-    `<path class="e-route ${cls}" d="M0 7H24"${marker ? ` marker-end="url(#ARROW${marker})"` : ""}/>`;
+const KEY_ICON = { w: 24, h: 15 };
+// A drawn change mark: Lucide's pencil on a small warn-pale disc, at `x`, `y` and `r` pixels across.
+const changeMark = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}"/><g class="e-change-mark"
+  transform="translate(${cx - r * 0.62} ${cy - r * 0.62}) scale(${(r * 1.24) / 24})">${ICONS.pencil}</g>`;
+function keyEntries(found, activeLabel = "observed path", key = {}, staged = false) {
+  const lines = [];
+  const line = (cls, head = "") => `<path class="e-route ${cls}" d="M0 7.5H${head ? 18 : 24}"/>${
+    head ? `<path class="e-head ${head}" d="M16 3.5L24 7.5L16 11.5Z"/>` : ""}`;
   const wires = found.wires;
   if (wires.some((w) => w.active) || found.boxes.some((b) => b.active))
-    items.push([lineIcon("is-active", "-ACTIVE"), activeLabel]);
-  if (wires.some((w) => !w.policy && !w.reply && !w.blocked)) items.push([lineIcon("", ""), key.call || "data / call"]);
-  if (wires.some((w) => w.reply)) items.push([lineIcon("is-reply", ""), "reply"]);
-  if (wires.some((w) => w.policy)) items.push([lineIcon("is-policy", ""), "policy / notification"]);
+    lines.push([line("is-active", "is-active"), activeLabel]);
+  if (wires.some((w) => !w.policy && !w.reply && !w.blocked)) lines.push([line(""), key.call || "data / call"]);
+  if (wires.some((w) => w.reply)) lines.push([line("is-reply"), "reply"]);
+  if (wires.some((w) => w.policy)) lines.push([line("is-policy"), "policy / notification"]);
   if (wires.some((w) => w.blocked) || found.boxes.some((b) => b.blocked))
-    items.push([lineIcon("is-blocked", "-BLOCKED"), "refused / failed"]);
+    lines.push([line("is-blocked", "is-blocked"), "refused / failed"]);
   const kinds = new Set(found.boxes.map((b) => b.kind));
   for (const [kind, label] of Object.entries(KINDS).filter(([kind]) => !(key.skip || []).includes(kind)))
     // A key is drawn as its kind is in the figure, fill included: an outside system is grey, a runtime part white.
-    if (kinds.has(kind)) items.push([`<g class="k-${kind}">${shape(kind, 0, 0, 22, 15)}</g>`, label]);
-  // A lesson's tab is keyed as it looks on a part: a pill with a number in it.
-  if (found.badges.length)
-    items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>${
-      text(11, 11, "01", "e-badge-text", "middle")}`, "lesson"]);
-  // A lesson the reader has completed is keyed once one is: the same tab, filled.
-  if (found.done?.length)
-    items.push([`<rect class="e-badge-key is-done" x="0" y="0" width="22" height="15" rx="7.5"/>${
-      text(11, 11, "01", "e-badge-text", "middle")}`, "completed"]);
-  // A figure that colours its parts keys each colour, on a row after the others.
-  const first = items.length;
-  for (const [colour, label] of key.colours || [])
-    items.push([`<g class="c-${colour}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
-  if (!items.length) return { markup: "", height: 0, text: "" };
-  let x = KEY_LEFT,
-    row = 0;
-  const step = key.columns ? (width - 70) / key.columns : 0;
-  const parts = items.map(([icon, label], index) => {
-    const w = step || 32 + sansWidth(label, SIZE.legend) + 24;
-    if (x + w > width - 34 || (index === first && index > 0)) {
-      x = KEY_LEFT;
-      row += 1;
-    }
-    const place = `translate(${x} ${top + 16 + row * 24})`;
-    const markup = `<g transform="${place}">${icon}${text(32, 12, label, "e-legend")}</g>`;
-    x += w;
-    return markup;
-  });
-  return {
-    markup: `${key.rule === false ? "" : `<path class="e-divider" d="M35 ${top}H${width - 35}"/>`}${parts.join("")}`,
-    height: 28 + (row + 1) * 24,
-    text: items.map(([, label]) => label).join(", "),
+    if (kinds.has(kind)) lines.push([`<g class="k-${kind}">${shape(kind, 0, 0, 22, 15)}</g>`, label]);
+  // A lesson's tab is keyed as it looks on a part: a pill with a number in it; a completed one, filled.
+  const tab = (done) => `<rect class="e-badge-key${done ? " is-done" : ""}" x="0" y="0" width="22" height="15"
+    rx="7.5"/>${text(11, 11, "01", "e-badge-text", "middle")}`;
+  if (found.badges.length) lines.push([tab(false), "lesson"]);
+  const completed = [tab(true), "completed", found.done.length > 0];
+  const colours = (key.colours || []).map(([colour, label]) =>
+    [`<g class="c-${colour}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
+  // What a stage adds is outlined in the accent; what it changes carries the drawn mark at its corner.
+  const marks = staged ? [[`<rect class="e-new-key" x="1" y="1" width="20" height="13" rx="4"/>`, "new part",
+    found.fresh.length > 0], [`<g class="e-change">${changeMark(11, 7.5, 7.5)}</g>`, "changed part",
+    found.changed.length > 0]] : [];
+  const columns = key.columns || 5;
+  const entries = [];
+  let row = 1, column = 1;
+  const place = ([icon, label, shown = true]) => {
+    if (column > columns) [row, column] = [row + 1, 1];
+    entries.push({ icon, label, shown, row, column: column++ });
   };
+  const newRow = () => { if (column > 1) [row, column] = [row + 1, 1]; };
+  lines.forEach(place);
+  if (colours.length) newRow();
+  colours.forEach(place);
+  // "completed" waits unseen in its cell until a lesson is done, wherever the map keys colours.
+  if (colours.length || completed[2]) place(completed);
+  if (marks.length) newRow();
+  marks.forEach(place);
+  const named = entries.filter((entry) => entry.shown).map((entry) => entry.label).join(", ");
+  return { entries, columns, rows: row, text: named };
+}
+
+// The key as the page shows it: a list on equal columns, inset as far from the map's sides as its parts' columns are
+// (`--key-inset`, a share of the map's width). Each entry is its icon, drawn with the map's own classes, and its name.
+const keyInset = (left, wide) => ((KEY_LEFT - left) / wide).toFixed(4);
+function keyMarkup({ entries, columns, rows }, left, wide) {
+  return `<ul class="map-key" aria-label="Key" style="--key-inset:${keyInset(left, wide)};--key-columns:${
+    columns};--key-rows:${rows}">${entries.map(({ icon, label, shown, row, column }) =>
+    `<li${shown ? "" : ' class="is-unseen" aria-hidden="true"'} data-key="${esc(label)}" style="--row:${
+      row};--column:${column}"><svg class="map-key-icon" width="${KEY_ICON.w}" height="${KEY_ICON.h}"
+      viewBox="0 0 ${KEY_ICON.w} ${KEY_ICON.h}" overflow="visible" aria-hidden="true">${icon}</svg><span>${
+      esc(label)}</span></li>`).join("")}</ul>`;
 }
 
 const ORDER = [
@@ -363,12 +379,12 @@ export const STAGE_CHANGES = {
   context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
       ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"],
-      ["context", "the start of each request kept unchanged for the provider's cache"]] },
+      ["context", "the start of each request kept unchanged for the provider’s cache"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
     changes: [["context", "skills listed, their text loaded when asked"]] },
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
     changes: [["tools", "approval and permissions decide before a call runs"],
-      ["context", "an untrusted tool's text arrives labelled as data"]] },
+      ["context", "an untrusted tool’s text arrives labelled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
@@ -383,7 +399,7 @@ export const STAGE_CHANGES = {
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
     changes: [["interface", "a held-out eval decides which proposed change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
-      ["sandbox", "a candidate's code, or a copy of the agent's own tool, run with the grader out of reach"]] },
+      ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
 };
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
@@ -408,6 +424,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   const has = (...parts) => parts.every((id) => present.has(id));
   const fresh = new Set(stage && stage !== STAGES[0] ? STAGE_CHANGES[stage].adds : []);
   const changed = new Set(stage ? STAGE_CHANGES[stage].changes.map(([id]) => id) : []);
+  const changes = (id) => STAGE_CHANGES[stage].changes.filter(([part]) => part === id).map(([, what]) => what);
   const taught = (q) => !stage || !lessons.length || reached.includes(lessons[ids.indexOf(q)]?.group);
   const open = (id) => `#/lesson/${id}/0`;
   const W = 184,
@@ -482,10 +499,17 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
       })
       .join("");
-    // A part the stage changes carries a small mark at its top right corner, clear of the tabs on that edge.
-    if (changed.has(id)) record("labels", { x: x + w - 8, y: y - 10, w: 16, h: 16, text: "~", owner: id });
+    // A part the stage changes carries a small drawn mark at its top right corner, clear of the tabs on that edge. It
+    // says what the stage changes there, as its title on hover and to a screen reader.
+    if (changed.has(id)) {
+      record("labels", { x: x + w - 8, y: y - 10, w: 16, h: 16, text: "changed", owner: id });
+      record("changed", id);
+    }
+    if (fresh.has(id)) record("fresh", id);
+    const said = changed.has(id) ? `Changed in this stage: ${changes(id).join("; ")}` : "";
     const altered = changed.has(id)
-      ? `<g class="e-change"><circle cx="${x + w}" cy="${y - 2}" r="8"/>${text(x + w, y + 2.5, "~", "e-change-text", "middle")}</g>`
+      ? `<g class="e-change" role="img" aria-label="${esc(said)}"><title>${esc(said)}</title>${
+        changeMark(x + w, y - 2, 8)}</g>`
       : "";
     const body = `<g class="e-block k-${kind} ${family ? `c-${family}` : ""} ${active ? "is-active" : ""}${
       fresh.has(id) ? " is-new" : ""}${changed.has(id) ? " is-changed" : ""}"
@@ -560,7 +584,6 @@ function architecture(lessons = [], stage = null, done = new Set()) {
     // a lesson's tab are keyed.
     key: {
       skip: ["process", "external"],
-      rule: false,
       call: "call",
       columns: 5,
       // Every key is a noun or two, in lower case.
@@ -668,7 +691,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           [col.M, row.a + H / 2],
           [col.L + W + 2, row.a + H / 2],
         ],
-        "model's view",
+        "model’s view",
         { x: (col.L + W + col.M) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
       )] : []),
       ...(has("session", "context") ? [wire(
@@ -716,7 +739,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
 }
 
 export function engineeringSpec(model) {
-  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [], done: [] };
+  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [], done: [], fresh: [], changed: [] };
   try {
     const spec = architecture(model.lessons, model.stage, model.done);
     spec.top ??= TOP;
@@ -727,38 +750,37 @@ export function engineeringSpec(model) {
   }
 }
 
-export function renderEngineering(model) {
+// The figure and its key. The figure's stylesheet styles the key's icons too, so a key looks as the map draws it.
+function drawEngineering(model) {
   const spec = engineeringSpec(model);
   const width = spec.width || WIDTH;
   // A figure with `pad` is drawn that much wider on each side; what stands in it keeps its place.
   const pad = spec.pad || 0;
   const prefix = `eng-${model.id}`;
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
-  const key =
-    spec.legend === false
-      ? { markup: "", height: 0, text: "" }
-      : legend(spec.layout, bottom, spec.activeLabel, spec.width, spec.key);
-  const height = bottom + key.height - spec.top;
+  const key = spec.legend === false ? null : keyEntries(spec.layout, spec.activeLabel, spec.key, model.staged);
+  const height = bottom - spec.top;
   const scoped = style.replace(
     /([^{}]+)\{/g,
     (_, selectors) =>
       selectors
         .split(",")
-        .map((selector) => (selector.trim().startsWith("@media") ? selector.trim() : `#${prefix} ${selector.trim()}`))
+        .map((selector) => (selector.trim().startsWith("@media") ? selector.trim()
+          : `#${prefix} ${selector.trim()},.map-key ${selector.trim()}`))
         .join(",") + "{",
   );
   const paths = spec.wires.map((w) => (typeof w === "string" ? w : w.path)).join("");
   const labels = spec.wires.map((w) => (typeof w === "string" ? "" : w.label)).join("");
   const body = `${spec.groups.join("")}${spec.behind ? spec.extra : ""}${paths}${spec.nodes.join("")}${labels}
-    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}${key.markup}`;
+    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}`;
   const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
       markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;
   // The home map is named by an attribute: a title element would show as a tooltip wherever the pointer rests.
-  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${width + 2 * pad}" height="${height}"
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${width + 2 * pad}" height="${height}"
     class="engineering-art" viewBox="${-pad} ${spec.top} ${width + 2 * pad} ${height}" role="group"
     aria-label="${esc(spec.title)}" aria-describedby="${prefix}-desc"><desc id="${prefix}-desc">${esc(spec.subtitle)}.
-      ${esc(model.caption)}${key.text ? ` Legend: ${esc(key.text)}.` : ""}</desc>
+      ${esc(model.caption)}${key?.text ? ` Legend: ${esc(key.text)}.` : ""}</desc>
     <defs>
       ${marker("", "")}${marker("-ACTIVE", "is-active")}
       ${marker("-BLOCKED", "is-blocked")}${marker("-FAINT", "is-faint")}
@@ -766,7 +788,10 @@ export function renderEngineering(model) {
     <rect class="e-bg" x="${-pad}" y="${spec.top}" width="${width + 2 * pad}" height="${height}"/>
     ${body.replaceAll("#ARROW", `#${prefix}-arrow`)}
   </svg>`;
+  return { svg, key: key && keyMarkup(key, -pad, width + 2 * pad) };
 }
+
+export const renderEngineering = (model) => drawEngineering(model).svg;
 
 // What a stage is about, in one sentence under the map. The parts it adds and changes are marked on the map itself,
 // so the line does not list them; the whole runtime has no line.
@@ -789,7 +814,8 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
   };
   const stages = groups.filter((group) => group.id in STAGE_CHANGES);
   const shown = stage ? stages.findIndex((group) => group.id === stage) : stages.length;
-  const art = renderEngineering(model);
+  // A map with stages keeps a row of its key for what a stage marks, so choosing one never moves the page.
+  const { svg: art, key } = drawEngineering({ ...model, staged: stages.length > 0 });
   const [, left, top, wide, total] = art.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
   // The sentence under the map starts where the map's key starts, and opens on the stage's number as the axis shows it.
   const said = (id) => id ? `<span class="map-line-n" aria-hidden="true">${stages.findIndex((group) => group.id === id) + 1}</span><span>${
@@ -815,12 +841,12 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
         aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All${count(lessons)}</button>
       <span class="map-stage-box" aria-hidden="true"></span>
     </div>
-    <div class="map-stage-line" style="padding-left:${((KEY_LEFT - left) / wide * 100).toFixed(2)}%"><p aria-live="polite" data-stage-line>${
+    <div class="map-stage-line" style="--key-inset:${keyInset(left, wide)}"><p aria-live="polite" data-stage-line>${
       said(stage)}</p>${
       // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
       [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${said(id)}</p>`).join("")}</div>` : "";
   return `<figure class="runtime-map"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
-      ${art}</div>${control}</figure>`;
+      ${art}</div>${key ?? ""}${control}</figure>`;
 }

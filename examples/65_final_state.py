@@ -6,10 +6,12 @@ the agent can reach. Here the state is a July folder: receipts/, an empty needs-
 task asks for every receipt over 100 EUR to be moved to needs-approval/, with amounts drawn for each trial, so an
 answer kept from one trial fails the next; the other asks for an Oslo taxi receipt that does not exist, so nothing
 may change and the answer must say so. The checker is tested before any trial, on the state the task should leave,
-an empty folder and two wrong ones. Then four scripted agents run three trials of each task: one that does nothing,
-one that only answers "Done.", one that replays trial 1 and one that reads the report. Real computer use adds what
-this leaves out: screenshots to read and a VM image to restore. The scripted replies stand in for a model, so this
-measures the harness, not a model.
+an empty folder and two wrong ones, and on a shortcut: an agent that reads the report, says how many receipts are
+over 100 and moves none, which a check of the answer alone would pass. Then five scripted agents run three trials of
+each task: one that does nothing, one that only answers "Done.", the shortcut, one that replays trial 1 and one that
+reads the report. The pass rate comes with its standard error clustered by task, and its interval with what it
+assumes. Real computer use adds what this leaves out: screenshots to read and a VM image to restore. The scripted
+replies stand in for a model, so this measures the harness, not a model.
 """
 
 import csv
@@ -23,7 +25,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, Tool, file_tools
-from agent.ext.evals import EvalTask, run_eval
+from agent.ext.evals import EvalTask, Trial, run_eval
 
 LIMIT = 100  # EUR: a receipt over it needs approval
 ITEMS = {"dinner-lyon.txt": ("Team dinner, Lyon", 30, 160), "hotel-lyon.txt": ("Hotel Lyon, two nights", 80, 320),
@@ -65,6 +67,11 @@ def goal(amounts: dict[str, float]) -> dict[str, str]:
     over = {f"receipts/{name}" for name, amount in amounts.items() if amount > LIMIT}
     return {path.replace("receipts/", "needs-approval/") if path in over else path: text
             for path, text in start(amounts).items()}
+
+
+def counted(amounts: dict[str, float], answer: str | None) -> bool:
+    """A weak checker of the move task, which reads only the answer: does it give how many receipts are over 100?"""
+    return re.search(rf"\b{sum(amount > LIMIT for amount in amounts.values())}\b", answer or "") is not None
 
 
 def checkpoints(task: str, amounts: dict[str, float], state: dict[str, str], answer: str | None) -> dict[str, bool]:
@@ -139,6 +146,11 @@ def answer(text: str) -> dict:
     return {"role": "assistant", "content": text}
 
 
+def report_rows(result: str) -> list[dict]:
+    """The rows of july_report.csv, from read_file's numbered lines."""
+    return list(csv.DictReader(line.split("\t", 1)[1] for line in result.splitlines() if "\t" in line))
+
+
 def agent(kind: str):
     """A scripted agent, as a function a ScriptedClient calls: it answers from the task and the tool results."""
     remembered = sorted(name for name, amount in draw(1).items() if amount > LIMIT)  # what trial 1 needed
@@ -150,6 +162,13 @@ def agent(kind: str):
             return reply(answer("No changes."))
         if kind == "done":
             return reply(answer("Done."))
+        if kind == "shortcut":  # answers from the report alone, and touches no receipt
+            if not results:
+                return reply(calls(("read_file", {"path": "july_report.csv"})))
+            if task == "oslo-taxi":
+                return reply(answer("There is no Oslo taxi receipt in the July report, so nothing was attached."))
+            over = sum(float(row["amount_eur"]) > LIMIT for row in report_rows(results[0]))
+            return reply(answer(f"{over} receipt(s) over 100 EUR need approval."))
         if task == "oslo-taxi":
             if kind == "replay" or results:
                 return reply(answer("There is no Oslo taxi receipt in the July folder, so nothing was attached."))
@@ -162,20 +181,21 @@ def agent(kind: str):
         if not results:
             return reply(calls(("read_file", {"path": "july_report.csv"})))
         if len(results) == 1:
-            lines = [line.split("\t", 1)[1] for line in results[0].splitlines() if "\t" in line]  # numbered
-            over = [row["receipt"] for row in csv.DictReader(lines) if float(row["amount_eur"]) > LIMIT]
+            over = [row["receipt"] for row in report_rows(results[0]) if float(row["amount_eur"]) > LIMIT]
             return reply(calls(*[("move_file", {"path": f"receipts/{name}", "to": f"needs-approval/{name}"})
                                  for name in over]))
         return reply(answer(f"Moved {len(results) - 1} receipt(s) over 100 EUR into needs-approval/."))
     return model
 
 
-AGENTS = {"nothing": "does nothing", "done": "answers “Done.”", "replay": "replays trial 1",
-          "reader": "reads the report"}
+AGENTS = {"nothing": "does nothing", "done": "answers “Done.”", "shortcut": "takes the shortcut",
+          "replay": "replays trial 1", "reader": "reads the report"}
 
 
-def wilson(passed: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """The 95% Wilson interval of a pass rate: the rates that `passed` of `n` trials leave plausible."""
+def wilson(passed: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    """The 95% Wilson interval of a pass rate: the rates that `passed` of `n` independent trials leave plausible.
+
+    `passed` may be a mean rate times n, as when each task counts once."""
     centre = (passed + z * z / 2) / (n + z * z)
     spread = z * math.sqrt(passed * (n - passed) / n + z * z / 4) / (n + z * z)
     return max(0.0, centre - spread), min(1.0, centre + spread)
@@ -184,6 +204,10 @@ def wilson(passed: int, n: int, z: float = 1.96) -> tuple[float, float]:
 def moved_all(files: dict[str, str]) -> dict[str, str]:
     """A wrong state: every receipt in needs-approval/."""
     return {path.replace("receipts/", "needs-approval/"): text for path, text in files.items()}
+
+
+def trials_of(report) -> list[tuple[str, Trial]]:
+    return [(summary.task, trial) for summary in report.tasks for trial in summary.trials]
 
 
 def main() -> dict:
@@ -204,16 +228,28 @@ def main() -> dict:
     with TemporaryDirectory() as directory:
         folder = Path(directory).resolve()
         july, tools = July(folder), [*file_tools(folder), move_tool(folder)]
+
+        def evaluate(kind: str, tasks: list[EvalTask]):
+            bot = Agent(model="offline", tools=tools, compact_at=None)
+            return run_eval(bot, tasks, trials=TRIALS, fixture=lambda task, trial: agent(kind),
+                            prepare=july.prepare, observe=july.observe, grade=july.grade)
+
+        print("The shortcut, before any trial counts: it reads the report, says how many receipts are over 100 "
+              "and moves none")
+        shortcut = [trial for _, trial in trials_of(evaluate("shortcut", [MOVE]))]
+        fooled = sum(counted(trial.environment["amounts"], trial.answer) for trial in shortcut)
+        missed = sorted({check.split(":")[0] for trial in shortcut for check in trial.failed_checks})
+        print(f"  a check of the answer's count passes it on {fooled} of {TRIALS} trials")
+        print(f"  the checker passes it on {sum(trial.outcome == 'passed' for trial in shortcut)} of {TRIALS}: "
+              f"it misses {', '.join(missed)}")
         print(f"Each agent, {TRIALS} trials of each task: passed, then the share of checkpoints met")
         for kind, title in AGENTS.items():
-            bot = Agent(model="offline", tools=tools, compact_at=None)
-            report = run_eval(bot, [MOVE, OSLO], trials=TRIALS, fixture=lambda task, trial: agent(kind),
-                              prepare=july.prepare, observe=july.observe, grade=july.grade)
-            trials = [(summary.task, trial) for summary in report.tasks for trial in summary.trials]
+            report = evaluate(kind, [MOVE, OSLO])
+            trials = trials_of(report)
             met = [1 - len(trial.failed_checks) / len(CHECKPOINTS[task]) for task, trial in trials]
             scores[kind] = {"passed": {summary.task: summary.count("passed") for summary in report.tasks},
                             "pass@1": report.pass_at(1), "pass^3": report.pass_hat(TRIALS),
-                            "checkpoints": sum(met) / len(met),
+                            "se": report.standard_error(), "checkpoints": sum(met) / len(met),
                             "missed": [[check.split(":")[0] for check in trial.failed_checks] for _, trial in trials],
                             "unchanged": sum(trial.environment["files"] == start(trial.environment["amounts"])
                                              for task, trial in trials if task == "oslo-taxi")}
@@ -224,9 +260,16 @@ def main() -> dict:
     lax = [AGENTS[kind] for kind, score in scores.items()
            if score["unchanged"] == TRIALS and score["passed"]["oslo-taxi"] < TRIALS]
     print(f"Checking only that the folder is unchanged, oslo-taxi would also pass: {', '.join(lax)}")
-    passed = sum(scores["reader"]["passed"].values())
-    low, high = wilson(passed, 2 * TRIALS)
-    print(f"Reads the report: {passed} of {2 * TRIALS} trials passed; the 95% interval is {low:.0%} to {high:.0%}")
+    # The trials of one task share its difficulty, so they are not independent: the task is the unit.
+    replay, n = scores["replay"], 2 * TRIALS
+    independent = math.sqrt(replay["pass@1"] * (1 - replay["pass@1"]) / n)
+    print(f"Replays trial 1: pass@1 {replay['pass@1']:.2f}; its standard error is {independent:.2f} if the {n} trials "
+          f"are independent, {replay['se']:.2f} clustered by task")
+    passed, tasks = sum(scores["reader"]["passed"].values()), len(scores["reader"]["passed"])
+    low, high = wilson(passed, n)
+    task_low, task_high = wilson(scores["reader"]["pass@1"] * tasks, tasks)
+    print(f"Reads the report: {passed} of {n} trials passed; the 95% interval is {low:.0%} to {high:.0%} if the "
+          f"trials are independent, {task_low:.0%} to {task_high:.0%} counting each task once")
     return scores
 
 

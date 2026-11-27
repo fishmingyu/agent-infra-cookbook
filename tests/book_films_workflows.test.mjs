@@ -104,33 +104,45 @@ test("the async film delivers a finished result only at the next request boundar
   // A wrapped call answers with a receipt, so the first batch commits before any read has finished.
   const receipts = run.find((e) => e.label.startsWith("3 receipts"));
   assert.equal(time(receipts), 3);
-  for (const [e, i] of run.map((e, i) => [e, i]).filter(([e]) => e.tag === "worker")) {
+  // Every tool of the example is wrapped, so each finished task is a row of its own, delivered once, by a later
+  // request's inbox. No row carries a chip of its own: a call's status says whether it runs in the background.
+  const finished = run.map((e, i) => [e, i]).filter(([e]) => / done · /.test(e.label));
+  assert.deepEqual(finished.map(([e]) => e.label.split(" ")[0]),
+    ["read_xls", "read_style", "read_html", "fetch_contacts", "save_pdf", "send"]);
+  for (const [e, i] of finished) {
     const tool = e.label.split(" ")[0];
-    const delivered = boundaries.filter(([b]) => b.label.includes(tool));
+    const delivered = boundaries.filter(([b]) => b.label.split("inbox → ")[1].split(", ").includes(tool));
     assert.equal(delivered.length, 1, `${tool} is delivered once`);
     assert.ok(delivered[0][1] > i, `${tool} is delivered after it finished`);
+    assert.equal(e.status, "completed");
   }
-  // read_html finished while request #3 was decoding; that request's input never changes, so #4 delivers it.
+  assert.ok(run.every((e) => !e.tag));
+  assert.ok(run.filter((e) => e.label.startsWith("receipt · ")).every((e) => e.status === "running"));
+  // read_style finished while request #3 was decoding; that request's input never changes, so #4 delivers it.
   const third = run.findIndex((e) => e.label.startsWith("request #3"));
-  const html = run.findIndex((e) => e.label.startsWith("read_html done"));
-  assert.ok(html > third && !run[third].label.includes("read_html"));
-  assert.ok(run.find((e) => e.label.startsWith("request #4")).label.includes("read_html"));
+  const style = run.findIndex((e) => e.label.startsWith("read_style done"));
+  assert.ok(style > third && !run[third].label.includes("read_style"));
+  assert.ok(run.find((e) => e.label.startsWith("request #4")).label.includes("read_style"));
+  // The contact lookup starts while the page is still being read, as the example checks.
+  const lookup = run.findIndex((e) => e.label === "receipt · fetch_contacts running");
+  assert.ok(lookup >= 0 && lookup < run.findIndex((e) => e.label.startsWith("read_html done")));
   // wait_tasks reports readiness counts; the report itself arrives through the inbox.
-  const waited = run.findIndex((e) => e.tag === "wait");
-  assert.match(run[waited].label, /"ready": 1/);
+  const waited = run.findIndex((e) => e.label.startsWith("wait_tasks →"));
+  assert.match(run[waited].label, /"ready": 1, "pending": 2/);
   assert.ok(run[waited + 1].label.includes("inbox → read_xls"));
-  // The decoder and background tools work at the same time: 5 of the 14 seconds overlap.
-  assert.equal(overlap(run.at(-1)), 5);
-  // send is proposed only after all three of its inputs were delivered.
+  // The decoder and background tools work at the same time: 8 of the 16 seconds overlap.
+  assert.equal(overlap(run.at(-1)), 8);
+  // send is proposed only after its three inputs were delivered.
   const send = run.findIndex((e) => e.label.includes("send(pdf, contacts, style)"));
-  assert.ok(boundaries.every(([, i]) => i < send));
+  for (const tool of ["save_pdf", "fetch_contacts", "read_style"])
+    assert.ok(boundaries.some(([b, i]) => b.label.includes(tool) && i < send), tool);
 
   const plain = events("async", { tools: "plain" }).events;
   assert.ok(!plain.some((e) => e.label.includes("inbox")));
   // Without AsyncTools a batch's calls run one after another while the model waits.
   assert.equal(overlap(plain.at(-1)), 0);
-  assert.equal(time(plain.find((e) => e.label.startsWith("request #2"))), 12);
-  assert.equal(time(run.at(-1)), 14);
-  assert.equal(time(plain.at(-1)), 24);
+  assert.equal(time(plain.find((e) => e.label.startsWith("request #2"))), 15);
+  assert.equal(time(run.at(-1)), 16);
+  assert.equal(time(plain.at(-1)), 25);
   assert.equal(run.at(-1).label, plain.at(-1).label);
 });

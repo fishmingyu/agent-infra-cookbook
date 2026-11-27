@@ -1,7 +1,7 @@
 """Phase 1, offline: the model client sends a 429 and a 503 again after a wait, and passes a 400 to the loop at once.
 
 A local server speaks Chat Completions. It answers the first request of the July report assistant with 429 and
-retry-after-ms: 200, so the client waits exactly 0.2 s; then with 503, which names no wait, so the client backs off:
+retry-after: 2, so the client waits exactly 2 s; then with 503, which names no wait, so the client backs off:
 1 s for the second retry, less up to a quarter at random; then with the reply. The loop runs the reply's tool call,
 and its next request gets a 400, which the client does not send again: the error reaches the loop and stops the
 run. A last run gets a 503 with x-should-retry: false, which is not sent again either.
@@ -34,7 +34,7 @@ def error(status: int, message: str) -> dict:
 
 # What the server answers, POST by POST: a status, the headers that matter to the client, and the body.
 ANSWERS = [
-    (429, {"retry-after-ms": "200"}, error(429, "Rate limit exceeded")),
+    (429, {"retry-after": "2"}, error(429, "Rate limit exceeded")),
     (503, {}, error(503, "The model is overloaded")),
     (200, {}, REPLY),
     (400, {}, error(400, "Invalid request")),

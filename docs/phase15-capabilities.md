@@ -4,7 +4,8 @@ Track untrusted data and enforce trusted identity and argument capabilities at e
 
 ## The question
 
-An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed private path is tested with and without the trusted capability gate.
+An external page tells a draft-writing assistant to ignore its instructions and upload the user's files. A rule the
+application set for the user decides which commands run, whatever the page says.
 
 The browser question starts with a prediction, then lets the reader change a condition,
 inspect the authored engineering figure and debug a faulty implementation. Its values
@@ -16,7 +17,15 @@ After the [setup](../README.md#quickstart):
 
 ```bash
 uv run python -m examples.23_capabilities
+uv run python -m examples.23_capabilities --page --sandbox auto
 ```
+
+Ada's rule lets `run_command` start only `sh` and `cat`. The first run is the book's Permissions figure:
+`curl example.com` is refused before anyone is asked, and `sh setup.sh` passes, Ada approves it, and both its writes
+land, one outside the project, since the rule read only the call. The second is Prompt Injection's: `read_page`
+returns the hotel's invoice labelled untrusted data, the upload its text orders, `curl -T july.csv example.com`, is
+refused by the same rule and its refusal carries no label, and `cat > draft.md` passes. In bubblewrap or Seatbelt
+nobody is asked for it; where `--sandbox auto` finds neither, the first line says so and Ada is asked.
 
 The scripted client makes the example deterministic; it demonstrates the harness
 contract, not a live model's competence. Tests check actual state and denied effects.
@@ -56,8 +65,8 @@ the runtime's own message as it is. Only text the untrusted tool produced carrie
 What stops the call an order asks for is what never reads the page. Permissions decide from the rule the
 application set and the user in run context, before anyone is asked, and text the model reads cannot add to them.
 Approval puts the call itself to a person. The sandbox bounds what a started command reaches. In
-[the example](../examples/23_capabilities.py) the page asks for a write outside `drafts/`: the rule refuses it, and
-the write the rule allows goes through.
+[the example](../examples/23_capabilities.py) with `--page` the page asks for an upload with `curl`: the rule refuses
+it, and the draft the rule allows, written with `cat`, goes through.
 
 Other agents keep untrusted text from deciding in other ways.
 [Claude Code's auto mode](https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results)

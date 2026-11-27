@@ -104,8 +104,12 @@ uv run python -m examples.36_tracing
 
 It admits a child before launching a fresh Python process. A real local HTTP 503
 and response produce two sibling attempts with exact request/budget links. Two
-requesters are also linked to a separate shared-work root. All replies are
+requesters are also linked to a separate shared-work root. It ends by printing
+the parent's trace, each span with its parent and final state. All replies are
 authored; no live model, telemetry collector or performance measurement is used.
+The fresh process stands for a worker that starts again; a killed worker and the
+recovery that marks its spans interrupted are in
+[the tracing tests](../../tests/test_tracing.py).
 
 | Interface | Contract |
 | --- | --- |

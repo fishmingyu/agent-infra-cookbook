@@ -65,7 +65,8 @@ test("the table marks a status as sent again exactly when the client's rule retr
 test("the figure plays the example's answers, one attempt each, in order", () => {
   const answers = [...example.matchAll(/^\s+\((\d{3}), (\{[^}]*\})/gm)].map(([, status, headers]) => [Number(status), headers]);
   assert.deepEqual(answers.map(([status]) => status), [429, 503, 200, 400, 503]);
-  assert.match(answers[0][1], /"retry-after-ms": "200"/);
+  // The 429 names the wait the page draws, 2 s, in the header the page shows.
+  assert.match(answers[0][1], new RegExp(`"retry-after": "${ANSWERS[0].retryAfter}"`));
   assert.match(answers[4][1], /"x-should-retry": "false"/);
   const attempts = diagram.cells.filter(item => item.id.startsWith("attempt-")).sort((a, b) => a.column - b.column);
   assert.deepEqual(attempts.map(item => final[item.id].status), ["429", "503", "200", "400"]);
@@ -101,6 +102,14 @@ test("the client waits exactly what retry-after says, then backs off from a 503,
   for (const state of frames.slice(0, replied).map((_, index) => lessonDiagramState("retries", index).cells))
     assert.equal(state["loop-request-1"].status, "Waiting");
   assert.deepEqual([final["loop-request-1"].status, final["loop-request-1"].tone], ["Reply", "ok"]);
+});
+
+test("the note under the figure says how long it draws each attempt, as the figure and the film draw them", () => {
+  const note = lesson.resources.find(block => block.kind === "diagram").note;
+  assert.match(note, /draws the 429 and the 503 \*\*a second long\*\*, and the reply and the 400 \*\*two seconds\*\*/);
+  const drawn = ["attempt-1", "attempt-2", "attempt-3", "attempt-4"].map(id => [final[id].status, cell(id).span]);
+  assert.deepEqual(drawn, [["429", 1], ["503", 1], ["200", 2], ["400", 2]]);
+  assert.deepEqual([...ANSWERS, NEXT].map(answer => [String(answer.status), answer.time]), drawn);
 });
 
 test("a 400 is not sent again: no wait follows it, and its error reaches the loop", () => {

@@ -5,11 +5,15 @@
   margin: 16px 0 32px;
 }
 .lesson-resources > *, .resource-pair > * { min-width: 0; }
+/* A line under a figure is plain muted text, half the resources' gap under the figure it speaks of. */
+.resource-note { max-width: var(--measure); margin: -14px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
 .lesson-resources .lesson-diagram { margin: 0; }
 .lesson-resources h2 { margin: 0 0 10px; color: var(--ink); font: 600 var(--text-lg) / 1.3 var(--sans); }
 /* A resource's figure is still or played as any figure is. Two side by side have one height. */
 .lesson-resources .lead-figure { margin-top: 0; }
 .resource-pair > section { display: grid; grid-template-rows: auto 1fr; }
+/* Its rows keep their own height: the shorter of the two ends early, and never spreads its rows apart. */
+.resource-pair .lead-figure { align-content: start; }
 .lesson-resources .tw-head h2 { margin: 0; }
 .resource-parts {
   display: grid;
@@ -42,6 +46,14 @@
 }
 .resource-part p + p { margin-top: 5px; }
 .lesson-resources strong, .lesson-heading .lesson-summary strong { font-weight: 600; color: var(--ink); }
+/* Code in a resource's words is set as in a lesson's other text: the mono face, a step smaller, in ink, on the
+   muted tint, so a lone character in it, as the `-` a report prints, reads as code. */
+:is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .resource-specimen[data-layout="handoff"] .resource-parts {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-flow: row;
@@ -64,6 +76,11 @@
   font: 400 var(--text-sm) / 1.55 var(--mono);
 }
 .resource-part pre code { font: inherit; }
+/* On a phone a line of code wraps, between words where it can, so what changes at its end stays in view: a scroll
+   there shows no bar until it is moved. */
+@media (max-width: 600px) {
+  .resource-part pre { white-space: pre-wrap; overflow-wrap: break-word; }
+}
 .resource-specimen[data-layout="slip"] .resource-parts {
   width: fit-content;
   max-width: 100%;
@@ -74,8 +91,9 @@
 .sf-table.resource-table:has(tfoot) tbody tr:last-child :is(th, td) { padding-bottom: 10px; }
 .sf-table.resource-table tfoot :is(th, td) { padding-bottom: 0; border-top-color: var(--line-strong); }
 .sf-table.resource-table tfoot th { font-weight: 600; color: var(--ink); }
-.resource-table tr[data-tone="ok"] td:last-child strong { color: var(--ok); }
-.resource-table tr[data-tone="bad"] td:last-child strong { color: var(--danger); }
+/* A row's verdict is coloured in the column its table names (lesson-resources.mjs, toneColumn). */
+.resource-table tr[data-tone="ok"] td[data-toned] strong { color: var(--ok); }
+.resource-table tr[data-tone="bad"] td[data-toned] strong { color: var(--danger); }
 .resource-table tr[data-tone="quiet"] :is(th, td, strong) { color: var(--muted); }
 .resource-terms dl > div {
   display: grid;
@@ -120,8 +138,12 @@
 .resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }
 .resource-context > h2 { margin: 0; }
-.resource-context > p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans); }
+.resource-context > p {
+  max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
+}
 .resource-context .sf-legend { padding-left: 166px; }
+/* What the sizes are, under the requests: a note, quieter than the text over them. */
+.resource-context > p.lead-note { margin: 0; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--faint); }
 @container (max-width: 560px) {
   .resource-context .sf-bar-row, .resource-context .sf-bar-row:has(.sf-bar.is-open) {
     grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label note" "bar bar"; gap: 4px 12px;
@@ -139,6 +161,8 @@
    keeps its place whatever is asked, so the reader's eye stays on a row while its bar and marks change; the context a
    model wrote stands over every chunk and reads as faint where the index does not read it. */
 .search-demo .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+/* On a small phone (360px) the four indexes' names keep a little less room round them, so the track fits the card. */
+@media (max-width: 380px) { .search-demo .tw-head .player-segmented button { padding-inline: 9px; } }
 .sd-ask { display: grid; gap: 10px; padding: 16px 20px 6px; }
 .sd-ask label { font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 .sd-input {
@@ -169,8 +193,8 @@
 }
 .sd-chunk.is-top .sd-rank { background: var(--accent); color: var(--on-accent); }
 .sd-text { display: grid; gap: 2px; min-width: 0; }
-.sd-context { color: var(--faint); font: 400 var(--text-xs) / 1.4 var(--sans); opacity: 0.55; transition: opacity 180ms; }
-.sd-context.is-read { opacity: 1; color: var(--muted); }
+.sd-context { color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); visibility: hidden; }
+.sd-context.is-read { visibility: visible; }
 .sd-line { color: var(--ink); font: 400 var(--text-sm) / 1.45 var(--sans); }
 .sd-w { border-radius: 3px; box-shadow: 0 0 0 1px transparent; transition: background-color 180ms, box-shadow 180ms; }
 .sd-w.is-word { background: var(--accent-pale); }
@@ -191,10 +215,23 @@
 .sd-id { flex: none; color: var(--faint); font: 400 var(--text-xs) / 1.4 var(--mono); }
 .sd-meta .sd-context { min-width: 0; }
 .sd-line-said { min-height: calc(3 * 1.5em); margin: 0; }
+/* On a phone a chunk is read top down at the card's full width: its rank beside its line's name, with the answer
+   mark and the score at the row's end, then the context it is read with, only under the index that reads it (the
+   rows grow when Contextual is chosen, rather than keep that room blank under the other three), its text, and the
+   bar with what the score adds up beside it. The last two columns are fixed, so every bar has one length and the
+   widest sum ("BM25 12 · vec 12") stands whole beside it. */
 @media (max-width: 640px) {
-  .sd-chunk { grid-template-columns: 26px minmax(0, 1fr); }
-  .sd-meta { display: grid; gap: 0; }
-  .sd-score { grid-column: 2; }
+  .sd-chunk { grid-template-columns: 22px minmax(0, 1fr) 72px 6ch; gap: 3px 8px; padding: 8px 6px; }
+  .sd-text, .sd-meta, .sd-score { display: contents; }
+  .sd-rank { grid-area: 1 / 1; width: 22px; height: 22px; }
+  .sd-id { grid-area: 1 / 2; }
+  .sd-answer { grid-area: 1 / 3; }
+  .sd-score b { grid-area: 1 / 4; }
+  .sd-context { grid-area: 2 / 1 / 3 / -1; }
+  .sd-context:not(.is-read) { display: none; }
+  .sd-line { grid-area: 3 / 1 / 4 / -1; }
+  .sd-track { grid-area: 4 / 1 / 5 / 3; }
+  .sd-score small { grid-area: 4 / 3 / 5 / -1; justify-self: end; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }

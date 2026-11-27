@@ -210,8 +210,9 @@ class Bubblewrap(Sandbox):
 
     def available(self) -> bool:
         path = shutil.which(self.binary)  # user namespaces can be disabled even where bwrap is installed
+        # The probe mounts /dev as wrap() does: a Python built without getrandom reads /dev/urandom as it starts.
         return (sys.platform.startswith("linux") and path is not None and seccomp.supported()
-                and _succeeds([path, "--ro-bind", "/", "/", "--unshare-user", "--",
+                and _succeeds([path, "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-user", "--",
                                sys.executable, "-I", str(SECCOMP), "--", "true"]))
 
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
@@ -221,6 +222,10 @@ class Bubblewrap(Sandbox):
         # Later mounts cover earlier ones: the workspace comes after the /tmp that may hold it,
         # and the hidden directories after a workspace that may hold them.
         args += ["--bind" if policy.writable else "--ro-bind", workspace, workspace]
+        if Path("/dev").is_relative_to(policy.workspace):
+            # A workspace that holds /dev, such as /, covers the minimal /dev with the host's, whose devices a user
+            # namespace cannot open; a Python that reads /dev/urandom as it starts would die.
+            args += ["--dev", "/dev"]
         for path in _protected_paths(policy):
             args += ["--ro-bind", str(path), str(path)]
         for path in _hidden_dirs():

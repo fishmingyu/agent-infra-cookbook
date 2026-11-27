@@ -19,6 +19,40 @@ test("a chip names you and the model by the role of their messages, and the loop
   assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
 });
 
+test("a film's code box names the file and the lines that hold its code, says the code is an outline, or says what it holds", async () => {
+  const { sourceLink } = await import("../book/learn/player.mjs");
+  // The file, then what of it the code is, kept whole with the link's mark.
+  const named = (spec, kind) => new RegExp(`<span>${spec.source.replace(/\./g, "\\.")},</span><span class="player-code-kind">${kind} <svg`);
+  for (const [id, spec] of Object.entries(films)) {
+    const link = sourceLink(spec);
+    if (!spec.lines) {
+      // A box that holds something other than code says what (`shows`), as the System film's request does.
+      assert.match(link, named(spec, spec.shows ?? "in outline"), id);
+      assert.match(link, new RegExp(`href="[^"#]*${spec.source.replace(/\./g, "\\.")}"`), id);
+      continue;
+    }
+    // The file's own lines, in order, within the lines the link names; a line left out is one the film does not need.
+    const [from, to] = spec.lines;
+    const held = readFileSync(new URL(spec.source, root), "utf8").split("\n").slice(from - 1, to).map((line) => line.trim());
+    let at = -1;
+    for (const line of events(id).code) {
+      at = held.indexOf(line.trim(), at + 1);
+      assert.ok(at >= 0, `${id}: ${line} stands in ${spec.source}:${from}–${to}`);
+    }
+    assert.match(link, new RegExp(`${spec.source.replace(/\./g, "\\.")}#L${from}-L${to}"`), id);
+    assert.match(link, named(spec, `lines ${from}–${to}`), id);
+  }
+  // Message History shows example 66's own lines; the Agent Loop's outline counts its turns as Loop.run does, and its
+  // last key point says the cap the code card marks.
+  assert.deepEqual([films.messages.source, films.messages.lines], ["examples/66_message_history.py", [32, 42]]);
+  const loop = events("loop");
+  assert.equal(loop.code[0], "for turn in range(max_turns):");
+  assert.match(loop.phases.at(-1).takeaway, /3 requests: max_turns only caps the count, and the replies decide it\./);
+  assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /1 request: max_turns only caps the count/);
+  const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
+  assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
+});
+
 for (const [id, spec] of Object.entries(films)) {
   test(`the ${id} film fits the player`, () => {
     assert.ok(curriculum.lessons.some((lesson) => lesson.id === id), `${id} is a lesson`);
@@ -75,3 +109,8 @@ for (const [id, spec] of Object.entries(films)) {
     assert.ok(endings.size > 1 || !spec.controls.length, `${id}: changing a setting changes the run`);
   });
 }
+
+test("the System film's box holds the request example 47 builds, and its link says so", () => {
+  assert.equal(films.system.source, "examples/47_system_prompt.py");
+  assert.equal(films.system.shows, "the request it builds");
+});

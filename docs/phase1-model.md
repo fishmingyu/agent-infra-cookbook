@@ -51,6 +51,22 @@ The result includes `content`, `reasoning`, `refusal`, `tool_calls`,
 `finish_reason`, `model` and `usage`; missing optional fields may be `None`.
 Text content parts are joined, while refusal text stays separate from the answer.
 
+## Send the history again
+
+The model keeps nothing between requests. To go on with a conversation, the
+program keeps its messages in a list, appends each reply with
+`extract_response(raw, include_message=True)["message"]`, and sends the whole
+list with the next question. This example runs offline, once sending the list
+and once sending only the last message:
+
+```bash
+uv run python -m examples.66_message_history
+```
+
+It prints the roles each request carries: the second request with history is
+`user, assistant, user`, and the model finds the name in it; without, it is
+`user`, and the model cannot.
+
 ## Assemble a stream
 
 A streaming request returns Server-Sent Events (SSE). Each `data:` payload
@@ -74,6 +90,15 @@ result = accumulator.result()
 `iter_sse_data()` removes SSE framing. `StreamAccumulator` joins text and tool-call
 fragments into the same result shape as `extract_response()`. Closing the stream
 releases its HTTP connection, including when you stop reading early.
+
+Text can be shown as it arrives, but a tool call is whole only once the stream
+has ended with `[DONE]`: its arguments arrive in pieces too. This example
+streams a scripted reply to "Compute 2 + 3." with the add tool on offer, prints
+each piece as it lands, and prints the call once the stream has ended:
+
+```bash
+uv run python -m examples.67_stream_pieces
+```
 
 ## Retry a failed request
 

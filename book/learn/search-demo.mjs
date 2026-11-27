@@ -27,7 +27,7 @@ Claim mileage for a private car at 0.30 EUR per kilometre.
 It must be filed within 30 days.
 
 # Receipts
-Every expense needs an itemized receipt.
+Every expense needs an itemised receipt.
 A card statement is not a receipt.`;
 
 export const CONCEPTS = {
@@ -62,7 +62,7 @@ export const CONTEXTS = {
   "Claim mileage for a private car at 0.30 EUR per kilometre.":
     "The Mileage section of the July expense handbook: the rate for a private car.",
   "It must be filed within 30 days.": "The Mileage section of the July expense handbook: the deadline for a mileage claim.",
-  "Every expense needs an itemized receipt.":
+  "Every expense needs an itemised receipt.":
     "The Receipts section of the July expense handbook: the receipt every claim needs.",
   "A card statement is not a receipt.": "The Receipts section of the July expense handbook: what is not a receipt.",
 };
@@ -250,13 +250,13 @@ export function searchDemoMarkup() {
   return `<section class="walkthrough search-demo" data-search-demo aria-labelledby="search-demo-title">
     <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the July Handbook</h2>
       <div class="player-segmented" role="radiogroup" aria-label="Index">${INDEXES.map(([key, name], i) =>
-        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}" aria-pressed="${i === 0}">${name}</button>`).join("")}
+        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}">${name}</button>`).join("")}
       </div></header>
     <div class="sd-ask">
       <label for="search-demo-question">Question</label>
       <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
         spellcheck="false" maxlength="120" data-question>
-      <div class="sd-presets" aria-label="The lesson's questions">${QUESTIONS.map(([asked]) =>
+      <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked]) =>
         `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
     </div>
     <ol class="sd-chunks" data-chunks>${rows}</ol>
@@ -296,7 +296,6 @@ export function mountSearchDemo(root) {
     for (const button of el.querySelectorAll("[data-index]")) {
       const on = button.dataset.index === index;
       button.setAttribute("aria-checked", String(on));
-      button.setAttribute("aria-pressed", String(on));
       button.tabIndex = on ? 0 : -1;
     }
     for (const button of el.querySelectorAll("[data-preset]")) button.setAttribute("aria-pressed", String(button.dataset.preset === question.trim()));

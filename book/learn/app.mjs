@@ -7,19 +7,24 @@ import {
   onGitHub,
   pathProgress,
   resumeLesson,
+  searchFields,
+  searchLessons,
   unitPages,
 } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { leadIn, partLink, takeawaysMarkup } from "./lead-ins.mjs";
+import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { emphasis, plain } from "./text.mjs";
-import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
+import { emphasis } from "./text.mjs";
+import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
+import { commandWords } from "./highlight.mjs";
+import { watchEdges } from "./edges.mjs";
+import { actorOf } from "./film-kit.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -56,6 +61,8 @@ const icon = (name, cls = "") =>
   >
     <path d="${paths[name] || paths.arrow}" />
   </svg>`;
+// A lesson's summary is a line, not a sentence: it is shown without a closing stop wherever it stands.
+const summaryOf = (lesson) => emphasis(lesson.summary.replace(/\.$/, ""));
 // Interpolated user text must be escaped before composing trusted markup.
 const html = (parts, ...values) =>
   parts.reduce((output, part, index) => output + part + (index < values.length ? values[index] : ""), "");
@@ -85,6 +92,7 @@ let releaseRequest = null;
 let releaseTools = null;
 let releaseStream = null;
 let releaseWalk = null;
+let releaseStills = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 // The lessons the reader has completed, the introduction included once a request was sent.
 function finishedIds() { return new Set([...progress.completed, ...(progress.introDone ? [curriculum.introduction.id] : [])]); }
@@ -182,7 +190,7 @@ function header(lesson) {
     >${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
-        ${icon("search")}<span>Find a question</span><kbd>/</kbd>
+        ${icon("search")}<span>Find a lesson</span><kbd>/</kbd>
       </button>
       <button
         class="icon-button theme-button"
@@ -354,7 +362,7 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
                           ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
-                        <p>${emphasis(lesson.summary)}</p>
+                        <p>${summaryOf(lesson)}</p>
                         ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
@@ -387,8 +395,16 @@ function goDeeper(lesson) {
             ${moreEntry(
               onGitHub(example),
               example,
-              `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
+              `<code>${commandWords(escape(lesson.example))}</code>${
+                needsKey(lesson.example) ? " · needs an API key" : ""}`,
             )}
+            ${(lesson.moreExamples || []).map((more) => {
+              // Another example that goes further than the lesson's own: its file, what it shows, and its command.
+              const file = `examples/${more.example.match(/examples\.(\w+)/)[1]}.py`;
+              // The command stands on a line of its own under what the example shows, so no separator dangles.
+              return moreEntry(onGitHub(file), file,
+                `${escape(more.note)}<br><code>${commandWords(escape(more.example))}</code>`);
+            }).join("")}
             ${lesson.resources ? html`<li>
               <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
                 >Run trace${icon("chevron")}</button
@@ -430,13 +446,13 @@ function lessonPage(lesson) {
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
-        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p>${facts(lesson)}</div
+        <p class="lesson-summary">${summaryOf(lesson)}</p>${facts(lesson)}</div
       ><div class="lesson-head-actions">${partLink(lessonPart(lesson))}${copyLesson(lesson)}${stepNav(lesson)}</div>
     </header>
     ${lessonBody(lesson)}
     ${goDeeper(lesson)}
     <footer class="page-footer">
-      <a href="#/">All questions</a>${next
+      <a href="#/">All lessons</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
             ><span>Next lesson</span
             ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
@@ -463,17 +479,22 @@ const LOGO = {
   LangChain: "langchain",
   "LangChain Deep Agents": "langchain",
   LangGraph: "langgraph",
+  "Hugging Face": "huggingface",
 };
 
 // One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
-// starts with that agent's mark.
-const moreEntry = (href, title, note, source = "") =>
-  html`<li>
-    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}
-      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(title)}
-      ${icon(/^https?:/.test(href) ? "external" : "arrow")}</a
+// starts with that agent's mark. The title's last word and the link's icon never part, so a title that wraps ends
+// on its icon and never leaves it alone at the line's end.
+const moreEntry = (href, title, note, source = "") => {
+  const words = title.split(" ");
+  const last = words.pop();
+  return html`<li>
+    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}${source ? ' class="has-logo"' : ""}
+      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(words.join(" "))}${
+      words.length ? " " : ""}<span class="more-end">${escape(last)}${icon(/^https?:/.test(href) ? "external" : "arrow")}</span></a
     ><span>${note}</span>
   </li>`;
+};
 
 // A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
 // is not a message, as it does in a film.
@@ -484,7 +505,8 @@ const conceptRows = (rows) =>
           .map(
             (row) =>
               html`<li class="${row.aside ? "is-aside" : ""}">
-                <span class="player-chip actor-${row.actor}">${escape(row.tag)}</span><span>${emphasis(row.text)}</span>
+                <span class="player-chip actor-${actorOf(row.actor, row.tag)}">${escape(row.tag)}</span
+                ><span>${emphasis(row.text)}</span>
               </li>`,
           )
           .join("")}
@@ -537,7 +559,7 @@ function lessonBody(lesson) {
                   : playerMarkup(lesson.id)}
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
-      ${lesson.id === "output" ? "" : ideaToKeep(lesson, opensOnIdea(lesson))}
+      ${ideaToKeep(lesson, opensOnIdea(lesson))}
       <section class="film-check" aria-label="Finish the lesson">
         ${progress.completed.includes(lesson.id) ? completion(lesson) : finishButton(lesson)}
       </section>
@@ -548,10 +570,10 @@ function lessonBody(lesson) {
 function completion(lesson) {
   const next = nextLesson(lessons, lesson);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
-  return html`<section class="completion-card" aria-label="Question complete">
+  return html`<section class="completion-card" aria-label="Lesson complete">
       <span class="completion-symbol">${icon("check")}</span>
       <div>
-        <h2>Question complete</h2>
+        <h2>Lesson complete</h2>
         ${!next || next.group !== lesson.group
           ? html`<div class="stage-checkpoint">
               <span class="label">Stage design checkpoint</span>
@@ -565,7 +587,7 @@ function completion(lesson) {
         <div class="completion-actions">
           ${next
             ? html`<a class="button primary" href="#/lesson/${next.id}/0"
-                >Next question ${icon("arrow")}</a
+                >Next lesson ${icon("arrow")}</a
               >`
             : '<a class="button primary" href="#/">Back to your learning path</a>'}
         </div>
@@ -583,6 +605,8 @@ function render(focus = true) {
   releaseWalk = null;
   releaseRequest?.();
   releaseRequest = null;
+  releaseStills?.();
+  releaseStills = null;
   if (searchDialog.open) searchDialog.close();
   const previous = route.id;
   const pageTop = window.scrollY;
@@ -599,7 +623,7 @@ function render(focus = true) {
     : "The Agent Lab — Learn by asking";
   app.innerHTML =
     header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
-  document.body.classList.remove("menu-open");
+  setMenu(false, { focus: false });
   // The first lesson's page comes from its own template; its facts go under its title, as on every lesson's page.
   if (route.id === "request")
     document.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
@@ -631,6 +655,12 @@ function render(focus = true) {
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   mountCodeCard(app);
+  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
+  const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
+  // So does the sidebar's list of lessons, so a row past its edge is never cut through its letters (R7-G1).
+  const nav = watchEdges(app.querySelector(".lesson-nav"));
+  const [stills, loops] = [fitStills(app), restLoops(app)];
+  releaseStills = () => { stills(); loops(); map(); nav(); };
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
@@ -681,6 +711,8 @@ function showMapStage(figure, stage) {
   setTimeout(() => { line.innerHTML = fresh.querySelector("[data-stage-line]").innerHTML; }, 60);
   if (stage) figure.dataset.stage = stage;
   else delete figure.dataset.stage;
+  // The key keeps every cell: what this stage draws is keyed, and the rest waits unseen in its place.
+  figure.querySelector(".map-key")?.replaceWith(fresh.querySelector(".map-key"));
   const viewport = figure.querySelector(".engineering-viewport");
   const old = viewport.querySelector("svg"), drawn = fresh.querySelector(".engineering-viewport svg");
   const before = mapMarks(old), after = mapMarks(drawn);
@@ -701,42 +733,63 @@ function showMapStage(figure, stage) {
   mapTimer = setTimeout(draw, 170);
 }
 
+// A lesson is found by its title, summary and stage, then by the headings it is read under; see searchFields.
 function search(query = "") {
-  const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway ?? lesson.takeaways?.join(" "))}`
-      .toLowerCase()
-      .includes(query.toLowerCase().trim()),
-  );
+  const matched = searchLessons(coursePages(), query,
+    (lesson) => searchFields(lesson, curriculum.groups, leadSections(lesson.id)));
   const results = document.querySelector("#search-results");
   if (results)
     results.innerHTML = matched.length
       ? matched
           .map(
-            (lesson) =>
-              html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
-                ><span>${escape(lesson.title)}<small>${emphasis(lesson.summary)}</small></span
+            (lesson, index) =>
+              html`<a href="#/lesson/${lesson.id}/0" data-action="search-result" role="option"
+                id="search-result-${index}" aria-selected="false" tabindex="-1"
+                ><span>${escape(lesson.title)}<small>${summaryOf(lesson)}</small></span
                 >${icon("arrow")}</a
               >`,
           )
           .join("")
-      : '<p class="search-empty">No matching question. Try “tools”, “memory”, or “context”.</p>';
+      : '<p class="search-empty">No matching lesson. Try “tools”, “memory”, or “context”.</p>';
+  activeResult(-1);
 }
 
+// The result the arrow keys stand on, -1 for none. The focus stays in the field, so the reader can type on; the field
+// names the result it stands on, and the list scrolls to show it.
+function activeResult(at) {
+  const field = document.querySelector("#course-search");
+  const options = [...document.querySelectorAll("#search-results [role=option]")];
+  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === at)));
+  if (!field) return;
+  if (options[at]) {
+    field.setAttribute("aria-activedescendant", options[at].id);
+    options[at].scrollIntoView({ block: "nearest" });
+  } else field.removeAttribute("aria-activedescendant");
+}
+
+let releaseResults = () => {};
 function openSearch() {
   searchDialog.innerHTML = html`<div class="search-dialog-head">
-      <h2 id="search-title">Find your next question</h2>
+      <h2 id="search-title">Find your next lesson</h2>
       <button class="icon-button" data-action="close-search" aria-label="Close search">${icon("close")}</button>
     </div>
     <label class="search-field"
       >${icon("search")}<input
         id="course-search"
         type="search"
-        placeholder="A question, a concept, a moving part…"
-        aria-label="Search questions"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="true"
+        aria-controls="search-results"
+        placeholder="A lesson, a concept, a moving part…"
+        aria-label="Search lessons"
         autocomplete="off"
     /></label>
-    <div id="search-results" class="search-results"></div>
+    <div id="search-results" class="search-results" role="listbox" aria-label="Lessons"></div>
     <div class="search-dialog-foot">Search the learning path <kbd>esc</kbd> to close</div>`;
+  // The results fade the edge past which there are more, as every list that scrolls does (R7-G1).
+  releaseResults();
+  releaseResults = watchEdges(searchDialog.querySelector(".search-results"));
   search("");
   searchDialog.showModal();
   searchDialog.querySelector("input").focus();
@@ -774,10 +827,8 @@ document.addEventListener("click", (event) => {
     const themeButton = document.querySelector(".theme-button");
     themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
     themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
-  } else if (action === "menu") {
-    const opened = document.body.classList.toggle("menu-open");
-    button.setAttribute("aria-expanded", String(opened));
-  } else if (action === "reset-progress") {
+  } else if (action === "menu") setMenu(!document.body.classList.contains("menu-open"));
+  else if (action === "reset-progress") {
     resetDialog.innerHTML = html`<div class="reset-content">
       <h2 id="reset-title">Start with a fresh workbench?</h2>
       <p>This clears completed lessons and your notes on this device.</p>
@@ -808,6 +859,40 @@ document.addEventListener("click", (event) => {
 document.addEventListener("input", (event) => {
   if (event.target.id === "course-search") search(event.target.value);
 });
+
+// In the search field the arrow keys move through the results, and Enter opens the one they stand on, or the first.
+document.addEventListener("keydown", (event) => {
+  if (event.target.id !== "course-search") return;
+  const options = [...document.querySelectorAll("#search-results [role=option]")];
+  const at = options.findIndex((option) => option.getAttribute("aria-selected") === "true");
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (options.length)
+      activeResult(event.key === "ArrowDown" ? Math.min(options.length - 1, at + 1) : Math.max(0, at - 1));
+  } else if (event.key === "Enter" && options.length) {
+    event.preventDefault();
+    location.hash = options[Math.max(0, at)].getAttribute("href");
+    searchDialog.close();
+  }
+});
+
+// Under 1280px, on a tablet as on a phone, the sidebar is a drawer over the page, so a lesson's column is wide enough
+// for its figures (styles.css). Closed, it is inert, so Tab never walks the links it holds off the screen; opened,
+// the focus goes into it, on the current lesson, and closed again it comes back to the menu button.
+const drawer = matchMedia("(max-width: 1279px)");
+function setMenu(open, { focus = true } = {}) {
+  document.body.classList.toggle("menu-open", open);
+  const button = document.querySelector(".mobile-menu");
+  button?.setAttribute("aria-expanded", String(open));
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  sidebar.inert = drawer.matches && !open;
+  if (!focus || !drawer.matches) return;
+  const current = sidebar.querySelector('[aria-current="page"]') ?? sidebar.querySelector("a[href]");
+  if (open) current?.focus({ preventScroll: true });
+  else button?.focus({ preventScroll: true });
+}
+drawer.addEventListener("change", () => setMenu(false, { focus: false }));
 
 document.addEventListener("keydown", (event) => {
   if (
@@ -840,8 +925,7 @@ document.addEventListener("keydown", (event) => {
       event.preventDefault();
       resetDialog.close();
     }
-    document.body.classList.remove("menu-open");
-    document.querySelector(".mobile-menu")?.setAttribute("aria-expanded", "false");
+    if (document.body.classList.contains("menu-open")) setMenu(false);
   }
 });
 

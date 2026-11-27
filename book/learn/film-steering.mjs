@@ -139,7 +139,7 @@ function steeringFilm({ mode = "steering" } = {}) {
     ask(FOLLOW, "Its own request again, with the follow-up last.");
   }
   add("model", "summary", 40);
-  f.event("model", "Summary: A + B", "The follow-up's answer, from the answer before it.", { seen: true, line: 4 });
+  f.event("model", "Summary: A + B", "The follow-up’s answer, from the answer before it.", { seen: true, line: 4 });
   f.event("runtime", 'inputs("idle") → nothing queued · run ends', "No input waits, so this answer stands and the run returns.", {
     tag: "journal",
     line: 6,
@@ -149,7 +149,7 @@ function steeringFilm({ mode = "steering" } = {}) {
 }
 
 export const film = {
-  title: "Steered while the sources are read",
+  title: "Steered While the Sources Are Read",
   source: "agent/ext/inputs.py",
   bars: [
     { key: "history", label: "next request · prompt and history", capacity: 1600, unit: "token" },
@@ -158,7 +158,7 @@ export const film = {
   controls: [
     {
       key: "mode",
-      label: "the second input's mode",
+      label: "the second input’s mode",
       options: [
         { value: "steering", label: "steering" },
         { value: "follow_up", label: "follow-up" },

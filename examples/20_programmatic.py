@@ -1,4 +1,7 @@
-"""Phase 12, offline: tool intermediates stay inside a bounded orchestration program."""
+"""Phase 12, offline: the model writes one tool program, which calls members() once and expense() three times. Only
+its result, the total and the count of calls, enters the conversation, and no expense row does, so two model requests
+do what five would.
+"""
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.program import ProgramTools
 from examples._offline import sequence_chat
@@ -11,7 +14,7 @@ code = ('total = 0\nfor person in members():\n'
         '    row = expense(member=person)\n    total = total + row["amount"]\nresult = total')
 agent = Agent(model='offline', tools=program.tools(), compact_at=None,
     client=ScriptedClient(sequence_chat([[('run_program', {'code': code})], 'Approved total: $1,005.'])))
-result = agent.run('Add expenses.')
+result = agent.run('Total the approved expenses for my team.')
 print('model requests:', result.turns)
 print('program result:', next(m['content'] for m in result.messages if m['role'] == 'tool'))
 print('intermediate leaked:', 'private intermediate' in str(result.messages))

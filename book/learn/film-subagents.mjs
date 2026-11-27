@@ -69,7 +69,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     f.event("runtime", `wait_agent → ${child.id} completed · reported`, note, { ...call("wait_agent"), tag: "wait", line: 4 });
   };
 
-  f.phase("You ask", "The parent's model decides how to split the work. The reads are independent; the comparison needs both.");
+  f.phase("You ask", "The parent’s model decides how to split the work. The reads are independent; the comparison needs both.");
   messages = 1;
   f.event("you", "Compare the licences of httpx and requests.", "One question, two sources to read, one comparison at the end.", {
     size: "+1 msg",
@@ -79,12 +79,12 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   const [a, b] = READS;
   if (maxRunning === 1) {
     f.phase("One slot", "max_running caps the children running at once. The second spawn fails as a tool error the model can read.");
-    request("Among the parent's tools are spawn_agent and wait_agent.");
+    request("Among the parent’s tools are spawn_agent and wait_agent.");
     f.event("model", "tool_calls · spawn_agent ×2", "Two reads in one response. Each task names its source, since a child sees only its task.", {
       tag: "parent",
       line: 0,
     });
-    spawn(a, "A thread with an empty session: the child sees its task and none of the parent's history.");
+    spawn(a, "A thread with an empty session: the child sees its task and none of the parent’s history.");
     f.event("error", "ValueError: 1 subagents are already running", "Refused before any thread starts. The model reads: wait for or cancel one first.", {
       ...call("spawn_agent", { status: "error" }),
       tag: "spawn",
@@ -107,20 +107,20 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 
     f.phase("Wait for B", "The read of requests runs alone from t=2 to t=5. Nothing else can use the time.");
     inbox("agent-2 is still running, so there is nothing to report.");
-    request("The model has httpx's licence and waits for the other.");
+    request("The model has httpx’s licence and waits for the other.");
     waitFor(b);
     f.event("model", 'tool_calls · wait_agent("agent-2")', "Nothing else can run until this read ends.", { tag: "parent", line: 3 });
     finish(b, "The second read ends three units after it started.");
     delivered(b, "Both children are reported, each exactly once, both by wait_agent.");
-    commit(1, "Both answers are now in the parent's history.");
+    commit(1, "Both answers are now in the parent’s history.");
   } else {
-    f.phase("Spawn both", "spawn_agent returns at once with an id. Both children work while the parent's run goes on.");
-    request("Among the parent's tools are spawn_agent and wait_agent.");
+    f.phase("Spawn both", "spawn_agent returns at once with an id. Both children work while the parent’s run goes on.");
+    request("Among the parent’s tools are spawn_agent and wait_agent.");
     f.event("model", "tool_calls · spawn_agent ×2", "Two reads in one response. Each task names its source, since a child sees only its task.", {
       tag: "parent",
       line: 0,
     });
-    spawn(a, "A thread with an empty session: the child sees its task and none of the parent's history.");
+    spawn(a, "A thread with an empty session: the child sees its task and none of the parent’s history.");
     spawn(b, `${maxRunning > 2 ? "Two of four slots are now used." : "Both slots are now used."} The two reads overlap from t=0.`);
     commit(2, 'Both results read {"status": "running"}. The batch is recorded while the children work.');
     if (maxRunning > 2) {
@@ -142,7 +142,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     finish(a, "It stops while the parent waits for agent-2. Its record is kept; the parent has not been told.");
     finish(b, "The slower read ends. It sets the earliest time the comparison can start.");
     delivered(b, "wait_agent returns the answer and marks agent-2 reported, so no notice will repeat it.");
-    commit(1, "One answer is in history. agent-1's is still waiting.");
+    commit(1, "One answer is in history. agent-1’s is still waiting.");
   }
 
   const saved = { 1: "One slot costs two units.", 2: "Two slots save two units.", 4: "Extra slots save nothing more." }[maxRunning];
@@ -160,7 +160,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   }
   request("The request carries both answers. Only now can the model compare them.");
   parent.push(f.segment("model", "compare", COMPARE, { pending: true }));
-  f.event("model", `writing the comparison · t=${t} → ${t + COMPARE}`, "The comparison is the parent's own work. No number of children can start it earlier.", {
+  f.event("model", `writing the comparison · t=${t} → ${t + COMPARE}`, "The comparison is the parent’s own work. No number of children can start it earlier.", {
     tag: "parent",
   });
   t += COMPARE;
@@ -177,7 +177,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 const lane = (key, label) => ({ key, label, capacity: 7, unit: "time unit" });
 
 export const film = {
-  title: "Two children, one comparison",
+  title: "Two Children, One Comparison",
   source: "agent/ext/subagents.py",
   bars: [
     lane("parent", "parent · waits, then compares"),

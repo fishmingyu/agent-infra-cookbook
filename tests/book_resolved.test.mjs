@@ -77,7 +77,7 @@ test("the film checks the task first, grades the workspace and then a fresh copy
     const run = events("resolved", { agent: key }).events;
     const at = (words) => run.findIndex((event) => event.label.includes(words));
     // The task's checks come first, and the rejected draft runs no agent.
-    assert.ok(at("draft 1") < at("gold patch") && at("gold patch") < at("July total"), key);
+    assert.ok(at("FAIL_TO_PASS empty report") < at("gold patch") && at("gold patch") < at("July total"), key);
     // The answer comes before either grader, and the graders' verdicts say nothing of it.
     const answer = run.findIndex((event) => event.actor === "model");
     assert.ok(answer < at("in the workspace") && at("in the workspace") < at("run_tests"), key);
@@ -93,4 +93,27 @@ test("the film checks the task first, grades the workspace and then a fresh copy
   // Only the correct fix passes, as the example's score says: 1 of 4.
   const passed = Object.keys(AGENTS).filter((key) => events("resolved", { agent: key }).events.at(-1).label === "trial: passed");
   assert.deepEqual(passed, ["fix"]);
+});
+
+test("the correct fix's frames say what its agent opens: the issue and report_export.py, never a test", () => {
+  // examples/64_resolved.py's correct fix searches for total(), reads report_export.py and edits it (R5-E3).
+  const source = readFileSync(new URL("../examples/64_resolved.py", import.meta.url), "utf8");
+  const calls = source.match(/"correct fix": \[([\s\S]*?)\n {4}"narrow fix"/)[1];
+  const paths = [...calls.matchAll(/"path": "([^"]+)"/g)].map(([, path]) => path);
+  assert.deepEqual([...new Set(paths)], ["report_export.py"]);
+  assert.match(calls, /"search_files", \{"pattern": r"def total"/);
+  assert.deepEqual(AGENTS.fix.calls.map(([tool]) => tool), ["search_files", "read_file", "edit_file"]);
+  const patch = spec.stages.find((stage) => stage.name === "Patch").frames;
+  assert.equal(patch[0].caption, "An agent reads the issue, finds total() and **edits report_export.py**.");
+  assert.ok(patch.every((frame) => !/test/.test(frame.caption + (frame.during ?? ""))), "the fix opens no test");
+});
+
+test("the figure draws three of the four agents, and says the table under it grades the fourth", () => {
+  const drawn = new Set(spec.cells.filter((item) => lane(item.id) === "Agent").map((item) => item.id.replace("patch-", "")));
+  assert.deepEqual(Object.keys(AGENTS).filter((key) => !drawn.has(key)), ["narrow"]);
+  assert.match(spec.title, /Three Patches/);
+  assert.equal(spec.subtitle, "Three of the four agents; the narrow fix is graded in the table below");
+  const order = lesson.resources.map((item) => item.kind === "comparison" ? item.title : item.kind);
+  assert.equal(order.indexOf("diagram") + 1, order.indexOf("Four agents, two graders"), order.join());
+  assert.ok(lesson.resources[order.indexOf("Four agents, two graders")].rows.some(([name]) => name === "Narrow fix"));
 });

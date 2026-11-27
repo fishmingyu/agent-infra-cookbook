@@ -1,4 +1,8 @@
-"""A system prompt precedes each request; configuration is kept separately from conversation messages."""
+"""A system prompt precedes each request; configuration is kept separately from conversation messages.
+
+The agent's rule is set once. Each request carries it in front of the conversation so far, and the session that keeps
+the conversation never stores it.
+"""
 
 import argparse
 
@@ -23,10 +27,8 @@ def main(argv=None):
     session = JSONSession()
     options = {"client": ScriptedClient(system_prompt_chat())} if args.offline else {}
 
-    for question, rule in [("What is a context window?", None), ("And what is a token?", "Answer in French.")]:
-        if rule:
-            agent.system_prompt = rule  # the next request records configuration outside conversation messages
-        print("system:   ", agent.system_prompt)
+    print("system:   ", agent.system_prompt)
+    for question in ["What is a context window?", "And what is a token?"]:
         print("user:     ", question)
         result = agent.run(question, session=session, **options)
         print("assistant:", result.content)

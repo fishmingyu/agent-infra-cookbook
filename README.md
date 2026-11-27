@@ -97,18 +97,18 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 
 | Phase | What you build | Example |
 | --- | --- | --- |
-| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing, streaming and retries | `01_chat`, `02_stream`, `54_retries` |
+| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing, message history, streaming and retries | `01_chat`, `02_stream`, `66_message_history`, `67_stream_pieces`, `54_retries` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
-| [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
+| [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety`, `70_isolation` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children`, `56_async_subagents` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline`, `55_prompt_cache` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
-| [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
+| [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills`, `69_tool_search` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents`, `58_search_index` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
@@ -117,7 +117,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
-| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it, or keep every change in a layer until a commit. | `50_workspace`, `59_workspace_layers` |
+| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; run commands with a time limit and bounded output; save each file before its first change and restore it, or keep every change in a layer until a commit. | `50_workspace`, `59_workspace_layers`, `68_commands` |
 | [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
 | [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
 | [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates that keep their Sessions, get mail the host delivers before their next request and share one task list. | `53_agent_team` |
@@ -133,6 +133,7 @@ contracts, open pull requests and work that still needs an implementation.
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
+`70_isolation` runs three commands in the sandbox the machine has, with a stand-in key file, and none without one;
 `10_subagents` and `11_mcp` to `26_decisions` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
 `27_swarm_scheduling` is always offline and terminates real local worker processes
@@ -152,6 +153,9 @@ server, preserving usage when cancellation or validation withholds a decision.
 `60_optimize_prompt` and `61_skills_from_experience` are always offline; a scripted model follows an instruction only when the prompt or a skill holds it.
 `62_evolve_program` and `63_self_edit` are always offline and grade each candidate in a subprocess of its own.
 `64_resolved` and `65_final_state` are always offline; scripted agents fix the July export or move receipts, and graders the agents cannot reach decide.
+`66_message_history` is always offline; a scripted model answers from what each request carries.
+`67_stream_pieces` is always offline; a scripted provider streams a sentence and a call in pieces.
+`68_commands` is always offline and runs real commands with `run_command` in a temporary workspace: a 2 MB log, a test killed at its time limit, and a token kept from the command.
 
 ## How the code is organized
 

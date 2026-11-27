@@ -4,16 +4,32 @@
 .so-lesson p { margin: 0 0 14px; }
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
 .so-lesson code { font-family: var(--mono); }
+/* Code in the page's running text, its notes and the run's result, set as in every lesson's (DESIGN.md, Typography). */
+.so-section > p code {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+  padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--stage);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .so-lesson p code { white-space: nowrap; }
-.so-intro-heading { display: flex; align-items: baseline; gap: 16px; margin-bottom: 14px; }
+/* As a lead-in heading: the line beside the title wraps under it where the two do not fit on one line. */
+.so-intro-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
 .so-intro-heading h2 { flex: none; margin: 0; }
 .so-lesson .so-subtitle { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+/* The request and the answer it brings back, side by side where the section has room for both: the answer's lines
+   whole, the request's whole or wrapped under their own start. Narrower, the answer stands under the request, the
+   arrow pointing down. */
+.so-intro { container: so-schema / inline-size; }
 .so-contract {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 24px minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 2fr) 24px minmax(max-content, 1fr);
   align-items: center;
   gap: 20px;
   margin: 20px 0;
+}
+@container so-schema (max-width: 720px) {
+  .so-contract { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .so-contract > .so-arrow { justify-self: center; transform: rotate(90deg); }
 }
 /* The request is a card as the response beside it is: its name inside, the code on the card. */
 .so-request-source { min-width: 0; padding: 16px 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
@@ -33,15 +49,8 @@
 .so-example { min-width: 0; padding: 16px 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
 .so-example > span { display: block; color: var(--muted); font-size: var(--text-xs); }
 .so-example pre { margin-top: 16px; }
-.so-note {
-  margin: 14px 0;
-  padding-left: 12px;
-  border-left: 1px solid var(--line-strong);
-  color: var(--faint);
-  font-size: var(--text-xs);
-}
-.so-note p { max-width: none; margin: 0; }
-.so-note code { color: inherit; }
+/* A note under a figure is plain muted text. */
+.so-lesson .so-note { margin: 14px 0; color: var(--muted); font-size: var(--text-sm); }
 /* The same request under three settings: an answer each, and what holds of it. Three equal cards. */
 .so-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 14px; }
 .so-format {
@@ -62,7 +71,14 @@
 .so-ways .sf-map { margin-bottom: 28px; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
-.so-figure { margin: 24px 0 14px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
+/* Clipped to its corners without scrolling, so its caption and transport can stand held at the screen's foot. */
+.so-figure {
+  margin: 24px 0 14px; overflow: clip; border-radius: var(--radius-card); background: var(--surface);
+  box-shadow: var(--raise); outline: 1px solid transparent; container-type: inline-size;
+}
+/* The stage's title stands in a band over the scene, as a window's title bar does. */
+.so-head { padding: 14px 20px; background: var(--band); border-bottom: 1px solid var(--line); }
+.so-lesson .so-head h3 { margin: 0; font: 600 var(--text-body) / 1.35 var(--sans); letter-spacing: -0.01em; }
 .so-animation { position: relative; padding: 20px; }
 .so-provider-head {
   display: flex;
@@ -141,6 +157,8 @@
 .so-generated pre code { display: flex; align-items: center; width: max-content; min-height: 1.55em; }
 .so-generated-text { display: inline-block; flex: none; min-width: 0; white-space: pre; }
 .so-generated-text.is-typing { overflow: hidden; }
+/* On a small phone (360px) the answer's box keeps less room at its sides, so the whole answer stands in it. */
+@media (max-width: 380px) { .so-generated pre { padding-inline: 12px; } .so-spot > .sf-part { padding-inline: 4px; } }
 .so-fragment { position: relative; z-index: 2; display: inline-block; color: var(--accent-ink); }
 [data-output-prefix] { display: inline-block; }
 .so-caret {
@@ -253,7 +271,7 @@
 .so-check { min-height: 180px; gap: 10px; }
 .so-check > span:last-child { font-size: var(--text-xs); color: var(--ok); }
 .so-figure .is-unrevealed { visibility: hidden; }
-.so-figure figcaption {
+.so-figure .so-caption-stack {
   min-height: 56px;
   padding: 16px 20px;
   border-top: 1px solid var(--line);
@@ -264,33 +282,33 @@
 .so-caption-stack { display: grid; }
 .so-figure .so-caption-stack p { grid-area: 1 / 1; max-width: none; margin: 0; visibility: hidden; }
 .so-figure .so-caption-stack p.is-current { visibility: visible; }
-.so-figure figcaption code {
+.so-figure .so-caption-stack code {
   padding: 2px 4px;
   border-radius: var(--radius-sm);
   background: var(--sunken);
   font: var(--text-xs) / 1.4 var(--mono);
 }
-.so-figure figcaption strong { font-weight: 600; }
-.so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 20px; border-top: 1px solid var(--line); }
-.so-transport { display: flex; flex: none; align-items: center; gap: 6px; }
-.so-controls .button { min-height: 40px; }
-.so-controls [data-output-play] { min-width: 82px; }
-.so-controls [data-output-step-to] { width: 40px; padding-inline: 0; }
-.so-controls input { flex: 1; min-width: 0; height: 24px; accent-color: var(--accent); cursor: pointer; }
+.so-figure .so-caption-stack strong { font-weight: 600; }
 /* The second figure's stage: the parts of the runtime, and one box that rides the arrows between them as the steps
    go. The box is under the parts, so it comes out of one and goes into the next. */
 .so-map-frame { margin-bottom: 20px; overflow-x: auto; }
-.so-map { position: relative; width: 824px; height: 144px; margin-inline: auto; }
+.so-map { position: relative; margin-inline: auto; }
 .so-map > svg { position: absolute; inset: 0; fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.so-spot { position: absolute; z-index: 2; display: grid; width: 148px; }
+.so-spot { position: absolute; z-index: 2; display: grid; }
 .so-spot > .sf-part { padding-inline: 8px; }
 .so-lesson .so-carry { position: absolute; left: 0; top: 0; padding-block: 3px; font-family: var(--sans); opacity: 1; }
 /* An error travels in the colour of a refusal. */
 .so-lesson .so-carry.is-error { background: var(--danger-pale); color: var(--danger); }
+/* Where a line between two parts is shorter than the box, the box travels as a dot in its colour. */
+.so-lesson .so-map.is-dot .so-carry {
+  width: 12px; height: 12px; padding: 0; border-radius: 50%; overflow: hidden;
+  background: var(--accent); color: transparent; font-size: 0; line-height: 0;
+}
+.so-lesson .so-map.is-dot .so-carry.is-error { background: var(--danger); }
 /* What Tools found, in a box of its own under Tools, in the colour of the finding. */
 .so-verdict {
-  position: absolute; left: 750px; top: 52px; display: flex; align-items: center; gap: 5px; width: max-content;
-  padding: 4px 9px; border-radius: var(--radius-sm); transform: translateX(-50%);
+  position: absolute; display: flex; align-items: center; gap: 5px; width: max-content;
+  padding: 4px 9px; border-radius: var(--radius-sm); transform: translateX(var(--so-verdict-x, -50%));
   font: 400 var(--text-xs) / 1.3 var(--sans); white-space: nowrap; visibility: hidden;
 }
 .so-verdict.is-no { background: var(--danger-pale); color: var(--danger); visibility: visible; }
@@ -309,10 +327,9 @@
 .so-tool-json-line {
   display: block;
   min-height: 1.45em;
-  padding: 0 12px;
+  padding: 0 12px 0 calc(12px + var(--hang-at));
   color: var(--muted);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 .so-tool-json-line .syntax-key, .so-tool-json-line .syntax-string,
@@ -340,6 +357,15 @@
 }
 .so-outside .so-tool-caret, .so-document-hidden .so-tool-caret { animation: none; }
 .so-conclusion { margin-bottom: 24px; }
+/* Example 13's run, a row for each message as a film draws it: its role's chip, then what it says. */
+.so-run { max-width: none; margin: 16px 0 12px; }
+.so-run li {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 6px;
+  border-radius: var(--radius-sm);
+}
+.so-run code { font: 400 var(--text-xs) / 1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.so-lesson .so-run-result { color: var(--muted); font-size: var(--text-sm); }
+.so-lesson .so-run-result code { white-space: normal; overflow-wrap: anywhere; }
 .so-instant *, .so-instant *::before, .so-instant *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .so-figure *, .so-figure *::before, .so-figure *::after { transition: none !important; }
@@ -347,3 +373,26 @@
 }
 /* The sentence under a section heading reads at the size every lesson's sentences do. */
 .so-intro-heading + p { font-size: var(--text-body); line-height: 1.55; }
+/* In a narrow figure each candidate is a row: its token and status, then its probability on the same line, with the
+   bar and the reason under them; the candidates stand one under another. */
+@container (max-width: 600px) {
+  .so-animation { padding: 16px; }
+  .so-pipeline { grid-template-columns: 1fr 16px 1fr 16px 1fr; gap: 4px; }
+  .so-stage { min-height: 52px; padding: 6px; font-size: var(--text-xs); text-align: center; }
+  .so-arrow svg { width: 16px; }
+  .so-candidate-head { flex-direction: column; gap: 2px; }
+  .so-candidate-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .so-more { text-align: left; }
+  .so-candidates { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .so-candidate { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; min-height: 0; padding: 10px 12px; }
+  .so-candidate.so-check { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .so-candidate > .so-probability { width: 120px; min-height: 38px; }
+  .so-candidate > .so-probability-bar, .so-candidate > .so-token-reason { grid-column: 1 / -1; }
+  .so-token-reason { min-height: 0; }
+  .so-check > span:last-child { grid-column: 1 / -1; }
+  .so-tool-json-flow { grid-template-columns: minmax(0, 1fr); }
+  .so-lesson .so-tool-json { height: 380px; font-size: var(--text-xs); }
+  .so-generated pre { font-size: var(--text-xs); }
+  .so-token-head { justify-content: flex-start; }
+  .so-figure .so-caption-stack { min-height: 0; padding: 14px 16px; font-size: var(--text-sm); }
+}

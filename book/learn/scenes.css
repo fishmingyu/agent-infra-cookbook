@@ -10,6 +10,9 @@
   --fig-stroke: var(--line-strong);
   --fig-node: var(--surface);
   --fig-external: var(--sunken);
+  /* A system outside the runtime: a folder, a model's API, a workspace. Sunken in light; in dark the sunken fill
+     would read as a hole in the card, so it stands a step over the surface instead. */
+  --fig-outside-fill: var(--sunken);
   --fig-region: var(--boundary);
   --fig-outside: var(--warn);
   --fig-accent: var(--accent);
@@ -66,6 +69,7 @@
   --fig-store-active: color-mix(in srgb, var(--actor-session) 28%, var(--surface));
   --fig-loop-pale: color-mix(in srgb, var(--accent) 28%, var(--surface));
   --fig-group-line: color-mix(in srgb, var(--wire) 75%, var(--surface));
+  --fig-outside-fill: var(--stage);
 }
 .engineering-viewport {
   background: var(--fig-bg);
@@ -107,18 +111,48 @@
 .runtime-map .engineering-art .e-bg {
   display: none;
 }
-/* The sentence under the map takes the map's width and adds nothing to it. */
+/* The sentence under the map takes the map's width and adds nothing to it. It starts where the key does. */
 .runtime-map > .map-stage-line {
   grid-column: 1;
   box-sizing: border-box;
   width: 0;
   min-width: 100%;
+  padding-left: calc(min(100%, 720px) * var(--key-inset));
 }
+/* The map starts at the column's left edge at every width, as the title over it does. */
 .runtime-map .engineering-art {
   min-width: 600px;
   max-width: 720px;
-  margin-inline: auto;
+  margin-inline: 0;
 }
+/* The key under the map stands outside its scroll box, in the map's own drawing: its entries on equal columns, inset
+   from the map's sides as far as the map's parts are. An entry the map does not draw now (no lesson completed, no
+   stage chosen) keeps its cell unseen, so the key is as tall at every stage and nothing under it moves. */
+.runtime-map > .map-key {
+  grid-column: 1;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--key-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--key-rows), 24px);
+  align-items: center;
+  width: min(100%, 720px);
+  margin: 4px 0 0;
+  padding: 0 calc(min(100%, 720px) * var(--key-inset));
+  list-style: none;
+  color: var(--muted);
+  font: 400 var(--text-xs) / 1.3 var(--sans);
+}
+.map-key > li {
+  grid-row: var(--row);
+  grid-column: var(--column);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.map-key > li.is-unseen { visibility: hidden; }
+.map-key-icon { flex: none; overflow: visible; }
 /* The axis: a node for each stage on one line, as tall as the map's ground, and after the last a node for the
    whole runtime, "All". A node is filled for every stage the map has reached. The rows, set on the element, are
    the ground's share of the figure cut into one row for each stage and one for "All"; the line runs from the
@@ -271,16 +305,32 @@
   .runtime-map .e-leave, .map-stages::after, .map-stages button, .map-stages .map-stage-n,
   .map-stages .map-stage-box { transition: none; }
 }
-/* Where the column has no room for the axis beside the map, the stages stand in rows under it. */
+/* The axis stands beside the map, as tall as it; the key and the sentence stand under the map. */
+.runtime-map > .map-stages {
+  grid-row: 1;
+  grid-column: 2;
+}
+/* Where the column has no room for the axis beside the map, the stages stand in rows under the key. The stage shown
+   keeps its pale block, on its own button; each button has room for the block at its left, so the nodes still start
+   at the column's edge. */
 @media (max-width: 1180px) {
   .runtime-map {
     grid-template-columns: minmax(0, 1fr);
   }
-  .map-stages {
+  .runtime-map > .map-stages {
+    grid-row: auto;
+    grid-column: 1;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 16px;
+    gap: 0 8px;
+    margin-left: -8px;
     padding-top: 12px;
+  }
+  .map-stages button {
+    padding-left: 8px;
+  }
+  .map-stages button[aria-pressed="true"] {
+    background: var(--accent-pale);
   }
   .map-stages::before,
   .map-stages::after {
@@ -288,6 +338,34 @@
   }
   .map-stage-box {
     display: none;
+  }
+}
+/* On a phone the map scrolls sideways in its box; the key wraps on two columns under it, in the column, and the
+   sentence starts at the column's edge. */
+@media (max-width: 720px) {
+  .runtime-map > .map-key {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 24px;
+    width: 100%;
+    padding: 0;
+  }
+  .map-key > li {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .runtime-map > .map-stage-line {
+    padding-left: 0;
+  }
+  /* The stages stand on two even columns, as the key over them does; on a phone, where two names would not fit
+     beside each other, one to a row. */
+  .runtime-map > .map-stages > button {
+    flex: 0 0 calc(50% - 4px);
+  }
+}
+@media (max-width: 600px) {
+  .runtime-map > .map-stages > button {
+    flex-basis: 100%;
   }
 }
 @media (min-width: 1600px) {

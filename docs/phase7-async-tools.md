@@ -13,14 +13,27 @@ After the [setup](../README.md#quickstart), run:
 uv run python -m examples.15_async_tools
 ```
 
-The example uses a `ScriptedClient` and in-memory functions. HTML stays blocked
-until a dependent branch fetches contacts from the completed spreadsheet read.
-The final handler checks that PDF, contacts and style are ready. It prepares a
-message record and sends no network message:
+The example uses a `ScriptedClient` and in-memory functions. Events hold each
+task until the request it ends during has gone out, so the run keeps the order
+the book's Async Tools lesson draws: the event page is still being read when the
+contact lookup starts from the attendee sheet, and a report that ends while a
+request is out joins the next one. Each request prints with the reports its
+inbox took and the calls it made; a `wait_tasks` call shows the counts it
+returned. The final handler checks that the PDF, the contacts and the style are
+in. It prepares a message record and sends no network message:
 
 ```text
 mode: turn-boundary asynchronous tools
-fetch started while HTML was pending: True
+request 1 with no results: read_html, read_xls, read_style
+request 2 with no results: wait_tasks -> {"ready": 1, "pending": 2}
+request 3 with read_xls: fetch_contacts
+request 4 with read_style: wait_tasks -> {"ready": 1, "pending": 1}
+request 5 with read_html: save_pdf
+request 6 with fetch_contacts: wait_tasks -> {"ready": 1, "pending": 0}
+request 7 with save_pdf: send
+request 8 with no results: wait_tasks -> {"ready": 1, "pending": 0}
+request 9 with send: the answer
+lookup started while the page was read: True
 send waited for all inputs: True
 answer: Prepared event.pdf for 2 contacts using sans-serif.
 network messages sent: 0

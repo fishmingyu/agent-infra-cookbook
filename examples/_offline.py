@@ -325,11 +325,10 @@ def arithmetic_stream():
 
 
 def system_prompt_chat():
-    """Answer as the system message of each request asks: in one sentence, or in French."""
+    """Answer as the system message of each request asks: in one sentence."""
     answers = {
         ("Answer in one sentence.", "What is a context window?"): "The text a model can read at once.",
         ("Answer in one sentence.", "And what is a token?"): "A piece of a word the model reads.",
-        ("Answer in French.", "And what is a token?"): "Un morceau de mot que le modèle lit.",
     }
 
     def respond(messages, **kwargs):
@@ -378,9 +377,10 @@ def session_chat(*, fail_after_tool=False):
 
 
 def safety_chat():
-    """Ask for a command, a deletion and a metadata URL in turn, then report what each returned."""
-    requests = [("run_command", {"command": "echo hello > notes.txt && cat notes.txt"}),
-                ("run_command", {"command": "rm notes.txt"}),
+    """Ask in turn for a command whose text writes outside the project, a script whose text does not, and a metadata
+    URL, then report what each returned."""
+    requests = [("run_command", {"command": "cat > ~/.ssh/config"}),
+                ("run_command", {"command": "sh setup.sh"}),
                 ("get_text", {"url": "http://169.254.169.254/latest/meta-data/"})]
 
     def respond(messages, **kwargs):
@@ -461,52 +461,6 @@ def web_chat(api_url, page_url):
         return json.dumps({"choices": [{"index": 0, "message": message, "finish_reason": finish}]})
 
     return respond
-
-
-def subagent_chats():
-    """Scripted replies for a parent that starts two word counters, and for the counters.
-
-    Returns the parent's replies, the children's replies and an on_finish hook.
-    The counter for text B answers once the parent waits for A, and A only after
-    B has stopped, so B's result reaches the parent as a notification afterwards.
-    """
-    waiting, b_done = threading.Event(), threading.Event()
-
-    def reply(content=None, calls=()):
-        message = {"role": "assistant", "content": content}
-        if calls:
-            message["tool_calls"] = [{"id": f"{name}-{i}", "type": "function", "function": {
-                "name": name, "arguments": json.dumps(arguments)}} for i, (name, arguments) in enumerate(calls)]
-        usage = {"prompt_tokens": 50, "completion_tokens": 10, "cost": 0.0001}
-        return json.dumps({"model": "offline", "choices": [{"index": 0, "message": message,
-                           "finish_reason": "tool_calls" if calls else "stop"}], "usage": usage})
-
-    parent = iter([
-        reply(calls=[("spawn_agent", {"agent": "counter", "task": "Count the words in text A: the quick brown fox"}),
-                     ("spawn_agent", {"agent": "counter", "task": "Count the words in text B: jumps over dogs"})]),
-        reply(calls=[("wait_agent", {"id": "agent-1", "timeout": 10})]),
-        reply("Text A has 4 words and text B has 3, so 7 in all."),
-    ])
-    requests = []
-
-    def parent_chat(**kwargs):
-        requests.append(1)
-        if len(requests) == 2:
-            waiting.set()  # this reply asks to wait for A
-        return next(parent)
-
-    def child(messages, **kwargs):
-        if "text B" in messages[-1]["content"]:
-            waiting.wait(10)
-            return reply("Text B has 3 words.")
-        b_done.wait(10)
-        return reply("Text A has 4 words.")
-
-    def on_finish(record):
-        if "text B" in record["task"]:
-            b_done.set()
-
-    return parent_chat, child, on_finish
 
 
 def async_tools_chat():

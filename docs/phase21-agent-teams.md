@@ -52,10 +52,13 @@ checker  publish_task T3 as totals revision 1
 tasks    T1 completed drafter r2 | T2 completed drafter r2 | T3 completed checker r2
 lead     shutdown_teammate checker: stopped
 lead     shutdown_teammate drafter: stopped
----- the lead heard ----
+---- the lead heard, and answered ----
 checker idle: T3 needs T1 and T2 first; I will check once they are published.
+  lead: Waiting for the team.
 drafter idle: Drafted travel (840) and meals (210).
+  lead: Waiting for the team.
 checker idle: Totals check: 1050. Travel 840 includes the 60 refund.
+  lead: shutdown_teammate × 2
 ---- result ----
 runs: checker 2 (stopped), drafter 1 (stopped)
 published totals: Travel 840 + meals 210 = 1050
@@ -66,8 +69,10 @@ The lead added the checker first. Its claim of T3 is refused because T1 and T2
 are not completed, so its run ends and the lead hears it is idle. The drafter
 claims and publishes both, then messages the checker, which is idle: the message
 starts the checker's second run on the same Session, and that run claims T3.
-The scripted models show the mechanism; they say nothing about how well a live
-model leads a team.
+Each idle notice finds the lead waiting and starts its next run, so the lead
+answers every one: twice it has nothing to do and says it waits, and the
+checker's totals bring the shutdowns. The scripted models show the mechanism;
+they say nothing about how well a live model leads a team.
 
 ## How it works
 

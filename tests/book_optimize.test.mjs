@@ -2,6 +2,7 @@
 // reflection reads only failed search trials, a candidate is kept only if the search split rises and the held-out
 // split does not fall, and every candidate, kept or not, is a line of the lineage.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -21,7 +22,7 @@ const PRINTED = { 0: ["0.33", "0.50"], 1: ["0.67", "1.00"], 2: ["1.00", "0.50"] 
 test("the figure plays the example's two rounds: the multiply rule is kept, the memorized answer rejected", () => {
   assert.deepEqual(flowStages("optimize").map((stage) => [stage.name, stage.tag]),
     [["Run", ""], ["Reflect", ""], ["Gate", ""], ["Keep", ""], ["Overfit", "problem"], ["Reject", "fix"]]);
-  // Candidate 0's scores, then each candidate's change from the prompt in use, with the gate's tone.
+  // Candidate 0's scores, then each candidate's change from the kept prompt, with the gate's tone.
   assert.deepEqual([metric(atEnd("Run"), "search"), metric(atEnd("Run"), "held")], PRINTED[0]);
   assert.deepEqual([metric(atEnd("Gate"), "search"), metric(atEnd("Gate"), "held")],
     [`${PRINTED[0][0]} → ${PRINTED[1][0]} ok`, `${PRINTED[0][1]} → ${PRINTED[1][1]} ok`]);
@@ -33,7 +34,7 @@ test("the figure plays the example's two rounds: the multiply rule is kept, the 
   assert.equal(rejected.stage, "Reject");
   const last = frames.at(-1);
   assert.equal(metric(last, "prompt"), "candidate 1 ok");
-  assert.ok(last.things.p3.show && !last.things.p4.show, "the prompt in use keeps the multiply line alone");
+  assert.ok(last.things.p3.show && !last.things.p4.show, "the kept prompt has the multiply line alone");
 });
 
 test("a candidate is kept only once both splits are scored, and only if search rose and held-out did not fall", () => {
@@ -41,7 +42,7 @@ test("a candidate is kept only once both splits are scored, and only if search r
   const scored = frames.findIndex((state) => metric(state, "held").startsWith("0.50 → 1.00"));
   assert.ok(scored >= 0 && kept > scored, "kept after its held-out score");
   assert.equal(frames[kept].stage, "Keep");
-  // While a candidate is under test its line is marked as tried, and the prompt in use is still the one before it.
+  // While a candidate is under test its line is marked as tried, and the kept prompt is still the one before it.
   for (const state of frames.filter((each) => each.things.p3.is === "is-trying")) assert.equal(metric(state, "prompt"), "candidate 0");
   for (const state of frames.filter((each) => each.things.p4.is === "is-trying")) assert.equal(metric(state, "prompt"), "candidate 1");
 });
@@ -98,4 +99,34 @@ test("the film plays the example's run, and without a held-out split the memoriz
   assert.equal(none.at(-1).label, "prompt now: candidate 2");
   assert.deepEqual(none.filter((event) => event.tag === "lineage").map((event) => event.label.split(" · ")[1]),
     ["kept", "kept", "kept"]);
+});
+
+// The examples run offline with the standard library; python3 is skipped only where it is missing.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
+      timeout: 60000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+test("the figure's scores and its last frame are what examples/60_optimize_prompt.py prints", (t) => {
+  const out = python(["-m", "examples.60_optimize_prompt"]);
+  if (out === null) return t.skip("python3 is not installed");
+  const printed = {};
+  let id;
+  for (const line of out.split("\n")) {
+    const candidate = line.match(/^candidate (\d+):/);
+    if (candidate) [, id] = candidate;
+    const split = line.match(/^ {2}(search|held-out) +([\d.]+) /);
+    if (split) (printed[id] ??= []).push(split[2]);
+  }
+  assert.deepEqual(printed, PRINTED);
+  // optimize puts the agent's own prompt back and returns the best candidate kept; the example sets that one, as the
+  // figure's last frame says.
+  const [, best] = out.match(/^prompt now: candidate (\d+)$/m);
+  assert.equal(metric(frames.at(-1), "prompt"), `candidate ${best} ok`);
+  assert.equal(frames.at(-1).caption, `Candidate ${best} is returned, and the example makes it the agent’s prompt.`);
 });

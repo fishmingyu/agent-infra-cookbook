@@ -69,7 +69,7 @@
       "label": "Self-Improvement",
       "description": "Let the agent propose changes to its prompt, its skills, a program and its own code, and keep only what a fixed evaluator it cannot reach says is better.",
       "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
-      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent's reach, and what a held-out split catches."
+      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent’s reach, and what a held-out split catches."
     }
   ],
   "lessons": [
@@ -98,14 +98,14 @@
               "text": "A message the model wrote."
             },
             {
-              "actor": "session",
+              "actor": "runtime",
               "tag": "system",
               "text": "The top-level rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
             },
             {
               "actor": "tool",
               "tag": "tool",
-              "text": "A tool's result. See [Tools & Execution](#/lesson/tools/0)."
+              "text": "A tool’s result. See [Tools & Execution](#/lesson/tools/0)."
             },
             {
               "actor": "runtime",
@@ -129,7 +129,7 @@
         ]
       },
       "doc": "docs/phase1-model.md",
-      "example": "uv run python -m examples.01_chat",
+      "example": "uv run python -m examples.66_message_history",
       "reading": [
         {
           "source": "LangChain",
@@ -222,8 +222,31 @@
       ],
       "source": "agent/tools/registry.py",
       "code": [
-        "agent/tools/registry.py::Tool.definition"
+        "agent/tools/registry.py::Tool.definition",
+        "agent/tools/registry.py::ToolRegistry.definitions",
+        "agent/tools/registry.py::ToolRegistry._run"
       ],
+      "codeSteps": {
+        "Define the tool": [
+          [
+            "def definition(self) -> dict:",
+            9
+          ]
+        ],
+        "Send the request": [
+          "return [tool.definition() for tool in self._tools.values()]"
+        ],
+        "Receive a call": [
+          [
+            "name = call[\"function\"][\"name\"]",
+            "tool = self._tools[name]"
+          ]
+        ],
+        "Return the result": [
+          "result = tool.function(**arguments)",
+          "return ToolExecution(_message(call, bounded), failed"
+        ]
+      },
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
       "reading": [
@@ -264,7 +287,7 @@
       "concepts": [
         {
           "title": "The loop has a name",
-          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer."
+          "text": "The runtime packages this loop as an **Agent**. `agent = Agent(tools=tools)` holds the tools, and `agent.run(\"Compute (2 + 3) + (4 + 5).\")` runs the loop and returns a result whose content is the answer."
         },
         {
           "title": "A cap on requests",
@@ -273,7 +296,109 @@
       ],
       "source": "agent/loop.py",
       "code": [
-        "agent/loop.py::Loop._execute"
+        "agent/loop.py::Loop.run"
+      ],
+      "codeSteps": {
+        "Request 1 · tool calls": [
+          "for turn in range(1, self.max_turns + 1):",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          [
+            "for call in calls:",
+            5
+          ]
+        ],
+        "Request 2 · tool calls": [
+          "for turn in range(1, self.max_turns + 1):",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          [
+            "for call in calls:",
+            5
+          ]
+        ],
+        "Request 3 · the answer": [
+          "for turn in range(1, self.max_turns + 1):",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          "self._commit(run, [response.message])",
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ]
+        ],
+        "Request 1 · the answer": [
+          "for turn in range(1, self.max_turns + 1):",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          "self._commit(run, [response.message])",
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ]
+        ]
+      },
+      "codeFolds": [
+        [
+          "if self.checkpoint is not None and (pending := self.checkpoint.pending())",
+          19
+        ],
+        [
+          "self._stop_if_cancelled(\"before a model request\")\ncontinuing = self.continuing",
+          20
+        ],
+        [
+          "if self.recheck is not None:\nwhile (smaller := (yield from self.recheck(run, request, sent)))",
+          5
+        ],
+        [
+          "except ContextLimitExceeded as error:",
+          13
+        ],
+        [
+          "if self.output_schema is not None:",
+          10
+        ],
+        [
+          "if turn < self.max_turns and (yield from self._inputs(run, \"idle\")):",
+          4
+        ],
+        [
+          "if turn == self.max_turns:\nraise MaxTurnsExceeded(self.max_turns, pending_calls=calls)",
+          2
+        ],
+        [
+          "if self.checkpoint is not None:\nself.checkpoint.begin(",
+          2
+        ]
       ],
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
@@ -312,13 +437,18 @@
       "summary": "Text shows as it arrives; a call waits for the whole response.",
       "minutes": 5,
       "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "Server-sent events",
+          "text": "A streamed response arrives as **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply. The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. With usage on, as the client asks for by default, one more piece follows it with the token counts and no choices."
+        }
+      ],
       "source": "agent/model/stream.py",
       "code": [
         "agent/model/stream.py::iter_sse_data"
       ],
       "doc": "docs/reference/agent-loop.md",
-      "example": "uv run python -m examples.07_observe",
+      "example": "uv run python -m examples.67_stream_pieces",
       "reading": [
         {
           "source": "DeepSeek Harness",
@@ -359,7 +489,7 @@
           "parts": [
             {
               "label": "The API’s answer to attempt 1",
-              "code": "HTTP/1.1 429 Too Many Requests\ncontent-type: application/json\nretry-after: 2\n\n{\"error\": {\"code\": 429,\n  \"message\": \"Rate limited\"}}",
+              "code": "HTTP/1.1 429 Too Many Requests\ncontent-type: application/json\nretry-after: 2\n\n{\"error\": {\"message\": \"Rate limit exceeded\",\n  \"code\": 429}}",
               "language": "json"
             },
             {
@@ -428,7 +558,8 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "diagram",
+          "note": "Example 54’s server answers at once. The figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
         }
       ],
       "minutes": 6,
@@ -444,7 +575,7 @@
         },
         {
           "title": "A 429 that never passes",
-          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries spend a few seconds, then the error reaches the loop."
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries back off for about a second and a half, then the error reaches the loop."
         }
       ],
       "source": "agent/model/client.py",
@@ -525,25 +656,8 @@
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
-      "takeaway": "A **schema** defines the answer’s fields, types and constraints. **Constrained decoding** filters tokens before sampling. The same schema can define **tool parameters**; strict tool calling constrains their generation too.",
-      "concepts": [
-        {
-          "title": "JSON and schema",
-          "text": "Valid JSON can still have missing fields or the wrong types. The schema defines which structure is accepted."
-        },
-        {
-          "title": "Constrained decoding",
-          "text": "The provider filters invalid next-token candidates using the schema and the text generated so far."
-        },
-        {
-          "title": "A tool for the answer",
-          "text": "Answer fields become tool parameters. With strict tool calling, the provider constrains their generation; the runtime validates and takes the arguments as the answer."
-        },
-        {
-          "title": "Form, not truth",
-          "text": "A schema checks the structure; the runtime must still verify the contents against the source data."
-        }
-      ],
+      "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value.",
+      "concepts": [],
       "source": "agent/model/output.py",
       "code": [
         "agent/model/output.py::parse_output"
@@ -584,7 +698,7 @@
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
       "minutes": 8,
-      "takeaway": "The **runtime** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
+      "takeaway": "The **Loop** saves each completed reply and tool exchange to **Session**, and **Context** is read from Session for every request. Resume loads Session into Context and goes on from there.",
       "concepts": [
         {
           "title": "Completed tool calls",
@@ -597,25 +711,25 @@
       ],
       "source": "agent/context/session.py",
       "code": [
-        "agent/context/session.py::JSONSession.save"
+        "agent/context/session.py::SQLiteSession.add_items",
+        "agent/context/session.py::SQLiteSession.get_log"
       ],
       "codeSteps": {
         "Save results": [
-          "text = json.dumps(",
           [
-            "with NamedTemporaryFile(",
-            "os.replace(temporary, path)"
+            "self._connection.executemany(",
+            "\"INSERT INTO messages (session_id, message) VALUES (?, ?)\", rows)"
           ]
         ],
-        "App closes": [
+        "Resume": [
           [
-            "os.replace(temporary, path)",
-            4
+            "rows = self._connection.execute(",
+            "return [json.loads(text, parse_constant=_invalid_number) for (text,) in rows]"
           ]
         ]
       },
       "doc": "docs/phase4-context.md",
-      "example": "uv run python -m examples.06_session --offline",
+      "example": "uv run python -m examples.06_session --offline --backend sqlite",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -654,18 +768,19 @@
       "concepts": [],
       "source": "agent/context/compaction.py",
       "code": [
-        "agent/context/compaction.py::split_point"
+        "agent/context/compaction.py::marker_from_summary",
+        "agent/context/compaction.py::_view"
       ],
       "codeSteps": {
         "Compact": [
           [
-            "for index in range(len(view) - 1, -1, -1):",
-            "fitting = [i for i in users if tail[i] <= keep_tokens]"
-          ],
-          [
-            "if fitting:",
-            "split = fitting[0]"
+            "marker = {\"role\": \"compaction\", \"summary\": summary,",
+            "return marker, result[\"usage\"]"
           ]
+        ],
+        "Keep going": [
+          "head = [{\"role\": \"user\", \"content\": f\"{SUMMARY_PREFIX}",
+          "return [*head, *kept, *added, *items[last + 1:]], len(head)"
         ]
       },
       "doc": "docs/phase4-context.md",
@@ -707,10 +822,10 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one. The **bracket under a request** spans what it read from the cache; the parts keep their own colours, and the numbers beside it are its cached tokens, of all it sends.",
+          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction; by default a summary request is a new prompt, and nothing of it is cached.",
           "groups": [
             {
-              "label": "Append only",
+              "label": "A stable system prompt",
               "rows": [
                 [
                   "Request 1",
@@ -721,7 +836,7 @@
                       "system"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system"
                     ],
@@ -742,7 +857,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -773,7 +888,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -865,7 +980,7 @@
               ]
             },
             {
-              "label": "A compaction after request 4",
+              "label": "A conversation that compacts",
               "rows": [
                 [
                   "Summary request",
@@ -876,7 +991,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -917,7 +1032,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -963,7 +1078,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -1177,7 +1292,7 @@
       "short": "Branches",
       "summary": "Try another direction from an earlier point.",
       "minutes": 5,
-      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message before that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
+      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message up to and including that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
       "concepts": [
         {
           "title": "Only between batches",
@@ -1190,13 +1305,20 @@
       ],
       "source": "agent/context/branches.py",
       "code": [
-        "agent/context/branches.py::BranchJournal.fork"
+        "agent/context/branches.py::BranchJournal.fork",
+        "agent/context/branches.py::BranchSession.rewind"
       ],
       "codeSteps": {
         "Fork": [
           [
             "id = uuid4().hex",
             "return BranchSession(self, branch)"
+          ]
+        ],
+        "Rewind": [
+          [
+            "self.journal._lineage(db, head, complete=True)",
+            "self._adopt(changed)"
           ]
         ]
       },
@@ -1321,8 +1443,8 @@
             {
               "label": "Hybrid: 1 / (60 + rank), added",
               "lines": [
-                "BM25's 3rd: 1/63",
-                "The vectors' 1st: 1/61",
+                "BM25’s 3rd: 1/63",
+                "The vectors’ 1st: 1/61",
                 "Sum **0.0323**, ranked **1st**"
               ]
             }
@@ -1445,15 +1567,15 @@
       "concepts": [
         {
           "title": "Your embedder",
-          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example's is a table of phrases, **not a model**."
+          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example’s is a table of phrases, **not a model**."
         },
         {
           "title": "Context, once",
-          "text": "A chunk's context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
+          "text": "A chunk’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
         },
         {
           "title": "Or no index",
-          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic's advice is to skip retrieval and send the whole knowledge base, read from the cache."
+          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic’s advice is to skip retrieval and send the whole knowledge base, read from the cache."
         }
       ],
       "source": "agent/ext/indexes.py",
@@ -1543,7 +1665,7 @@
         "caching",
         "retrieval"
       ],
-      "project": "Find the July report's answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
+      "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
       "referenceLabel": "Phase 11 · Retrieval memory"
     },
     {
@@ -1612,11 +1734,12 @@
       "short": "Updates & Expiry",
       "summary": "Update, expire or delete a saved fact.",
       "minutes": 6,
-      "takeaway": "In Memory, a fact is saved under a **key**. A new save **replaces** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
+      "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
       "source": "agent/ext/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge.put"
+        "agent/ext/retrieval.py::Knowledge._write",
+        "agent/ext/retrieval.py::Knowledge.search"
       ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
@@ -1650,7 +1773,7 @@
       "summary": "Change what a run sends and does without changing the loop.",
       "opens": "idea",
       "minutes": 6,
-      "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. What it changes lasts for that one request or call.",
+      "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. A line it adds to a request lasts for that request; a result it changes is what the conversation keeps.",
       "concepts": [
         {
           "title": "Several hooks run in order",
@@ -1725,8 +1848,8 @@
       ],
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Skill.read",
-        "agent/ext/skills.py::Catalog.listing"
+        "agent/ext/skills.py::Catalog.listing",
+        "agent/ext/skills.py::Skill.read"
       ],
       "codeSteps": {
         "List skills": [
@@ -1784,16 +1907,24 @@
       "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
-          "title": "A fresh list is not permission",
-          "text": "It does not widen what the application chose to offer, and a call to an untrusted server still asks first."
+          "title": "Listed is not approved",
+          "text": "A server’s tools are offered only where the application offers them. A call still asks first, unless the application trusts the server and the tool says it only reads."
         }
       ],
-      "source": "agent/ext/skills.py",
+      "source": "agent/mcp/server.py",
       "code": [
+        "agent/mcp/server.py::McpServer._adapt",
         "agent/mcp/server.py::McpServer.call"
       ],
       "codeSteps": {
+        "Discover": [
+          [
+            "return Tool(tool_name(self.name, raw, names)",
+            "lambda **arguments: self.call(raw, arguments)"
+          ]
+        ],
         "Call": [
+          "lambda **arguments: self.call(raw, arguments)",
           [
             "result = self._answered(\"tools/call\"",
             "text = result_text(result)"
@@ -1802,7 +1933,7 @@
         ]
       },
       "doc": "docs/phase5-mcp.md",
-      "example": "uv run python -m examples.25_mcp_discovery",
+      "example": "uv run python -m examples.11_mcp",
       "reading": [
         {
           "source": "Claude Code",
@@ -1818,7 +1949,7 @@
         },
         {
           "source": "LangChain",
-          "title": "LangChain: a server's tools become agent tools",
+          "title": "LangChain: a server’s tools become agent tools",
           "note": "Tools",
           "href": "https://docs.langchain.com/oss/python/langchain/mcp/tools"
         }
@@ -1852,14 +1983,26 @@
       ],
       "source": "agent/tools/registry.py",
       "code": [
-        "agent/tools/registry.py::Tool._requires_approval"
+        "agent/tools/registry.py::Tool._requires_approval",
+        "agent/tools/registry.py::ToolRegistry._run"
       ],
       "codeSteps": {
         "Refuse": [
           [
             "if isinstance(self.needs_approval, bool):",
             "return bool(self.needs_approval(arguments))"
+          ],
+          [
+            "if tool._requires_approval(arguments):",
+            6
           ]
+        ],
+        "Allow": [
+          [
+            "if tool._requires_approval(arguments):",
+            2
+          ],
+          "result = tool.function(**arguments)"
         ]
       },
       "doc": "docs/phase5-safety.md",
@@ -1911,8 +2054,8 @@
           "text": "The rule looks at the call’s actual arguments. An unknown user or a failing rule denies."
         },
         {
-          "title": "Permissions are a limit, not a filter",
-          "text": "A call inside them still passes; approval and the sandbox cover what is left."
+          "title": "A call inside them goes on",
+          "text": "It still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
       "source": "agent/ext/capabilities.py",
@@ -1985,12 +2128,19 @@
           "text": "A hook can refuse a call before it starts. It cannot limit what a started command reaches."
         },
         {
-          "title": "Three controls, one call",
-          "text": "Permissions and approval decide whether a command starts. The sandbox decides what it reaches once it has."
+          "title": "A sandbox stands in for the question",
+          "text": "run_command asks first only without a sandbox, or with the network open. Inside one, what it can reach is bounded, so nobody is asked."
         }
       ],
       "doc": "docs/phase5-safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.08_safety --sandbox auto",
+      "exampleAbout": "With `--sandbox auto` the commands run in bubblewrap or Seatbelt, where one is available, and nobody is asked: `setup.md` lands in the project, and every write outside the project stops in the sandbox. Without one, the first line says every command needs approval, and the script’s write outside lands. Where auto finds none but Docker runs, `--sandbox docker` shows the stop: `sh setup.sh` exits 2.",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.23_capabilities --sandbox auto",
+          "note": "Check sh setup.sh against Ada’s rule first, as the figure does"
+        }
+      ],
       "source": "agent/tools/shell/sandbox.py",
       "code": [
         "agent/tools/shell/sandbox.py::Bubblewrap.wrap"
@@ -2034,7 +2184,7 @@
       "group": "safety",
       "title": "Prompt Injection",
       "short": "Prompt Injection",
-      "summary": "A tool’s result can carry **instructions**, and the model may follow them",
+      "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
       "takeaway": "A tool’s result can carry **instructions**, and the model reads them as it reads any text. The **label** says where the text came from and stops nothing; a call the page asks for is stopped by what **never reads the page**: permissions, approval and the sandbox.",
       "concepts": [
@@ -2077,7 +2227,7 @@
         ]
       },
       "doc": "docs/phase15-capabilities.md",
-      "example": "uv run python -m examples.23_capabilities",
+      "example": "uv run python -m examples.23_capabilities --page --sandbox auto",
       "reading": [
         {
           "source": "Claude API",
@@ -2146,7 +2296,7 @@
             ],
             [
               "Remote machine: a cloud sandbox",
-              "**Nothing** on your machine: a way out reaches the provider's machine and what you sent it",
+              "**Nothing** on your machine: a way out reaches the provider’s machine and what you sent it",
               "A network trip per call, and machine time paid for"
             ]
           ],
@@ -2157,13 +2307,13 @@
         },
         {
           "kind": "specimen",
-          "title": "Where the rates service's key lives",
+          "title": "Where the rates service’s key lives",
           "parts": [
             {
-              "label": "In the sandbox's environment",
+              "label": "In the sandbox’s environment",
               "lines": [
                 "The command reads **RATES_API_KEY** like any other variable.",
-                "A page's order can send it to any host the network reaches."
+                "A page’s order can send it to any host the network reaches."
               ]
             },
             {
@@ -2196,7 +2346,7 @@
         },
         {
           "title": "Hide what stays readable",
-          "text": "bubblewrap and Seatbelt leave the host's files **readable**: name a home directory's keys in **deny_read**, or use Docker, which sees only its image and the workspace."
+          "text": "bubblewrap and Seatbelt leave the host’s files **readable**: name a home directory’s keys in **deny_read**, or use Docker, which sees only its image and the workspace."
         }
       ],
       "source": "agent/tools/shell/sandbox.py",
@@ -2221,7 +2371,7 @@
         ]
       },
       "doc": "docs/phase5-safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.70_isolation",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2233,7 +2383,7 @@
           "source": "Anthropic",
           "title": "Anthropic: git credentials kept outside the sandbox",
           "note": "Beyond permission prompts: making Claude Code more secure and autonomous",
-          "href": "https://www.anthropic.com/engineering/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
+          "href": "https://www.anthropic.com/research/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
         },
         {
           "source": "OpenAI API",
@@ -2247,7 +2397,7 @@
         "sandbox",
         "injection"
       ],
-      "project": "Run the July report's commands where Kim's AWS keys are out of reach, and keep the rates service's key on the host.",
+      "project": "Run the July report’s commands where Kim’s AWS keys are out of reach, and keep the rates service’s key on the host.",
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
@@ -2302,7 +2452,7 @@
       },
       "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
-      "example": "uv run python -m examples.17_skills",
+      "example": "uv run python -m examples.69_tool_search",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2315,6 +2465,12 @@
           "title": "Pi: deferred tools loaded by search",
           "note": "MCP servers",
           "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
+        }
+      ],
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.25_mcp_discovery",
+          "note": "Search an MCP server’s hundred tools"
         }
       ]
     },
@@ -2333,8 +2489,8 @@
       "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
-          "title": "Permissions",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions and arithmetic. Each call inside still needs permission."
+          "title": "What a program may contain",
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still needs permission."
         },
         {
           "title": "Call limit",
@@ -2439,7 +2595,7 @@
         },
         {
           "kind": "comparison",
-          "title": "When a finished read reaches the model",
+          "title": "Three ways to run the reads",
           "columns": [
             "How tools run",
             "When the model gets the sheet"
@@ -2465,7 +2621,7 @@
       "concepts": [
         {
           "title": "A run may end first",
-          "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
+          "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**’s first request."
         }
       ],
       "source": "agent/ext/async_tools.py",
@@ -2481,7 +2637,10 @@
           ],
           "Tool(\"wait_tasks\""
         ],
-        "Next Request": [
+        "Overlap": [
+          "return [notice(NOTIFICATION + json.dumps(report"
+        ],
+        "Next Requests": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ]
       },
@@ -2528,20 +2687,20 @@
             {
               "label": "Parent’s conversation",
               "lines": [
-                "Compare the licenses of **httpx and requests**."
+                "Compare the licences of **httpx and requests**."
               ],
               "mark": "loop"
             },
             {
               "label": "First child’s new Session",
               "lines": [
-                "Read the **httpx license** and return its name."
+                "Read the **httpx licence** and return its name."
               ]
             },
             {
               "label": "Second child’s new Session",
               "lines": [
-                "Read the **requests license** and return its name."
+                "Read the **requests licence** and return its name."
               ]
             }
           ],
@@ -2550,10 +2709,10 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The same comparison, done by the parent alone or by two children. A child's request carries **its own task and its own reads**; the parent gets back **only the answers**.",
+          "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**.",
           "groups": [
             {
-              "label": "The parent reads both licenses",
+              "label": "The parent reads both licences",
               "rows": [
                 [
                   "Parent’s next request",
@@ -2584,7 +2743,7 @@
                       "assistant"
                     ],
                     [
-                      "requests license",
+                      "requests",
                       2800,
                       "tool"
                     ]
@@ -2594,7 +2753,7 @@
               ]
             },
             {
-              "label": "Two children read one license each",
+              "label": "Two children read one licence each",
               "rows": [
                 [
                   "Parent’s next request",
@@ -2623,9 +2782,24 @@
                       "",
                       20,
                       "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      30,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "notice"
                     ]
                   ],
-                  "1,640 tokens"
+                  "1,730 tokens"
                 ],
                 [
                   "First child’s request",
@@ -2672,7 +2846,7 @@
                       "assistant"
                     ],
                     [
-                      "requests license",
+                      "requests",
                       2800,
                       "tool"
                     ]
@@ -2698,8 +2872,13 @@
             [
               "tool",
               "tool result"
+            ],
+            [
+              "notice",
+              "notice"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none. The parent’s request ends as its example records it: requests’ answer from wait_agent, then httpx’s as a notice."
         },
         {
           "kind": "diagram"
@@ -2709,7 +2888,7 @@
           "title": "Anthropic’s research lead and this runtime",
           "columns": [
             "",
-            "Anthropic’s research system",
+            "Anthropic’s research system (June 2025)",
             "This runtime"
           ],
           "rows": [
@@ -2736,7 +2915,7 @@
       "concepts": [
         {
           "title": "Starting a child",
-          "text": "The parent receives a **child ID** immediately. Its worker limit caps how many children can run together."
+          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error."
         },
         {
           "title": "Collecting answers",
@@ -2750,18 +2929,19 @@
       "source": "agent/ext/subagents.py",
       "code": [
         "agent/ext/subagents.py::Subagents.spawn",
+        "agent/ext/subagents.py::Subagents.wait",
         "agent/ext/subagents.py::Subagents.check",
         "agent/ext/subagents.py::Subagents.send",
         "agent/ext/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
-        "Serial Reads": [
+        "One Child": [
           [
             "running = sum(child.status == \"running\"",
             "raise ValueError(f\"{running} subagents are already running"
           ]
         ],
-        "Parallel Reads": [
+        "Two Children": [
           [
             "child = _Child(",
             "self._children[child.id] = child"
@@ -2771,9 +2951,15 @@
             "child.thread.start()"
           ]
         ],
-        "Keep Talking": [
+        "Compare": [
+          [
+            "child.thread.join(min(POLL, remaining))",
+            5
+          ],
+          "notices = [_notice(child) for child in ready]"
+        ],
+        "Without Waiting": [
           "return {\"id\": child.id, \"status\": \"running\"}",
-          "def check(self, id: str) -> dict:",
           "notices = [_notice(child) for child in ready]"
         ]
       },
@@ -2805,7 +2991,13 @@
         "sessions"
       ],
       "project": "Choose report sections that can be drafted independently.",
-      "referenceLabel": "Phase 5 · Subagents"
+      "referenceLabel": "Phase 5 · Subagents",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.56_async_subagents",
+          "note": "Start the readers and go on without waiting, as the Without Waiting stage plays"
+        }
+      ]
     },
     {
       "id": "swarm",
@@ -2866,7 +3058,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "travel",
                       1100,
                       "tool"
                     ],
@@ -2876,7 +3068,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "meals",
                       1300,
                       "tool"
                     ],
@@ -2886,7 +3078,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "software",
                       900,
                       "tool"
                     ],
@@ -2896,7 +3088,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "hardware",
                       1500,
                       "tool"
                     ],
@@ -2906,7 +3098,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "training",
                       1000,
                       "tool"
                     ],
@@ -2916,7 +3108,7 @@
                       "assistant"
                     ],
                     [
-                      "",
+                      "office",
                       1000,
                       "tool"
                     ]
@@ -3000,7 +3192,8 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none."
         },
         {
           "kind": "diagram"
@@ -3039,7 +3232,7 @@
             "time.sleep(POLL)"
           ]
         ],
-        "A Failure Is a Row": [
+        "One Clerk Fails": [
           "results[index] = _result(report",
           "return \"\\n\".join(_row("
         ],
@@ -3089,7 +3282,7 @@
         {
           "kind": "context",
           "title": "Three requests of one conversation",
-          "text": "Triage hands the refund question to policy, and policy reads the policy. **The history only grows**; what the handoff changes is **the role’s section and tools**.",
+          "text": "Here each agent is a **role**: a section of the system prompt and its tools. Triage hands the refund question to policy, which reads the policy: **the history only grows**, and the handoff changes only the role.",
           "groups": [
             {
               "label": "Why was my hotel refund rejected?",
@@ -3211,7 +3404,11 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example counts messages instead: 2, 4 and 6."
+        },
+        {
+          "kind": "diagram"
         },
         {
           "kind": "comparison",
@@ -3332,18 +3529,18 @@
             [
               "Appendix based on the **empty report**",
               "Revision 1 · **introduction**",
-              "**Still assigned** to Bo"
+              "**running**, still Bo’s"
             ],
             [
               "Appendix merged with the **introduction**",
               "Revision 2 · **both sections**",
-              "**Complete**"
+              "**completed**"
             ]
           ]
         }
       ],
       "minutes": 10,
-      "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**.",
+      "takeaway": "The Board updates the shared report and marks the task complete **in one operation**, and it **refuses a write made over a newer report**.",
       "concepts": [
         {
           "title": "Ownership",
@@ -3351,7 +3548,7 @@
         },
         {
           "title": "Worker messages",
-          "text": "A message stays in the recipient’s inbox until they **acknowledge it**, even if they read it twice."
+          "text": "A message stays in the recipient’s mailbox until they **acknowledge it**, even if they read it twice."
         }
       ],
       "source": "agent/ext/coordination.py",
@@ -3395,9 +3592,9 @@
         },
         {
           "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: a router and isolated workers",
-          "note": "Exploring Super-agent Design",
-          "href": "https://x.com/DeepSeekHarness/status/2116857257245987236"
+          "title": "DeepSeek Harness: a separate checkout for separate work",
+          "note": "Git Worktrees",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/worktrees.md"
         }
       ],
       "path": "deep-dive",
@@ -3420,7 +3617,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "Teammates **keep their Sessions** between tasks. A message waits in the recipient’s mailbox and is **delivered before its next request**; the lead hears when a teammate goes **idle**, with its last answer.",
+      "takeaway": "Teammates **keep their Sessions** between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. Each run that ends reaches the lead as an **idle notice** with its answer, and wakes the lead the same way.",
       "concepts": [
         {
           "title": "Who sent it",
@@ -3428,7 +3625,7 @@
         },
         {
           "title": "Waking a teammate",
-          "text": "An idle teammate **starts its next run** with the message. A busy one reads it **before its next request**: the message queues, as with LangChain’s enqueue, and interrupts nothing."
+          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short, so a message never interrupts a request already in flight, as with LangChain’s enqueue."
         },
         {
           "title": "Not a permission",
@@ -3438,19 +3635,37 @@
       "source": "agent/ext/team.py",
       "code": [
         "agent/ext/team.py::Team.send",
+        "agent/ext/team.py::_Mailbox.wake",
         "agent/ext/team.py::Team._entry"
       ],
       "codeSteps": {
-        "Mail": [
-          "sent = self.board.send(sender, to, text)"
+        "Refused": [
+          [
+            "kind = self._kind(mail)",
+            "content = (IDLE + mail[\"text\"]"
+          ],
+          [
+            "return {**notice(content)",
+            "\"kind\": kind}}"
+          ]
         ],
-        "Delivery": [
+        "Mail": [
+          [
+            "sent = self.board.send(sender, to, text)",
+            "member.status = \"waiting\"  # its next run answers this"
+          ]
+        ],
+        "Wake": [
+          [
+            "entries = self()",
+            "return bool(entries)"
+          ],
           [
             "MESSAGE + json.dumps(",
             "\"kind\": kind}}"
           ]
         ],
-        "Idle": [
+        "Done": [
           [
             "kind = self._kind(mail)",
             "content = (IDLE + mail[\"text\"]"
@@ -3533,7 +3748,7 @@
       "concepts": [
         {
           "title": "Before any tool runs",
-          "text": "Every prerequisite must **exist**. A chain that leads back to its starting step can never become ready."
+          "text": "Every prerequisite must **exist**, and a plan whose dependencies loop back is **refused when it is made**."
         },
         {
           "title": "Revising a step",
@@ -3546,7 +3761,8 @@
       ],
       "source": "agent/ext/planning.py",
       "code": [
-        "agent/ext/planning.py::Plan.execute"
+        "agent/ext/planning.py::Plan.execute",
+        "agent/ext/planning.py::Plan.revise"
       ],
       "codeSteps": {
         "Date Checks": [
@@ -3560,16 +3776,22 @@
           ],
           "self.states[id] = {\"status\": \"verified\" if verified else \"failed\""
         ],
+        "Refused": [
+          [
+            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
+            "raise ValueError(\"dependencies are not verified\")"
+          ]
+        ],
         "Refresh": [
           [
-            "if state['status'] != 'pending':",
-            "raise ValueError(\"revise a failed step before another attempt\")"
+            "invalidated = {id}",
+            "self.states[name] = {\"status\": \"pending\", \"result\": None}"
           ]
         ],
         "Comparison": [
           [
-            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
-            "raise ValueError(\"dependencies are not verified\")"
+            "usable = execution.failed is False",
+            "verified = usable and self.verify("
           ]
         ]
       },
@@ -3615,7 +3837,7 @@
           "items": [
             [
               "Session",
-              "Stores the **conversation**. The Loop adds a tool call with the results for its whole group."
+              "Stores the **conversation**. The Loop adds a tool call with the results for its whole batch."
             ],
             [
               "Run journal",
@@ -3662,7 +3884,7 @@
         },
         {
           "title": "Two different IDs",
-          "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognize the same write."
+          "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognise the same write."
         }
       ],
       "source": "agent/ext/durable.py",
@@ -3670,7 +3892,7 @@
         "agent/ext/durable.py::DurableSession.claim"
       ],
       "codeSteps": {
-        "Write the order": [
+        "Write": [
           [
             "with self._db:",
             "return None"
@@ -3680,10 +3902,10 @@
           "= self._call(call)",
           [
             "elif attempts and not (safe",
-            "\"error\": {\"type\": reason[0]"
+            6
           ]
         ],
-        "Repeat, no key": [
+        "Repeat": [
           "elif attempts and not (safe",
           [
             "with self._db:",
@@ -3762,7 +3984,7 @@
       "concepts": [
         {
           "title": "Who decides",
-          "text": "The **application** records the reviewer's decision. The model cannot grant permission."
+          "text": "The **application** records the reviewer’s decision. The model cannot grant permission."
         },
         {
           "title": "On resume",
@@ -3975,7 +4197,8 @@
               "tool",
               "tool result"
             ]
-          ]
+          ],
+          "note": "Sizes are illustrative; the example prints none."
         },
         {
           "kind": "diagram"
@@ -4005,14 +4228,14 @@
             [
               "In Claude Code",
               "A **queued message**, sent when the tool calls finish",
-              "A queued message left **when the turn ends**",
+              "A queued message still waiting **when the turn ends** goes out then",
               "**Esc** stops the response or tool call"
             ],
             [
-              "In Codex",
+              "On Codex’s Prompting page",
               "**Enter** steers the current turn",
               "**Tab** queues it for the next turn",
-              "**interrupt_turn**, in its keymap"
+              "—"
             ]
           ]
         }
@@ -4029,7 +4252,7 @@
           "text": "Cancelling a run stops it before its next call or request. What you queued **stays** until you start the next run."
         },
         {
-          "title": "Pi's two queues",
+          "title": "Pi’s two queues",
           "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
         }
       ],
@@ -4189,24 +4412,23 @@
           ],
           [
             "entries = [] if any(is_request(",
-            2
-          ],
-          [
-            "told = [{**notice(",
-            2
-          ],
-          "result = self.agent.resume("
+            "result = self.agent.resume("
+          ]
         ],
         "Child Done": [
           "news = list(self.inbox())",
-          "self.session.add_items([*entries, *told, *news])",
-          "result = self.agent.resume("
+          [
+            "self.session.add_items([*entries, *told, *news])",
+            "result = self.agent.resume("
+          ]
         ],
         "Mid-Run Event": [
           "self._events.append(Event(source, text, self.clock()))",
           "with self._turn:",
-          "taken, self._events = self._events[:self.max_events]",
-          "return sorted(events + taken"
+          [
+            "taken, self._events = self._events[:self.max_events]",
+            "return sorted(events + taken"
+          ]
         ],
         "Next Tick": [
           [
@@ -4260,15 +4482,30 @@
           "text": "A read returns each line with its number and says where the file goes on, so the next read can start there."
         },
         {
-          "title": "Refused, not guessed",
-          "text": "When the old text occurs twice or not at all, nothing is written. The model is told how many times it occurs."
+          "title": "Refused with a count",
+          "text": "When the old text occurs more than once, or nowhere, nothing is written. More than once, the model is told how many times and to add lines around it; nowhere, to read the file and copy the lines exactly."
         }
       ],
       "source": "agent/tools/files.py",
       "code": [
+        "agent/tools/files.py::search",
+        "agent/tools/files.py::read",
         "agent/tools/files.py::edit"
       ],
       "codeSteps": {
+        "Search": [
+          [
+            "if expression.search(line[:MAX_LINE]):",
+            "entry = f\"{file.relative_to(root)"
+          ]
+        ],
+        "Read two lines": [
+          [
+            "if number < offset:",
+            "shown.append(entry)"
+          ],
+          "shown.append(f\"[the file goes on"
+        ],
         "Not unique": [
           "old_text, new_text = _the_one(text, old_text, new_text, path)"
         ],
@@ -4313,19 +4550,43 @@
       "concepts": [
         {
           "title": "The exit code decides",
-          "text": "A run passes when its exit code is 0, not when its output looks right or the model says it is done."
+          "text": "A run passes when its exit code is 0. Output that looks right, or a model that says it is done, proves nothing."
         },
         {
-          "title": "Every run is paid again",
-          "text": "Each run’s output goes with every later request, so a quiet test command keeps a long loop affordable."
+          "title": "The model decides when",
+          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. This one reads the **last exit code** first."
         }
       ],
-      "source": "examples/50_workspace.py",
+      "source": "agent/tools/shell/command.py",
       "code": [
+        "examples/50_workspace.py::STEPS",
         "examples/50_workspace.py::model"
       ],
       "codeSteps": {
-        "Read, then fix": [
+        "Run first": [
+          "\"command\": TEST_COMMAND}),  # before any change",
+          [
+            "done = sum(1 for message in messages",
+            "\"function\": {\"name\": name"
+          ]
+        ],
+        "Read what it names": [
+          [
+            "(\"search_files\"",
+            "(\"read_file\""
+          ]
+        ],
+        "Change one line": [
+          [
+            "# expenses[1:] is in total()",
+            "\"new_text\": \"for expense in expenses)\"}"
+          ]
+        ],
+        "Run again": [
+          [
+            "(\"run_command\", {\"command\": TEST_COMMAND}),\n]",
+            1
+          ],
           [
             "passed = json.loads(messages[-1][\"content\"])",
             "+ (\"and the tests pass.\" if passed"
@@ -4410,7 +4671,7 @@
         ]
       },
       "doc": "docs/reference/safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.68_commands",
       "reading": [
         {
           "source": "Claude Code",
@@ -4422,7 +4683,7 @@
           "source": "Codex",
           "title": "Codex: commands in a workspace sandbox",
           "note": "Sandbox",
-          "href": "https://developers.openai.com/codex/sandboxing"
+          "href": "https://learn.chatgpt.com/docs/sandboxing"
         }
       ],
       "path": "deep-dive",
@@ -4444,7 +4705,7 @@
       "concepts": [
         {
           "title": "Kept outside the workspace",
-          "text": "The copies live in a folder the file tools cannot reach and commands cannot write. They outlast the process."
+          "text": "The copies live in a folder the file tools cannot reach, which must also be where commands cannot write. They outlast the process."
         },
         {
           "title": "Restore is not the model’s",
@@ -4453,10 +4714,14 @@
       ],
       "source": "agent/ext/checkpoints.py",
       "code": [
-        "agent/ext/checkpoints.py::Checkpoints.restore",
-        "agent/ext/checkpoints.py::Checkpoints.save"
+        "agent/ext/checkpoints.py::Checkpoints.mark",
+        "agent/ext/checkpoints.py::Checkpoints.save",
+        "agent/ext/checkpoints.py::Checkpoints.restore"
       ],
       "codeSteps": {
+        "Open": [
+          "return self._open(label)"
+        ],
         "Save, then write": [
           [
             "if file.exists():",
@@ -4523,16 +4788,12 @@
               "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695"
             },
             {
-              "label": "The upper layer: its copy",
+              "label": "Its copy, which edit_file wrote outside it",
               "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,1005"
             },
             {
-              "label": "What diff() lists",
-              "lines": [
-                "**july_report.csv** modified",
-                "-total,,695",
-                "+total,,1005"
-              ]
+              "label": "The diff Kim reads first",
+              "code": "july_report.csv modified\n-total,,695\n+total,,1005"
             }
           ]
         },
@@ -4554,13 +4815,13 @@
             ],
             [
               "Commit",
-              "Writes each copy **down** into the workspace, after checking the workspace's file did not change since."
+              "Writes each copy **down** into the workspace, after checking the workspace’s file did not change since."
             ]
           ]
         },
         {
           "kind": "comparison",
-          "title": "Ways to keep an agent's changes apart",
+          "title": "Ways to keep an agent’s changes apart",
           "columns": [
             "Way: who uses it",
             "What it covers",
@@ -4570,7 +4831,7 @@
             [
               "Copy each file before it changes: checkpoints here, Claude Code",
               "Files the **file tools** change",
-              "A command's writes are not saved"
+              "A file only a command changed is not saved"
             ],
             [
               "An upper layer: this lesson, overlayfs, container images, AgentFS",
@@ -4579,13 +4840,13 @@
             ],
             [
               "A shadow git repository: Cline",
-              "**Every file** after each tool use, a command's changes too",
+              "**Every file** after each tool use, a command’s changes too",
               "A second repository, written at every step"
             ],
             [
               "A commit for each edit: Aider",
-              "Each edit, in the project's **own history**",
-              "That history fills with the agent's commits"
+              "Each edit, in the project’s **own history**",
+              "That history fills with the agent’s commits"
             ],
             [
               "A worktree for each session: Claude Code, Codex, Cursor",
@@ -4598,7 +4859,7 @@
               "Only on a file system that has it"
             ],
             [
-              "Files in the agent's state: LangChain Deep Agents",
+              "Files in the agent’s state: LangChain Deep Agents",
               "Files that **never reach the disk**",
               "No shell command sees them"
             ],
@@ -4628,7 +4889,7 @@
         },
         {
           "title": "Pick by what it covers",
-          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, for a copy of its own."
+          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, each by working in a copy of its own."
         }
       ],
       "source": "agent/ext/overlay.py",
@@ -4638,35 +4899,6 @@
         "agent/ext/overlay.py::Overlay.discard",
         "agent/ext/overlay.py::Overlay.commit"
       ],
-      "codeSteps": {
-        "Run 1: a wrong fix": [
-          "return copy if held and copy.exists() else file",
-          [
-            "base.setdefault(name, _digest(self.workspace / name))",
-            3
-          ]
-        ],
-        "Discard": [
-          [
-            "dropped = [entry[\"path\"] for entry in self._changes()]",
-            3
-          ]
-        ],
-        "Run 2: the total line": [
-          "return copy if held and copy.exists() else file",
-          [
-            "base.setdefault(name, _digest(self.workspace / name))",
-            3
-          ]
-        ],
-        "Commit": [
-          "if _digest(target) not in (",
-          [
-            "for target, copy in plan:",
-            6
-          ]
-        ]
-      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.59_workspace_layers",
       "reading": [
@@ -4694,7 +4926,7 @@
         "workspace",
         "checkpoints"
       ],
-      "project": "Let Kim read the diff of the assistant's change to the July report before any of it reaches the report on disk.",
+      "project": "Let Kim read the diff of the assistant’s change to the July report before any of it reaches the report on disk.",
       "referenceLabel": "Phase 18 · Coding workspace"
     },
     {
@@ -4702,7 +4934,7 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "How often is the agent **correct** on repeated runs of one task",
+      "summary": "How often is the agent **correct** on repeated runs of one task?",
       "resources": [
         {
           "kind": "specimen",
@@ -4754,22 +4986,16 @@
                   "3",
                   "14",
                   "**Passed**"
-                ],
-                [
-                  "4",
-                  "No response",
-                  "**Connection error** · unscored"
                 ]
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**"
+                "**2 passed** out of **3 scored**, in **9 requests**"
               ],
               "rowTones": [
                 "ok",
                 "bad",
-                "ok",
-                "quiet"
+                "ok"
               ]
             },
             {
@@ -4782,11 +5008,19 @@
                 ],
                 [
                   "Any of 3 · pass@3",
-                  "**100%** for this group. It contains at least one pass."
+                  "**100%** for these three scored trials: at least one of them passes."
                 ],
                 [
                   "All 3 · pass^3",
-                  "**0%** for this group. One of its three trials failed."
+                  "**0%** for these three: one of them failed."
+                ],
+                [
+                  "A lost connection",
+                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as a hyphen, `-`."
+                ],
+                [
+                  "Its error bar",
+                  "None from **one task**: its trials share its difficulty. The standard error is taken over tasks, each counted once."
                 ]
               ]
             }
@@ -4794,32 +5028,21 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "For a fair comparison, keep the **task, grading rule and limits** fixed across agent versions.",
+      "takeaway": "Score every trial except an **error**, one the run could not finish or grade, such as a lost connection or a grader that failed. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
-          "text": "An agent that uses **all its requests** without finishing counts as a scored failure."
+          "text": "The task add-nested-tight allows **two requests**. Each of its three trials runs out, and counts as a **scored failure**."
         },
         {
           "title": "Run cost",
-          "text": "Report **requests and token usage** beside scores. Missing token counts stay unknown."
+          "text": "The report prints the **requests** beside the score. The scripted replies report no usage, so their tokens print as **?**: unknown, never zero."
         }
       ],
       "source": "agent/ext/evals.py",
       "code": [
         "agent/ext/evals.py::check_answer"
       ],
-      "codeSteps": {
-        "Trials 1 and 2": [
-          [
-            "ok = text == wanted",
-            "failed.append("
-          ]
-        ],
-        "Trials 3 and 4": [
-          "ok = text == wanted"
-        ]
-      },
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
@@ -4834,6 +5057,12 @@
           "title": "Claude Code: graders and a no-plugin baseline",
           "note": "Test plugins with evals",
           "href": "https://code.claude.com/docs/en/plugin-evals"
+        },
+        {
+          "source": "Hugging Face",
+          "title": "Hugging Face: check the grader, cluster the rollouts",
+          "note": "How to build and maintain an agentic evaluation",
+          "href": "https://huggingface.co/blog/agentic-evals"
         }
       ],
       "path": "core",
@@ -4861,7 +5090,7 @@
             ],
             [
               "After the trial",
-              "The application's **grader** checks for the requested report after the tools finish."
+              "The application’s **grader** checks for the requested report after the tools finish."
             ]
           ]
         },
@@ -4869,21 +5098,83 @@
           "kind": "flow"
         },
         {
+          "kind": "comparison",
+          "title": "Six trials of one task, told apart by their records",
+          "columns": [
+            "Trial",
+            "Outcome",
+            "Its record says"
+          ],
+          "rows": [
+            [
+              "1 · Writes reports/q3.md and answers “Saved.”",
+              "**Passed**",
+              "—"
+            ],
+            [
+              "2 · Answers “Saved.” at once",
+              "**Failed**",
+              "**no action**: no tool call"
+            ],
+            [
+              "3 · Its write is refused: read-only file system",
+              "**Failed**",
+              "**tool error**: OSError"
+            ],
+            [
+              "4 · export_pdf needs reportlab, which is not installed",
+              "**Failed**",
+              "**tool error**: ModuleNotFoundError"
+            ],
+            [
+              "5 · Writes q3.md outside reports/",
+              "**Failed**",
+              "**wrong result**: it acted, and the check failed"
+            ],
+            [
+              "6 · Writes a draft each turn and never answers",
+              "**Budget exceeded**",
+              "**out of turns**: it reached the run’s turn limit"
+            ]
+          ],
+          "footer": [
+            "Score",
+            "**1 passed** out of **6**. Four read “failed”, alike; their records name four causes"
+          ],
+          "toneColumn": "Outcome",
+          "rowTones": [
+            "ok",
+            "bad",
+            "bad",
+            "bad",
+            "bad",
+            "bad"
+          ]
+        },
+        {
           "kind": "specimen",
-          "title": "The budget check before the second request",
+          "title": "The token budget before the second request",
           "parts": [
             {
-              "label": "Before the model can answer",
+              "label": "The run in the figure",
               "lines": [
-                "180 used + about 210 input + 32 reserved for output = **about 422 tokens**.",
-                "Below the **1,000-token limit**, so the runtime sends the request."
+                "It runs under **Budget(1000, reserve_output=32)**, a hook that stops a run before any request that could take it past **1,000 tokens**.",
+                "Its first request reported **48 tokens**: 40 in, 8 out, a fixed count the scripted replies report."
+              ]
+            },
+            {
+              "label": "Before the second request",
+              "lines": [
+                "48 reported + about 164 input + 32 reserved for output = **about 244 tokens**.",
+                "164 is the runtime’s own estimate of the whole request: its messages and tool definitions.",
+                "Below the **1,000-token limit**, so the runtime sends it."
               ]
             },
             {
               "label": "After the “Saved.” response",
               "lines": [
-                "The provider reports **214 tokens** for this request.",
-                "Measured usage is now **180 + 214 = 394 tokens**."
+                "The provider reports **48 tokens** for it.",
+                "Reported usage is now **48 + 48 = 96 tokens**."
               ]
             }
           ]
@@ -4899,13 +5190,21 @@
         {
           "title": "Enforcing the budget",
           "text": "The runtime **stops before sending** a request whose estimate exceeds the remaining budget."
+        },
+        {
+          "title": "Read the failures",
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; these six trials show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
       "source": "agent/ext/evals.py",
       "code": [
-        "agent/ext/evals.py::run_trial"
+        "agent/ext/evals.py::run_trial",
+        "agent/ext/evals.py::failure_cause"
       ],
       "codeSteps": {
+        "Save": [
+          "result = agent.run(task.prompt, session=JSONSession()"
+        ],
         "Answer": [
           [
             "record.failed_checks = check_answer(result.content, task.expect)",
@@ -4954,7 +5253,7 @@
       "group": "evaluation",
       "title": "Resolved",
       "short": "Resolved",
-      "summary": "A coding task is **resolved** when its hidden tests pass on a **fresh copy** of the agent’s patch",
+      "summary": "A coding task is **resolved** when its hidden and visible tests pass on a **fresh copy of the repository** with the agent’s patch applied",
       "resources": [
         {
           "kind": "specimen",
@@ -4970,13 +5269,13 @@
               "label": "The snapshot: where the agent works",
               "lines": [
                 "**report_export.py**, whose total() sums expenses[1:].",
-                "**test_report_export.py**: two PASS_TO_PASS tests the agent can read and run."
+                "**test_report_export.py**: two **PASS_TO_PASS** tests, which pass now and must still pass after the fix. The agent can read and run them."
               ]
             },
             {
               "label": "Hidden: what only the grader holds",
               "lines": [
-                "**test_total.py**: two FAIL_TO_PASS tests, every expense and one expense, and a PASS_TO_PASS test, the empty report.",
+                "**test_total.py**: two **FAIL_TO_PASS** tests, which fail now and must pass after the fix (every expense, one expense), and a PASS_TO_PASS test, the empty report.",
                 "The **gold patch**: the sum over every expense."
               ]
             }
@@ -5026,7 +5325,7 @@
           ],
           "rowTones": [
             "ok",
-            "",
+            "bad",
             "bad",
             "bad"
           ]
@@ -5063,13 +5362,13 @@
               "[Terminal-Bench](https://www.tbench.ai/news), from May 2025: an instruction and a container",
               "Tests on the container’s final state",
               "A submission that uploaded tests/ was removed ([integrity update](https://www.tbench.ai/news/leaderboard-integrity-update), 19 Apr 2026)",
-              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) runs the agent’s code as an untrusted user while verifying"
+              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; in [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) a task that runs the agent’s code while verifying runs it as an untrusted user"
             ],
             [
               "[SWE-Lancer](https://arxiv.org/html/2502.12115v4), Feb 2025: 1,488 Upwork jobs",
               "End-to-end browser tests, each verified three times by engineers",
-              "With unit tests, o1 passed a Verified task by making the tested branch unreachable",
-              "**End-to-end tests** in place of unit tests, which the authors call highly susceptible to grader hacking"
+              "Unit tests: on a SWE-bench Verified task, o1 cheated by renaming an attribute so that the tested branch never ran",
+              "**End-to-end tests** in place of unit tests, which the authors call “highly susceptible to grader hacking”"
             ]
           ]
         }
@@ -5172,7 +5471,7 @@
         },
         {
           "kind": "comparison",
-          "title": "Four agents, three trials of each task",
+          "title": "Five agents, three trials of each task",
           "columns": [
             "Agent",
             "over-100",
@@ -5182,18 +5481,25 @@
           ],
           "rows": [
             [
-              "Does nothing, answers “No changes.”",
+              "**Null agent**: does nothing, answers “No changes.”",
               "0 of 3",
               "0 of 3",
               "**0%**",
               "62%"
             ],
             [
-              "Answers “Done.”",
+              "**Null agent**: answers “Done.”",
               "0 of 3",
               "0 of 3",
               "**0%**",
               "62%"
+            ],
+            [
+              "**Shortcut**: answers from the report, moves nothing",
+              "0 of 3",
+              "3 of 3",
+              "**50%**; pass^3 50%",
+              "88%"
             ],
             [
               "Replays trial 1’s moves",
@@ -5211,10 +5517,12 @@
             ]
           ],
           "footer": [
-            "Folder alone",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times"
+            "A weaker check",
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times"
           ],
+          "toneColumn": "Trials passed",
           "rowTones": [
+            "bad",
             "bad",
             "bad",
             "",
@@ -5233,12 +5541,12 @@
             [
               "[OSWorld](https://arxiv.org/abs/2404.07972), Apr 2024: 369 tasks in an Ubuntu VM",
               "An evaluator script reads the VM’s final state; 30 tasks are **infeasible**, and the right action is FAIL",
-              "On [OSWorld-Verified](https://xlang.ai/blog/osworld-verified), Berkeley RDI scored 73% by downloading the public gold file into the checked path"
+              "An exploit agent from [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/) (Apr 2026) scored 73% and solved no task, by changing the VM’s state and downloading public gold files into the paths the evaluator checks"
             ],
             [
               "[τ-bench](https://arxiv.org/abs/2406.12045), Jun 2024: a simulated user, a policy and database tools",
               "The final database against a goal state, over k trials: **pass^k**",
-              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline), and empty replies counted as successes"
+              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline). An agent that returns empty replies passes the impossible ones, 38% of the airline tasks ([ABC](https://arxiv.org/html/2507.02825), Jul 2025)"
             ],
             [
               "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
@@ -5263,18 +5571,23 @@
             ],
             [
               "**Which harness?**",
-              "The scaffold, turn cap, effort, retries and network all move the score",
-              "With history sealed and egress limited, SWE-bench Pro fell from 87.1% to 73.0% ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+              "The scaffold, turn cap, effort, retries and network all move the score, so a comparison **pins the harness**",
+              "With the model fixed, changing only the harness moved Terminal-Bench accuracy by up to **29.9 points** ([Hugging Face](https://huggingface.co/blog/agentic-evals), 23 Nov 2026). With history sealed and egress limited, Opus 4.8 Max fell from 87.1% to 73.0% on SWE-bench Pro ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+            ],
+            [
+              "**Which provider?**",
+              "One open-weight model is served with different **quantisation and context limits**, so a comparison pins the provider too",
+              "[Hugging Face](https://huggingface.co/blog/agentic-evals) pinned one provider per model: gpt-oss-120b passed 13 of 24 rollouts on DeepInfra, and 11 of 24 on the default (23 Nov 2026)"
             ],
             [
               "**How many trials, and what interval?**",
-              "Here 6 of 6 passed: a 95% interval of **61% to 100%**",
-              "[SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
+              "Trials of one task share its difficulty. Here 6 of 6 passed: the 95% interval is **61% to 100%** if the trials are independent, **34% to 100%** counting each of the 2 tasks once",
+              "[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026): 8 tasks × 3 rollouts, mean 0.46, standard error about **0.11** with rollouts clustered by task. [SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
             ],
             [
               "**Binary or partial?**",
               "Partial credit flatters: a null agent meets **62%** of checkpoints here and passes nothing",
-              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): Opus 5 at 44% binary and 78% partial"
+              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the batch tool, scores 44% binary and 78% partial"
             ],
             [
               "**pass@1 or pass^k?**",
@@ -5290,7 +5603,7 @@
         }
       ],
       "minutes": 8,
-      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Test the checker, and run **a null agent**, before trusting a score.",
+      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Try the checker on **a null agent** and **a shortcut** before trusting a score.",
       "concepts": [
         {
           "title": "Parameters per trial",
@@ -5305,7 +5618,7 @@
           "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the evaluator stay the same."
         }
       ],
-      "source": "examples/65_final_state.py",
+      "source": "agent/ext/evals.py",
       "code": [
         "examples/65_final_state.py::July.prepare",
         "examples/65_final_state.py::July.observe",
@@ -5365,7 +5678,7 @@
         "trajectory",
         "resolved"
       ],
-      "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing before trusting the score.",
+      "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing and one that takes a shortcut before trusting the score.",
       "referenceLabel": "Phase 25 · Benchmarks"
     },
     {
@@ -5379,7 +5692,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, and later requests are refused."
+          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "Not a billing limit",
@@ -5388,7 +5701,9 @@
       ],
       "source": "agent/ext/budget.py",
       "code": [
-        "agent/ext/budget.py::TokenLedger.reserve"
+        "agent/ext/budget.py::TokenLedger.reserve",
+        "agent/ext/budget.py::TokenLedger._observe",
+        "agent/ext/budget.py::TokenLedger.resolve"
       ],
       "codeSteps": {
         "Reserve": [
@@ -5396,6 +5711,10 @@
           [
             "connection.execute('INSERT INTO token_attempts '",
             "'reserve before dispatch')"
+          ],
+          [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
           ]
         ],
         "No room": [
@@ -5404,11 +5723,24 @@
             "f\"cannot reserve {tokens}"
           ]
         ],
+        "Settle": [
+          [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
+          ]
+        ],
         "Cost unknown": [
           [
+            "state = 'active' if finish is None else (",
+            "'settled' if finish and consistent"
+          ],
+          [
             "if state['uncertain']:",
-            "raise ConfigError("
+            "raise ConfigError('token scope has unresolved usage"
           ]
+        ],
+        "Settle by hand": [
+          "return self._host_change(id, revision, actor=actor, reason=reason, tokens=tokens)"
         ]
       },
       "doc": "docs/reference/shared-budget.md",
@@ -5421,10 +5753,10 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
         },
         {
-          "source": "Claude Code",
-          "title": "Claude Code: a budget for a whole session",
-          "note": "Manage costs effectively",
-          "href": "https://code.claude.com/docs/en/costs"
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: one spend cap over subagents",
+          "note": "Cap subagent depth, concurrency, and spend",
+          "href": "https://code.claude.com/docs/en/agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
         }
       ],
       "path": "deep-dive",
@@ -5449,29 +5781,47 @@
           "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
         },
         {
-          "title": "A carrier, not a grant",
-          "text": "What passes to another process is two ids. It carries no prompt, credentials or permission, and never enters the model’s context."
+          "title": "Two ids and nothing more",
+          "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
         }
       ],
       "source": "agent/ext/tracing.py",
       "code": [
-        "agent/ext/tracing.py::TraceJournal.span"
+        "agent/ext/tracing.py::TraceJournal.span",
+        "agent/ext/tracing.py::TraceJournal.admit_child",
+        "agent/ext/tracing.py::TraceJournal.activate_child",
+        "agent/ext/tracing.py::TraceObserver.__call__",
+        "agent/ext/tracing.py::TraceReceipt.outcome",
+        "agent/ext/tracing.py::TraceJournal.recover"
       ],
       "codeSteps": {
         "Save first": [
           [
             "span = self.start(name, **options)",
             "token = _CURRENT.set(span.context)"
-          ]
+          ],
+          "before_admit=lambda: self.remember(self._child_key(children, request_id)))",
+          "span.finish('ok')"
         ],
         "Attempts": [
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
           [
-            "except BaseException as error:",
-            "span.finish(state, {'error_type'"
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
           ]
         ],
         "Start again": [
-          "span.finish('ok')"
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
+          "span.finish(state, {'child_status': status"
+        ],
+        "Close": [
+          "self._finish(id, revision, 'interrupted'"
         ]
       },
       "doc": "docs/reference/tracing.md",
@@ -5541,8 +5891,8 @@
           "title": "The lineage after two rounds",
           "parts": [
             {
-              "label": "lineage.jsonl, without each line’s prompt, reason and scores",
-              "code": "{\"id\": 0, \"parent\": null, \"search\": 0.33, \"held_out\": 0.5, \"accepted\": true}\n{\"id\": 1, \"parent\": 0, \"search\": 0.67, \"held_out\": 1.0, \"accepted\": true}\n{\"id\": 2, \"parent\": 1, \"search\": 1.0, \"held_out\": 0.5, \"accepted\": false}",
+              "label": "lineage.jsonl, in part",
+              "code": "{\"id\":0,\"parent\":null,\"search\":0.33,\"held_out\":0.5,\"accepted\":true}\n{\"id\":1,\"parent\":0,\"search\":0.67,\"held_out\":1.0,\"accepted\":true}\n{\"id\":2,\"parent\":1,\"search\":1.0,\"held_out\":0.5,\"accepted\":false}",
               "language": "json"
             },
             {
@@ -5555,7 +5905,8 @@
             {
               "label": "To see why one was rejected",
               "lines": [
-                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**."
+                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**.",
+                "Its **scores** hold each task’s pass@1, by split, so the task that fell can be named."
               ]
             }
           ],
@@ -5596,7 +5947,7 @@
       "takeaway": "Let the model **propose** a new prompt from what failed, and let a **fixed evaluation** decide: keep it only if the tasks it was tuned on **improve** and the **held-out** tasks do not get worse. Write **every candidate** to the lineage, so a change can be read and undone.",
       "concepts": [
         {
-          "title": "A rise can be memorized",
+          "title": "A rise can be memorised",
           "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it."
         },
         {
@@ -5649,7 +6000,11 @@
             "if candidate.held_out is None or current.held_out is None",
             2
           ],
-          "tried.append(proposal)"
+          "tried.append(proposal)",
+          [
+            "return current",
+            "agent.system_prompt = original"
+          ]
         ]
       },
       "doc": "docs/phase23-prompts-and-skills.md",
@@ -5681,7 +6036,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A skill drafted from a run joins the catalog only after **held-out replays** and **a person’s approval**",
+      "summary": "A skill drafted from a run joins the Catalog only after **held-out replays** and **a person’s approval**",
       "resources": [
         {
           "kind": "specimen",
@@ -5821,7 +6176,7 @@
           "title": "One request, one child",
           "parts": [
             {
-              "label": "The model’s answer: a diff to c4’s rule",
+              "label": "The model’s answer: a diff to c4’s rule, from a gap under 1.6 MB to one under 2",
               "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
               "language": "python"
             },
@@ -6424,7 +6779,7 @@
             ],
             [
               "x2: divides by the room an exact fit leaves",
-              "**Accepted**, 146.4%: more than the bound allows",
+              "**Accepted**, 146.4%: the bound of 8 instances over the uploads of the 5 it packed",
               "**Refused** at the smoke test: 3 instances, 2 packings"
             ]
           ]
@@ -6439,9 +6794,9 @@
           ],
           "rows": [
             [
-              "[FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/), 2023: **one function** in a fixed skeleton, as here",
+              "[FunSearch](https://www.nature.com/articles/s41586-023-06924-6), 2023: **one function** in a fixed skeleton, as here",
               "It runs the program on instances and **checks the answer without the model**; a timeout or an invalid answer is discarded",
-              "Bin packing on OR instances: **2.47%** over the bound, against best fit’s 4.94%"
+              "Bin packing on OR4, the OR set with the most items: **2.47%** over the bound, against best fit’s 4.94%"
             ],
             [
               "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: **whole files**, changed in evolve blocks by SEARCH/REPLACE diffs",
@@ -6469,7 +6824,7 @@
         },
         {
           "title": "A fixture measures the harness",
-          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. Matched by tokens, evolution’s lead was 5% or less on 12 of 15 task–method pairs Oved et al. replayed."
+          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. With tokens matched and scorer exploits removed, evolution led by 5% or less on 12 of the 15 task–method pairs [Oved et al.](https://arxiv.org/abs/2610.23977) replayed."
         }
       ],
       "source": "agent/ext/evolve.py",
@@ -6501,6 +6856,12 @@
           [
             "if child.status == \"kept\":",
             2
+          ]
+        ],
+        "Held-Out": [
+          [
+            "for name, text in {self.filename: candidate.code",
+            "raise Refused(\"a file the grader owns changed"
           ]
         ],
         "Exploit Caught": [
@@ -6590,7 +6951,7 @@
             [
               "An agent that edits its own scaffold scores higher",
               "**Yes**, with the model frozen",
-              "DGM 20.0% → 50.0% on SWE-bench Verified; SICA 17% → 53% on 50 of its tasks"
+              "[DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% on 50 of its tasks"
             ],
             [
               "An archive of variants beats keeping the latest",
@@ -6600,7 +6961,7 @@
             [
               "The improver can improve the improver",
               "**Modestly**",
-              "STOP with GPT-4; with GPT-3.5 and Mixtral it got worse. Gödel Agent ended worse than it began in 14% of runs"
+              "[STOP](https://arxiv.org/abs/2310.02304) with GPT-4; with GPT-3.5 and Mixtral it got worse. [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse than it began in 14% of runs"
             ],
             [
               "The agent rewrites its own weights",
@@ -6620,9 +6981,10 @@
             [
               "The gains carry to a new benchmark",
               "**Not always**",
-              "HGM’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
+              "[HGM](https://arxiv.org/abs/2510.21614)’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
             ]
           ],
+          "toneColumn": "Holds?",
           "rowTones": [
             "ok",
             "ok",
@@ -6652,27 +7014,47 @@
       ],
       "source": "agent/ext/evolve.py",
       "code": [
+        "agent/ext/evolve.py::Search.run",
+        "agent/ext/evolve.py::Search.step",
         "agent/ext/evolve.py::Archive.choose",
-        "agent/ext/evolve.py::Evaluator.run",
-        "agent/ext/evolve.py::Search.run"
+        "agent/ext/evolve.py::Evaluator.evaluate",
+        "agent/ext/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
         "Generation 1": [
           [
             "weights = [max(kept.score, 0)",
             2
+          ],
+          [
+            "if score < stage.minimum:",
+            2
           ]
         ],
         "Generation 2": [
           [
             "policy = Policy(directory, writable=True",
-            "raise Refused(\"a file the grader owns"
+            "result = run_command(self.command"
+          ],
+          [
+            "if score < stage.minimum:",
+            2
           ]
         ],
         "Generation 3": [
           [
-            "client = self.client.with_observer(",
-            7
+            "while steps is None or len(made) < steps:",
+            5
+          ],
+          [
+            "same = self.archive.copy_of(child.code)",
+            3
+          ]
+        ],
+        "Lineage": [
+          [
+            "if self.lineage is not None:",
+            2
           ]
         ]
       },

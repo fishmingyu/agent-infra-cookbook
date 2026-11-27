@@ -115,6 +115,10 @@ Each output stream keeps its first and last 8,000 bytes. The model receives
 sandbox refusal shows up in `stderr`, such as `Read-only file system`.
 Unlike in Codex, the model cannot ask to run a refused command outside the
 sandbox; only a wider policy lets it through.
+[68_commands.py](../../examples/68_commands.py) runs each bound for real: a
+test's whole output, an export's 2,000,000 bytes of log cut to their first and
+last 8,000, a 2 second test killed under a limit of 1 and passed under 5, and a
+token variable the command never sees.
 
 A sandbox only wraps the command's argv. The `none` backend runs it as it is,
 so every command needs approval. With a sandbox, a command runs without
@@ -204,6 +208,12 @@ reaches the command as `502 Bad Gateway` with the parent's answer.
 `choose("auto")` picks bubblewrap on Linux when it can create user namespaces
 (`sudo apt install bubblewrap`), Seatbelt on macOS, and otherwise `none`.
 Naming a backend that is not available is an error, not a silent fallback.
+`Bubblewrap.available()` starts the seccomp helper under bubblewrap with the
+same `/dev` a run mounts, since a Python built without `getrandom` reads
+`/dev/urandom` as it starts; without it, the probe failed where bubblewrap
+works and `auto` fell back to `none`. For the same reason `wrap()` mounts `/dev`
+again after a workspace that holds it, such as `/`, whose bind would otherwise
+cover the minimal `/dev` with the host's.
 
 bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
 mounts the workspace after it: read-only, or writable with its protected

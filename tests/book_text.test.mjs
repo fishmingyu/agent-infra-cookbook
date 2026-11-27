@@ -1,0 +1,129 @@
+// The words the book shows read as one book: its prose takes the curly apostrophe (it’s, Kim’s), spells the noun
+// licence, and a count's noun takes its plural. What a person or a model says, a task and a line a program prints
+// are quoted as they are: such a line in a film's label is listed in SAID below and left as written.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { events, films } from "../book/learn/films.mjs";
+import { flowStages, hasFlow } from "../book/learn/flow.mjs";
+import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+
+const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lessons = [course.introduction, ...course.lessons];
+// Fields that hold code, paths or commands, not prose.
+const CODE = new Set(["code", "codeSteps", "example", "href", "source", "doc", "id", "url", "snippets", "moreExamples"]);
+const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "string" ? [value]
+  : Array.isArray(value) ? value.flatMap((item) => strings(item))
+    : value && typeof value === "object" ? Object.entries(value).flatMap(([name, item]) => strings(item, name)) : [];
+// Inline code in the text keeps its own quotes.
+const prose = (text) => text.replace(/`[^`]*`/g, "");
+// Quoted as written: a task a person gives and an answer a model gives in a film's label.
+const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
+// Quoted as written: what a person types, as the examples send it.
+const SAID_IZE = ["Summarize the answer"];
+
+// Every setting a film offers, one at a time, so a line one option alone shows is read too.
+function filmSettings(id) {
+  const controls = films[id].controls ?? [];
+  return [{}, ...controls.flatMap((control) => control.options.map((option) => ({ [control.key]: option.value })))];
+}
+
+function shown(id) {
+  const lesson = lessons.find((item) => item.id === id);
+  const diagram = lessonDiagrams[id];
+  return [...strings(lesson), ...(diagram ? strings({ title: diagram.title, cells: diagram.cells, stages: diagram.stages }) : []),
+    ...(hasFlow(id) ? flowStages(id).flatMap((stage) => strings(stage)) : []),
+    ...(films[id] ? filmSettings(id).flatMap((settings) => {
+      const film = events(id, settings);
+      return [...film.phases.flatMap((phase) => [phase.title, phase.takeaway ?? ""].map(String)),
+        ...film.events.flatMap((event) => [event.label, event.note ?? ""].map(String))];
+    }) : [])];
+}
+
+test("the book's prose takes the curly apostrophe and spells the noun licence, in every lesson", () => {
+  const wrong = [];
+  for (const { id } of lessons) for (const text of shown(id)) {
+    if (SAID.includes(text)) continue;
+    if (/[A-Za-z0-9*_]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
+    // A plural's possessive: the chunks’ own text.
+    if (/[a-z]s' [a-z0-9]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
+    if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
+    // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
+    const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);
+    if (ize && !SAID_IZE.some((quote) => text.includes(quote))) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a count's noun in a film takes its plural: 2 entries, never 2 entrys", () => {
+  for (const id of Object.keys(films)) for (const event of events(id).events) {
+    assert.doesNotMatch(String(event.label), /\b\d+ \w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${event.label}`);
+    for (const bar of Object.values(event.bars ?? {})) for (const segment of bar)
+      assert.doesNotMatch(String(segment.label), /\b\d+ \w*[b-df-hj-np-tv-z]ys\b/i, `${id}: ${segment.label}`);
+  }
+});
+
+// A figure's title is set in title case (DESIGN.md, Do's and Don'ts): every word takes a capital, except an article,
+// a conjunction or a preposition of three letters or fewer inside the title. A number, a name in code (setup.sh,
+// read_amount) and a word after a hyphen's lowercase half are left as written.
+const MINOR = new Set(["a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off",
+  "on", "per", "to", "up", "via"]);
+function notTitleCase(title) {
+  const words = title.split(/\s+/);
+  return words.filter((word, at) => {
+    const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (!bare || /[\d_.]/.test(bare)) return false;
+    const inside = at > 0 && at < words.length - 1 && !/[:?!]$/.test(words[at - 1]);
+    if (MINOR.has(bare.toLowerCase()) && inside) return bare !== bare.toLowerCase();
+    return bare.split("-").some((part) => part && part[0] !== part[0].toUpperCase());
+  });
+}
+
+test("a figure's title is set in title case: every film, Run trace, lesson diagram, flow figure and walkthrough", async () => {
+  const { flowMarkup } = await import("../book/learn/flow.mjs");
+  const { structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
+  const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
+  const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
+  assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
+  assert.deepEqual(notTitleCase("Compare Two Licences, With One Child or Two"), []);
+  assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
+  assert.deepEqual(notTitleCase("A Lead, A Checker"), ["A"]);
+  const headings = (markup) => [...markup.matchAll(/<(?:h2|h3 id="so-\w+-figure")[^>]*>([^<]+)<\/h[23]>/g)].map(([, title]) => title);
+  const titles = [
+    ...Object.entries(films).map(([id, spec]) => [`${id} film`, spec.title]),
+    ...Object.entries(lessonDiagrams).map(([id, diagram]) => [`${id} diagram`, diagram.title]),
+    ...lessons.filter(({ id }) => hasFlow(id)).flatMap(({ id }) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
+    ...[structuredOutputMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) => headings(markup)
+      .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
+      .map((title) => ["walkthrough", title])),
+  ];
+  assert.ok(titles.length >= 60, titles.length);
+  const wrong = titles.filter(([, title]) => notTitleCase(title.replace(/&#39;/g, "’")).length).map((pair) => pair.join(": "));
+  assert.deepEqual(wrong, []);
+});
+
+test("the design notes and the reference name the lessons with resources by the numbers the book shows", async () => {
+  const { lessonNumber } = await import("../book/learn/learning-path.mjs");
+  const pages = [course.introduction, ...course.lessons];
+  const numbers = course.lessons.filter((lesson) => lesson.resources?.length).map((lesson) => Number(lessonNumber(pages, lesson)));
+  // Runs of three or more as a range: 06, 10, 13, 20, 22–33, 38–42 and 45–48.
+  const runs = [];
+  for (const n of numbers) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const named = runs.flatMap(([a, b]) => b - a >= 2 ? [`${pad(a)}–${pad(b)}`] : b > a ? [pad(a), pad(b)] : [pad(a)]);
+  const list = `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+  for (const doc of ["DESIGN.md", "docs/learning-design.md", "docs/reference/learning-book.md"]) {
+    const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8").replace(/\s+/g, " ");
+    assert.ok(text.includes(list), `${doc} names the lessons with resources as ${list}`);
+  }
+});
+
+test("a summary carries a bold focus only in a lesson with resources; any other is a plain sentence or a question", () => {
+  for (const lesson of course.lessons) {
+    if (lesson.resources?.length) assert.match(lesson.summary, /\*\*.+\*\*/, lesson.id);
+    else assert.match(lesson.summary, /^[^*]+[.?]$/, `${lesson.id}: ${lesson.summary}`);
+  }
+});

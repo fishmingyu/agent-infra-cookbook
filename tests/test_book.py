@@ -15,6 +15,46 @@ LEARN = ROOT / "book" / "learn"
 SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
 
 
+def test_the_run_tab_says_an_example_in_the_book_apostrophe():
+    assert build_book.curly("a run's events and the chunks' text, not `x['a']`") == (
+        "a run\u2019s events and the chunks\u2019 text, not `x['a']`")
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    for lesson in course["lessons"]:
+        prose = re.sub(r"`[^`]*`", "", lesson.get("exampleAbout", ""))
+        assert not re.search(r"[A-Za-z0-9]'[a-z]", prose), (lesson["id"], prose)
+
+
+def test_the_run_tab_sets_every_command_and_flag_as_code():
+    # A flag or a shell command outside backticks is set as prose, and a phone breaks it after its dashes.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    shown = 0
+    for lesson in course["lessons"]:
+        about = lesson.get("exampleAbout", "")
+        prose = re.sub(r"`[^`]*`", "", about)
+        assert not re.search(r"(?<![\w-])--\w", prose), (lesson["id"], prose)
+        assert not re.search(r"\b(?:curl|sh|cat) (?:[\w~/.-]+\.\w+|>|-\w)", prose), (lesson["id"], prose)
+        # A flag the command passes, other than --offline, is the run the tab describes, so the tab names it.
+        for flag in re.findall(r"--(?!offline)[\w-]+", lesson.get("example", "")):
+            if "--backend" not in flag:
+                assert f"`{flag}" in about, (lesson["id"], flag)
+                shown += 1
+    assert shown >= 3
+    # Sandbox's command adds --sandbox to example 08, whose docstring opens with the run without it: the lesson says
+    # its own run.
+    sandbox = next(lesson for lesson in course["lessons"] if lesson["id"] == "sandbox")
+    assert sandbox["exampleAbout"].startswith("With `--sandbox auto`")
+
+
+def test_every_object_in_the_curriculum_names_each_key_once():
+    # JSON keeps the last of two equal keys without a word, so a merge that joins two edits can hide one of them.
+    def once(pairs):
+        keys = [key for key, _ in pairs]
+        assert len(keys) == len(set(keys)), sorted({key for key in keys if keys.count(key) > 1})
+        return dict(pairs)
+
+    json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"), object_pairs_hook=once)
+
+
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
     out = tmp_path / "html"
     build_book.build(out)  # ends with check(), which raises on a broken local link, anchor or asset
@@ -67,7 +107,8 @@ def test_each_question_shows_code_that_this_checkout_defines():
         for reference in lesson["code"]:
             shown = build_book.snippet(reference)
             name = reference.rpartition(".")[2] if "." in reference.partition("::")[2] else reference.partition("::")[2]
-            assert re.match(rf"(@.*\n)*(async def|def|class) {name}\b", shown["text"]), reference
+            # A definition, or a name the file's own statement assigns, as examples/50_workspace.py's STEPS.
+            assert re.match(rf"(@.*\n)*((async def|def|class) {name}\b|{name}(: [^=]+)? = )", shown["text"]), reference
             source = (ROOT / shown["file"]).read_text(encoding="utf-8").splitlines()
             assert source[shown["line"] - 1].strip() == shown["text"].splitlines()[0].strip(), reference
 
@@ -75,6 +116,14 @@ def test_each_question_shows_code_that_this_checkout_defines():
 def test_a_code_reference_the_file_does_not_define_fails_the_build():
     with pytest.raises(ValueError, match="agent/loop.py defines no Loop.nowhere"):
         build_book.snippet("agent/loop.py::Loop.nowhere")
+    # A name the file assigns is shown whole, from its first line to its last.
+    steps = build_book.snippet("examples/50_workspace.py::STEPS")
+    assert steps["text"].startswith("STEPS = [\n") and steps["text"].endswith("\n]")
+    source = (ROOT / "examples/50_workspace.py").read_text(encoding="utf-8").splitlines()
+    assert source[steps["line"] - 1] == "STEPS = ["
+    # A name used, but never assigned, is not one the file defines.
+    with pytest.raises(ValueError, match="examples/50_workspace.py defines no TEST_RESULT"):
+        build_book.snippet("examples/50_workspace.py::TEST_RESULT")
     with pytest.raises(ValueError, match="learning question x: agent/loop.py defines no gone"):
         build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
 
@@ -98,10 +147,29 @@ def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_th
         build_book.code_steps({"Loop": [["yield each_item", "for each_item"]]}, snippets)
     with pytest.raises(ValueError, match="run past its snippet"):
         build_book.code_steps({"Loop": [["for each_item", 4]]}, snippets)
+    # Pieces joined by a newline name lines one after another, where no one of them names one line alone.
+    assert build_book.code_steps({"Body": ["for each_item in items:\nyield each_item in items"]}, snippets) == {
+        "Body": [[0, 11, 12]]}
+    # A fold keeps its first line in view and hides the rest, so it may not hide a line a stage marks.
+    assert build_book.code_folds([["for each_item", 2]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 12]]
+    with pytest.raises(ValueError, match="Yield: a fold from line 11 hides line 12, which it marks"):
+        build_book.code_folds([["for each_item", 2]], snippets, {"Yield": [[0, 12, 12]]})
     # Every lesson's anchors hold in this checkout.
     course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
     assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
                for lesson in course["lessons"] if "codeSteps" in lesson)
+    loop = next(lesson for lesson in course["lessons"] if lesson["id"] == "loop")
+    assert len(loop["folds"]) == len(loop["codeFolds"])
+
+
+def test_the_tools_lessons_list_their_code_in_the_order_their_figures_mark_it():
+    # Skills lists Catalog.listing before Skill.read: its figure lists the skills before it reads one.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    ids = {"hooks", "skills", "mcp", "safety", "capabilities", "sandbox", "injection", "discovery", "program", "async"}
+    for lesson in course["lessons"]:
+        if lesson["id"] in ids and "steps" in lesson:
+            firsts = [min(snippet for snippet, _, _ in ranges) for ranges in lesson["steps"].values()]
+            assert firsts[0] == 0 and firsts == sorted(firsts), lesson["id"]
 
 
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:

@@ -2,10 +2,11 @@
 // it: a draft only from a trial the folder confirms, a refusal before anyone is asked when a held-out task does worse,
 // approval only after the replays, and a Catalog that reads only what was admitted.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { events } from "../book/learn/films.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -41,6 +42,21 @@ test("approval is asked only after the replays show no held-out task did worse, 
   // While meals-total is under review nobody is asked, and its replay shows the August meals total falling.
   const review = frames.filter((state) => state.things.meals.is === "is-trying" || state.stage === "Refuse");
   assert.ok(review.every((state) => !state.things.ask.show && !state.things.say.show));
+  // The person asked stands outside the runtime, under Admission: the call goes down to the Reviewer and the answer
+  // comes back up, each resting in the part it goes to.
+  const figure = flowMarkup("experience");
+  const box = (part) => figure.replace(/\s+/g, " ")
+    .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`))
+    .slice(1).map(Number);
+  const inside = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y < top + height;
+  assert.match(figure, /class="flow-part is-top is-outside" data-part="reviewer"/);
+  const [, admitTop, , admitHeight] = box("admit");
+  assert.ok(box("reviewer")[1] > admitTop + admitHeight);
+  for (const state of asked) assert.ok(inside(state.things.ask.at, box("reviewer")) && state.active.includes("ask"));
+  const answered = frames.filter((state) => state.things.say.show);
+  assert.ok(answered.length);
+  for (const state of answered) assert.ok(inside(state.things.say.at, box("admit")) && !state.things.ask.show);
+  assert.ok(answered.some((state) => state.active.includes("answer")));
   const regressed = frames.filter((state) => state.stage === "Regress").at(-1);
   assert.deepEqual([metric(regressed, "report"), metric(regressed, "meals")], ["passed → passed ok", "passed → failed bad"]);
   assert.deepEqual([regressed.things.aReport.is, regressed.things.aMeals.is], ["is-landed", "is-stopped"]);
@@ -79,4 +95,41 @@ test("the film plays the example's run: two drafts, one approval, one refusal", 
   const skill = lesson.resources.find((block) => block.kind === "specimen").parts[0].code;
   assert.match(skill, /^---\nname: monthly-report\n/);
   assert.doesNotMatch(skill, /July|reports\//);
+});
+
+// The examples run offline with the standard library; python3 is skipped only where it is missing.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
+      timeout: 60000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+test("the figure grades, replays and admits as examples/61_skills_from_experience.py prints", (t) => {
+  const out = python(["-m", "examples.61_skills_from_experience"]);
+  if (out === null) return t.skip("python3 is not installed");
+  // Each trial's grade, and the draft it gives or not.
+  const graded = Object.fromEntries([...out.matchAll(/^([a-z]+-[a-z]+): (passed|failed): /gm)]
+    .map(([, id, outcome]) => [id, outcome]));
+  const end = frames.filter((state) => state.stage === "Grade").at(-1);
+  assert.deepEqual(Object.fromEntries([["july-report", "gJuly"], ["june-report", "gJune"], ["july-meals", "gMeals"]]
+    .map(([id, key]) => [id, end.things[key].is === "is-landed" ? "passed" : "failed"])), graded);
+  // Each held-out replay, without the draft and with it, as the metrics over the stage show it.
+  const replays = (name) => Object.fromEntries([...out.split(`admit ${name}?`)[1].matchAll(
+    /^ {2}(august-[a-z]+): (passed|failed) without it, (passed|failed) with it$/gm)].slice(0, 2)
+    .map(([, task, before, after]) => [task, `${before} → ${after}`]));
+  const shown = (state) => ({ "august-report": metric(state, "report").split(" ").slice(0, 3).join(" "),
+    "august-meals": metric(state, "meals").split(" ").slice(0, 3).join(" ") });
+  assert.deepEqual(shown(frames.filter((state) => state.stage === "Replay").at(-1)), replays("monthly-report"));
+  assert.deepEqual(shown(frames.filter((state) => state.stage === "Regress").at(-1)), replays("meals-total"));
+  // The call the reviewer approves, and what the Catalog reads at the end.
+  const [, call] = out.match(/approval asked: (admit_skill [a-z-]+): approved/);
+  assert.match(flowMarkup("experience"), new RegExp(`>${call}<`));
+  const [, listed] = out.match(/^catalog reads: (.+)$/m);
+  assert.equal(metric(frames.at(-1), "listed"), listed);
+  const [, staged] = out.match(/^staging: (.+)$/m);
+  assert.equal(metric(frames.at(-1), "staged"), staged);
 });

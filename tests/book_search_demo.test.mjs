@@ -2,6 +2,7 @@
 // each of the example's five questions its first three hits, with their scores, must be the ones the example prints.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CHUNKS, CONCEPTS, CONTEXTS, HANDBOOK, INDEXES, QUESTIONS, SEARCH_STAGES, explain, search, searchDemoMarkup }
   from "../book/learn/search-demo.mjs";
@@ -68,6 +69,14 @@ test("the demo draws every chunk once, the four indexes and the five questions, 
   assert.equal(markup.match(/data-index="/g).length, 4);
   assert.equal(markup.match(/data-preset="/g).length, QUESTIONS.length);
   assert.deepEqual(SEARCH_STAGES, ["BM25", "Vectors", "Hybrid", "Contextual"]);
+});
+
+test("on a phone a chunk keeps no room for a context its index does not read", () => {
+  // Under BM25, Vectors and Hybrid a chunk's context is not read, so on a phone it takes no room: each row is its
+  // name, its text and its score, and the rows grow only when Contextual reads the contexts (R08).
+  const css = readFileSync(new URL("book/learn/lesson-resources.css", root), "utf8");
+  const phone = css.slice(css.indexOf("@media (max-width: 640px) {\n  .sd-chunk"));
+  assert.match(phone.slice(0, phone.indexOf("\n}\n")), /\.sd-context:not\(\.is-read\) \{ display: none; \}/);
 });
 
 test("a fused chunk lists its ranks BM25 first, as fuse() keeps them", () => {

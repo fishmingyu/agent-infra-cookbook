@@ -1,0 +1,221 @@
+// One motion for every played figure: the lesson diagrams (lesson-diagram-motion.mjs) and the flow figures
+// (flow-motion.mjs) plan their changes with these tokens and play them with this runner. The settled frame owns the
+// content; these effects carry the reader's eye from what was on screen to it, and stop wherever playback stops, even
+// in the middle of a transfer.
+//
+// The tokens: a thing that appears, leaves or changes its words fades in place; a seek settles what has a place or a
+// size with one short glide; a transfer travels. On a time axis the clock is linear and equal units take equal time,
+// a share of the figure's own frame. The stylesheets mirror them as `--motion-*` in tokens.css.
+export const MOTION = {
+  fade: 200,
+  fadeEase: "ease-out",
+  grow: 480,
+  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
+  travel: 560,
+  travelEase: "cubic-bezier(0.32, 0, 0.22, 1)",
+  stagger: 120,
+  unit: 0.35,
+};
+// A thing on its way is seen whole for this share of its flight; then what it carries lands.
+export const LANDS = 0.83;
+// What a change of look animates: colours, and for a figure's lines and stores their strokes and fills.
+export const PAINT = ["color", "backgroundColor", "borderColor"];
+
+// The runner of one figure: every effect it starts, so a seek can clear them, Pause can hold them and the reader's
+// reduced-motion setting can drop them. `root` is the element whose effects, and CSS transitions, it pauses.
+export function motionRunner(root) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const running = new Set();
+  let held = [];
+
+  function animate(node, keyframes, duration, { delay = 0, easing = MOTION.fadeEase, finish = () => {} } = {}) {
+    const effect = node.animate(keyframes, { duration, delay, fill: "both", easing });
+    running.add(effect);
+    const clean = () => { running.delete(effect); finish(); };
+    effect.finished.then(() => { effect.cancel(); clean(); }, clean);
+    return effect;
+  }
+
+  function clear() {
+    for (const effect of running) effect.cancel();
+    running.clear();
+    held = [];
+    for (const ghost of root.querySelectorAll(".figure-ghost")) ghost.remove();
+  }
+
+  const shown = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === "visible";
+  const look = (node, keys = PAINT) => {
+    if (!node) return null;
+    const style = getComputedStyle(node);
+    return Object.fromEntries(keys.map(key => [key, style[key]]));
+  };
+  const fit = node => ["is-tight", "is-dot"].filter(name => node.classList.contains(name)).join(" ");
+  // Words as the reader sees them, read before the next frame is painted.
+  const words = node => {
+    if (!node || !node.textContent || !shown(node)) return null;
+    return { text: node.textContent, html: node.innerHTML, rect: node.getBoundingClientRect(), font: getComputedStyle(node).font,
+      fit: fit(node), ...look(node) };
+  };
+
+  const fadeIn = (node, delay, to = 1) => animate(node, [{ opacity: 0 }, { opacity: to }], MOTION.fade, { delay });
+  // What leaves stays where it was, as it was, while it fades; the settled frame has already let it go.
+  const fadeOut = (node, delay, was = {}) => animate(node,
+    [{ ...was, opacity: was.opacity ?? 1, visibility: "visible" }, { ...was, opacity: 0, visibility: "visible" }],
+    MOTION.fade, { delay });
+  // A changed look fades from the old to the new; until `delay` the old one holds.
+  const recolor = (node, was, delay, keys = PAINT) => {
+    if (!node || !was) return;
+    const now = getComputedStyle(node);
+    const from = {}, to = {};
+    for (const key of keys) if (was[key] !== undefined && was[key] !== now[key]) [from[key], to[key]] = [was[key], now[key]];
+    if (Object.keys(from).length) animate(node, [from, to], MOTION.fade, { delay });
+  };
+
+  // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
+  // With `apart`, as a status's words, which stand on one spot, the old words fade out over the first half of the
+  // time and the new ones fade in over the second, so two words never share the spot.
+  function crossfade(node, was, delay, { apart = false } = {}) {
+    if (!node) return;
+    const now = node.textContent && shown(node) ? node : null;
+    if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color || was.fit !== fit(now))) {
+      const ghost = document.createElement(node.tagName === "P" ? "p" : "span");
+      ghost.className = `figure-ghost ${was.fit}`.trim();
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.innerHTML = was.html;
+      node.after(ghost);
+      // It stands where the words stood, against the box it is placed in: its positioned ancestor, or the page. A
+      // figure scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+      const box = ghost.offsetParent && getComputedStyle(ghost.offsetParent).position !== "static" ? ghost.offsetParent : null;
+      const parent = box ? box.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
+      const edge = box ? [box.clientLeft, box.clientTop] : [0, 0];
+      const zoom = ghost.currentCSSZoom || 1;
+      Object.assign(ghost.style, {
+        left: `${(was.rect.left - parent.left) / zoom - edge[0]}px`, top: `${(was.rect.top - parent.top) / zoom - edge[1]}px`,
+        width: `${was.rect.width / zoom}px`, height: `${was.rect.height / zoom}px`, font: was.font, visibility: "visible",
+        ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
+      });
+      const half = apart ? MOTION.fade / 2 : MOTION.fade;
+      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], half, { delay, finish: () => ghost.remove() });
+      if (now && apart) animate(now, [{ opacity: 0 }, { opacity: 1 }], half, { delay: delay + half });
+      else if (now) fadeIn(now, delay);
+    } else if (!was && now) fadeIn(now, delay);
+  }
+
+  // Pause holds every effect where it stands, the stylesheet's own transitions too; Play lets them go on.
+  function pause() {
+    for (const effect of root.getAnimations({ subtree: true })) {
+      if (effect.playState !== "running") continue;
+      const instant = effect.currentTime;
+      effect.pause();
+      if (instant !== null) effect.currentTime = instant;
+      held.push(effect);
+    }
+  }
+  function resume() {
+    for (const effect of held) if (effect.playState === "paused") effect.play();
+    held = [];
+  }
+
+  return { reduced, running, animate, clear, shown, look, words, fadeIn, fadeOut, recolor, crossfade, pause, resume };
+}
+
+// The progress of an easing written as `cubic-bezier(x1, y1, x2, y2)` at a share `x` of its time.
+export function eased(curve, x) {
+  const [x1, y1, x2, y2] = curve.match(/[\d.]+/g).map(Number);
+  const at = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+  let [low, high] = [0, 1];
+  for (let step = 0; step < 24; step++) {
+    const mid = (low + high) / 2;
+    if (at(mid, x1, x2) < x) low = mid; else high = mid;
+  }
+  return at((low + high) / 2, y1, y2);
+}
+
+// How long a view that scrolls inside its card takes to glide to where what travels sets off, and the frame waits
+// for it: `travel`, where it must go farther than GLIDE_FROM; a shorter way it goes in step with the pill alone.
+export const GLIDE_FROM = 24;
+export const glideFor = (from, to) => Math.abs(to - from) > GLIDE_FROM ? MOTION.travel : 0;
+
+// The page goes to `to`, as a figure taller than the screen keeps what a frame changes in the room its held foot
+// leaves (timeline.mjs `roomFor`): over `travel` on its easing, as a view that scrolls inside its card glides, its
+// clock on `on`, an element of the figure whose effects Pause holds, so it stops with them; at once where `instant`.
+// It gives way to the reader: once the page stands anywhere but where the glide put it, it stops there. Returns how
+// long the frame waits for it, and a function that stops it.
+export function glidePage(to, { on, instant = false }) {
+  if (instant || Math.abs(to - scrollY) <= GLIDE_FROM) {
+    scrollTo({ top: to, behavior: instant ? "instant" : "smooth" });
+    return { wait: 0, stop: () => {} };
+  }
+  const from = scrollY;
+  const clock = on.animate([], { duration: MOTION.travel });
+  let frame = 0, at = from;
+  const stop = () => { cancelAnimationFrame(frame); clock.cancel(); };
+  const step = () => {
+    if (Math.abs(scrollY - at) > 2) return stop();
+    const share = Math.min(1, (clock.currentTime ?? MOTION.travel) / MOTION.travel);
+    scrollTo({ top: from + (to - from) * eased(MOTION.travelEase, share), behavior: "instant" });
+    at = scrollY;
+    frame = share < 1 ? requestAnimationFrame(step) : 0;
+  };
+  frame = requestAnimationFrame(step);
+  return { wait: MOTION.travel, stop };
+}
+
+// A view that goes from stop to stop as a frame's moves follow one another, as on a phone where they do not show at
+// once: `stops` are [time, position] in the frame's own time, in order. The view holds on each stop and glides on the
+// travel easing to the next, over `travel` or the time between them where that is shorter, so it arrives as the move
+// there starts. `get` and `set` read and move the view, a scroller's or the page's; the clock runs on `on`, an
+// element of the figure whose effects Pause holds, so it stops with them. It gives way to the reader: once the view
+// stands anywhere but where it put it, it stops there. Returns a function that stops it.
+export function panStops({ get, set, stops, on }) {
+  if (!stops.length) return () => {};
+  const total = Math.max(1, stops.at(-1)[0]);
+  const clock = on.animate([], { duration: total });
+  const from = get();
+  const at = (time) => {
+    let [since, held] = [0, from];
+    for (const [due, to] of stops) {
+      if (time >= due) { [since, held] = [due, to]; continue; }
+      const begin = Math.max(since, due - MOTION.travel);
+      return time <= begin ? held : held + (to - held) * eased(MOTION.travelEase, (time - begin) / (due - begin));
+    }
+    return held;
+  };
+  let frame = 0, last = from;
+  const stop = () => { cancelAnimationFrame(frame); clock.cancel(); };
+  const step = () => {
+    if (Math.abs(get() - last) > 2) return stop();
+    const time = clock.currentTime ?? total;
+    set(at(time));
+    last = get();
+    frame = time < total ? requestAnimationFrame(step) : 0;
+  };
+  frame = requestAnimationFrame(step);
+  return stop;
+}
+
+// A figure that scrolls inside its card goes with what travels, as on a phone: `scroller` comes to `start` as the
+// frame begins and holds there, so the source is seen to change and the pill to set off; then it scrolls on to
+// `end` in step with the pill, whose share of its way `share()` reads from where the pill stands, and arrives as the
+// pill lands. Where `wait` is set, the frame holds its motion that long while the view glides from where it stands
+// to `start` on the travel easing; the glide keeps its time on `on`, an element of the figure whose effects Pause
+// holds, so it stops with them. Else each step closes part of the gap, so the view never jumps, and it stops where
+// the pill stops, as under Pause. `done()` says the pill's motion is over. It returns a function that stops it.
+export function panAlong(scroller, { start, end, share, done, wait = 0, on = scroller }) {
+  let frame = 0, at = scroller.scrollLeft;
+  const from = at;
+  const clock = wait ? on.animate([], { duration: wait }) : null;
+  const step = () => {
+    const over = done();
+    const gone = clock ? Math.min(1, (clock.currentTime ?? wait) / wait) : 1;
+    if (!over && gone < 1) at = from + (start - from) * eased(MOTION.travelEase, gone);
+    else {
+      const target = over ? end : start + (end - start) * Math.max(0, Math.min(1, share() ?? 0));
+      at = Math.abs(target - at) < 0.5 ? target : at + (target - at) * 0.35;
+    }
+    scroller.scrollLeft = at;
+    frame = over && at === end ? 0 : requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+  return () => { cancelAnimationFrame(frame); clock?.cancel(); };
+}

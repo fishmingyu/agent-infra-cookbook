@@ -5,8 +5,8 @@ lessons follow ten stages, from a model request to an agent that improves itself
 evaluator: 24 core lessons (an introduction and 23 questions) and 28 optional deep dives, marked with an
 asterisk, in one order. Each lesson is one page: a figure, a film or a
 walkthrough of a concrete task, the idea to keep and further reading. The Tools
-lesson follows a definition, request, proposed call and correlated result
-without executing a real file read.
+lesson follows a definition, request, proposed call and correlated result, as
+example 03 runs them offline, with a scripted fixture in place of the function.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.

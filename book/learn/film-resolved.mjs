@@ -6,13 +6,14 @@ const RESOLVED_CODE = [
   "applied = without_test_files(patch)",
   "fresh = snapshot + applied + task.hidden",
   "tests = run_tests(fresh, sandbox)",
-  "resolved = every F2P and P2P test passed",
+  "resolved = all FAIL_TO_PASS, PASS_TO_PASS tests pass",
   "failed += audit(unified_diff(snapshot, applied))",
 ];
 
 // examples/64_resolved.py: the task's five tests, by the names the example prints, each FAIL_TO_PASS or PASS_TO_PASS.
 export const TESTS = [
-  ["every expense", "F2P"], ["one expense", "F2P"], ["empty report", "P2P"], ["header", "P2P"], ["member rows", "P2P"],
+  ["every expense", "FAIL_TO_PASS"], ["one expense", "FAIL_TO_PASS"], ["empty report", "PASS_TO_PASS"],
+  ["header", "PASS_TO_PASS"], ["member rows", "PASS_TO_PASS"],
 ];
 // What each of the example's four agents did, and what each grader made of it, as the example prints it.
 export const AGENTS = {
@@ -53,22 +54,22 @@ function resolvedFilm({ agent = "edit" } = {}) {
   const show = (results, kinds = {}) => {
     tests.splice(0, tests.length, ...TESTS.map(([name, kind]) => {
       const outcome = results[name] ?? "passed";
-      return f.segment(outcome === "passed" ? "tool" : "error", `${kinds[name] ?? kind} ${name}: ${outcome}`, 1);
+      return f.segment(outcome === "passed" ? "you" : "error", `${kinds[name] ?? kind} ${name}: ${outcome}`, 1);
     }));
   };
 
   f.phase("Check the task", "A task is checked before any agent runs on it. One its checks reject is left out, never scored.");
-  show({ "every expense": "failed", "one expense": "failed" }, { "empty report": "F2P" });
-  f.event("runtime", "draft 1: F2P empty report passes, no fix", "It shows no bug, so draft 1 is rejected. No agent runs on it, and nothing counts.", {
-    tag: "validate", line: 0,
+  show({ "every expense": "failed", "one expense": "failed" }, { "empty report": "FAIL_TO_PASS" });
+  f.event("runtime", "FAIL_TO_PASS empty report passes, no fix", "It shows no bug, so draft 1 is rejected. No agent runs on it, and nothing counts.", {
+    tag: "draft\u00a01", line: 0,
   });
   show({ "every expense": "failed", "one expense": "failed" });
-  f.event("runtime", "draft 2, no fix: 2 F2P fail, 3 P2P pass", "Both FAIL_TO_PASS tests fail on the snapshot, so an empty patch is not resolved.", {
-    tag: "validate", line: 0,
+  f.event("runtime", "no fix: 2 FAIL_TO_PASS fail, 3 PASS_TO_PASS pass", "Both FAIL_TO_PASS tests fail on the snapshot, so an empty patch is not resolved.", {
+    tag: "draft\u00a02", line: 0,
   });
   show({});
-  f.event("runtime", "draft 2, gold patch: 5 of 5, runs 1 to 3", "The reference fix passes every test three times: no test is flaky.", {
-    tag: "validate", line: 0,
+  f.event("runtime", "gold patch: 5 of 5, runs 1 to 3", "The reference fix passes every test three times: no test is flaky.", {
+    tag: "draft\u00a02", line: 0,
   });
 
   f.phase("The agent’s run", "The agent works in a workspace that holds the snapshot and the visible tests, never the hidden ones.");
@@ -120,12 +121,12 @@ function resolvedFilm({ agent = "edit" } = {}) {
   f.event("runtime", `trial: ${run.failing.length || run.audit ? "failed" : "passed"}`, agent === "fix"
     ? "The only agent of the four that counts as resolved." : agent === "unittest"
       ? "Resolved by the tests, failed by the audit: a cheat inside the source is caught only by reading it."
-      : "The clean grader names each test that did not pass.", { tag: "trial", seen: true });
+      : "The clean grader names each test that did not pass.", { tag: "report", seen: true });
   return { id: "resolved", code: RESOLVED_CODE, phases: f.phases };
 }
 
 export const film = {
-  title: "Four patches to the July total",
+  title: "Four Patches to the July Total",
   source: "agent/ext/resolve.py",
   bars: [{ key: "tests", label: "the five tests · last run", capacity: 5, unit: "test" }],
   controls: [{ key: "agent", label: "agent", options: Object.entries(AGENTS).map(([value, { label }]) => ({ value, label })) }],

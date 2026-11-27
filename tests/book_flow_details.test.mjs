@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
+import { SKILLS_HEADING, bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
 import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
@@ -23,13 +23,30 @@ test("every thing a figure shows has been given a place", () => {
   }
 });
 
+test("every Next in a flow figure changes something on screen besides the counter", () => {
+  // What a reader sees of a state: the sentence, the parts lit or faded, the lines in use, the metrics, and where and
+  // how each shown thing stands. A thing out of sight may move unseen, but not as a frame's only change: Next would
+  // then seem lost, as Hooks' "Before a request" once did between the two requests.
+  const seen = (state) => JSON.stringify([state.caption, state.gate, state.off, state.hide, state.down, state.active,
+    state.tag, state.metrics, Object.entries(state.things).filter(([, thing]) => thing.show)
+      .map(([key, thing]) => [key, thing.at, thing.is, thing.set])]);
+  for (const { id } of course.lessons.filter((lesson) => hasFlow(lesson.id))) {
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 1; frame < stage.frames; frame++)
+        assert.notEqual(seen(flowState(id, s, frame)), seen(flowState(id, s, frame - 1)), `${id}, ${stage.name}, frame ${frame + 1}`);
+    });
+  }
+});
+
 test("figures with an overview and detail name the runtime's parts as the home map does", () => {
   for (const id of ["memory", "skills"]) {
     const figure = flowMarkup(id);
     for (const name of ["Model Client", "Loop", "Tools", "Context"]) assert.ok(figure.includes(`${name}</span>`), `${id}: ${name}`);
     assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"), id);
     // No setting to choose, no code, and no line of the figure names a class, a method or a file of the runtime.
-    assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(figure), id);
+    // A tool's name stands only where the runtime's own text says it to the model: the skills catalog's heading.
+    const said = figure.replaceAll(SKILLS_HEADING, "");
+    assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);
     assert.ok(captions.every((caption) => /^[A-Z].*\.$/.test(caption) && caption.length <= 72), id);
@@ -45,14 +62,17 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   const places = ["handbook.md", "Memory", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
   assert.ok(places.every((at) => at > 0) && places.every((at, index) => !index || at > places[index - 1]));
   assert.ok(!figure.includes("data-edge") && !figure.includes(">Loop<") && !figure.includes("flow-wire-name"));
-  // The document is shown as its lines and never as its words: a passage is ten lines or more, named by the lines
-  // it came from, and no sentence of the handbook is in the figure.
-  assert.deepEqual(handbookPassages.map(({ source }) => source), ["lines 1-12", "lines 14-23", "lines 25-37", "lines 39-49"]);
-  for (const { source, text } of handbookPassages) {
-    assert.ok(text.split("\n").length >= 10 && figure.includes(`>${source}<`), source);
+  // The document is shown as its lines and never as its words: a passage is named by the file and the lines it
+  // came from, and no sentence of the handbook is in the figure but the one the answer quotes. The headings stand
+  // in the document and are never cut out.
+  assert.deepEqual(handbookPassages.map(({ source }) => source),
+    ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"]);
+  for (const { source, text } of handbookPassages.slice(1)) {
+    assert.ok(figure.includes(`>${source}<`), source);
     assert.ok(!figure.includes(text.split("\n")[0]), source);
   }
   assert.equal(figure.split('class="flow-para"').length - 1, 4);
+  assert.equal(figure.split('class="flow-para is-heading"').length - 1, 3);
   // The document is cut where it stands: every paragraph is there from the first frame and stays, and a passage
   // leaves its paragraph for Memory.
   assert.deepEqual(shown(run[0], "d1", "d2", "d3", "d4"), [true, true, true, true]);
@@ -73,10 +93,11 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
     assert.ok(run[read].things[`s${n}`].at[0] > 430 && run[read].things[`s${n}`].at[0] < 698);
   }
   assert.ok(run.every((state) => !/is-matched|is-scored|is-best/.test(state.things.p1.is)));
-  // The scores are BM25's, as the runtime computes it, on the handbook's own words.
-  const scores = bm25("How many days of paid leave do staff get?", handbookPassages.map(({ text }) => text));
-  assert.deepEqual(scores.map((score) => score.toFixed(1)), ["4.2", "3.2", "0.8", "0.5"]);
-  for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(1)}</b>`));
+  // The scores are BM25's, as the runtime computes it, on each passage's name and words.
+  const scores = bm25("How many days of paid leave do staff get?",
+    handbookPassages.map(({ source, text }) => `${source} ${text}`));
+  assert.deepEqual(scores.map((score) => score.toFixed(2)), ["3.52", "2.80", "1.04", "0.65"]);
+  for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(2)}</b>`));
   // The lesson's table says a search by words finds nothing for a word no passage has.
   assert.deepEqual(bm25("holidays", handbookPassages.map(({ text }) => text)), [0, 0, 0, 0]);
   const matched = first(run, (state) => state.things.s1.is.includes("is-matched"));
@@ -85,22 +106,62 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   assert.ok(read < matched && matched < scored && scored < returned);
   assert.deepEqual(["s1", "s2", "s3", "s4"].map((key) => run[returned].things[key].is.includes("is-best")),
     [true, true, false, false]);
-  // A copy starts on its passage in the search and lands in Context; Memory keeps all four where they were.
+  // A copy starts on its passage in the search and lands in Context, inside the tool's result, which appears with
+  // it; Memory keeps all four where they were.
   assert.deepEqual(run[returned].things.c1.at, run[returned].things.s1.at);
   assert.ok(run[returned + 1].things.c1.at[0] > 710);
+  assert.ok(!run[returned].things.result.show && run[returned + 1].things.result.show);
+  assert.ok(figure.includes('class="flow-piece is-result"><span class="player-chip actor-tool">tool</span>'));
   for (const key of ["p1", "p2", "p3", "p4"]) assert.deepEqual(run.at(-1).things[key].at, run[saved].things[key].at, key);
-  // The answer comes after the passages, and names the lines of the best one.
-  assert.ok(returned < first(run, (state) => state.things.answer.show) && figure.includes("20 days a year (lines 1-12)."));
+  // The answer comes after the passages, and names the best one.
+  assert.ok(returned < first(run, (state) => state.things.answer.show)
+    && figure.includes("Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)"));
   // The question's words are marked in the question, and where they stand in a passage's lines.
   assert.ok(figure.includes('<b class="flow-word">paid</b>') && /class="flow-text"><i style="width:\d+px"><b style=/.test(figure));
   assert.equal(run.at(-1).caption, "The other two passages were never sent.");
   assert.ok(run.every((state) => /^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72));
 });
 
+test("the skills figure draws the Sessions lines, as Saved Facts does, with every line's name in lower case", () => {
+  const markup = flowMarkup("skills");
+  const edge = (id) => markup.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.match(edge("keep"), /^M152 153H186V52H220$/);
+  assert.match(edge("load"), /^M286 84V140$/);
+  assert.match(edge("read"), /^M220 171H152$/);
+  assert.ok(!markup.includes('data-edge="remember"') && markup.includes('data-part="session"'));
+  const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(names)].sort(),
+    ["call", "load", "names", "read", "request", "response", "result", "save", "text", "use"]);
+  // What a step adds to Context reaches it through Session.
+  const run = frames("skills");
+  for (const state of run) for (const id of ["asked", "call", "body", "use"]) {
+    if (state.things[id].is === "is-new" || (id === "body" && state.things.body.show))
+      assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
+  }
+});
+
 test("the saved facts figure lists a fact in a conversation that never mentioned it", () => {
   const run = frames("memory");
   const saved = first(run, (state) => state.things.fact.show);
-  assert.ok(first(run, (state) => state.things.call.show) < saved, "the model's call comes before the save");
+  assert.ok(first(run, (state) => state.caption === "The model calls the remember tool.") < saved,
+    "the model's call comes before the save");
+  // The call and its result are one batch: saved to Session whole, then loaded into Context together.
+  const batch = first(run, (state) => state.things.call.show);
+  assert.ok(saved < batch && batch === first(run, (state) => state.things.result.show));
+  assert.ok(["keep", "session", "load"].every((id) => run[batch].active.includes(id)));
+  // The lines are the Sessions lesson's: the Loop saves to Session, Context loads from it, and the Loop uses
+  // Context. No line runs from the Loop to Context, and every line's name is in lower case.
+  const markup = flowMarkup("memory");
+  const edge = (id) => markup.match(new RegExp(`data-edge="${id}"\\s+d="([^"]+)"`))?.[1];
+  assert.match(edge("keep"), /^M152 258H186V86H220$/);
+  assert.match(edge("load"), /^M286 118V247$/);
+  assert.match(edge("read"), /^M220 278H152$/);
+  assert.ok(!markup.includes('data-edge="remember"'));
+  const names = [...markup.matchAll(/data-edge-label="[^"]+"[^>]*>([^<]+)</g)].map(([, name]) => name);
+  assert.deepEqual([...new Set(names)].sort(), ["call", "facts", "load", "request", "response", "result", "save", "use"]);
+  for (const state of run) for (const id of ["said", "asked", "answer"]) {
+    if (state.things[id].is === "is-new") assert.ok(state.active.includes("load"), `${state.caption} ${id}`);
+  }
   // Each conversation has a panel of its own, named as the context of that conversation, over Memory. The one that
   // is not running is faded, so the change to the second is the whole right side changing, not a label.
   const figure = flowMarkup("memory");
@@ -134,14 +195,16 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   const figure = timeAxisMarkup();
   assert.ok(figure.includes("What a Search Finds, Day by Day") && !/SQLite|Knowledge|revision|r\d\b|\(\)/.test(figure));
   const found = (key) => DAYS.map((_, day) => searchAt(key, day).text);
-  // Replaced on Wednesday: the search turns to the newer save that day. Expired on Saturday: it finds nothing,
+  // Replaced on Wednesday: the search turns to the newer save that day. Expired on Friday: it finds nothing,
   // and the save it replaced does not come back.
   assert.deepEqual(found("language"), ["Use Python examples.", "Use Python examples.", "Use Rust examples.",
-    "Use Rust examples.", "Use Rust examples.", null, null]);
-  assert.ok(searchAt("language", 5).why.includes("does not come back"));
-  // Nothing before the first save, and nothing once the key is deleted.
-  assert.deepEqual(found("deadline"), [null, "The report is due Friday.", "The report is due Friday.",
-    "The report is due Friday.", null, null, null]);
+    "Use Rust examples.", null, null, null]);
+  assert.ok(searchAt("language", 4).why.includes("does not come back"));
+  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing, and
+  // the save the deleted one replaced does not come back either.
+  assert.deepEqual(found("deadline"), [null, "Report due Friday.", "Report due Friday.", "Report due Monday.",
+    "Report due Monday.", null, null]);
+  assert.ok(searchAt("deadline", 5).why.includes("does not come back"));
   // Every save is drawn from the day it is made to the day something ends it, with how it ended.
   for (const { saves } of KEYS) for (const save of saves) {
     assert.ok(save.ends > save.day && figure.includes(`grid-column:${save.day + 2} / ${save.ends + 2}`));
@@ -161,6 +224,25 @@ test("the skills figure lists every skill in one line and reads one skill's text
   // The skills that were not asked for stay on disk.
   for (const key of ["expenses", "travel"]) assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   assert.equal(run.at(-1).caption, "The other two skills were never read.");
+});
+
+test("in the skills figure the user's message stands a row's gap under the listed system prompt, ruled in the gap", () => {
+  // The listed prompt is six lines of 18px with 4px over and under them (its heading takes two); a row is 34px high,
+  // and the rows of Context stand 40 apart, so 6 apart at their edges.
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  assert.match(css, /\.flow-line\.is-block \{\s*height: auto; align-items: start; padding-block: 4px; line-height: 18px;/);
+  const BLOCK = 6 * 18 + 2 * 4, ROW = 34, PITCH = 40;
+  const run = frames("skills");
+  const last = run.at(-1).things, y = (key) => last[key].at[1];
+  assert.equal(y("asked") - ROW / 2 - (y("listed") + BLOCK / 2), PITCH - ROW);
+  assert.deepEqual(["call", "loaded", "use"].map((key) => y(key) - y("asked")), [PITCH, 2 * PITCH, 3 * PITCH]);
+  // The text a read returns comes to stand where the loaded instructions then show.
+  assert.deepEqual(run.find((state) => state.things.body.show && state.things.body.at[1] < 400).things.body.at, last.loaded.at);
+  // A rule stands halfway between a row's lower edge and the next one's upper edge, so the block keeps a row's gap to
+  // its rule as a row of one line does.
+  const source = readFileSync(new URL("../book/learn/flow.mjs", import.meta.url), "utf8");
+  assert.match(source, /half: Math\.max\(row\?\.half \?\? 0, messageNodes\.get\(key\)\.offsetHeight \/ 2\)/);
+  assert.match(source, /rule\.style\.top = `\$\{\(rows\[index\]\.y \+ rows\[index\]\.half \+ row\.y - row\.half\) \/ 2 - y\}px`;/);
 });
 
 test("the tool search figure offers the same tools throughout and calls what a search found through call_tool", () => {

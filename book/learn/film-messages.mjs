@@ -1,11 +1,12 @@
 import { plural, recorder } from "./film-kit.mjs";
 
+// examples/66_message_history.py, lines 32 to 42, without the lines that print.
 const MESSAGES_CODE = [
-  'messages = [{"role": "user", "content": intro}]',
+  'messages = [{"role": "user", "content": INTRO}]',
   "raw = client.chat(messages, model=MODEL)",
   "r = extract_response(raw, include_message=True)",
   'messages.append(r["message"])',
-  'messages.append({"role": "user", "content": ask})',
+  'messages.append({"role": "user", "content": ASK})',
   "sent = messages if history else messages[-1:]",
   "raw = client.chat(sent, model=MODEL)",
 ];
@@ -28,7 +29,7 @@ function messagesFilm({ history = true } = {}) {
   const commit = () => kept.forEach((m) => delete m.pending);
 
   f.phase("Turn 1", "The app sends its list and the model answers from it, keeping no record. The app must keep the reply itself.");
-  kept.push(f.segment("you", "my name is Ada", 1));
+  kept.push(f.segment("you", "My name is Ada.", 1));
   f.event("you", '"My name is Ada."', 'You type the first message. The app keeps it in its list, messages, with role "user".', {
     size: "+1 msg",
     seen: true,
@@ -60,8 +61,8 @@ function messagesFilm({ history = true } = {}) {
   );
   // Nothing of the first request is left: the next one is built from the app's list alone.
   send([]);
-  kept.push(f.segment("you", "what is my name?", 1));
-  f.event("you", '"What is my name?"', "Your second message joins the app's list, which now holds 3 messages.", {
+  kept.push(f.segment("you", "What is my name?", 1));
+  f.event("you", '"What is my name?"', "Your second message joins the app’s list, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
     line: 4,
@@ -77,7 +78,7 @@ function messagesFilm({ history = true } = {}) {
     { ...APP, line: 6 },
   );
   if (!history) {
-    f.event("runtime", '"My name is Ada." · left out of the request', "The fact is still in the app's list. It never leaves the app, so the model cannot read it.", {
+    f.event("runtime", '"My name is Ada." · left out of the request', "The fact is still in the app’s list. It never leaves the app, so the model cannot read it.", {
       ...APP,
       skipped: true,
       line: 5,
@@ -90,7 +91,7 @@ function messagesFilm({ history = true } = {}) {
       ? "The model finds the name in the request it was sent. Conversation memory is the list your program keeps and resends."
       : "The model answered correctly from what it was sent. The bug is the line that built the request.",
   );
-  kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know.", 1, { pending: true }));
+  kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know your name.", 1, { pending: true }));
   f.event(
     "model",
     history ? '"Your name is Ada."' : `"I don't know your name."`,
@@ -105,7 +106,7 @@ function messagesFilm({ history = true } = {}) {
     'messages.append(r["message"]) · 4 msgs',
     history
       ? "The list grows by one exchange per turn. The next request will carry all 4 messages, plus the new one."
-      : "The app's list is complete and correct. It just was not sent.",
+      : "The app’s list is complete and correct. It just was not sent.",
     { ...APP, size: "+1 msg", line: 3 },
   );
   return { id: "messages", code: MESSAGES_CODE, phases: f.phases };
@@ -113,7 +114,8 @@ function messagesFilm({ history = true } = {}) {
 
 export const film = {
   title: "The Model Keeps No History",
-  source: "agent/model/client.py",
+  source: "examples/66_message_history.py",
+  lines: [32, 42],
   // One line of head, the setting at its right, and the two bars named at their left: what this request holds,
   // and the history the app keeps.
   lean: true,

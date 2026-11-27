@@ -1,14 +1,13 @@
-import { highlightJSON } from "./highlight.mjs";
+import { watchEdges } from "./edges.mjs";
+import { glidePage } from "./figure-motion.mjs";
+import { hangingLines, hangStyle, highlightJSON } from "./highlight.mjs";
 import { map, outside, part, sides } from "./lead-ins.mjs";
+import { holdFoot, PLAY_WORDS, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const arrow = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 8h19m-6-5 6 5-6 5"/></svg>`;
-const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 const check = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>`;
-const json = value => highlightJSON(JSON.stringify(value, null, 2));
 
 export const REPORT_SCHEMA = {
   type: "object",
@@ -19,7 +18,7 @@ export const REPORT_SCHEMA = {
 export const REPORT = { title: "Travel report", total: 125 };
 export const REPORT_REQUEST = {
   model: "your-model",
-  messages: [{ role: "user", content: "Summarize travel costs: train $80 and hotel $45." }],
+  messages: [{ role: "user", content: "Summarise travel costs: train $80 and hotel $45." }],
   response_format: { type: "json_schema", json_schema: { name: "report", strict: true, schema: REPORT_SCHEMA } },
 };
 export function answerTool(schema) {
@@ -159,16 +158,37 @@ export const TOOL_ERROR = {
 };
 export const TOOL_RETRY_REQUEST = { messages: [REPORT_REQUEST.messages[0], badMessage, TOOL_ERROR] };
 
-// The second figure plays on the parts of the runtime: where each stands, as the left and top of a 148 by 44 box,
-// and which of them talk. One box rides the arrows from part to part as the steps go.
-const SPOT = { interface: [0, 0], loop: [338, 0], tools: [676, 0], client: [338, 100], model: [676, 100] };
+// The second figure plays on the parts of the runtime: where each stands, as the left and top of its box, and which
+// of them talk. One box rides the arrows from part to part as the steps go. At full width the parts stand in two rows;
+// a narrower figure closes up its columns while the widest box still rests on a line between two parts, and narrower
+// still the parts stand in three rows of two. Where even then a line is shorter than the box, the box travels as a
+// dot: a name is shown whole or not at all.
 const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["client", "model"]];
 const NAMES = { interface: "Interface", loop: "Loop", tools: "Tools", client: "Model Client" };
-const centre = id => [SPOT[id][0] + 74, SPOT[id][1] + 22];
+// The widest box, "prompt + schema" (130px), and a pixel either side of it on a line.
+const REST = 132;
+// The least width a part of the three-row layout takes: Model Client's mark and name, 113px, and 4px each side, as a
+// small phone pads a part (structured-output.css).
+const PART_LEAST = 121;
+export function toolLayout(width = 824) {
+  const pitch = Math.min(338, (width - 148) / 2);
+  if (pitch - 148 - 16 >= REST) {
+    return { name: "wide", part: 148, width: 2 * pitch + 148, height: 144, spot: { interface: [0, 0], loop: [pitch, 0],
+      tools: [2 * pitch, 0], client: [pitch, 100], model: [2 * pitch, 100] } };
+  }
+  // On a small phone the parts narrow, as far as Model Client's name allows, so the two columns and the 40px between
+  // them fit the card and the map does not scroll (R7-09).
+  const part = Math.max(PART_LEAST, Math.min(132, Math.floor((width - 40) / 2)));
+  const right = Math.max(width - part, part + 40);
+  return { name: right - part - 16 >= REST ? "narrow" : "dot", part, width: right + part, height: 236,
+    spot: { interface: [0, 0], loop: [0, 96], tools: [right, 96], client: [0, 192], model: [right, 192] } };
+}
+const WIDE = toolLayout();
+const centre = (id, layout = WIDE) => [layout.spot[id][0] + layout.part / 2, layout.spot[id][1] + 22];
 const at = ([x, y]) => `translate(calc(${x}px - 50%), calc(${y}px - 50%))`;
 /** The way a step's box travels: its length, and each part it passes with how far along that is, 0 to 1. */
-export function carryWay(frame) {
-  const points = frame.path.map(centre);
+export function carryWay(frame, layout = WIDE) {
+  const points = frame.path.map(id => centre(id, layout));
   const lengths = points.slice(1).map(([x, y], index) => Math.hypot(x - points[index][0], y - points[index][1]));
   const length = lengths.reduce((sum, value) => sum + value, 0);
   let gone = 0;
@@ -176,8 +196,8 @@ export function carryWay(frame) {
     ({ point, offset: index ? (gone += lengths[index - 1]) / length : 0 })) };
 }
 // Where the box stands when a step is shown without motion: on the last arrow of its way.
-const carryRest = frame => {
-  const [[ax, ay], [bx, by]] = frame.path.slice(-2).map(centre);
+const carryRest = (frame, layout = WIDE) => {
+  const [[ax, ay], [bx, by]] = frame.path.slice(-2).map(id => centre(id, layout));
   return [(ax + bx) / 2, (ay + by) / 2];
 };
 // A step lasts as long as its box travels, and then holds.
@@ -226,7 +246,7 @@ function toolJSONLines(source, frame, definition = false, writing = false) {
     const inside = token => field && frame.highlight && token === value
       ? `<mark class="so-value-${frame.highlight}">${token}</mark>` : token;
     const caret = writing && index === lines.length - 1 ? '<i class="so-tool-caret" aria-hidden="true"></i>' : "";
-    return `<span data-tool-line="${index}" class="so-tool-json-line${active ? " is-active" : ""}">${
+    return `<span data-tool-line="${index}" class="so-tool-json-line${active ? " is-active" : ""}"${hangStyle(line)}>${
       highlightJSON(line, inside)}${caret}</span>`;
   }).join("");
 }
@@ -268,7 +288,7 @@ function decodingView(frame) {
         <div class="so-probability-bar" aria-hidden="true"><i style="transform:scaleX(${probability})"></i></div>
         <span class="so-token-reason${frame.masked ? "" : " is-unrevealed"}">${escape(item.reason)}</span></div>`;
     }).join("");
-  return `<div class="so-provider"><div class="so-provider-head"><h3>Model generation</h3>${schemaMap()}</div>
+  return `<div class="so-provider"><div class="so-provider-head">${schemaMap()}</div>
     <div class="so-pipeline"><span class="so-stage-indicator" aria-hidden="true"></span>${steps.map((label, index) =>
       `${index ? `<span class="so-arrow">${arrow}</span>` : ""}
       <div class="so-stage${stageIndex[frame.phase] === index ? " is-active" : ""}">${label}</div>`).join("")}</div>
@@ -285,28 +305,36 @@ function decodingView(frame) {
 
 const cross = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>';
 // Each link is one line with a head at both ends: things go both ways along it.
-const stageLines = () => LINKS.map(([from, to]) => {
-  const [ax, ay] = SPOT[from], [bx, by] = SPOT[to];
+const stageLines = layout => LINKS.map(([from, to]) => {
+  const [ax, ay] = layout.spot[from], [bx, by] = layout.spot[to], half = layout.part / 2, end = ax + layout.part;
   return ay === by
-    ? `<path d="M${ax + 156} ${ay + 22}H${bx - 8}M${ax + 162} ${ay + 18}l-6 4 6 4M${bx - 14} ${ay + 18}l6 4-6 4"/>`
-    : `<path d="M${ax + 74} ${ay + 50}V${by - 6}M${ax + 70} ${ay + 56}l4-6 4 6M${ax + 70} ${by - 12}l4 6 4-6"/>`;
+    ? `<path d="M${end + 8} ${ay + 22}H${bx - 8}M${end + 14} ${ay + 18}l-6 4 6 4M${bx - 14} ${ay + 18}l6 4-6 4"/>`
+    : `<path d="M${ax + half} ${ay + 50}V${by - 6}M${ax + half - 4} ${ay + 56}l4-6 4 6M${ax + half - 4} ${
+      by - 12}l4 6 4-6"/>`;
 }).join("");
-// What Tools found stands under it: nothing until a call has been checked.
-function toolStage(frame) {
+// What Tools found stands under it: nothing until a call has been checked. Its words are wider than Tools, which
+// stands at the figure's right edge in every layout, so it keeps to that edge and never passes it.
+function toolStage(frame, layout = WIDE) {
   const verdict = frame.accepted ? ["yes", check, "Matches the schema"]
     : frame.phase === "reject" ? ["no", cross, frame.error.replace(/\.$/, "")] : ["", "", ""];
-  return `<div class="so-map-frame"><div class="so-map" role="img" aria-label="The parts the answer passes between">
-    <svg viewBox="0 0 824 144" width="824" height="144" aria-hidden="true">${stageLines()}</svg>
+  const [tx, ty] = layout.spot.tools;
+  const place = `left:${tx + layout.part}px;top:${ty + 52}px;--so-verdict-x:-100%`;
+  return `<div class="so-map-frame" data-scroll-name="The parts the answer passes between">
+    <div class="so-map${layout.name === "dot" ? " is-dot" : ""}" data-layout="${
+    layout.name}:${layout.width}" style="width:${layout.width}px;height:${layout.height}px" role="img"
+    aria-label="The parts the answer passes between">
+    <svg viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}"
+      aria-hidden="true">${stageLines(layout)}</svg>
     <span class="sf-box so-carry${frame.error ? " is-error" : ""}" data-tool-carry style="transform:${
-      at(carryRest(frame))}">${escape(frame.carry)}</span>
-    ${Object.entries(SPOT).map(([id, [x, y]]) => `<span class="so-spot" style="left:${x}px;top:${y}px">${
-      id === "model" ? outside("Model") : part(id, NAMES[id])}</span>`).join("")}
-    <span class="so-verdict${verdict[0] ? ` is-${verdict[0]}` : ""}" data-tool-verdict>${verdict[1]}<span>${
-      escape(verdict[2])}</span></span>
+      at(carryRest(frame, layout))}">${escape(frame.carry)}</span>
+    ${Object.entries(layout.spot).map(([id, [x, y]]) => `<span class="so-spot" style="left:${x}px;top:${y}px;width:${
+      layout.part}px">${id === "model" ? outside("Model") : part(id, NAMES[id])}</span>`).join("")}
+    <span class="so-verdict${verdict[0] ? ` is-${verdict[0]}` : ""}" data-tool-verdict style="${place}">${
+      verdict[1]}<span>${escape(verdict[2])}</span></span>
   </div></div>`;
 }
-export function toolCallMarkup(frame) {
-  return `${toolStage(frame)}<div class="so-tool-json-flow">
+export function toolCallMarkup(frame, layout = WIDE) {
+  return `${toolStage(frame, layout)}<div class="so-tool-json-flow">
     <section class="so-tool-json-pane"><div class="so-tool-pane-heading"><h3>Tool definition</h3></div>
       <pre class="so-tool-json"><code data-tool-definition>${
         toolJSONLines(toolDefinitionText(), frame, true)}</code></pre>
@@ -320,24 +348,63 @@ export function toolCallMarkup(frame) {
   </div>`;
 }
 
+// What a step ends on, by its phase, where the figure is taller than the room a phone's held foot leaves
+// (followStep): the stage and the tokens it weighs, the text it writes; the definition the request offers, the call
+// the model writes as it writes it, the lines Tools checks against each other, and Tools' verdict on the map.
+const DECODING_EFFECT = { prefix: ".so-pipeline, .so-generated", append: ".so-pipeline, .so-generated",
+  score: ".so-pipeline, .so-candidate-row", filter: ".so-pipeline, .so-candidate-row",
+  sample: ".so-pipeline, .so-candidate-row", complete: ".so-generated, .so-candidate-row" };
+const CALL = ".so-tool-json-pane:last-child";
+export const TOOL_EFFECT = { send: ".so-tool-json-pane:first-child .is-active", call: CALL, retry: CALL,
+  inspect: ".so-tool-json .is-active", reject: ".so-map-frame", accept: ".so-map-frame" };
 const scenes = {
-  decoding: { name: "constrained decoding", frames: DECODING_FRAMES, view: decodingView },
-  tool: { name: "answer via tool call", frames: TOOL_FRAMES, view: toolCallMarkup },
+  decoding: { name: "constrained decoding", title: "The Model Writes the Report’s Total, One Token at a Time",
+    frames: DECODING_FRAMES, view: decodingView, effect: DECODING_EFFECT },
+  tool: { name: "answer via tool call", title: "A Total Sent as a String Goes Back for Another Try",
+    frames: TOOL_FRAMES, view: toolCallMarkup, effect: TOOL_EFFECT },
 };
+// A figure is a stage: its title in a band over the scene, and its caption over the transport in a band under it,
+// with the step it stands on and the last; the two are one foot (`figure-foot`), which a figure taller than the
+// screen holds at the screen's foot (holdFoot), so they never part or overlap.
 function figure(id) {
   const scene = scenes[id];
-  return `<figure class="so-figure" data-output-figure="${id}" aria-label="${escape(scene.name)}">
+  return `<figure class="so-figure" data-output-figure="${id}" aria-labelledby="so-${id}-figure">
+    <header class="so-head"><h3 id="so-${id}-figure">${escape(scene.title)}</h3></header>
     <div class="so-animation">${scene.view(scene.frames[0])}</div>
-    <figcaption class="so-caption-stack">${scene.frames.map((frame, index) =>
+    <figcaption class="figure-foot"><div class="so-caption-stack">${scene.frames.map((frame, index) =>
       `<p data-output-caption="${index}" class="${index === 0 ? "is-current" : ""}" aria-hidden="${index !== 0}">${
-        captionHTML(frame.caption)}</p>`).join("")}</figcaption>
-    <div class="so-controls"><div class="so-transport"><button class="button secondary" type="button"
-      data-output-step-to="-1" aria-label="Previous step" title="Previous step">${stepIcon(false)}</button><button
-      class="button primary" type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button
-      class="button secondary" type="button" data-output-step-to="1" aria-label="Next step"
-      title="Next step">${stepIcon(true)}</button></div><input type="range" min="0" max="${scene.frames.length - 1}"
-      step="1" value="0" aria-label="${scene.name} position"></div>
+        captionHTML(frame.caption)}</p>`).join("")}</div>
+    ${timelineMarkup(timelinePlan([{ name: scene.name, frames: scene.frames.length }]), 0, {
+      // Every figure's transport, over a plain track: the steps are one run, not stages.
+      marks: false, step: "step", label: `${scene.name} position`, max: scene.frames.length - 1 })}</figcaption>
   </figure>`;
+}
+
+// What examples/13_output.py prints, row for row: the runtime asks for an answer that matches a schema, checks each
+// answer with parse_output, and sends one that fails back to the model as a notice that says what is wrong.
+// tests/book_output.test.mjs runs the example and compares.
+export const COOKBOOK_RUN = {
+  task: "Return France's population as a JSON object.",
+  messages: [
+    ["assistant", "France has about 68 million people."],
+    ["notice", "[Output check] the answer is not JSON: Expecting value: line 1 column 1 (char 0). Answer again with"
+      + " only the JSON."],
+    ["assistant", '{"country": "France", "population": "68 million"}'],
+    ["notice", "[Output check] the answer does not match the schema: $.population should be number, not string."
+      + " Answer again with only the JSON."],
+    ["assistant", '```json\n{"country": "France", "population": 68000000}\n```'],
+  ],
+  output: "{'country': 'France', 'population': 68000000}",
+  turns: 3,
+};
+const ROLE_ACTOR = { user: "you", assistant: "model", notice: "runtime" };
+function cookbookRun() {
+  const row = (role, text) => `<li${role === "notice" ? ' class="is-aside"' : ""}><span class="player-chip actor-${
+    ROLE_ACTOR[role]}">${role}</span><code>${escape(text)}</code></li>`;
+  return `<ol class="concept-rows so-run" aria-label="The messages of example 13’s run">${row("user", COOKBOOK_RUN.task)}${
+    COOKBOOK_RUN.messages.map(([role, text]) => row(role, text)).join("")}</ol>
+    <p class="so-run-result"><code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${
+      COOKBOOK_RUN.turns} model turns.</p>`;
 }
 
 export function requestParts() {
@@ -364,19 +431,19 @@ export function structuredOutputMarkup() {
         <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
-          <pre class="so-request-context"><code>${highlightJSON(requestParts().before)}</code></pre>
-          <pre class="so-request-focus"><code>${highlightJSON(requestParts().schema)}</code></pre>
-          <pre class="so-request-context"><code>${highlightJSON(requestParts().after)}</code></pre>
+          <pre class="so-request-context"><code>${hangingLines(requestParts().before)}</code></pre>
+          <pre class="so-request-focus"><code>${hangingLines(requestParts().schema)}</code></pre>
+          <pre class="so-request-context"><code>${hangingLines(requestParts().after)}</code></pre>
         </div></div><span class="so-arrow" aria-hidden="true">${arrow}</span>
         <div class="so-example"><h3>Response · Answer</h3><span>JSON in <code>message.content</code></span>
-          <pre><code>${json(REPORT)}</code></pre></div></div>
+          <pre><code>${hangingLines(JSON.stringify(REPORT, null, 2))}</code></pre></div></div>
     </section>
     <section class="so-section" aria-labelledby="so-formats-title">
       <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>
         <p class="so-subtitle">An answer to the same request under each setting, and what a program can count on</p></div>
       ${formatsMarkup()}
-      <aside class="so-note" role="note"><p>Valid JSON can still be the wrong shape:
-        <code>"total": "125"</code> is a string where the schema asks for a number.</p></aside>
+      <p class="so-note">Valid JSON can still be the wrong shape:
+        <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
@@ -392,17 +459,21 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-tool-title">
       <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
-        <p class="so-subtitle">The same schema, as a tool's input</p></div>
+        <p class="so-subtitle">The same schema, as a tool’s input</p></div>
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
         <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it.</p>
       ${figure("tool")}
-      <p class="so-footnote">This example shows validation and retry.</p>
+      <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
+        Tools catches it.</p>
     </section>
     <section class="so-section so-conclusion" aria-labelledby="so-example-title">
-      <h2 id="so-example-title">In this cookbook</h2>
-      <p>The runtime sends <code>response_format</code>, then <strong>validates JSON and retries</strong>.</p>
-      <aside class="so-note" role="note"><p>Format does not verify facts.
-        Check values against the source data.</p></aside>
+      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
+        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
+      <p><code>output_schema</code> asks for the schema in <code>response_format</code>, and
+        <code>parse_output</code> checks each answer; one that fails goes back to the model as a
+        <strong>notice</strong> that says what is wrong. Example 13’s scripted model needs three answers:</p>
+      ${cookbookRun()}
+      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
 }
@@ -454,6 +525,9 @@ function updateChoices(host, fresh) {
 }
 
 function updateTool(host, fresh) {
+  // A figure that changed width stands its parts again for the width it has.
+  const map = host.querySelector(".so-map"), fitted = fresh.querySelector(".so-map");
+  if (map.dataset.layout !== fitted.dataset.layout) map.replaceWith(fitted.cloneNode(true));
   for (const selector of ["[data-tool-definition]", "[data-tool-response]"]) {
     const live = host.querySelector(selector), next = fresh.querySelector(selector);
     [...next.children].forEach((line, index) => {
@@ -476,9 +550,9 @@ export function mountStructuredOutput(root) {
   for (const figure of root.querySelectorAll("[data-output-figure]")) {
     const scene = scenes[figure.dataset.outputFigure];
     const host = figure.querySelector(".so-animation");
-    const play = figure.querySelector("[data-output-play]");
+    const play = figure.querySelector('[data-tw="play"]');
     const position = figure.querySelector('input[type="range"]');
-    const [back, next] = figure.querySelectorAll("[data-output-step-to]");
+    const [back, next] = figure.querySelectorAll('[data-tw="frame-back"], [data-tw="frame-next"]');
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const animations = new Set(), valueTweens = new Map();
     let valueFrame = 0, renderId = 0, begun = false;
@@ -597,21 +671,53 @@ export function mountStructuredOutput(root) {
     function controls() {
       const frame = scene.frames[index];
       position.value = index;
+      position.style.setProperty("--fill", `${index / (scene.frames.length - 1) * 100}%`);
       position.setAttribute("aria-valuetext",
         `${captionText(frame.caption)} Step ${index + 1} of ${scene.frames.length}.`);
-      const action = running ? "Pause" : index === scene.frames.length - 1 ? "Replay" : "Play";
-      play.textContent = action; play.setAttribute("aria-label", `${action} ${scene.name}`);
+      timecode(figure, index, scene.frames.length - 1);
+      const action = running ? "pause" : index === scene.frames.length - 1 ? "replay" : "play";
+      playState(play, action); play.setAttribute("aria-label", `${PLAY_WORDS[action]} ${scene.name}`);
       back.disabled = index === 0; next.disabled = index === scene.frames.length - 1;
     }
-    function render(moving = false) {
+    // A figure taller than the screen, as both are on a phone, keeps what a step changes in the room its held foot
+    // leaves (roomFor): its scene where that fits, else what the step ends on (`effect`), else the scene's top. The
+    // page glides there as a lesson diagram's does, and under Play or a step the step's motion holds until the page
+    // is there (R7-03).
+    let stopGlide = () => {}, holding = 0;
+    function followStep(frame, smooth) {
+      stopGlide();
+      clearTimeout(holding);
+      const effect = scene.effect[frame.phase];
+      const ends = effect ? [...host.querySelectorAll(effect)].map(node => node.getBoundingClientRect()) : [];
+      const to = roomFor(figure, [host.getBoundingClientRect()], ends);
+      if (to === null) return 0;
+      const glide = glidePage(to, { on: figure, instant: motion.matches });
+      stopGlide = glide.stop;
+      if (!smooth || !glide.wait) return 0;
+      const held = sceneAnimations().filter(animation => animation.playState === "running");
+      held.forEach(animation => animation.pause());
+      const playing = running;
+      holding = setTimeout(() => {
+        if (playing && !running) return;
+        held.forEach(animation => animation.playState === "paused" && animation.play());
+        if (valueTweens.size && !valueFrame) valueFrame = requestAnimationFrame(updateValues);
+      }, glide.wait);
+      return glide.wait;
+    }
+    // Returns how long the step's motion holds while the page glides to it (`follow`).
+    function render(moving = false, { follow = moving } = {}) {
+      // A step taken while the last one still moves shows its frame settled: the motion it cuts short started from
+      // a frame that is no longer the one before.
+      const interrupted = animations.size > 0 || sceneAnimations().some(animation => animation.playState !== "finished");
       renderId += 1;
-      const frame = scene.frames[index], smooth = moving && !motion.matches;
+      const frame = scene.frames[index], smooth = moving && !motion.matches && !interrupted;
       if (!smooth) { cancelMotion(); host.classList.add("so-instant"); }
       const oldOutputWidth = host.querySelector(".so-generated-text")?.getBoundingClientRect().width;
       const sourceNode = smooth && frame.appended && previous.selected === frame.appended
         ? host.querySelector(".so-candidate.is-selected [data-output-token]") : null;
       const source = sourceNode?.getBoundingClientRect();
-      const template = document.createElement("template"); template.innerHTML = scene.view(frame);
+      const layout = scene === scenes.tool ? toolLayout(host.querySelector(".so-map-frame").clientWidth) : undefined;
+      const template = document.createElement("template"); template.innerHTML = scene.view(frame, layout);
       const fresh = template.content;
       if (scene === scenes.decoding) {
         updateDecoding(host, fresh, frame, previous);
@@ -626,8 +732,12 @@ export function mountStructuredOutput(root) {
         updateTool(host, fresh);
         // Before the first step the box is still under the part it leaves from. A step played rides its way and
         // ends under the part it reaches; a step only shown stands on the last arrow of its way.
-        const carry = host.querySelector("[data-tool-carry]"), way = carryWay(frame), waiting = index === 0 && !begun;
-        carry.style.transform = at(waiting ? way.points[0].point : smooth ? way.points.at(-1).point : carryRest(frame));
+        const carry = host.querySelector("[data-tool-carry]"), way = carryWay(frame, layout);
+        const waiting = index === 0 && !begun;
+        // Before the first step the box waits unseen under the part it leaves from, out of the accessibility tree too.
+        carry.style.visibility = waiting ? "hidden" : "";
+        carry.style.transform = at(waiting ? way.points[0].point
+          : smooth ? way.points.at(-1).point : carryRest(frame, layout));
         if (smooth && !waiting) {
           animate(carry, way.points.map(({ point, offset }) => ({ transform: at(point), offset })),
             { duration: frame.duration - TOOL_MOTION.hold, easing: "cubic-bezier(.4,0,.6,1)" });
@@ -659,6 +769,7 @@ export function mountStructuredOutput(root) {
       }
       if (!smooth) { host.getBoundingClientRect(); host.classList.remove("so-instant"); }
       previous = frame; controls();
+      return follow ? followStep(frame, smooth) : 0;
     }
     function schedule() {
       due = performance.now() + remaining;
@@ -674,7 +785,7 @@ export function mountStructuredOutput(root) {
       if (!figure.isConnected || document.hidden) { pause(); return; }
       index += 1; remaining = frameDuration(scene.frames[index]);
       if (index === scene.frames.length - 1) running = false;
-      render(true);
+      remaining += render(true);
       if (running) schedule();
     }
     function toggle() {
@@ -683,25 +794,24 @@ export function mountStructuredOutput(root) {
         index = 0; begun = false; remaining = frameDuration(scene.frames[0]); render();
       }
       running = true;
-      if (scene === scenes.tool && index === 0 && !begun) { begun = true; render(true); }
+      if (scene === scenes.tool && index === 0 && !begun) { begun = true; remaining += render(true); }
       for (const animation of sceneAnimations()) animation.play();
       if (valueTweens.size && !valueFrame) valueFrame = requestAnimationFrame(updateValues);
-      const box = figure.getBoundingClientRect();
-      if (box.top < 80 || box.bottom > innerHeight - 12) scrollTo({ top: scrollY + box.top - 80,
-        behavior: motion.matches ? "auto" : "smooth" });
       controls(); schedule();
     }
+    // A drag passes many steps: the page follows once, to the step it is let go at.
     function seek() {
       clearTimeout(timer); running = false; index = Number(position.value); begun = index !== 0;
       remaining = frameDuration(scene.frames[index]); render();
     }
-    // One step: on plays the step's own motion, back shows the step before as it ended.
+    const settle = () => followStep(scene.frames[index], false);
+    // One step: on goes to the next step and plays its motion, back shows the step before as it ended. Play plays
+    // the step the figure stands on.
     function step(event) {
-      const by = Number(event.currentTarget.dataset.outputStepTo);
+      const by = event.currentTarget.dataset.tw === "frame-next" ? 1 : -1;
       clearTimeout(timer); running = false;
-      if (by > 0 && scene === scenes.tool && index === 0 && !begun) begun = true;
-      else { index = Math.max(0, Math.min(scene.frames.length - 1, index + by)); begun = begun || index !== 0; }
-      remaining = frameDuration(scene.frames[index]); render(by > 0);
+      index = Math.max(0, Math.min(scene.frames.length - 1, index + by)); begun = true;
+      remaining = frameDuration(scene.frames[index]); render(by > 0, { follow: true });
     }
     function motionChanged() { if (motion.matches) render(); }
     function visibility() {
@@ -720,13 +830,22 @@ export function mountStructuredOutput(root) {
     });
     size.observe(figure);
     play.addEventListener("click", toggle); position.addEventListener("input", seek);
+    position.addEventListener("change", settle);
     back.addEventListener("click", step); next.addEventListener("click", step);
     document.addEventListener("visibilitychange", visibility);
     motion.addEventListener("change", motionChanged);
     visibility(); render();
+    // A figure taller than the screen, as both are on a phone, keeps its caption and transport at the screen's foot.
+    const releaseFoot = holdFoot(figure);
+    // The map of parts scrolls sideways where the card is narrower than it, as on a small phone, and fades that edge.
+    const releaseEdges = [...figure.querySelectorAll(".so-map-frame")].map((frame) => watchEdges(frame, "x"));
     dispose.push(() => {
-      clearTimeout(timer); running = false; renderId += 1; cancelMotion(); viewport.disconnect(); size.disconnect();
+      clearTimeout(timer); clearTimeout(holding); stopGlide(); running = false; renderId += 1; cancelMotion();
+      viewport.disconnect(); size.disconnect();
+      releaseFoot();
+      releaseEdges.forEach((release) => release());
       play.removeEventListener("click", toggle); position.removeEventListener("input", seek);
+      position.removeEventListener("change", settle);
       back.removeEventListener("click", step); next.removeEventListener("click", step);
       document.removeEventListener("visibilitychange", visibility);
       motion.removeEventListener("change", motionChanged);

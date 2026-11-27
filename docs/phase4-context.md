@@ -289,7 +289,10 @@ Run the [always-offline example](../examples/37_branches.py):
 uv run python -m examples.37_branches
 ```
 
-It runs a real fixture tool on the source branch, captures one authored handoff,
+It first forks a short conversation at its first draft and rewinds the first
+session to that point, printing what each session sends next, as the Branches
+lesson draws it; the rewound session's later messages stay stored. Then it
+runs a real fixture tool on the source branch, captures one authored handoff,
 holds publication when the target changes, and explicitly adopts onto a later
 descendant. Reopening reuses the paid artifact; resuming the target does not
 repeat the source tool. The reported usage is authored fixture data.

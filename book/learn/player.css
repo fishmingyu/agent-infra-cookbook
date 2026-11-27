@@ -10,7 +10,8 @@
   background: var(--surface);
   box-shadow: var(--raise);
   outline: 1px solid transparent;
-  overflow: hidden;
+  /* Clipped to its corners without scrolling, so its transport can stand held at the screen's foot (holdFoot). */
+  overflow: clip;
 }
 .player[data-bars="2"] {
   height: 776px;
@@ -107,7 +108,7 @@
 .player-segmented button:hover {
   background: var(--hover);
 }
-.player-segmented button[aria-pressed="true"] {
+.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -129,6 +130,15 @@
 .player-head.is-lean,
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
+}
+/* On a phone a lean head stacks, centred; its setting keeps the head's width, so options that do not fit wrap under
+   their name instead of spilling past both edges. */
+@media (max-width: 720px) {
+  .player-head.is-lean .player-settings {
+    align-self: stretch;
+    justify-content: center;
+    min-width: 0;
+  }
 }
 
 /* Bars: what the run holds after the current event. */
@@ -248,15 +258,24 @@
   background: transparent;
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--actor);
-  background-image: repeating-linear-gradient(135deg, var(--actor-fill) 0 3px, transparent 3px 7px);
+  background-image: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--actor-fill) var(--hatch, 100%), transparent) 0 3px, transparent 3px 7px);
+}
+/* In dark a fill is light, as the name over it is: its stripes are thinned, so the name keeps 4.5:1 on them. */
+:root[data-theme="dark"] .player-seg.is-pending {
+  --hatch: 45%;
 }
 .player-seg.actor-reserve {
   background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, transparent 3px 7px);
   color: var(--muted);
 }
-/* One line under a bar: the names of parts too narrow to carry them. It keeps its height when empty. */
+/* Under a bar, the names of parts too narrow to carry them: one line, or more where they do not fit, so a name is
+   shown whole. The player keeps the height of the most lines any event gives it (player.mjs), so the legend keeps
+   its height when empty and as names come and go. */
 .player-legend {
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   gap: 4px 12px;
   height: 18px;
   padding-top: 4px;
@@ -264,15 +283,19 @@
   font: 400 var(--text-xs) / 14px var(--mono);
   color: var(--muted);
 }
+/* A name stands on one line where the line holds it; one longer than the whole line, as a reply quoted as the name
+   of its part, wraps at its spaces under its own start, its swatch beside its first line. */
 .player-legend span {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 5px;
-  white-space: nowrap;
+  max-width: 100%;
 }
 .player-swatch {
+  flex: none;
   width: 10px;
   height: 10px;
+  margin-top: 2px;
   border-radius: 2px;
   background: var(--actor-fill);
 }
@@ -285,7 +308,7 @@
 }
 /* What a request read from its provider's cache, as Prompt Caching plays it: a bracket under the track from its start
    to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colours. */
-.player-track.has-cache {
+.player-track:is(.has-cache, .can-cache) {
   margin-bottom: 12px;
 }
 .player-track.has-cache::after {
@@ -352,6 +375,25 @@
 .player-log-box {
   position: relative;
   min-height: 0;
+  container: player-log / inline-size;
+}
+/* Where the log is narrow, as beside a Run trace's panel at 1100px, a call's, an approval's or a child run's size
+   and status stand under its text, as on a phone, so the text keeps the room its code needs to wrap whole. */
+@container player-log (max-width: 440px) {
+  .player-row:is(.is-call, .is-approval, .is-child) .player-size {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
+}
+/* Narrower still, as a 360px phone leaves the log, a message's or a step's size ("+1 msg") stands under its text too,
+   so its code has the row's width to wrap whole ("fetch_contacts", `r["message"])`). */
+@container player-log (max-width: 320px) {
+  .player-row .player-size:not(:empty) {
+    grid-row: 2;
+    grid-column: 2 / 4;
+    justify-self: start;
+  }
 }
 .player-log {
   height: 100%;
@@ -374,6 +416,23 @@
 }
 .player-phase:first-child {
   padding-top: 0;
+}
+/* A trace's heading stands from its phase's first event, faint and with only the words before its colon, until its
+   last, when it is said whole. The two lie in one cell, so the row keeps its height. */
+.player-phase {
+  display: grid;
+}
+.player-phase > span {
+  grid-area: 1 / 1;
+}
+/* Seen, where the page's own `.is-later` keeps a thing's room unseen. */
+.player-phase.is-later {
+  visibility: visible;
+  color: var(--faint);
+}
+.player-phase.is-later .player-phase-whole,
+.player-phase:not(.is-later) .player-phase-lead {
+  visibility: hidden;
 }
 .player-row button {
   display: grid;
@@ -400,27 +459,32 @@
 .player-row button[aria-current="step"] {
   background: var(--accent-pale);
 }
+/* A new row fades in once the page has glided to it on a phone (`--player-wait`, followEvent in player.mjs). */
 .player-row.is-new {
-  animation: player-in 260ms ease-out;
+  animation: player-in 260ms ease-out var(--player-wait, 0ms) backwards;
 }
 @keyframes player-in {
   from {
     opacity: 0;
   }
 }
+/* A role chip: its word in the actor's colour a step towards `ink`, darker in light and lighter in dark, on a tint of
+   the actor. A chip often stands on a row with a fill of its own (a selected row, a failed one, a sunken lead-in row),
+   and the word keeps 4.5:1 on every one of them in both themes. */
 .player-chip {
   justify-self: start;
   white-space: nowrap;
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--actor) 13%, transparent);
-  color: var(--actor);
+  color: color-mix(in srgb, var(--actor) 80%, var(--ink));
   font: 400 var(--text-xs) / 1.2 var(--mono);
 }
-/* A label may hold a line break, when an event carries two things. */
+/* A label may hold a line break, when an event carries two things. It wraps where rowLabel lets code wrap, and
+   breaks a word only where the word alone is wider than the row. */
 .player-label {
   font: 400 var(--text-xs) / 1.45 var(--mono);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: pre-line;
 }
 .player-size {
@@ -489,6 +553,43 @@
 .player-panel > * {
   flex-shrink: 0;
 }
+/* The note and the key point stand whole at every width. The code gives up height to them, down to four lines and
+   its link, and its own box scrolls to the line that ran (lineScroll in player.mjs), so no fade lies on a sentence. */
+.player-panel > .player-code {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: calc(var(--text-xs) * 1.6 * 4 + 46px);
+}
+.player-code > * {
+  flex-shrink: 0;
+}
+.player-code a {
+  align-self: flex-start;
+}
+/* A panel or a log that holds more than its height scrolls, and fades the edge past which there is more
+   (player.mjs). While the log has a keyboard's focus the fade gives way, so its ring is drawn whole. */
+.player-panel[data-more="below"],
+.player-log[data-more="below"] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
+}
+.player-panel[data-more="above"],
+.player-log[data-more="above"] {
+  mask-image: linear-gradient(to top, black calc(100% - 32px), transparent);
+}
+.player-panel[data-more="above below"],
+.player-log[data-more="above below"] {
+  mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent);
+}
+.player-log:focus-visible {
+  mask-image: none;
+}
+/* The code's box fades the same way over a line's height, so a line scrolled past is never cut through its letters. */
+.player-code pre[data-more="below"] { mask-image: linear-gradient(to bottom, black calc(100% - 20px), transparent); }
+.player-code pre[data-more="above"] { mask-image: linear-gradient(to top, black calc(100% - 20px), transparent); }
+.player-code pre[data-more="above below"] {
+  mask-image: linear-gradient(to bottom, transparent, black 20px, black calc(100% - 20px), transparent);
+}
 /* Three lines of note are reserved, so the key point below keeps its place from event to event. */
 .player-now {
   min-height: calc(var(--text-sm) * 1.5 * 3 + 28px);
@@ -530,23 +631,27 @@
 .player[data-run-trace] .player-now-head code {
   display: block;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 .player[data-run-trace] .player-key strong {
   display: block;
 }
 .player-code pre {
+  flex-shrink: 1;
+  min-height: 0;
   margin: 0;
   padding: 8px 0;
-  overflow-x: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .player-code code {
   display: block;
-  min-width: max-content;
+  min-width: 0;
   font: 400 var(--text-xs) / 1.6 var(--mono);
 }
 .player-code > .label:not([hidden]) {
@@ -560,11 +665,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A line too long for the pane wraps two places in from its own start (`--hang`, hangStyle), so the line a phase is
+   about is never cut at the pane's edge and what wraps never reads as a line of its own. */
 .player-line {
+  --hang-at: calc((var(--hang, 0) + 2) * 1ch);
   display: block;
-  padding: 0 8px;
+  padding: 0 8px 0 calc(8px + var(--hang-at));
+  text-indent: calc(-1 * var(--hang-at));
   color: var(--ink);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 .player-line.is-current {
   background: var(--accent-pale);
@@ -581,6 +691,18 @@
 .player-code a:hover {
   color: var(--accent-ink);
 }
+/* After the file, the lines that hold the code or "in outline": a label, in the sans, kept whole with the link's
+   mark, on the next line where the two do not fit beside the file's name. */
+.player-code a {
+  flex-wrap: wrap;
+}
+.player-code-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--sans);
+  white-space: nowrap;
+}
 .player-key {
   border-top: 1px solid var(--line-strong);
   padding-top: 12px;
@@ -591,75 +713,18 @@
   margin-bottom: 4px;
 }
 
-.player-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  row-gap: 6px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--line);
-}
-.player-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--sunken);
-  color: var(--ink);
-}
-.player-icon[data-p="toggle"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.player-icon:hover {
-  background: var(--line);
-}
-.player-icon[data-p="toggle"]:hover {
-  background: var(--accent-ink);
-}
-.player-progress {
-  position: relative;
-  flex: 1;
-  height: 22px;
-  cursor: pointer;
-}
-.player-progress::before,
-.player-progress i {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-}
-.player-progress::before {
-  right: 0;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.player-progress i {
-  background: var(--accent);
-  transition: width 240ms ease;
-}
-.player-progress:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* The film's transport is every figure's (stage.css); "shown to the user" stands after the track. */
+.player-controls .player-seen { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .player-seg,
-  .player-track.has-cache::after,
-  .player-progress i {
+  .player-track.has-cache::after {
     transition: none;
   }
 }
 
 /* A film's code line may have 52 characters. Below a wide screen the log and the panel share the width, which
-   gives such a line more room. The code keeps its size; where a line is still too long, the code scrolls sideways. */
+   gives such a line more room. The code keeps its size; where a line is still too long, it wraps under its own start,
+   at a bracket or a dot between names (codeMarkup in player.mjs). */
 @media (min-width: 1024px) and (max-width: 1463px) {
   .player-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -681,9 +746,13 @@
   .player-log-box {
     height: 300px;
   }
-  /* The note and the key point come first; the code scrolls into view below them. */
+  /* The note and the key point come first; the code stands under them, its box scrolled to the line that ran. */
   .player-panel {
-    height: 340px;
+    height: 420px;
+  }
+  /* A Run trace's notes and completed phases are longer, so its panel is taller. */
+  .player[data-run-trace] .player-panel {
+    height: 480px;
   }
   .player-now {
     order: 1;
@@ -712,19 +781,20 @@
     padding-left: 14px;
     padding-right: 14px;
   }
-  /* A setting with long options puts them under its name, and scrolls sideways only if they still do not fit. */
+  /* A setting with long options puts them under its name, and where they still do not fit on one line they wrap,
+     each option whole and the rows filled, on a track rounded as a figure's tabs are. */
   .player-setting {
     flex-wrap: wrap;
     min-width: 0;
     max-width: 100%;
   }
-  .player-segmented {
+  .player-head .player-segmented {
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+    border-radius: 14px;
   }
   .player-segmented button {
-    flex: none;
+    flex: 1 0 auto;
   }
   .player-seen {
     display: none;
@@ -756,4 +826,19 @@
   .player-bar.is-side.has-usage :is(.player-track, .player-legend) {
     grid-column: 1 / -1;
   }
+}
+
+/* A short call in a row's label stays whole on one line (rowLabel); the row breaks between calls. A call wider than
+   the row breaks inside it, where rowLabel lets code break, so it never runs over the row's status. */
+.player-label .player-call { display: inline-block; max-width: 100%; }
+/* A hyphenated name, such as a task's or a file's, is one word: it never breaks at its hyphen. */
+.player-label .player-word { white-space: nowrap; }
+/* A Run trace's panel names its event the same way, so a call breaks after its bracket, never inside a name. */
+.player[data-run-trace] .player-now-head .player-call { display: inline-block; max-width: 100%; }
+.player[data-run-trace] .player-now-head .player-word { white-space: nowrap; }
+/* On a phone the event's status stands under its label, so the label keeps the panel's width beside the actor and a
+   name as long as `aws_access_key_id` stands whole on its line (R6-03). */
+@media (max-width: 600px) {
+  .player[data-run-trace] .player-now-head { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .player[data-run-trace] .player-now-head > .ae-status { grid-column: 2; justify-self: start; margin-left: 0; }
 }

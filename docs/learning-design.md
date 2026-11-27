@@ -204,11 +204,13 @@ a BM25 score, computed in the page by the runtime's own formula. Copies of the
 two best move into Context, and the answer names the lines it used. The figure has no lines
 and no overview of the runtime.
 
-The MCP figure shows the server's tools as labels that travel: from the server
-to the MCP client and on into the tools, where they sit beside a local tool. A
-call then goes from the loop through the tools and the client to the server,
-and its result comes back the same way; what a server adds later is a sentence
-after the figure. The Tool search figure is three lists and no overview: the
+The MCP figure plays examples/11_mcp.py's server. Its two tools travel as
+labels: the server lists them by its own names, `word_count` and `shout`, the
+MCP client gives each the name the model calls it by, `mcp__example__word_count`,
+and they sit in the tools beside a local tool. A call of word_count then goes
+from the loop through the tools and the client to the server, and its result,
+"4", comes back the same way; what a server adds later is a sentence after the
+figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. Its
 opening section draws three requests to scale: with every definition, with a
 few tools and a search, and after a search, whose definitions arrive with the
@@ -229,9 +231,12 @@ holds; the sandbox is drawn around that place, and around neither Tools nor the
 Loop. The lines a write travels appear, with their names, when the command writes. The first two lessons end
 on what a gate cannot see: a command whose text hides a write outside the
 project is let through, and with no sandbox in the picture yet that write
-lands. In the third the same command passes both gates and the write stops
-inside the sandbox. That some calls pass without a question is one sentence
-at the figure's foot. No web page gives an order in the Permissions figure: that
+lands. Approval's two commands, `cat > ~/.ssh/config` refused and `sh setup.sh`
+approved, are the ones `examples.08_safety` runs. In the third the same
+`sh setup.sh` passes Permissions, and Approval asks nobody, since run_command in
+a sandbox with no network needs no approval, as `examples.08_safety --sandbox
+auto` prints; the write then stops inside the sandbox. That some calls pass without a question is one sentence at the figure's
+foot. No web page gives an order in the Permissions figure: that
 text the model reads cannot add to a run's permissions is one sentence of the
 lesson's idea to keep.
 
@@ -244,8 +249,8 @@ in Permissions, since the hook that checks permissions also adds the label, and
 it lands in Context beside the user's request. The model does what the order
 says. Permissions refuses that call before anyone is asked, and the refusal
 reaches Context with no label, since the runtime answered it. The command the
-task needs is inside the rule: the user is still asked, and it runs inside the
-sandbox. Context is the lesson's part, drawn with its class's full colour.
+task needs is inside the rule: it passes Approval, which asks nobody for a command
+in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full colour.
 
 Structured output opens on a heading, Schema, and the line beside it: the
 fields an answer must have and the type of each, written as JSON Schema. No
@@ -286,9 +291,14 @@ Seeking and reduced motion update directly. The prose locates decoding inside
 provider generation, outside the harness. This example chooses the most
 probable allowed token to keep the focus on schema enforcement.
 
-Both figures retain their mounted scene elements across frames, and beside Play
-each has a step back and a step on: on plays the step's own motion, back shows
-the step before as it ended. One persistent blue mark, with no outline, moves
+Both figures retain their mounted scene elements across frames. Each is a stage:
+its title, the example it plays, in a band over the scene, and beside Play a step
+back, a step on and the step it stands on and the last. On goes to the next step
+and plays its motion, back shows the step before as it ended, and Play plays the
+step the figure stands on. A step taken while the last one still moves shows its
+frame settled, so quick presses never leave a frame half drawn. Play does not
+scroll the page. Below 600 pixels the candidates stand one under another, each a
+row with its token, its status and its probability. One persistent blue mark, with no outline, moves
 between decoding stages as a stretch: the edge it is heading with goes first
 and the other catches up. Captions stack in one reserved
 grid slot so text changes do not move the controls. Pausing preserves scene
@@ -304,7 +314,11 @@ without string-encoding the JSON. Both code panes use the small reading size.
 
 The figure plays on the parts of the runtime, which stand over the two panes:
 the Interface, the Loop and Tools above, the Model Client and the model below,
-each link one line with a head at both ends. One grey box rides those lines as
+each link one line with a head at both ends. A narrower figure closes up the
+columns while the widest box still rests on a line between two parts; narrower
+still the parts stand in three rows of two (the Interface over the Loop over the
+Model Client, Tools and the model beside them), and where even then a line is
+shorter than the box, as on a phone, the box travels as a dot in its colour. One grey box rides those lines as
 the steps go, named for what it is: the prompt and the schema go from the
 Interface through the Loop and the Model Client to the model; a tool call comes
 back to the Loop and goes on to Tools; a refused call returns to the model as an
@@ -323,7 +337,15 @@ value comparison. Pausing freezes the box and the typing. A step played ends
 with its box under the part it reached; a step only shown, by seeking, stepping
 back or with reduced motion, stands the box on the last arrow of its way.
 Only validated input becomes the answer. This failure example explicitly uses
-`strict: false`; it does not imply strict generation emits invalid tool inputs.
+`strict: false`, and the note under the figure says so: with strict tool calling
+the provider would constrain the input as it does an answer.
+
+The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
+for the schema in `response_format`, `parse_output` checks each answer, and one
+that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+prints, three answers and two notices, each with its role's chip, which
+`tests/book_output.test.mjs` compares with the example run for real. The lesson
+is in the newer form, with no idea to keep, as a deep dive.
 
 A step lasts as long as its box travels at 200 pixels a second, slow enough to
 read its name on the way, then holds for 0.8 seconds; the six reach acceptance
@@ -344,10 +366,13 @@ spacing within their own channel. An active path is solid blue and thicker; only
 its label is visible.
 
 The scenario starts with a recorded user request. Model produces the tool call
-and Tools produces the result, in labeled source rows above Context. The complete
-exchange enters Context first. A later step copies those Context rows to Session;
-no new record originates between the lists or appears in both at once. The final
-reply follows the same sequence. These steps follow the ordinary runtime commit
+and Tools produces the result, in labeled source rows above Context. The Loop
+saves the complete exchange to Session, as it hands each batch to the session's
+`add_items`; a later step copies those Session rows into Context, since every
+request is built from what the session holds. No new record originates between
+the lists. The final reply follows the same sequence. The overview draws the
+home map's lines: save from the Loop to Session, load from Session to Context,
+use from Context to the Loop. These steps follow the ordinary runtime commit
 path, without a durable tool checkpoint. App closure clears Context while Session
 and the saved report remain. Resume loads Session into Context before asking the
 model to continue, without replaying the recorded call. One timeline synchronizes
@@ -356,26 +381,31 @@ the sequence stable; additions and reads use filled highlights, without outlines
 equal track lengths, with each dot vertically aligned to its compact numbered label. Playback retains
 its authored frame counts and 1800 ms interval; seeking and keyboard stepping use actual frames.
 
-Retrieval, Saved facts, Updates & expiry and Skills use the form of the Sessions
-figure: the runtime's parts on the left, and on the right what two of them hold,
-row by row, with one timeline lighting the same step in both. Retrieval saves a
-handbook as four passages; the search a question starts returns two of them, the
-two enter Context as one tool result, and the other two are never sent. Saved
-facts saves one fact through a tool, starts a new conversation whose Context has
-none of the first one's messages, and lists the fact after the system prompt as
-that conversation starts, once, before the user has asked anything. The runtime
-lists the facts before every request instead; the figure shows the form the
-runtime is to take. In Saved facts and Skills the overview is small, a
+Saved facts and Skills use the form of the Sessions figure: the runtime's parts
+on the left, and on the right what two of them hold, row by row, with one
+timeline lighting the same step in both. Retrieval sets four places side by side
+instead: it saves examples/49_documents.py's handbook as four passages; the
+search a question starts returns two of them, the two enter Context as one tool
+result, and the other two are never sent. Saved facts saves one fact through a
+tool, starts a new conversation whose Context has none of the first one's
+messages, and lists the fact after the system prompt as that conversation
+starts, before the user has asked anything: a user message that opens with the
+runtime's heading, as examples/14_memory.py prints it. The hook adds that
+message to every request, the same list through a conversation, so the figure
+draws it once. In Saved facts and Skills the overview is small, a
 block of parts at the left, and what they hold is large, in rows of reading size,
 which the Sessions figure has too. In Saved facts each conversation has a Context
 panel of its own, one under the other, over Memory. The conversation that is not running is faded,
-so the start of the second is the whole right side changing. Updates & expiry adds a second save under the key
-of the first, which is marked replaced; a search returns the newer save, and
-once that has expired it finds nothing, and the older save does not come back;
-that figure has since given way to the time axis described above.
-Skills lists three skills in one line of Context; the model asks for one skill's
-text with a tool, the text enters Context only then, and the other two skills
-are never read.
+so the start of the second is the whole right side changing. Its overview draws the Sessions lesson's lines, since
+each conversation runs with a Session: the Loop saves a message to Session, Context loads it from there, and the
+model's call and its result enter Context together, as the one batch they are. Skills draws the same lines: the
+Loop saves the user's task, the model's call and the skill's text to Session, Context loads each from there, and the
+Loop uses Context; the skills' names come up from the file system into Context. Every line's name is in lower case.
+Updates & expiry is the time axis described above.
+Skills lists three skills in the system prompt, a line each in the form the
+catalog writes, `- calendar: Manage calendar events.`; the model asks for one
+skill's text with a tool, the text enters Context only then, and the other two
+skills are never read.
 
 The Branches figure has no runtime part in it. It draws the messages in
 storage as a tree and each session as an id standing at the last message it
@@ -577,10 +607,10 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 32 · Steering | Three requests on one scale and where a steering input and a follow-up sit in them; steering, follow-up and interrupt side by side | Two inputs typed while the sources are read: the steering joins the next request once the batch is recorded, and the follow-up waits for the answer. |
 | 33 · Always-on agents | What wakes the agent; how other harnesses run an agent with no one at the keyboard | A time axis: a tick, a finished reader, a receipt that arrives during a turn and waits, and the next tick wake four turns, never two at once. |
 | 38 · Workspace layers | The report, its copy in the upper layer and the diff; lower layer, upper layer, whiteout and commit; nine ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
-| 39 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 40 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
+| 39 · Evaluation | The task, its three trial outcomes and the scored denominator, a lost connection left unscored, and why one task gives no error bar | The optional film changes the third trial to a connection error or an exhausted budget. |
+| 40 · Outcomes | A clean starting folder, the grading rule, six trials, five not passed, told apart by their records, and the token budget's check before a request, with the example's numbers | A flow figure: the answer passes its text check before the grader inspects the folder. |
 | 41 · Resolved | A task as an instance: the issue, the snapshot and the hidden tests; four agents and what each grader made of them; five coding benchmarks, how each grades and what went wrong | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
-| 42 · Final state | The baselines' scores; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
+| 42 · Final state | The harness, the getter, the evaluator and its checkpoints, named before the figure; the scores of the null agents and a shortcut; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score, with the harness and the provider as variables | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
 | 45 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
 | 46 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
 | 47 · Evolve a program | FunSearch, AlphaEvolve and their kin: what each evolves and how its evaluator earns trust | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
@@ -625,7 +655,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
-| Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and only exit code 0 ends the loop |
+| Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and the model answers once a run exits with 0 |
 | Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |

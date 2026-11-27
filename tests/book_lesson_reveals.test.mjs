@@ -9,7 +9,7 @@ test("schedule bars expose elapsed time and preserve the completed serial compar
   assert.equal(at("subagents", 4, "parallel-a"), 0);
   assert.equal(at("subagents", 5, "parallel-b"), 2 / 3);
   assert.equal(at("async", 1, "page"), 0);
-  assert.equal(at("async", 2, "page"), 1 / 2);
-  assert.equal(at("async", 2, "request-3"), 0);
-  assert.equal(at("async", 3, "request-3"), 1 / 3);
+  assert.equal(at("async", 2, "page"), 1 / 7);
+  assert.equal(at("async", 3, "request-3"), 0);
+  assert.equal(at("async", 4, "request-3"), 1 / 3);
 });

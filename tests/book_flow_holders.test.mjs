@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -39,7 +39,13 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   assert.deepEqual(tags("trajectory"), []);
   assert.deepEqual(tags("budget"), ["problem", "fix"]);
   assert.deepEqual(tags("tracing"), ["problem", "fix"]);
-  for (const id of CODING) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  for (const id of CODING.filter((id) => id !== "testloop")) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
+  // failure the run finds.
+  assert.deepEqual(tags("testloop"), ["fix"]);
+  const run = frames("testloop").filter((state) => state.stage === "Run first");
+  assert.deepEqual(run.map((state) => state.tag), ["", "", "", "problem", "problem", "problem"]);
+  assert.match(run[3].caption, /^One test fails/);
   for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
 });
 
@@ -53,7 +59,7 @@ test("the coding figures say each step in a short sentence, and name no runtime 
     assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
   }
   // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
-  assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
+  assert.equal(metric(atEnd("testloop", "Run again"), "exit"), "0 ok");
   assert.equal(metric(atEnd("commands", "Too slow"), "timed"), "yes bad");
   assert.ok(atEnd("commands", "Too slow").down.includes("proc") && !atEnd("commands", "A longer limit").down.length);
   // Old text that occurs twice changes nothing; naming all of line 5 changes that line alone.
@@ -62,6 +68,18 @@ test("the coding figures say each step in a short sentence, and name no runtime 
   // A restore puts the saved copy back and deletes the file that did not exist when the checkpoint opened.
   const restored = atEnd("checkpoints", "Restore");
   assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
+});
+
+test("a worker and the one that replaces it share a place, so one of them is drawn at every frame", () => {
+  for (const id of HOLDERS) {
+    const figure = flowMarkup(id);
+    if (!figure.includes('data-part="worker-b"')) continue;
+    assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"), id);
+    frames(id).forEach((state, n) => {
+      const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
+      assert.equal(drawn.length, 1, `${id} frame ${n}: ${drawn.join(", ")}`);
+    });
+  }
 });
 
 test("a crash takes the worker process and its memory, and the journal and the order system keep theirs", () => {
@@ -78,14 +96,18 @@ test("a crash takes the worker process and its memory, and the journal and the o
   const [, sy, , sh] = box(figure, "store");
   assert.ok(/data-edge="write"\s+d="M296 216H744"/.test(figure) && 216 > sy + sh);
 
-  const wrote = atEnd("durable", "Write the order");
+  const wrote = atEnd("durable", "Write");
   assert.equal(metric(wrote, "orders"), "1");
   assert.ok(wrote.things.memo.show && wrote.things.memo.at[1] > 252, "the confirmation is in the worker's memory");
   const crash = atEnd("durable", "Crash");
   assert.deepEqual(crash.down, ["worker-a"]);
   assert.deepEqual(crash.off, ["loop", "tools"]);
   assert.ok(!crash.things.memo.show && crash.things.none.show && crash.things.first.show);
-  assert.equal(metric(crash, "result"), "nothing saved warn");
+  // The journal holds an attempt with no result; the model has been told nothing yet, until Resume tells it.
+  assert.deepEqual([metric(crash, "journal"), metric(crash, "result")], ["attempt 1 · no result warn", "—"]);
+  const told = frames("durable").find((state) => metric(state, "result") !== "—");
+  assert.deepEqual([told.stage, metric(told, "result")], ["Resume", "effect unknown warn"]);
+  assert.match(told.caption, /^The model is told/);
   // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/durable.py
   // does, the model is told so, and there is still one order.
   const resumed = atEnd("durable", "Resume");
@@ -95,13 +117,38 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual([metric(resumed, "orders"), metric(resumed, "journal")], ["1", "result: effect unknown warn"]);
   // A tool marked safe to repeat runs attempt 2 instead. Without a key it records a second order; with a key the
   // order system finds the first.
-  const unkeyed = atEnd("durable", "Repeat, no key");
+  const unkeyed = atEnd("durable", "Repeat");
   assert.ok(unkeyed.things.second.show && unkeyed.things.second.is === "is-breach");
   assert.ok(unkeyed.things.attempt2.show && !unkeyed.things.interrupted.show);
   assert.deepEqual([metric(unkeyed, "orders"), metric(unkeyed, "journal")], ["2 bad", "attempt 2"]);
-  const keyed = atEnd("durable", "Repeat, with a key");
+  const keyed = atEnd("durable", "Repeat, keyed");
   assert.ok(!keyed.things.second.show && keyed.things.saved.show && keyed.things.attempt2.show && !keyed.things.none.show);
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
+});
+
+test("the keyed replay carries the operation ID from attempt 1, as examples/16_durable.py's call does", () => {
+  // The example's model calls record_order once, with its key, so the first write stores the order under it.
+  const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
+  const call = offline.slice(offline.indexOf("def durable_chat")).match(/reply\(calls=\[\('record_order', \{'operation_id': '([\w-]+)'\}\)\]\)/);
+  assert.ok(call, "durable_chat calls record_order with an operation_id");
+  const figure = flowMarkup("durable");
+  assert.ok(figure.includes(`order 41 · key ${call[1]}`));
+  // From the replay's first frame, the journal's call and the order it stored both carry the key; the order the
+  // unkeyed run stored, and the second one, are gone, before attempt 2 sends the same key.
+  const replay = frames("durable").filter((state) => state.stage === "Repeat, keyed");
+  for (const state of replay) {
+    assert.ok(state.things.callKeyed.show && !state.things.call.show, state.caption);
+    assert.ok(state.things.firstKeyed.show && !state.things.first.show && !state.things.second.show, state.caption);
+    assert.deepEqual(state.things.callKeyed.at, frames("durable")[1].things.call.at);
+  }
+  const sent = replay.findIndex((state) => state.things.keyed.show);
+  assert.ok(sent > 0, "the key is on the call before attempt 2 sends it");
+  assert.match(replay[sent].caption, /^Attempt 2 sends the same operation ID\.$/);
+  const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
+  assert.match(found.caption, /^The order system finds order 41 under it/);
+  // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
+  for (const state of frames("durable").filter((state) => state.stage !== "Repeat, keyed"))
+    assert.ok(!state.things.callKeyed.show && !state.things.firstKeyed.show, state.caption);
 });
 
 test("a pending decision outlives the worker and binds to the call it is for", () => {
@@ -113,10 +160,16 @@ test("a pending decision outlives the worker and binds to the call it is for", (
     assert.equal(metric(state, "pending"), "1");
   }
   assert.deepEqual(stopped.down, ["worker-a"]);
+  // Worker B's run pauses again on the pending decision, as DurableSession.claim raises Paused; only after Kim's
+  // decision does the app resume it, and Worker B reads the approval before Tools records the order.
+  assert.ok(resumed.things.paused.show && !resumed.things.read.show);
+  const readAt = run.findIndex((state) => state.things.readApproved.show);
+  assert.ok(run[readAt - 1].things.approved.show && run[readAt - 1].things.paused.show && !run[readAt].things.paused.show);
+  assert.match(run[readAt].caption, /resumes the run/);
   // Nothing is recorded until the decision is saved with its call.
   const approvedAt = run.findIndex((state) => state.things.approved.show);
   const orderAt = run.findIndex((state) => state.things.order.show);
-  assert.ok(approvedAt > 0 && orderAt > approvedAt);
+  assert.ok(approvedAt > 0 && orderAt > readAt && readAt > approvedAt);
   assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
   // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
   const resultAt = run.findIndex((state) => state.things.result41.show);
@@ -126,13 +179,30 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
 });
 
+test("a thing the Loop or Tools holds rests under the part's name, never over it", () => {
+  // A part named at its top keeps its first 40px for its name: 8 of padding, the mark and the name, and a gap. A
+  // thing is a pill about 24 high, so its centre stands at least 12 under that band.
+  for (const id of ["durable", "approvals"]) {
+    const markup = flowMarkup(id);
+    for (const part of ["loop", "tools"]) {
+      const [left, top, width, height] = markup.match(new RegExp(`class="flow-part is-top[^"]*" data-part="${part}"\\s*`
+        + "style=\"left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px\"")).slice(1).map(Number);
+      for (const state of frames(id)) for (const [key, thing] of Object.entries(state.things)) {
+        const [x, y] = thing.at;
+        const inside = x > left && x < left + width && y > top && y < top + height;
+        if (thing.show && inside) assert.ok(y - 12 >= top + 40, `${id} ${state.stage}: ${key} at ${y} covers ${part}'s name`);
+      }
+    }
+  }
+});
+
 test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
   const refused = atEnd("coordination", "Old revision");
-  assert.deepEqual([metric(refused, "revision"), metric(refused, "bo")], ["1", "open, draft kept warn"]);
+  assert.deepEqual([metric(refused, "revision"), metric(refused, "bo")], ["1", "running, draft kept warn"]);
   assert.ok(refused.things.intro.show && !refused.things.appendix.show && refused.things.refused.show);
   assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 1).things.boDraft.at, "the draft is back with Bo");
   const done = frames("coordination").at(-1);
-  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "done ok", "done ok"]);
+  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
   assert.ok(done.things.intro.show && done.things.appendix.show && done.things.rev2.show && !done.things.rev1.show);
 });
 
@@ -161,7 +231,7 @@ test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their d
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
   const sizes = groups.map(({ rows }) => rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
-  assert.deepEqual(sizes, [[4800], [1640, 1660, 4060]]);
+  assert.deepEqual(sizes, [[4800], [1730, 1660, 4060]]);
   for (const { rows } of groups) for (const [, segments, note] of rows)
     assert.equal(note, `${segments.reduce((sum, [, units]) => sum + units, 0).toLocaleString("en-US")} tokens`);
 });
@@ -182,4 +252,152 @@ test("a metric's box holds every value it takes, so a step that changes it moves
   const figure = flowMarkup("durable");
   const box = figure.slice(figure.indexOf('data-metric="orders"'), figure.indexOf('data-metric="journal"'));
   assert.deepEqual([...box.matchAll(/<i aria-hidden="true">([^<]+)<\/i>/g)].map((m) => m[1]), ["0", "1", "2"]);
+});
+
+// Where a part's name stands and how large a pill is, at the book's sizes: a name is 15px Lab Sans at 600, under
+// 7.6px a letter, after its mark's 24px tile and a 6px gap; a pill is one line of 13px Lab Mono, 7.5px a letter, with
+// 10px of padding and a 1px border a side, a call's tool icon and gap before it, and 26px tall.
+const NAME = { letter: 7.6, mark: 30, line: 18, tile: 24 };
+const PILL = { letter: 7.5, edges: 22, icon: 19, height: 26 };
+const strip = (markup) => markup.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x").trim();
+function flowParts(id) {
+  const markup = flowMarkup(id).replace(/\s+/g, " ");
+  return [...markup.matchAll(/<div class="flow-part([^"]*)" data-part="([^"]*)"[^>]*?style="left:(\d+)px;top:(\d+)px;width:(\d+)px;height:(\d+)px">(.*?)(?=<span class="flow-held"|<\/div>)/g)]
+    .map(([, cls, part, x, y, w, h, body]) => ({ cls, part, box: [x, y, w, h].map(Number), marked: body.includes("part-mark"),
+      name: partName(body), labelAt: Number(body.match(/^\s*<span style="top:(\d+)px">/)?.[1]) }));
+}
+// A part's name: its marked name, a pane's heading, the label a lesson's part sets, or the words it starts with.
+const partName = (body) => strip(body.match(/<span class="flow-name">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] ?? body.match(/^\s*<span style="top:\d+px">([\s\S]*?)<\/span>/)?.[1]
+  ?? body.split("<")[0]);
+// The box a part's name takes: where the lesson's part says, in its corner, at its top, at its left, or at its middle.
+function nameBox({ cls, box: [x, y, w, h], marked, name, labelAt }) {
+  const width = name.length * NAME.letter + (marked ? NAME.mark : 0), height = marked ? NAME.tile : NAME.line;
+  if (/is-focus/.test(cls)) return [x + (w - width) / 2, y + labelAt - height / 2, width, height];
+  if (/is-frame|is-record|is-pane/.test(cls)) return [x + 9, y + 7, width, height];
+  if (/is-top/.test(cls)) return [x + (w - width) / 2, y + 6, width, height];
+  if (/is-side/.test(cls)) return [x + 17, y + (h - height) / 2, width, height];
+  return [x + (w - width) / 2, y + (h - height) / 2, width, height];
+}
+// A pill is a thing of one line, and the box it takes standing at `at`; any other thing has no size here.
+function pillBox(body, [x, y]) {
+  if (!/^<span class="flow-pill/.test(body.trim())) return null;
+  // A secret and its mask take turns in one place, so the pill is as wide as the longer of the two.
+  // So do a server's name for a tool and the name MCP Client gives it.
+  const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/)
+    ?? body.match(/<span class="flow-raw">([^<]*)<\/span><span\s+class="flow-named">([^<]*)<\/span>/);
+  const words = secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
+    : strip(body);
+  const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);
+  // A row of a tree (`is-tree`) stands from its left edge; any other pill is placed by its centre.
+  return [body.includes("is-tree") ? x : x - width / 2, y - PILL.height / 2, width, PILL.height];
+}
+const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+// A pill's width is told to a few pixels, so one that stands within 3 of its part's edge counts as inside it.
+const within = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax >= bx - 3 && ay >= by - 1 && ax + aw <= bx + bw + 3 && ay + ah <= by + bh + 1;
+
+test("in the figures of who holds state a pill at rest always stands inside a part, never on a line or an outline", () => {
+  // A request to review, a decision, a read of the journal, a write and its reply, and a revision the app hands on:
+  // each travels from the part that sends it into the part that takes it, and rests only there.
+  const wrong = [];
+  for (const id of ["durable", "approvals", "coordination"]) {
+    const parts = flowParts(id);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    frames(id).forEach((state, n) => {
+      for (const [key, thing] of Object.entries(state.things)) {
+        const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+        if (!box) continue;
+        const [x, y] = thing.at;
+        const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+          && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+        if (!holder) wrong.push(`${id} frame ${n + 1}: ${key} rests in no part`);
+        else if (!within(box, holder.box)) wrong.push(`${id} frame ${n + 1}: ${key} crosses ${holder.part}'s outline`);
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+  // What travels between two parts goes along the line it lights: the question along "ask", the decision along
+  // "decide", and the revision the app hands Bo down "read" and up "new run".
+  const lanes = (id) => Object.fromEntries(flowMarkup(id).replace(/\s+/g, " ")
+    .matchAll(/data-edge="([^"]+)"[^>]*d="M(\d+) (\d+)[HV](\d+)"/g).map(([, edge, x, y, end]) => [edge, [x, y, end].map(Number)]));
+  const run = frames("approvals"), ask = lanes("approvals");
+  const asked = run.find((state) => state.active.includes("ask")), decided = run.find((state) => state.active.includes("decide"));
+  assert.equal(asked.things.asked.at[1], ask.ask[1]);
+  assert.equal(decided.things.approved.at[1], ask.decide[1]);
+  const coordination = frames("coordination");
+  const read = coordination.find((state) => state.active.includes("read")), started = coordination.find((state) => state.active.includes("new-run"));
+  assert.equal(read.things.latest.at[0], lanes("coordination").read[0]);
+  assert.equal(started.things.latest.at[0], lanes("coordination")["new-run"][0]);
+  // The board never hands on a revision: no line runs from the report to the board.
+  assert.ok(!flowMarkup("coordination").includes('data-edge="latest"'));
+});
+
+test("a pill resting in a part stands inside it and never on the part's name", () => {
+  const ids = course.lessons.map((item) => item.id).filter(hasFlow);
+  assert.ok(ids.length >= 20, ids.join());
+  const wrong = [];
+  for (const id of ids) {
+    const parts = flowParts(id).filter((part) => !/is-divider|is-bare|is-store|is-filesystem/.test(part.cls) && part.name);
+    const bodies = Object.fromEntries([...flowMarkup(id).matchAll(/data-thing="([^"]+)">([\s\S]*?)<\/div>/g)].map((m) => [m[1], m[2]]));
+    flowStages(id).forEach((stage, s) => {
+      for (let frame = 0; frame < stage.frames; frame++) {
+        const state = flowState(id, s, frame);
+        for (const [key, thing] of Object.entries(state.things)) {
+          const box = thing.show && pillBox(bodies[key] ?? "", thing.at);
+          if (!box) continue;
+          // The part it rests in is the smallest that holds its middle; one on a line rests in none.
+          const [x, y] = thing.at;
+          const holder = parts.filter(({ box: [px, py, pw, ph], part }) => x > px && x < px + pw && y > py && y < py + ph
+            && !state.hide.includes(part)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0];
+          if (!holder) continue;
+          const where = `${id} · ${stage.name} ${frame + 1} · ${key} in ${holder.part}`;
+          if (meets(box, nameBox(holder))) wrong.push(`${where} covers its name`);
+          if (!within(box, holder.box)) wrong.push(`${where} leaves it`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a line's name between two parts stays in the gap between them, held at 11px on a stage shrunk to its card", () => {
+  // At 1100 pixels a flow figure's card has 763 pixels for its stage; a line's name is scaled back up to 11px on the
+  // screen (LEAST_NAME), so on a shrunk stage it takes more of the stage. A lower-case name in the book's sans is
+  // about 0.42em a letter: "instructions" measured 55px at 11px.
+  // A name that stands for a point between two parts' outlines keeps clear of each by CLEAR on the screen.
+  const ROOM = 763, LETTER = 0.42 * 11, CLEAR = 4;
+  const wrong = [];
+  let points = 0;
+  for (const id of course.lessons.map((item) => item.id).filter(hasFlow)) {
+    const figure = flowMarkup(id);
+    const zoom = Math.min(1, ROOM / Number(figure.match(/<svg class="flow-lines" width="(\d+)"/)[1]));
+    for (const [, edge, x, y, body] of figure.matchAll(
+      /<text class="flow-edge-label[^"]*" data-edge-label="([^"]+)"[^>]*\s+x="([\d.]+)" y="([\d.]+)" text-anchor="middle">([\s\S]*?)<\/text>/g)) {
+      // A name set on several lines is as wide as its longest.
+      const lines = body.split(/<tspan[^>]*>/).map((line) => line.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x"));
+      const name = lines.reduce((long, line) => line.length > long.length ? line : long, "");
+      let gap = null, clear = 0;
+      // A line that runs straight across between two parts has the gap between them.
+      const run = figure.match(new RegExp(`data-edge="${edge}"\\s+d="M(\\d+) (\\d+)H(\\d+)"`));
+      if (run && Math.abs(Number(run[2]) - Number(y)) <= 24) gap = [Number(run[1]), Number(run[3])].sort((a, b) => a - b);
+      // A line that is a point, as the transport between two processes is, names the gap between the parts on its
+      // left and right, at the height of the name's lines: the point stands over the name, a little above it.
+      const point = figure.match(new RegExp(`d="M${x} (\\d+)"`));
+      if (point && Number(y) - Number(point[1]) > 0 && Number(y) - Number(point[1]) <= 40) {
+        const [top, bottom] = [Number(y) - 13, Number(y) + 18 * (lines.length - 1) + 4];
+        const level = flowParts(id).filter(({ cls, box: [, py, , ph] }) => !/is-divider/.test(cls) && py < bottom && py + ph > top);
+        const left = level.filter(({ box: [px, , pw] }) => px + pw <= Number(x)).map(({ box: [px, , pw] }) => px + pw);
+        const right = level.filter(({ box: [px] }) => px >= Number(x)).map(({ box: [px] }) => px);
+        if (left.length && right.length) [gap, clear] = [[Math.max(...left), Math.min(...right)], CLEAR, points++];
+      }
+      if (!gap) continue;
+      const half = (name.length * LETTER + 2 * clear) / zoom / 2;
+      const [from, to] = gap;
+      if (Number(x) - half < from || Number(x) + half > to) wrong.push(`${id} · ${edge} "${name}" needs ${Math.round(half * 2)} of ${to - from}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  // MCP's transport is such a point, between the agent's process and the server's.
+  assert.ok(points >= 1, points);
+  assert.match(flowMarkup("mcp"), /data-edge-label="[^"]*"[^>]*>stdio<tspan x="789" dy="1\.2em">or HTTP<\/tspan><\/text>/);
 });

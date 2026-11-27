@@ -28,20 +28,26 @@ function systemFilm() {
   }));
   f.bars.request = request;
   f.bars.kept = kept;
-  const head = f.segment("session", current.short, 1, { message: { role: "system", content: current.text } });
+  // The rule is the app's, set outside the conversation: it takes the app's colour, not the Session's.
+  const head = f.segment("runtime", current.short, 1, { message: { role: "system", content: current.text } });
   const send = () => request.splice(0, request.length, head, ...kept.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);
-  const inspect = (line = null) => ({
+  // The panel shows the request: before it is sent, the one the app would build now from the rule and the session;
+  // once sent, the one the Request bar holds. Each message stands on two lines, its role and then its content, so no
+  // line passes the film's 52 characters. `line` names a line as if each message had one; the view marks the first
+  // of that message's two lines.
+  const inspect = (line = null, shown = preview ? [head, ...kept] : request) => ({
     title: preview ? "Next request preview" : "Sent request",
     code: [
       `system = ${JSON.stringify(current.text)}`,
       "request = [",
-      ...request.map(({ message }) => `  {"role": ${JSON.stringify(message.role)}, "content": ${JSON.stringify(message.content)}},`),
+      ...shown.flatMap(({ message }) => [`  {"role": ${JSON.stringify(message.role)},`,
+        `   "content": ${JSON.stringify(message.content)}},`]),
       "]",
     ],
-    line,
+    line: line === null || line === 0 ? line : 2 + 2 * (line - 2),
   });
-  const initialView = inspect();
+  const initialView = inspect(null, []);
   const record = (actor, label, note, { viewLine = null, ...extra } = {}) =>
     f.event(actor, label, note, { ...extra, view: inspect(viewLine) });
 
@@ -60,6 +66,7 @@ function systemFilm() {
     size: "+1 msg",
     seen: true,
     line: 2,
+    viewLine: 3,
   });
   send();
   preview = false;
@@ -79,16 +86,14 @@ function systemFilm() {
     line: 6,
   });
 
-  f.phase("Between requests", "The model keeps nothing between calls, the rule included. The app still holds it.");
+  f.phase("Turn 2 · the request", "The model kept nothing, the rule included. The app builds the request again: "
+    + "the same rule in front, the longer session behind it.");
+  // Nothing of the first request is left, as in the film before this one: the next is built when chat() sends it.
+  request.length = 0;
   preview = true;
-  send();
-  record("runtime", "next request · not sent", "Each call is stateless. The app keeps the next request preview here.", { ...APP });
-
-  f.phase("Turn 2 · the request", "The request is built again: the same rule in front, the longer session behind it.");
   kept.push(f.segment("you", "a token?", 1, {
     message: { role: "user", content: "And what is a token?" },
   }));
-  send();
   record("you", '"And what is a token?"', "Your second message joins the session, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
@@ -120,7 +125,9 @@ function systemFilm() {
 
 export const film = {
   title: "A Rule in Front of Every Request",
-  source: "agent/loop.py",
+  // The box holds the request itself, as the example builds it, not code.
+  source: "examples/47_system_prompt.py",
+  shows: "the request it builds",
   // As the film before it: one line of head, the setting at its right, the bars named at their left. The lesson
   // before taught the list of messages and its name, so here it is the Session.
   lean: true,

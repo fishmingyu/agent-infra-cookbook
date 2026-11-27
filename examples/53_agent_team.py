@@ -4,8 +4,10 @@ The lead creates the July report's tasks: T1 drafts travel, T2 drafts meals, and
 are published. It adds the checker, then the drafter. With max_running=1 one teammate runs at a time, so the
 output is the same on every run. The checker finds T3 blocked and goes idle. The drafter claims and publishes T1
 and T2, then messages the checker, whose next run starts with that message on the same Session. Each finished
-run reaches the lead as an idle notice with its answer. Scripted replies stand in for the three models; the
-claims, publications and messages go through the real Board and team.
+run reaches the lead as an idle notice with its answer, and a notice that finds the lead waiting starts its next
+run on its Session: until the checker reports the totals, the lead has nothing to do and answers that it waits.
+Scripted replies stand in for the three models; the claims, publications and messages go through the real Board and
+team.
 """
 
 import json
@@ -15,7 +17,7 @@ from tempfile import TemporaryDirectory
 from agent import Agent, JSONSession, Tool
 from agent.ext.coordination import Board
 from agent.ext.subagents import Subagent
-from agent.ext.team import Team
+from agent.ext.team import KEY, Team
 from agent.loop import Hook
 from agent.model.client import ScriptedClient
 from examples._offline import team_chats
@@ -72,6 +74,16 @@ class Trace(Hook):
         return message
 
 
+def answered(history: list[dict], mail: int) -> str:
+    """What the lead said first after the notice of one mail: its answer, or the calls it made."""
+    at = next(i for i, item in enumerate(history) if item.get(KEY, {}).get("mail") == mail)
+    reply = next(item for item in history[at + 1:] if item["role"] == "assistant")
+    names = [call["function"]["name"] for call in reply.get("tool_calls") or []]
+    if not names:
+        return reply["content"]
+    return f"{names[0]} × {len(names)}" if len(set(names)) == 1 else ", ".join(names)
+
+
 def delivered(record: dict) -> None:
     """Deliveries to teammates, as they are stored; the lead's are printed after its runs."""
     if record["to"] != "lead":
@@ -96,13 +108,14 @@ def main() -> None:
         with Team(board, kinds, max_running=1, on_deliver=delivered) as team:
             lead = Agent(model="offline", client=ScriptedClient(lead_chat), tools=team.tools(),
                          hooks=[Trace("lead", board)], compact_at=None)
-            result = team.run(lead, "Prepare the July expense report with a drafter and a checker.",
-                              session=JSONSession())
-            print("---- the lead heard ----")
+            session = JSONSession()
+            result = team.run(lead, "Prepare the July expense report with a drafter and a checker.", session=session)
+            print("---- the lead heard, and answered ----")
             for record in team.delivered:
                 if record["to"] == "lead":
                     report = json.loads(record["text"])
                     print(f"{report['name']} {report['status']}: {report['answer']}")
+                    print(f"  lead: {answered(session.get_items(), record['mail'])}")
             print("---- result ----")
             print("runs:", ", ".join(f"{row['name']} {row['runs']} ({row['status']})" for row in team.members()))
             print("published totals:", board.artifact("totals")["content"])

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "../book/learn/request-model.mjs";
+import { readFileSync } from "node:fs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, JSON_MODE_PROBLEM, problemShown }
+  from "../book/learn/request-model.mjs";
 
 test("disabled options are absent and every request has only its own input", () => {
   const body = requestBody({ ...initial });
@@ -51,6 +53,17 @@ test("JSON mode requires an instruction in messages that are actually sent", () 
   assert.equal("response_format" in requestBody({ ...initial }), false);
 });
 
+test("a draft's problem is said once: JSON mode's under its switch, any other over Send", () => {
+  const problem = (state) => { try { requestBody(state); } catch (error) { return problemShown(error); } return problemShown(null); };
+  assert.deepEqual(problem({ ...initial, json: true }), { json: JSON_MODE_PROBLEM, form: "" });
+  assert.deepEqual(problem({ ...initial, message: "" }), { json: "", form: "Choose a user message before sending." });
+  assert.deepEqual(problem(initial), { json: "", form: "" });
+  // The page writes both places from that one answer, on every edit and on Send.
+  const ui = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
+  assert.match(ui, /\$\("form-error"\)\.textContent = problem\.form;\n\s+\$\("json-warning"\)\.hidden = !problem\.json;/);
+  assert.equal(ui.match(/\$\("form-error"\)\.textContent =/g).length, 1);
+});
+
 test("invalid drafts still reflect edits while sending stays validated", () => {
   const empty = { ...initial, message: "" };
   assert.equal(requestDraft(empty).messages[0].content, "");
@@ -64,4 +77,150 @@ test("invalid drafts still reflect edits while sending stays validated", () => {
   assert.equal(requestDraft(tools).messages[0].content, tools.message);
   assert.throws(() => requestBody(tools));
   assert.deepEqual(requestDraft(initial), requestBody(initial));
+});
+
+test("Send comes before the response's tabs in the page, so focus meets it where a phone draws it", () => {
+  const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+  const page = read("request.html");
+  assert.ok(page.indexOf('id="send"') < page.indexOf('aria-label="Response views"'));
+  // Beside the tabs it stands at their right; on a phone it takes its own row over them, in the page's order.
+  const css = read("request.css");
+  assert.match(css, /\n\.rq-response > \.rq-section-heading \.rq-primary \{ order: 1; \}/);
+  assert.match(css, /@media \(max-width: 560px\) \{[^}]*\}\n {2}\.rq-response > \.rq-section-heading \.rq-primary \{ order: 0; flex: 1 0 100%;/);
+  assert.doesNotMatch(css, /order: -1/);
+  // On a phone the picture over the workbench is as wide as the workbench.
+  assert.match(read("lead-ins.css"), /@media \(max-width: 600px\) \{\n {2}\.lead-section\.is-figure-first \.lead-figure:has\([^)]*\.sf-trip[^)]*\),\n {2}\.lead-figure\.is-small:has\([^)]*\) \{\n {4}width: auto; justify-items: center;/);
+});
+
+test("every raw pane wraps a line under its own start, and compact JSON between its fields", () => {
+  const source = readFileSync(new URL("../book/learn/request-ui.mjs", import.meta.url), "utf8");
+  // The request's JSON and headers, the proposed calls and a response without a stream: a line to a block that
+  // hangs two places past its own indent (hangingLines).
+  assert.match(source, /\$\("request-body"\)\.innerHTML = hangingLines\(JSON\.stringify\(body, null, 2\)\);/);
+  assert.match(source, /\$\("request-headers"\)\.innerHTML = hangingLines\(/);
+  assert.match(source, /\$\("calls"\)\.innerHTML = hangingLines\(JSON\.stringify\(result\.calls, null, 2\)\);/);
+  assert.match(source, /\$\("raw"\)\.innerHTML = hangingLines\(JSON\.stringify\(data, null, 2\)\);/);
+  // A raw SSE line is a block of its own too, and breaks after a comma between fields, as its event does.
+  assert.match(source, /\$\("raw"\)\.insertAdjacentHTML\("beforeend", hangingLines\(event\.text, \(line\) => fieldBreaks\(highlightJSON\(line\)\)\)\);/);
+  assert.match(source, /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  assert.doesNotMatch(source, /innerHTML = highlightJSON\(/);
+});
+
+const readLearn = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+
+test("the workbench stands its columns side by side by its own width, so from 1024px under the drawer as at 1280px", () => {
+  const css = readLearn("request.css");
+  // No rule keys the workbench on the window's width, as rules did beside the sidebar before it became a drawer.
+  assert.doesNotMatch(css, /@media \((?:min|max)-width: (?:1100|1101|1400)px\)/);
+  // The form stands over the response, and beside it where the workbench is 900 wide or more: 941 at 1024px,
+  // 1017 at 1100px, 975 at 1280px.
+  assert.match(css, /\n\.rq-workbench \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(css, /\n\.request-main \{ container: rq-page \/ inline-size; \}\n@container rq-page \(min-width: 900px\) \{\n {2}\.rq-workbench \{ grid-template-columns: minmax\(340px, \.85fr\) minmax\(0, 1\.15fr\);/);
+  // Stacked, a response pane keeps one height and scrolls: the Raw response grew the workbench from 989 to 3,949px
+  // at 390, and a change of tab moved the page by thousands of pixels (R7-04).
+  assert.match(css, /@container rq-page \(max-width: 899px\) \{\n {2}\.rq-workbench \.rq-output-panel \{ height: 420px; overflow-y: auto; overscroll-behavior: contain; \}/);
+  assert.match(readLearn("request-ui.mjs"), /\.rq-workbench \[role=tabpanel\]"\)\]\.map\(\(panel\) => watchEdges\(panel\)\)/);
+  // Where the reply's column cannot hold the four measurements on one line, they stand two by two.
+  assert.match(css, /\n\.rq-response \{ container: rq-response \/ inline-size; \}\n@container rq-response \(400px <= width < 600px\) \{\n {2}\.rq-response > \.rq-metrics \{ display: grid; grid-template-columns: repeat\(2, max-content\);/);
+  // Streaming's panel stands its answer beside its raw lines by the same width, and stacks them under it.
+  const stream = readLearn("stream-replay.css");
+  assert.match(stream, /\n\.stream-replay-card \{ container: stream-replay \/ inline-size; \}\n@container stream-replay \(max-width: 899px\) \{\n {2}\.stream-replay-split \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.equal(stream.match(/\.stream-replay-split \{ grid-template-columns: minmax\(0, 1fr\); \}/g).length, 1);
+});
+
+test("the Output limit row keeps its help button's ring clear of its label, and hides max_tokens only in a narrow form", () => {
+  const css = readLearn("request.css");
+  // The button stands as far from its label as on every other row, and its ring hugs the button.
+  assert.doesNotMatch(css, /\.rq-limit-row \.rq-label-with-help \{[^}]*gap/);
+  assert.match(css, /\n\.rq-label-with-help \{ display: inline-flex; align-items: center; gap: 6px;/);
+  assert.match(css, /\n\.request-page \.rq-help-trigger:focus-visible \{ outline-offset: 0; \}/);
+  // The field's code name gives way only where the form's own column is under 410 wide, whatever the window: at
+  // 1024px (400) and on a phone, not at 1100px (432), 1280px (414) or 1440px (446).
+  const hiding = css.split("\n").filter((line) => /rq-limit-row[^{]*code \{ display: none; \}/.test(line));
+  assert.equal(hiding.length, 1);
+  assert.match(css, /\n\.rq-config \{ container: rq-form \/ inline-size; \}\n@container rq-form \(max-width: 409px\) \{\n {2}\.rq-limit-row > \.rq-label-with-help code \{ display: none; \}\n\}/);
+});
+
+test("Elapsed and Tokens explain themselves with a help button a keyboard and a tap reach, in both workbenches", async () => {
+  const { streamReplayMarkup } = await import("../book/learn/stream-replay.mjs");
+  for (const [name, markup] of [["request.html", readLearn("request.html")], ["stream-replay.mjs", streamReplayMarkup()]]) {
+    for (const [label, id, words] of [["Elapsed", "elapsed-help", "Seconds from clicking Send"],
+      ["Tokens", "usage-help", "The scripted model counts a word as a token"]]) {
+      const metric = markup.match(new RegExp(`<div([^>]*)><span>${label}</span>(<span class="rq-hint">[\\s\\S]*?</span></span>)<output`));
+      assert.ok(metric, `${name}: ${label} has a help button`);
+      // A title on a box nothing can focus is read by a pointer alone.
+      assert.doesNotMatch(metric[1], /title=/, `${name}: ${label}`);
+      assert.match(metric[2], new RegExp(`<button type="button" class="rq-help-trigger" aria-label="[^"]+" aria-describedby="${id}">`));
+      assert.match(metric[2], new RegExp(`<span id="${id}" class="rq-tooltip" role="tooltip">[^<]*${words}`));
+    }
+  }
+  assert.match(readLearn("request-ui.mjs"), /const hints = mountHints\(root\);/);
+  assert.match(readLearn("stream-replay.mjs"), /const hints = mountHints\(box\);/);
+  // A measurement's name is set faint; the explanation it opens keeps the tooltip's own colour.
+  assert.doesNotMatch(readLearn("request.css"), /\.rq-metrics span[ ,{]/);
+});
+
+// A stand-in for a workbench's help buttons: each hint holds its button and its explanation, and keeps the listeners
+// it is given, as do the workbench and the window.
+function helpButtons(count) {
+  const node = (extra = {}) => {
+    const listeners = {};
+    return { listeners, dataset: {}, style: {}, addEventListener: (type, listener) => { listeners[type] = listener; },
+      removeAttribute(name) { if (name === "data-open") delete this.dataset.open; },
+      hasAttribute(name) { return name === "data-open" && "open" in this.dataset; }, ...extra };
+  };
+  const hints = Array.from({ length: count }, (_, n) => {
+    const button = node(), tip = node({ offsetWidth: 290, offsetHeight: 60 });
+    const hint = node({ getBoundingClientRect: () => ({ left: 100 + 50 * n, top: 400, bottom: 424 }),
+      querySelector: (selector) => (selector === "button" ? button : tip), contains: (other) => other === button });
+    return { hint, button, tip };
+  });
+  return { root: node({ querySelectorAll: () => hints.map(({ hint }) => hint) }), window: node(), hints };
+}
+
+test("a help button opens on focus and on a tap, and keeps what focus opened through a scroll", async () => {
+  const { mountHints } = await import("../book/learn/hints.mjs");
+  const page = helpButtons(2);
+  const saved = { window: globalThis.window, document: globalThis.document, innerWidth: globalThis.innerWidth,
+    innerHeight: globalThis.innerHeight };
+  Object.assign(globalThis, { window: page.window, document: { activeElement: null }, innerWidth: 1024, innerHeight: 768 });
+  try {
+    const hints = mountHints(page.root);
+    const [first, second] = page.hints;
+    const open = () => page.hints.map(({ hint }) => hint.hasAttribute("data-open"));
+    // Tab reaches the button: its explanation opens under it, where the window has room.
+    first.button.listeners.focus();
+    document.activeElement = first.button;
+    assert.deepEqual(open(), [true, false]);
+    assert.deepEqual([first.tip.style.left, first.tip.style.top], ["100px", "430px"]);
+    // The browser scrolls the button into view, or a tap's pointer leaves: the explanation stays open with its button.
+    page.window.listeners.scroll();
+    first.hint.listeners.mouseleave();
+    assert.deepEqual(open(), [true, false]);
+    first.button.listeners.blur();
+    assert.deepEqual(open(), [false, false]);
+    first.button.listeners.focus();
+    // A tap opens another, and one is open at a time; Escape closes it.
+    second.button.listeners.click();
+    assert.deepEqual(open(), [false, true]);
+    second.button.listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+    assert.deepEqual(open(), [false, false]);
+    // One the pointer opened closes as the pointer leaves or on a scroll, and a press elsewhere in the workbench
+    // closes any.
+    document.activeElement = null;
+    first.hint.listeners.mouseenter();
+    assert.deepEqual(open(), [true, false]);
+    first.hint.listeners.mouseleave();
+    assert.deepEqual(open(), [false, false]);
+    first.hint.listeners.mouseenter();
+    page.window.listeners.scroll();
+    assert.deepEqual(open(), [false, false]);
+    first.button.listeners.click();
+    assert.deepEqual(open(), [true, false]);
+    page.root.listeners.pointerdown({ target: { closest: () => null } });
+    assert.deepEqual(open(), [false, false]);
+    hints.release();
+  } finally {
+    Object.assign(globalThis, saved);
+  }
 });

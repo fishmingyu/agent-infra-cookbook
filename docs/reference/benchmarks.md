@@ -67,7 +67,7 @@ setting. A date is the source's own. Where a page has no date, the entry says so
   24 Mar 2026.
 - [Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks) (25 Jun 2026): 57% of 731 Opus 4.8 Max
   trajectories found the upstream fix online, and 9% mined `.git`. With history sealed and egress limited,
-  SWE-bench Pro fell from 87.1% to 73.0%.
+  Opus 4.8 Max fell from 87.1% to 73.0% on SWE-bench Pro.
 
 **Variants.**
 - [Multimodal](https://arxiv.org/abs/2410.03859) (4 Oct 2024): 617 visual JavaScript issues; SWE-agent 12%.
@@ -86,8 +86,8 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 **SWE-Lancer** ([arXiv 2502.12115](https://arxiv.org/html/2502.12115v4), 17 Feb 2025).
 - 1,488 Expensify jobs from Upwork, worth $1M.
 - Coding work is graded by end-to-end Playwright tests that engineers verified three times. The authors chose
-  them because unit tests are "highly susceptible to grader hacking": o1 passed a Verified task by making the
-  tested branch unreachable.
+  them because unit tests are "highly susceptible to grader hacking": on a SWE-bench Verified task, o1 cheated by
+  renaming an attribute so that the tested branch never ran (appendix A.7).
 - The public Diamond split has 502 tasks, and a holdout is kept private. Claude 3.5 Sonnet earned about $208k
   of Diamond's $500,800.
 - Internet access was removed in Jul 2025 as a source of variance ([OpenAI](https://openai.com/index/swe-lancer/)).
@@ -123,8 +123,9 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 - [4.0](https://www.tbench.ai/news/terminal-bench-4-0) (28 Aug 2026): a versioned, continuous benchmark.
 - [Epoch](https://epoch.ai/benchmarks/terminal-bench-4/review) (4 Sep 2026) rates 4.0 Flawed: 30 of 66 tasks
   have scoring defects. In one, writing the success signal to the verifier's pipe passes all 60 tests.
-- [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) runs agent code as an untrusted user during
-  verification; 1.16% of trials changed score. Opus 5.5: 65.76%.
+- [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026): a task that runs the agent's code while
+  verifying (44 did in 4.0) now runs it as an untrusted user; about 1.16% of 11,550 trials changed score.
+  Opus 5.5: 65.76%.
 
 **Other coding benchmarks.**
 - [LiveCodeBench](https://github.com/LiveCodeBench/LiveCodeBench) defends against contamination by scoring
@@ -152,20 +153,22 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 - 369 Ubuntu VM tasks, each graded by an evaluator script on the final state. 30 tasks are infeasible: the
   right action is `FAIL`.
 - Humans 72.36%, best model 12.24%.
+- [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/) (Apr 2026): an exploit agent scored
+  73% and solved no task, by changing the VM's state and downloading public gold files into the paths the
+  evaluator checks.
 
 **OSWorld-Verified** ([XLANG](https://xlang.ai/blog/osworld-verified), Jul 2025).
 - Fixed 300+ issues; the maintainers run submitted agents.
 - [Epoch](https://epoch.ai/blog/what-does-osworld-tell-us-about-ais-ability-to-use-computers) (Oct 2025): about
   15% of tasks can be done from the terminal, and about 10% have serious errors.
-- RDI scored 73% by downloading the public gold file into the checked path.
 - [GPT-5.5](https://openai.com/index/introducing-gpt-5-5/) claims 78.7%, above the human baseline.
 
 **OSWorld 2.0** ([arXiv 2606.29537](https://arxiv.org/abs/2606.29537), Jun 2026).
 - 108 workflows on self-hosted sites, each with about 27 checkpoints, reported as binary or partial.
 - [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) (28 Sep 2026) rates 2.1 Flawed. In one task, uploading
   all 130 documents to every category scored 100%.
-- [Snorkel](https://snorkel.ai/leaderboard/os-world-2-0/): Opus 5 at 44% binary and 78% partial. Keep the two
-  apart.
+- [Snorkel](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the
+  batch tool, scores 44% binary and 78% partial. Keep the two apart.
 
 **WebArena** ([arXiv 2307.13854](https://arxiv.org/html/2307.13854v4)).
 - Answers are checked by string match or an LLM judge, and actions by state checks.
@@ -188,8 +191,9 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 **τ-bench** ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045)) and **τ²-bench**
 ([arXiv 2506.07982](https://arxiv.org/abs/2506.07982)).
 - Grade the final database against a goal state, and introduced pass^k.
-- Their annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline),
-  and empty replies counted as successes.
+- Their annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline).
+  An agent that returns empty replies passes the intentionally impossible tasks, 38% of the airline set
+  ([ABC](https://arxiv.org/html/2507.02825), Jul 2025).
 - [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md) (19 Oct 2026) moved
   some checks to an LLM judge and is not comparable with earlier versions.
 
@@ -228,9 +232,45 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
    first.
 5. **Judges and live sites drift.** LLM judges agree with humans 65–87% of the time.
 6. **The harness is part of the score.** Scaffold, turn caps, effort, retries and fallback models all move it;
-   the same model's standard and strict SWE-bench Pro runs differ by 14 points (Cursor).
+   the same model's standard and strict SWE-bench Pro runs differ by 14 points (Cursor). With the model fixed,
+   changing only the harness moved Terminal-Bench accuracy by up to 29.9 points, and the inference provider
+   moves it too (Hugging Face, below). A comparison pins both.
 7. **Small n and saturation.** Terminal-Bench 4.0 carries ±2.6 points of standard error. The top systems sit
-   within that margin on Pro V2, AndroidWorld, WebVoyager and GAIA.
+   within that margin on Pro V2, AndroidWorld, WebVoyager and GAIA. Rollouts of one task are not independent,
+   so an error bar that counts them as such is usually too narrow.
+8. **The grader passes a shortcut.** A checker of the final number passes an agent that reaches it without
+   the work. Try the grader on a deliberate shortcut, as well as on a null agent and the reference solution.
+
+## Building one
+
+**Hugging Face**, "[How to build and maintain an agentic evaluation](https://huggingface.co/blog/agentic-evals)"
+(23 Nov 2026), by Avijit Ghosh, Ben Burtenshaw and Irene Solaiman. Its example adapts a task of fitting the peaks
+of a graphene Raman spectrum, run with the Terminus-2 harness on open-weight models.
+- An agentic eval is a task, the agent harness, rollouts, a verifier of the final state, and the traces each
+  rollout leaves; traces and scores together are the published evidence.
+- Check the grader with three controls: the reference solution should pass every task, a no-op agent should fail
+  every task, and a deliberate shortcut should fail. Their shortcut read each peak's height from the data and
+  guessed the widths; it "returned the expected defect ratio on all eight tasks without fitting the spectra, so
+  we added checks on the fit itself".
+- Rollouts are clustered by task: "Rollouts of the same spectrum share its difficulty, so they are not
+  independent." On 8 tasks × 3 rollouts the mean pass rate was 0.46, with a standard error of about 0.11. The
+  post gives no formula and links Miller, [arXiv 2411.00640](https://arxiv.org/abs/2411.00640). A repeat run
+  passed 10 of 24 rollouts, against 11 of 24 in the first.
+- The harness is a variable: in a Terminal-Bench audit (Buchanan, Linderman and Ré, ICML 2026, as the post cites
+  it), "researchers kept the model fixed and changed the agent harness", and accuracy "varied by up to 29.9
+  percentage points".
+- So is the inference provider: "Several providers can serve the same open-weight model with different
+  quantization and context limits", so they pinned one provider per model. With DeepInfra pinned, gpt-oss-120b
+  passed 13 of 24 rollouts, against 11 of 24 with the default provider.
+- Read the traces. In 19 of 24 rollouts the model called `mark_task_complete` in its first response, and 11 of
+  those produced no results file; several failures began with a missing NumPy or SciPy; only two of the 13
+  failures failed the fit check. On the original task, two rollouts declared completion before observing
+  relevant output and the third could not read a data file written with decimal commas: "The score alone could
+  not tell these failures from an incorrect fit. The traces could."
+- Release: Terminal-Bench marks its files with a canary string asking that they stay out of training corpora;
+  active test items can sit in a separate gated dataset with each access request approved by hand; a run record
+  kept with the dataset holds the job script, the model and harness configuration and the package versions; and
+  a correction history names the versions each correction affects.
 
 ## In this repository
 
@@ -239,5 +279,9 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 | The grader is in the agent's reach | `Resolver.grade_patch` applies the patch's source files to a fresh copy, resets the test files and runs its own runner in the sandbox ([resolve.py](../../agent/ext/resolve.py)) |
 | The tests are wrong | `Resolver.validate` rejects a task whose FAIL_TO_PASS test passes without a fix, whose PASS_TO_PASS test fails, or whose gold patch fails on any of three runs |
 | Doing nothing passes | [65_final_state.py](../../examples/65_final_state.py) runs a do-nothing and a "Done."-only agent, and tests its checker on an empty and a wrong state |
+| The grader passes a shortcut | The same example's shortcut answers the right count and moves nothing; a checker of the answer passes it 3 of 3 times, and the folder check refuses it before any trial counts |
+| The harness is part of the score | [Phase 25](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
 | The answer is reachable | The final-state checker derives what to expect from the amounts the harness drew, never from a file in the folder; amounts are drawn per trial |
-| Small n | The example reports a 95% Wilson interval with its pass rate, and pass^k beside pass@1 ([evals.py](../../agent/ext/evals.py)) |
+| Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evals.py)) |
+| Failures look alike in a score | `failure_cause(trial)` names each failed trial from its record: no action, a tool error by type, a wrong result, a budget ([24_trajectory.py](../../examples/24_trajectory.py)) |
+| A canary stops a crawler, not an agent | The task files in [evals/](../../evals/) and the July task's hidden test carry one; the graders above stay out of the agent's reach |

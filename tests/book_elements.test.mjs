@@ -50,11 +50,11 @@ test("every call, approval and child run in a film says how it stands, and a cal
 });
 
 test("each film's calls, approvals and child runs are the events the run makes of them", () => {
-  const loop = events("loop", { task: "copy" });
+  const loop = events("loop", { task: "sum" });
   assert.deepEqual(loop.events.filter((e) => eventKind(e) === "call").map((e) => [e.tool, e.status]),
-    [["read_file", "completed"], ["write_file", "completed"]]);
+    [["add", "completed"], ["add", "completed"], ["add", "completed"]]);
   // The model's reply that asks for the call stays a message; the call is the tool's row.
-  assert.equal(eventKind(find(loop, "tool_calls: write_file")), "message");
+  assert.equal(eventKind(find(loop, "tool_calls: add(5, 9)")), "message");
 
   for (const [decision, word] of [["approved", "approved"], ["rejected", "rejected"], ["pending", "waiting"]]) {
     const run = events("approvals", { decision });
@@ -80,7 +80,7 @@ test("each film's calls, approvals and child runs are the events the run makes o
     .find((e) => e.label.startsWith('publish_task("appendix", 1, "report", 0'));
   assert.equal(stale("refuse").status, "error");
   assert.equal(stale("unchecked").status, "completed");
-  assert.equal(find(events("trajectory", {}), "save_file → OSError").status, "error");
+  assert.equal(find(events("trajectory", {}), "write_file → OSError").status, "error");
 });
 
 test("a film's log draws a call as a Tool line, an approval as a Confirmation and a child run as a Subagent line", () => {
@@ -89,16 +89,20 @@ test("a film's log draws a call as a Tool line, an approval as a Confirmation an
     const markup = logMarkup(run, run.events.length - 1, false);
     return markup.split("<li ").slice(1);
   };
-  const row = (list, text) => list.find((item) => item.includes(text));
-  const loop = rows("loop", { task: "copy" });
-  const read = row(loop, "read_file(&quot;notes.txt&quot;) →");
-  assert.match(read, /class="player-row is-call actor-tool"/);
-  assert.ok(read.includes(icon("file-text")), "a read takes the file's icon");
-  assert.ok(read.includes(status("completed")) && read.includes(">Completed</span>"), "its status is in words");
-  assert.doesNotMatch(read, /player-chip/);
-  assert.ok(row(loop, "&quot;hi Ada&quot;) → &quot;saved&quot;").includes(icon("file-pen-line")));
+  // A label may hold break opportunities, whole calls and whole hyphenated words (rowLabel), which the words it is
+  // found by do not.
+  const row = (list, text) => list.find((item) =>
+    item.replaceAll("<wbr>", "").replace(/<span class="player-(?:call|word)">|<\/span>/g, "").includes(text));
+  const loop = rows("loop", { task: "sum" });
+  const added = row(loop, "add(2, 3) → 5");
+  assert.match(added, /class="player-row is-call actor-tool"/);
+  assert.ok(added.includes(icon("wrench")), "a tool the icons do not name takes the wrench");
+  assert.ok(added.includes(status("completed")) && added.includes(">Completed</span>"), "its status is in words");
+  assert.doesNotMatch(added, /player-chip/);
+  // A file tool takes the file's icon.
+  assert.ok(row(rows("resolved", films.resolved.defaults), "write_file(results.json)").includes(icon("file-pen-line")));
   // A message keeps its role chip.
-  assert.match(row(loop, "Copy notes.txt"), /class="player-row is-message actor-you"[\s\S]*player-chip actor-you">user</);
+  assert.match(row(loop, "Compute (2 + 3)"), /class="player-row is-message actor-you"[\s\S]*player-chip actor-you">user</);
   assert.match(row(loop, "execute the tool"), /is-step[\s\S]*player-chip actor-loop">app</);
 
   const approved = rows("approvals", { decision: "approved" });
@@ -118,13 +122,13 @@ test("a film's log draws a call as a Tool line, an approval as a Confirmation an
 });
 
 test("the next request reads out what it fills of its window, at a width its numbers cannot change", () => {
-  const bar = films.loop.bars[0];
+  const bar = films.program.bars[0];
   assert.equal(bar.context, true);
-  const markup = usageMarkup([{ size: 1 }, { size: 3 }], bar);
-  assert.match(markup, /ae-usage-count" style="min-width:14ch">4 \/ 6 messages</);
-  assert.match(markup, /ae-usage-share">67%</);
+  const markup = usageMarkup([{ size: 630 }], bar);
+  assert.match(markup, /min-width:19ch">630 \/ 1,000 units<[\s\S]*>63%</);
   assert.ok(markup.includes(icon("scan-text", "is-session")));
-  assert.match(usageMarkup([{ size: 630 }], films.program.bars[0]), /min-width:19ch">630 \/ 1,000 units<[\s\S]*>63%</);
+  // The loop's bar is the list of messages the run holds: it has no window, since the loop never stops for room.
+  assert.ok(!films.loop.bars[0].context);
 });
 
 test("a tool's icon is named by the tool, and every status has words and a tone", () => {
@@ -142,15 +146,21 @@ test("a tool's icon is named by the tool, and every status has words and a tone"
 });
 
 test("a flow's tool call carries its tool's icon, and a call that is stopped keeps its width", () => {
-  const hooks = flowMarkup("hooks");
+  // A call names the tool it calls, which the tests read; the reader sees its icon.
+  const calls = (id) => flowMarkup(id).replace(/ data-tool="[^"]+"/g, "");
+  assert.match(flowMarkup("testloop"), /flow-pill is-call" data-tool="run_command">/);
+  const hooks = calls("hooks");
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-text", "flow-tool")}read config.env`));
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-pen-line", "flow-tool")}`));
-  for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["commands", "terminal"], ["durable", "database"],
+  for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["durable", "database"],
     ["approvals", "database"], ["trajectory", "file-pen-line"], ["checkpoints", "file-pen-line"], ["mcp", "wrench"]]) {
-    assert.ok(flowMarkup(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
+    assert.ok(calls(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
-  // A shell command the model proposes is a card with the terminal's icon on its first row.
-  assert.ok(flowMarkup("safety").includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`));
+  // A shell command the model proposes is a card with the terminal's icon on its first row: in Commands & Tests the
+  // command itself, then its arguments and the time limit it asks for.
+  for (const id of ["safety", "commands"]) {
+    assert.ok(flowMarkup(id).includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`), id);
+  }
   const css = learn("tools-walkthrough.css");
   assert.match(css, /\.is-stopped :is\(\.flow-pill, \.flow-card\)\.is-call \.flow-tool \{ display: none; \}/);
 });

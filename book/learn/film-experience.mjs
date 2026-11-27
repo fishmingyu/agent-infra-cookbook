@@ -36,21 +36,22 @@ function experienceFilm() {
   f.event("model", "draft_skill(july-report) → monthly-report", "The model writes steps for any month from the July run.", { line: 2 });
   f.event("runtime", "draft_skill(june-report) → None", "A failed trial is never sent to the drafter.", { tag: "draft", line: 1 });
   staged.push(f.segment("model", "meals-total", 1));
-  f.event("model", "draft_skill(july-meals) → meals-total", "It copies the run as it was done: July's receipts, July's file.", { line: 2 });
+  f.event("model", "draft_skill(july-meals) → meals-total", "It copies the run as it was done: July’s receipts, July’s file.",
+    { line: 2 });
 
-  f.phase("Admit monthly-report", "No held-out task did worse with it, so a person was asked, and only then did it move.");
+  f.phase("Try monthly-report: admitted", "No held-out task did worse with it, so a person was asked, and only then did it move.");
   replay("august-report", "failed", "passed", "Without the skill the August report has no totals; the skill says to total each category.");
   replay("august-meals", "passed", "passed", "The meals total does not read this skill.");
   f.event("runtime", "admit_skill monthly-report", "The same approve callback a run takes before a tool that needs approval.", {
     ...approval("waiting"), line: 6 });
-  f.event("you", "approve(call) → True", "The reviewer reads the skill's text and its replay scores.", {
+  f.event("you", "approve(call) → True", "The reviewer reads the skill’s text and its replay scores.", {
     ...approval("approved"), line: 6 });
   admitted.push({ ...staged.shift(), actor: "session" });
   f.event("session", "monthly-report moved to skills/", "Staging no longer holds it; skills/ does.", { tag: "skills/", line: 6, seen: true });
 
-  f.phase("Refuse meals-total", "A draft that makes a held-out task worse is refused before anyone is asked, and stays in staging.");
+  f.phase("Try meals-total: refused", "A draft that makes a held-out task worse is refused before anyone is asked, and stays in staging.");
   replay("august-report", "passed", "passed", "monthly-report is in the Catalog now, for both replays.");
-  replay("august-meals", "passed", "failed", "It follows the skill: July's receipts, saved to reports/july-meals.md.");
+  replay("august-meals", "passed", "failed", "It follows the skill: July’s receipts, saved to reports/july-meals.md.");
   f.event("error", "refused: august-meals did worse with it", "Nobody is asked, and nothing moves.", { tag: "admit", line: 5, seen: true });
   f.event("session", "installed(skills/) → monthly-report", "The next Catalog lists one skill. meals-total stays in staging.", {
     tag: "catalog", seen: true });
@@ -58,7 +59,7 @@ function experienceFilm() {
 }
 
 export const film = {
-  title: "Three trials, two drafts, one skill",
+  title: "Three Trials, Two Drafts, One Skill",
   source: "agent/ext/experience.py",
   bars: [
     { key: "staged", label: "staging/ · drafts no Catalog reads", capacity: 2, unit: "skill" },

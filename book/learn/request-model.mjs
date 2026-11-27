@@ -28,6 +28,14 @@ export function requestDraft(s) {
   return body;
 }
 
+export const JSON_MODE_PROBLEM =
+  'JSON mode needs a JSON instruction in a sent message. For example: "Return a JSON object."';
+// Where the form says what is wrong with a draft, once: JSON mode's problem under its switch, any other over Send.
+export function problemShown(error) {
+  const message = error?.message ?? "";
+  return message === JSON_MODE_PROBLEM ? { json: message, form: "" } : { json: "", form: message };
+}
+
 // Only a validated body is sent to the scripted model.
 export function requestBody(s) {
   if (!s.message.trim()) throw new Error("Choose a user message before sending.");
@@ -40,9 +48,7 @@ export function requestBody(s) {
       throw new Error(`${key} is outside its range.`);
     }
   }
-  if (s.json && !body.messages.some(message => /json/i.test(message.content))) {
-    throw new Error('JSON mode needs a JSON instruction in a sent message. For example: "Return a JSON object."');
-  }
+  if (s.json && !body.messages.some(message => /json/i.test(message.content))) throw new Error(JSON_MODE_PROBLEM);
   if (s.toolsOn) {
     const tools = JSON.parse(s.tools);
     if (!Array.isArray(tools) || !tools.length) throw new Error("Tools must be a nonempty JSON array.");
@@ -54,6 +60,8 @@ export function requestBody(s) {
 }
 /** A reply's token counts as the status bar shows them: "9 in · 44 out", or "—" before there are any. */
 export const tokens = (usage) => usage?.prompt_tokens == null ? "—" : `${usage.prompt_tokens} in · ${usage.completion_tokens ?? "—"} out`;
+/** An event's data as an Events row shows it: at most `limit` characters, and an ellipsis where it was cut. */
+export const clipped = (text, limit = 160) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
 export function emptyResult() {
   return { content: "", reasoning: "", calls: [], usage: null, finish: null, model: null };

@@ -1,9 +1,11 @@
+import { markEdges } from "./edges.mjs";
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
+import { glideFor, glidePage, MOTION, panAlong, panStops } from "./figure-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
-import { emphasis } from "./text.mjs";
-import { announceStage, mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
-  from "./timeline.mjs";
+import { emphasis, plain } from "./text.mjs";
+import { announceStage, holdFoot, mountTimelineGuides, PHONE_QUERY, playState, positionText, roomFor, stageZoom,
+  timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -11,6 +13,23 @@ const positions = new Map();
 const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
   name: stage.name, frames: stage.frames.length,
 })), { frameMs: diagram.frameMs ?? FRAME_MS });
+
+// What the sentence under a diagram says as a frame comes in. Cause comes before effect: under Play and the next-frame
+// button alike, a frame whose motion carries what it says (a clock that runs, a pill that travels, a measure that
+// fills) keeps the sentence until that motion is over, saying meanwhile its cue (`during`), if it has one, or still
+// the last frame's sentence; the frame's own sentence shows at `at`, never before its cue has been read. A frame that
+// only cross-fades, and a seek back or across frames (`jump`), which settles at once, show it at once. `evidence` is
+// when the frame's motion is over (motionPlan); `now` is what to say at once, or null to keep what is said.
+export function sentencePlan(frame, mode, evidence) {
+  if (mode === "jump" || !evidence) return { now: frame.caption, at: 0 };
+  const cue = frame.during ? frame.during.split(/\s+/).length * 220 : 0;
+  return { now: frame.during ?? null, at: Math.max(evidence, cue) };
+}
+
+// How long Play keeps a frame once its sentence shows: long enough to read it, less the time it has already been read
+// (`shownFor`, in ms), and never less than the figure's frame.
+export const holdFor = (text, frameMs, shownFor = 0) =>
+  Math.max(frameMs, 350 + text.split(/\s+/).length * 230 - shownFor);
 
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
@@ -30,8 +49,130 @@ export function lessonDiagramState(id, position) {
       }
     }
   }
-  const { caption, during, links, changes, time, transfers, sequence, hold, then } = frames[index];
-  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade } = frames[index];
+  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, cells, changed: Object.keys(changes) };
+}
+
+// Where a scene of places that scrolls inside its card keeps what a frame does (followCells), in the screen's x: `xs`,
+// the middles of the cells the frame changes, its cause first; `effects`, the groups of its cascade that follow the
+// cause, the last group last; `from` and `to`, where its last pill leaves and lands; `view`, what shows, and `reach`,
+// the room kept round each middle. All of it is set in the middle if it fits. Else the view ends on the cascade's
+// effects, or its last group, else where the pill lands, else on what the frame changes first, its cause; a pill
+// that sets off farther from there than the view shows starts the view at its source (`start`), so the source is
+// seen to change and the pill to leave, and the view goes on to `end` with it. Null where everything already shows.
+// The room kept round a cell's middle as the view follows it; the fade at an edge of a scene that scrolls; and how
+// far apart a frame's moves play where the view goes from one to the next (stepsOf).
+const REACH = 96, EDGE_FADE = 28, STEP_GAP = MOTION.travel + 400;
+export function cellsFocus({ xs, effects = [], from, to }, { left, width, reach = REACH }) {
+  if (!xs.length) return null;
+  const [low, high] = [Math.min(...xs) - reach, Math.max(...xs) + reach];
+  if (low >= left && high <= left + width) return null;
+  if (high - low <= width) return { start: null, end: (low + high) / 2 };
+  const middle = list => (Math.min(...list) + Math.max(...list)) / 2;
+  const fits = list => Math.max(...list) - Math.min(...list) <= width - 2 * reach;
+  const last = effects.at(-1) ?? [];
+  const end = effects.length && fits(effects.flat()) ? middle(effects.flat()) : last.length && fits(last) ? middle(last)
+    : to ?? xs[0];
+  if (from === undefined) return { start: null, end };
+  return fits([from, end]) ? { start: null, end: (from + end) / 2 } : { start: from, end };
+}
+
+// Where a frame's moves stand in columns of their own that a view in its card cannot show at once, as on a phone,
+// it plays them one after another, its pills in a sequence or its cascade's groups, STEP_GAP apart, so the view can go
+// to each as it starts and hold there while it shows (ML7-07, R7-02): `middle(key)` is a cell's x on the screen, or
+// null for one as wide as the view; `groups` are those x for each move, and `times(planned)` when each starts, from
+// the frame's plan (motionPlan). Null where they show together, or where one alone is wider than the view.
+export function stepsOf(after, middle, width) {
+  const transfers = after.transfers ?? [];
+  const keys = transfers.length > 1 ? transfers.map(({ from, to }) => [from, to]) : transfers.length ? []
+    : after.cascade ?? [];
+  const groups = keys.map(group => group.map(middle).filter(x => x !== null));
+  const span = list => Math.max(...list) - Math.min(...list);
+  if (groups.length < 2 || groups.some(group => !group.length) || span(groups.flat()) + 2 * REACH <= width
+    || groups.some(group => span(group) + 2 * REACH > width)) return null;
+  return transfers.length > 1
+    ? { groups, frame: { sequence: true, gap: STEP_GAP }, times: planned => planned.transfers.map(move => move.depart) }
+    : { groups, frame: { stagger: STEP_GAP },
+      times: planned => keys.map(group => Math.min(...group.map(key => planned.moments[key] ?? Infinity))) };
+}
+
+// The newest version a growing figure shows at `at`: the one that frame adds, or the last added before it, and the
+// parent its line comes from (R7-C3).
+export function newestShown(id, at) {
+  const shows = state => Object.keys(state.cells).filter(key => state.cells[key].tone !== "idle");
+  let newest = shows(lessonDiagramState(id, 0))[0];
+  for (let frame = at; frame > 0; frame--) {
+    const was = shows(lessonDiagramState(id, frame - 1));
+    const added = shows(lessonDiagramState(id, frame)).filter(key => !was.includes(key));
+    if (added.length) { newest = added.at(-1); break; }
+  }
+  return { newest, parent: lessonDiagrams[id].links.find(([, to]) => to === newest)?.[0] };
+}
+
+// Where a schedule that scrolls inside its card stands to keep a frame in view (follow), in the screen's x: `clock`,
+// where the frame's clock stands, and `bars`, the [left, right] of each bar the frame changes, as far as its name and
+// status reach; `view`, what shows. Null where the clock shows, `margin` in from either edge, and so does every one of
+// those bars. Else the earliest of them, or the clock, starts `edge` in from the left edge, where the clock still shows
+// with it; else the clock stands two thirds of the way in going forward, a third going back.
+export function clockFocus({ clock, bars = [] }, { left, width, margin = 48, edge = 12 }) {
+  const right = left + width;
+  const shows = clock > left + margin && clock < right - margin;
+  if (shows && bars.every(([from, to]) => from >= left + edge && to <= right - edge)) return null;
+  const first = Math.min(clock - margin, ...bars.map(([from]) => from - edge));
+  if (clock + margin - first <= width) return first;
+  return shows ? null : clock - width * (clock >= right - margin ? 2 / 3 : 1 / 3);
+}
+
+// The least width of one unit of a schedule's time at which nothing in it is cut: every bar holds its name and the
+// widest status it ever takes (`content`, over `span` units), and every time on the axis stands clear of the next
+// one shown (each stands at unit `at`, reaching `before` it and `after` it). A schedule on a phone keeps this width
+// and scrolls inside its card.
+export function leastUnit(bars, ticks, gap = 8) {
+  let unit = 0;
+  for (const { content, span } of bars) unit = Math.max(unit, content / span);
+  const shown = ticks.filter(tick => tick.before + tick.after > 0);
+  for (let i = 1; i < shown.length; i++)
+    unit = Math.max(unit, (shown[i - 1].after + shown[i].before + gap) / (shown[i].at - shown[i - 1].at));
+  return Math.ceil(unit);
+}
+
+// Every status each cell of a diagram takes over its frames.
+function cellStatuses(diagram) {
+  const statuses = new Map(diagram.cells.map(cell => [cell.id, new Set()]));
+  for (const { frames } of diagram.stages) for (const { changes } of frames)
+    for (const [key, change] of Object.entries(changes)) if (change.status) statuses.get(key)?.add(change.status);
+  return statuses;
+}
+
+// The same, measured on the scene as it is drawn: each bar's name, with its mark, and each status its frames give it.
+function scheduleUnit(canvas, diagram) {
+  const statuses = cellStatuses(diagram);
+  const bars = [...canvas.querySelectorAll(".schedule-bar")].map(bar => {
+    const cell = diagram.cells.find(item => item.id === bar.dataset.cell);
+    const style = getComputedStyle(bar);
+    const name = bar.querySelector(".diagram-name"), label = name.querySelector(".diagram-label");
+    const pill = bar.querySelector(".diagram-status > span");
+    const [text, narrowed] = [pill.textContent, pill.className];
+    pill.className = "";
+    let status = 0;
+    for (const words of statuses.get(cell.id)) {
+      pill.textContent = words;
+      status = Math.max(status, pill.offsetWidth);
+    }
+    [pill.textContent, pill.className] = [text, narrowed];
+    // Measured on the screen, since a wide bar's name is pinned (sticky), and so the label's offsetParent.
+    const named = label.scrollWidth + label.getBoundingClientRect().left - name.getBoundingClientRect().left;
+    const content = style.display === "flex" ? named + parseFloat(style.columnGap || 0) + status : Math.max(named, status);
+    const edges = ["paddingLeft", "paddingRight", "marginLeft", "marginRight"].reduce((sum, key) => sum + parseFloat(style[key]), 0);
+    return { content: content + edges + 1, span: cell.span };
+  });
+  // A time stands centred on its mark, or from it where the axis starts.
+  const ticks = [...canvas.querySelectorAll("[data-diagram-tick]")].map((tick, at) => {
+    if (!tick.textContent) return { at, before: 0, after: 0 };
+    const shift = new DOMMatrixReadOnly(getComputedStyle(tick).transform).m41;
+    return { at, before: -shift, after: tick.offsetWidth + shift };
+  });
+  return leastUnit(bars, ticks);
 }
 
 export function lessonDiagramMarkup(id) {
@@ -51,9 +192,11 @@ export function lessonDiagramMarkup(id) {
   const figure = `<section class="walkthrough lesson-diagram${diagram.subtitle ? " has-outside-title" : ""}" data-lesson-diagram="${id}"
     aria-labelledby="lesson-diagram-title" tabindex="0">
     ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
-    <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
-    <div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${now}</div></div>
-    ${timelineMarkup(plan, stage)}
+    <div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
+      lessonDiagramScene(id, diagram, current, stage)}</div>
+    <div class="figure-foot"><div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
+      now}</div></div>
+    ${timelineMarkup(plan, stage)}</div>
   </section>`;
   return diagram.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading">${title}<p>${
     escape(diagram.subtitle)}</p></div>${figure}</div>` : figure;
@@ -76,19 +219,22 @@ export function mountLessonDiagram(root, id) {
   const playhead = el.querySelector(".diagram-time-cursor");
   const ticks = [...el.querySelectorAll("[data-diagram-tick]")];
   const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion);
-  // The frame stays readable after the movement and while the caption is read.
-  const holdFor = text => Math.max(plan.frameMs, 350 + text.split(/\s+/).length * 230);
   let position = positions.get(id) ?? 0;
   let timer = null;
   let dueAt = 0;
   let current = lessonDiagramState(id, position);
-  let remaining = holdFor(current.caption);
+  // What is left of a paused frame's time, or null when Play goes on from the sentence (holdFor). The sentence the
+  // page opens on has stood since it loaded (`shownAt` is -Infinity), so Play's first move comes a frame after it.
+  let remaining = null;
+  let shownAt = -Infinity;
   let finished = position === plan.end;
   let awaitingEvidence = false;
+  const holdLeft = () => holdFor(current.caption, plan.frameMs, performance.now() - shownAt);
 
   function showCaption(text) {
     caption.innerHTML = emphasis(text);
     caption.dataset.position = position;
+    if (text === current.caption) shownAt = performance.now();
   }
 
   function markTime(time) {
@@ -98,24 +244,53 @@ export function mountLessonDiagram(root, id) {
     }
   }
 
-  // A bar's name and status stay inside the bar: the name ends in an ellipsis, and a status pill too wide for it
-  // first gives up its dot, then its words, keeping the dot alone. The bar's title holds both in full.
+  // A bar's name and status stay inside the bar, each whole or not at all: a name the bar cannot hold is left out,
+  // and a status pill too wide for it first gives up its dot, then its words, keeping the dot alone. The bar's title
+  // holds both in full. One rule holds for the whole diagram: where one bar cannot hold the widest status it ever
+  // takes with its dot, every status goes without (`tight`), so a dot never comes and goes with a word's length.
+  const room = cell => {
+    const style = getComputedStyle(cell);
+    const inside = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
+    return inside - (style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0);
+  };
+  // A bar wider than what the scene shows, as Evolve's archive is on a phone, keeps its words in view while the scene
+  // scrolls under them (`.is-wide`, lesson-diagrams.css), so they show wherever the clock stands.
   function fit(cell) {
+    cell.classList.toggle("is-wide",
+      cell.getBoundingClientRect().width > el.querySelector(".lesson-diagram-scroll").clientWidth);
+    const label = cell.querySelector(".diagram-label");
+    label.classList.remove("is-unnamed");
+    if (label.scrollWidth > label.clientWidth + 0.5) label.classList.add("is-unnamed");
     const status = cell.querySelector(".diagram-status > span");
     status.classList.remove("is-tight", "is-dot");
     if (!status.textContent) return;
-    const style = getComputedStyle(cell);
-    const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
-    const beside = style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0;
+    const space = room(cell);
+    if (tight) status.className = "is-tight";
     for (const narrower of ["is-tight", "is-dot"]) {
-      if (beside + status.offsetWidth <= room) return;
+      if (status.offsetWidth <= space) return;
       status.className = narrower;
     }
   }
   const bars = [...cellNodes.values()].filter(cell => cell.classList.contains("schedule-bar"));
+  const statuses = cellStatuses(diagram);
+  let tight = false;
+  function measureTight() {
+    tight = bars.some(bar => {
+      const pill = bar.querySelector(".diagram-status > span");
+      const [text, narrowed] = [pill.textContent, pill.className];
+      pill.className = "";
+      const space = room(bar);
+      const wide = [...statuses.get(bar.dataset.cell)].some(words => {
+        pill.textContent = words;
+        return pill.offsetWidth > space;
+      });
+      [pill.textContent, pill.className] = [text, narrowed];
+      return wide;
+    });
+  }
 
   function paint() {
-    const { stage, frame } = timelineFrame(plan, position);
+    const { stage } = timelineFrame(plan, position);
     const { cells, links, time } = current;
     canvas.dataset.frame = position;
     canvas.dataset.stage = stage;
@@ -150,53 +325,268 @@ export function mountLessonDiagram(root, id) {
     if (playhead) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
       markTime(time);
+      follow(time);
     }
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);
     input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
-    input.setAttribute("aria-valuetext", `${plan.stages[stage].name}, frame ${frame + 1} of ${plan.stages[stage].frames}`);
+    // The slider says what the frame shows, as a flow figure's does: the stage, its sentence, and where it is.
+    input.setAttribute("aria-valuetext",
+      positionText(plan.stages[stage].name, plain(current.caption), position, plan.end));
     timecode(el, position, plan.end);
     previous.disabled = position === 0;
     next.disabled = position === plan.end;
     paintPlay();
   }
 
+  // A schedule that scrolls inside its card, as on a phone, keeps the clock in view, and with it the bars the frame
+  // changes, their names and statuses whole (clockFocus): where either stands past an edge of what shows, the scene
+  // scrolls so the earliest of them starts at the left edge, or else puts the clock two thirds of the way in. A bar
+  // wider than the view keeps its own words in view, so it is left out.
+  function follow(time) {
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+    const bars = current.changed.map(key => cellNodes.get(key))
+      .filter(cell => cell?.classList.contains("schedule-bar") && !cell.classList.contains("is-wide")
+        && current.cells[cell.dataset.cell].tone !== "idle")
+      .map(cell => {
+        const box = cell.getBoundingClientRect();
+        const words = [...cell.querySelectorAll(".diagram-name, .diagram-status")]
+          .map(node => node.getBoundingClientRect().right);
+        return [box.left, Math.min(box.right, Math.max(box.left, ...words))];
+      });
+    const left = clockFocus({ clock: guides.left + time / diagram.columns * guides.width, bars },
+      { left: view.left, width: view.width });
+    if (left === null) return;
+    scroller.scrollTo({ left: scroller.scrollLeft + left - view.left,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+
+  // A scene with no clock that scrolls inside its card, as a tree does on a phone, keeps in view what the frame
+  // shows: the newest version it shows, the one it adds or, on a step back, the last added before it, with the parent
+  // its line comes from, both where they fit, else the version; it is brought to the middle of what shows when it
+  // stands past either edge. A step back so lands on the frame's own subject, never on the version it takes away
+  // (R7-C3). A frame that changes only which lines it marks, as one that names a path does, keeps the cells those
+  // lines join in view: all of them where they fit; else the view stands on the first line's parent and goes along
+  // the path, a `travel` for each line, to the last line's end, as Pause holds it.
+  function followChange(before, after) {
+    stopPan();
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const changed = [...cellNodes].filter(([key]) => before.cells[key].tone !== after.cells[key].tone
+      || before.cells[key].status !== after.cells[key].status);
+    const { newest, parent } = changed.length ? newestShown(id, after.position) : {};
+    const cell = newest === undefined ? null : cellNodes.get(newest);
+    const marked = String(after.links) === String(before.links) ? [] : after.links.flatMap(index => diagram.links[index]);
+    const boxes = (cell ? [newest, parent].filter(key => key !== undefined) : marked)
+      .map(key => cellNodes.get(key).getBoundingClientRect());
+    if (!boxes.length) return;
+    const view = scroller.getBoundingClientRect();
+    const [left, right] = [Math.min(...boxes.map(box => box.left)), Math.max(...boxes.map(box => box.right))];
+    if (left >= view.left + 8 && right <= view.right - 8) return;
+    // Where the scroller stands to put the middle of the screen's x `x` in the middle of what shows.
+    const scrollFor = x => Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
+      scroller.scrollLeft + x - view.left - scroller.clientWidth / 2));
+    const middle = box => box.left + box.width / 2;
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (right - left <= view.width - 16 || cell || instant) {
+      const x = right - left <= view.width - 16 ? (left + right) / 2 : middle(cell ? boxes[0] : boxes.at(-1));
+      scroller.scrollTo({ left: scrollFor(x), behavior: instant ? "instant" : "smooth" });
+      return;
+    }
+    const [start, end] = [scrollFor(middle(boxes[0])), scrollFor(middle(boxes.at(-1)))];
+    const wait = glideFor(scroller.scrollLeft, start), along = MOTION.travel * after.links.length;
+    const clock = canvas.animate([], { duration: wait + along });
+    const halt = panAlong(scroller, { start, end, wait, on: canvas,
+      share: () => ((clock.currentTime ?? wait + along) - wait) / along,
+      done: () => !["running", "paused"].includes(clock.playState) });
+    stopPan = () => { halt(); clock.cancel(); };
+  }
+
+  // A scene of places that scrolls inside its card, as Agent Teams does on a phone, keeps what a frame does in view
+  // (cellsFocus): the cells the frame itself changes and where its pill leaves and lands. A cell as wide as the card,
+  // as a task on the Board is, always shows in part and leads nowhere. What travels is drawn in the scene, so it
+  // scrolls with it; where the view goes with a pill, it does so in step with it once the pill is drawn (`pan`), and
+  // stops where the pill stops. Where it stands far from where the pill sets off, it glides there first, and the frame
+  // holds its motion that long (`wait`). A seek follows the frame it reaches, as a step does.
+  let stopPan = () => {};
+  function followCells(after, mode) {
+    stopPan();
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return null;
+    const view = scroller.getBoundingClientRect();
+    const boxOf = key => {
+      const box = cellNodes.get(key)?.getBoundingClientRect();
+      return box && box.width && box.width < view.width ? box : null;
+    };
+    const middle = key => { const box = boxOf(key); return box ? box.left + box.width / 2 : null; };
+    const present = keys => keys.map(middle).filter(x => x !== null);
+    const transfers = after.transfers ?? [];
+    const groups = (after.cascade ?? []).slice(transfers.length ? 0 : 1).map(present).filter(group => group.length);
+    const move = transfers.at(-1);
+    const [from, to] = move ? [middle(move.from) ?? undefined, middle(move.to) ?? undefined] : [];
+    const keys = [...(after.cascade ?? []).flat(), ...after.changed,
+      ...transfers.flatMap(each => [each.from, each.to])];
+    const xs = present(keys);
+    const focus = cellsFocus({ xs, effects: groups, from: mode === "play" ? from : undefined, to },
+      { left: view.left, width: view.width });
+    if (!focus) return null;
+    const scrollFor = x => scroller.scrollLeft + x - view.left - view.width / 2;
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // In the scene's own x, which does not move as it scrolls.
+    const inScene = x => x - view.left + scroller.scrollLeft;
+    const inside = x => Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, x));
+    // The cells a frame changes that stand in one column no wider than the view show whole, their edge clear of the
+    // fade, as the role chips of Programmatic Tools' Context column (R7-05).
+    const boxes = keys.map(boxOf).filter(Boolean);
+    const [low, high] = [Math.min(...boxes.map(box => inScene(box.left))),
+      Math.max(...boxes.map(box => inScene(box.right)))];
+    const pad = high - low <= view.width - 2 * EDGE_FADE ? EDGE_FADE : 0;
+    const whole = at => boxes.length && high - low <= view.width
+      ? Math.min(Math.max(at, high + pad - view.width), low - pad) : at;
+    // A frame whose moves do not show at once, each in a column of its own, plays them one after another, and the view
+    // goes to each as it happens (stepsOf).
+    const steps = mode === "play" && !instant ? stepsOf(after, middle, view.width) : null;
+    if (steps) {
+      const stops = steps.groups.map(group => inside(scrollFor((Math.min(...group) + Math.max(...group)) / 2)));
+      return { wait: glideFor(scroller.scrollLeft, stops[0]), frame: steps.frame, pan: (_pill, planned) => {
+        stopPan = panStops({ get: () => scroller.scrollLeft, set: x => { scroller.scrollLeft = x; }, on: canvas,
+          stops: steps.times(planned).map((time, index) => [time, stops[index]]) });
+      } };
+    }
+    if (focus.start === null || instant) {
+      scroller.scrollTo({ left: inside(whole(inside(scrollFor(focus.end)))),
+        behavior: instant ? "instant" : "smooth" });
+      return null;
+    }
+    // Where the pill leaves and lands.
+    const [start, end] = [inside(scrollFor(focus.start)), inside(whole(inside(scrollFor(focus.end))))];
+    const [leaves, lands] = [inScene(from), inScene(to)];
+    const wait = glideFor(scroller.scrollLeft, start);
+    return { wait, pan: (pill) => {
+      stopPan = panAlong(scroller, { start, end, wait, on: canvas, done: () => !pill.isConnected,
+        share: () => {
+          const box = pill.getBoundingClientRect(), now = scroller.getBoundingClientRect();
+          return (box.left + box.width / 2 - now.left + scroller.scrollLeft - leaves) / (lands - leaves);
+        } });
+    } };
+  }
+
+  // A figure taller than the screen, as Subagents, Agent Teams and Handoffs are on a phone, keeps what a frame changes
+  // in the room its held foot leaves (roomFor): every cell the frame changes or makes appear, as wide as a task on
+  // the Board is, and where its pills leave and land; where that is taller than the room, its effect, as followCells
+  // ends on it: where its last pill lands, what that makes appear (`then`), as the refusal that enters the checker's
+  // Session (ML7-10), and the last group its cascade changes. The page glides there as a view in its card does, and
+  // under Play or a step the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause
+  // and the effect do not fit the room together, the page shows the cause as the pill sets off and goes with it to
+  // the effect, and a cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
+  let stopRows = () => {};
+  function followRows(after, mode) {
+    stopRows();
+    stopRows = () => {};
+    const transfers = after.transfers ?? [];
+    const boxesOf = keys => [...new Set(keys)].map(key => cellNodes.get(key)?.getBoundingClientRect())
+      .filter(box => box?.height);
+    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
+      ...transfers.flatMap(({ from, to }) => [from, to])]);
+    const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
+    const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to),
+      ...(after.then ?? [])]);
+    const to = roomFor(el, boxes, ends);
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const page = { get: () => scrollY, set: y => { document.scrollingElement.scrollTop = y; }, on: canvas };
+    if (mode === "play" && !instant && transfers.length) {
+      const cause = boxesOf([transfers.at(-1).from]);
+      const start = roomFor(el, cause) ?? scrollY, end = to ?? scrollY;
+      if (cause.length && roomFor(el, cause, [], end) !== null && glideFor(start, end)) {
+        const wait = glideFor(scrollY, start);
+        return { wait, pan: planned => {
+          stopRows = panStops({ ...page, stops: [[wait, start], [planned.transfers.at(-1).land, end]] });
+        } };
+      }
+    }
+    const groups = (after.cascade ?? []).map(keys => [keys, boxesOf(keys)]).filter(([, group]) => group.length);
+    if (mode === "play" && !instant && !transfers.length && to !== null && groups.length > 1
+      && roomFor(el, groups.at(-1)[1], [], to) === null
+      && groups.some(([, group]) => roomFor(el, group, [], to) !== null)) {
+      const stops = [];
+      for (const [, group] of groups) {
+        const from = stops.at(-1) ?? scrollY;
+        stops.push(roomFor(el, group, [], from) ?? from);
+      }
+      const wait = glideFor(scrollY, stops[0]);
+      return { wait, frame: { stagger: STEP_GAP }, pan: planned => {
+        stopRows = panStops({ ...page, stops: groups.map(([keys], index) =>
+          [Math.min(...keys.map(key => planned.moments[key] ?? Infinity)), stops[index]])
+          .filter(([time]) => Number.isFinite(time)) });
+      } };
+    }
+    if (to === null) return null;
+    const glide = glidePage(to, { on: canvas, instant });
+    stopRows = glide.stop;
+    return { wait: mode === "play" ? glide.wait : 0 };
+  }
+
   function paintPlay() {
-    play.textContent = timer !== null ? "Pause" : finished ? "Replay" : "Play";
+    playState(play, timer !== null ? "pause" : finished ? "replay" : "play");
     el.dataset.playing = String(timer !== null);
   }
 
-  // Every change of frame moves the same way. Play and the next-frame button play the frame's own motion, and Play
-  // ("tick") holds the sentence until its evidence shows; a seek back or across frames settles at once ("jump").
-  // A step shows its sentence at once, and the scene counts as settled when its motion ends, as under Play.
+  // Every change of frame moves the same way. Play ("tick") and the next-frame button, or a step of the slider or the
+  // arrow keys ("step"), play the frame's own motion and hold its sentence until that motion is over (sentencePlan);
+  // a seek back or across frames settles at once ("jump"). Under Play the next tick shows the sentence; after a step,
+  // `settling` does, unless Play takes over first.
   let settling = null;
-  function seek(to, mode) {
+  let settleDue = 0;
+  function settle() {
+    clearTimeout(settling);
+    settling = null;
+    awaitingEvidence = false;
+    canvas.dataset.settled = "true";
+    markTime(current.time);
+    showCaption(current.caption);
+  }
+  function seek(to, mode, { follows = true } = {}) {
     const snapshot = motion.capture();
     motion.clear();
     clearTimeout(settling);
+    settling = null;
     const before = current;
     position = Math.max(0, Math.min(plan.end, to));
     positions.set(id, position);
     current = lessonDiagramState(id, position);
-    const moving = mode === "tick" || mode === "step";
-    canvas.dataset.settled = String(!moving);
+    const moving = mode === "tick" || mode === "step" ? "play" : "jump";
+    canvas.dataset.settled = String(moving === "jump");
     paint();
-    const evidenceAt = motion.enter(before, current, diagram, moving ? "play" : "jump", snapshot);
-    const unsettled = moving && evidenceAt > 0;
-    awaitingEvidence = unsettled && mode === "tick";
-    canvas.dataset.settled = String(!unsettled);
-    if (unsettled && before.time !== current.time) markTime(null);
-    if (!awaitingEvidence) showCaption(current.caption);
-    else if (current.during) showCaption(current.during);
-    if (unsettled && mode === "step") {
-      settling = setTimeout(() => {
-        canvas.dataset.settled = "true";
-        markTime(current.time);
-      }, evidenceAt);
+    // A figure that grows follows the version a frame shows anew; a scene of places, the place a frame acts on.
+    stopPan();
+    const along = playhead || !follows ? null
+      : diagram.grows ? followChange(before, current) : followCells(current, moving);
+    // While the view glides to where the pill sets off (followCells), or the page to where the frame's change shows
+    // (followRows), the frame holds its motion.
+    const rows = follows ? followRows(current, moving) : null;
+    const wait = Math.max(along?.wait ?? 0, rows?.wait ?? 0);
+    // On a phone a frame may play its moves one after another, so the view can go to each (stepsOf, followRows).
+    const paced = { ...current, ...along?.frame, ...rows?.frame };
+    const held = wait ? { ...paced, hold: Math.max(current.hold ?? 0, wait) } : paced;
+    const said = sentencePlan(current, moving, motion.enter(before, held, diagram, moving, snapshot));
+    // The pill of the frame's last transfer is drawn now, and the view goes with it.
+    const pill = [...canvas.querySelectorAll(".diagram-motions > .diagram-transfer")].at(-1);
+    const planned = motion.planned();
+    if (along?.frame && planned) along.pan(pill, planned);
+    else if (along && pill) along.pan(pill);
+    if (rows?.pan && planned) rows.pan(planned);
+    awaitingEvidence = said.at > 0;
+    canvas.dataset.settled = String(!awaitingEvidence);
+    if (awaitingEvidence && before.time !== current.time) markTime(null);
+    if (said.now !== null) showCaption(said.now);
+    if (awaitingEvidence && mode === "step") {
+      settleDue = performance.now() + said.at;
+      settling = setTimeout(settle, said.at);
     }
-    const cueWords = awaitingEvidence && current.during ? current.during.split(/\s+/).length : 0;
-    return Math.max(evidenceAt, cueWords * 220);
+    return said.at;
   }
 
   function pause() {
@@ -211,11 +601,8 @@ export function mountLessonDiagram(root, id) {
   function tick() {
     timer = null;
     if (awaitingEvidence) {
-      awaitingEvidence = false;
-      canvas.dataset.settled = "true";
-      markTime(current.time);
-      showCaption(current.caption);
-      schedule(holdFor(current.caption));
+      settle();
+      schedule(holdLeft());
       return;
     }
     if (position === plan.end) {
@@ -224,7 +611,7 @@ export function mountLessonDiagram(root, id) {
       return;
     }
     const evidenceAt = seek(position + 1, "tick");
-    schedule(evidenceAt || holdFor(current.caption));
+    schedule(evidenceAt || holdLeft());
   }
 
   function schedule(delay) {
@@ -236,44 +623,41 @@ export function mountLessonDiagram(root, id) {
 
   function settleReducedMotion() {
     if (!awaitingEvidence) return;
-    awaitingEvidence = false;
-    canvas.dataset.settled = "true";
-    markTime(current.time);
-    showCaption(current.caption);
-    remaining = holdFor(current.caption);
+    settle();
+    remaining = null;
     if (timer !== null) {
       clearTimeout(timer);
-      schedule(remaining);
+      schedule(holdLeft());
     }
   }
 
   function togglePlayback() {
     if (timer !== null) return pause();
-    requestAnimationFrame(() => {
-      if (!el.isConnected) return;
-      const inset = parseFloat(getComputedStyle(el).scrollMarginTop);
-      const bounds = el.getBoundingClientRect();
-      if (bounds.top < inset || bounds.bottom > innerHeight) {
-        window.scrollBy({ top: bounds.top - inset, behavior: "instant" });
-      }
-    });
+    // Replay goes back to the first frame, whose sentence the reader has read, and moves on a frame later.
     if (finished) {
       finished = false;
       seek(0, "jump");
-      remaining = holdFor(current.caption);
+      shownAt = -Infinity;
+      remaining = null;
+    }
+    // Play takes over a step still under way: its tick shows the sentence when the motion is over, then holds it.
+    if (settling !== null) {
+      clearTimeout(settling);
+      settling = null;
+      remaining = Math.max(0, settleDue - performance.now());
     }
     motion.resume();
-    schedule(remaining);
+    schedule(remaining ?? holdLeft());
   }
 
-  function manualSeek(to) {
+  function manualSeek(to, { follows = true } = {}) {
     clearTimeout(timer);
     timer = null;
     const target = Math.max(0, Math.min(plan.end, to));
     finished = target >= plan.end;
-    if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump");
+    if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump", { follows });
     else paintPlay();
-    remaining = holdFor(current.caption);
+    remaining = null;
   }
 
   el.addEventListener("click", event => {
@@ -284,7 +668,14 @@ export function mountLessonDiagram(root, id) {
     else if (button === next) manualSeek(position + 1);
     else if (button.hasAttribute("data-tw-stage")) manualSeek(plan.offsets[Number(button.dataset.twStage)]);
   });
-  input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value))));
+  // Dragging the slider passes many frames: the scene follows once, to the frame it is let go at.
+  input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value)), { follows: false }));
+  input.addEventListener("change", () => {
+    followRows(current, "jump");
+    if (playhead) return;
+    if (diagram.grows) followChange(lessonDiagramState(id, Math.max(0, position - 1)), current);
+    else followCells(current, "jump");
+  });
   el.addEventListener("keydown", event => {
     if (event.target !== input && event.target !== el) return;
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
@@ -303,18 +694,22 @@ export function mountLessonDiagram(root, id) {
   document.addEventListener("visibilitychange", visibility);
 
   let resize;
-  const refit = new ResizeObserver(() => bars.forEach(fit));
+  const refit = new ResizeObserver(() => {
+    measureTight();
+    bars.forEach(fit);
+  });
   if (bars.length) refit.observe(canvas);
   if (linkNodes.length) {
+    // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
     const drawLinks = () => {
-      const box = canvas.getBoundingClientRect();
+      const box = canvas.getBoundingClientRect(), zoom = canvas.currentCSSZoom || 1;
       diagram.links.forEach(([from, to], index) => {
         const a = cellNodes.get(from).getBoundingClientRect(), b = cellNodes.get(to).getBoundingClientRect();
         const forward = b.left > a.right;
-        const x1 = (forward ? a.right + 3 : a.left - 3) - box.left, y1 = a.top - box.top + a.height / 2;
-        const x2 = (forward ? b.left - 3 : b.right + 3) - box.left;
+        const x1 = ((forward ? a.right + 3 : a.left - 3) - box.left) / zoom, y1 = (a.top - box.top + a.height / 2) / zoom;
+        const x2 = ((forward ? b.left - 3 : b.right + 3) - box.left) / zoom;
         const sourceShift = id === "planning" ? (index === 0 ? -16 : 16) : 0;
-        const y2 = b.top - box.top + b.height / 2 + sourceShift;
+        const y2 = (b.top - box.top + b.height / 2) / zoom + sourceShift;
         linkNodes[index].setAttribute("d", `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`);
       });
     };
@@ -322,16 +717,83 @@ export function mountLessonDiagram(root, id) {
     resize.observe(canvas);
     drawLinks();
   }
+  // A scene wider than its card is scaled to the card's width, with no least zoom above a phone, where a schedule
+  // keeps its lanes' names beside its axis; on a phone it keeps its size and scrolls inside the card instead. Its least
+  // width is the scene's own `min-width`, which on a phone a schedule takes from its least unit of time (scheduleUnit).
+  const scroller = el.querySelector(".lesson-diagram-scroll");
+  const phone = matchMedia(PHONE_QUERY);
+  let fitted = -1;
+  const fitScene = (again = false) => {
+    if (scroller.clientWidth === fitted && !again) return;
+    fitted = scroller.clientWidth;
+    canvas.style.zoom = "";
+    if (bars.length) {
+      canvas.style.setProperty("--columns", diagram.columns);
+      canvas.style.setProperty("--unit-min", `${scheduleUnit(canvas, diagram)}px`);
+    }
+    const least = parseFloat(getComputedStyle(canvas).minWidth) || 0;
+    const zoom = stageZoom(scroller.clientWidth, least, phone.matches, 1, 0);
+    if (zoom < 1) canvas.style.zoom = String(zoom);
+    if (bars.length) measureTight();
+    reserve();
+    edges();
+  };
+  // A slot whose cells take turns in one place, as Handoffs' Reply, keeps the height of the tallest words any frame
+  // puts there at the scene's width (`data-reserve`), so a reply that wraps to a second line never grows the figure
+  // and moves Play from under the pointer (ML7-04).
+  const slotText = new Map();
+  for (const { frames } of diagram.stages) for (const { changes } of frames)
+    for (const [key, { detail, status }] of Object.entries(changes)) {
+      if (!slotText.has(key)) slotText.set(key, { details: new Set([""]), statuses: new Set([""]) });
+      if (detail) slotText.get(key).details.add(detail);
+      if (status) slotText.get(key).statuses.add(status);
+    }
+  function reserve() {
+    for (const slot of canvas.querySelectorAll("[data-reserve]")) {
+      slot.style.minHeight = "";
+      // In its own pixels, which a scene scaled to its card divides by its zoom; whole, so no fraction is lost.
+      const height = () => slot.getBoundingClientRect().height / (slot.currentCSSZoom || 1);
+      let tallest = height();
+      for (const cell of slot.querySelectorAll("[data-cell]")) {
+        const [detail, status] = [cell.querySelector(".diagram-detail"), cell.querySelector(".diagram-status > span")];
+        const shown = [detail.textContent, status.textContent];
+        const { details = [], statuses = [] } = slotText.get(cell.dataset.cell) ?? {};
+        for (const words of details) for (const state of statuses) {
+          [detail.textContent, status.textContent] = [words, state];
+          tallest = Math.max(tallest, height());
+        }
+        [detail.textContent, status.textContent] = shown;
+      }
+      slot.style.minHeight = `${Math.ceil(tallest)}px`;
+    }
+  }
+  document.fonts?.ready.then(() => { if (el.isConnected) reserve(); });
+  // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css), and it is a
+  // named stop for the keyboard (markEdges).
+  const edges = () => markEdges(scroller, "x");
+  scroller.addEventListener("scroll", edges, { passive: true });
+  const sizing = new ResizeObserver(() => fitScene());
+  sizing.observe(scroller);
+  const refitPhone = () => fitScene(true);
+  phone.addEventListener("change", refitPhone);
+  fitScene();
   const releaseGuides = mountTimelineGuides(el);
+  const releaseFoot = holdFoot(el);
   paint();
   return () => {
     clearTimeout(timer);
     clearTimeout(settling);
+    stopPan();
+    stopRows();
     motion.dispose();
     offscreen.disconnect();
     resize?.disconnect();
     refit.disconnect();
+    sizing.disconnect();
+    scroller.removeEventListener("scroll", edges);
+    phone.removeEventListener("change", refitPhone);
     document.removeEventListener("visibilitychange", visibility);
     releaseGuides();
+    releaseFoot();
   };
 }

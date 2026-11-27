@@ -1,25 +1,19 @@
-// One motion for every lesson diagram. The settled frame owns the content; these effects carry the reader's eye from
-// what was on screen to it, and stop wherever playback stops, even in the middle of a transfer.
-//
-// The tokens, after the flow figures (tools-walkthrough.css): a thing that appears, leaves or changes its words fades
-// in place; a jump settles the clock and the bars as a flow part settles; a transfer is a pill that travels. On a time
-// axis the clock is linear and equal units take equal time, a share of the figure's own frame.
-export const MOTION = {
-  fade: 200,
-  fadeEase: "ease-out",
-  grow: 480,
-  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
-  travel: 560,
-  travelEase: "cubic-bezier(0.32, 0, 0.22, 1)",
-  stagger: 120,
-  unit: 0.35,
-};
+// The motion of a lesson diagram, on the book's one motion (figure-motion.mjs): the plan of a frame's change, and the
+// player that moves its cells, bars, cursor and transfers. On a time axis the clock is linear and equal units take
+// equal time, a share of the figure's own frame.
+import { LANDS, MOTION, motionRunner } from "./figure-motion.mjs";
+
+export { MOTION };
 export const FRAME_MS = 1850;
-// A pill is seen whole for this share of its flight, then fades as what it carries appears.
-const LANDS = 0.83;
 
 // How long one unit of the figure's time axis plays.
 export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTION.unit);
+
+// How long a pill takes on its way: `travel`, and half again for one that goes by the lane between two places (down,
+// across and up), so its speed stays near a straight trip's. A transfer's `path` says how it goes: none, straight from
+// where it leaves to where it lands; "column", straight down or up its own column; "lane", down its column to the
+// scene's lane, along the lane and up the column it goes to (Agent Teams).
+export const travelMs = move => Math.round(MOTION.travel * (move.path === "lane" ? 1.5 : 1));
 
 const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail === b.detail
   && (a.elapsed ?? 0) === (b.elapsed ?? 0) && a.coverage === b.coverage;
@@ -28,8 +22,9 @@ const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail ==
 // whether Play or the next-frame button reached it: the clock runs to the frame's time, a bar grows while the clock is
 // on it, and a transfer leaves its source once the source has changed and lands before its target changes. `jump`
 // settles a seek, backwards or across frames, at once: the clock and the bars glide, the words cross-fade, and no pill
-// travels, since the moves between are not the last frame's.
-export function motionPlan(before, after, diagram, mode = "play") {
+// travels, since the moves between are not the last frame's. `slots` are the rows of each place a placeholder holds
+// while none of them shows ("Nothing run yet"), each a list of cell ids, in the order the scene draws the placeholders.
+export function motionPlan(before, after, diagram, mode = "play", slots = []) {
   const play = mode === "play";
   const byId = new Map(diagram.cells.map(cell => [cell.id, cell]));
   const changed = diagram.cells.map(cell => cell.id).filter(id => !same(before.cells[id], after.cells[id]));
@@ -71,22 +66,33 @@ export function motionPlan(before, after, diagram, mode = "play") {
       // Pills that leave one place together set off a little apart, so each is seen.
       const twins = after.transfers.slice(0, index).filter(other => other.from === move.from).length;
       const depart = after.sequence ? leave : base + lead + twins * MOTION.stagger;
-      const land = depart + Math.round(MOTION.travel * LANDS);
+      const land = depart + Math.round(travelMs(move) * LANDS);
       transfers.push({ ...move, depart, land });
-      if (after.sequence) leave = land + MOTION.fade;
+      // In a sequence the next pill leaves once this one's change has shown, or `gap` later, where the view must go
+      // from one to the next between them, as on a phone (followCells).
+      if (after.sequence) leave = land + (after.gap ?? MOTION.fade);
     }
   }
   const landed = Math.max(base, ...transfers.map(move => move.land));
+  // A cascade is the effects of one cause, in the order they follow it: each group a `stagger` after the one before,
+  // from where the pill lands, or from the frame's start where nothing travels; a frame may set its own `stagger`,
+  // where the view goes from group to group, as on a phone.
+  const cascade = new Map((after.cascade ?? []).flatMap((group, index) => group.map(id => [id, index])));
+  const stagger = after.stagger ?? MOTION.stagger;
+  // What a pill makes appear shows as it lands; in a sequence with one for each pill, as its own pill lands.
+  const thenAt = id => after.sequence && after.then.length === transfers.length
+    ? transfers[after.then.indexOf(id)].land : landed;
   const moments = {};
   for (const id of changed) {
     const cell = byId.get(id), was = before.cells[id], now = after.cells[id];
     const arrival = transfers.find(move => move.to === id);
     const sent = transfers.find(move => move.from === id);
     if (!play) moments[id] = 0;
+    else if (cascade.has(id)) moments[id] = (transfers.length ? landed : base) + cascade.get(id) * stagger;
     else if (arrival) moments[id] = arrival.land;
     // A source that leaves goes as its pill sets off; one that stays shows its change first.
     else if (sent) moments[id] = now.tone === "idle" ? sent.depart : base;
-    else if (after.then?.includes(id)) moments[id] = landed;
+    else if (after.then?.includes(id)) moments[id] = thenAt(id);
     // A bar the clock reaches starts as the cursor reaches it, and one that ends in this frame changes as it ends;
     // any other change is the state at the frame's time, where the clock stops.
     else if (ticking && cell.column !== undefined) {
@@ -94,60 +100,75 @@ export function motionPlan(before, after, diagram, mode = "play") {
       moments[id] = was.tone === "idle" ? at(cell.column) : stops > before.time && stops < after.time ? at(stops) : clockMs;
     } else moments[id] = base;
   }
+  // In a figure that grows, a line to a new end is drawn from the end it leaves, and the new end stands as the line's
+  // tip reaches it, so a child is seen to come from its parent.
+  const lines = [];
+  if (play && diagram.grows) {
+    diagram.links.forEach(([, to], index) => {
+      if (!changed.includes(to) || before.cells[to].tone !== "idle" || after.cells[to].tone === "idle") return;
+      lines.push({ index, delay: moments[to], duration: MOTION.grow });
+      moments[to] += Math.round(MOTION.grow * LANDS);
+    });
+  }
+
+  // A placeholder gives way as the first row of its place arrives and returns as the last one leaves, never over it:
+  // it has gone as the row starts to show, and comes back once the row has gone, so their words never share the spot.
+  // A row that would come sooner than the placeholder can go waits for it: under Play the whole frame waits, so what
+  // the row causes still follows it; in a seek, where nothing travels, the row alone.
+  const shows = (state, ids) => ids.filter(id => state.cells[id].tone !== "idle");
+  const first = ids => Math.min(...shows(after, ids).map(id => moments[id]));
+  const opening = slots.filter(ids => !shows(before, ids).length && shows(after, ids).length);
+  const wait = Math.max(0, ...opening.map(ids => MOTION.fade - first(ids)));
+  if (wait && play) {
+    if (clock) clock.delay += wait;
+    for (const item of [...bars, ...coverage, ...lines]) item.delay += wait;
+    for (const move of transfers) [move.depart, move.land] = [move.depart + wait, move.land + wait];
+    for (const id of Object.keys(moments)) moments[id] += wait;
+  } else if (wait) for (const ids of opening) for (const id of shows(after, ids)) moments[id] += wait;
+  const placeholders = slots.map(ids => {
+    const [was, now] = [!shows(before, ids).length, !shows(after, ids).length];
+    if (was === now) return null;
+    if (!now) return { show: false, delay: Math.max(0, first(ids) - MOTION.fade) };
+    const rows = shows(before, ids).map(id => moments[id]).filter(moment => moment !== undefined);
+    return { show: true, delay: Math.max(0, ...rows) + (rows.length ? MOTION.fade : 0) };
+  });
 
   const ends = [
+    ...lines.map(line => line.delay + line.duration),
     clock?.duration ?? 0,
     ...bars.map(bar => bar.delay + bar.duration),
     ...coverage.map(item => item.delay + item.duration),
-    ...transfers.map(move => move.depart + MOTION.travel),
+    ...transfers.map(move => move.depart + travelMs(move)),
     ...Object.values(moments).map(moment => moment + MOTION.fade),
   ];
   const end = Math.max(0, ...ends);
-  // The sentence waits for what it describes when something travels; a cross-fade alone is read as it happens.
-  const evidence = play && (clockMs || transfers.length || after.hold || coverage.length) ? end : 0;
-  return { mode, changed, clock, bars, coverage, transfers, moments, end, evidence };
+  // The sentence waits for what it describes when something travels, a line grows to a new end or a row waits for its
+  // placeholder to go, so it never names a child before the child stands; a cross-fade alone is read as it happens.
+  const evidence = play && (clockMs || transfers.length || lines.length || after.hold || coverage.length || wait
+    || after.stagger) ? end : 0;
+  return { mode, changed, clock, bars, coverage, transfers, lines, moments, placeholders, end, evidence };
 }
 
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
-const PAINT = ["color", "backgroundColor", "borderColor"];
 
 export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   const overlay = scene.querySelector(".diagram-motions");
   const cursor = scene.querySelector(".diagram-time-cursor");
   const links = [...scene.querySelectorAll("[data-link]")];
   const empties = [...scene.querySelectorAll("[data-empty]")];
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const running = new Set();
-
-  function animate(node, keyframes, duration, { delay = 0, easing = MOTION.fadeEase, finish = () => {} } = {}) {
-    const effect = node.animate(keyframes, { duration, delay, fill: "both", easing });
-    running.add(effect);
-    const clean = () => { running.delete(effect); finish(); };
-    effect.finished.then(() => { effect.cancel(); clean(); }, clean);
-    return effect;
-  }
+  // The rows each placeholder holds the place of: the cells beside it.
+  const slots = empties.map(node => [...node.parentElement.querySelectorAll(":scope > [data-cell]")].map(row => row.dataset.cell));
+  const runner = motionRunner(scene);
+  const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade } = runner;
 
   function clear() {
-    for (const effect of running) effect.cancel();
-    running.clear();
+    runner.clear();
     overlay.replaceChildren();
-    for (const ghost of scene.querySelectorAll(".diagram-ghost")) ghost.remove();
   }
 
-  const shown = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === "visible";
   // What the reader sees now, read before the next frame is painted, so each change starts from where the eye is,
   // even when a seek interrupts a change still under way.
   function capture() {
-    const words = node => {
-      if (!node || !node.textContent || !shown(node)) return null;
-      const style = getComputedStyle(node);
-      return {
-        text: node.textContent, rect: node.getBoundingClientRect(), font: style.font,
-        fit: ["is-tight", "is-dot"].filter(name => node.classList.contains(name)).join(" "),
-        ...Object.fromEntries(PAINT.map(key => [key, style[key]])),
-      };
-    };
-    const look = node => node && Object.fromEntries(PAINT.map(key => [key, getComputedStyle(node)[key]]));
     const state = new Map();
     for (const [key, node] of cells) {
       const fill = node.querySelector(".schedule-elapsed");
@@ -165,7 +186,61 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     };
   }
 
-  function transfer({ from, to, fromAnchor, toAnchor, text }, delay, state) {
+  // A pill that goes by right angles, as Agent Teams sends one. It keeps to its own column, as near the column's right
+  // edge as its width lets it, where rows seldom have words: straight down (or up) the column to where it lands, or
+  // down to the scene's lane (`[data-lane]`), along the lane and up the column it goes to. A column is a cell's
+  // `[data-member]`; a cell in none, as a task on the Board is, is reached in the column the pill goes down.
+  function routed(move, a, b, delay, bounds) {
+    const zoom = overlay.currentCSSZoom || 1;
+    const token = document.createElement("span");
+    token.className = "diagram-transfer";
+    token.textContent = move.text;
+    overlay.append(token);
+    const half = token.getBoundingClientRect().width / 2;
+    const column = id => cells.get(id).closest("[data-member]")?.getBoundingClientRect();
+    const x = (box, cell) => box ? box.right - half - 10 : cell.left + cell.width / 2;
+    const x0 = x(column(move.from) ?? column(move.to), a);
+    const [y0, y1] = [a.top + a.height / 2, b.top + b.height / 2];
+    let points = [[x0, y0], [x0, y1]];
+    if (move.path === "lane") {
+      const lane = scene.querySelector("[data-lane]").getBoundingClientRect();
+      const ly = lane.top + lane.height / 2, x1 = x(column(move.to), b);
+      points = [[x0, y0], [x0, ly], [x1, ly], [x1, y1]];
+    }
+    // In the scene's own pixels, from where the pill sets off.
+    const local = points.map(([px, py]) => [(px - bounds.left) / zoom, (py - bounds.top) / zoom]);
+    const [sx, sy] = local[0];
+    token.style.left = sx + "px";
+    token.style.top = sy + "px";
+    const legs = local.slice(1).map(([px, py], i) => Math.hypot(px - local[i][0], py - local[i][1]));
+    const total = legs.reduce((sum, leg) => sum + leg, 0) || 1;
+    const shares = legs.map((_, i) => legs.slice(0, i + 1).reduce((sum, leg) => sum + leg, 0) / total);
+    const point = share => {
+      const i = Math.max(0, shares.findIndex(end => share <= end + 1e-9));
+      const start = i ? shares[i - 1] : 0, part = shares[i] > start ? (share - start) / (shares[i] - start) : 1;
+      const [ax, ay] = local[i], [bx, by] = local[i + 1];
+      return [ax + (bx - ax) * part, ay + (by - ay) * part];
+    };
+    const pose = (share, opacity) => {
+      const [px, py] = point(share);
+      return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
+    };
+    // It fades in where it leaves, eases into its way, keeps one speed round its corners, eases out and fades as it
+    // lands, at the moment the plan says.
+    const corners = shares.slice(0, -1).filter(share => share > 0.06 && share < 0.97);
+    const when = share => 0.14 + (LANDS - 0.14) * (share - 0.05) / 0.93;
+    animate(token, [
+      { ...pose(0, 0), offset: 0, easing: MOTION.fadeEase },
+      { ...pose(0.05, 1), offset: 0.14, easing: corners.length ? "cubic-bezier(0.32, 0, 1, 1)" : MOTION.travelEase },
+      ...corners.map((share, i) => ({ ...pose(share, 1), offset: when(share),
+        easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.22, 1)" : "linear" })),
+      { ...pose(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
+      { ...pose(1, 0), offset: 1 },
+    ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
+  }
+
+  function transfer(move, delay, state) {
+    const { from, to, fromAnchor, toAnchor, text } = move;
     const bounds = scene.getBoundingClientRect();
     const anchor = (cellId, part) => {
       const child = part && cells.get(cellId).querySelector(`[data-anchor="${CSS.escape(part)}"]`);
@@ -177,6 +252,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       return new DOMRect(box.left, box.top, Math.max(2, box.width * elapsed), box.height);
     };
     const a = anchor(from, fromAnchor), b = anchor(to, toAnchor);
+    if (move.path) return routed(move, a, b, delay, bounds);
     let startX = a.left + a.width / 2, endX = b.left + b.width / 2;
     if (a.right < b.left) {
       startX = a.right - Math.min(12, a.width / 2);
@@ -185,8 +261,15 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       startX = a.left + Math.min(12, a.width / 2);
       endX = b.right - Math.min(12, b.width / 2);
     }
-    const x = startX - bounds.left, y = a.top + a.height / 2 - bounds.top;
-    const dx = endX - startX, dy = b.top + b.height / 2 - bounds.top - y;
+    // A bar wider than what the scene shows (`.is-wide`), as Evolve's archive is on a phone, is met straight across
+    // the rows from the other end, so the pill never sets off from or lands at a part of it out of view.
+    const across = (x, box) => Math.max(box.left + 12, Math.min(box.right - 12, x));
+    if (cells.get(to).classList.contains("is-wide")) endX = across(startX, b);
+    else if (cells.get(from).classList.contains("is-wide")) startX = across(endX, a);
+    // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+    const zoom = overlay.currentCSSZoom || 1;
+    const x = (startX - bounds.left) / zoom, y = (a.top + a.height / 2 - bounds.top) / zoom;
+    const dx = (endX - startX) / zoom, dy = (b.top + b.height / 2 - bounds.top) / zoom - y;
     const token = document.createElement("span");
     token.className = "diagram-transfer";
     token.textContent = text;
@@ -205,44 +288,13 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     ], MOTION.travel, { delay, easing: "linear", finish: () => token.remove() });
   }
 
-  const fadeIn = (node, delay) => animate(node, [{ opacity: 0 }, { opacity: 1 }], MOTION.fade, { delay });
-  // What leaves stays where it was, as it was, while it fades; the settled frame has already let it go.
-  const fadeOut = (node, delay, look = {}) => animate(node,
-    [{ ...look, opacity: 1, visibility: "visible" }, { ...look, opacity: 0, visibility: "visible" }], MOTION.fade, { delay });
-  const recolor = (node, was, delay) => {
-    if (!node || !was) return;
-    const now = getComputedStyle(node);
-    const from = {}, to = {};
-    for (const key of PAINT) if (was[key] !== now[key]) [from[key], to[key]] = [was[key], now[key]];
-    if (Object.keys(from).length) animate(node, [from, to], MOTION.fade, { delay });
-  };
-
-  // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
-  function crossfade(node, was, delay) {
-    if (!node) return;
-    const now = node.textContent && shown(node) ? node : null;
-    if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color
-      || was.fit !== ["is-tight", "is-dot"].filter(name => now.classList.contains(name)).join(" "))) {
-      const ghost = document.createElement("span");
-      ghost.className = `diagram-ghost ${was.fit}`.trim();
-      ghost.setAttribute("aria-hidden", "true");
-      ghost.textContent = was.text;
-      node.after(ghost);
-      const parent = ghost.offsetParent?.getBoundingClientRect() ?? was.rect;
-      const edge = ghost.offsetParent ? [ghost.offsetParent.clientLeft, ghost.offsetParent.clientTop] : [0, 0];
-      Object.assign(ghost.style, {
-        left: `${was.rect.left - parent.left - edge[0]}px`, top: `${was.rect.top - parent.top - edge[1]}px`,
-        width: `${was.rect.width}px`, height: `${was.rect.height}px`, font: was.font,
-        ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
-      });
-      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });
-      if (now) fadeIn(now, delay);
-    } else if (!was && now) fadeIn(now, delay);
-  }
-
+  // The plan of the last change entered, whose times a view that goes from move to move follows (`planned`).
+  let last = null;
   function enter(before, after, diagram, mode, snapshot) {
+    last = null;
     if (reduced.matches) return 0;
-    const plan = motionPlan(before, after, diagram, mode);
+    const plan = motionPlan(before, after, diagram, mode, slots);
+    last = plan;
 
     // The cursor starts where it stands, which is mid-way when a seek interrupts it, and so does each bar.
     if (cursor && snapshot.cursor) {
@@ -254,7 +306,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         animate(cursor, [
           { left: `${was.left}px`, top: `${was.top}px`, height: `${was.height}px` },
           { left: `${box.left}px`, top: `${box.top}px`, height: `${box.height}px` },
-        ], duration, { easing });
+        ], duration, { delay: plan.clock?.delay ?? 0, easing });
       }
     }
     for (const bar of plan.bars) {
@@ -278,23 +330,35 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       recolor(node, was.look, delay);
       recolor(node.querySelector(".diagram-name"), was.name, delay);
       if (was.fill) recolor(node.querySelector(".schedule-elapsed"), was.fill.look, delay);
-      crossfade(node.querySelector(".diagram-status > span"), was.status, delay);
+      crossfade(node.querySelector(".diagram-status > span"), was.status, delay, { apart: true });
       crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
     }
 
-    // A placeholder gives way as the first row arrives and returns as the last one leaves.
+    // A placeholder goes before its place's first row shows, and comes back once the last has gone (motionPlan).
     empties.forEach((node, index) => {
       const now = shown(node);
       if (now === snapshot.empties[index]) return;
-      const rows = [...node.parentElement.querySelectorAll(":scope > [data-cell]")]
-        .map(row => plan.moments[row.dataset.cell]).filter(moment => moment !== undefined);
-      if (now) fadeIn(node, Math.max(0, ...rows));
-      else fadeOut(node, rows.length ? Math.min(...rows) : 0);
+      const delay = plan.placeholders[index]?.delay ?? 0;
+      if (now) fadeIn(node, delay);
+      else fadeOut(node, delay);
     });
-    // A line stands with the end it leads to.
+    // A line stands with the end it leads to; one the plan grows is drawn from its start, its arrowhead put back
+    // once its tip has arrived.
     links.forEach((node, index) => {
       const now = shown(node);
       if (now === snapshot.links[index]) return;
+      const line = now && plan.lines.find(item => item.index === index);
+      const length = line && node.getTotalLength ? node.getTotalLength() : 0;
+      if (length) {
+        const head = node.getAttribute("marker-end");
+        node.removeAttribute("marker-end");
+        animate(node, [{ strokeDasharray: `${length}`, strokeDashoffset: length },
+          { strokeDasharray: `${length}`, strokeDashoffset: 0 }], line.duration, {
+          delay: line.delay, easing: MOTION.ease,
+          finish: () => { if (head && !node.hasAttribute("marker-end")) node.setAttribute("marker-end", head); },
+        });
+        return;
+      }
       const delay = plan.moments[diagram.links[index][1]] ?? 0;
       if (now) fadeIn(node, delay);
       else fadeOut(node, delay);
@@ -310,14 +374,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   reduced.addEventListener("change", reduceMotion);
   return {
     capture, enter, clear,
-    pause() {
-      for (const effect of running) {
-        const instant = effect.currentTime;
-        effect.pause();
-        if (instant !== null) effect.currentTime = instant;
-      }
-    },
-    resume: () => { for (const effect of running) effect.play(); },
+    planned: () => last,
+    pause: runner.pause,
+    resume: runner.resume,
     dispose() {
       clear();
       reduced.removeEventListener("change", reduceMotion);
