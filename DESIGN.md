@@ -320,7 +320,8 @@ rules:
   under them in the same way.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
-  next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
+  next, and scrolls inside its card; the axis's first time starts at its edge and its last ends at its other, so
+  neither runs past the scene. A row's name stays at the card's left edge as the axis scrolls under it, and
   the axis scrolls to keep the clock, or the day picked, in view, and with the clock the bars the frame changes,
   their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
   else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
@@ -353,7 +354,8 @@ rules:
 - Text in a box with a ground of its own never runs past it. Structured Output's generated JSON keeps 12px at its
   box's sides on a phone, so it stands on one line at 390px; narrower, it breaks only after the comma between its
   fields, and its box keeps room for both lines from the first frame, so nothing under it moves. Its checks are as
-  tall as the candidates they replace, so the last frame moves nothing either.
+  tall as the candidates they replace, so the last frame moves nothing either. A figure that holds a table keeps 4px
+  round it, the table where it stood, so a link at its edge keeps its whole ring in the figure that scrolls it.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
   wraps to more lines, a name longer than the whole line at its spaces under its own start, and keeps, through every
   run its settings play, the height of the most any event gives it, so changing a setting moves nothing; a setting's

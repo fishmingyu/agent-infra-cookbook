@@ -50,7 +50,8 @@ function schedule(id, spec, cell) {
     <div class="diagram-axis">
       ${name(spec.axis)}
       <div class="diagram-ticks">${spec.ticks.map((tick, index) =>
-        `<span data-diagram-tick="${index}" style="--at:${index / spec.columns * 100}%">${escape(tick)}</span>`).join("")}</div>
+        `<span data-diagram-tick="${index}"${index === spec.columns ? ' class="is-end"' : ""} style="--at:${
+          index / spec.columns * 100}%">${escape(tick)}</span>`).join("")}</div>
     </div>
     <div class="diagram-time-area">
       <div class="diagram-time-guides" aria-hidden="true">

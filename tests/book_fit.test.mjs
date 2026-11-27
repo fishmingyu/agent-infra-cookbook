@@ -332,8 +332,15 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   const requestCss = read("request.css");
   assert.match(requestCss, /\.request-page \.rq-tabs \[role="tab"\]:focus-visible \{ outline: none; \}\n\.rq-tabs \[role="tab"\]:focus-visible::after \{\n {2}content: ""; position: absolute; inset: 2px -6px; border: 2px solid var\(--accent\);/);
   assert.match(requestCss, /\.request-page \.rq-request-toolbar \.rq-text-button:focus-visible \{ outline-offset: -2px; \}/);
+  // The Run trace's log scrolls and clips its rows, and the row's button is its only control: the smoke found 15 to 25
+  // cut rings a lesson there (Optimize the Prompt, Async Tools), each row's button now ringed inside itself.
   assert.match(read("player.css"), /\.player-row button:focus-visible \{\n {2}outline-offset: -2px;\n\}/);
+  assert.doesNotMatch(read("player.mjs"), /<li class="player-row[^`]*<(a|input|select|summary)\b/);
   assert.doesNotMatch(rule(read("player.css"), ".player-segmented"), /overflow/);
+  // A table's links stand at its edges, in a figure that scrolls sideways (Resolved's, Final State's and Evolve's
+  // benchmarks, Search Indexes' foot): the figure keeps 4px round the table, where the table stood, for their rings.
+  assert.match(read("lead-ins.css"), /\.lead-figure:has\(> \.sf-table\) \{ max-width: calc\(100% \+ 8px\); margin-inline: -4px; padding-inline: 4px; \}/);
+  assert.match(read("lesson-resources.css"), /\.sf-table\.resource-table tfoot :is\(th, td\) \{ padding-bottom: 4px;/);
   // A button filled with the accent, as every figure's Play is, rings outside itself: an inset ring is drawn in its
   // own fill and shows nothing (R8-01, safety and tools). No rule that rings a figure's buttons inside them reaches a
   // filled one without this one winning.
@@ -359,6 +366,10 @@ test("on a 360px phone a schedule keeps its bars' names, and a film keeps the ro
   assert.equal(holdsWords(100 + 40, 100, [96, 60]), false);
   assert.equal(holdsWords(100 + 100, 100, [96, 60]), true);
   assert.equal(holdsWords(100 + 99, 100, [96]), false);
+  // The axis's last time ends at its edge, as the first starts at it, so the scene's ring, focused at its end, never
+  // runs through it: Always-On's "10:10" stood at the scroller's right edge at 390 and 360.
+  assert.match(phone, /\.diagram-schedule \[data-diagram-tick\]\.is-end \{ transform: translateX\(-100%\); \}/);
+  assert.match(lessonDiagramMarkup("always-on"), /<span data-diagram-tick="\d+" class="is-end" style="--at:100%">/);
   const diagrams = read("lesson-diagrams.mjs");
   assert.match(diagrams, /const edges = \(\) => \{ markEdges\(scroller, "x"\); pinWords\(\); \};/);
   assert.match(diagrams, /next\.disabled = position === plan\.end;\n {4}pinWords\(\);/);

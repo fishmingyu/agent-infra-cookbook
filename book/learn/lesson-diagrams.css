@@ -935,8 +935,10 @@
     .diagram-status) {
     position: sticky; left: 28px;
   }
-  /* The first time on the axis starts at the axis's edge, inside the card. */
+  /* The first time on the axis starts at the axis's edge, inside the card, and the last ends at its other edge, so
+     the view's ring, as the scene has the focus scrolled to its end, never runs through it (Always-On's "10:10"). */
   .diagram-schedule [data-diagram-tick="0"] { transform: none; }
+  .diagram-schedule [data-diagram-tick].is-end { transform: translateX(-100%); }
   /* A bar's status keeps its fill and gives up its dot, so a unit of time needs less room. */
   .schedule-bar .diagram-status > span:not(.is-dot) { padding-inline: 3px; }
   .schedule-bar .diagram-status > span:not(.is-dot)::before { display: none; }
