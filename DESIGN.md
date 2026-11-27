@@ -241,7 +241,9 @@ under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height.
 The form and the response stand side by side where the workbench is 900px wide or more, whatever the window (a
 container query), so from 1024px, under the drawer, as beside the sidebar at 1280px; under that the form stands over
-the response. Where the response's column is too narrow for the four metrics on one line, they stand two by two.
+the response, and each response pane keeps one height, 420px, and scrolls inside with its edges fading, so a long
+raw response never grows the page. Where the response's column is too narrow for the four metrics on one line, they
+stand two by two.
 Side by side it is as tall as its form needs, 600, or the window under the top bar where that is less; each
 column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
 as a tab that is not one; Reset is a plain button. The measurement
@@ -438,7 +440,8 @@ in the configuration column. Status uses text as well as semantic colour.
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
   Run shows the example's docstring, a `uv` or `python3` switch and the
-  command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
+  command with Copy. Both panels share one cell, so switching tabs moves nothing under the card; on a phone each
+  takes its own height, so the Run tab's few lines leave no empty band under them.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
   nothing. On a phone the part and the buttons take a row under the title.
