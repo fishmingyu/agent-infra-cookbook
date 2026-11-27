@@ -913,7 +913,7 @@ const LEAD = {
         figure: `${bars(["Early in a task", turns(2)], ["Later", turns(5)], ["Later still", turns(8), { note: "refused" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["assistant", "assistant"],
             ["tool", "tool result"], ["window", "context window"])}`,
-        note: "Windows differ by model: GPT-4o reads 128,000 tokens in one request, GPT-5 reads 400,000, and Gemini 2.5 Pro about a million.",
+        note: "Windows differ by model: 128,000 tokens for GPT-4o, 400,000 for GPT-5 and about a million for Gemini 2.5 Pro.",
       },
       {
         title: "Compaction",
