@@ -135,6 +135,14 @@ def code_folds(anchors: list, snippets: list[dict], steps: dict) -> list:
     return folds
 
 
+def curly(text: str) -> str:
+    """`text` with the book's apostrophe: a straight one inside or after a word (it's, Kim's, the chunks') turns curly,
+    except inside `code`, which keeps its own quotes."""
+    parts = re.split(r"(`[^`]*`)", text)
+    return "".join(part if part.startswith("`") else re.sub(r"(?<=[A-Za-z0-9])'(?=[a-z])|(?<=[a-z]s)'(?=\s)", "\u2019", part)
+                   for part in parts)
+
+
 def with_code(course: dict) -> dict:
     """The course with each question's `snippets`, from its `code` references, the lines each stage of its figure
     runs (`steps`, from `codeSteps`), the blocks it folds (`folds`, from `codeFolds`) and the docstring of its
@@ -155,7 +163,7 @@ def with_code(course: dict) -> dict:
             path = ROOT / (module.replace(".", "/") + ".py")
             if path.is_file():
                 about = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
-                lesson["exampleAbout"] = about.split("\n\n")[0].replace("\n", " ")
+                lesson["exampleAbout"] = curly(about.split("\n\n")[0].replace("\n", " "))
     if failures:
         raise ValueError("\n".join(failures))
     return course

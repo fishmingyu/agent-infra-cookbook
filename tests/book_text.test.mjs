@@ -46,7 +46,7 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
     if (SAID.includes(text)) continue;
     if (/[A-Za-z0-9*_]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
     // A plural's possessive: the chunks’ own text.
-    if (/[a-z]s' [a-z]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
+    if (/[a-z]s' [a-z0-9]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
     // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
     const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);

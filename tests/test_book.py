@@ -15,6 +15,15 @@ LEARN = ROOT / "book" / "learn"
 SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
 
 
+def test_the_run_tab_says_an_example_in_the_book_apostrophe():
+    assert build_book.curly("a run's events and the chunks' text, not `x['a']`") == (
+        "a run\u2019s events and the chunks\u2019 text, not `x['a']`")
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    for lesson in course["lessons"]:
+        prose = re.sub(r"`[^`]*`", "", lesson.get("exampleAbout", ""))
+        assert not re.search(r"[A-Za-z0-9]'[a-z]", prose), (lesson["id"], prose)
+
+
 def test_every_object_in_the_curriculum_names_each_key_once():
     # JSON keeps the last of two equal keys without a word, so a merge that joins two edits can hide one of them.
     def once(pairs):

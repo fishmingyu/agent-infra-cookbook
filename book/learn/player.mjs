@@ -19,7 +19,7 @@ const escape = (value) =>
 // A row's label wraps where code may: after an opening bracket, a dot between names and a comma with no space after
 // it, so `messages.extend(run_calls(response))` breaks between its calls and never inside an identifier.
 // A short call (`add(4, 5)`) stays on one line; a long one may break after "(", between names or after a bare comma.
-const breakable = (text) => text.replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=\S)/g, "$&<wbr>");
+const breakable = (text) => text.replace(/\((?=\S)|(?<=[\w)])\.(?=[A-Za-z_])|,(?=[^\s\d])/g, "$&<wbr>");
 export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\))/).map((part, index) =>
   index % 2 && part.length <= 24 ? `<span class="player-call">${part}</span>` : breakable(part)).join("");
 

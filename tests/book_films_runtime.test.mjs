@@ -82,6 +82,8 @@ test("a film's row wraps code between its calls and fields, never inside a name 
     'messages.<wbr>extend(<span class="player-call">run_calls(response)</span>) · 5 msgs');
   assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
   assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
+  // A thousands separator is part of its number: "1,606" never breaks.
+  assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"), "summary request · 1,788 tokens · 1,606 cached");
   // A short call stays whole, so a row breaks between calls and never inside "add(4, 5)".
   assert.equal(rowLabel("tool_calls: add(2, 3), add(4, 5)"),
     'tool_calls: <span class="player-call">add(2, 3)</span>, <span class="player-call">add(4, 5)</span>');

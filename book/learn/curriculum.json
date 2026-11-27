@@ -1439,7 +1439,7 @@
               "label": "Hybrid: 1 / (60 + rank), added",
               "lines": [
                 "BM25’s 3rd: 1/63",
-                "The vectors' 1st: 1/61",
+                "The vectors’ 1st: 1/61",
                 "Sum **0.0323**, ranked **1st**"
               ]
             }

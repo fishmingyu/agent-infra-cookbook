@@ -121,7 +121,7 @@ test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank)
   assert.equal(bm25Rank, answerRank("bm25", 0));
   assert.equal(vectorRank, answerRank("vectors", 0));
   assert.deepEqual([fromBm25, fromVectors], [`BM25’s ${ORDINAL[bm25Rank]}: 1/${60 + bm25Rank}`,
-    `The vectors' ${ORDINAL[vectorRank]}: 1/${60 + vectorRank}`]);
+    `The vectors’ ${ORDINAL[vectorRank]}: 1/${60 + vectorRank}`]);
   const fused = (1 / (60 + bm25Rank) + 1 / (60 + vectorRank)).toFixed(4);
   assert.equal(sum, `Sum ${fused}, ranked 1st`);
   assert.equal(parseHit(HITS.hybrid[0][0]).score, fused);
