@@ -211,7 +211,9 @@ Naming a backend that is not available is an error, not a silent fallback.
 `Bubblewrap.available()` starts the seccomp helper under bubblewrap with the
 same `/dev` a run mounts, since a Python built without `getrandom` reads
 `/dev/urandom` as it starts; without it, the probe failed where bubblewrap
-works and `auto` fell back to `none`.
+works and `auto` fell back to `none`. For the same reason `wrap()` mounts `/dev`
+again after a workspace that holds it, such as `/`, whose bind would otherwise
+cover the minimal `/dev` with the host's.
 
 bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
 mounts the workspace after it: read-only, or writable with its protected
