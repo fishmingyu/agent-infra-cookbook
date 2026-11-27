@@ -143,3 +143,30 @@ test("Branches draws the fork and the rewind examples/37_branches.py makes, and 
       "agent/context/branches.py::BranchSession.rewind"]);
     assert.deepEqual(Object.keys(lesson("branches").codeSteps), flowStages("branches").map((stage) => stage.name));
   });
+
+const cache = example("55_prompt_cache");
+test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cached tokens of all it sends",
+  { skip: skip(cache) }, () => {
+    // The example's three conversations, each its requests as "cached of sent".
+    const conversations = Object.fromEntries(cache.split(/\n(?=\S)/).map((part) => {
+      const [title, ...lines] = part.trim().split("\n");
+      const requests = Object.fromEntries(lines.filter((line) => /^ {2}(request \d|summary)/.test(line)).map((line) => {
+        const [, name, sent, cached] = line.match(/^ {2}(request \d|summary) +([\d,]+) tokens +([\d,]+) cached$/);
+        return [name, `${cached} of ${sent}`];
+      }));
+      return [title, requests];
+    }));
+    const groups = lesson("caching").resources.find((block) => block.kind === "context").groups;
+    const notes = (label) => groups.find((group) => group.label === label).rows.map(([, , note]) => note);
+    const stable = conversations["A stable system prompt"];
+    const clock = conversations["The time at the top of the system prompt"];
+    const compacts = conversations["A conversation that compacts"];
+    assert.deepEqual(notes("A stable system prompt"), [stable["request 1"], stable["request 2"], stable["request 3"]]);
+    assert.deepEqual(notes("A clock in the system prompt"), [clock["request 1"], clock["request 2"]]);
+    assert.deepEqual(notes("A conversation that compacts"),
+      [compacts.summary, compacts["request 5"], compacts["request 6"]]);
+    // The compacting conversation asks for its summary in the prefix form, as the page says.
+    assert.match(read("examples/55_prompt_cache.py"),
+      /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
+    assert.ok(groups.length === 3 && lesson("caching").resources[0].text.includes("summarize_with_prefix"));
+  });

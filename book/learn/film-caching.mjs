@@ -158,11 +158,12 @@ export const film = {
   controls: [
     {
       key: "change",
-      label: "what changes",
+      // The three conversations of the page, in its words.
+      label: "conversation",
       options: [
-        { value: "nothing", label: "nothing" },
-        { value: "clock", label: "the time" },
-        { value: "history", label: "the history" },
+        { value: "nothing", label: "stable prompt" },
+        { value: "clock", label: "a clock in it" },
+        { value: "history", label: "compacts" },
       ],
     },
   ],

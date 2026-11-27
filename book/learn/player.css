@@ -107,7 +107,7 @@
 .player-segmented button:hover {
   background: var(--hover);
 }
-.player-segmented button[aria-pressed="true"] {
+.player-segmented button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--accent);
   color: var(--on-accent);
 }

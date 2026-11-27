@@ -250,7 +250,7 @@ export function searchDemoMarkup() {
   return `<section class="walkthrough search-demo" data-search-demo aria-labelledby="search-demo-title">
     <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the July Handbook</h2>
       <div class="player-segmented" role="radiogroup" aria-label="Index">${INDEXES.map(([key, name], i) =>
-        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}" aria-pressed="${i === 0}">${name}</button>`).join("")}
+        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}">${name}</button>`).join("")}
       </div></header>
     <div class="sd-ask">
       <label for="search-demo-question">Question</label>
@@ -296,7 +296,6 @@ export function mountSearchDemo(root) {
     for (const button of el.querySelectorAll("[data-index]")) {
       const on = button.dataset.index === index;
       button.setAttribute("aria-checked", String(on));
-      button.setAttribute("aria-pressed", String(on));
       button.tabIndex = on ? 0 : -1;
     }
     for (const button of el.querySelectorAll("[data-preset]")) button.setAttribute("aria-pressed", String(button.dataset.preset === question.trim()));

@@ -708,10 +708,10 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one. The **bracket under a request** spans what it read from the cache; the parts keep their own colours, and the numbers beside it are its cached tokens, of all it sends.",
+          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans that part, and the numbers beside it are its cached tokens, of all it sends. The third asks for its summary **in the prefix form** (summarize_with_prefix), which resends the last request; by default a summary request is a new prompt, and nothing of it is cached.",
           "groups": [
             {
-              "label": "Append only",
+              "label": "A stable system prompt",
               "rows": [
                 [
                   "Request 1",
@@ -722,7 +722,7 @@
                       "system"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system"
                     ],
@@ -743,7 +743,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -774,7 +774,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -866,7 +866,7 @@
               ]
             },
             {
-              "label": "A compaction after request 4",
+              "label": "A conversation that compacts",
               "rows": [
                 [
                   "Summary request",
@@ -877,7 +877,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -918,7 +918,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],
@@ -964,7 +964,7 @@
                       "system cached"
                     ],
                     [
-                      "",
+                      "system",
                       117,
                       "system cached"
                     ],

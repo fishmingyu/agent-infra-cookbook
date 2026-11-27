@@ -44,7 +44,7 @@ test("a request is read from the cache as one run of parts from its start, and i
 });
 
 test("appending keeps the prefix: each request reads the whole of the one before from the cache", () => {
-  const rows = group("Append only").map(([, segments]) => segments);
+  const rows = group("A stable system prompt").map(([, segments]) => segments);
   assert.equal(read(rows[0]), 0);
   rows.slice(1).forEach((segments, i) => {
     assert.equal(read(segments), total(rows[i]));
@@ -66,10 +66,10 @@ test("a clock in the system prompt stops the cache after the tool definitions, i
 });
 
 test("after a compaction the cache starts again from the summary; the summary request itself reads from it", () => {
-  const [summaryRequest, fifth, sixth] = group("A compaction after request 4").map(([, segments]) => segments);
+  const [summaryRequest, fifth, sixth] = group("A conversation that compacts").map(([, segments]) => segments);
   // The prefix form resends the last request up to the kept turn, so only the instruction after it is new.
   assert.deepEqual(summaryRequest.filter((segment) => !cached(segment)), [["", SIZE.instruction, "user"]]);
-  assert.deepEqual(summaryRequest.slice(0, -1).map(sent), group("Append only")[2][1].slice(0, 6).map(sent));
+  assert.deepEqual(summaryRequest.slice(0, -1).map(sent), group("A stable system prompt")[2][1].slice(0, 6).map(sent));
   // The next request shares the tools and the system prompt with it, and nothing from the summary on.
   assert.equal(read(fifth), SIZE.tools + SIZE.system);
   assert.equal(sent(fifth[2])[2], "summary");

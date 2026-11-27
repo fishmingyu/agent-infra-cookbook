@@ -63,7 +63,7 @@ export const sprite = () => `<svg class="ae-sprite" aria-hidden="true" focusable
 const DOES = {
   "file-text": ["read_file", "read_html", "read_xls", "read_style"],
   "file-pen-line": ["write_file", "edit_file", "save_file", "save_pdf", "write_draft"],
-  search: ["search_files", "web_search", "find_tools"],
+  search: ["search_files", "web_search", "find_tools", "search", "search_knowledge"],
   terminal: ["run_command"],
   code: ["run_program"],
   globe: ["fetch", "fetch_contacts", "read_page"],

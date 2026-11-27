@@ -182,9 +182,9 @@ export const film = {
       label: "index",
       options: [
         { value: "bm25", label: "BM25" },
-        { value: "vectors", label: "vectors" },
-        { value: "hybrid", label: "hybrid" },
-        { value: "contextual", label: "contextual" },
+        { value: "vectors", label: "Vectors" },
+        { value: "hybrid", label: "Hybrid" },
+        { value: "contextual", label: "Contextual" },
       ],
     },
   ],

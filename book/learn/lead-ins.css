@@ -55,6 +55,10 @@
   content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
   white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans); color: var(--series-ink, var(--ink));
 }
+/* A segment names itself only where a short name fits whole; a narrower one leaves its part to the legend, so no
+   name is shown cut. */
+.sf-bar > .sf-seg[data-name] { container-type: inline-size; }
+@container (width < 42px) { .sf-bar > .sf-seg[data-name]::after { visibility: hidden; } }
 .sf-bar-note { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .sf-bar-note.is-over { font-weight: 600; color: var(--danger); }
 .sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 6px; padding-left: 166px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
