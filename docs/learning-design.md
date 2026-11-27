@@ -19,10 +19,10 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Ten stages, one report assistant
 
-The [learning path](learning-path.md) organizes 49 questions around ten concerns:
+The [learning path](learning-path.md) organizes 51 questions around ten concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
 scale, multi-agent work, long-running work, coding agents, evaluation, and self-improvement. The course is one
-line of 50 lessons: 23 core lessons (the introduction and 22 questions) and 27 optional deep
+line of 52 lessons: 24 core lessons (the introduction and 23 questions) and 28 optional deep
 dives. Every core question's prerequisites are also core questions and occur earlier in the course.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
 a request carries and how long the model waits, and a reader who skips the deep dives goes from Prompt Injection to subagents.
@@ -156,11 +156,11 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Twenty-six lessons have a flow figure instead of a film:
+Twenty-seven lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
 search, Model Context Protocol, Approval, Permissions, Sandbox, Prompt injection, Workspace tools, Edit, test, fix, Commands and
 tests, Checkpoints, Shared budget and Tracing, and among the lessons with resources Agent coordination, Durable
-execution, Durable approvals, Outcomes, Optimize the prompt and Skills from experience. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+execution, Durable approvals, Outcomes, Final state, Optimize the prompt and Skills from experience. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -552,7 +552,7 @@ identical architecture.
 ### Lessons with resources
 
 Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
-(lessons 06, 10, 13, 20, 22–33, 38–40 and 43–46) carry `resources`.
+(lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -579,10 +579,12 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 38 · Workspace layers | The report, its copy in the upper layer and the diff; lower layer, upper layer, whiteout and commit; nine ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
 | 39 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
 | 40 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
-| 43 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
-| 44 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
-| 45 · Evolve a program | FunSearch, AlphaEvolve and their kin: what each evolves and how its evaluator earns trust | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
-| 46 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
+| 41 · Resolved | A task as an instance: the issue, the snapshot and the hidden tests; four agents and what each grader made of them; five coding benchmarks, how each grades and what went wrong | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
+| 42 · Final state | The baselines' scores; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
+| 45 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
+| 46 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
+| 47 · Evolve a program | FunSearch, AlphaEvolve and their kin: what each evolves and how its evaluator earns trust | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
+| 48 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a

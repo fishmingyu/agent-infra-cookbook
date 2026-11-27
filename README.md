@@ -93,7 +93,7 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 
 This table follows implementation phases. For a guided first read, start with
 the [learning path and reference map](docs/learning-path.md): ten stages,
-23 core lessons (an introduction and 22 questions) and 27 optional deep dives.
+24 core lessons (an introduction and 23 questions) and 28 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -124,6 +124,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 | [22. Always-on agents](docs/phase22-always-on.md) | Keep one conversation open with no one at the keyboard: a schedule, an event or a finished child wakes one turn at a time. | `57_always_on` |
 | [23. Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Propose a system prompt from failed runs and a skill from a graded one; keep each only when a held-out check does not fall. | `60_optimize_prompt`, `61_skills_from_experience` |
 | [24. Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve a function, or a copy of the agent's own tool, against a grader it cannot reach, and compare the search with sampling at the same token cost. | `62_evolve_program`, `63_self_edit` |
+| [25. Benchmarks](docs/phase25-benchmarks.md) | Check a coding task before its trials, grade a patch on a fresh copy out of the agent's reach, and grade a run by the final state it leaves. | `64_resolved`, `65_final_state` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -150,6 +151,7 @@ server, preserving usage when cancellation or validation withholds a decision.
 `59_workspace_layers` is always offline and keeps the file tools' changes in a layer outside a temporary workspace.
 `60_optimize_prompt` and `61_skills_from_experience` are always offline; a scripted model follows an instruction only when the prompt or a skill holds it.
 `62_evolve_program` and `63_self_edit` are always offline and grade each candidate in a subprocess of its own.
+`64_resolved` and `65_final_state` are always offline; scripted agents fix the July export or move receipts, and graders the agents cannot reach decide.
 
 ## How the code is organized
 
@@ -164,8 +166,8 @@ agent/
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
               tools, skills, plans, retrieval and search indexes, programs, coordination, teams,
-              capabilities, budgets, workspace checkpoints and layers, always-on agents, self-improvement
-              (prompts, skills, evolved code), and recovery: responses, model steps, phases, scheduling,
+              capabilities, budgets, workspace checkpoints and layers, always-on agents, benchmark tasks,
+              self-improvement (prompts, skills, evolved code), and recovery: responses, model steps, phases, scheduling,
               summary jobs
   cli.py      python -m agent
 ```
@@ -185,9 +187,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 50 lessons into ten stages: the basic agent,
+The Agent Lab organizes 52 lessons into ten stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
-long-running work, coding agents, evaluation and self-improvement. The course begins with Talk to an LLM and has 23 core lessons and 27 optional deep dives, in one order. Each question
+long-running work, coding agents, evaluation and self-improvement. The course begins with Talk to an LLM and has 24 core lessons and 28 optional deep dives, in one order. Each question
 names the next question. Durable swarm scheduling, recovery records, native
 decisions and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
