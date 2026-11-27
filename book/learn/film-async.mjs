@@ -113,7 +113,7 @@ function asyncFilm({ tools = "async" } = {}) {
     wrapped ? "Three reads, three receipts" : "Three reads, one batch",
     wrapped
       ? "A wrapped call returns a receipt at once. The batch is whole, so the next request can go out while the reads run."
-      : "Without AsyncTools the loop runs a batch's calls one after another. The model idles until the last one returns.",
+      : "Without AsyncTools the loop runs a batch’s calls one after another. The model idles until the last one returns.",
   );
   at(0);
   f.event("you", ASK, "Read three files. The PDF needs the page, the contacts need the sheet, and send needs all of it.", { seen: true });
@@ -124,7 +124,7 @@ function asyncFilm({ tools = "async" } = {}) {
 
   if (!wrapped) {
     at(10);
-    f.event("tool", "read_html → page · 7 s", "execute(call) blocks. The handler runs in the loop's thread and the next call waits for it.", {
+    f.event("tool", "read_html → page · 7 s", "execute(call) blocks. The handler runs in the loop’s thread and the next call waits for it.", {
       ...call("read_html"),
       line: 4,
     });
@@ -186,7 +186,7 @@ function asyncFilm({ tools = "async" } = {}) {
   f.phase("Results join at boundaries", "Each request starts with every report that has finished. A task that ends mid-request waits for the next.");
   delivered(5, ["read_html"], "The page is visible now, so the summary can be written.", "+1 msg");
   at(11);
-  done("fetch_contacts", `${CONTACTS.length} contacts`, "The attendee's address and the chair's. Request 5 is decoding, so they wait.");
+  done("fetch_contacts", `${CONTACTS.length} contacts`, "The attendee’s address and the chair’s. Request 5 is decoding, so they wait.");
   at(12);
   f.event("model", "tool_calls · save_pdf(html={…})", "Decoded from 10 to 12 s, beside the contact lookup.", { line: 2 });
   started("save_pdf", "save_pdf is wrapped too, so it also answers with a receipt.");

@@ -264,7 +264,7 @@ test("the teams film delivers mail before a busy teammate's next request and let
   assert.equal(events("teams").events.length, idle.length);
   const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored"));
   assert.equal(idle[woke - 1].counter.value, "checker waiting");
-  assert.match(idle[woke - 1].label, /^drafter's run ends/);
+  assert.match(idle[woke - 1].label, /^drafter’s run ends/);
   assert.equal(idle[woke].counter.value, "checker running");
   const order = (run, ...starts) => starts.map((start) => run.findIndex((e) => e.label.startsWith(start)));
   // Either way a claim before T3's needs is refused, the drafter publishes before it messages, the checker's second

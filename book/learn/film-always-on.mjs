@@ -25,7 +25,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
   const queue = [];
   const f = recorder(() => ({
     value: clock,
-    label: "the runner's clock",
+    label: "the runner’s clock",
     detail: `${plural(turns, "turn")} · ${plural(queue.length, "event")} waiting`,
   }));
   f.bars.history = history;
@@ -42,7 +42,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
     queue.splice(0);
     f.event("runtime", `${time} step() → turn ${turns} · woken by ${woke}`, note, { tag: "runner", line: 4 });
     for (const [actor, label, size] of stored) add(actor, label, size);
-    f.event("session", `store · ${stored.map(([, label]) => label).join(" + ")}`, "One batch, before the turn's first request: the agent resumes on it.", {
+    f.event("session", `store · ${stored.map(([, label]) => label).join(" + ")}`, "One batch, before the turn’s first request: the agent resumes on it.", {
       size: `+${stored.length} msg${stored.length > 1 ? "s" : ""}`,
       line: 6,
     });
@@ -71,11 +71,11 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
   f.phase("The 09:00 tick", "The tick wakes the agent. The first turn stores the task, then the wake, and starts a reader.");
   wake("09:00", "schedule", [["you", "task", 30], ["runtime", "[Wake] tick", 20]],
     "The tick is due. The session holds no request yet, so the task goes first.");
-  ask("The turn's first request: the task and the wake notice.");
+  ask("The turn’s first request: the task and the wake notice.");
   add("model", "spawn", 30);
   f.event("model", "tool_calls · spawn_agent(reader)", "A reader takes the overnight receipts in a thread of its own.", { line: 7 });
   f.event("tool", "reader started · agent-1", "spawn_agent returns at once; the turn goes on.", child("running"));
-  ask("The spawn's result is recorded; the model answers.");
+  ask("The spawn’s result is recorded; the model answers.");
   add("model", "answer", 20);
   f.event("model", "A reader is on the overnight receipts.", "The turn ends. Nothing waits, so the agent sleeps.", { seen: true, line: 7 });
 
@@ -91,7 +91,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
     receiptArrives("09:30", "A run is going on, so the event waits. Nothing interrupts the turn.");
   }
   record();
-  ask(during ? "The receipt that arrived is not in it: it waits outside the turn." : "The turn's last request.");
+  ask(during ? "The receipt that arrived is not in it: it waits outside the turn." : "The turn’s last request.");
   add("model", "answer", 20);
   f.event("model", "Filed 3 receipts.", during ? "Turn 2 ends. An event waits, so the next turn is due at once." : "Turn 2 ends. Nothing waits.", {
     seen: true,
@@ -107,7 +107,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
   ask("The wake notice says what arrived.");
   fileReceipts(1, "One receipt to file.");
   record();
-  ask("The turn's last request.");
+  ask("The turn’s last request.");
   add("model", "answer", 20);
   f.event("model", "Filed 1 receipt.", "Turn 3 ends with nothing waiting. The agent sleeps until 10:00.", { seen: true, line: 7 });
 

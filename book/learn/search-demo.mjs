@@ -256,7 +256,7 @@ export function searchDemoMarkup() {
       <label for="search-demo-question">Question</label>
       <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
         spellcheck="false" maxlength="120" data-question>
-      <div class="sd-presets" aria-label="The lesson's questions">${QUESTIONS.map(([asked]) =>
+      <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked]) =>
         `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
     </div>
     <ol class="sd-chunks" data-chunks>${rows}</ol>

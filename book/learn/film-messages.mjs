@@ -61,7 +61,7 @@ function messagesFilm({ history = true } = {}) {
   // Nothing of the first request is left: the next one is built from the app's list alone.
   send([]);
   kept.push(f.segment("you", "What is my name?", 1));
-  f.event("you", '"What is my name?"', "Your second message joins the app's list, which now holds 3 messages.", {
+  f.event("you", '"What is my name?"', "Your second message joins the app’s list, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
     line: 4,
@@ -77,7 +77,7 @@ function messagesFilm({ history = true } = {}) {
     { ...APP, line: 6 },
   );
   if (!history) {
-    f.event("runtime", '"My name is Ada." · left out of the request', "The fact is still in the app's list. It never leaves the app, so the model cannot read it.", {
+    f.event("runtime", '"My name is Ada." · left out of the request', "The fact is still in the app’s list. It never leaves the app, so the model cannot read it.", {
       ...APP,
       skipped: true,
       line: 5,
@@ -105,7 +105,7 @@ function messagesFilm({ history = true } = {}) {
     'messages.append(r["message"]) · 4 msgs',
     history
       ? "The list grows by one exchange per turn. The next request will carry all 4 messages, plus the new one."
-      : "The app's list is complete and correct. It just was not sent.",
+      : "The app’s list is complete and correct. It just was not sent.",
     { ...APP, size: "+1 msg", line: 3 },
   );
   return { id: "messages", code: MESSAGES_CODE, phases: f.phases };

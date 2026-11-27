@@ -43,7 +43,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
   const upper = [];
   const f = recorder(() => ({
     value: changes.length ? `${changes.length} change` : "no change",
-    label: "diff() · the layer's changes",
+    label: "diff() · the layer’s changes",
     detail: `workspace total: ${workspaceText.trim().split("\n").at(-1).split(",").at(-1)}`,
   }));
   f.bars.workspace = workspace;
@@ -64,15 +64,15 @@ function layersFilm({ writer = "edit_file" } = {}) {
       ? command
         ? "The fix is a command this time. It runs in the workspace itself, which the layer does not cover."
         : "The layer is empty again. The total line is fixed in a new copy, and the workspace still says 695."
-      : "The file tools read through the layer and write into it. The workspace's report stays the file it was.");
-    f.event("you", run.task, second ? "Kim says what she wants instead." : "Kim's first request.", { seen: true });
+      : "The file tools read through the layer and write into it. The workspace’s report stays the file it was.");
+    f.event("you", run.task, second ? "Kim says what she wants instead." : "Kim’s first request.", { seen: true });
     read(second ? "The discard emptied the layer, so the read falls through to the workspace again."
       : "The layer holds nothing yet, so the read falls through to the workspace.");
     if (second && command) {
       f.event("model", `tool_calls · run_command(sed -i … july_report.csv)`, "The same change, made by a shell command.");
       workspaceText = workspaceText.replace(run.edit.old_text, run.edit.new_text);
       draw(workspace, workspaceText, ["total,,1005"]);
-      f.event("tool", "→ exit code 0", "sed rewrote the workspace's report at once: no copy, no diff.", {
+      f.event("tool", "→ exit code 0", "sed rewrote the workspace’s report at once: no copy, no diff.", {
         ...call("run_command"),
       });
     } else {
@@ -82,7 +82,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
       const copy = REPORT.replace(run.edit.old_text, run.edit.new_text);
       draw(upper, copy, second ? ["total,,1005"] : []);
       changes = ["july_report.csv"];
-      f.event("tool", `→ ${run.result.replace("Edited july_report.csv: ", "")}`, "write() puts the report's copy in the upper layer, not in the workspace.", {
+      f.event("tool", `→ ${run.result.replace("Edited july_report.csv: ", "")}`, "write() puts the report’s copy in the upper layer, not in the workspace.", {
         ...call("edit_file"),
         line: 2,
       });
@@ -91,21 +91,21 @@ function layersFilm({ writer = "edit_file" } = {}) {
       : "The answer. Nothing in the workspace has changed yet.", { seen: true });
 
     if (!second) {
-      f.phase("Discard", "diff() shows Ada's row gone. Kim drops the layer, and the workspace was never touched.");
+      f.phase("Discard", "diff() shows Ada’s row gone. Kim drops the layer, and the workspace was never touched.");
       f.event("loop", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the change before anything reaches the workspace.", {
         line: 3,
         seen: true,
       });
       changes = [];
       upper.length = 0;
-      f.event("loop", "discard() → july_report.csv", "The copies go. The workspace's report still has all four rows.", { line: 4 });
+      f.event("loop", "discard() → july_report.csv", "The copies go. The workspace’s report still has all four rows.", { line: 4 });
       return;
     }
     f.phase("Commit", command
       ? "The command wrote the workspace itself: the diff is empty, and a discard would not undo it."
       : "diff() shows the one line. A commit writes the copy down, after checking the workspace did not change.");
     if (command) {
-      f.event("loop", "diff · no change", "The layer holds nothing: the command's write is in no diff.", { line: 3, seen: true });
+      f.event("loop", "diff · no change", "The layer holds nothing: the command’s write is in no diff.", { line: 3, seen: true });
       f.event("loop", "commit() → nothing", "There is no copy to write. The workspace already says 1005, unreviewed.", { line: 5 });
       return;
     }
@@ -117,7 +117,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
     changes = [];
     upper.length = 0;
     draw(workspace, workspaceText, ["total,,1005"]);
-    f.event("loop", "commit() → july_report.csv", "The workspace's report held what the layer first copied, so the copy replaces it whole.", {
+    f.event("loop", "commit() → july_report.csv", "The workspace’s report held what the layer first copied, so the copy replaces it whole.", {
       line: 5,
     });
   });

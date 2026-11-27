@@ -91,13 +91,13 @@ function evalFilm({ trial3 = "pass" } = {}) {
     settle(3, "error", 'outcome = "error" · not scored', "The third row records the error. The score stays at 1 / 2.", 4);
   } else if (trial3 === "budget") {
     f.event("model", "5 requests · still calling add", "The model keeps asking for tools and never answers within max_turns.", { tag: trialTag(3), line: 1 });
-    f.event("error", "MaxTurnsExceeded(5)", "The model answered every request; it just never finished. That is the agent's doing.", {
+    f.event("error", "MaxTurnsExceeded(5)", "The model answered every request; it just never finished. That is the agent’s doing.", {
       tag: trialTag(3),
       line: 3,
     });
     settle(3, "budget_exceeded", 'outcome = "budget_exceeded" · scored', "A scored failure, as a wrong answer is. The record keeps its pending calls.", 3);
   } else {
-    answer(3, "14", "Trial 3 returns 14, as the example's does.");
+    answer(3, "14", "Trial 3 returns 14, as the example’s does.");
     settle(3, "passed", 'check_answer("14") → [] · passed', "The score is now two passes in three scored trials.", 2);
   }
 

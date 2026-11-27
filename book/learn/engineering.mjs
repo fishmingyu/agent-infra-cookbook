@@ -379,12 +379,12 @@ export const STAGE_CHANGES = {
   context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
       ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"],
-      ["context", "the start of each request kept unchanged for the provider's cache"]] },
+      ["context", "the start of each request kept unchanged for the provider’s cache"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
     changes: [["context", "skills listed, their text loaded when asked"]] },
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
     changes: [["tools", "approval and permissions decide before a call runs"],
-      ["context", "an untrusted tool's text arrives labelled as data"]] },
+      ["context", "an untrusted tool’s text arrives labelled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
@@ -399,7 +399,7 @@ export const STAGE_CHANGES = {
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
     changes: [["interface", "a held-out eval decides which proposed change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
-      ["sandbox", "a candidate's code, or a copy of the agent's own tool, run with the grader out of reach"]] },
+      ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
 };
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
@@ -691,7 +691,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           [col.M, row.a + H / 2],
           [col.L + W + 2, row.a + H / 2],
         ],
-        "model's view",
+        "model’s view",
         { x: (col.L + W + col.M) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
       )] : []),
       ...(has("session", "context") ? [wire(

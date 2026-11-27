@@ -36,7 +36,7 @@ function cachingFilm({ change = "history" } = {}) {
   let second = 7;
   const f = recorder(() => ({
     value: `${n(last[1])} cached`,
-    label: "the last request's usage",
+    label: "the last request’s usage",
     detail: `${sent} requests · ${n(last[0])} tokens in the last`,
   }));
   f.bars.request = request;

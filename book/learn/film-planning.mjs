@@ -161,7 +161,7 @@ function planningFilm({ verify = "check" } = {}) {
   f.event("tool", 'compare(["a", "b"]) → totals $18,240 and $18,240', "Both sources cover the same quarter and agree.", { ...call("compare"), tag: "compare", line: 5 });
   set("compare", "verified");
   record("compare");
-  f.event("runtime", "is_fresh(compare) → True", "The last step is verified. plan.history still keeps a's failed first attempt.", { tag: "verify", line: 6 });
+  f.event("runtime", "is_fresh(compare) → True", "The last step is verified. plan.history still keeps a’s failed first attempt.", { tag: "verify", line: 6 });
   f.event("model", "A and B agree: July to September spend was $18,240.", "The answer you see, built only on verified steps.", { seen: true });
   return { id: "planning", code: CODE, phases: f.phases };
 }

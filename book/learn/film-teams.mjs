@@ -23,7 +23,7 @@ function teamsFilm({ checker = "idle" } = {}) {
   const lead = [];
   const f = recorder(() => ({
     value: `checker ${state}`,
-    label: "the checker's status",
+    label: "the checker’s status",
     detail: Object.entries(tasks).map(([id, task]) => `${id} ${task}`).join(" · "),
   }));
   f.bars.board = board;
@@ -46,13 +46,13 @@ function teamsFilm({ checker = "idle" } = {}) {
 
   f.phase("Tasks", "The lead adds three tasks to the Board. T3 needs T1 and T2, so a claim before they are done is refused.");
   show();
-  f.event("you", "Prepare the July report", "The lead's own prompt. Its tools add teammates, tasks and messages.", { seen: true });
-  f.event("tool", 'create_task × 3 · T3 needs ["T1", "T2"]', "Creating a task wakes no one. Only a message, or a teammate's own task, starts a run.", {
+  f.event("you", "Prepare the July report", "The lead’s own prompt. Its tools add teammates, tasks and messages.", { seen: true });
+  f.event("tool", 'create_task × 3 · T3 needs ["T1", "T2"]', "Creating a task wakes no one. Only a message, or a teammate’s own task, starts a run.", {
     ...call("create_task"),
     tag: "lead",
   });
   state = "running";
-  f.event("runtime", "add_teammate checker · its own Session", "A thread and an empty Session. The checker's name is bound into its tools here.", {
+  f.event("runtime", "add_teammate checker · its own Session", "A thread and an empty Session. The checker’s name is bound into its tools here.", {
     ...child("running"),
     tag: "lead",
   });
@@ -62,7 +62,7 @@ function teamsFilm({ checker = "idle" } = {}) {
     ...(busy ? child("running") : {}),
     tag: "lead",
   });
-  f.event("error", "claim_task(\"T3\") refused: needs not completed", "T1 and T2 are still pending. The refusal is the tool's error, which the checker reads.", {
+  f.event("error", "claim_task(\"T3\") refused: needs not completed", "T1 and T2 are still pending. The refusal is the tool’s error, which the checker reads.", {
     ...call("claim_task", { status: "error" }),
     tag: "checker",
   });
@@ -73,12 +73,12 @@ function teamsFilm({ checker = "idle" } = {}) {
     });
   } else {
     state = "idle";
-    idle("checker", "checker's run ends → idle · lead notified", "Its run answered its task: T3 must wait. Its Session stays, with the refusal in it.");
+    idle("checker", "checker’s run ends → idle · lead notified", "Its run answered its task: T3 must wait. Its Session stays, with the refusal in it.");
   }
 
   f.phase("Drafts", "A claim names the revision its teammate read, so of two claims at one revision only the first succeeds.");
-  claim("T1", "drafter", busy ? "The drafter's run started with the checker's." : "The checker's run ended, so the drafter takes the slot.");
-  claim("T2", "drafter", "Both drafting tasks are the drafter's. T3 still waits for both.");
+  claim("T1", "drafter", busy ? "The drafter’s run started with the checker’s." : "The checker’s run ended, so the drafter takes the slot.");
+  claim("T2", "drafter", "Both drafting tasks are the drafter’s. T3 still waits for both.");
   tasks.T1 = tasks.T2 = "completed";
   show();
   f.event("tool", "publish_task T1, T2 · each completes with its section", "Each task and its section change in one transaction.", {
@@ -101,13 +101,13 @@ function teamsFilm({ checker = "idle" } = {}) {
     state = "waiting";
     f.event("runtime", "checker idle → waiting", "An idle teammate has no next request, so the message itself starts a run.", { tag: "team", line: 3 });
   }
-  idle("drafter", "drafter's run ends → idle · notice to lead", busy
+  idle("drafter", "drafter’s run ends → idle · notice to lead", busy
     ? "Its Session is kept for the next message. The notice carries its last answer."
     : "Its Session is kept for the next message, and its slot is free for the checker.");
 
   f.phase("Delivery", busy
-    ? "Before its next request the loop asks the checker's inbox, which stores the message as a notice."
-    : "The team stores the notice in the checker's Session and resumes it. The notice is the input of the new run.");
+    ? "Before its next request the loop asks the checker’s inbox, which stores the message as a notice."
+    : "The team stores the notice in the checker’s Session and resumes it. The notice is the input of the new run.");
   if (busy) {
     f.event("tool", 'expenses("travel") → 3 rows', "The call returns. Its whole batch is recorded before anything else enters.", {
       ...call("expenses"),
@@ -127,7 +127,7 @@ function teamsFilm({ checker = "idle" } = {}) {
       line: 3,
     });
   }
-  f.event("loop", "request → checker · the note in its history", "The checker's model reads the note as a message from drafter, not from you.", {
+  f.event("loop", "request → checker · the note in its history", "The checker’s model reads the note as a message from drafter, not from you.", {
     tag: "checker",
   });
 
@@ -140,8 +140,8 @@ function teamsFilm({ checker = "idle" } = {}) {
     tag: "checker",
   });
   state = "idle";
-  idle("checker", "checker's run ends → idle · notice to lead", "The notice carries the answer: Totals check: 1050.");
-  f.event("loop", "[Teammate idle] checker: Totals check: 1050", "The lead's next run starts with this notice, in the lead's own Session.", {
+  idle("checker", "checker’s run ends → idle · notice to lead", "The notice carries the answer: Totals check: 1050.");
+  f.event("loop", "[Teammate idle] checker: Totals check: 1050", "The lead’s next run starts with this notice, in the lead’s own Session.", {
     tag: "lead",
   });
   f.event("tool", "shutdown_teammate × 2 · checker, drafter", "Both are idle, so both stop at once.", { ...call("shutdown_teammate"), tag: "lead" });
@@ -157,8 +157,8 @@ export const film = {
   source: "agent/ext/team.py",
   bars: [
     { key: "board", label: "Board · tasks, claimed, then done", capacity: 3, unit: "task" },
-    { key: "mailbox", label: "checker's mailbox · not yet stored", capacity: 1, unit: "message" },
-    { key: "lead", label: "lead's mailbox · idle notices", capacity: 3, unit: "notice" },
+    { key: "mailbox", label: "checker’s mailbox · not yet stored", capacity: 1, unit: "message" },
+    { key: "lead", label: "lead’s mailbox · idle notices", capacity: 3, unit: "notice" },
   ],
   controls: [
     {

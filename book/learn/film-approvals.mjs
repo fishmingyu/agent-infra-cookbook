@@ -105,7 +105,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   a1.state = approved ? "approved" : "rejected";
   a1.label = `a1 · order-41 · ${a1.state} by kim`;
   if (!approved) a1.actor = "error";
-  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim's identity is kept, and a conflicting second decision would raise.", {
+  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim’s identity is kept, and a conflicting second decision would raise.", {
     ...approval(a1.state),
     tag: "review",
     seen: true,
@@ -152,7 +152,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   f.phase("A new call, a new decision", "a1 named call_1 and its arguments. order-99 is another call, so it waits for a decision of its own.");
   const second = claim("call_2");
   f.event("session", "claim(call_2) · attempts 0 → 1", "The next call in the batch is claimed like the first.", { tag: "journal", line: 3 });
-  f.event("loop", "approve(call_2) → no decision for b1/call_2", `Same tool, same batch, other arguments. Kim's ${approved ? "approval" : "rejection"} of order-41 does not reach order-99.`, {
+  f.event("loop", "approve(call_2) → no decision for b1/call_2", `Same tool, same batch, other arguments. Kim’s ${approved ? "approval" : "rejection"} of order-41 does not reach order-99.`, {
     line: 5,
   });
   request("a2", "order-99");

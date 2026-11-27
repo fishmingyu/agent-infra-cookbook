@@ -46,7 +46,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     show(id);
     f.event("tool", `claim_task("${id}", 0) → revision 1`, worker === "ada"
       ? 'No owner argument: board.tools("ada") bound the worker in a closure, so the model cannot claim as bo.'
-      : "A second task, a second owner. The claim's revision is what publish_task must present later.", { ...call("claim_task"), tag: worker, line: 0 });
+      : "A second task, a second owner. The claim’s revision is what publish_task must present later.", { ...call("claim_task"), tag: worker, line: 0 });
   };
   const complete = (id) => {
     Object.assign(tasks[id], { status: "completed", revision: 2 });
@@ -62,19 +62,19 @@ function coordinationFilm({ publish = "merge" } = {}) {
   f.event("you", 'artifact("report") → revision 0 · empty', "No worker tool reads the artifact. The host reads it and tells both workers to publish against revision 0.", {
     tag: "host",
   });
-  f.event("tool", 'write_draft("notes.txt") → drafts/ada/notes.txt', "The draft lands in Ada's own directory. Drafts are private; only publication is shared.", {
+  f.event("tool", 'write_draft("notes.txt") → drafts/ada/notes.txt', "The draft lands in Ada’s own directory. Drafts are private; only publication is shared.", {
     ...call("write_draft"),
     tag: "ada",
     line: 0,
   });
-  f.event("tool", 'write_draft("notes.txt") → drafts/bo/notes.txt', "The same file name, a different directory. Neither worker can overwrite the other's draft.", {
+  f.event("tool", 'write_draft("notes.txt") → drafts/bo/notes.txt', "The same file name, a different directory. Neither worker can overwrite the other’s draft.", {
     ...call("write_draft"),
     tag: "bo",
     line: 0,
   });
 
   f.phase("Ada publishes", "Publication checks the claim and the base revision, then writes the artifact and completes the task together.");
-  f.event("tool", 'publish_task("intro", 1, "report", 0, …)', "Ada presents her claim's revision 1 and the artifact revision she started from, 0.", {
+  f.event("tool", 'publish_task("intro", 1, "report", 0, …)', "Ada presents her claim’s revision 1 and the artifact revision she started from, 0.", {
     ...call("publish_task"),
     tag: "ada",
     line: 1,
@@ -92,10 +92,10 @@ function coordinationFilm({ publish = "merge" } = {}) {
     seen: true,
   });
 
-  f.phase("Bo's stale write", publish === "unchecked"
-    ? "Without the comparison the last writer wins. Revision 1 now names Bo's text, and Ada's completed intro is gone."
+  f.phase("Bo’s stale write", publish === "unchecked"
+    ? "Without the comparison the last writer wins. Revision 1 now names Bo’s text, and Ada’s completed intro is gone."
     : "Bo started from revision 0, but the report is at 1. The write is refused and nothing changes, not even his task.");
-  f.event("tool", 'publish_task("appendix", 1, "report", 0, …)', "Bo's text holds only the appendix: it was written against the empty revision 0.", {
+  f.event("tool", 'publish_task("appendix", 1, "report", 0, …)', "Bo’s text holds only the appendix: it was written against the empty revision 0.", {
     ...call("publish_task", { status: publish === "unchecked" ? "completed" : "error" }),
     tag: "bo",
     line: 1,
@@ -108,13 +108,13 @@ function coordinationFilm({ publish = "merge" } = {}) {
     });
     report.splice(0, report.length, f.segment("tool", "appendix · bo", 1));
     lost = true;
-    f.event("session", "write report at revision 0 + 1 = 1 · intro gone", "Bo's text replaces Ada's. The revision does not even advance, so it hides the change.", {
+    f.event("session", "write report at revision 0 + 1 = 1 · intro gone", "Bo’s text replaces Ada’s. The revision does not even advance, so it hides the change.", {
       tag: "board",
       line: 5,
     });
     complete("appendix");
     f.event("session", "appendix completed at r2 · no error raised", "The board now says both tasks are done.", { tag: "board", line: 6 });
-    f.event("error", 'artifact("report") → r1 · appendix only', "Ada's completed intro is missing and nothing reported it. A lost update fails silently.", {
+    f.event("error", 'artifact("report") → r1 · appendix only', "Ada’s completed intro is missing and nothing reported it. A lost update fails silently.", {
       tag: "lost",
       seen: true,
     });
@@ -125,7 +125,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     tag: "board",
     line: 4,
   });
-  f.event("session", "report stays r1 · appendix still running at r1", "Neither state changed. Ada's intro is intact and Bo keeps his claim, ready to publish again.", {
+  f.event("session", "report stays r1 · appendix still running at r1", "Neither state changed. Ada’s intro is intact and Bo keeps his claim, ready to publish again.", {
     tag: "board",
   });
   if (publish === "refuse") return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
@@ -134,7 +134,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
   f.event("you", 'artifact("report") → revision 1 · intro', "The host hands Bo the current text and its revision. Merging is new work, not a retry.", {
     tag: "host",
   });
-  f.event("tool", 'publish_task("appendix", 1, "report", 1, …)', "The same claim, revision 1, with a merged text: Ada's intro and Bo's appendix.", {
+  f.event("tool", 'publish_task("appendix", 1, "report", 1, …)', "The same claim, revision 1, with a merged text: Ada’s intro and Bo’s appendix.", {
     ...call("publish_task"),
     tag: "bo",
     line: 1,

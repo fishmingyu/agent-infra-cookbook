@@ -69,7 +69,7 @@
       "label": "Self-Improvement",
       "description": "Let the agent propose changes to its prompt, its skills, a program and its own code, and keep only what a fixed evaluator it cannot reach says is better.",
       "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
-      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent's reach, and what a held-out split catches."
+      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent’s reach, and what a held-out split catches."
     }
   ],
   "lessons": [
@@ -105,7 +105,7 @@
             {
               "actor": "tool",
               "tag": "tool",
-              "text": "A tool's result. See [Tools & Execution](#/lesson/tools/0)."
+              "text": "A tool’s result. See [Tools & Execution](#/lesson/tools/0)."
             },
             {
               "actor": "runtime",
@@ -1498,15 +1498,15 @@
       "concepts": [
         {
           "title": "Your embedder",
-          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example's is a table of phrases, **not a model**."
+          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example’s is a table of phrases, **not a model**."
         },
         {
           "title": "Context, once",
-          "text": "A chunk's context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
+          "text": "A chunk’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
         },
         {
           "title": "Or no index",
-          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic's advice is to skip retrieval and send the whole knowledge base, read from the cache."
+          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic’s advice is to skip retrieval and send the whole knowledge base, read from the cache."
         }
       ],
       "source": "agent/ext/indexes.py",
@@ -1596,7 +1596,7 @@
         "caching",
         "retrieval"
       ],
-      "project": "Find the July report's answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
+      "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
       "referenceLabel": "Phase 11 · Retrieval memory"
     },
     {
@@ -1880,7 +1880,7 @@
         },
         {
           "source": "LangChain",
-          "title": "LangChain: a server's tools become agent tools",
+          "title": "LangChain: a server’s tools become agent tools",
           "note": "Tools",
           "href": "https://docs.langchain.com/oss/python/langchain/mcp/tools"
         }
@@ -2220,7 +2220,7 @@
             ],
             [
               "Remote machine: a cloud sandbox",
-              "**Nothing** on your machine: a way out reaches the provider's machine and what you sent it",
+              "**Nothing** on your machine: a way out reaches the provider’s machine and what you sent it",
               "A network trip per call, and machine time paid for"
             ]
           ],
@@ -2231,13 +2231,13 @@
         },
         {
           "kind": "specimen",
-          "title": "Where the rates service's key lives",
+          "title": "Where the rates service’s key lives",
           "parts": [
             {
-              "label": "In the sandbox's environment",
+              "label": "In the sandbox’s environment",
               "lines": [
                 "The command reads **RATES_API_KEY** like any other variable.",
-                "A page's order can send it to any host the network reaches."
+                "A page’s order can send it to any host the network reaches."
               ]
             },
             {
@@ -2270,7 +2270,7 @@
         },
         {
           "title": "Hide what stays readable",
-          "text": "bubblewrap and Seatbelt leave the host's files **readable**: name a home directory's keys in **deny_read**, or use Docker, which sees only its image and the workspace."
+          "text": "bubblewrap and Seatbelt leave the host’s files **readable**: name a home directory’s keys in **deny_read**, or use Docker, which sees only its image and the workspace."
         }
       ],
       "source": "agent/tools/shell/sandbox.py",
@@ -2321,7 +2321,7 @@
         "sandbox",
         "injection"
       ],
-      "project": "Run the July report's commands where Kim's AWS keys are out of reach, and keep the rates service's key on the host.",
+      "project": "Run the July report’s commands where Kim’s AWS keys are out of reach, and keep the rates service’s key on the host.",
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
@@ -4659,13 +4659,13 @@
             ],
             [
               "Commit",
-              "Writes each copy **down** into the workspace, after checking the workspace's file did not change since."
+              "Writes each copy **down** into the workspace, after checking the workspace’s file did not change since."
             ]
           ]
         },
         {
           "kind": "comparison",
-          "title": "Ways to keep an agent's changes apart",
+          "title": "Ways to keep an agent’s changes apart",
           "columns": [
             "Way: who uses it",
             "What it covers",
@@ -4684,13 +4684,13 @@
             ],
             [
               "A shadow git repository: Cline",
-              "**Every file** after each tool use, a command's changes too",
+              "**Every file** after each tool use, a command’s changes too",
               "A second repository, written at every step"
             ],
             [
               "A commit for each edit: Aider",
-              "Each edit, in the project's **own history**",
-              "That history fills with the agent's commits"
+              "Each edit, in the project’s **own history**",
+              "That history fills with the agent’s commits"
             ],
             [
               "A worktree for each session: Claude Code, Codex, Cursor",
@@ -4703,7 +4703,7 @@
               "Only on a file system that has it"
             ],
             [
-              "Files in the agent's state: LangChain Deep Agents",
+              "Files in the agent’s state: LangChain Deep Agents",
               "Files that **never reach the disk**",
               "No shell command sees them"
             ],
@@ -4799,7 +4799,7 @@
         "workspace",
         "checkpoints"
       ],
-      "project": "Let Kim read the diff of the assistant's change to the July report before any of it reaches the report on disk.",
+      "project": "Let Kim read the diff of the assistant’s change to the July report before any of it reaches the report on disk.",
       "referenceLabel": "Phase 18 · Coding workspace"
     },
     {
@@ -4963,7 +4963,7 @@
             ],
             [
               "After the trial",
-              "The application's **grader** checks for the requested report after the tools finish."
+              "The application’s **grader** checks for the requested report after the tools finish."
             ]
           ]
         },

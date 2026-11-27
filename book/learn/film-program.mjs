@@ -97,7 +97,7 @@ function programFilm({ mode = "program" } = {}) {
 
   f.phase(
     "Check, then run inside",
-    "Rows land in variables, not in history. Every inner call still passes the program's check and the run's hooks.",
+    "Rows land in variables, not in history. Every inner call still passes the program’s check and the run’s hooks.",
   );
   f.event("runtime", "check AST · no import, attribute or while", "run_program checks every node before running any of it. An unsupported one raises ValueError first.", {
     tag: "program",
@@ -111,7 +111,7 @@ function programFilm({ mode = "program" } = {}) {
     line: 3,
     size: "+60",
   });
-  f.event("runtime", 'check("expense", {"member": "ada"}) → None', "Each inner call passes the program's check, then the run's before_tool hooks. Approval is never assumed.", {
+  f.event("runtime", 'check("expense", {"member": "ada"}) → None', "Each inner call passes the program’s check, then the run’s before_tool hooks. Approval is never assumed.", {
     tag: "guard",
     line: 4,
   });
@@ -166,7 +166,7 @@ function programFilm({ mode = "program" } = {}) {
   });
   request.push(f.segment("tool", "result", 20));
   commit();
-  f.event("tool", `run_program → {"result": ${total}, "calls": ${calls}}`, "This small result commits with its call, as one batch. It is the program's only output.", {
+  f.event("tool", `run_program → {"result": ${total}, "calls": ${calls}}`, "This small result commits with its call, as one batch. It is the program’s only output.", {
     ...call("run_program"),
     tag: "program",
     line: 6,

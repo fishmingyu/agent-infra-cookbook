@@ -68,7 +68,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
 
   f.phase("You ask", "One question is one model request. However many attempts it takes, the loop waits for one answer.");
   f.event("you", "Sort the July receipts by category.", "One question for the July report assistant.", { seen: true });
-  f.event("loop", "request #1 → client.chat(messages)", "The loop asks once. Sending it again is the client's job, inside this one call.");
+  f.event("loop", "request #1 → client.chat(messages)", "The loop asks once. Sending it again is the client’s job, inside this one call.");
 
   const titles = ["Attempt 1: 429", "Attempt 2: 503", "Attempt 3: the reply"];
   const takeaways = [
@@ -95,7 +95,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
     const header = reply.retryAfter ? ` · retry-after: ${reply.retryAfter}` : "";
     f.event("error", `${reply.status} ${reply.reason}${header}`, reply.retryAfter
       ? "A rate limit is worth another try, and the server says how long to wait."
-      : "A 5xx is the server's failure, not the request's, so it is worth another try.", { tag: "api", line: 2 });
+      : "A 5xx is the server’s failure, not the request’s, so it is worth another try.", { tag: "api", line: 2 });
     if (index === maxRetries) {
       f.event("runtime", `retries == max_retries · raise ${reply.error}`, `max_retries=${maxRetries}: no retry is left, so the error of this attempt is raised.`, {
         tag: "client", line: 3,
@@ -106,7 +106,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
     const delay = backoff(index, reply.retryAfter, DRAW);
     sleep(delay);
     f.event("runtime", `sleep ${delay.toFixed(1)} s · retry ${index + 1} of ${maxRetries}`, reply.retryAfter
-      ? "The server's number, since it is 120 s or less. No jitter is taken off it."
+      ? "The server’s number, since it is 120 s or less. No jitter is taken off it."
       : `The second retry: 0.5 s doubled once is 1 s, less up to a quarter. This run drew ${delay.toFixed(1)} s.`, {
       tag: "client", line: 6,
     });

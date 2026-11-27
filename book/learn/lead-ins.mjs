@@ -417,7 +417,7 @@ const LEAD = {
         title: "BM25",
         sub: "How the search scores a passage",
         text: "The search is **BM25** over an **inverted index**, which lists for each word the passages that hold it. [Search Indexes](#/lesson/indexes/0) scores by meaning and context too.",
-        figure: table(["A passage's score", "BM25"],
+        figure: table(["A passage’s score", "BM25"],
           ["Rises with", "each word of the question it holds, less for every repeat"],
           ["Rises more for", "a rare word: one that few passages hold"],
           ["Falls with", "its length, against the average passage"],
@@ -431,7 +431,7 @@ const LEAD = {
       {
         title: "Search index",
         sub: "What a search reads before any question",
-        text: "A **search index** holds a document's **chunks**, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
+        text: "A **search index** holds a document’s **chunks**, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
         figure: sides(
           ["The document, each answer marked", doc("handbook.md", "# Travel", "Book trains in standard class.",
             ["Taxis are covered when no train runs.", "listed"],
@@ -634,7 +634,7 @@ const LEAD = {
         text: "They differ in **who decides** and **what they look at**. Only the sandbox bounds what a started command reaches, so run_command in one asks nobody.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
-          ["Permissions", "the application's rule", "before a call starts", "the call's arguments and the user"],
+          ["Permissions", "the application’s rule", "before a call starts", "the call’s arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
       },

@@ -76,11 +76,11 @@ function swarmFilm({ maxRunning = 3 } = {}) {
     } else {
       f.event("tool", `${item} completed at t=${t} · ${answer}`, index === 1
         ? "Meals started with travel but finished first. Its row waits in second place."
-        : "Its answer takes its item's place in the table, not the next free one.", { ...child("completed"), tag: "clerk" });
+        : "Its answer takes its item’s place in the table, not the next free one.", { ...child("completed"), tag: "clerk" });
     }
   };
 
-  f.phase("You ask", "Six categories, one job each, and no job needs another's answer.");
+  f.phase("You ask", "Six categories, one job each, and no job needs another’s answer.");
   f.event("you", "Total our July expenses by category.", "One question over six independent piles of receipts.", { seen: true });
   requests += 1;
   f.event("loop", "request #1 → parent · run_swarm offered", "The parent model writes the task once and lists the items.");
@@ -88,7 +88,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
     tag: "parent",
     line: 0,
   });
-  f.event("runtime", "{item} once · 6 distinct items · checked", "The model's arguments are checked before any clerk starts; a mistake here starts none.", {
+  f.event("runtime", "{item} once · 6 distinct items · checked", "The model’s arguments are checked before any clerk starts; a mistake here starts none.", {
     tag: "check",
     line: 1,
   });
@@ -101,23 +101,23 @@ function swarmFilm({ maxRunning = 3 } = {}) {
     : waiting.length || running.size === maxRunning ? "Another slot, another item, in item order." : "The last free slot.");
 
   f.phase("A slot frees", maxRunning >= ITEMS.length
-    ? "Every item had a slot from the start, so elapsed time is the slowest clerk's."
+    ? "Every item had a slot from the start, so elapsed time is the slowest clerk’s."
     : "A stopped clerk frees its slot, and the next waiting item takes it.");
   while (running.size) {
     const [index] = [...running.entries()].sort(([a, x], [b, y]) => x - y || a - b)[0];
     finish(index);
     start(() => ITEMS[index].error
-      ? "The failed clerk's slot is free like any other. The swarm goes on."
+      ? "The failed clerk’s slot is free like any other. The swarm goes on."
       : "The freed slot goes to the next item that waits.");
   }
 
-  f.phase("One table", `Elapsed time is the longest lane, t=${t}. Cost is every clerk's 2 requests: 12, however many ran at once.`);
+  f.phase("One table", `Elapsed time is the longest lane, t=${t}. Cost is every clerk’s 2 requests: 12, however many ran at once.`);
   f.event("runtime", `wait(id) × 6 · ${plural(ITEMS.length, "row")} in item order`, "Each child is collected here, so no notice will report it again before the next request.", {
     tag: "swarm",
     line: 5,
   });
   f.event("tool", "[4] hardware: error: MaxTurnsExceeded", "A failed clerk is one row of the result. The call itself succeeds.", { line: 6 });
-  f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent's history, six short rows.", { size: "+2 msgs" });
+  f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent’s history, six short rows.", { size: "+2 msgs" });
   requests += 1;
   f.event("loop", `request #${requests} → parent · 4 messages`, "The parent reads the table, not the receipts.");
   f.event("model", "5 categories total 1801.25 EUR; hardware failed.", `The answer at t=${t}: 2 parent requests and 12 clerk requests.`, {

@@ -59,11 +59,11 @@ function handoffsFilm({ batch = "one" } = {}) {
     size: "+1 msg",
     seen: true,
   });
-  ask("Only triage's tools are offered: one transfer per role it may hand to.");
+  ask("Only triage’s tools are offered: one transfer per role it may hand to.");
 
   f.phase("Hand it on", batch === "two"
     ? "Two transfers in one reply. The first counts; the second is refused with the name of the role that took over."
-    : "The transfer is a tool call. The change waits for its whole batch, then the next request has policy's section.");
+    : "The transfer is a tool call. The change waits for its whole batch, then the next request has policy’s section.");
   add("model", "transfer", 40);
   f.event("model", batch === "two" ? "tool_calls · transfer_to_policy, transfer_to_writer" : "tool_calls · transfer_to_policy",
     batch === "two" ? "Two targets at once: the model could not decide." : "No arguments: policy reads the conversation for the reason.",
@@ -76,15 +76,15 @@ function handoffsFilm({ batch = "one" } = {}) {
   });
   if (batch === "two") {
     add("tool", "error", 30);
-    f.event("error", "ValueError: policy took over earlier in this batch", "The second transfer is the tool's error, which the model reads. Writer never answers this.", {
+    f.event("error", "ValueError: policy took over earlier in this batch", "The second transfer is the tool’s error, which the model reads. Writer never answers this.", {
       ...call("transfer_to_writer", { status: "error" }),
       line: 4,
     });
   }
   commit("policy", "The new state is stored with the batch, in the same write. Nothing is removed from the history.");
 
-  f.phase("Policy answers", "Policy's section and tools, over the same history: the question and the transfer are still there.");
-  ask("The cache matches the base prompt only: from policy's section on, the request is read again.");
+  f.phase("Policy answers", "Policy’s section and tools, over the same history: the question and the transfer are still there.");
+  ask("The cache matches the base prompt only: from policy’s section on, the request is read again.");
   add("model", "call", 40);
   f.event("model", "tool_calls · read_policy", "Only policy has read_policy. Triage could not have called it.", { tag: "policy" });
   add("tool", "policy", 1400);
@@ -100,7 +100,7 @@ function handoffsFilm({ batch = "one" } = {}) {
     seen: true,
   });
 
-  f.phase("The next question", "The role is in the session's state, so the next question starts with policy, not with triage.");
+  f.phase("The next question", "The role is in the session’s state, so the next question starts with policy, not with triage.");
   add("you", "question", 40);
   f.event("you", "Add it to the July report", "A change to the report, which policy cannot write.", { size: "+1 msg", seen: true });
   ask("Policy answers first: the stored state named it, not the first role.");
@@ -112,8 +112,8 @@ function handoffsFilm({ batch = "one" } = {}) {
     ...call("transfer_to_writer"),
     line: 1,
   });
-  commit("writer", "Writer's section and tools from the next request on.");
-  ask("Writer reads policy's answer from the history and copies it.");
+  commit("writer", "Writer’s section and tools from the next request on.");
+  ask("Writer reads policy’s answer from the history and copies it.");
   return { id: "handoffs", code: HANDOFFS_CODE, phases: f.phases };
 }
 

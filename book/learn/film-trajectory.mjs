@@ -54,7 +54,7 @@ function trajectoryFilm({ grading = "backend" } = {}) {
     line: 1,
   });
 
-  f.phase("Request 1", "Hooks record the trajectory on Run.audit, outside the model's context. The failed save is on the record.");
+  f.phase("Request 1", "Hooks record the trajectory on Run.audit, outside the model’s context. The failed save is on the record.");
   check(52, "Budget checks the worst case before sending, and records its arithmetic on Run.audit.");
   trace("audit += request_preparation · sha256 3f9c…", "A fingerprint of the model, system prompt and tools. No prompt or argument text is logged.");
   respond(48);
