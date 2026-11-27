@@ -7,18 +7,20 @@ import {
   onGitHub,
   pathProgress,
   resumeLesson,
+  searchFields,
+  searchLessons,
   unitPages,
 } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { fitStills, leadIn, partLink, takeawaysMarkup } from "./lead-ins.mjs";
+import { fitStills, leadIn, leadSections, partLink, takeawaysMarkup } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { emphasis, plain } from "./text.mjs";
+import { emphasis } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
 import { actorOf } from "./film-kit.mjs";
 
@@ -717,12 +719,10 @@ function showMapStage(figure, stage) {
   mapTimer = setTimeout(draw, 170);
 }
 
+// A lesson is found by its title, summary and stage, then by the headings it is read under; see searchFields.
 function search(query = "") {
-  const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway ?? lesson.takeaways?.join(" "))}`
-      .toLowerCase()
-      .includes(query.toLowerCase().trim()),
-  );
+  const matched = searchLessons(coursePages(), query,
+    (lesson) => searchFields(lesson, curriculum.groups, leadSections(lesson.id)));
   const results = document.querySelector("#search-results");
   if (results)
     results.innerHTML = matched.length

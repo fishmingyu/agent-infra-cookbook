@@ -122,8 +122,10 @@ export function mountTimelineGuides(root) {
   // shown whole or not at all. Each button keeps its name for a screen reader, and on hover once it is not shown.
   function fit() {
     track.classList.remove("is-stacked", "is-numbered");
+    // The last name has the room up to the track's end, which it reaches as the others reach the next number.
     const crowded = stages.some((stage, index) => index > 0 &&
-      stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
+      stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left)
+      || stages.at(-1).getBoundingClientRect().right > track.getBoundingClientRect().right + 1;
     track.classList.toggle("is-stacked", crowded);
     // A name is cut when it wraps, runs past its button, is wider than the button's room, or stands within NAME_GAP
     // of the next name: a word wider than its button widens the name with it, and five stages on a phone leave a long

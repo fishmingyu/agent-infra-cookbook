@@ -9,13 +9,38 @@ import {
   nextLesson,
   pathProgress,
   resumeLesson,
+  searchFields,
+  searchLessons,
   unitPages,
 } from "../book/learn/learning-path.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 import { hasTimeAxis } from "../book/learn/time-axis.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
 const { MARKS } = await import("../book/learn/marks.mjs");
+
+test("search finds a lesson by its stage and by the headings it is read under, title matches first", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const find = (query) => searchLessons(pages, query, (lesson) => searchFields(lesson, curriculum.groups,
+    leadSections(lesson.id))).map((lesson) => lesson.id);
+  // A stage's name finds every lesson in it: "self" finds the four of Self-Improvement, not only the one named so.
+  const self = curriculum.lessons.filter((lesson) => lesson.group === "self-improvement").map((lesson) => lesson.id);
+  assert.equal(curriculum.groups.find((group) => group.id === "self-improvement").label, "Self-Improvement");
+  assert.equal(self.length, 4);
+  assert.deepEqual(find("self-improvement"), self);
+  for (const id of self) assert.ok(find("self").includes(id), id);
+  // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
+  const tracing = leadSections("tracing").find((section) => section.title === "Span");
+  assert.ok(tracing && find("span").includes("tracing"));
+  const found = find("checkpoint");
+  assert.equal(found[0], "checkpoints");
+  assert.ok(found.length > 1);
+  // Every lesson finds itself by its title, first.
+  for (const lesson of pages) assert.equal(find(lesson.title)[0], lesson.id, lesson.title);
+  // Words no lesson holds find nothing.
+  assert.deepEqual(find("zzqx"), []);
+});
 
 test("the course is one line: the next lesson is the next in order, deep dives included", () => {
   const lessons = curriculum.lessons;

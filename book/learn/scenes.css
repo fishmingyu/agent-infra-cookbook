@@ -357,6 +357,16 @@
   .runtime-map > .map-stage-line {
     padding-left: 0;
   }
+  /* The stages stand on two even columns, as the key over them does; on a phone, where two names would not fit
+     beside each other, one to a row. */
+  .runtime-map > .map-stages > button {
+    flex: 0 0 calc(50% - 4px);
+  }
+}
+@media (max-width: 600px) {
+  .runtime-map > .map-stages > button {
+    flex-basis: 100%;
+  }
 }
 @media (min-width: 1600px) {
   .engineering-viewport {

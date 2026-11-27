@@ -761,7 +761,6 @@
 }
 
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
-.lesson-diagram .flow-checkpoints strong { white-space: normal; }
 .lesson-run-trace { margin-top: 24px; }
 .lesson-run-trace [data-player="eval"] .player-panel { gap: 9px; }
 .lesson-run-trace [data-player="eval"] .player-code pre { padding-block: 3px; }
@@ -900,7 +899,9 @@
   --bar-ink: var(--fig-tool);
 }
 [data-lesson-diagram="evolve"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
-[data-lesson-diagram="evolve"] [data-cell="best"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+/* The archive's best so far is a record, in the muted fill a figure stands on: the sunken shade in light, a step over
+   the card in dark, where the sunken one would read as a hole. */
+[data-lesson-diagram="evolve"] [data-cell="best"] { --bar-fill: var(--stage); --bar-ink: var(--muted); }
 
 /* An Agent That Edits Itself: the archive as a tree, a column for each diff from the seed and a row for each line of
    descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right

@@ -1,3 +1,5 @@
+import { plain } from "./text.mjs";
+
 // Lesson ids stay stable when the teaching order changes, preserving saved progress and links.
 // Session storage and resume now share one lesson; the earlier "context" lesson became "hooks".
 const RENAMED = { resume: "sessions", context: "hooks" };
@@ -60,6 +62,26 @@ export function lessonNumber(lessons, lesson) {
 
 export function nextLesson(lessons, current) {
   return lessons[lessons.findIndex((lesson) => lesson.id === current.id) + 1];
+}
+
+// What search reads of a lesson, in three tiers, as plain words: its title and short name; its summary and the name
+// of its stage; then the headings it is read under (each still section's title and the line beside it, each
+// resource's and concept's title) and the idea to keep. `sections` are its still sections, from `leadSections`.
+export function searchFields(lesson, groups, sections = []) {
+  const stage = groups.find((group) => group.id === lesson.group)?.label ?? "";
+  const blocks = (lesson.resources ?? []).flatMap((block) => [block, ...(block.blocks ?? [])]);
+  const headings = [...sections.flatMap((section) => [section.title, section.sub]), ...blocks.map((block) => block.title),
+    ...(lesson.concepts ?? []).map((concept) => concept.title), lesson.takeaway, ...(lesson.takeaways ?? [])];
+  return [[lesson.title, lesson.short], [lesson.summary, stage], headings]
+    .map((texts) => plain(texts.filter(Boolean).join(" ")).toLowerCase());
+}
+
+// The lessons whose search fields hold the query: those that hold it in an earlier tier first, each tier in the
+// course's order. `fields(lesson)` gives the tiers.
+export function searchLessons(pages, query, fields) {
+  const words = query.toLowerCase().trim();
+  const tiers = pages.map((lesson) => fields(lesson).findIndex((text) => text.includes(words)));
+  return [0, 1, 2].flatMap((tier) => pages.filter((lesson, index) => tiers[index] === tier));
 }
 
 export const REPOSITORY = "https://github.com/fishmingyu/agent-infra-cookbook";

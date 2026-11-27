@@ -34,6 +34,11 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   // Stacking is decided where the track is measured, and styled once.
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
+  // The last name crowds where it reaches past the track's end; no figure lets a name wrap beside its number.
+  assert.match(timeline, /stages\.at\(-1\)\.getBoundingClientRect\(\)\.right > track\.getBoundingClientRect\(\)\.right/);
+  assert.match(css, /\.flow-checkpoints strong \{[^}]*white-space: nowrap/);
+  assert.ok(!/\.flow-checkpoints strong \{[^}]*white-space: normal/.test(readFileSync(
+    new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8")));
   assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
   // A stacked name keeps to two lines and breaks only between words. Where one would still be cut, the numbers
   // stand alone, each name kept for a screen reader, and the current stage's name stands whole under them.
