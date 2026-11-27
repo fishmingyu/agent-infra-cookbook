@@ -63,7 +63,10 @@
 .tw-read { margin-top: 24px; font-size: var(--text-xs); color: var(--faint); }
 .tw-note { min-height: 63px; margin: 0; padding: 12px 20px; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .tw-controls { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
-.tw-controls [data-tw="next"] { margin-left: auto; }
+/* The Tools walkthrough's transport, in the order every figure's is: a step back, Play, a step on, as circles round
+   a pill, then the stage it stands on and the last. */
+.tools-walkthrough .flow-transport :is([data-tw="back"], [data-tw="next"]) { width: 40px; padding-inline: 0; }
+.tools-walkthrough .flow-transport [data-tw="play"] { min-width: 82px; }
 /* Every figure's controls are one bar: 12px over and under, 20px at the sides, buttons 40px high. */
 .tw-controls .button { gap: 8px; min-height: 40px; padding: 7px 12px; font-size: var(--text-sm); }
 .walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
@@ -789,6 +792,27 @@
 .tw-scene.has-no-title .tw-panes { border-top: 0; }
 .tw-scene.has-no-note.has-no-title .tw-panes { height: 495px; }
 .tw-scene.has-no-title .tw-pane { display: grid; align-content: center; }
+/* The first stage's left pane refits to its width. Where three cards have room for their widest name, they stand
+   side by side over the functions they are registered as; narrower, each card is a row (its name and parameters on
+   one line, what it is for under them), one arrow stands for all three, and the functions stand in one row under it. */
+.tw-pane.is-registry { container-type: inline-size; }
+@container (max-width: 470px) {
+  .tw-block { gap: 10px; }
+  .tw-block.is-tools .tw-cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tw-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 8px; padding: 6px; }
+  .tw-card > .tw-part { padding-block: 3px; }
+  .tw-card > .tw-card-name { grid-area: 1 / 1; }
+  .tw-card > .tw-card-takes { grid-area: 1 / 2; display: flex; flex-wrap: wrap; gap: 0 10px; justify-self: start; min-height: 0; }
+  .tw-card > .is-does { grid-area: 2 / 1 / 3 / 3; min-height: 0; }
+  .tw-block.is-tools .tw-more { text-align: left; line-height: 0.6; }
+  .tw-ups { grid-template-columns: minmax(0, 1fr); }
+  .tw-ups span { height: 20px; }
+  .tw-ups span:not(:first-child) { display: none; }
+  .tw-block:not(.is-tools) .tw-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tw-fn { gap: 6px; padding: 8px; }
+  .tw-fn code { font-size: var(--text-xs); }
+  .tw-block:not(.is-tools) .tw-more { flex: none; width: 16px; }
+}
 /* The definition shown, over every other laid unseen in one cell, so the pane is as tall as the longest. */
 .tw-definitions { display: grid; min-width: 0; }
 .tw-definitions > * { grid-area: 1 / 1; min-width: 0; }
@@ -796,4 +820,17 @@
 @media (max-width: 720px) {
   .tw-scene.has-no-note .tw-panes { grid-template-rows: 285px 465px; height: 750px; }
   .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 331px 511px; height: 842px; }
+}
+/* Where the walkthrough is too narrow for two panes side by side, as on a phone or beside the sidebar at a small
+   window, the panes stand one over the other, and every stage keeps the height of the first, whose cards and
+   definition both stand whole. */
+.tools-walkthrough { container: tools-walkthrough / inline-size; }
+@container tools-walkthrough (max-width: 600px) {
+  .tw-scene-heading { min-height: 92px; padding: 12px 16px; }
+  .tw-note { min-height: 100px; padding: 12px 16px; }
+  .tw-pane { padding: 16px; }
+  .tw-pane + .tw-pane { border-left: 0; border-top: 1px solid var(--line); }
+  .tw-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: 380px 448px; height: 828px; }
+  .tw-scene.has-no-note .tw-panes { grid-template-rows: 380px 548px; height: 928px; }
+  .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 510px 510px; height: 1020px; }
 }

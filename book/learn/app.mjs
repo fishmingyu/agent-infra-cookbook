@@ -543,7 +543,7 @@ function lessonBody(lesson) {
                   : playerMarkup(lesson.id)}
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
-      ${lesson.id === "output" ? "" : ideaToKeep(lesson, opensOnIdea(lesson))}
+      ${ideaToKeep(lesson, opensOnIdea(lesson))}
       <section class="film-check" aria-label="Finish the lesson">
         ${progress.completed.includes(lesson.id) ? completion(lesson) : finishButton(lesson)}
       </section>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
+import { TOOLS_STAGES } from "../book/learn/tools-walkthrough.mjs";
 
 import { codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel } from "../book/learn/code-card.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
@@ -89,7 +90,8 @@ test("every stage a lesson marks code for is a stage its figure plays", () => {
   for (const item of curriculum.lessons.filter((entry) => entry.codeSteps)) {
     const names = lessonDiagrams[item.id] ? lessonDiagrams[item.id].stages.map((stage) => stage.name)
       : hasFlow(item.id) ? flowStages(item.id).map((stage) => stage.name)
-        : films[item.id] ? events(item.id).phases.map((phase) => phase.title) : [];
+        : films[item.id] ? events(item.id).phases.map((phase) => phase.title)
+          : item.id === "tools" ? TOOLS_STAGES : [];
     // Search Indexes' demo names a stage for each index it runs, beside its film's phases.
     if (item.id === "indexes") names.push(...SEARCH_STAGES);
     for (const stage of Object.keys(item.codeSteps)) assert.ok(names.includes(stage), `${item.id}: ${stage}`);

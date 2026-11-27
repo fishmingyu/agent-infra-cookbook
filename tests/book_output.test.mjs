@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import {
-  ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
+  COOKBOOK_RUN, toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
   FORMAT_ANSWERS, answerChecks, candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup,
@@ -276,4 +277,71 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
     "message.content", "before sampling", "outside the runtime", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
+});
+
+test("the tool figure's parts fit the figure's width, and a box rests only on a line longer than itself", () => {
+  // The widest box, "prompt + schema", is 130px wide; a line between two parts runs from 8px past one to 8px short
+  // of the next.
+  const lines = (layout) => [["loop", "tools"], ["client", "model"], ["interface", "loop"], ["loop", "client"]]
+    .map(([a, b]) => [layout.spot[a], layout.spot[b]])
+    .map(([[ax, ay], [bx, by]]) => ay === by ? bx - ax - layout.part - 16 : by - ay - 44 - 12);
+  assert.equal(toolLayout(824).name, "wide");
+  assert.equal(toolLayout(824).width, 824);
+  for (const width of [1009, 824, 755, 740]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "wide", width);
+    assert.ok(layout.width <= Math.max(width, 824) && layout.width <= 824, width);
+    assert.ok(lines(layout).slice(0, 2).every((length) => length >= 130), width);
+  }
+  for (const width of [720, 560, 415]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "narrow", width);
+    assert.ok(layout.width <= width, width);
+    assert.ok(lines(layout).slice(0, 2).every((length) => length >= 130), width);
+    // In three rows a box on a line between rows is under 30px tall, so it fits there too.
+    assert.ok(lines(layout).slice(2).every((length) => length >= 30), width);
+  }
+  // On a phone the line is shorter than the box, so the box travels as a dot, and the parts still fit.
+  for (const width of [314, 306]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "dot", width);
+    assert.ok(layout.width <= width, width);
+    assert.ok(toolCallMarkup(TOOL_FRAMES[0], layout).includes('class="so-map is-dot"'));
+  }
+  // No two parts overlap at any width.
+  for (const width of [1009, 755, 600, 415, 306]) {
+    const { spot, part } = toolLayout(width);
+    const boxes = Object.values(spot);
+    for (const [i, [ax, ay]] of boxes.entries())
+      for (const [bx, by] of boxes.slice(i + 1)) assert.ok(Math.abs(ax - bx) >= part + 16 || Math.abs(ay - by) >= 44 + 40, width);
+  }
+});
+
+// The page's last section shows the cookbook's own way, as examples/13_output.py runs it: what it prints, row for row.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
+      timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+const printed = python(["-m", "examples.13_output"]);
+test("In this cookbook shows the messages example 13 prints", { skip: printed === null && "python3 is missing" }, () => {
+  const rows = [], lines = printed.trimEnd().split("\n");
+  for (const line of lines) {
+    const match = line.match(/^(assistant|notice): (.*)$/);
+    if (match) rows.push([match[1], match[2]]);
+    else if (rows.length && !/^(asked for|output|model turns):/.test(line)) rows.at(-1)[1] += "\n" + line;
+  }
+  assert.deepEqual(rows, COOKBOOK_RUN.messages);
+  assert.ok(lines.includes(`output: ${COOKBOOK_RUN.output}`));
+  assert.ok(lines.includes(`model turns: ${COOKBOOK_RUN.turns}`));
+  const source = execFileSync("cat", ["examples/13_output.py"], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
+  assert.ok(source.includes(`agent.run(${JSON.stringify(COOKBOOK_RUN.task)}`));
+  // A notice is a role of its own, which the runtime adds; the page draws it in the runtime's colour.
+  const markup = structuredOutputMarkup();
+  assert.equal((markup.match(/<span class="player-chip actor-runtime">notice<\/span>/g) || []).length, 2);
+  assert.equal((markup.match(/<span class="player-chip actor-model">assistant<\/span>/g) || []).length, 3);
 });

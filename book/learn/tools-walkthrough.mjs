@@ -86,7 +86,7 @@ const more = '<span class="tw-more" aria-label="and more">…</span>';
 const registered = (tool) => {
   const mark = marker(tool);
   const pick = (name) => `type="button" data-tw-tool="${name}" aria-pressed="${name === tool}"`;
-  return `<section class="tw-pane"><div class="tw-blocks">
+  return `<section class="tw-pane is-registry"><div class="tw-blocks">
   <div class="tw-block is-tools"><h5>${partMark("tools", 14)}Tools<span class="tw-pick-hint">Pick one to see its definition</span></h5><div class="tw-cards">${
     TOOLS.map(([name, does, takes], i) => `<button class="tw-card${name === tool ? " is-picked" : ""}" ${pick(name)} style="--i:${i}"><code class="tw-card-name tw-part is-name">${mark(name)}</code>
       <span class="tw-part is-does">${escape(does)}</span><code class="tw-card-takes tw-part is-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></button>`).join("")}${more}</div></div>
@@ -112,15 +112,16 @@ const stages = [
   },
   {
     name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
-    note: "**Nothing has read the file yet.** Run the function to pass notes.txt to the registered Python handler.",
+    note: "**Nothing has read the file yet.** The next stage runs the registered Python handler with notes.txt.",
+    // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", tool_calls: [call] }), "model") +
-      pane("Runtime · resolve and call", code([
+      pane("Tools · resolve and call", code([
         'name = call["function"]["name"]',
-        'args = json.loads(',
+        "arguments = json.loads(",
         '    call["function"]["arguments"])',
         "",
-        'function = handlers[name]',
-        'result = function(**args)',
+        "tool = self._tools[name]",
+        "result = tool.function(**arguments)",
       ].join("\n"), true, [4, 5]) + '<div class="tw-binding"><code>"read_file"</code>' + arrow +
         '<code>read_file(path="notes.txt")</code></div><p class="tw-waiting">Function calls run: <strong>0</strong></p>'),
   },
@@ -134,6 +135,9 @@ const stages = [
       pane("Tool result message", json(result), "tool"),
   },
 ];
+
+/** The walkthrough's stages by name, as it announces them to the code card under it. */
+export const TOOLS_STAGES = stages.map((stage) => stage.name);
 
 // A scripted local fixture, like the course films. No model or filesystem I/O.
 function executeCall() {
@@ -162,11 +166,20 @@ export function toolsWalkthroughMarkup() {
     <nav class="tw-stages" aria-label="Tool call stages">${stages.map((stage, index) =>
       `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>
-    <footer class="tw-controls"><button type="button" class="button secondary" data-tw="back">Previous</button>
-      <button type="button" class="button secondary" data-tw="play">Play</button>
-      <button type="button" class="button primary" data-tw="next">Next ${arrow}</button></footer>
+    <footer class="tw-controls"><div class="flow-transport">
+      <button type="button" class="button secondary" data-tw="back" aria-label="Previous stage" title="Previous stage">${
+        stepIcon(false)}</button>
+      <button type="button" class="button primary" data-tw="play">Play</button>
+      <button type="button" class="button secondary" data-tw="next" aria-label="Next stage" title="Next stage">${
+        stepIcon(true)}</button>
+      <output class="flow-timecode" data-tw-counter aria-hidden="true">${counter(savedStage)}</output></div></footer>
   </section>`;
 }
+// The stage the walkthrough stands on and the last, as a figure's transport counts them.
+const counter = (stage) => `${stage + 1}<span> / ${stages.length}</span>`;
+const stepIcon = (next) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 
 export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
@@ -191,9 +204,14 @@ export function mountToolsWalkthrough(root) {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
     el.querySelector('[data-tw="back"]').disabled = stage === 0;
-    nextButton.innerHTML = stage === 2 ? `Run read_file ${arrow}` : stage === 3 ? `Start again ${arrow}` : `Next ${arrow}`;
+    // On the third stage the next one runs the function; on the last, the next one starts again.
+    const label = stage === 2 ? "Run read_file" : stage === 3 ? "Start again" : "Next stage";
+    nextButton.setAttribute("aria-label", label); nextButton.title = label;
+    el.querySelector("[data-tw-counter]").innerHTML = counter(stage);
     playButton.textContent = playing ? "Pause" : stage === 3 ? "Replay" : "Play";
     el.dataset.playing = String(Boolean(playing));
+    // The code card under the walkthrough marks the lines this stage runs.
+    announceStage(el, stages[stage].name);
   }
 
   function pause() { clearTimeout(timer); playing = false; }
@@ -241,3 +259,4 @@ export function mountToolsWalkthrough(root) {
   return pause;
 }
 import { emphasis } from "./text.mjs";
+import { announceStage } from "./timeline.mjs";
