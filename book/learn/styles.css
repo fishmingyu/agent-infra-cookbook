@@ -744,9 +744,12 @@ dialog {
 dialog::backdrop {
   background: var(--scrim);
 }
+/* The dialog's top stays where it opened while the results filter under the field, so the field never moves under
+   the caret: it stands 12% down the window, and only its foot moves. */
 #search-dialog {
   width: min(560px, calc(100% - 32px));
-  max-height: min(680px, calc(100dvh - 60px));
+  max-height: min(680px, calc(88dvh - 24px));
+  margin-block: 12dvh auto;
 }
 .search-dialog-head {
   display: flex;
@@ -770,6 +773,11 @@ dialog::backdrop {
   border-radius: var(--radius);
   color: var(--muted);
   background: var(--paper);
+}
+/* The field takes focus as every field does, with a soft ring in the accent. */
+.search-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .search-field input {
   width: 100%;
@@ -796,6 +804,10 @@ dialog::backdrop {
 }
 .search-results > a:hover {
   background: var(--hover);
+}
+/* The result the arrow keys stand on, which Enter opens. */
+.search-results > a[aria-selected="true"] {
+  background: var(--accent-pale);
 }
 .search-results small {
   display: block;
@@ -1394,7 +1406,9 @@ details.nav-group:not([open]) {
   .topbar .lesson-crumbs > :not([aria-current]), .topbar .lesson-crumbs > [aria-current] > .icon { display: none; }
 }
 @media (max-width: 420px) {
-  .topbar:has(.lesson-crumbs) .brand > span { display: none; }
+  /* The mark stays, a stop for Tab with its ring; only the name gives way. */
+  .topbar:has(.lesson-crumbs) .brand > span:not(.brand-mark) { display: none; }
+  .topbar:has(.lesson-crumbs) .brand { flex: none; }
 }
 
 .path-tier {

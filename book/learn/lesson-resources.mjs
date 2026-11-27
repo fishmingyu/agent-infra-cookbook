@@ -13,14 +13,20 @@ import { emphasis } from "./text.mjs";
 // of a still figure, under their heading.
 const headingId = title => "resource-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// A row's tone colours the marked words of one column, its verdict: the last column, unless the table names another
-// as its `toneColumn`.
+// A row's tone (`rowTones`, ok or bad) colours the verdict in one column, which the table names by its heading
+// (`toneColumn`); a table that names none colours its last. So a verdict has one colour in every lesson.
+export const toneColumn = (block) => {
+  const at = block.toneColumn === undefined ? block.columns.length - 1 : block.columns.indexOf(block.toneColumn);
+  if (at < 1) throw new Error(`${block.title}: no column named ${block.toneColumn} to tone`);
+  return at;
+};
+
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
-  const toned = block.toneColumn ? block.columns.indexOf(block.toneColumn) : block.columns.length - 1;
-  const cell = (text, i) => `<td${i === toned ? ' class="is-toned"' : ""}>${emphasis(text)}</td>`;
+  const toned = block.rowTones ? toneColumn(block) : -1;
   const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row">${emphasis(cells[0])}</th>
-    ${cells.slice(1).map((text, i) => cell(text, i + 1)).join("")}</tr>`;
+    ${cells.slice(1).map((cell, i) => `<td${i + 1 === toned ? " data-toned" : ""}>${emphasis(cell)}</td>`)
+      .join("")}</tr>`;
   const id = headingId(block.title);
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
     <div class="lead-figure"><table class="sf-table resource-table" aria-labelledby="${id}">

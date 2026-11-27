@@ -177,7 +177,7 @@ test("Final State names its words before its figure, and its table and Run trace
   // The table colours its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
-  assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td class="is-toned"><strong>100%<\/strong>/);
+  assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td data-toned><strong>100%<\/strong>/);
 });
 
 test("a table's tone colours the column that holds its verdict, and every toned row marks a word there", () => {

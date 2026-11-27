@@ -127,13 +127,14 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   assert.deepEqual(colours, { loop: "c-loop", multi: "c-runs", context: "c-data", session: "c-data", memory: "c-data",
     client: "c-reach", tools: "c-reach", mcp: "c-reach", sandbox: "c-reach", interface: "c-yours", hooks: "c-yours",
     provider: "c-outside", world: "c-outside", servers: "c-outside" });
-  // Every key is a short noun in lower case, and the keys stand on equal columns, one row under the other.
-  const keys = [...map.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)">.*?class="e-text e-legend"[^>]*><tspan[^>]*>([^<]+)</gs)]
-    .map(([, x, y, label]) => [Number(x), Number(y), label]);
-  assert.deepEqual(keys.map(([, , label]) => label),
-    ["agent loop", "call", "reply", "storage", "lesson", "control", "conversation", "outside access", "your code"]);
-  assert.deepEqual(keys.slice(5).map(([x]) => x), keys.slice(0, 4).map(([x]) => x));
-  assert.ok(keys.slice(1, 5).every(([x], i) => Math.abs(x - keys[i][0] - (keys[1][0] - keys[0][0])) < 0.01));
+  // Every key is a short noun in lower case, and the keys stand on five equal columns, one row under the other: the
+  // lines and tabs, then the colours with "completed" after them. The key stands outside the map's own drawing.
+  const keys = [...map.matchAll(/<li(?: class="is-unseen" aria-hidden="true")? data-key="([^"]+)" style="--row:(\d+);--column:(\d+)"/g)]
+    .map(([, label, row, column]) => [label, Number(row), Number(column)]);
+  assert.deepEqual(keys, [["agent loop", 1, 1], ["call", 1, 2], ["reply", 1, 3], ["storage", 1, 4], ["lesson", 1, 5],
+    ["control", 2, 1], ["conversation", 2, 2], ["outside access", 2, 3], ["your code", 2, 4], ["completed", 2, 5]]);
+  assert.match(map, /<ul class="map-key" aria-label="Key" style="--key-inset:[\d.]+;--key-columns:5;--key-rows:2"/);
+  assert.ok(!map.includes("e-legend") && map.indexOf('class="map-key"') > map.indexOf("</svg>"));
 });
 
 test("the introduction counts once in progress, including saved completions", () => {

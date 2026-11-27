@@ -5014,6 +5014,7 @@
             "Score",
             "**1 passed** out of **6**. Four read “failed”, alike; their records name four causes"
           ],
+          "toneColumn": "Outcome",
           "rowTones": [
             "ok",
             "bad",
@@ -5389,6 +5390,7 @@
             "A weaker check",
             "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times"
           ],
+          "toneColumn": "Trials passed",
           "rowTones": [
             "bad",
             "bad",
@@ -6847,6 +6849,7 @@
               "[HGM](https://arxiv.org/abs/2510.21614)’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
             ]
           ],
+          "toneColumn": "Holds?",
           "rowTones": [
             "ok",
             "ok",

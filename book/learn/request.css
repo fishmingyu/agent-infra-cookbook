@@ -14,7 +14,7 @@
 .rq-heading .lesson-title { margin: 0; }
 .request-embedded .rq-heading { max-width: 1049px; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
-.rq-footer a { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
+.rq-footer a { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-footer a:hover { text-decoration: underline; }
 .rq-workbench { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(0, 1.15fr); align-items: stretch; border-radius: var(--radius-card); box-shadow: var(--raise); outline: 1px solid transparent; overflow: clip; }
 /* The workbench is a region a keyboard can reach; its ring replaces the card's unseen outline. */

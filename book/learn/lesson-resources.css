@@ -76,8 +76,9 @@
 .sf-table.resource-table:has(tfoot) tbody tr:last-child :is(th, td) { padding-bottom: 10px; }
 .sf-table.resource-table tfoot :is(th, td) { padding-bottom: 0; border-top-color: var(--line-strong); }
 .sf-table.resource-table tfoot th { font-weight: 600; color: var(--ink); }
-.resource-table tr[data-tone="ok"] .is-toned strong { color: var(--ok); }
-.resource-table tr[data-tone="bad"] .is-toned strong { color: var(--danger); }
+/* A row's verdict is coloured in the column its table names (lesson-resources.mjs, toneColumn). */
+.resource-table tr[data-tone="ok"] td[data-toned] strong { color: var(--ok); }
+.resource-table tr[data-tone="bad"] td[data-toned] strong { color: var(--danger); }
 .resource-table tr[data-tone="quiet"] :is(th, td, strong) { color: var(--muted); }
 .resource-terms dl > div {
   display: grid;
