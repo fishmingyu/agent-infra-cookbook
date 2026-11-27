@@ -398,7 +398,8 @@ function goDeeper(lesson) {
             ${(lesson.moreExamples || []).map((more) => {
               // Another example that goes further than the lesson's own: its file, what it shows, and its command.
               const file = `examples/${more.example.match(/examples\.(\w+)/)[1]}.py`;
-              return moreEntry(onGitHub(file), file, `${escape(more.note)} · <code>${escape(more.example)}</code>`);
+              // The command stands on a line of its own under what the example shows, so no separator dangles.
+              return moreEntry(onGitHub(file), file, `${escape(more.note)}<br><code>${escape(more.example)}</code>`);
             }).join("")}
             ${lesson.resources ? html`<li>
               <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
