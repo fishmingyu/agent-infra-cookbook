@@ -4,7 +4,9 @@ import test from "node:test";
 import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
 import { TOOLS_STAGES } from "../book/learn/tools-walkthrough.mjs";
 
-import { codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel } from "../book/learn/code-card.mjs";
+import {
+  codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, needsKey, snippetFolds,
+} from "../book/learn/code-card.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { films, events } from "../book/learn/films.mjs";
@@ -35,6 +37,18 @@ test("the card shows the code with its own line numbers and links to those lines
   assert.match(markup, />uv run python -m examples\.10_subagents</);
   assert.match(markup, /Runs offline/);
   assert.equal(codeCardMarkup({ id: "x" }), "");
+});
+
+test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {
+  const keyed = [curriculum.introduction, ...curriculum.lessons].filter((item) => needsKey(item.example)).map((item) => item.id);
+  assert.deepEqual(keyed, ["request"]);
+  assert.ok(needsKey("uv run python -m examples.02_stream") && !needsKey("uv run python -m examples.66_message_history"));
+  // Message History runs example 66 offline: its Run tab and its Go deeper line agree.
+  const messages = curriculum.lessons.find((item) => item.id === "messages");
+  assert.match(codeCardMarkup(messages), /Runs offline/);
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /\$\{needsKey\(lesson\.example\) \? " · needs an API key" : ""\}/);
+  assert.doesNotMatch(app, /\["request", "messages"\]\.includes/);
 });
 
 test("an example runs with uv as the README writes it, or with python3 from the checkout", () => {
@@ -68,9 +82,8 @@ test("a docstring of three lines or more folds under its first line; a shorter o
   assert.equal(docstringFold("def f():\n    return 1"), null);
   const markup = codeCardMarkup({ ...lesson, snippets: [{ ...lesson.snippets[0],
     text: 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    return 1' }] });
-  assert.match(markup, /class="code-snippet is-folded"/);
-  assert.match(markup, /data-line="156">.*One\..*data-code-fold.*aria-label="Show the docstring's other 3 lines"/s);
-  assert.equal((markup.match(/data-folded/g) ?? []).length, 3);
+  assert.match(markup, /data-line="156">.*One\..*data-code-fold="0".*aria-label="Show the docstring's other 3 lines"/s);
+  assert.equal((markup.match(/data-folded="0"/g) ?? []).length, 3);
   // Inside <pre> a space between the control's tags would show as text, so it has none.
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold"[\s\S]*?<\/button>/)[0], />\s+</);
 });
@@ -95,14 +108,59 @@ test("the Coding Agents, Outcomes and Evolve figures mark code at every stage th
   }
 });
 
+// Every phase a film plays under any of its settings, one setting changed at a time.
+const filmPhases = (id) => [{}, ...(films[id].controls ?? []).flatMap((control) =>
+  control.options.map((option) => ({ [control.key]: option.value })))]
+  .flatMap((settings) => events(id, settings).phases.map((phase) => phase.title));
+
 test("every stage a lesson marks code for is a stage its figure plays", () => {
   for (const item of curriculum.lessons.filter((entry) => entry.codeSteps)) {
     const names = lessonDiagrams[item.id] ? lessonDiagrams[item.id].stages.map((stage) => stage.name)
       : hasFlow(item.id) ? flowStages(item.id).map((stage) => stage.name)
-        : films[item.id] ? events(item.id).phases.map((phase) => phase.title)
+        : films[item.id] ? filmPhases(item.id)
           : item.id === "tools" ? TOOLS_STAGES : [];
     // Search Indexes' demo names a stage for each index it runs, beside its film's phases.
     if (item.id === "indexes") names.push(...SEARCH_STAGES);
     for (const stage of Object.keys(item.codeSteps)) assert.ok(names.includes(stage), `${item.id}: ${stage}`);
   }
+});
+
+test("a lesson folds the machinery its figure does not teach, each block under its first line, one control each", () => {
+  const card = { ...lesson, snippets: [{ ...lesson.snippets[0],
+    text: 'def spawn(self):\n    """One.\n\n    Two.\n    """\n    if busy:\n        wait()\n        wait()\n    return 1' }],
+  folds: [[0, 160, 162], [1, 160, 161]] };
+  // The docstring's fold and the lesson's, in order; a range of another snippet is not this one's.
+  assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[1, 4, true], [5, 7, false]]);
+  const markup = codeCardMarkup(card);
+  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
+  assert.deepEqual([...markup.matchAll(/data-line="(\d+)" data-folded="1"/g)].map((match) => Number(match[1])), [161, 162]);
+  // Lines fold until the reader, or a stage that marks one, opens their block.
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.code-line\[data-folded\]:not\(\.is-unfolded\) \{ display: none; \}/);
+});
+
+test("The Agent Loop marks what each request runs, and folds the rest, so a request's lines fit the code's box", () => {
+  // As the build resolves the loop's anchors, numbered as in agent/loop.py (tests/test_book.py runs the build's own
+  // check that each anchor names one line, and that no fold hides a marked line).
+  const loop = curriculum.lessons.find((item) => item.id === "loop");
+  const phases = filmPhases("loop");
+  assert.deepEqual([...new Set(phases)].filter((name) => name.startsWith("Request")),
+    ["Request 1 · tool calls", "Request 2 · tool calls", "Request 3 · the answer", "Request 1 · the answer"]);
+  assert.deepEqual(Object.keys(loop.codeSteps), ["Request 1 · tool calls", "Request 2 · tool calls",
+    "Request 3 · the answer", "Request 1 · the answer"]);
+  const said = (stage) => JSON.stringify(loop.codeSteps[stage]);
+  // A request with calls runs the batch and asks again; it never reaches `return run`. The answer never runs a batch.
+  for (const stage of ["Request 1 · tool calls", "Request 2 · tool calls"]) {
+    assert.match(said(stage), /for call in calls:/);
+    assert.doesNotMatch(said(stage), /run\.content, run\.reasoning|self\._commit\(run, \[response\.message\]\)/);
+  }
+  for (const stage of ["Request 3 · the answer", "Request 1 · the answer"]) {
+    assert.match(said(stage), /self\._commit\(run, \[response\.message\]\)/);
+    assert.match(said(stage), /run\.content, run\.reasoning = response\.content, response\.reasoning",2/);
+    assert.doesNotMatch(said(stage), /for call in calls:|self\._execute/);
+  }
+  // Every request builds its request, sends it and checks for calls.
+  for (const stage of Object.keys(loop.codeSteps))
+    assert.match(said(stage), /self\._respond\(run, request\).*calls = response\.tool_calls/);
+  assert.equal(loop.codeFolds.length, 7);
 });

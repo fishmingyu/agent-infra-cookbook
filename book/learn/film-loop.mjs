@@ -58,8 +58,9 @@ function loopFilm({ task = "sum" } = {}) {
   for (const [index, turn] of turns.entries()) {
     const n = index + 1;
     const done = !turn.calls.length;
+    // A request is named by what its reply brings, so the code card under the film marks the lines it runs.
     f.phase(
-      `Request ${n}`,
+      `Request ${n} · ${done ? "the answer" : "tool calls"}`,
       done
         ? `No tool calls, so this reply is the answer. ${plural(n, "request")}, and the code never said how many.`
         : "The reply asks for tools, so it is not the answer. The loop runs them and asks again.",

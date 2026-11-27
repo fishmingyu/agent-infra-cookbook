@@ -1544,13 +1544,13 @@ li {
   content: attr(data-line); display: inline-block; width: 4ch; margin-right: 16px; padding-left: 10px;
   color: var(--faint); text-align: right; user-select: none;
 }
-.code-snippet.is-folded .code-line[data-folded] { display: none; }
+.code-line[data-folded]:not(.is-unfolded) { display: none; }
 /* The lines the figure's stage runs: a pale band with the accent at its edge, the number in the accent. */
 .code-line.is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-line.is-step::before { color: var(--accent-ink); }
-/* The docstring's fold: a chip at the end of its first line. Its words come from CSS, both laid in one cell. */
-/* The fold pill follows the docstring's first line; where that line runs past the box, the pill stays at the box's
-   right edge, over the line's end, so it is always in view and never cut. */
+/* A fold, a docstring's or a block's: a chip at the end of its first line. Its words come from CSS, both laid in one
+   cell. Where that line runs past the box, the pill stays at the box's right edge, over the line's end, so it is
+   always in view and never cut. */
 .code-fold {
   position: sticky; right: 10px; z-index: 1;
   display: inline-grid; vertical-align: 1px; min-height: 0; height: 20px; margin-left: 10px; padding: 0 8px;
@@ -1567,10 +1567,11 @@ li {
   visibility: hidden;
 }
 /* Which stage marks lines here, in the accent beside the code's name; every stage's words share one cell. */
-.code-now { display: inline-grid; color: var(--accent-ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
-.code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.code-now { display: inline-grid; max-width: 100%; color: var(--accent-ink); font: 600 var(--text-xs) / 1.3 var(--sans); }
+/* Where the stage's lines are more than a phone's line holds, they wrap, the cell as tall as the longest. */
+.code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
 .code-now > span[aria-hidden="true"] { visibility: hidden; }
-.code-now i { width: 8px; height: 8px; border-radius: 2px; background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
+.code-now i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
 .code-runners {
   display: inline-flex; width: max-content; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--chip);

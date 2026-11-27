@@ -108,10 +108,19 @@ def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_th
         build_book.code_steps({"Loop": [["yield each_item", "for each_item"]]}, snippets)
     with pytest.raises(ValueError, match="run past its snippet"):
         build_book.code_steps({"Loop": [["for each_item", 4]]}, snippets)
+    # Pieces joined by a newline name lines one after another, where no one of them names one line alone.
+    assert build_book.code_steps({"Body": ["for each_item in items:\nyield each_item in items"]}, snippets) == {
+        "Body": [[0, 11, 12]]}
+    # A fold keeps its first line in view and hides the rest, so it may not hide a line a stage marks.
+    assert build_book.code_folds([["for each_item", 2]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 12]]
+    with pytest.raises(ValueError, match="Yield: a fold from line 11 hides line 12, which it marks"):
+        build_book.code_folds([["for each_item", 2]], snippets, {"Yield": [[0, 12, 12]]})
     # Every lesson's anchors hold in this checkout.
     course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
     assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
                for lesson in course["lessons"] if "codeSteps" in lesson)
+    loop = next(lesson for lesson in course["lessons"] if lesson["id"] == "loop")
+    assert len(loop["folds"]) == len(loop["codeFolds"])
 
 
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:

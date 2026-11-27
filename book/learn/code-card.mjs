@@ -30,10 +30,10 @@ function readRunner() {
   }
 }
 
-// A folded docstring opens under its first line, or folds again.
-function unfold(snippet, open) {
-  snippet.classList.toggle("is-folded", !open);
-  snippet.querySelector("[data-code-fold]")?.setAttribute("aria-expanded", String(open));
+// A fold opens under its first line, or folds again.
+function unfold(snippet, fold, open) {
+  for (const line of snippet.querySelectorAll(`[data-folded="${fold}"]`)) line.classList.toggle("is-unfolded", open);
+  snippet.querySelector(`[data-code-fold="${fold}"]`)?.setAttribute("aria-expanded", String(open));
 }
 
 const copyButton = (label) =>
@@ -92,18 +92,31 @@ export const linesLabel = (ranges) => {
     first === last ? first : `${first}–${last}`).join(", ")}`;
 };
 
-function snippetMarkup({ file, name, line, text }, steps = {}, index = 0) {
+// What a snippet folds, as [first, last, docstring] indexes of its lines, in order: its docstring (docstringFold), and
+// the blocks its lesson folds (`folds`, ranges numbered as in the file), the machinery a stage passes through that the
+// lesson does not teach. A fold's first line stays in view with the control at its end; the lines under it fold.
+export function snippetFolds({ line, text }, folds = [], index = 0) {
+  const docstring = docstringFold(text);
+  return [...(docstring ? [[...docstring, true]] : []), ...folds.filter(([snippet]) => snippet === index)
+    .map(([, first, last]) => [first - line, last - line, false])].sort(([a], [b]) => a - b);
+}
+
+function snippetMarkup({ file, name, line, text }, steps = {}, index = 0, folds = []) {
   const count = text.split("\n").length;
-  const fold = docstringFold(text);
-  const hidden = fold ? fold[1] - fold[0] : 0;
-  const lines = codeLines(highlightPython(text)).map((markup, index) => {
-    const folded = fold && index > fold[0] && index <= fold[1];
+  const shut = snippetFolds({ line, text }, folds, index);
+  const lines = codeLines(highlightPython(text)).map((markup, at) => {
+    const folded = shut.findIndex(([first, last]) => at > first && at <= last);
+    const opens = shut.findIndex(([first]) => at === first);
+    const hidden = opens < 0 ? 0 : shut[opens][1] - shut[opens][0];
     // The control's words are drawn by CSS from its data, so copying the code never copies them. Inside <pre> any
     // space between its tags would show, so there is none.
-    const control = fold && index === fold[0] ? [`<button type="button" class="code-fold" data-code-fold`,
-      ` aria-expanded="false" aria-label="Show the docstring's other ${hidden} lines">`,
-      `<span data-text="${hidden} more lines"></span><span data-text="fold"></span></button>`].join("") : "";
-    return `<span class="code-line" data-line="${line + index}"${folded ? " data-folded" : ""}>${markup}${control}</span>`;
+    const control = opens < 0 ? "" : [`<button type="button" class="code-fold" data-code-fold="${opens}"`,
+      ` aria-expanded="false" aria-label="${shut[opens][2] ? `Show the docstring's other ${hidden} lines`
+        : `Show the ${hidden === 1 ? "line" : `${hidden} lines`} folded under this one`}">`,
+      `<span data-text="${hidden} more ${hidden === 1 ? "line" : "lines"}"></span>`,
+      `<span data-text="fold"></span></button>`].join("");
+    return `<span class="code-line" data-line="${line + at}"${folded < 0 ? "" : ` data-folded="${folded}"`}>${
+      markup}${control}</span>`;
   });
   // What each stage marks in this snippet, every variant laid in one cell so the caption keeps its width from stage to
   // stage. A range names its snippet, so two snippets whose line numbers overlap never share a mark.
@@ -112,7 +125,7 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0) {
   const now = own.length ? `<span class="code-now" aria-live="polite">${own.map(([stage, ranges]) =>
     `<span data-code-now="${escape(stage)}" aria-hidden="true"><i></i>${escape(stage)} · ${linesLabel(ranges)}</span>`)
     .join("")}</span>` : "";
-  return `<figure class="code-snippet${fold ? " is-folded" : ""}" data-snippet="${index}">
+  return `<figure class="code-snippet" data-snippet="${index}">
     <figcaption class="code-file">
       <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
       <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
@@ -121,8 +134,10 @@ function snippetMarkup({ file, name, line, text }, steps = {}, index = 0) {
   </figure>`;
 }
 
-// The two examples that call a real model, and so need a key; every other example runs offline.
+// The two examples that call a real model, and so need a key; every other example runs offline. The Run tab and Go
+// deeper both ask this, so the two never disagree.
 const NEEDS_KEY = /-m examples\.(01_chat|02_stream)\b/;
+export const needsKey = (command) => NEEDS_KEY.test(command);
 
 export function codeCardMarkup(lesson, runner = "uv") {
   const snippets = lesson.snippets ?? [];
@@ -139,7 +154,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
     <div class="code-panels">
       ${snippets.length ? `<div class="code-panel" role="tabpanel" id="code-panel-code-${id}"
         aria-labelledby="code-tab-code-${id}" data-code-panel="code">${
-        snippets.map((item, index) => snippetMarkup(item, lesson.steps, index)).join("")}</div>` : ""}
+        snippets.map((item, index) => snippetMarkup(item, lesson.steps, index, lesson.folds)).join("")}</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
         ${lesson.exampleAbout ? `<p class="code-about">${escape(lesson.exampleAbout)}</p>` : ""}
@@ -148,7 +163,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
             label}</button>`).join("")}</div>
         <div class="code-command"><code data-code-command="${escape(lesson.example)}">${
           escape(command(lesson.example, runner))}</code>${copyButton("Copy the command")}</div>
-        <p class="code-note">${NEEDS_KEY.test(lesson.example)
+        <p class="code-note">${needsKey(lesson.example)
           ? "Calls a real model: set an API key first, as the README says."
           : "Runs offline from the repository’s root, so no API key is needed."}</p>
       </div>` : ""}
@@ -194,7 +209,8 @@ export function mountCodeCard(root) {
     const choice = event.target.closest("[data-code-runner]");
     if (choice) run(choice.dataset.codeRunner);
     const fold = event.target.closest("[data-code-fold]");
-    if (fold) unfold(fold.closest(".code-snippet"), fold.getAttribute("aria-expanded") !== "true");
+    if (fold)
+      unfold(fold.closest(".code-snippet"), fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
     const copy = event.target.closest("[data-code-copy]");
     if (copy) {
       const source = copy.closest(".code-snippet")?.querySelector("pre code")
@@ -231,13 +247,16 @@ export function mountCodeCard(root) {
         label.setAttribute("aria-hidden", String(!on));
       }
       if (!first) continue;
-      if (first.hasAttribute("data-folded")) unfold(snippet, true);
+      for (const line of snippet.querySelectorAll(".code-line.is-step[data-folded]"))
+        unfold(snippet, line.dataset.folded, true);
       const block = snippet.querySelector(".code-block");
       const last = [...snippet.querySelectorAll(".code-line.is-step")].at(-1);
       const top = first.offsetTop, bottom = last.offsetTop + last.offsetHeight;
       const shown = top >= block.scrollTop && bottom <= block.scrollTop + block.clientHeight;
-      if (scroll && !shown)
-        block.scrollTo({ top: Math.max(0, top - block.clientHeight / 4), behavior: reduced ? "instant" : "smooth" });
+      // A quarter of the box above the first marked line, unless the last would then stand under the box.
+      let to = top - block.clientHeight / 4;
+      if (bottom - to > block.clientHeight) to = Math.min(top - 12, bottom - block.clientHeight + 12);
+      if (scroll && !shown) block.scrollTo({ top: Math.max(0, to), behavior: reduced ? "instant" : "smooth" });
     }
   };
   const figure = root.querySelector("[data-figure-stage]");

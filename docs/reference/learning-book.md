@@ -69,7 +69,7 @@ preview between turns. The film has no setting: one rule is set once and both tu
 | File | Owns |
 | --- | --- |
 | [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, the idea to keep, concept explanations, reference paths, the code each question shows (`code`), example commands and further reading |
-| [code-card.mjs](../../book/learn/code-card.mjs) | The Code and Run card under a lesson's figures, and the lesson as Markdown for the copy button. `codeLines` cuts the highlighted code into lines, `docstringFold` finds a docstring to fold, and the card marks the lines of the stage its figure announces (`steps`), scrolling only the code's own box. `linesLabel` names a stage's lines once, ranges that touch or overlap merged by `mergeRanges` ("lines 180–183, 187") |
+| [code-card.mjs](../../book/learn/code-card.mjs) | The Code and Run card under a lesson's figures, and the lesson as Markdown for the copy button. `codeLines` cuts the highlighted code into lines, `docstringFold` finds a docstring to fold, `snippetFolds` puts it with the lesson's own `folds`, and the card marks the lines of the stage its figure announces (`steps`), scrolling only the code's own box. `linesLabel` names a stage's lines once, ranges that touch or overlap merged by `mergeRanges` ("lines 180–183, 187") |
 | [swarm-slots.mjs](../../book/learn/swarm-slots.mjs) | Agent Swarm's knob, the resource kind `slots`: the lesson's six items run with any `max_running` from one to six. `swarmSchedule(n)` keeps run_swarm's order (items start in item order; the next takes the slot that frees first), and six lanes always stand so picking a number moves nothing. `axisSpan(n)` is the axis a pick draws: one slot's whole run, or the shorter run two to six share; the axis, ticks and bars glide on the registered numbers `--ss-span`, `--ss-from`, `--ss-to` and `--ss-slot`. An amount shows whole or not at all (`.is-tight`), and each bar's title says it. The knob is a radio group, so the chosen number carries `aria-checked` alone. Nothing plays |
 | [search-demo.mjs](../../book/learn/search-demo.mjs) | Search Indexes' demo, the resource kind `search`: the reader asks the July handbook one of the example's five questions or one of their own, and picks BM25, vectors, hybrid or contextual. It recomputes the four indexes in the page with `agent/ext/indexes.py`'s arithmetic over `examples/58_search_index.py`'s data, and every chunk shows its score, its rank and what the index matched in it: the question's words, the phrases of its concepts, and, for the contextual index, the context it reads in front of the chunk. Chunks keep their order, so a change moves no row. Each index is a stage for the code card (`SEARCH_STAGES`). `tests/book_search_demo.test.mjs` checks its data and its first three hits against the example run |
 | [learning-path.mjs](../../book/learn/learning-path.mjs) | Resume targets, next questions and progress totals, using stable lesson ids, and what search reads of a lesson: `searchFields` gives its title, then its summary and stage, then the headings it is read under and its idea, and `searchLessons` lists the lessons that match in that order of tiers |
@@ -132,18 +132,26 @@ The build also reads each question's `code`, a list of `file::Name` or
 `file::Class.method` references, and writes the source of each, with its first
 line's number, into the built `curriculum.json` as `snippets`; a name the file
 does not define stops the build. A question's `codeSteps` maps a stage of its
-figure, by name, to anchors: a piece of text one line of the snippets holds, a
-pair of them that marks the lines from the first to the second, or a piece of
-text and a count that marks that many lines from it. `code_steps` writes them as
+figure, by name, to anchors: a piece of text one line of the snippets holds (or
+pieces joined by a newline that lines one after another hold, where no one of
+them names one line alone), a pair of them that marks the lines from the first
+to the second, or a piece of text and a count that marks that many lines from
+it. `code_steps` writes them as
 `steps`, each range `[snippet, first, last]` inside one snippet and numbered as
 in its file, so two snippets whose numbers overlap never share a mark. An anchor
 that no line or more than one line holds, one under 11 characters, a pair split
 between snippets or out of order, and a count past its snippet stop the build: a
 change to the code fails it rather than leave a mark where it was not meant. A stage the code does not run has no
 entry; `tests/book_code_card.test.mjs` checks that every stage named is one the
-figure plays. The Agent Loop marks the same lines of `Loop.run` for each of its
-film's requests (the turn, the request, the check for calls, the return and the
-batch), since the film's task decides which of them a request ends on. It adds `exampleAbout`, the first paragraph of
+figure plays, under any of its film's settings. A question's `codeFolds`, anchors
+read the same way, names blocks of machinery its figure does not teach:
+`code_folds` writes them as `folds`, each block's first line in view and the
+rest folded under a control at its end, and stops the build when a fold would
+hide a line a stage marks. The Agent Loop names each request of its film by
+what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
+marks the lines of `Loop.run` that request runs: the turn, the request built
+and sent, the check for calls, then the batch or the recorded answer and
+`return run`; its folds keep each request's lines inside the code's box. It adds `exampleAbout`, the first paragraph of
 the example's docstring, and writes `llms.txt` at the root: the questions by
 stage, each with its line, its chapter and its code, as llmstxt.org lays an
 index out. The code a question shows is versioned with the modules.

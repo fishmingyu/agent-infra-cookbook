@@ -299,46 +299,103 @@
         "agent/loop.py::Loop.run"
       ],
       "codeSteps": {
-        "Request 1": [
+        "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
-          "request = self.prepare_request(run, sent)",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
           ],
           [
-            "run.content, run.reasoning = response.content, response.reasoning",
-            2
-          ],
-          "batch = self._execute(run, response.message, calls, request)"
+            "for call in calls:",
+            5
+          ]
         ],
-        "Request 2": [
+        "Request 2 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
-          "request = self.prepare_request(run, sent)",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
           ],
           [
-            "run.content, run.reasoning = response.content, response.reasoning",
-            2
-          ],
-          "batch = self._execute(run, response.message, calls, request)"
+            "for call in calls:",
+            5
+          ]
         ],
-        "Request 3": [
+        "Request 3 · the answer": [
           "for turn in range(1, self.max_turns + 1):",
-          "request = self.prepare_request(run, sent)",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
+          ],
+          "try:\nresponse = yield from self._respond(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
           ],
+          "self._commit(run, [response.message])",
           [
             "run.content, run.reasoning = response.content, response.reasoning",
             2
+          ]
+        ],
+        "Request 1 · the answer": [
+          "for turn in range(1, self.max_turns + 1):",
+          [
+            "sent = model_messages(run.messages) if self.prepare is None",
+            "request = self.prepare_request(run, sent)"
           ],
-          "batch = self._execute(run, response.message, calls, request)"
+          "try:\nresponse = yield from self._respond(run, request)",
+          [
+            "calls = response.tool_calls",
+            "if not calls:"
+          ],
+          "self._commit(run, [response.message])",
+          [
+            "run.content, run.reasoning = response.content, response.reasoning",
+            2
+          ]
         ]
       },
+      "codeFolds": [
+        [
+          "if self.checkpoint is not None and (pending := self.checkpoint.pending())",
+          19
+        ],
+        [
+          "self._stop_if_cancelled(\"before a model request\")\ncontinuing = self.continuing",
+          20
+        ],
+        [
+          "if self.recheck is not None:\nwhile (smaller := (yield from self.recheck(run, request, sent)))",
+          5
+        ],
+        [
+          "except ContextLimitExceeded as error:",
+          13
+        ],
+        [
+          "if self.output_schema is not None:",
+          10
+        ],
+        [
+          "if turn < self.max_turns and (yield from self._inputs(run, \"idle\")):",
+          4
+        ],
+        [
+          "if turn == self.max_turns:\nraise MaxTurnsExceeded(self.max_turns, pending_calls=calls)",
+          4
+        ]
+      ],
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "reading": [
