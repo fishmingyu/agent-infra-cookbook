@@ -35,6 +35,8 @@ function dependencyPaths(id, links) {
   </svg>`;
 }
 
+// A schedule's lanes stand in the order of `groups` where it has them: a row's index for a lane of its own, or a
+// group's name, its part's mark and its rows. Without `groups` a figure's own layout below places them.
 function schedule(id, spec, cell) {
   const lane = index => `
     <div class="diagram-lane">
@@ -54,7 +56,11 @@ function schedule(id, spec, cell) {
       <div class="diagram-time-guides" aria-hidden="true">
         <span class="diagram-time-cursor"></span>
       </div>
-      ${id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
+      ${spec.groups ? spec.groups.map(item => typeof item === "number" ? lane(item) : `
+        <div class="schedule-group">
+          ${name(item.name, item.part)}
+          ${item.rows.map(lane).join("")}
+        </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Two Children", "multi")}
@@ -260,6 +266,7 @@ const scenes = {
   evolve: schedule,
   "self-edit": versionTree,
   isolation: isolationScene,
+  resolved: schedule,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {

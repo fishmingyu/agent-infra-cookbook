@@ -20,6 +20,8 @@ import { film as coordinationFilm } from "./film-coordination.mjs";
 import { film as teamsFilm } from "./film-teams.mjs";
 import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
+import { film as resolvedFilm } from "./film-resolved.mjs";
+import { film as finalStateFilm } from "./film-final-state.mjs";
 import { film as isolationFilm } from "./film-isolation.mjs";
 import { film as layersFilm } from "./film-layers.mjs";
 import { film as optimizeFilm } from "./film-optimize.mjs";
@@ -51,6 +53,8 @@ export const films = Object.fromEntries(
     teams: teamsFilm,
     eval: evalFilm,
     trajectory: trajectoryFilm,
+    resolved: resolvedFilm,
+    "final-state": finalStateFilm,
     isolation: isolationFilm,
     layers: layersFilm,
     optimize: optimizeFilm,

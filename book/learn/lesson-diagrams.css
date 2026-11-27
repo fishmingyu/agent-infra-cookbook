@@ -919,3 +919,20 @@
 @container (max-width: 560px) {
   [data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 700px; }
 }
+
+/* Resolved: the task's own checks, the agent's patch, the two graders and the audit, on one axis of steps. A run of
+   the tests in the sandbox is in the tools' colour, as Evolve a Program draws its runs; a verdict that fails is a
+   failure's. Twelve one-step columns keep the figure's width on a phone, where it scrolls. */
+[data-lesson-diagram="resolved"] .diagram-schedule { --name-width: 140px; }
+[data-lesson-diagram="resolved"] .schedule-bar { padding-inline: 4px; }
+[data-lesson-diagram="resolved"] .schedule-bar:is([data-cell^="draft-"], [data-cell^="gold-"], [data-cell^="naive-"],
+  [data-cell^="clean-"]) {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="resolved"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
+[data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 880px; }
+@container (max-width: 560px) {
+  [data-lesson-diagram="resolved"] .diagram-scene:has(.diagram-schedule) { min-width: 760px; }
+}

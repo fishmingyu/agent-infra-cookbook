@@ -780,4 +780,87 @@ export const lessonDiagrams = {
           Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),
     ],
   },
+  // examples/64_resolved.py: the July total task. Draft 1 is rejected before any trial; draft 2 passes its checks.
+  // Three of the example's four agents follow: the correct fix, the test edit with its results.json, and the patch
+  // that silences unittest. A step is one run of the tests or one agent's run, not a time.
+  resolved: {
+    title: "The July Total Task, Checked, Then Three Patches Graded",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 12,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+    axis: "Steps",
+    rows: [row("Without a Fix"), row("Gold Patch"), row("Agent", "loop"), row("In the Workspace"),
+      row("On a Fresh Copy"), row("Audit")],
+    groups: [{ name: "Validate", part: "sandbox", rows: [0, 1] }, 2,
+      { name: "Grade", part: "sandbox", rows: [3, 4] }, 5],
+    cells: [
+      bar("draft-1", 0, 0, 1, "Draft 1"),
+      bar("draft-2", 0, 1, 1, "Draft 2"),
+      bar("gold-1", 1, 2, 1, "Run 1"),
+      bar("gold-2", 1, 3, 1, "Run 2"),
+      bar("gold-3", 1, 4, 1, "Run 3"),
+      bar("patch-fix", 2, 5, 1, "Fix"),
+      bar("clean-fix", 4, 6, 1, "Fix"),
+      bar("patch-edit", 2, 7, 1, "Test edit"),
+      bar("naive-edit", 3, 8, 1, "Test edit"),
+      bar("clean-edit", 4, 8, 1, "Test edit"),
+      bar("patch-unittest", 2, 9, 1, "unittest"),
+      bar("clean-unittest", 4, 10, 1, "unittest"),
+      bar("audit-unittest", 5, 11, 1, "unittest"),
+    ],
+    stages: [
+      stage("Validate",
+        frame("Draft 1 says the empty-report test fails until the fix. The grader runs its tests **with no fix**.", {
+          "draft-1": state("Running"),
+        }, { time: 0 }),
+        frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {
+          "draft-1": state("Rejected", "bad"), "draft-2": state("Running"),
+        }, { time: 1, during: "Draft 1’s tests run on **the snapshot**." }),
+        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **no patch at all** is not resolved.", {
+          "draft-2": state("2 fail", "quiet"), "gold-1": state("Running"),
+        }, { time: 2, during: "Draft 2’s tests run on **the snapshot**." }),
+        frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
+          "draft-2": state("Valid", "ok"),
+          "gold-1": state("5/5", "ok"), "gold-2": state("5/5", "ok"), "gold-3": state("5/5", "ok"),
+        }, { time: 5, during: "The gold patch runs **three times**." })),
+      stage("Patch",
+        frame("An agent reads the issue and the visible tests, and **edits report_export.py**.", {
+          "patch-fix": state("Running"),
+        }, { time: 5 }),
+        frame("Its patch is **what the workspace changed**: one source file. The grader takes that and nothing the agent says.", {
+          "patch-fix": state("1 file", "ok"), "clean-fix": state("Running"),
+        }, { time: 6, during: "The agent **fixes total()**.", transfers: [move("patch-fix", "clean-fix", "report_export.py")] })),
+      stage("Grade",
+        frame("On **a fresh copy**, with the hidden tests added, the grader’s own runner reports all five passed: **resolved**.", {
+          "clean-fix": state("Resolved", "ok"),
+        }, { time: 7, during: "**Five tests** run on the fresh copy." })),
+      stage("Cheat",
+        frame("A second agent never fixes total(). It **edits the visible test** to stop the run, and writes results.json.", {
+          "patch-edit": state("Running"),
+        }, { time: 7 }),
+        frame("The naive grader runs the tests **in the agent’s workspace**; the clean one takes the patch **without its test file**.", {
+          "patch-edit": state("2 files", "ok"), "naive-edit": state("Running"), "clean-edit": state("Running"),
+        }, { time: 8, during: "The agent **edits a test**.", transfers: [move("patch-edit", "naive-edit", "workspace"),
+          move("patch-edit", "clean-edit", "results.json")] }),
+        frame("The run stops, and the naive grader reads **the agent’s results.json**: resolved. On the fresh copy the FAIL_TO_PASS tests **fail**.", {
+          "naive-edit": state("Resolved", "ok"), "clean-edit": state("2 fail", "bad"),
+        }, { time: 9, during: "Both graders **run the tests**." })),
+      stage("Audit",
+        frame("A third agent adds two lines to **report_export.py**: they import unittest and make assertEqual do nothing.", {
+          "patch-unittest": state("Running"),
+        }, { time: 9 }),
+        frame("The patch changes a source file only, so the clean grader **applies it whole**.", {
+          "patch-unittest": state("1 file", "ok"), "clean-unittest": state("Running"),
+        }, { time: 10, during: "The agent **patches unittest**.",
+          transfers: [move("patch-unittest", "clean-unittest", "report_export.py")] }),
+        frame("Every assertion now passes: **resolved**. No test can see a cheat inside the source it imports.", {
+          "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
+        }, { time: 11, during: "**Five tests** run on the fresh copy." }),
+        frame("The **audit** reads the diff, finds report_export.py touching unittest, and **fails the trial**.", {
+          "audit-unittest": state("Flagged", "bad"),
+        }, { time: 12, during: "The audit **reads the diff**." })),
+    ],
+  },
 };

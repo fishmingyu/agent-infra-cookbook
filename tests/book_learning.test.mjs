@@ -267,7 +267,7 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
      "capabilities", "sandbox", "injection", "discovery", "coordination", "durable", "approvals", "workspace", "testloop",
-     "commands", "checkpoints", "trajectory", "budget", "tracing", "optimize", "experience"]);
+     "commands", "checkpoints", "trajectory", "final-state", "budget", "tracing", "optimize", "experience"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
