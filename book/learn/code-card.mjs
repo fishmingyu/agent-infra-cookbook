@@ -2,7 +2,7 @@
 // The build resolves each question's `code` references into `snippets` read from the checkout, so the code shown
 // is the code in the repository; the card shows nothing when a question has none.
 import { showLines, watchEdges } from "./edges.mjs";
-import { highlightPython } from "./highlight.mjs";
+import { commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
 import { plain } from "./text.mjs";
@@ -195,7 +195,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
           `<button type="button" role="radio" aria-checked="${value === runner}" data-code-runner="${value}">${
             label}</button>`).join("")}</div>
         <div class="code-command"><code data-code-command="${escape(lesson.example)}">${
-          escape(command(lesson.example, runner))}</code>${copyButton("Copy the command")}</div>
+          commandWords(escape(command(lesson.example, runner)))}</code>${copyButton("Copy the command")}</div>
         <p class="code-note">${needsKey(lesson.example)
           ? "Calls a real model: set an API key first, as the README says."
           : "Runs offline from the repository’s root, so no API key is needed."}</p>
@@ -228,7 +228,7 @@ export function mountCodeCard(root) {
     for (const button of card.querySelectorAll("[data-code-runner]"))
       button.setAttribute("aria-checked", String(button.dataset.codeRunner === value));
     const line = card.querySelector("[data-code-command]");
-    if (line) line.textContent = command(line.dataset.codeCommand, value);
+    if (line) line.innerHTML = commandWords(escape(command(line.dataset.codeCommand, value)));
     try {
       localStorage.setItem(RUNNER, value);
     } catch {

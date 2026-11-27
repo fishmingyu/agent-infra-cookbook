@@ -1334,7 +1334,8 @@ button.lesson-step:hover { background: var(--hover); }
   line-height: 1.45;
   color: var(--muted);
 }
-/* A command wraps before it rather than inside it, and inside it only where it is wider than its line. */
+/* A command wraps before it rather than inside it, and inside it only between its words (`.cmd-word`), never after a
+   flag's dashes; a word wider than its line still breaks. */
 .more-list code {
   display: inline-block;
   max-width: 100%;
@@ -1676,6 +1677,9 @@ li {
   font: 400 var(--text-sm) / 1.4 var(--mono);
 }
 .code-command .code-copy { margin-left: 0; }
+/* A command's words stand whole: it wraps between them, never inside a flag after its dashes, and inside a word only
+   where the word is wider than its line (commandWords). */
+:is(.code-command, .more-list) .cmd-word { display: inline-block; max-width: 100%; }
 .code-note { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 @media (max-width: 600px) {
   .code-panel { padding: 14px 14px 16px; }

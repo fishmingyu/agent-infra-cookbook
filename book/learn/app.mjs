@@ -22,6 +22,7 @@ import { mountStructuredOutput, structuredOutputMarkup } from "./structured-outp
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { emphasis } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
+import { commandWords } from "./highlight.mjs";
 import { watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
 
@@ -394,13 +395,13 @@ function goDeeper(lesson) {
             ${moreEntry(
               onGitHub(example),
               example,
-              `<code>${escape(lesson.example)}</code>${needsKey(lesson.example) ? " · needs an API key" : ""}`,
+              `<code>${commandWords(escape(lesson.example))}</code>${needsKey(lesson.example) ? " · needs an API key" : ""}`,
             )}
             ${(lesson.moreExamples || []).map((more) => {
               // Another example that goes further than the lesson's own: its file, what it shows, and its command.
               const file = `examples/${more.example.match(/examples\.(\w+)/)[1]}.py`;
               // The command stands on a line of its own under what the example shows, so no separator dangles.
-              return moreEntry(onGitHub(file), file, `${escape(more.note)}<br><code>${escape(more.example)}</code>`);
+              return moreEntry(onGitHub(file), file, `${escape(more.note)}<br><code>${commandWords(escape(more.example))}</code>`);
             }).join("")}
             ${lesson.resources ? html`<li>
               <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"

@@ -10,6 +10,7 @@ import {
   needsKey, snippetFolds, stageGaps,
 } from "../book/learn/code-card.mjs";
 import { showLines } from "../book/learn/edges.mjs";
+import { commandWords } from "../book/learn/highlight.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { films, events } from "../book/learn/films.mjs";
@@ -37,7 +38,17 @@ test("the card shows the code with its own line numbers and links to those lines
   assert.match(markup, /<span class="code-line" data-line="155">.*def.*<\/span><span class="code-line" data-line="156">/s);
   assert.match(markup, /blob\/main\/agent\/ext\/subagents\.py#L155-L156/);
   assert.match(markup, /data-code-panel="run" aria-hidden="true" inert/);
-  assert.match(markup, />uv run python -m examples\.10_subagents</);
+  // The command's words stand whole, so on a phone it wraps between them and never after a flag's dashes.
+  assert.match(markup, /><span class="cmd-word">uv<\/span> <span class="cmd-word">run<\/span> <span class="cmd-word">python<\/span> <span class="cmd-word">-m<\/span> <span class="cmd-word">examples\.10_subagents<\/span><\/code>/);
+  assert.equal(commandWords("python3 -m examples.08_safety --sandbox auto").replace(/<[^>]+>/g, ""),
+    "python3 -m examples.08_safety --sandbox auto");
+  assert.match(commandWords("x --sandbox"), /<span class="cmd-word">--sandbox<\/span>/);
+  // Go deeper's commands are set the same way ("examples.08_safety --" / "sandbox auto" broke there on a phone).
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /<code>\$\{commandWords\(escape\(lesson\.example\)\)\}<\/code>/);
+  assert.match(app, /<code>\$\{commandWords\(escape\(more\.example\)\)\}<\/code>/);
+  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
+    /:is\(\.code-command, \.more-list\) \.cmd-word \{ display: inline-block; max-width: 100%; \}/);
   assert.match(markup, /Runs offline/);
   assert.equal(codeCardMarkup({ id: "x" }), "");
 });
@@ -68,7 +79,7 @@ test("an example runs with uv as the README writes it, or with python3 from the 
     "uv run python -m examples.04_agent_loop --offline");
   assert.equal(command("uv run python -m examples.04_agent_loop --offline", "python3"),
     "python3 -m examples.04_agent_loop --offline");
-  assert.match(codeCardMarkup(lesson, "python3"), />python3 -m examples\.10_subagents</);
+  assert.match(codeCardMarkup(lesson, "python3").replace(/<\/?span[^>]*>/g, ""), />python3 -m examples\.10_subagents</);
 });
 
 test("a lesson copies as Markdown: its question, idea, notes, code, example and links", () => {
