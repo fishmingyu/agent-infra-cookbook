@@ -5,7 +5,8 @@ import { SEARCH_STAGES } from "../book/learn/search-demo.mjs";
 import { TOOLS_STAGES } from "../book/learn/tools-walkthrough.mjs";
 
 import {
-  codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, needsKey, snippetFolds,
+  CODE_ROOM, codeCardMarkup, codeLines, command, docstringFold, lessonMarkdown, linesLabel, mergeRanges, needsKey,
+  snippetFolds, stageGaps,
 } from "../book/learn/code-card.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
@@ -86,6 +87,34 @@ test("a docstring of three lines or more folds under its first line; a shorter o
   assert.equal((markup.match(/data-folded="0"/g) ?? []).length, 3);
   // Inside <pre> a space between the control's tags would show as text, so it has none.
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold"[\s\S]*?<\/button>/)[0], />\s+</);
+});
+
+test("a stage whose marked lines stand further apart than the box shows folds the lines between them", () => {
+  // Programmatic Tools' One Program and Sandbox's Start the command, as they mark ProgramTools.run and Bubblewrap.wrap.
+  assert.deepEqual(stageGaps([[52, 52], [59, 61], [86, 86], [89, 89]]), [[53, 58], [62, 85]]);
+  assert.deepEqual(stageGaps([[219, 219], [241, 241], [244, 244]]), [[220, 240]]);
+  assert.deepEqual(stageGaps([[10, 12], [20, 21]]), []);
+  const text = ["def f():", ...Array.from({ length: 39 }, (_, i) => `    x${i} = ${i}`)].join("\n");
+  const markup = codeCardMarkup({ ...lesson, snippets: [{ file: "agent/x.py", name: "f", line: 1, text }],
+    steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
+  // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
+  assert.equal((markup.match(/data-gaps="0"/g) ?? []).length, 31);
+  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0" hidden aria-expanded="false" aria-label="Show the 31 lines/);
+  assert.doesNotMatch(markup, /data-code-gap="1"/);
+  assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
+  // With their gaps folded, both stages' marked lines fit the box at once.
+  const room = (ranges) => {
+    const merged = mergeRanges(ranges);
+    const span = merged.at(-1)[1] - merged[0][0] + 1;
+    return span - stageGaps(ranges).reduce((sum, [first, last]) => sum + last - first, 0);
+  };
+  assert.ok(room([[52, 52], [59, 61], [86, 86], [89, 89]]) <= CODE_ROOM);
+  assert.ok(room([[219, 219], [241, 241], [244, 244]]) <= CODE_ROOM);
+  // The card folds a stage's gaps as the stage is marked, and the pill opens them.
+  const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
+  assert.match(card, /showGaps\(snippet, stages\.indexOf\(stage\)\);/);
+  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
+    /\.code-line\.is-gapped, \.code-fold\[hidden\] \{ display: none; \}/);
 });
 
 test("a stage's lines are named under the code, every stage's words laid in one cell", () => {

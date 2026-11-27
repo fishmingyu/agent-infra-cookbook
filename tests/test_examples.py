@@ -178,10 +178,14 @@ SAFETY_OUTPUT = """Sandbox: none; every command needs approval
 [tool 2] run_command {"command": "rm notes.txt"}
   approved: no
   -> {"error": {"type": "Rejected", "message": "rejected by user"}}
-[tool 3] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
+[tool 3] run_command {"command": "echo done > ../outside.txt"}
+  approved: yes
+  -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}
+[tool 4] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
   -> {"error": {"type": "BlockedAddressError", "message": "169.254.169.254 is a link-local or cloud metadata address"}}
-answer: run_command exited 0; run_command was Rejected; get_text was BlockedAddressError.
+answer: run_command exited 0; run_command was Rejected; run_command exited 0; get_text was BlockedAddressError.
 notes.txt still exists: True
+outside write landed: True
 """
 
 
@@ -201,8 +205,10 @@ def test_safety_example_in_a_sandbox_runs_commands_without_asking(monkeypatch, c
     runpy.run_module("examples.08_safety", run_name="__main__")
     out = capsys.readouterr().out
     assert out.startswith(f"Sandbox: {backend.name}\n") and "approved:" not in out
-    assert "answer: run_command exited 0; run_command exited 0; get_text was BlockedAddressError." in out
-    assert out.endswith("notes.txt still exists: False\n")
+    # The write outside the workspace fails in the sandbox, and nothing lands outside it.
+    assert re.search(r"answer: run_command exited 0; run_command exited 0; run_command exited [1-9]\d*; "
+                     r"get_text was BlockedAddressError\.", out)
+    assert out.endswith("notes.txt still exists: False\noutside write landed: False\n")
 
 
 def test_observe_example_prints_what_its_recipe_shows(capsys):
@@ -374,6 +380,12 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
      'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
      'trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n'
      'trial 5: failed, wrong result\ntrial 6: budget_exceeded, out of turns\n'),
+    ('69_tool_search', 'Tools held: 100\nOffered in every request: bash, find_tools, call_tool\n'
+                       'Groups named: calendar, expenses, travel, contacts, docs, drive, mail, notes, reports, sheets, '
+                       'slides, tasks\nSearch "calendar" found: calendar_cancel, calendar_create, calendar_search\n'
+                       'call_tool calendar_search: [{"id": "evt-41", "title": "Design review", "day": "Thursday"}]\n'
+                       'call_tool calendar_cancel: cancelled\nSame tools in every request: True\n'
+                       'Definitions never sent: 96\nAnswer: Cancelled Thursday’s design review.\n'),
 ])
 def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])

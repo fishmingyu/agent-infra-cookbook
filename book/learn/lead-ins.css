@@ -424,6 +424,14 @@
    with a fading tail; nothing along it repeats, so it never reads as a dashed line. Its name comes up over it as
    it sets off. When it has arrived it fades and the stream back begins. One cycle is 7.6 seconds. */
 .sf-flowline { position: relative; }
+/* On a phone the parts stand in a column at their own size, and the stream runs down it: a row scaled to the column
+   would leave its words too small to read. */
+.sf-flowline.is-tall { display: none; }
+@media (max-width: 600px) {
+  .sf-flowline.is-wide { display: none; }
+  .sf-flowline.is-tall { display: block; }
+  .sf-flowline.is-tall > small { font-size: var(--text-sm); }
+}
 .sf-flowline > svg { position: absolute; inset: 0; z-index: 2; overflow: visible; fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
 .sf-flowline .is-line, .sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); }
 .sf-flowline .is-halo { opacity: 0.3; }

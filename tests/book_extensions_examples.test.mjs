@@ -1,4 +1,4 @@
-// Hooks, Skills, MCP, Sandbox, Programmatic Tools and Async Tools show what their examples print. Each example is run
+// Hooks, Skills, Tool Search, MCP, Sandbox, Programmatic Tools and Async Tools show what their examples print. Each example is run
 // for real here, its output read back, and the lesson's figure, film and pictures compared with it, and with the
 // runtime's own strings where a figure quotes them.
 import assert from "node:assert/strict";
@@ -7,9 +7,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ANSWER, ASYNC_RUN, CONTACTS } from "../book/learn/film-async.mjs";
 import { events } from "../book/learn/films.mjs";
-import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, flowMarkup, flowStages, flowState, mcpName, skillLine } from "../book/learn/flow.mjs";
+import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, TOOL_SEARCH, flowMarkup, flowStages, flowState, mcpName, skillLine }
+  from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
-import { lessonDiagrams, programCode } from "../book/learn/lesson-diagram-content.mjs";
+import { lessonDiagrams, programAnswer, programAsk, programCode } from "../book/learn/lesson-diagram-content.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -93,6 +94,53 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
 });
 
+test("Tool Search: the figure holds, offers, finds and calls what examples/69_tool_search.py does", (t) => {
+  assert.deepEqual(command("discovery"), ["examples.69_tool_search"]);
+  const out = python(...command("discovery"));
+  if (out === null) return t.skip("python3 is not installed");
+  const said = Object.fromEntries(out.trim().split("\n").map((line) => line.split(/: (.*)/s).slice(0, 2)));
+  const list = (key) => said[key].split(", ");
+  const { held, total, offered, query, found, called } = TOOL_SEARCH;
+  // A hundred held, the first ten drawn by name and description as the example defines them.
+  assert.equal(Number(said["Tools held"]), total);
+  const example = read("examples/69_tool_search.py");
+  for (const [name, does] of held) assert.ok(example.includes(`tool('${name}', '${does}'`), name);
+  const figure = flowMarkup("discovery");
+  assert.ok(figure.includes(`${total - held.length} more tools`));
+  // Every request offers the same three, in the example's order, and the figure lists them in it.
+  assert.deepEqual(list("Offered in every request"), offered);
+  assert.equal(said["Same tools in every request"], "True");
+  const stages = flowStages("discovery");
+  const state = flowState("discovery", 0, 1);
+  const rows = Object.entries(state.things).filter(([, thing]) => thing.show && thing.at[0] === 780 && thing.at[1] < 180)
+    .sort(([, a], [, b]) => a.at[1] - b.at[1]).map(([key]) => ({ finder: "find_tools", caller: "call_tool" })[key]
+      ?? key.replace(/_offered$/, ""));
+  assert.deepEqual(rows, offered);
+  assert.equal(state.caption, `The request offers ${offered[0]}, a search tool and call_tool.`);
+  // The system prompt names the groups; the figure's line opens with the first two.
+  const groups = list("Groups named");
+  assert.ok(figure.includes(`Groups: ${groups[0]} · ${groups[1]} · …`));
+  // The search finds the three calendar tools, and two are called through call_tool, as the figure says.
+  assert.deepEqual(list(`Search "${query}" found`), found);
+  assert.ok(figure.includes(`Calls find_tools “${query}”`) && figure.includes(`Found ${found.length}, with their definitions`));
+  for (const name of called) {
+    assert.ok(said[`call_tool ${name}`] !== undefined, name);
+    assert.ok(figure.includes(`Calls call_tool “${name}”`), name);
+  }
+  assert.equal(JSON.parse(said["call_tool calendar_search"]).length, 1);
+  assert.ok(figure.includes("calendar_search: 1 event") && figure.includes(`calendar_cancel: ${said["call_tool calendar_cancel"]}`));
+  // What was never sent, and the definitions the model read: the one offered and the three found.
+  const never = Number(said["Definitions never sent"]);
+  assert.equal(never, total - offered.filter((name) => held.some(([tool]) => tool === name)).length - found.length);
+  const last = flowState("discovery", stages.length - 1, stages.at(-1).frames - 1);
+  assert.equal(last.caption, `The other ${never} tools were never sent.`);
+  assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
+  // The user's task and the model's answer are the example's.
+  assert.match(example, /agent\.run\('Cancel Thursday’s design review\.'\)/);
+  assert.ok(figure.includes("Cancel Thursday’s design review."));
+  assert.equal(said.Answer, "Cancelled Thursday’s design review.");
+});
+
 test("Hooks: the line the hook adds and the mask it writes are the example's", (t) => {
   const out = python(...command("hooks"));
   if (out === null) return t.skip("python3 is not installed");
@@ -128,16 +176,30 @@ test("Skills: Context lists each skill as the catalog writes it, and every pictu
   assert.ok(figure.includes(SKILL_FILES[0][2][0]));
 });
 
-test("Sandbox: the lesson runs its example in a sandbox where one is, and there nobody is asked", (t) => {
+test("Sandbox: the lesson runs its example in a sandbox where one is, nobody is asked, and the write outside stops", (t) => {
   assert.deepEqual(command("sandbox"), ["examples.08_safety", "--sandbox", "auto"]);
   const out = python(...command("sandbox"));
   if (out === null) return t.skip("python3 is not installed");
   const [first] = out.split("\n");
-  // Where no sandbox is available the example says so, and every command asks; inside one, none does.
-  if (first.startsWith("Sandbox: none")) assert.match(out, /approved: /);
-  else assert.doesNotMatch(out, /approved: /);
+  // The scripted run writes outside the workspace, as the figure's command does.
+  assert.match(out, /run_command \{"command": "echo done > \.\.\/outside\.txt"\}/);
+  // Where no sandbox is available the example says so, every command asks and that write lands; inside one, nobody
+  // is asked and it stops, as the figure draws it.
+  if (first.startsWith("Sandbox: none")) {
+    assert.match(out, /approved: /);
+    assert.match(out, /^outside write landed: True$/m);
+  } else {
+    assert.doesNotMatch(out, /approved: /);
+    assert.match(out, /^outside write landed: False$/m);
+  }
+  const blocked = flowState("sandbox", flowStages("sandbox").length - 1, flowStages("sandbox").at(-1).frames - 1);
+  assert.equal(blocked.things.outside.is, "is-stopped");
   assert.match(read("agent/tools/shell/command.py"), /needs_approval = not sandbox\.isolated or policy\.network/);
-  assert.match(lesson("sandbox").exampleAbout ?? read("examples/08_safety.py"), /--sandbox auto/);
+  // The Run tab says both: what prints in a sandbox, and what prints without one.
+  const about = (lesson("sandbox").exampleAbout ?? read("examples/08_safety.py")).replace(/\s+/g, " ");
+  assert.match(about, /--sandbox auto/);
+  assert.match(about, /write outside the workspace stops in the sandbox/);
+  assert.match(about, /Without one, the first line says every command needs approval, and that write lands/);
 });
 
 test("Approval and Permissions: what the model is told is the registry's own error type", () => {
@@ -156,5 +218,17 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   for (const line of programCode.split("\n")) assert.ok(run.code.some((code) => code.startsWith(line)), line);
   const example = read("examples/20_programmatic.py");
   for (const line of programCode.split("\n")) assert.ok(example.includes(line.trim()), line);
-  if (python("examples.20_programmatic") === null) t.skip("python3 is not installed");
+  // The task is the one the example sends, in the figure and in both settings of the film.
+  assert.ok(example.includes(`agent.run('${programAsk}')`));
+  const figure = Object.fromEntries(lessonDiagrams.program.cells.map((cell) => [cell.id, cell]));
+  assert.equal(figure["l-user"].title, programAsk);
+  assert.equal(figure["r-user"].title, programAsk);
+  for (const mode of ["program", "calls"]) assert.ok(events("program", { mode }).events.some((event) => event.label === programAsk), mode);
+  const out = python("examples.20_programmatic");
+  if (out === null) return t.skip("python3 is not installed");
+  // One answer: what the example prints ends the figure and both settings of the film.
+  const answer = out.match(/^answer: (.+)$/m)[1];
+  assert.equal(answer, programAnswer);
+  assert.equal(figure["r-answer"].title, answer);
+  for (const mode of ["program", "calls"]) assert.equal(events("program", { mode }).events.at(-1).label, answer, mode);
 });

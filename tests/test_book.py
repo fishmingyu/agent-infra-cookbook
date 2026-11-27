@@ -123,6 +123,16 @@ def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_th
     assert len(loop["folds"]) == len(loop["codeFolds"])
 
 
+def test_the_tools_lessons_list_their_code_in_the_order_their_figures_mark_it():
+    # Skills lists Catalog.listing before Skill.read: its figure lists the skills before it reads one.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    ids = {"hooks", "skills", "mcp", "safety", "capabilities", "sandbox", "injection", "discovery", "program", "async"}
+    for lesson in course["lessons"]:
+        if lesson["id"] in ids and "steps" in lesson:
+            firsts = [min(snippet for snippet, _, _ in ranges) for ranges in lesson["steps"].values()]
+            assert firsts[0] == 0 and firsts == sorted(firsts), lesson["id"]
+
+
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:
     """Each lesson id and the number the course shows for it, as learning-path.mjs numbers them.
 

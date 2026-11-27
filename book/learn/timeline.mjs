@@ -117,9 +117,10 @@ export function mountTimelineGuides(root) {
   const stages = [...track.querySelectorAll("[data-tw-stage]")];
   const now = track.querySelector(".flow-stage-now");
   // A stage's number and name stand on one line while every name ends before the next number; where one would not,
-  // every name stands under its number, in two lines at most. Where a name would still be cut, or a word of it be
-  // wider than its button, the numbers stand alone and the current stage's name stands whole under them: a name is
-  // shown whole or not at all. Each button keeps its name for a screen reader, and on hover once it is not shown.
+  // every name stands under its number, in two lines at most. Where a name would still be cut, a word of it be wider
+  // than its button, or two names stand closer than 12px, the numbers stand alone and the current stage's name stands
+  // whole under its own number: a name is shown whole or not at all. Each button keeps its name for a screen reader,
+  // and on hover once it is not shown.
   function fit() {
     track.classList.remove("is-stacked", "is-numbered");
     // The last name has the room up to the track's end, which it reaches as the others reach the next number.
@@ -145,12 +146,18 @@ export function mountTimelineGuides(root) {
       else stage.removeAttribute("title");
     }
   }
+  // The current stage's name starts under its own number, as the first stage's does when names stack, and stays
+  // inside the track: a later one ends at the track's end, and one wider than the track reaches left from there.
   function name() {
     const current = stages.find((stage) => stage.getAttribute("aria-current") === "step");
     now.textContent = current ? current.querySelector("strong").textContent : "";
+    if (!current || !track.classList.contains("is-numbered")) return;
+    const at = current.querySelector("b").getBoundingClientRect().left - track.getBoundingClientRect().left;
+    now.style.left = `${Math.min(Math.max(at, 0), track.clientWidth - now.offsetWidth)}px`;
   }
   function draw() {
     fit();
+    name();
     const bounds = panel.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
     marks.forEach((mark, index) => {
@@ -162,7 +169,6 @@ export function mountTimelineGuides(root) {
     });
   }
   draw();
-  name();
   const resize = new ResizeObserver(draw);
   resize.observe(panel);
   const watch = new MutationObserver(name);

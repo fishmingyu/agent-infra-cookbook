@@ -35,7 +35,9 @@ const dollars = amount => "$" + amount.toLocaleString("en-US");
 const capital = name => name[0].toUpperCase() + name.slice(1);
 const word = n => ["zero", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
 const programTotal = programMembers.reduce((sum, [, amount]) => sum + amount, 0);
-const programAsk = `One total for ${word(programMembers.length)} members’ approved expenses.`;
+// What the user asks and the model answers in examples/20_programmatic.py, as it sends and prints them.
+export const programAsk = "Total the approved expenses for my team.";
+export const programAnswer = `Approved total: ${dollars(programTotal)}.`;
 const shown = detail => state("", "quiet", detail);
 const requests = n => `${n} model request${n === 1 ? "" : "s"}`;
 // A Context row says who wrote it; a Tools item is a call and what it returned.
@@ -123,6 +125,13 @@ const isolationTry = (attempt, levels, caption, during) => {
     transfers.push({ ...move(line, stop, attempt.pill), fromAnchor: `${line}-out`, toAnchor: "status" });
     then.push(`${line}-out`);
   }
+  // An attempt starts under bubblewrap and Docker. What gVisor and a microVM answered to the attempt before goes
+  // quiet then, so a frame about this runtime's sandboxes shows nothing of theirs; theirs runs next, beside the
+  // answers bubblewrap and Docker gave, which stay to be compared.
+  if (levels.every(level => level.sandbox))
+    for (const level of isolationLevels.filter(level => !levels.includes(level)))
+      for (const place of [...level.walls.map((_, index) => `${level.id}-wall-${index}`), `${level.id}-kernel`])
+        changes[place] = state("", "quiet");
   return frame(caption, changes, { during, transfers, then });
 };
 const [uname, cat, curl] = isolationAttempts;
@@ -388,7 +397,7 @@ export const lessonDiagrams = {
       message("r-ask", "assistant", "tool_calls: run_program(code)"),
       { ...cell("r-run", "run_program(code)"), kind: "program" },
       message("r-got", "tool", `${dollars(programTotal)} · ${programCalls.length} calls`),
-      message("r-answer", "assistant", `The total is ${dollars(programTotal)}.`, true),
+      message("r-answer", "assistant", programAnswer, true),
       { ...cell("r-requests", "", requests(0)), kind: "count" },
     ],
     stages: [

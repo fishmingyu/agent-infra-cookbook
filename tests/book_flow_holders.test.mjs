@@ -242,7 +242,9 @@ function nameBox({ cls, box: [x, y, w, h], marked, name, labelAt }) {
 function pillBox(body, [x, y]) {
   if (!/^<span class="flow-pill/.test(body.trim())) return null;
   // A secret and its mask take turns in one place, so the pill is as wide as the longer of the two.
-  const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/);
+  // So do a server's name for a tool and the name MCP Client gives it.
+  const secret = body.match(/<span class="flow-secret">([^<]*)<\/span><span class="flow-masked">([^<]*)<\/span>/)
+    ?? body.match(/<span class="flow-raw">([^<]*)<\/span><span\s+class="flow-named">([^<]*)<\/span>/);
   const words = secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
     : strip(body);
   const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);

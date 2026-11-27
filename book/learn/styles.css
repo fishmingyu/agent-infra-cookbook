@@ -1565,6 +1565,9 @@ li {
   color: var(--faint); text-align: right; user-select: none;
 }
 .code-line[data-folded]:not(.is-unfolded) { display: none; }
+/* The lines between a stage's marks, folded while that stage is marked, under the pill at the end of the line before
+   them. */
+.code-line.is-gapped, .code-fold[hidden] { display: none; }
 /* The lines the figure's stage runs: a pale band with the accent at its edge, the number in the accent. */
 .code-line.is-step { background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
 .code-line.is-step::before { color: var(--accent-ink); }

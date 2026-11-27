@@ -194,8 +194,8 @@ of its card, as a section heading (`lg`) with one line beside it that says what 
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
 where a name would reach the next number, every name stands under its number, in two lines at most, breaking only
 between words. Where a name would still be cut, or would stand within 12px of the next, close enough that the two
-read as one phrase, the numbers stand alone and the current stage's name stands whole on one line under them: a name
-is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+read as one phrase, the numbers stand alone and the current stage's name stands whole on one line, starting under
+its own number and held inside the track: a name is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -255,9 +255,12 @@ rules:
   and a diagram at its own size, and scroll inside the card. A line's name, the smallest words on a stage, is scaled
   back up so it never stands under 11px on the screen. A figure that scrolls fades the edge past which there is more
   of it (a schedule only its right edge, where its left holds the lanes' names), and keeps what a step does in view:
-  a flow figure glides to the place a step acts, and a figure of places, as Agent Teams is on a phone, to the
-  member a step changes or where its pill lands. Agent Teams keeps its three members side by side on a phone and
-  scrolls, so its sentence and controls stand a screen under what a step changes, not three.
+  a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or appear
+  end up, the end of a line it draws, the part whose gate acts) where that stands past either edge of what shows,
+  48px in, or, where it is wider than the view, what the frame finishes with, at once under reduced motion; a figure
+  of places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
+  keeps its three members side by side on a phone and scrolls, so its sentence and controls stand a screen under
+  what a step changes, not three.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
@@ -269,13 +272,14 @@ rules:
   starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
   arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
   on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it. On a phone a
+  small picture's card is as wide as the cards under it, the picture centred in it. A row of parts a stream runs
+  along, as Model Context Protocol's opener, stands in a column on a phone, the stream running down it, so its words
+  keep their size.
 - Under 600px a table of three or more columns stands as one block per row: the first column's name on a small line
   of its own, the row's name under it, then each value beside the name of its column. A heading is never run into
   the row's name, where the two would read as one phrase.
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
-  small picture's card is as wide as the cards under it, the picture centred in it.
-  the name of its column.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
   wraps to more lines and keeps, through the run, the height of the most any event gives it; a setting's options
   wrap on a phone.
@@ -367,7 +371,7 @@ in the configuration column. Status uses text as well as semantic colour.
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
-  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view; the page never moves.
+  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once.
   Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
@@ -736,7 +740,7 @@ itself reads the same tokens as `--motion-*` in `tokens.css`.
 
 | Token | Value | Used for |
 | --- | --- | --- |
-| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; a changed look recolours; changed words, a status, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. |
+| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; a changed look recolours; changed words, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. A lesson diagram's status, whose words stand on one spot, fades apart: the old words out over the first half, the new in over the second, so two words never share it. |
 | `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
 | `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A transfer: the pill fades in at its source, travels, and fades out as what it carries appears; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it. Things leaving one place together set off 120ms (`stagger`) apart. |
 | `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor, the bars and a flow figure's things glide to the frame reached, and a measure (a plan's coverage, a request's segments, a score) fills. |

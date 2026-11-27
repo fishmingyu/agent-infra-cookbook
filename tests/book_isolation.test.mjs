@@ -8,7 +8,7 @@ import test from "node:test";
 import { ALLOWED, COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "../book/learn/film-isolation.mjs";
 import { events } from "../book/learn/films.mjs";
 import { isolationAttempts, isolationLevels, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { plain } from "../book/learn/text.mjs";
 
@@ -180,6 +180,39 @@ test("what a way out needs at each level is what the table says it shares, shown
   }
   // The code card marks the lines of the three stages that run a command.
   assert.deepEqual(Object.keys(lesson.codeSteps), ["The Kernel", "The Files", "The Network"]);
+});
+
+test("a frame about bubblewrap and Docker shows nothing gVisor or a microVM answered, and a step tells the cause first", () => {
+  const starts = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
+    .frames[0])).cells;
+  for (const stage of ["The Files", "The Network"]) {
+    for (const id of ["g-wall-0", "m-wall-0", "m-wall-1", "g-kernel", "m-kernel"]) assert.equal(starts(stage)[id].status, "", `${stage} ${id}`);
+  }
+  // Every frame that runs an attempt has a cue that names the command and not what came back.
+  for (const frame of frames.filter((item) => item.transfers.length)) {
+    assert.ok(frame.during && !/keys come back|refuses|no such file|answers/i.test(plain(frame.during)), frame.during);
+  }
+  // A step, as Play does, says the cue while the pills travel and the sentence once they have landed.
+  const files = frames.find((item) => item.during?.startsWith("**cat ~/.aws/credentials**") && item.transfers.length);
+  assert.deepEqual(sentencePlan(files, "play", 900), { now: files.during, at: Math.max(900, files.during.split(/\s+/).length * 220) });
+  assert.equal(sentencePlan(files, "jump", 900).now, files.caption);
+  // A status's words fade apart: the old ones out, then the new ones in, so two never share its spot.
+  assert.match(read("book/learn/lesson-diagram-motion.mjs"), /crossfade\(node\.querySelector\("\.diagram-status > span"\), was\.status, delay, \{ apart: true \}\)/);
+  assert.match(read("book/learn/figure-motion.mjs"), /if \(now && apart\) animate\(now, \[\{ opacity: 0 \}, \{ opacity: 1 \}\], half, \{ delay: delay \+ half \}\);/);
+});
+
+test("the page says which run each line comes from, and its Run meets a sandbox's wall for real", async () => {
+  const { leadSections } = await import("../book/learn/lead-ins.mjs");
+  const [opening] = leadSections("isolation");
+  // The levels this runtime has print the film's recorded outputs; the two it lacks print nothing.
+  assert.match(opening.note, /bubblewrap and Docker lines are what this runtime’s run_command returned/);
+  assert.match(opening.note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
+  for (const level of isolationLevels.filter((item) => !item.sandbox))
+    for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
+  // The Run tab runs the Sandbox lesson's example in a sandbox, where the write outside the workspace stops.
+  assert.equal(lesson.example, "uv run python -m examples.08_safety --sandbox auto");
+  assert.match(read("examples/08_safety.py").replace(/\s+/g, " "), /the write outside the workspace stops in the sandbox/);
+  assert.match(read("examples/_offline.py"), /\("run_command", \{"command": "echo done > \.\.\/outside\.txt"\}\)/);
 });
 
 test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {

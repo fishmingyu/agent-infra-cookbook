@@ -108,7 +108,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 | [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline`, `55_prompt_cache` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
-| [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
+| [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills`, `69_tool_search` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents`, `58_search_index` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |

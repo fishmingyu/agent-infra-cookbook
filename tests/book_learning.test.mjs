@@ -511,8 +511,15 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   assert.ok(named > frames(0).findIndex((state) => state.things.count.show));
   assert.equal(frames(0)[named].things.count.at[0], 629);
   assert.ok(figure.includes(">word_count<") && figure.includes(">mcp__example__word_count<"));
-  // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way.
-  assert.deepEqual(xs(frames(1), "call"), [186, 629, 789]);
+  // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way. The
+  // tool it names, by the name Tools holds it by, lights as it is made; MCP Client takes the server's name off
+  // before it sends the call on, so the server gets it by its own name.
+  assert.deepEqual(xs(frames(1), "call"), [186, 629, 629, 789]);
+  assert.ok(frames(1)[1].active.includes("count") && frames(1)[1].things.call.is === "is-named");
+  const renamed = frames(1).findIndex((state) => state.things.call.show && state.things.call.is === "");
+  assert.equal(frames(1)[renamed].things.call.at[0], 629);
+  assert.equal(frames(1)[renamed - 1].things.call.at[0], 629);
+  assert.match(frames(1)[renamed].caption, /the server knows it as word_count/);
   assert.deepEqual(xs(frames(1), "result"), [789, 629, 186]);
   // What a server changes later is a sentence after the figure, not a third stage.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));

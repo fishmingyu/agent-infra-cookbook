@@ -229,21 +229,40 @@ const flowHead = (x, y, dir) => `M${x - dir * 7} ${y - 4.5}L${x} ${y}L${x - dir 
 // The heads of the arrows a stream flows along: one where it meets each part after its first.
 const flowTips = (ids, which) => ids.slice(1).map((id) =>
   flowHead(FLOW.x[id] + (flowWay(ids) > 0 ? -3 : 151), FLOW.top + FLOW.at[which], flowWay(ids))).join("");
+// The same four parts in a column, for a phone's width, where the row would have to shrink its words: the stream
+// runs down the middle of the column (`at`) and along each part's two sides, what Tools holds stands under it to the
+// right of the stream, and a stream's name stands to the right of the first gap it crosses (`names`).
+const TALL = { y: { loop: 8, tools: 96, mcp: 244, server: 332 }, left: 8, at: 82, width: 318, height: 384,
+  names: 237 };
+const tallWay = (ids) => Math.sign(TALL.y[ids[1]] - TALL.y[ids[0]]);
+const tallRing = (id, dir, left) => {
+  const [top, bottom, r, x] = [TALL.y[id] + 1, TALL.y[id] + 43, FLOW.corner, TALL.at];
+  const [enter, leave] = dir > 0 ? [top, bottom] : [bottom, top], [edge, turn] = left ? [TALL.left + 1, 1] : [TALL.left + 147, -1];
+  return `L${x} ${enter}H${edge + turn * r}Q${edge} ${enter} ${edge} ${enter + dir * r}V${leave - dir * r}Q${edge} ${leave} ${edge + turn * r} ${leave}H${x}`;
+};
+const tallRoute = (ids, left) => `M${TALL.at} ${TALL.y[ids[0]] + (tallWay(ids) > 0 ? 43 : 1)}${
+  ids.slice(1).map((id) => tallRing(id, tallWay(ids), left)).join("")}`;
+const tallTips = (ids) => ids.slice(1).map((id) => {
+  const [dir, x] = [tallWay(ids), TALL.at], y = TALL.y[id] + (tallWay(ids) > 0 ? -3 : 47);
+  return `M${x - 4.5} ${y - dir * 7}L${x} ${y}L${x + 4.5} ${y - dir * 7}`;
+}).join("");
 // One stream, drawn twice, over the parts and under them. It is a thin line of the accent inside two soft halos,
 // each a blurred copy of the line, so the light falls away evenly from it. It is uncovered from its first part to
 // its last behind a head of light with a fading tail: the head is three strokes that end at one point, each
 // shorter and paler than the one under it. What uncovers it is blurred too, so its end fades in and is never a
 // cut across the glow. Nothing along the line repeats.
-const flowStream = (ids, which) => {
-  const [key, routes, area] = [`sf-flow-${which}-${ids.join("-")}`, [true, false].map((upper) => flowRoute(ids, which, upper)),
-    'filterUnits="userSpaceOnUse" x="-24" y="-24" width="944" height="170"'];
+const flowStream = (ids, which, tall = false) => {
+  const [width, height] = tall ? [TALL.width + 48, TALL.height + 48] : [944, 170];
+  const [key, routes, area] = [`sf-flow-${which}-${ids.join("-")}${tall ? "-tall" : ""}`,
+    [true, false].map((side) => tall ? tallRoute(ids, side) : flowRoute(ids, which, side)),
+    `filterUnits="userSpaceOnUse" x="-24" y="-24" width="${width}" height="${height}"`];
   const each = (name, more = "") => routes.map((d) => `<path class="${name}"${more} d="${d}"/>`).join("");
   // The heads of its arrows glow with the line that reaches them.
-  const tips = `<path class="is-tip" d="${flowTips(ids, which)}"/>`;
+  const tips = `<path class="is-tip" d="${tall ? tallTips(ids) : flowTips(ids, which)}"/>`;
   return `<filter id="${key}-soft" ${area}><feGaussianBlur stdDeviation="1.6"/></filter>
     <filter id="${key}-wide" ${area}><feGaussianBlur stdDeviation="5"/></filter>
     <filter id="${key}-edge" ${area}><feGaussianBlur stdDeviation="4"/></filter>
-    <mask id="${key}" maskUnits="userSpaceOnUse" x="-24" y="-24" width="944" height="170"><g filter="url(#${key}-edge)">${
+    <mask id="${key}" maskUnits="userSpaceOnUse" x="-24" y="-24" width="${width}" height="${height}"><g filter="url(#${key}-edge)">${
       each(`is-reveal is-${which}`, ' pathLength="100"')}</g></mask>
     <g class="sf-run is-${which}" mask="url(#${key})">
       <g class="is-halo" filter="url(#${key}-wide)">${each("is-line")}${tips}</g>
@@ -255,21 +274,32 @@ const flowStream = (ids, which) => {
 };
 // What Tools holds stands under it, a tool a line. One in `fresh` is put there by the stream that ends in Tools:
 // it comes in as that stream arrives.
-const flowTools = (held, fresh = []) => `<span class="sf-flow-tools" style="left:${FLOW.x.tools}px;top:${FLOW.top + 52}px">${
+const flowTools = (held, fresh = [], [left, top] = [FLOW.x.tools, FLOW.top + 52]) =>
+  `<span class="sf-flow-tools" style="left:${left}px;top:${top}px">${
   [...held, ...fresh].map((name, n) => `<span class="player-chip actor-tool${n < held.length ? "" : " is-new"}"${
     n < held.length ? "" : ` style="--i:${n - held.length}"`}>${escape(name)}</span>`).join("")}</span>`;
 const flowline = (out, back, there, returned, { idle = [], held = [], fresh = [] } = {}) => {
   const { x, top } = FLOW, ids = Object.keys(x), [width, height] = [896, top + 132];
   // A stream's name comes up over the middle of its way as the stream sets off, and goes when it does.
   const over = (way) => (x[way[0]] + x[way.at(-1)] + 148) / 2;
-  return `<div class="sf-flowline" style="width:${width}px;height:${height}px">
+  const spot = (id, at) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="${at}">${
+    id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`;
+  // In the column, a stream's name stands beside the first gap it crosses, level with the gap's middle.
+  const beside = (way) => Math.min(TALL.y[way[0]], TALL.y[way[1]]) + 44 + (Math.abs(TALL.y[way[1]] - TALL.y[way[0]]) - 44) / 2 + 8;
+  return `<div class="sf-flowline is-wide" style="width:${width}px;height:${height}px">
     <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
       ${flowStream(out, "out")}${flowStream(back, "back")}</svg>
-    ${ids.map((id) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="left:${x[id]}px;top:${top}px">${
-      id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`).join("")}
+    ${ids.map((id) => spot(id, `left:${x[id]}px;top:${top}px`)).join("")}
     ${flowTools(held, fresh)}
     <small class="is-out" style="left:${over(out)}px;top:${top - 16}px">${escape(there)}</small>
     <small class="is-back" style="left:${over(back)}px;top:${top - 16}px">${escape(returned)}</small>
+  </div><div class="sf-flowline is-tall" style="width:${TALL.width}px;height:${TALL.height}px">
+    <svg viewBox="0 0 ${TALL.width} ${TALL.height}" width="${TALL.width}" height="${TALL.height}" aria-hidden="true">
+      ${flowStream(out, "out", true)}${flowStream(back, "back", true)}</svg>
+    ${ids.map((id) => spot(id, `left:${TALL.left}px;top:${TALL.y[id]}px`)).join("")}
+    ${flowTools(held, fresh, [TALL.at - 2, TALL.y.tools + 52])}
+    <small class="is-out" style="left:${TALL.names}px;top:${beside(out)}px">${escape(there)}</small>
+    <small class="is-back" style="left:${TALL.names}px;top:${beside(back)}px">${escape(returned)}</small>
   </div>`;
 };
 // One picture in several forms, of which the reader shows one: a choice for each over the picture, and the forms
@@ -659,6 +689,8 @@ const LEAD = {
     before: [
       {
         text: "A sandbox is a wall between a command and your machine: a **process sandbox** such as bubblewrap, a **container** such as Docker, a **user-space kernel** such as gVisor, or a **microVM**, which runs a kernel of its own over a **hypervisor**.",
+        // Where the figure's lines come from, since this runtime has two of the four levels.
+        note: "The bubblewrap and Docker lines are what this runtime’s run_command returned for each command on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. The example under Run meets one wall for real: in bubblewrap, a write outside the workspace fails on the host’s read-only files.",
       },
     ],
   },

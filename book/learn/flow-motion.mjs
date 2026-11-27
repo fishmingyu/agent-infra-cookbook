@@ -156,6 +156,41 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   return { mode, things, parts, lanes: lines, metrics, end: Math.max(0, ...ends) };
 }
 
+// What a frame acts on, for a stage that scrolls inside its card to keep in view, as on a phone: `span`, the stage's
+// x from its left to its right, and `last`, the same for what the frame finishes with. `plan` is the frame's own
+// motion (`play`), `after` the state it ends in, and `widths` each thing's width, so a card is kept whole. What a
+// frame acts on is where each thing that travels, comes out, is carried or appears ends up, the end of each line it
+// starts to draw, and the part whose gate acts; a frame that does none of that keeps in view what changes its look,
+// and else where a thing fades out. Null when nothing changes.
+export function flowFocus(plan, after, { boxes, lanes }, widths = {}) {
+  const thing = ([key, item]) => {
+    const [x] = item.kind === "leave" ? item.from : item.to, half = (widths[key] ?? 0) / 2;
+    return { from: x - half, to: x + half, at: item.land ?? item.moment ?? 0 };
+  };
+  const moves = Object.entries(plan.things);
+  const of = (kinds) => moves.filter(([, item]) => kinds.includes(item.kind)).map(thing);
+  const gate = boxes.find(({ id }) => id === after.gate);
+  const acts = [...of(["travel", "emerge", "carry", "appear", "glide"]),
+    ...lanes.filter(lane => lane.id && plan.lanes[lane.id]?.draw && laneEnds(lane))
+      .map(lane => ({ from: laneEnds(lane)[1][0], to: laneEnds(lane)[1][0], at: plan.lanes[lane.id].land })),
+    ...(gate ? [{ from: gate.box[0], to: gate.box[0] + gate.box[2], at: plan.parts[gate.id] ?? 0 }] : [])];
+  const spans = acts.length ? acts : of(["look"]).length ? of(["look"]) : of(["leave"]);
+  if (!spans.length) return null;
+  const span = (items) => [Math.min(...items.map(item => item.from)), Math.max(...items.map(item => item.to))];
+  const end = Math.max(...spans.map(item => item.at));
+  return { span: span(spans), last: span(spans.filter(item => item.at === end)) };
+}
+
+// Where a scroller that shows `width` from `left`, and scrolls as far as `max`, should stand to keep a frame's focus
+// in view, at least `margin` in from either edge; null where it already does. A span that fits is centred; where it
+// is wider than the view, what the frame finishes with is.
+export function followLeft({ span, last }, { left, width, max, margin = 48 }) {
+  const [from, to] = span[1] - span[0] <= width - 2 * margin ? span : last;
+  if (from >= left + margin && to <= left + width - margin) return null;
+  const next = Math.round(Math.max(0, Math.min(max, (from + to - width) / 2)));
+  return Math.abs(next - left) < 1 ? null : next;
+}
+
 // What a change of look animates on a thing and on the stage. A property the stylesheet moves itself it keeps.
 const THING_PAINT = ["color", "backgroundColor", "borderColor", "boxShadow", "opacity", "fill", "stroke"];
 const STAGE_PAINT = [...THING_PAINT, "strokeWidth", "borderStyle"];

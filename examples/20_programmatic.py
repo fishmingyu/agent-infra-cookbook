@@ -11,7 +11,7 @@ code = ('total = 0\nfor person in members():\n'
         '    row = expense(member=person)\n    total = total + row["amount"]\nresult = total')
 agent = Agent(model='offline', tools=program.tools(), compact_at=None,
     client=ScriptedClient(sequence_chat([[('run_program', {'code': code})], 'Approved total: $1,005.'])))
-result = agent.run('Add expenses.')
+result = agent.run('Total the approved expenses for my team.')
 print('model requests:', result.turns)
 print('program result:', next(m['content'] for m in result.messages if m['role'] == 'tool'))
 print('intermediate leaked:', 'private intermediate' in str(result.messages))

@@ -55,6 +55,11 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*max-width: 100cqw/);
   assert.match(css, /\.flow-timeline \{[^}]*container-type: inline-size/);
   assert.match(lessonDiagramMarkup("planning"), /<p class="flow-stage-now" aria-hidden="true">[^<]+<\/p><\/div>/);
+  // Where the numbers stand alone, the current name starts under its own number, held inside the track, never centred
+  // under a number that is not current.
+  assert.match(timeline, /now\.style\.left = `\$\{Math\.min\(Math\.max\(at, 0\), track\.clientWidth - now\.offsetWidth\)\}px`/);
+  assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*left: 0;[^}]*text-align: left/);
+  assert.ok(!/\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*text-align: center/.test(css));
 });
 
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {

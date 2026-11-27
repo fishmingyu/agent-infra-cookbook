@@ -4,7 +4,7 @@ import {
   positionText, transportMarkup,
 } from "./timeline.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
-import { mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
+import { flowFocus, followLeft, mountFlowMotion, planFlowMotion } from "./flow-motion.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { icon, toolIcon } from "./elements.mjs";
@@ -168,7 +168,7 @@ const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 // at 284 and, but for the Loop, its top at 84; the Loop is as tall as the two lines it sends and receives need.
 // A gate is 134 wide and keeps 14 from the edges of Tools; the tool and the command it starts stand on one line.
 const DOOR = { permissions: 397, approval: 541 };
-const SAFE = { loop: 68, tool: 654, run: 800, edge: 829, file: 978, call: 172, result: 236, at: 204, say: 66 };
+const SAFE = { loop: 68, tool: 654, run: 800, edge: 815, file: 978, call: 172, result: 236, at: 204, say: 66 };
 // A file a folder already holds, and where a write lands under it.
 const there = (name) => `<span class="flow-pill is-there">${name}</span>`;
 const LANDS = { project: 151, home: 259 };
@@ -371,7 +371,7 @@ const sandbox = {
       name: "Start the command",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
+        { caption: "The model proposes sh setup.sh, a program Ada may run.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "In a sandbox the tool needs no question, so Approval asks nobody.",
@@ -567,8 +567,12 @@ const mcp = {
     // The server's tools, as the copies that travel to Tools.
     count: served(MCP_TOOLS[0]),
     shout: served(MCP_TOOLS[1]),
-    // A call of the server's word_count, and what the server returns: the count, as its text.
-    call: callPill(mcpName(MCP_TOOLS[0]), MCP_TOOLS[0]),
+    // A call of the server's word_count. Up to MCP Client it is named by the tool Tools holds, which lights as the
+    // call is made: mcp__example__word_count is too long to rest between two parts, so the pill carries the tool's
+    // mark alone. MCP Client takes the server's name off, and from there the pill reads the server's own name.
+    // What the server returns: the count, as its text.
+    call: callPill(mcpName(MCP_TOOLS[0]), `<span class="flow-served"><span class="flow-raw">${MCP_TOOLS[0]}</span><span
+      class="flow-named"></span></span>`),
     result: `<span class="flow-pill is-result">${MARK.done}"4"</span>`,
   },
   stages: [
@@ -578,7 +582,7 @@ const mcp = {
       frames: [
         { caption: "Tools holds one local tool.",
           list: hidden(SLOT.client, WIRE.call), count: { ...hidden(SLOT.server, ROW[0]), is: "" },
-          shout: { ...hidden(SLOT.server, ROW[1]), is: "" }, call: hidden(79, WIRE.call),
+          shout: { ...hidden(SLOT.server, ROW[1]), is: "" }, call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
         { caption: "MCP Client asks the server for its tools.", list: { at: [SLOT.client, WIRE.call], show: true } },
         { list: { at: [SLOT.out, WIRE.call] } },
@@ -596,11 +600,14 @@ const mcp = {
       frames: [
         { caption: "Tools holds the server’s two tools.",
           list: hidden(SLOT.client, WIRE.call), count: { at: [SLOT.tools, ROW[1]], show: true, is: "is-named" },
-          shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" }, call: hidden(79, WIRE.call),
+          shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" }, call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
-        { caption: "Loop calls mcp__example__word_count like any other tool.", call: { at: [SLOT.back, WIRE.call], show: true } },
+        { caption: "Loop calls mcp__example__word_count like any other tool.", active: ["count"],
+          call: { at: [SLOT.back, WIRE.call], show: true } },
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
-        { caption: "MCP Client sends it to the server as word_count.", call: { at: [SLOT.out, WIRE.call] } },
+        { caption: "MCP Client takes the server’s name off: the server knows it as word_count.", active: [],
+          call: { is: "" } },
+        { caption: "MCP Client sends it to the server.", call: { at: [SLOT.out, WIRE.call] } },
         { call: hidden(SLOT.server, WIRE.call) },
         { caption: "The server counts four words.", result: { at: [SLOT.out, WIRE.result], show: true } },
         { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
@@ -1368,8 +1375,8 @@ const facts = {
 // with a tool when it judges a task needs it, and the skills it never asks for stay on disk.
 // The overview is a small block at the left, each part at the height of what it holds; the two panels take the
 // rest of the width, with rows large enough to read.
-const SKILLS = { model: [20, 30, 124, 44], loop: [20, 140, 124, 44], tools: [20, 378, 124, 44],
-  context: [220, 140, 124, 44], files: [220, 368, 124, 64],
+const SKILLS = { model: [20, 30, 132, 44], loop: [20, 140, 132, 44], tools: [20, 378, 132, 44],
+  context: [220, 140, 132, 44], files: [220, 368, 132, 64],
   upper: [400, 20, 620, 324], lower: [400, 358, 620, 164] };
 const rowIn = ([, y]) => (row, show = true) => ({ at: [710, y + 58 + row * 40], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
@@ -1411,14 +1418,14 @@ const skills = {
     { id: "reply", x: 94, from: 74, to: 140, label: "Response", labelAt: [132, 111] },
     { id: "execute", x: 70, from: 184, to: 378, label: "Call", labelAt: [48, 285] },
     { id: "return", x: 94, from: 378, to: 184, label: "Result", labelAt: [120, 285] },
-    { id: "read", y: 153, from: 220, to: 144, label: "Use", labelAt: [182, 145] },
-    { id: "remember", y: 171, from: 144, to: 220, label: "Update", labelAt: [182, 189] },
-    { id: "list", x: 282, from: 368, to: 184, label: "Names", labelAt: [308, 280] },
-    { id: "open", y: 391, from: 144, to: 220, label: "Read", labelAt: [182, 383] },
-    { id: "text", y: 409, from: 220, to: 144, label: "Instructions", labelAt: [182, 427] },
+    { id: "read", y: 153, from: 220, to: 152, label: "Use", labelAt: [186, 145] },
+    { id: "remember", y: 171, from: 152, to: 220, label: "Update", labelAt: [186, 189] },
+    { id: "list", x: 286, from: 368, to: 184, label: "Names", labelAt: [312, 280] },
+    { id: "open", y: 391, from: 152, to: 220, label: "Read", labelAt: [186, 383] },
+    { id: "text", y: 409, from: 220, to: 152, label: "Instructions", labelAt: [186, 427] },
     // The dashed guides from Context and the file system to what each holds.
-    { d: "M344 140L400 20M344 184L400 344", plain: true },
-    { d: "M344 368L400 358M344 432L400 522", plain: true },
+    { d: "M352 140L400 20M352 184L400 344", plain: true },
+    { d: "M352 368L400 358M352 432L400 522", plain: true },
   ],
   things: {
     ...Object.fromEntries(SKILL_FILES.map(([name, does, , lines]) => [name, skill(name, does, lines)])),
@@ -1459,8 +1466,10 @@ const skills = {
           active: ["model", "reply", "loop", "remember", "context", "detailContext"], call: { show: true, is: "is-new" } },
         { caption: "Tools opens that skill’s file.",
           active: ["loop", "execute", "tools", "open", "files", "detailFiles", "calendar"], call: { is: "" } },
-        { caption: "Its full instructions come back.", active: ["files", "text", "tools", "return", "loop", "body"],
-          body: { show: true } },
+        // The text a read returns is a copy of the file's: it leaves the calendar row only as it enters Context,
+        // and the row stays where it stands, so no row stands on another.
+        { caption: "Its full instructions come back.",
+          active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
         { caption: "Only now do they enter Context.", active: ["loop", "remember", "context", "detailContext", "body"],
           body: inPrompt(4.6) },
         { active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
@@ -1485,6 +1494,8 @@ const skills = {
 // tools. A search ranks the held tools by the words their names and descriptions share with the query, and its
 // result carries the definitions of the ones it found. The model calls one of them through call_tool, which the
 // runtime runs under the tool's own name. The list never changes, so every request starts the same way.
+// examples/69_tool_search.py runs this: its tools, in this order, the list a request offers, what the search finds
+// and what is called; tests/book_extensions_examples.test.mjs holds the figure to what it prints (`TOOL_SEARCH`).
 // Three lists, and no overview: this lesson is about which list a tool is in.
 const LISTS = { held: [20, 20, 480, 512], offered: [540, 20, 480, 160], said: [540, 196, 480, 336] };
 const listRow = ([x, y, w]) => (row, show = true) => ({ at: [x + w / 2, y + 50 + row * 36], show });
@@ -1501,6 +1512,8 @@ const FOUND = HELD.filter(([name]) => name.startsWith("calendar_"));
 const NEEDED = HELD.filter(([name]) => name === "bash");
 const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
+export const TOOL_SEARCH = { held: HELD, total: 100, offered: [...NEEDED.map(([name]) => name), "find_tools", "call_tool"],
+  query: "calendar", found: FOUND.map(([name]) => name), called: ["calendar_search", "calendar_cancel"] };
 const discovery = {
   title: "Cancel Thursday’s Review With One of a Hundred Tools",
   // The figure ends in bare text, the rows of its lists, so a line stands over the step's sentence.
@@ -1547,7 +1560,7 @@ const discovery = {
       frames: [
         { caption: "Tools holds a hundred tools.", active: ["held"],
           ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(HELD.length),
-          finder: inOffered(0, false), caller: inOffered(NEEDED.length + 1, false), noneOffered: inOffered(0), noMessages: inSaid(0),
+          finder: inOffered(NEEDED.length, false), caller: inOffered(NEEDED.length + 1, false), noneOffered: inOffered(0), noMessages: inSaid(0),
           ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`,
             inHeld(HELD.findIndex(([held]) => held === name), false)])),
           groups: inSaid(0, false), asked: inSaid(1, false), search: inSaid(2, false), found: inSaid(3, false),
@@ -1555,7 +1568,7 @@ const discovery = {
         { caption: "The request offers bash, a search tool and call_tool.",
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
-          ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...inOffered(row + 1), is: "is-new" }])),
+          ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...inOffered(row), is: "is-new" }])),
           metrics: { offered: "1 of 100", list: "3 tools" } },
         { caption: "It names the groups of the rest, and none of their tools.", active: ["said", "groups"],
           finder: { is: "" }, caller: { is: "" }, ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`, { is: "" }])),
@@ -3296,28 +3309,6 @@ const geometry = (scene) => ({
 
 export const hasFlow = (id) => id in FLOWS;
 
-// Where a frame acts, in the stage's x: [leftmost, rightmost, where it ends]. It spans every place a thing it shows,
-// hides, moves or changes stands before or after, and the ends of a line it starts to use; it ends where the last
-// thing it moves arrives. A frame that changes nothing on the stage has no reach.
-export function frameReach(before, after, lanes) {
-  const xs = [], ends = [];
-  for (const [key, now] of Object.entries(after.things)) {
-    const was = before.things[key];
-    if (!was.show && !now.show) continue;
-    const moved = was.at[0] !== now.at[0] || was.at[1] !== now.at[1];
-    if (moved) {
-      xs.push(was.at[0], now.at[0]);
-      ends.push(now.at[0]);
-    } else if (was.show !== now.show || was.is !== now.is) xs.push(now.at[0]);
-  }
-  for (const lane of lanes) {
-    if (!lane.id || !after.active.includes(lane.id) || before.active.includes(lane.id)) continue;
-    xs.push(...(lane.y !== undefined ? [lane.from, lane.to] : lane.x !== undefined ? [lane.x] : []));
-  }
-  if (!xs.length) return undefined;
-  return [Math.min(...xs), Math.max(...xs), ends.at(-1) ?? (Math.min(...xs) + Math.max(...xs)) / 2];
-}
-
 // How every thing stands after frame `to` of stage `stage`: the frames before it, applied in order.
 export function flowState(id, stage, to, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   return stateFor(layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id], stage, to);
@@ -3393,6 +3384,17 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "s
   const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
   return planFlowMotion(stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame),
     { ...geometry(scene), start: b.frame === 0 }, mode);
+}
+
+// What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
+// (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width.
+export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined } = {}) {
+  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+  const plan = flowTimeline(id);
+  const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
+  const after = stateFor(scene, b.stage, b.frame);
+  return flowFocus(planFlowMotion(stateFor(scene, a.stage, a.frame), after, { ...geometry(scene), start: b.frame === 0 }),
+    after, geometry(scene), widths);
 }
 
 const saved = {};
@@ -3670,25 +3672,27 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     saved[id] = stage;
     current = stateFor(scene, stage, frame);
     paint();
-    follow(frameReach(before, current, place.lanes));
+    follow(before, current);
     const moves = motion.reduced.matches ? "settle" : mode;
     return motion.enter(planFlowMotion(before, current, { ...place, start: frame === 0 }, moves), snapshot);
   }
 
-  // A stage that scrolls inside its card, as on a phone, keeps what a frame does in view: where it acts stays put if
-  // it already shows, and otherwise the stage glides to put it in the middle, or, when it is wider than the card, to
-  // put the place where it ends in view. Things travel on the stage, so they move with it.
-  function follow(reach) {
-    if (!reach || viewport.scrollWidth <= viewport.clientWidth + 1) return;
-    const zoom = drawing.currentCSSZoom || Number(drawing.style.zoom) || 1;
-    const view = viewport.getBoundingClientRect(), left = drawing.getBoundingClientRect().left;
-    const at = (x) => left + x * zoom - view.left;
-    const [from, to, end] = [at(reach[0]), at(reach[1]), at(reach[2])];
-    const margin = 16;
-    if (from >= margin && to <= view.width - margin) return;
-    const middle = to - from <= view.width - 2 * margin ? (from + to) / 2 : end;
-    viewport.scrollTo({ left: viewport.scrollLeft + middle - view.width / 2,
-      behavior: motion.reduced.matches ? "instant" : "smooth" });
+  // A stage that scrolls inside its card, as on a phone, keeps what a frame acts on in view, as a schedule keeps its
+  // clock: where that stands past either edge of what shows, the stage scrolls to centre it, at once under reduced
+  // motion.
+  function follow(before, after) {
+    if (viewport.scrollWidth <= viewport.clientWidth + 1) return;
+    const box = drawing.getBoundingClientRect(), view = viewport.getBoundingClientRect();
+    const scale = box.width / scene.size[0];
+    const widths = Object.fromEntries([...el.querySelectorAll("[data-thing]")]
+      .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
+    const focus = flowFocus(planFlowMotion(before, after, { ...place, start: frame === 0 }), after, place, widths);
+    if (!focus) return;
+    const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
+    const at = ([from, to]) => [origin + from * scale, origin + to * scale];
+    const left = followLeft({ span: at(focus.span), last: at(focus.last) },
+      { left: viewport.scrollLeft, width: viewport.clientWidth, max: viewport.scrollWidth - viewport.clientWidth });
+    if (left !== null) viewport.scrollTo({ left, behavior: motion.reduced.matches ? "instant" : "smooth" });
   }
 
   function stop() { clearTimeout(timer); timer = 0; through = false; running = false; }

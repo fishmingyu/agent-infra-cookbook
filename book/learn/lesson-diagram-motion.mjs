@@ -287,7 +287,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       recolor(node, was.look, delay);
       recolor(node.querySelector(".diagram-name"), was.name, delay);
       if (was.fill) recolor(node.querySelector(".schedule-elapsed"), was.fill.look, delay);
-      crossfade(node.querySelector(".diagram-status > span"), was.status, delay);
+      crossfade(node.querySelector(".diagram-status > span"), was.status, delay, { apart: true });
       crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
     }
 

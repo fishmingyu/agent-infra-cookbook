@@ -16,7 +16,12 @@ After the [setup](../README.md#quickstart):
 
 ```bash
 uv run python -m examples.17_skills
+uv run python -m examples.69_tool_search
 ```
+
+`69_tool_search` holds a hundred tools, keeps `bash` resident and names twelve groups. A search for "calendar"
+finds three tools, two of them are called through call_tool, and 96 definitions are never sent, as the book's Tool
+Search figure draws it.
 
 The scripted client makes the example deterministic; it demonstrates the harness
 contract, not a live model's competence. Tests check actual state and denied effects.

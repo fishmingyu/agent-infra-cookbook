@@ -72,7 +72,9 @@ export function motionRunner(root) {
   };
 
   // Words that change are laid over their old words, which fade out where they stood while the new ones fade in.
-  function crossfade(node, was, delay) {
+  // With `apart`, as a status's words, which stand on one spot, the old words fade out over the first half of the
+  // time and the new ones fade in over the second, so two words never share the spot.
+  function crossfade(node, was, delay, { apart = false } = {}) {
     if (!node) return;
     const now = node.textContent && shown(node) ? node : null;
     if (was && (!now || was.text !== now.textContent || was.color !== getComputedStyle(now).color || was.fit !== fit(now))) {
@@ -92,8 +94,10 @@ export function motionRunner(root) {
         width: `${was.rect.width / zoom}px`, height: `${was.rect.height / zoom}px`, font: was.font, visibility: "visible",
         ...Object.fromEntries(PAINT.map(key => [key, was[key]])),
       });
-      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fade, { delay, finish: () => ghost.remove() });
-      if (now) fadeIn(now, delay);
+      const half = apart ? MOTION.fade / 2 : MOTION.fade;
+      animate(ghost, [{ opacity: 1 }, { opacity: 0 }], half, { delay, finish: () => ghost.remove() });
+      if (now && apart) animate(now, [{ opacity: 0 }, { opacity: 1 }], half, { delay: delay + half });
+      else if (now) fadeIn(now, delay);
     } else if (!was && now) fadeIn(now, delay);
   }
 

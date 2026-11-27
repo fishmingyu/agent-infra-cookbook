@@ -1,7 +1,9 @@
-"""Phase 5, offline: approve a command, reject another, and see a metadata address refused.
-With --sandbox auto the commands run in bubblewrap or Seatbelt, where one is available, and nobody is asked.
+"""Phase 5, offline: approve a command, reject another, see a write outside the workspace land, and a metadata
+address refused. With --sandbox auto the commands run in bubblewrap or Seatbelt, where one is available: nobody is
+asked, and the write outside the workspace stops in the sandbox. Without one, the first line says every command
+needs approval, and that write lands.
 
-Scripted model replies call run_command twice and get_text once, in a temporary
+Scripted model replies call run_command three times and get_text once, in a temporary
 workspace. The approve callback stands in for a person: it allows everything but rm.
 """
 
@@ -26,8 +28,11 @@ def approve(call: dict) -> bool:
     return approvals[call["id"]]
 
 
-with tempfile.TemporaryDirectory() as directory:
-    workspace = Path(directory).resolve()
+# The workspace is a folder in a temporary directory, so ../outside.txt is outside it and goes with the directory.
+# The directory is made under the home directory, where no sandbox lets a command write; each lets it write to /tmp.
+with tempfile.TemporaryDirectory(dir=Path.home(), prefix=".cookbook-safety-") as directory:
+    workspace = Path(directory).resolve() / "project"
+    workspace.mkdir()
     sandbox = choose(args.sandbox)
     try:
         tools = ToolRegistry([*ToolRegistry.from_file(), command_tool(sandbox, Policy(workspace, writable=True))])
@@ -47,3 +52,4 @@ with tempfile.TemporaryDirectory() as directory:
         print(f"  -> {message['content']}")
     print(f"answer: {result.content}")
     print(f"notes.txt still exists: {(workspace / 'notes.txt').exists()}")
+    print(f"outside write landed: {(workspace.parent / 'outside.txt').exists()}")

@@ -1,5 +1,5 @@
 import { call, plural, recorder } from "./film-kit.mjs";
-import { programCode, programMembers } from "./lesson-diagram-content.mjs";
+import { programAnswer, programAsk, programCode, programMembers } from "./lesson-diagram-content.mjs";
 
 // ProgramTools.run in agent/ext/program.py, and the program the model sends to run_program: the one the lesson's
 // figure shows and examples/20_programmatic.py runs. The player draws the code once, so it names the setting instead
@@ -20,8 +20,9 @@ const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const TOTAL = MEMBERS.reduce((total, [, amount]) => total + amount, 0);
 const CALLS_REQUESTS = MEMBERS.length + 2; // the member list, one record each, then the answer
 const ROW = 150; // one expense record, receipts and notes included
-const ASK = "Total the approved expenses for my team.";
-const ANSWER = `Your team's approved total is $${TOTAL.toLocaleString("en-US")}.`;
+// The task and the answer, as examples/20_programmatic.py sends and prints them.
+const ASK = programAsk;
+const ANSWER = programAnswer;
 
 function programFilm({ mode = "program" } = {}) {
   const request = [];

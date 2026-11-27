@@ -127,7 +127,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   const picture = leadSections("mcp")[0].figure;
   assert.deepEqual([...picture.matchAll(/<input type="radio" name="sf-form" value="\d"[^>]*>([^<]+)</g)].map((m) => m[1]),
     ["Discover", "Call"]);
-  const [discover, call] = picture.split(/<div data-pick="\d">/).slice(1);
+  // Each form is drawn as a row, and as a column for a phone; the row is read first.
+  const [[discover, discoverTall], [call, callTall]] = picture.split(/<div data-pick="\d">/).slice(1)
+    .map((form) => form.split('<div class="sf-flowline is-tall"'));
   const streams = (form, which) => [...form.split(`class="sf-run is-${which}"`)[1].split("<filter")[0]
     .matchAll(/class="is-stream" d="([^"]+)"/g)].map((m) => m[1]);
   // Where a stream starts and ends, and how many parts it runs round: a part's edge is two quarter turns a side.
@@ -177,6 +179,24 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(discover.includes(">asks for its tools<") && discover.includes(">the tools it offers<"));
   assert.ok(call.includes(">a tool call<") && call.includes(">its result<"));
   assert.ok(discover.includes('class="sf-spot is-idle" style="left:8px') && !call.includes("is-idle"));
+  // On a phone the same parts stand in a column at their own size, the stream running down its middle and round each
+  // part's two sides: the same streams, the same heads, the same tools and names, and no word scaled down.
+  const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(max-width: 600px\) \{\n {2}\.sf-flowline\.is-wide \{ display: none; \}\n {2}\.sf-flowline\.is-tall \{ display: block; \}/);
+  const down = (d) => [Number(d.match(/^M\d+ (\d+)/)[1]), Number(d.match(/H\d+$/) && d.match(/ (\d+)H\d+$/)[1]), d.split("Q").length - 1];
+  assert.deepEqual(streams(discoverTall, "out").map(down), [[287, 375, 2], [287, 375, 2]]);
+  assert.deepEqual(streams(discoverTall, "back").map(down), [[333, 97, 4], [333, 97, 4]]);
+  assert.deepEqual(streams(callTall, "out").map(down), [[51, 375, 6], [51, 375, 6]]);
+  assert.deepEqual(streams(callTall, "back").map(down), [[333, 9, 6], [333, 9, 6]]);
+  for (const [wide, tall] of [[discover, discoverTall], [call, callTall]]) {
+    assert.deepEqual(tools(tall), tools(wide));
+    for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(tall.includes(`</svg>${part}</span>`), part);
+    assert.equal(tall.split('class="is-tip"').length - 1, 6);
+    assert.deepEqual([...tall.matchAll(/<small class="is-\w+"[^>]*>([^<]+)</g)].map((m) => m[1]),
+      [...wide.matchAll(/<small class="is-\w+"[^>]*>([^<]+)</g)].map((m) => m[1]));
+    // Its own ids, so the row's masks and filters never stand in for the column's.
+    assert.ok([...tall.matchAll(/id="(sf-flow-[^"]+)"/g)].every((m) => /-tall(-\w+)?$/.test(m[1])));
+  }
   // What a part holds is drawn inside that part, under its mark and name: the tools a request offers and a tool's
   // definition in Tools, saved facts in Memory.
   const inside = (id, at, part) => new RegExp(`<div class="sf-held c-[a-z]+"><h4><svg[^>]*class="part-mark[^>]*>.*?</svg>${part}</h4>`, "s")
@@ -186,7 +206,6 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // Every kind of part a bar is cut into has a colour.
   const kinds = new Set([...["compaction", "retrieval", "discovery"].flatMap((id) => leadSections(id))
     .flatMap((section) => [...(section.figure || "").matchAll(/class="sf-seg is-([a-z]+)/g)].map((m) => m[1]))]);
-  const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   for (const kind of kinds) assert.ok(css.includes(`.sf-seg.is-${kind}`), `no colour for a bar's "${kind}"`);
   // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
   // and its parameters, and the server's named for where they come from.

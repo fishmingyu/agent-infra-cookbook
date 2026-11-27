@@ -377,9 +377,11 @@ def session_chat(*, fail_after_tool=False):
 
 
 def safety_chat():
-    """Ask for a command, a deletion and a metadata URL in turn, then report what each returned."""
+    """Ask for a command, a deletion, a write outside the workspace and a metadata URL in turn, then report what each
+    returned."""
     requests = [("run_command", {"command": "echo hello > notes.txt && cat notes.txt"}),
                 ("run_command", {"command": "rm notes.txt"}),
+                ("run_command", {"command": "echo done > ../outside.txt"}),
                 ("get_text", {"url": "http://169.254.169.254/latest/meta-data/"})]
 
     def respond(messages, **kwargs):

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { flowFocusAt, flowState, flowTimeline } from "../book/learn/flow.mjs";
+import { followLeft } from "../book/learn/flow-motion.mjs";
 import { leadSections, map } from "../book/learn/lead-ins.mjs";
 import { leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
@@ -173,4 +175,38 @@ test("a system outside the runtime is sunken in light and a step over the card i
   for (const [file, selector] of [["tools-walkthrough.css", ".flow-part.is-outside"], ["lead-ins.css", ".sf-part.is-outside"],
     ["tools-walkthrough.css", ".flow-part.is-filesystem"]])
     assert.match(rule(read(file), selector), /background: var\(--fig-outside-fill\)/, selector);
+});
+
+test("on a phone a flow figure keeps what each frame acts on in view, as a schedule keeps its clock", () => {
+  // Approval's user says no at the gate inside Tools: the frame keeps the gate and the answer in view.
+  assert.equal(flowState("safety", 0, 4).caption, "The user reads the command and says no.");
+  const { span } = flowFocusAt("safety", 3, 4);
+  assert.ok(span[0] <= 474 && span[1] >= 608 && span[1] - span[0] < 200, String(span));
+  // A phone shows 346px of the stage drawn at 0.8 after 20px of padding: from the start the gate is out of view, and
+  // the stage scrolls to centre it; where it already shows, nothing moves.
+  const view = { left: 0, width: 346, max: 882 - 346 };
+  const screen = ([from, to]) => [20 + from * 0.8, 20 + to * 0.8];
+  const left = followLeft({ span: screen(span), last: screen(span) }, view);
+  assert.ok(left > 0 && screen(span)[0] >= left + 48 && screen(span)[1] <= left + 346 - 48, String(left));
+  assert.equal(followLeft({ span: screen(span), last: screen(span) }, { ...view, left }), null);
+  // What is wider than the view keeps in view what the frame finishes with.
+  assert.equal(followLeft({ span: [10, 800], last: [600, 640] }, view), 620 - 173);
+  // In every flow figure, each frame's focus is kept in view where it fits, and the scroll stays within the stage.
+  for (const id of ["hooks", "safety", "mcp", "capabilities", "sandbox", "injection", "skills", "discovery", "sessions",
+    "durable", "testloop"]) {
+    const plan = flowTimeline(id);
+    for (let to = 1; to <= plan.end; to++) {
+      const focus = flowFocusAt(id, to - 1, to);
+      if (!focus) continue;
+      const [from, end] = screen(focus.span[1] - focus.span[0] <= (346 - 96) / 0.8 ? focus.span : focus.last);
+      const at = followLeft({ span: screen(focus.span), last: screen(focus.last) }, view) ?? 0;
+      assert.ok(at >= 0 && at <= view.max, `${id} ${to}`);
+      if (end - from <= 346 - 96 && from > 48 && end < 882 - 48)
+        assert.ok(from >= at + 47 && end <= at + 346 - 47, `${id} ${to}: ${from}–${end} from ${at}`);
+    }
+  }
+  // The figure scrolls as a frame begins, smoothly, and at once under reduced motion.
+  const flow = read("flow.mjs");
+  assert.match(flow, /paint\(\);\n {4}follow\(before, current\);/);
+  assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: motion\.reduced\.matches \? "instant" : "smooth" \}\)/);
 });

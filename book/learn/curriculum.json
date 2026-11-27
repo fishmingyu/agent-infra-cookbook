@@ -1839,8 +1839,8 @@
       ],
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Skill.read",
-        "agent/ext/skills.py::Catalog.listing"
+        "agent/ext/skills.py::Catalog.listing",
+        "agent/ext/skills.py::Skill.read"
       ],
       "codeSteps": {
         "List skills": [
@@ -2355,7 +2355,7 @@
         ]
       },
       "doc": "docs/phase5-safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.08_safety --sandbox auto",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2436,7 +2436,7 @@
       },
       "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
-      "example": "uv run python -m examples.17_skills",
+      "example": "uv run python -m examples.69_tool_search",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2605,7 +2605,7 @@
       "concepts": [
         {
           "title": "A run may end first",
-          "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
+          "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**’s first request."
         }
       ],
       "source": "agent/ext/async_tools.py",

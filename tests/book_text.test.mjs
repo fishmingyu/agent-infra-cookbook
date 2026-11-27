@@ -18,8 +18,7 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
 // Inline code in the text keeps its own quotes.
 const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
-const SAID = ["Add Hotel Lumen's July invoice to the report.", "Your team's approved total is $1,005.",
-  '"I don\'t know your name."'];
+const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
 // Quoted as written: what a person types, as the examples send it.
 const SAID_IZE = ["Summarize the answer", "Summarize the page"];
 
@@ -45,7 +44,7 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
   const wrong = [];
   for (const { id } of lessons) for (const text of shown(id)) {
     if (SAID.includes(text)) continue;
-    if (/[A-Za-z0-9]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
+    if (/[A-Za-z0-9*_]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
     // A plural's possessive: the chunks’ own text.
     if (/[a-z]s' [a-z]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);

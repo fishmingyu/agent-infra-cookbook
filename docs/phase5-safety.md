@@ -24,16 +24,25 @@ Sandbox: none; every command needs approval
 [tool 2] run_command {"command": "rm notes.txt"}
   approved: no
   -> {"error": {"type": "Rejected", "message": "rejected by user"}}
-[tool 3] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
+[tool 3] run_command {"command": "echo done > ../outside.txt"}
+  approved: yes
+  -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}
+[tool 4] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
   -> {"error": {"type": "BlockedAddressError", "message": "169.254.169.254 is a link-local or cloud metadata address"}}
-answer: run_command exited 0; run_command was Rejected; get_text was BlockedAddressError.
+answer: run_command exited 0; run_command was Rejected; run_command exited 0; get_text was BlockedAddressError.
 notes.txt still exists: True
+outside write landed: True
 ```
 
 The model receives the rejection and the refusal as tool results and answers
-from them. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
-`--sandbox docker`, both commands run inside the sandbox without asking, so
-`notes.txt` is deleted; the metadata address is refused either way.
+from them. The approved write to `../outside.txt` leaves the workspace and lands
+beside it. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
+`--sandbox docker`, every command runs inside the sandbox without asking, so
+`notes.txt` is deleted, and the write outside the workspace fails on a read-only
+file system: `outside write landed: False`. The metadata address is refused
+either way. The example's workspace is a folder in a temporary directory under
+your home directory, which no sandbox lets a command write to; each lets it
+write to `/tmp`.
 `--sandbox auto`, which the book's Sandbox lesson runs, picks bubblewrap or Seatbelt
 where one is available and no sandbox otherwise, so the first line says which it used.
 
