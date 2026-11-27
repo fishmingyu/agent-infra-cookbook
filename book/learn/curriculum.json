@@ -3616,7 +3616,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "Teammates **keep their Sessions** between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. The lead hears when a teammate goes **idle**, with its last answer.",
+      "takeaway": "Teammates **keep their Sessions** between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. Each run that ends reaches the lead as an **idle notice** with its answer, and wakes the lead the same way.",
       "concepts": [
         {
           "title": "Who sent it",

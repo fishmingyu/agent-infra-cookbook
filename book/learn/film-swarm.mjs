@@ -21,8 +21,31 @@ export const ITEMS = [
   { item: "training", time: 4, answer: "450.00 EUR" },
   { item: "office", time: 2, answer: "103.45 EUR" },
 ];
+export const ANSWER = 2; // the parent reads the table and answers
+export const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
+
+// The schedule run_swarm keeps with `maxRunning` slots, which this film, the lesson's diagram and its knob
+// (swarm-slots.mjs) all draw. Items start in item order while a slot is free, and the next item waiting takes the slot
+// of the clerk that stops first; on a tie, the lower slot. Each lane is an item's slot, start and end; `table` is when
+// the last clerk stops and the table is complete, `answer` when the parent has read it.
+export function swarmSchedule(maxRunning) {
+  const free = Array.from({ length: maxRunning }, (_, slot) => ({ slot, at: 0 }));
+  const lanes = ITEMS.map(({ item, time, answer, error }, index) => {
+    free.sort((a, b) => a.at - b.at || a.slot - b.slot);
+    const { slot, at } = free.shift();
+    free.push({ slot, at: at + time });
+    return { item, index, slot, start: at, end: at + time, answer, error };
+  });
+  const table = Math.max(...lanes.map((lane) => lane.end));
+  return {
+    lanes, table, answer: table + ANSWER, requests: ITEMS.length * REQUESTS,
+    waiting: lanes.filter((lane) => lane.start > 0).length,
+    atOnce: Math.min(maxRunning, ITEMS.length),
+  };
+}
 
 function swarmFilm({ maxRunning = 3 } = {}) {
+  const plan = swarmSchedule(maxRunning);
   let t = 0;
   let requests = 0;
   const waiting = ITEMS.map((_, index) => index);
@@ -51,7 +74,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   const start = (note) => {
     while (waiting.length && running.size < maxRunning) {
       const index = waiting.shift();
-      running.set(index, t + ITEMS[index].time);
+      running.set(index, plan.lanes[index].end);
       drawSlots();
       f.event("runtime", `${running.size - 1} running < ${maxRunning} → start ${ITEMS[index].item}`, note(index), {
         ...child("running"),
@@ -111,7 +134,8 @@ function swarmFilm({ maxRunning = 3 } = {}) {
       : "The freed slot goes to the next item that waits.");
   }
 
-  f.phase("One table", `Elapsed time is the longest lane, t=${t}. Cost is every clerk’s 2 requests: 12, however many ran at once.`);
+  f.phase("One table", `The table is complete when the longest lane ends, t=${plan.table}; the parent answers at t=${
+    plan.answer}. The clerks make ${plan.requests} requests however many run at once.`);
   f.event("runtime", `wait(id) × 6 · ${plural(ITEMS.length, "row")} in item order`, "Each child is collected here, so no notice will report it again before the next request.", {
     tag: "swarm",
     line: 5,
@@ -120,7 +144,11 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent’s history, six short rows.", { size: "+2 msgs" });
   requests += 1;
   f.event("loop", `request #${requests} → parent · 4 messages`, "The parent reads the table, not the receipts.");
-  f.event("model", "5 categories total 1801.25 EUR; the hardware clerk failed.", `The answer at t=${t}: 2 parent requests and 12 clerk requests.`, {
+  f.event("model", `reading the table · t=${t} → ${plan.answer}`, "Reading the table is the parent’s own work. No number of slots shortens it.", {
+    tag: "parent",
+  });
+  t = plan.answer;
+  f.event("model", "5 categories total 1801.25 EUR; the hardware clerk failed.", `The answer at t=${t}: ${requests} parent requests and ${plan.requests} clerk requests.`, {
     tag: "parent",
     seen: true,
   });

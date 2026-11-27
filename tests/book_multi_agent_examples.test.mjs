@@ -86,11 +86,39 @@ test("the Agent Teams figure plays examples/53_agent_team.py in its order, with 
   // The refusal, the note and each idle notice the lead hears, as the figure writes them.
   assert.ok(printed.includes(`refused: ${cell("teams", "checker-refused").detail}`));
   assert.ok(printed.includes(`(woke it): ${cell("teams", "checker-mail").detail}`));
-  const heard = lines(printed.split("---- the lead heard ----\n")[1].split("---- result ----")[0]).filter(Boolean);
+  const section = lines(printed.split("---- the lead heard, and answered ----\n")[1].split("---- result ----")[0])
+    .filter(Boolean);
+  const heard = section.filter(line => !line.startsWith("  lead: "));
   assert.deepEqual(heard, ["lead-heard-1", "lead-heard-2", "lead-heard-3"].map(key => {
     const { title, detail } = cell("teams", key);
     return `${title.replace("[Teammate idle] ", "")} idle: ${detail}`;
   }));
+  // Each notice wakes the lead, and the lead answers it: the figure runs the lead on each one, as team.run does.
+  const answers = section.filter(line => line.startsWith("  lead: ")).map(line => line.slice(8));
+  assert.equal(answers.length, heard.length);
+  const all = frames("teams");
+  const leads = lessonDiagrams.teams.cells.filter(item => item.member === "lead").map(item => item.id);
+  answers.forEach((answer, index) => {
+    const notice = `lead-heard-${index + 1}`;
+    // The frame the notice lands in wakes the lead: it runs.
+    const woke = all.findIndex(frame => frame.changes[notice]?.tone === "ok");
+    assert.equal(all[woke].changes.lead.status, "Running", notice);
+    assert.ok(all[woke].cascade.flat().indexOf("lead") > all[woke].cascade.flat().indexOf(notice), notice);
+    if (answer === "shutdown_teammate × 2") {
+      // The last notice brings the shutdowns, in the frame after it.
+      assert.equal(all[woke + 1].changes.lead.detail, answer);
+      return;
+    }
+    // Under the notice in the lead's Session stands its answer, shown in the next frame as the lead waits again.
+    const said = leads[leads.indexOf(notice) + 1];
+    assert.deepEqual([cell("teams", said).role, cell("teams", said).title], ["assistant", answer]);
+    assert.equal(all[woke + 1].changes[said].tone, "ok", said);
+    assert.equal(all[woke + 1].changes.lead.status, "Waiting for mail", said);
+    assert.match(all[woke + 1].caption, new RegExp(`\\*\\*${answer.replace(".", "\\.")}\\*\\*`));
+  });
+  // Between two notices the lead never holds another notice unanswered: no two notices stand next to each other.
+  const roles = leads.map(id => cell("teams", id).role).filter(Boolean);
+  roles.forEach((role, index) => assert.ok(!(role === "notice" && roles[index + 1] === "notice"), roles.join(", ")));
   // The totals the checker publishes in the figure's sentence.
   const total = frames("teams").find(frame => frame.caption.includes("publishes the totals")).caption;
   const [, travel, meals, sum] = printed.match(/^published totals: Travel (\d+) \+ meals (\d+) = (\d+)$/m);

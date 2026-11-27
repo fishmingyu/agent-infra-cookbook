@@ -224,8 +224,9 @@ test("the swarm film fills at most max_running slots, keeps the table in item or
     assert.equal(end.filter((s) => s.actor === "tool").length, 5);
     finish[maxRunning] = run.at(-1).counter.value;
   }
-  // Elapsed time is the longest lane: every item one after another, the first slot's two, or the slowest alone.
-  assert.deepEqual(finish, { 1: "t = 18", 3: "t = 7", 6: "t = 5" });
+  // The table is complete when the longest lane ends: every item one after another, the first slot's two, or the
+  // slowest alone. The parent answers two units later.
+  assert.deepEqual(finish, { 1: "t = 20", 3: "t = 9", 6: "t = 7" });
 });
 
 test("the handoffs film changes the role at the end of the batch, counts the first transfer and keeps the history", () => {
@@ -262,9 +263,11 @@ test("the teams film delivers mail before a busy teammate's next request and let
   // the drafter's run has ended.
   const idle = events("teams", { checker: "idle" }).events;
   assert.equal(events("teams").events.length, idle.length);
-  const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored"));
+  const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored") && e.tag === "checker");
+  // The drafter's run ends, its notice wakes the lead, and the checker, waiting, takes the slot.
+  const ended = idle.findIndex((e) => e.label.startsWith("drafter’s run ends"));
+  assert.ok(ended < woke && idle.slice(ended + 1, woke).every((e) => e.tag === "lead"));
   assert.equal(idle[woke - 1].counter.value, "checker waiting");
-  assert.match(idle[woke - 1].label, /^drafter’s run ends/);
   assert.equal(idle[woke].counter.value, "checker running");
   const order = (run, ...starts) => starts.map((start) => run.findIndex((e) => e.label.startsWith(start)));
   // Either way a claim before T3's needs is refused, the drafter publishes before it messages, the checker's second
@@ -276,6 +279,16 @@ test("the teams film delivers mail before a busy teammate's next request and let
     assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? -1)), JSON.stringify(steps));
     assert.match(run.at(-1).counter.detail, /^T1 completed · T2 completed · T3 completed$/);
   }
-  assert.deepEqual(labels(idle.at(-1).bars.lead), ["checker idle", "drafter idle", "checker idle"]);
-  assert.deepEqual(labels(busy.at(-1).bars.lead), ["drafter idle", "checker idle"]);
+  // Each idle notice wakes the lead, which answers it before the next notice comes: the notices never pile up.
+  assert.deepEqual(labels(idle.at(-1).bars.lead),
+    ["checker idle", "lead waits", "drafter idle", "lead waits", "checker idle", "shutdown × 2"]);
+  assert.deepEqual(labels(busy.at(-1).bars.lead), ["drafter idle", "lead waits", "checker idle", "shutdown × 2"]);
+  for (const run of [busy, idle]) {
+    run.forEach((e, at) => {
+      if (!/’s run ends → idle/.test(e.label)) return;
+      const next = run.slice(at + 1).find((later) => later.tag === "lead");
+      assert.ok(/^wake: notice stored · resume the lead$|^\[Teammate idle\] /.test(next.label), next.label);
+      assert.equal(next.line, 7, next.label);
+    });
+  }
 });

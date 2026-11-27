@@ -1711,8 +1711,9 @@ const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 // attempt before the write; the write lands, and its confirmation reaches only the worker's memory before the
 // worker stops. A new worker finds an attempt with no result: the runtime saves the call's result as an unknown
 // effect, tells the model so and repeats nothing. A tool the application marks safe to repeat is run again as
-// attempt 2 instead; without a key the order system keeps, that records a second order, and with one the order
-// system finds the first and records nothing new.
+// attempt 2 instead; without a key the order system keeps, that records a second order. The fix replays the same
+// crash with a key on the call from attempt 1, as examples/16_durable.py calls record_order: the first order is
+// stored under it, attempt 2 sends the same key, and the order system finds the first and records nothing new.
 const durable = {
   title: "Order 41 Across a Crash",
   subtitle: "Worker A stops after the order is recorded, and Worker B finds an attempt with no result",
@@ -1731,6 +1732,8 @@ const durable = {
   lanes: holdLanes({ save: "save", read: "read", write: "write", reply: "confirm" }),
   things: {
     call: record("record_order(41)"),
+    // The same call and order in the keyed replay: the key goes with the call from its first attempt.
+    callKeyed: record("record_order(41, key)"),
     attempt: record("attempt 1"),
     none: record("no result", "is-missing"),
     saved: `<span class="flow-pill is-entry">${MARK.done}result: order 41</span>`,
@@ -1738,6 +1741,7 @@ const durable = {
     attempt2: record("attempt 2"),
     write: callPill("record_order", "record order 41"),
     first: `<span class="flow-pill is-there">order 41</span>`,
+    firstKeyed: `<span class="flow-pill is-there">order 41 · key order-41</span>`,
     memo: `<span class="flow-pill is-result">order 41 recorded</span>`,
     read: record("attempt 1, no result"),
     unknown: `<span class="flow-pill is-notice">effect unknown</span>`,
@@ -1753,7 +1757,8 @@ const durable = {
       frames: [
         // What the journal and the order system send comes out of them: a read leaves the record it reads, and a
         // reply leaves the order system, so nothing stands on a line or over a part's outline before it travels.
-        { caption: "The model asks to record order 41.", ...startHidden({ call: REST.loop, attempt: storeRow(1),
+        { caption: "The model asks to record order 41.", ...startHidden({ call: REST.loop, callKeyed: storeRow(0),
+          firstKeyed: keptRow(0), attempt: storeRow(1),
           none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: REST.tools, first: keptRow(0),
           memo: [AT.outside, AT.reply], read: storeRow(1), unknown: REST.loop, again: REST.tools, second: keptRow(1),
           keyed: REST.tools, known: [AT.outside, AT.reply] }), call: { at: REST.loop, show: true, is: "" } },
@@ -1815,12 +1820,15 @@ const durable = {
       name: "Repeat, keyed",
       tag: "fix",
       hide: AFTER_CRASH,
-      // The same crash replayed: the second order goes with the sentence that says attempt 2 now carries a key.
+      // The same crash replayed with the key the example's call carries from attempt 1: the journal's call and the
+      // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
       frames: [
-        { caption: "From the same crash, attempt 2 now carries an operation ID.", second: { show: false },
-          keyed: { show: true }, active: [], metrics: { orders: "1" } },
+        { caption: "Replay the crash with an operation ID on the call from the start.", second: { show: false },
+          call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
+          active: [], metrics: { orders: "1" } },
+        { caption: "Attempt 2 sends the same operation ID.", keyed: { show: true } },
         { caption: "The order system finds order 41 under it and records nothing new.",
-          keyed: { show: false, at: [AT.outside, AT.write] }, first: { is: "is-landed" }, active: ["write"],
+          keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
           metrics: { orders: ["1", "ok"] } },
         { caption: "It answers with the order it already has.", known: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved, and the run goes on.", known: { show: false },

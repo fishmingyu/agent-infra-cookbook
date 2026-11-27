@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { events } from "../book/learn/films.mjs";
 import { ITEMS } from "../book/learn/film-swarm.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { readFileSync } from "node:fs";
@@ -13,6 +14,36 @@ test("three slots keep the schedule the lesson's diagram draws, bar for bar", ()
   const { lanes, table } = swarmSchedule(3);
   assert.deepEqual(Object.fromEntries(lanes.map((lane) => [lane.item, [`Slot ${lane.slot + 1}`, lane.start, lane.end]])), drawn);
   assert.equal(table, cells.find((cell) => cell.id === "parent-join").column);
+});
+
+test("the Run trace, the diagram and the knob keep one clock: when each clerk stops, the table, the answer", () => {
+  for (let n = 1; n <= SLOTS; n += 1) {
+    const plan = swarmSchedule(n), run = events("swarm", { maxRunning: n }).events;
+    // Each clerk stops in the trace at its lane's end.
+    for (const { item, end, error } of plan.lanes) {
+      const stop = run.find((event) => event.label.startsWith(error ? `${item}: ${error}` : `${item} completed at`));
+      assert.equal(stop.counter.value, `t = ${end}`, `${n}: ${item}`);
+    }
+    // The table is complete at the knob's time; the parent reads it and answers at the knob's time too.
+    assert.equal(run.find((event) => event.label.startsWith("wait(id) × 6")).counter.value, `t = ${plan.table}`, n);
+    assert.equal(run.find((event) => event.label.startsWith("reading the table")).label,
+      `reading the table · t=${plan.table} → ${plan.answer}`, n);
+    assert.equal(run.at(-1).counter.value, `t = ${plan.answer}`, n);
+    assert.match(run.at(-1).note, new RegExp(`^The answer at t=${plan.answer}: `), n);
+  }
+  // The diagram draws three slots: its Answer bar runs from the table to the answer, and its last frame stands there.
+  const { cells, columns, stages } = lessonDiagrams.swarm, plan = swarmSchedule(3);
+  const answer = cells.find((cell) => cell.id === "parent-join");
+  assert.deepEqual([answer.column, answer.column + answer.span, columns], [plan.table, plan.answer, plan.answer]);
+  const frames = stages.flatMap((stage) => stage.frames);
+  assert.deepEqual([frames.at(-2).time, frames.at(-1).time], [plan.table, plan.answer]);
+  // A clerk's result shows in the first frame at or after its end, and it starts reading in the frame at its start.
+  for (const { item, start, end } of plan.lanes) {
+    const reads = frames.findIndex((frame) => frame.changes[item]?.status === "Reading");
+    const done = frames.findIndex((frame) => frame.changes[item] && frame.changes[item].status !== "Reading");
+    assert.equal(frames[reads].time, start, item);
+    assert.ok(frames[done].time >= end && frames[done - 1].time < end, item);
+  }
 });
 
 test("more slots never make the table later, the requests stay twelve, and no more run than there are slots", () => {

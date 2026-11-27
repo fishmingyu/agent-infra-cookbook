@@ -168,6 +168,13 @@ test("Agent Teams' trace plays examples/53_agent_team.py: the refusal, the board
   assert.equal(totals.toLowerCase(), after(out, "published totals: ").toLowerCase());
   const heard = film.find(event => event.label.startsWith("[Teammate idle] checker: ")).label.slice(25);
   assert.ok(after(out, "checker idle: Totals").startsWith(heard.slice(6)), heard);
+  // Each idle notice wakes the lead, and what the lead says first in that run is what the example prints under it.
+  const answered = lines(out).filter(line => line.startsWith("  lead: ")).map(line => line.slice(8));
+  const woken = film.flatMap((event, at) => /’s run ends → idle/.test(event.label) ? [at] : [])
+    .map(at => film.slice(at + 1).find(event => event.tag === "lead" && ["model", "tool"].includes(event.actor)))
+    .map(event => event.label.split(" · ")[0]);
+  assert.deepEqual(woken, answered);
+  assert.equal(answered.filter(answer => answer === "Waiting for the team.").length, 2);
   assert.ok(after(out, "lead: ").startsWith(opening(film.at(-1).label)));
 });
 

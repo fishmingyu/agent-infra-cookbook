@@ -8,11 +8,13 @@ const TEAMS_CODE = [
   "def __call__(self):  # a member's inbox, per request",
   "    return [notice(mail) for mail in self.settle()]",
   "# a run ends: the lead gets [Teammate idle]",
+  "lead.resume(session)  # team.run, once mail waits",
 ];
 
 // examples/53_agent_team.py: a lead, a checker and a drafter over one Board. With the example's max_running=1 the
 // checker has gone idle when the drafter's note reaches it, so the note starts its next run. With max_running=2,
-// the other setting, the checker is still in a tool call, so the note waits for its next request.
+// the other setting, the checker is still in a tool call, so the note waits for its next request. Each idle notice
+// wakes the lead, which answers "Waiting for the team." until the checker's totals come, as the example prints.
 function teamsFilm({ checker = "idle" } = {}) {
   const busy = checker === "busy";
   const tasks = { T1: "pending", T2: "pending", T3: "pending" };
@@ -43,6 +45,15 @@ function teamsFilm({ checker = "idle" } = {}) {
     lead.push(f.segment("runtime", `${who} idle`, 1));
     f.event("runtime", label, note, { ...child("completed"), tag: who, line: 6 });
   };
+  // team.run stores the notice in the lead's Session and resumes the lead, which has nothing to do yet.
+  const wake = (note) => {
+    f.event("loop", "wake: notice stored · resume the lead", "The lead was waiting for mail, so the notice starts its next run, on its own Session.", {
+      tag: "lead",
+      line: 7,
+    });
+    lead.push(f.segment("model", "lead waits", 1));
+    f.event("model", "Waiting for the team.", note, { tag: "lead" });
+  };
 
   f.phase("Tasks", "The lead adds three tasks to the Board. T3 needs T1 and T2, so a claim before they are done is refused.");
   show();
@@ -62,6 +73,9 @@ function teamsFilm({ checker = "idle" } = {}) {
     ...(busy ? child("running") : {}),
     tag: "lead",
   });
+  f.event("model", "Waiting for the team. · the lead’s run ends", "Its tasks and teammates are made. team.run now waits until mail reaches the lead.", {
+    tag: "lead",
+  });
   f.event("error", "claim_task(\"T3\") refused: dependencies are not completed", "T1 and T2 are still pending. The refusal is the tool’s error, which the checker reads.", {
     ...call("claim_task", { status: "error" }),
     tag: "checker",
@@ -74,6 +88,7 @@ function teamsFilm({ checker = "idle" } = {}) {
   } else {
     state = "idle";
     idle("checker", "checker’s run ends → idle · lead notified", "Its run answered its task: T3 must wait. Its Session stays, with the refusal in it.");
+    wake("T3 cannot start yet, so the lead has nothing to do. Its run ends, and it waits for mail again.");
   }
 
   f.phase("Drafts", "A claim names the revision its teammate read, so of two claims at one revision only the first succeeds.");
@@ -104,6 +119,7 @@ function teamsFilm({ checker = "idle" } = {}) {
   idle("drafter", "drafter’s run ends → idle · notice to lead", busy
     ? "Its Session is kept for the next message. The notice carries its last answer."
     : "Its Session is kept for the next message, and its slot is free for the checker.");
+  wake("The checker’s totals have not come, so the lead answers and waits again.");
 
   f.phase("Delivery", busy
     ? "Before its next request the loop asks the checker’s inbox, which stores the message as a notice."
@@ -141,9 +157,11 @@ function teamsFilm({ checker = "idle" } = {}) {
   });
   state = "idle";
   idle("checker", "checker’s run ends → idle · notice to lead", "The notice carries the answer: Totals check: 1050.");
-  f.event("loop", "[Teammate idle] checker: Totals check: 1050", "The lead’s next run starts with this notice, in the lead’s own Session.", {
+  f.event("loop", "[Teammate idle] checker: Totals check: 1050", "This notice wakes the lead too, and this time it has work: the totals are in.", {
     tag: "lead",
+    line: 7,
   });
+  lead.push(f.segment("model", "shutdown × 2", 1));
   f.event("tool", "shutdown_teammate × 2 · checker, drafter", "Both are idle, so both stop at once.", { ...call("shutdown_teammate"), tag: "lead" });
   f.event("model", "July report ready. … Totals check: 1050. …", "The lead answers from what its teammates reported.", {
     tag: "lead",
@@ -158,7 +176,7 @@ export const film = {
   bars: [
     { key: "board", label: "Board · tasks, running, then completed", capacity: 3, unit: "task" },
     { key: "mailbox", label: "checker’s mailbox · not yet stored", capacity: 1, unit: "message" },
-    { key: "lead", label: "lead’s mailbox · idle notices", capacity: 3, unit: "notice" },
+    { key: "lead", label: "lead’s Session · each idle notice, then its answer", capacity: 6, unit: "entry" },
   ],
   controls: [
     {

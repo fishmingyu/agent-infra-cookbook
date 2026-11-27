@@ -3,41 +3,23 @@
 // complete and what it cost. Elapsed time falls with more slots, down to the slowest clerk's; the clerks' requests
 // stay twelve however many run at once.
 import { watchEdges } from "./edges.mjs";
-import { ITEMS } from "./film-swarm.mjs";
+import { ANSWER, ITEMS, swarmSchedule } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
 import { PHONE_QUERY } from "./timeline.mjs";
 
+// The schedule is the Run trace's, so the knob, the trace and the diagram keep one clock.
+export { swarmSchedule };
+
 export const SLOTS = ITEMS.length;
 export const START = 3; // the lesson's diagram runs three clerks at a time
-const ANSWER = 2; // the parent reads the table and answers, as the diagram draws it
 // A clerk's row is its total or, for the clerk that failed, the diagram's word for it, each a status pill as the
 // diagram's last frame draws it, so the two figures read alike.
 const UNREADABLE = "Unreadable";
-const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
 export const COLUMNS = ITEMS.reduce((sum, { time }) => sum + time, 0) + ANSWER;
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const title = (item) => item[0].toUpperCase() + item.slice(1);
-
-// The schedule run_swarm keeps with `maxRunning` slots. Items start in item order while a slot is free, and the next
-// item waiting takes the slot of the clerk that stops first; on a tie, the lower slot. Each lane is an item's slot,
-// start and end; `table` is when the last clerk stops and the table is complete, `answer` when the parent has read it.
-export function swarmSchedule(maxRunning) {
-  const free = Array.from({ length: maxRunning }, (_, slot) => ({ slot, at: 0 }));
-  const lanes = ITEMS.map(({ item, time, answer, error }, index) => {
-    free.sort((a, b) => a.at - b.at || a.slot - b.slot);
-    const { slot, at } = free.shift();
-    free.push({ slot, at: at + time });
-    return { item, index, slot, start: at, end: at + time, answer, error };
-  });
-  const table = Math.max(...lanes.map((lane) => lane.end));
-  return {
-    lanes, table, answer: table + ANSWER, requests: ITEMS.length * REQUESTS,
-    waiting: lanes.filter((lane) => lane.start > 0).length,
-    atOnce: Math.min(maxRunning, ITEMS.length),
-  };
-}
 
 // The sentence under the figure: how many items wait for a slot, and what sets the time the table is complete.
 export function slotsLine(maxRunning) {

@@ -126,6 +126,31 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
 
+test("the keyed replay carries the operation ID from attempt 1, as examples/16_durable.py's call does", () => {
+  // The example's model calls record_order once, with its key, so the first write stores the order under it.
+  const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
+  const call = offline.slice(offline.indexOf("def durable_chat")).match(/reply\(calls=\[\('record_order', \{'operation_id': '([\w-]+)'\}\)\]\)/);
+  assert.ok(call, "durable_chat calls record_order with an operation_id");
+  const figure = flowMarkup("durable");
+  assert.ok(figure.includes(`order 41 · key ${call[1]}`));
+  // From the replay's first frame, the journal's call and the order it stored both carry the key; the order the
+  // unkeyed run stored, and the second one, are gone, before attempt 2 sends the same key.
+  const replay = frames("durable").filter((state) => state.stage === "Repeat, keyed");
+  for (const state of replay) {
+    assert.ok(state.things.callKeyed.show && !state.things.call.show, state.caption);
+    assert.ok(state.things.firstKeyed.show && !state.things.first.show && !state.things.second.show, state.caption);
+    assert.deepEqual(state.things.callKeyed.at, frames("durable")[1].things.call.at);
+  }
+  const sent = replay.findIndex((state) => state.things.keyed.show);
+  assert.ok(sent > 0, "the key is on the call before attempt 2 sends it");
+  assert.match(replay[sent].caption, /^Attempt 2 sends the same operation ID\.$/);
+  const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
+  assert.match(found.caption, /^The order system finds order 41 under it/);
+  // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
+  for (const state of frames("durable").filter((state) => state.stage !== "Repeat, keyed"))
+    assert.ok(!state.things.callKeyed.show && !state.things.firstKeyed.show, state.caption);
+});
+
 test("a pending decision outlives the worker and binds to the call it is for", () => {
   const run = frames("approvals");
   const stopped = atEnd("approvals", "Worker stops");

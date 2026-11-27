@@ -143,7 +143,7 @@ function programScene(_id, spec, _cell, item) {
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
 // Session, side by side; the Board's task list stands under them. Nothing joins them: what moves is drawn moving.
-const CHIP = { user: "you", notice: "runtime", tool: "tool" };
+const CHIP = { user: "you", assistant: "model", notice: "runtime", tool: "tool" };
 function teamScene(_id, spec, _cell, item) {
   const of = (kind, owner) => spec.cells.filter(c => c.kind === kind && (!owner || c.member === owner));
   const head = def => {
@@ -158,7 +158,8 @@ function teamScene(_id, spec, _cell, item) {
   };
   const entry = def => {
     const [, state] = item(def.id);
-    return `<div class="team-row${def.role === "user" ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
+    // What a person or a model writes is prose; a notice's header and a tool's call are code.
+    return `<div class="team-row${["user", "assistant"].includes(def.role) ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
       <span class="team-text">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
   };
   // What a task needs and who holds it at which revision stand together, columns of the row on a wide card and one

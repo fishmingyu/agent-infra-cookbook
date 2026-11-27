@@ -1,5 +1,6 @@
 import { ASYNC_RUN } from "./film-async.mjs";
 import { COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
+import { swarmSchedule } from "./film-swarm.mjs";
 
 // The diagrams show one mechanism at a time. The corresponding films retain the full event traces
 // and alternative settings. Within a diagram, a frame changes only the cells named in that frame.
@@ -36,6 +37,8 @@ export const programCode = 'total = 0\nfor person in members():\n    row = expen
 const dollars = amount => "$" + amount.toLocaleString("en-US");
 const capital = name => name[0].toUpperCase() + name.slice(1);
 const word = n => ["zero", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
+// Agent Swarm's schedule with the diagram's three slots.
+const SWARM = swarmSchedule(3);
 const programTotal = programMembers.reduce((sum, [, amount]) => sum + amount, 0);
 // What the user asks and the model answers in examples/20_programmatic.py, as it sends and prints them.
 export const programAsk = "Total the approved expenses for my team.";
@@ -316,25 +319,22 @@ export const lessonDiagrams = {
     ],
   },
   // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
-  // start and finish in the example's order; the hardware receipts are unreadable and that clerk fails.
+  // start and finish in the example's order; the hardware receipts are unreadable and that clerk fails. The bars are
+  // the schedule the Run trace and the knob draw (swarmSchedule), so the three agree on every time.
   swarm: {
     title: "Six July Categories, Three Clerks at a Time",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
-    columns: 9,
-    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    columns: SWARM.answer,
+    ticks: Array.from({ length: SWARM.answer + 1 }, (_, tick) => String(tick)),
     axis: "Time Units",
     rows: [row("Parent", "loop"), row("Slot 1"), row("Slot 2"), row("Slot 3")],
     cells: [
-      bar("parent-wait", 0, 0, 7, "Waiting for the table"),
-      bar("parent-join", 0, 7, 2, "Answer"),
-      bar("travel", 1, 0, 3, "Travel"),
-      bar("training", 1, 3, 4, "Training"),
-      bar("meals", 2, 0, 2, "Meals"),
-      bar("hardware", 2, 2, 2, "Hardware"),
-      bar("office", 2, 4, 2, "Office"),
-      bar("software", 3, 0, 5, "Software"),
+      bar("parent-wait", 0, 0, SWARM.table, "Waiting for the table"),
+      bar("parent-join", 0, SWARM.table, SWARM.answer - SWARM.table, "Answer"),
+      ...[...SWARM.lanes].sort((a, b) => a.slot - b.slot || a.start - b.start)
+        .map(({ item, slot, start, end }) => bar(item, slot + 1, start, end - start, capital(item))),
     ],
     stages: [
       stage("Start Three",
@@ -362,10 +362,10 @@ export const lessonDiagrams = {
       stage("Join",
         frame("Every clerk has stopped, so the parent gets **one table of six rows**, in item order.", {
           "parent-wait": state("6 rows", "ok"), "parent-join": state("Reading"),
-        }, { time: 7, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
-        frame("Five totals and one error. Elapsed time is **the longest lane**; cost is all 12 clerk requests and the parent’s 2.", {
+        }, { time: SWARM.table, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
+        frame("Five totals and one error. Elapsed time follows **the longest lane**; cost is all 12 clerk requests and the parent’s 2.", {
           "parent-join": state("5 of 6 totals", "ok"),
-        }, { time: 9, during: "The parent **reads the table**." })),
+        }, { time: SWARM.answer, during: "The parent **reads the table**." })),
     ],
   },
   // examples/18_planning.py, frame by frame: steps a and b read sources A and B, and compare needs both. is_fresh
@@ -532,8 +532,9 @@ export const lessonDiagrams = {
   // one teammate runs at a time. The checker's claim of T3 is refused and it goes idle; the drafter claims and
   // publishes T1 and T2, then messages the checker, which is idle: the message waits for the run slot, then starts the
   // checker's second run on the same Session, which claims and publishes T3. Each run that ends reaches the lead as an
-  // idle notice, through the lead's mailbox into its Session. tests/book_multi_agent_examples.test.mjs runs the
-  // example and compares.
+  // idle notice, through the lead's mailbox into its Session, and wakes the lead: twice it has nothing to do and
+  // answers "Waiting for the team.", as the example prints; the third brings the shutdowns.
+  // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   teams: {
     title: "The July Report, Drafted and Checked by a Team",
     cells: [
@@ -546,7 +547,9 @@ export const lessonDiagrams = {
       mail("checker-mail", "checker", "from: drafter", "travel total includes the refund"),
       entry("lead-task", "lead", "user", "Prepare the July report"),
       entry("lead-heard-1", "lead", "notice", "[Teammate idle] checker", "T3 needs T1 and T2 first; I will check once they are published."),
+      entry("lead-said-1", "lead", "assistant", "Waiting for the team."),
       entry("lead-heard-2", "lead", "notice", "[Teammate idle] drafter", "Drafted travel (840) and meals (210)."),
+      entry("lead-said-2", "lead", "assistant", "Waiting for the team."),
       entry("lead-heard-3", "lead", "notice", "[Teammate idle] checker", "Totals check: 1050. Travel 840 includes the 60 refund."),
       entry("checker-task", "checker", "user", "Check T3 once T1 and T2 are published"),
       entry("checker-refused", "checker", "tool", "claim_task T3 refused", "dependencies are not completed"),
@@ -578,12 +581,16 @@ export const lessonDiagrams = {
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
         }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
-        frame("With nothing it can do, the checker answers and **goes idle**. Its answer reaches the lead as an **idle notice**.", {
-          checker: state("Idle", "quiet", ""), "lead-heard-1": state("", "ok"),
-        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-1"] })),
+        frame("With nothing it can do, the checker answers and **goes idle**. Its answer reaches the lead as an **idle notice**, which **wakes the lead**.", {
+          checker: state("Idle", "quiet", ""), "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-1", "lead"],
+          cascade: [["lead-heard-1"], ["lead"]] }),
+        frame("The lead has nothing to do yet. It answers **Waiting for the team.** and waits for mail again.", {
+          "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
+        }, { cascade: [["lead-heard-1", "lead-said-1"], ["lead"]] })),
       stage("Drafts",
         frame("The slot is free, so the drafter runs. It claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
-          drafter: state("Running", "active", "claim_task × 2"), "lead-heard-1": shown(),
+          drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2 at revision 0")], cascade: [["t1"], ["t2"]] }),
         frame("It reads the expenses and publishes **both sections**. Each task completes in the same step as its section.", {
@@ -595,14 +602,18 @@ export const lessonDiagrams = {
           drafter: state("Running", "active", "send_message"), "checker-mail": state("", "active"),
           checker: state("Waiting", "quiet", ""),
         }, { transfers: [byLane("drafter", "checker-mail", "send_message")], then: ["checker"] }),
-        frame("The drafter’s run ends. It **goes idle**, and its answer reaches the lead the same way.", {
-          drafter: state("Idle", "quiet", ""), "lead-heard-2": state("", "ok"),
-        }, { transfers: [byLane("drafter", "lead-mail", "idle notice")], then: ["lead-heard-2"] })),
+        frame("The drafter’s run ends. It **goes idle**, and its answer **wakes the lead** the same way.", {
+          drafter: state("Idle", "quiet", ""), "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("drafter", "lead-mail", "idle notice")], then: ["lead-heard-2", "lead"],
+          cascade: [["lead-heard-2"], ["lead"]] }),
+        frame("The totals have not come, so the lead answers **Waiting for the team.** again.", {
+          "lead-heard-2": shown(), "lead-said-2": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
+        }, { cascade: [["lead-heard-2", "lead-said-2"], ["lead"]] })),
       stage("Wake",
         // The note rises from the mailbox into the Session's last row, just over it; the checker runs once it is stored.
         frame("The slot is free. The team stores the message in the checker’s Session as a notice and resumes it: **its second run** starts there.", {
           checker: state("Running", "active", ""), "checker-mail": state("", "idle"),
-          "checker-note": state("", "ok"), "lead-heard-2": shown(),
+          "checker-note": state("", "ok"), "lead-said-2": shown(),
         }, { transfers: [down("checker-mail", "checker-note", "notice")], then: ["checker"] }),
         frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
           checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
@@ -613,9 +624,10 @@ export const lessonDiagrams = {
           checker: state("Running", "active", "publish_task T3"),
           t3: state("Completed", "ok", "checker · revision 2"),
         }, { transfers: [down("checker", "t3", "publish T3")] }),
-        frame("The checker goes idle, and the lead hears **Totals check: 1050**.", {
-          checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"),
-        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-3"] }),
+        frame("The checker goes idle, and its notice wakes the lead with **Totals check: 1050**.", {
+          checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-3", "lead"],
+          cascade: [["lead-heard-3"], ["lead"]] }),
         frame("The lead **shuts both teammates down**.", {
           lead: state("Running", "active", "shutdown_teammate × 2"), "lead-heard-3": shown(),
           checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
