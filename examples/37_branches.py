@@ -1,5 +1,6 @@
-"""Always-offline: fork a conversation at its first draft and rewind it, printing what each session sends next;
-then independent exploration branches and one paid handoff adopted onto a later target.
+"""Phase 4, offline: fork a conversation at its first draft and rewind it. The first four lines are the Branches
+lesson's: what each session sends next, and that the formal draft stays stored. The rest go further, into
+exploration branches and one paid summary handed from one branch to another (docs/reference/branches.md).
 """
 
 from pathlib import Path

@@ -113,6 +113,17 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.equal(unrelated.figure.split("sf-seg is-needed").length - 1, 3);  // one in each row, one in the legend
   assert.ok(!unrelated.figure.includes("refused") && !unrelated.figure.includes("is-window"));
   assert.equal(unrelated.figure.split("sf-bar is-open").length - 1, 2);
+  // A part names itself on its segment only where its whole name fits, measured in its own font, so on a phone
+  // "handbook.md" is never cut to "handbook.m" (R06); a narrower part leaves its name to the legend.
+  const code = readFileSync(new URL("../book/learn/lead-ins.mjs", import.meta.url), "utf8");
+  assert.match(code, /segment\.classList\.toggle\("is-unnamed", nameWidth\(segment\) \+ 6 > segment\.clientWidth\)/);
+  assert.match(code, /const style = getComputedStyle\(segment, "::after"\);/);
+  const style = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
+  assert.match(style, /\.sf-bar > \.sf-seg\.is-unnamed::after \{ visibility: hidden; \}/);
+  // Where that part is its row's only one, and nothing else there is named under the bar, it is named under its
+  // segment instead, as a narrow part is.
+  assert.match(code, /const under = unnamed\.length === 1 && !row\.querySelector\("\.sf-seg\[data-under\]"\);/);
+  assert.match(style, /\.sf-bar > \.sf-seg\.is-unnamed\.is-under::after \{\n\s+inset: auto; left: 50%; top: calc\(100% \+ 3px\);/);
   // An abbreviation is spelled out where it first appears.
   // The lesson's own title is the full name and the line beside it gives the letters, so the first section needs
   // no heading: it says what MCP is, and the picture of the parts follows.

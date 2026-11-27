@@ -57,10 +57,12 @@
   content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
   white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans); color: var(--series-ink, var(--ink));
 }
-/* A segment names itself only where a short name fits whole; a narrower one leaves its part to the legend, so no
-   name is shown cut. */
+/* A segment names itself only where its whole name fits, as measured once it is drawn (lead-ins.mjs `fitStills`); a
+   narrower one leaves its part to the legend, so no name is shown cut. Until then, one too narrow for any name shows
+   none. */
 .sf-bar > .sf-seg[data-name] { container-type: inline-size; }
 @container (width < 42px) { .sf-bar > .sf-seg[data-name]::after { visibility: hidden; } }
+.sf-bar > .sf-seg.is-unnamed::after { visibility: hidden; }
 .sf-bar-note { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .sf-bar-note.is-over { font-weight: 600; color: var(--danger); }
 .sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 6px; padding-left: 166px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
@@ -728,6 +730,13 @@
 }
 .sf-bar-row.has-cache .sf-seg[data-under]::after { top: calc(100% + 13px); }
 .sf-bar-row.has-under { margin-bottom: 14px; }
+/* A part whose name, measured once drawn, does not fit its segment names itself under it in the same way, where its
+   row names nothing else there (lead-ins.mjs `fitStills`). */
+.sf-bar > .sf-seg.is-unnamed.is-under::after {
+  inset: auto; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); display: block; visibility: visible;
+  white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted);
+}
+.sf-bar-row.has-named-under { margin-bottom: 14px; }
 .sf-bar-row.has-cache.has-under { margin-bottom: 26px; }
 .sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
 .sf-cache-key { width: 22px; height: 7px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px; }

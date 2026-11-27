@@ -486,7 +486,7 @@ const LEAD = {
             "Team lunches and drinks go under category code 6410.", "# Training",
             "Conference fees for staff abroad go under category code 7120.", "Courses need approval from your manager.",
             "# Mileage", "Claim mileage for a private car at 0.30 EUR per kilometre.",
-            ["It must be filed within 30 days.", "listed"], "# Receipts", "Every expense needs an itemized receipt.",
+            ["It must be filed within 30 days.", "listed"], "# Receipts", "Every expense needs an itemised receipt.",
             ["A card statement is not a receipt.", "listed"])],
           // A question wraps, as a line of the file does, so none is cut on a phone.
           ["The questions", `<div class="sf-doc">${["Is a cab to the airport covered?", "What goes under code 6420?",
@@ -986,11 +986,32 @@ export const leadSections = (id) => [...(LEAD[id]?.before || []), ...(LEAD[id]?.
 
 // A still picture drawn at a fixed size (a map of parts, a round trip, a stream, a row of parts) that is wider than
 // the box it stands in is scaled to that box, so nothing of it is cut or hidden past the edge; it is never drawn
-// larger. It refits when the page's column changes width. Returns a function that stops it refitting.
+// larger. A part of a bar names itself on its segment only where its whole name fits there, measured in the font it
+// is drawn in; a narrower part leaves its name to the legend, so no name is shown cut. Both refit when the page's
+// column changes width, and the names once the book's fonts have loaded. Returns a function that stops it refitting.
 const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream, .sf-flowline";
 export function fitStills(root) {
   const pictures = [...root.querySelectorAll(FIXED_SIZE)].filter((node) => !node.parentElement.closest(FIXED_SIZE));
-  if (!pictures.length) return () => {};
+  const named = [...root.querySelectorAll(".sf-bar > .sf-seg[data-name]")];
+  if (!pictures.length && !named.length) return () => {};
+  const measure = document.createElement("canvas").getContext("2d");
+  const nameWidth = (segment) => {
+    const style = getComputedStyle(segment, "::after");
+    measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return measure.measureText(segment.dataset.name).width;
+  };
+  // A row whose one part is too narrow for its name, and which names no other part under its bar, names that part
+  // under its segment, as a narrow part always is (`data-under`); elsewhere such a part leaves its name to the legend.
+  const fitNames = () => {
+    for (const segment of named) segment.classList.toggle("is-unnamed", nameWidth(segment) + 6 > segment.clientWidth);
+    for (const row of new Set(named.map((segment) => segment.closest(".sf-bar-row")))) {
+      const unnamed = [...row.querySelectorAll(".sf-seg.is-unnamed")];
+      const under = unnamed.length === 1 && !row.querySelector(".sf-seg[data-under]");
+      unnamed.forEach((segment) => segment.classList.toggle("is-under", under));
+      row.classList.toggle("has-named-under", under);
+    }
+  };
+  document.fonts?.ready.then(() => { if (root.isConnected) fitNames(); });
   const fit = () => {
     for (const node of pictures) node.style.zoom = "";
     const zooms = pictures.map((node) => {
@@ -1002,6 +1023,7 @@ export function fitStills(root) {
       return width > room + 0.5 ? room / width : 1;
     });
     pictures.forEach((node, index) => { if (zooms[index] < 1) node.style.zoom = String(zooms[index]); });
+    fitNames();
   };
   let width = -1;
   const column = new ResizeObserver(([entry]) => {

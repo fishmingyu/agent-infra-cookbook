@@ -143,6 +143,11 @@ test("Branches draws the fork and the rewind examples/37_branches.py makes, and 
       assert.equal(state.hide.includes("forkReply"), !state.things.a3.show, state.caption);
       if (state.things.u3.show) assert.ok(!state.hide.includes("fork"), state.caption);
     }
+    // The Run tab says which of the example's lines are the lesson's: the first four, what the page draws and lists.
+    const about = read("examples/37_branches.py").split('"""')[1].split("\n\n")[0].replace(/\s+/g, " ");
+    assert.match(about, /The first four lines are the Branches lesson's: what each session sends next, and that the formal draft stays stored\./);
+    assert.deepEqual(branched.split("\n").slice(0, 4).map((line) => line.split(":")[0]),
+      ["session 1 sends", "session 2 sends", "session 1 after the rewind sends", "formal draft still stored"]);
     // The code card shows the fork and the rewind, each marked in its stage.
     assert.deepEqual(lesson("branches").code, ["agent/context/branches.py::BranchJournal.fork",
       "agent/context/branches.py::BranchSession.rewind"]);

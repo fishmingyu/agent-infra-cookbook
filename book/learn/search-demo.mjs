@@ -27,7 +27,7 @@ Claim mileage for a private car at 0.30 EUR per kilometre.
 It must be filed within 30 days.
 
 # Receipts
-Every expense needs an itemized receipt.
+Every expense needs an itemised receipt.
 A card statement is not a receipt.`;
 
 export const CONCEPTS = {
@@ -62,7 +62,7 @@ export const CONTEXTS = {
   "Claim mileage for a private car at 0.30 EUR per kilometre.":
     "The Mileage section of the July expense handbook: the rate for a private car.",
   "It must be filed within 30 days.": "The Mileage section of the July expense handbook: the deadline for a mileage claim.",
-  "Every expense needs an itemized receipt.":
+  "Every expense needs an itemised receipt.":
     "The Receipts section of the July expense handbook: the receipt every claim needs.",
   "A card statement is not a receipt.": "The Receipts section of the July expense handbook: what is not a receipt.",
 };

@@ -376,8 +376,9 @@ export function mountPlayer(root) {
     input.max = String(count);
     input.value = String(where.at + 1);
     input.style.setProperty("--fill", `${((where.at + 1) / count) * 100}%`);
+    // An event's label may stand on two lines in its row; the slider reads it out as one.
     input.setAttribute("aria-valuetext",
-      event ? `${where.at + 1} of ${count}: ${event.label}` : `Not started, ${count} events`);
+      event ? `${where.at + 1} of ${count}: ${event.label.replace(/\s+/g, " ")}` : `Not started, ${count} events`);
     timecode(el, where.at, count - 1);
     el.querySelector('[data-tw="frame-back"]').disabled = where.at < 0;
     el.querySelector('[data-tw="frame-next"]').disabled = where.at >= count - 1;
