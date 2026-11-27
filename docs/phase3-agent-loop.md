@@ -89,8 +89,10 @@ current one in front of the messages, and a session never stores it:
 uv run python -m examples.47_system_prompt --offline
 ```
 
-The example replaces `agent.system_prompt` between two requests and prints the
-roles each request carries and the roles the session holds.
+The example sets `agent.system_prompt` once, asks two questions in one session,
+and prints the roles each request carries and the roles the session holds: the
+second request carries the rule, then the three messages so far, and the session
+holds no system message.
 
 ## Stream the loop
 

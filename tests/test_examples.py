@@ -553,9 +553,25 @@ def test_system_prompt_example_sends_the_current_rule_and_stores_no_system_messa
     assert capsys.readouterr().out.splitlines() == [
         'system:    Answer in one sentence.', 'user:      What is a context window?',
         'request:   system, user', 'assistant: The text a model can read at once.',
-        'system:    Answer in French.', 'user:      And what is a token?',
-        'request:   system, user, assistant, user', 'assistant: Un morceau de mot que le modèle lit.',
+        'user:      And what is a token?',
+        'request:   system, user, assistant, user', 'assistant: A piece of a word the model reads.',
         'session:   user, assistant, user, assistant']
+
+
+def test_stream_example_prints_each_piece_and_the_call_only_once_the_stream_has_ended(capsys):
+    runpy.run_module("examples.67_stream_pieces", run_name="__main__")
+    assert capsys.readouterr().out.splitlines() == [
+        'user:      Compute 2 + 3.', 'text:      "Let me "', 'text:      "add those."',
+        'call:      add (its arguments follow)', r'arguments: "{\"a\": 2, "', r'arguments: "\"b\": 3}"',
+        'finish:    tool_calls', 'complete:  add({"a": 2, "b": 3}) may run now', 'content:   "Let me add those."']
+
+
+def test_message_history_example_finds_the_name_only_in_a_request_that_carries_it(capsys):
+    runpy.run_module("examples.66_message_history", run_name="__main__")
+    out = capsys.readouterr().out.split("---- send history: no ----")
+    assert "request 2: user, assistant, user" in out[0] and "assistant: Your name is Ada." in out[0]
+    assert "request 2: user\n" in out[1] and "assistant: I don't know your name." in out[1]
+    assert all("list:      user, assistant, user, assistant" in half for half in out)
 
 
 def test_request_pipeline_routes_discovers_and_restores_the_owned_state(capsys):
@@ -672,11 +688,11 @@ def test_retries_example_waits_what_retry_after_says_backs_off_from_a_503_and_pa
     waited = re.fullmatch(r"  request 1, attempt 3 after (\d\.\d) s: 200 OK", lines[5])
     assert planned and 0.8 <= float(planned[1]) <= 1.0
     assert waited and 0.7 <= float(waited[1]) <= 1.3
-    assert re.fullmatch(r"  request 1, attempt 2 after 0\.[23] s: 503 Service Unavailable", lines[3])
+    assert re.fullmatch(r"  request 1, attempt 2 after 2\.[01] s: 503 Service Unavailable", lines[3])
     assert lines[:3] + lines[6:] == [
         "you: Sort the July receipts by category.",
-        "  request 1, attempt 1: 429 Too Many Requests, retry-after-ms: 200",
-        "  client: HTTP 429: Rate limit exceeded; retrying in 0.2s (1/2)",
+        "  request 1, attempt 1: 429 Too Many Requests, retry-after: 2",
+        "  client: HTTP 429: Rate limit exceeded; retrying in 2.0s (1/2)",
         "  loop: read_receipts(month='July') -> 3 receipts",
         "  request 2, attempt 1: 400 Bad Request",
         "stopped: HTTP 400: Invalid request",

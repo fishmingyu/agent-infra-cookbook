@@ -97,7 +97,7 @@ the [learning path and reference map](docs/learning-path.md): ten stages,
 
 | Phase | What you build | Example |
 | --- | --- | --- |
-| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing, streaming and retries | `01_chat`, `02_stream`, `54_retries` |
+| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing, message history, streaming and retries | `01_chat`, `02_stream`, `66_message_history`, `67_stream_pieces`, `54_retries` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
@@ -152,6 +152,8 @@ server, preserving usage when cancellation or validation withholds a decision.
 `60_optimize_prompt` and `61_skills_from_experience` are always offline; a scripted model follows an instruction only when the prompt or a skill holds it.
 `62_evolve_program` and `63_self_edit` are always offline and grade each candidate in a subprocess of its own.
 `64_resolved` and `65_final_state` are always offline; scripted agents fix the July export or move receipts, and graders the agents cannot reach decide.
+`66_message_history` is always offline; a scripted model answers from what each request carries.
+`67_stream_pieces` is always offline; a scripted provider streams a sentence and a call in pieces.
 
 ## How the code is organized
 

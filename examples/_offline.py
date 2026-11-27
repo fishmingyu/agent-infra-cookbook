@@ -325,11 +325,10 @@ def arithmetic_stream():
 
 
 def system_prompt_chat():
-    """Answer as the system message of each request asks: in one sentence, or in French."""
+    """Answer as the system message of each request asks: in one sentence."""
     answers = {
         ("Answer in one sentence.", "What is a context window?"): "The text a model can read at once.",
         ("Answer in one sentence.", "And what is a token?"): "A piece of a word the model reads.",
-        ("Answer in French.", "And what is a token?"): "Un morceau de mot que le modèle lit.",
     }
 
     def respond(messages, **kwargs):
