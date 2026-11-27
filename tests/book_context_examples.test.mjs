@@ -122,3 +122,24 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     const end = frames("compaction").at(-1).things;
     assert.ok(end.stored.set.entry > 0 && end.sent.set.sum === end.stored.set.entry);
   });
+
+const branched = example("37_branches");
+test("Branches draws the fork and the rewind examples/37_branches.py makes, and what each session sends next",
+  { skip: skip(branched) }, () => {
+    const printed = (who) => branched.match(new RegExp(`^${who} sends: (.*)$`, "m"))[1].split(" | ");
+    // The still section after the figure lists, in three columns, what the example prints for each session.
+    const after = leadSections("branches").find((section) => section.title === "What each session sends next");
+    const columns = after.figure.split('<div class="sf-list">').slice(1)
+      .map((list) => [...list.matchAll(/<\/span><span>([^<]+)<\/span>/g)].map(([, words]) => words));
+    assert.deepEqual(columns, [printed("session 1"), printed("session 2"), printed("session 1 after the rewind")]);
+    // The figure holds the same six messages, and the rewind leaves the formal draft stored.
+    const figure = flowMarkup("branches");
+    for (const words of new Set([...printed("session 1"), ...printed("session 2")])) assert.ok(figure.includes(words), words);
+    assert.match(branched, /^formal draft still stored: True$/m);
+    const end = frames("branches").at(-1).things;
+    assert.ok(end.a2.show && end.first.at[0] === end.a1.at[0]);
+    // The code card shows the fork and the rewind, each marked in its stage.
+    assert.deepEqual(lesson("branches").code, ["agent/context/branches.py::BranchJournal.fork",
+      "agent/context/branches.py::BranchSession.rewind"]);
+    assert.deepEqual(Object.keys(lesson("branches").codeSteps), flowStages("branches").map((stage) => stage.name));
+  });

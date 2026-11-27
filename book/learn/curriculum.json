@@ -1178,7 +1178,7 @@
       "short": "Branches",
       "summary": "Try another direction from an earlier point.",
       "minutes": 5,
-      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message before that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
+      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message up to and including that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
       "concepts": [
         {
           "title": "Only between batches",
@@ -1191,13 +1191,20 @@
       ],
       "source": "agent/context/branches.py",
       "code": [
-        "agent/context/branches.py::BranchJournal.fork"
+        "agent/context/branches.py::BranchJournal.fork",
+        "agent/context/branches.py::BranchSession.rewind"
       ],
       "codeSteps": {
         "Fork": [
           [
             "id = uuid4().hex",
             "return BranchSession(self, branch)"
+          ]
+        ],
+        "Rewind": [
+          [
+            "self.journal._lineage(db, head, complete=True)",
+            "self._adopt(changed)"
           ]
         ]
       },

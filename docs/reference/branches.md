@@ -80,6 +80,7 @@ tree.publish_summary(job["id"], barrier)
 The source needs evidence after the common ancestor; an empty delta is rejected
 before model dispatch. The target needs an existing user history, because context
 metadata cannot start a conversation. The [complete always-offline example](../../examples/37_branches.py)
+first forks a toast conversation at its first draft and rewinds the first session there, then
 runs a real fixture tool, captures one authored summary, advances the target,
 holds default publication, and explicitly adopts the known artifact. Its counters
 and usage are fixtures rather than live-model quality or timing measurements.

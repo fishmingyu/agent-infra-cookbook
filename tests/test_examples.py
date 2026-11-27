@@ -452,6 +452,9 @@ def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(cap
     from importlib import import_module
     import_module('examples.37_branches').main()
     assert capsys.readouterr().out == (
+        'session 1 sends: Write a toast | First draft | More formal | Formal draft\n'
+        'session 2 sends: Write a toast | First draft | Shorter | Short draft\n'
+        'session 1 after the rewind sends: Write a toast | First draft\nformal draft still stored: True\n'
         'shared prefix nodes: 5\nsource tool effects: 1\nchanged target holds publication: True\n'
         'stored role: branch_summary\nsource branch unchanged: True\nsummary calls: 1; known summary usage: 80\n'
         'resumed target: Continue the current request.\nsource effects after handoff: 1\n')
