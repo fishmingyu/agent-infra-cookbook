@@ -737,20 +737,20 @@ const LEAD = {
     ],
   },
   // A tool result stays in the conversation, so what a coding agent reads and writes is sent again with every
-  // later request: four ways to fix one line of a 400-line file, on one scale.
+  // later request: two ways to fix one line of a 400-line file, each read then written, on one scale.
   workspace: {
     before: [
       {
         title: "A file in every request",
-        sub: "What reading or writing a whole file costs",
+        sub: "What reading or writing a 400-line file costs",
         text: "A tool result stays in the conversation, so it goes with **every later request**. A whole file read once is sent again on each turn.",
         figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
           { window: false, note: "10,200 tokens" }],
+          ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
+            ["", 9000, "assistant"]], { window: false, note: "19,200 tokens" }],
           ["Search, then read 2 lines", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"]],
             { window: false, note: "1,350 tokens" }],
-          ["Then write the file back", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
-            ["", 9000, "assistant"]], { window: false, note: "10,350 tokens" }],
-          ["Or replace one line", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
+          ["Then replace one line", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
             ["", 120, "assistant"]], { window: false, note: "1,470 tokens" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["tool", "tool result"],
             ["assistant", "the model’s tool call"])}`,
@@ -767,7 +767,7 @@ const LEAD = {
       {
         title: "Paths stay in the workspace",
         sub: "What the file tools refuse",
-        text: "A path that leaves the workspace, through **..**, an absolute path or a link, is **refused**. So is a write to .git.",
+        text: "A path that leaves the workspace, by going up a directory, by an absolute path or through a link, is **refused**. So is a write to .git.",
       },
     ],
   },
@@ -778,7 +778,7 @@ const LEAD = {
       {
         title: "A test says what went wrong",
         sub: "A failure is the next instruction",
-        text: "After a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
+        text: "Before and after a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
         figure: doc("python3 -m unittest -q", ["FAIL: test_the_total_counts_every_expense", "listed"],
           "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
           ["exit code 1", "body"]),
@@ -815,7 +815,6 @@ const LEAD = {
     before: [
       {
         title: "A way back for files",
-        sub: "What a fork does for a conversation",
         text: "A fork starts again from an earlier message. A **checkpoint** keeps each file as it was when a message arrived, so its **changes can be undone**.",
       },
     ],
@@ -823,7 +822,7 @@ const LEAD = {
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",
-        text: "A file that a **command** writes, or that **you** edit, is not saved first. A restore leaves it as it is.",
+        text: "A file that only a **command** or **you** changed is not saved. A restore leaves it as it is.",
       },
     ],
   },

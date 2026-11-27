@@ -4369,8 +4369,8 @@
           "text": "A read returns each line with its number and says where the file goes on, so the next read can start there."
         },
         {
-          "title": "Refused, not guessed",
-          "text": "When the old text occurs twice or not at all, nothing is written. The model is told how many times it occurs."
+          "title": "Refused with a count",
+          "text": "When the old text occurs twice, or nowhere, nothing is written. The model is told how many times it occurs, and to add lines around it."
         }
       ],
       "source": "agent/tools/files.py",
@@ -4422,14 +4422,14 @@
       "concepts": [
         {
           "title": "The exit code decides",
-          "text": "A run passes when its exit code is 0, not when its output looks right or the model says it is done."
+          "text": "A run passes when its exit code is 0. Output that looks right, or a model that says it is done, proves nothing."
         },
         {
-          "title": "Every run is paid again",
-          "text": "Each run’s output goes with every later request, so a quiet test command keeps a long loop affordable."
+          "title": "The model decides when",
+          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. This one reads the **last exit code** first."
         }
       ],
-      "source": "examples/50_workspace.py",
+      "source": "agent/tools/shell/command.py",
       "code": [
         "examples/50_workspace.py::model"
       ],
@@ -4519,7 +4519,7 @@
         ]
       },
       "doc": "docs/reference/safety.md",
-      "example": "uv run python -m examples.08_safety",
+      "example": "uv run python -m examples.68_commands",
       "reading": [
         {
           "source": "Claude Code",
@@ -4531,7 +4531,7 @@
           "source": "Codex",
           "title": "Codex: commands in a workspace sandbox",
           "note": "Sandbox",
-          "href": "https://developers.openai.com/codex/sandboxing"
+          "href": "https://learn.chatgpt.com/docs/sandboxing"
         }
       ],
       "path": "deep-dive",
@@ -4553,7 +4553,7 @@
       "concepts": [
         {
           "title": "Kept outside the workspace",
-          "text": "The copies live in a folder the file tools cannot reach and commands cannot write. They outlast the process."
+          "text": "The copies live in a folder the file tools cannot reach, which must also be where commands cannot write. They outlast the process."
         },
         {
           "title": "Restore is not the model’s",
@@ -4562,8 +4562,8 @@
       ],
       "source": "agent/ext/checkpoints.py",
       "code": [
-        "agent/ext/checkpoints.py::Checkpoints.restore",
-        "agent/ext/checkpoints.py::Checkpoints.save"
+        "agent/ext/checkpoints.py::Checkpoints.save",
+        "agent/ext/checkpoints.py::Checkpoints.restore"
       ],
       "codeSteps": {
         "Save, then write": [
@@ -4632,16 +4632,12 @@
               "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695"
             },
             {
-              "label": "The upper layer: its copy",
+              "label": "Its copy, which edit_file wrote outside it",
               "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,1005"
             },
             {
-              "label": "What diff() lists",
-              "lines": [
-                "**july_report.csv** modified",
-                "-total,,695",
-                "+total,,1005"
-              ]
+              "label": "The diff Kim reads first",
+              "code": "july_report.csv modified\n-total,,695\n+total,,1005"
             }
           ]
         },
@@ -4679,7 +4675,7 @@
             [
               "Copy each file before it changes: checkpoints here, Claude Code",
               "Files the **file tools** change",
-              "A command's writes are not saved"
+              "A file only a command changed is not saved"
             ],
             [
               "An upper layer: this lesson, overlayfs, container images, AgentFS",
@@ -4737,7 +4733,7 @@
         },
         {
           "title": "Pick by what it covers",
-          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, for a copy of its own."
+          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, each by working in a copy of its own."
         }
       ],
       "source": "agent/ext/overlay.py",

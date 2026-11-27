@@ -2358,13 +2358,14 @@ const tracing = {
 // Workspace tools (agent/tools/files.py, examples/50_workspace.py). The model finds the line it needs with a
 // search, reads two lines around it, and changes the file by naming text that occurs once and its replacement.
 // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
-// A call or a result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a
-// line between parts that stand closer than it is long.
-const WS = { files: [20, 20, 300, 276], tools: [400, 20, 250, 276], context: [710, 20, 310, 276] };
-const fileRow = (n) => [170, 64 + n * 40];
-const toolName = (n) => [525, 148 + n * 34];
-const wsInTools = (n = 0) => [525, 78 + n * 32];
-const ctxRow = (n) => [865, 64 + n * 40];
+// The file is the example's report_export.py: 15 lines, with expenses[1:] on line 5 and on line 15. A call or a
+// result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a line
+// between parts that stand closer than it is long.
+const WS = { files: [20, 20, 270, 276], tools: [370, 20, 290, 276], context: [730, 20, 290, 276] };
+const fileRow = (n) => [155, 72 + n * 40];
+const toolName = (n) => [515, 148 + n * 34];
+const wsInTools = (n = 0) => [515, 78 + n * 32];
+const ctxRow = (n) => [875, 72 + n * 40];
 const wsPill = (text, tone = "") => `<span class="flow-pill${tone ? ` ${tone}` : ""}">${text}</span>`;
 const workspace = {
   title: "Find, Read, Replace",
@@ -2373,7 +2374,7 @@ const workspace = {
   frameMs: 1500,
   size: [1040, 316],
   metrics: [
-    { id: "seen", label: "Lines of the file in Context", start: "0 of 400" },
+    { id: "seen", label: "Lines of the file in Context", start: "0 of 15" },
     { id: "changed", label: "Lines changed", start: "0" },
   ],
   parts: [
@@ -2384,17 +2385,17 @@ const workspace = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "call", label: "call", y: 64, from: 710, to: 650 },
-    { id: "result", label: "result", y: 100, from: 650, to: 710 },
-    { id: "read", label: "read", y: 64, from: 400, to: 320 },
-    { id: "lines", label: "lines", y: 100, from: 320, to: 400 },
-    { id: "write", label: "write", y: 236, from: 400, to: 320 },
+    { id: "call", label: "call", y: 64, from: 730, to: 660 },
+    { id: "result", label: "result", y: 100, from: 660, to: 730 },
+    { id: "read", label: "read", y: 64, from: 370, to: 290 },
+    { id: "lines", label: "lines", y: 100, from: 290, to: 370 },
+    { id: "write", label: "write", y: 236, from: 370, to: 290 },
   ],
   things: {
-    head: wsPill("400 lines", "is-there"),
+    head: wsPill("15 lines", "is-there"),
     l4: wsPill("4 · def total(expenses):", "is-there"),
     l5: wsPill("5 · return sum(… expenses[1:])", "is-there"),
-    l212: wsPill("212 · rows = expenses[1:]", "is-there"),
+    l15: wsPill("15 · return expenses[1:]", "is-there"),
     l5new: wsPill(`${MARK.done}5 · return sum(… expenses)`),
     search: wsPill("search_files", "is-there"),
     readTool: wsPill("read_file", "is-there"),
@@ -2407,9 +2408,9 @@ const workspace = {
     got4: wsPill("4 · def total(expenses):", "is-result"),
     got5: wsPill("5 · return sum(… expenses[1:])", "is-result"),
     askEdit: callPill("edit_file", "replace “expenses[1:]”"),
-    twice: wsPill("occurs 2 times: add more of the line", "is-file"),
-    askEdit2: callPill("edit_file", "replace line 5 whole"),
-    edited: wsPill("edited: line 5, 1 line replaced", "is-result"),
+    twice: wsPill("old_text occurs 2 times", "is-file"),
+    askEdit2: callPill("edit_file", "replace “… in expenses[1:])”"),
+    edited: wsPill("from line 5, 1 line replaced", "is-result"),
   },
   stages: [
     {
@@ -2419,14 +2420,14 @@ const workspace = {
           ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
             got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
             edited: wsInTools() }),
-          ...Object.fromEntries([["head", fileRow(0)], ["l4", fileRow(1)], ["l5", fileRow(2)], ["l212", fileRow(4)],
+          ...Object.fromEntries([["head", fileRow(0)], ["l4", fileRow(1)], ["l5", fileRow(2)], ["l15", fileRow(4)],
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
         { active: ["read"] },
         { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
-        { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 400" } },
+        { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 15" } },
       ],
     },
     {
@@ -2436,7 +2437,8 @@ const workspace = {
         { active: ["read"] },
         { caption: "The two lines come back, each with its number.", askRead: { show: false },
           got4: { show: true }, got5: { show: true }, active: ["lines"] },
-        { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "3 of 400" } },
+        // Line 4 came back with the search too: two lines of the file are in Context.
+        { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "2 of 15" } },
       ],
     },
     {
@@ -2445,10 +2447,10 @@ const workspace = {
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
         { active: ["write"] },
-        { caption: "That text is on line 5 and on line 212, so nothing is written.",
-          askEdit: { is: "is-stopped" }, l212: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
+        { caption: "That text is on line 5 and on line 15, so nothing is written.",
+          askEdit: { is: "is-stopped" }, l15: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
         { caption: "The model is told how many times it occurs.", askEdit: { show: false }, twice: { show: true },
-          l212: { is: "" } },
+          l15: { is: "" } },
         { twice: { at: ctxRow(4) }, active: ["result"] },
       ],
     },
@@ -2456,7 +2458,7 @@ const workspace = {
       name: "Unique",
       tag: "fix",
       frames: [
-        { caption: "It names all of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
+        { caption: "It names more of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
         { active: ["write"] },
         { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
           l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
@@ -2469,11 +2471,13 @@ const workspace = {
 
 // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
 // is its evidence. A guess that edits the wrong function leaves the tests failing, and each run's output joins
-// every later request. Reading the function the failure points at, it changes one line, and the tests pass.
-const LOOPED = { loop: [20, 20, 250, 110], tools: [20, 186, 250, 110], sandbox: [370, 216, 300, 80],
+// every later request. Reading the function the failure points at, it puts the guess back and changes one line,
+// and the tests pass. When to answer is the model's choice: this one answers once the last run's exit code is 0.
+// A call rests in the part it goes to, the workspace's calls below the file's lines.
+const LOOPED = { loop: [20, 20, 280, 100], tools: [20, 176, 280, 120], sandbox: [380, 216, 290, 80],
   files: [744, 20, 276, 276] };
-const atLoop = [145, 92], atTools = [145, 252], atSandbox = [520, 262];
-const fixRow = (n) => [882, 64 + n * 40];
+const atLoop = [160, 84], atTools = [160, 248], atSandbox = [525, 264], inFiles = [882, 244];
+const fixRow = (n) => [882, 72 + n * 40];
 const testloop = {
   title: "Run, Read, Fix",
   timeline: true,
@@ -2494,42 +2498,45 @@ const testloop = {
   focus: [],
   gates: [],
   lanes: [
-    { x: 120, from: 130, to: 186 },
-    { x: 170, from: 186, to: 130 },
-    { id: "edit", label: "edit", y: 200, from: 270, to: 744, nameAt: 300 },
-    { id: "run", label: "run", y: 240, from: 270, to: 370 },
-    { id: "out", label: "exit code", y: 276, from: 370, to: 270 },
-    { id: "reads", label: "read", y: 256, from: 670, to: 744 },
+    { x: 130, from: 120, to: 176 },
+    { x: 190, from: 176, to: 120 },
+    { id: "edit", label: "read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
+    { id: "run", label: "run", y: 240, from: 300, to: 380 },
+    { id: "out", label: "exit code", y: 276, from: 380, to: 300 },
+    { id: "reads", label: "import", y: 256, from: 670, to: 744 },
   ],
   things: {
     total: wsPill("total: skips the first expense", "is-there"),
+    totalRead: wsPill("total: skips the first expense", "is-pointer"),
     exporter: wsPill("export: rows and the total", "is-there"),
     tests: wsPill("test: total,585", "is-there"),
-    exportEdited: wsPill("export: changed"),
+    exportEdited: wsPill("export: changed by a guess", "is-notice"),
     totalFixed: wsPill(`${MARK.done}total: adds every expense`),
     run1: callPill("run_command", "run the tests"),
-    running: wsPill("python3 -m unittest -q"),
+    running: wsPill("python3 -B -m unittest -q"),
     fail1: wsPill("exit 1 · total 275, not 585", "is-file"),
     guess: callPill("edit_file", "edit export"),
     run2: callPill("run_command", "run the tests"),
     fail2: wsPill("exit 1 · total 275, not 585", "is-file"),
+    read: callPill("read_file", "read total"),
+    undo: callPill("edit_file", "put export back"),
     fix: callPill("edit_file", "edit total, line 5"),
     run3: callPill("run_command", "run the tests"),
     pass: wsPill(`${MARK.done}exit 0 · OK`, "is-result"),
-    answer: wsPill("fixed: the total adds every expense"),
+    answer: wsPill("“… and the tests pass.”"),
   },
   stages: [
     {
       name: "Run first",
       frames: [
         { caption: "Before it changes anything, the model runs the tests.",
-          ...startHidden({ exportEdited: fixRow(1), totalFixed: fixRow(0), running: atSandbox,
-            fail1: atSandbox, guess: atTools, run2: atTools, fail2: atSandbox, fix: atTools, run3: atTools,
-            pass: atSandbox, answer: atLoop }),
+          ...startHidden({ totalRead: fixRow(0), exportEdited: fixRow(1), totalFixed: fixRow(0), running: atSandbox,
+            fail1: atSandbox, guess: atTools, run2: atTools, fail2: atSandbox, read: atTools, undo: atTools,
+            fix: atTools, run3: atTools, pass: atSandbox, answer: atLoop }),
           total: { at: fixRow(0), show: true, is: "" }, exporter: { at: fixRow(1), show: true, is: "" },
           tests: { at: fixRow(2), show: true, is: "" }, run1: { at: atLoop, show: true } },
         { run1: { at: atTools } },
-        { caption: "The tests run in the sandbox and read the code.", run1: { show: false }, running: { show: true },
+        { caption: "The tests run in the sandbox and import the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },
         { caption: "One test fails: the total is 275, not 585.", running: { show: false },
           fail1: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
@@ -2544,12 +2551,12 @@ const testloop = {
       frames: [
         { caption: "It guesses the bug is in export, and edits that.", fail1: { show: false }, guess: { show: true },
           active: [] },
-        { guess: { at: [700, 200] }, active: ["edit"] },
+        { guess: { at: inFiles }, active: ["edit"] },
         { guess: { show: false }, exporter: { show: false }, exportEdited: { show: true }, active: [] },
-        { caption: "The tests run again, and fail the same way.", run2: { show: true } },
+        { caption: "The tests run again.", run2: { show: true } },
         { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
-        { running: { show: false }, fail2: { show: true, is: "is-stopped" }, active: [],
-          metrics: { runs: "2", exit: ["1", "bad"] } },
+        { caption: "They fail the same way: the total is 275, not 585.", running: { show: false },
+          fail2: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "2", exit: ["1", "bad"] } },
         { caption: "Both failures now go with every request.", fail2: { at: atLoop, is: "" }, active: ["out"],
           metrics: { sent: "600 tokens" } },
       ],
@@ -2558,29 +2565,37 @@ const testloop = {
       name: "Read, then fix",
       tag: "fix",
       frames: [
-        { caption: "The failure names the total, so it reads the total function.", fail2: { show: false }, total: { is: "is-breach" } },
-        { caption: "The sum starts at the second expense. It edits that line.", total: { is: "" },
-          fix: { show: true } },
-        { fix: { at: [700, 200] }, active: ["edit"] },
-        { fix: { show: false }, total: { show: false }, totalFixed: { show: true, is: "is-landed" }, active: [] },
+        { caption: "The failure names the total, so it reads the total function.", fail2: { show: false },
+          read: { show: true }, active: [] },
+        { read: { at: inFiles }, active: ["edit"] },
+        { caption: "Line 5 starts the sum at the second expense.", read: { show: false }, total: { show: false },
+          totalRead: { show: true }, active: [] },
+        { caption: "It puts export back, since the failure never named it.", undo: { show: true } },
+        { undo: { at: inFiles }, active: ["edit"] },
+        { undo: { show: false }, exportEdited: { show: false }, exporter: { show: true }, active: [] },
+        { caption: "Then it changes that one line.", fix: { show: true } },
+        { fix: { at: inFiles }, active: ["edit"] },
+        { fix: { show: false }, totalRead: { show: false }, totalFixed: { show: true, is: "is-landed" }, active: [] },
         { caption: "It runs the tests a third time.", run3: { show: true }, totalFixed: { is: "" } },
         { run3: { show: false }, running: { show: true }, active: ["run", "reads"] },
         { caption: "They pass: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
-          active: [], metrics: { runs: "3", exit: ["0", "ok"], sent: "650 tokens" } },
-        { caption: "Only after a run that passes does it answer.", pass: { show: false }, answer: { show: true },
-          active: ["out"] },
+          active: [], metrics: { runs: "3", exit: ["0", "ok"] } },
+        { pass: { at: atLoop }, active: ["out"], metrics: { sent: "650 tokens" } },
+        { caption: "Once a run passes, the model answers.", pass: { show: false }, answer: { show: true },
+          active: [] },
       ],
     },
   ],
 };
 
-// Commands and tests (agent/tools/shell/command.py). One /bin/sh process in the sandbox, with empty input and no
-// variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and last 8,000 bytes. At the
-// time limit its whole process group is killed, and the model is told it timed out; a slow command may ask for
-// up to 120 seconds.
+// Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
+// with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
+// last 8,000 bytes. At the time limit its whole process group is killed, and the model is told it timed out; a
+// call may ask for up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log,
+// and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
 const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
   files: [830, 20, 190, 276] };
-const inTools = [145, 120], inProc = [550, 124], gotBack = [145, 200];
+const inTools = [145, 120], inProc = [550, 124], gotBack = [145, 230];
 const cmdNote = (n) => [550, 224 + n * 34];
 const commands = {
   title: "One Command, Bounded",
@@ -2604,23 +2619,24 @@ const commands = {
   lanes: [
     { id: "start", label: "start", y: 100, from: 270, to: 380, nameAt: 290 },
     { id: "back", label: "result", y: 150, from: 380, to: 270, nameAt: 290 },
-    { id: "reads", label: "read", y: 124, from: 720, to: 830 },
+    { id: "reads", label: "import", y: 124, from: 720, to: 830, nameAt: 758 },
   ],
   things: {
-    held: wsPill("code and tests", "is-there"),
+    held: wsPill("the code, its tests", "is-there"),
     stdin: wsPill("standard input: empty", "is-there"),
     env: wsPill("no KEY, SECRET or TOKEN variables", "is-there"),
-    ask: callPill("run_command", "python3 -m unittest -q"),
+    ask: command("python3 -B -m unittest", "-q test_report_export"),
     failing: wsPill("1 test failed"),
-    result1: wsPill("exit 1 · 900 bytes", "is-result"),
-    noisy: wsPill("2 MB of log"),
-    result2: wsPill("first 8,000 · … · last 8,000", "is-result"),
-    slow: wsPill("the full suite: 40 s"),
-    killed: wsPill("killed at 10 s", "is-file"),
-    result3: wsPill("timed out · what it printed", "is-file"),
-    ask4: callPill("run_command", "same command, timeout 60"),
-    done: wsPill(`${MARK.done}passed after 40 s`),
-    result4: wsPill("exit 0", "is-result"),
+    result1: wsPill("exit 1 · all of its output", "is-result"),
+    noisy: wsPill("2,000,000 bytes of log"),
+    result2: wsPill("first 8,000 … last 8,000", "is-result"),
+    ask3: command("python3 -B -m unittest", "-q test_slow_export", "timeout 1"),
+    slow: wsPill("the slow test: 2 s"),
+    killed: wsPill("killed at 1 s", "is-file"),
+    result3: wsPill("timed out · no output", "is-file"),
+    ask4: command("python3 -B -m unittest", "-q test_slow_export", "timeout 5"),
+    done: wsPill(`${MARK.done}passed after 2 s`),
+    result4: wsPill("exit 0 · all of its output", "is-result"),
   },
   stages: [
     {
@@ -2628,51 +2644,55 @@ const commands = {
       frames: [
         { caption: "The model asks to run the tests.",
           ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
-            result2: gotBack, slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc,
-            result4: gotBack }),
+            result2: gotBack, ask3: inTools, slow: inProc, killed: inProc, result3: gotBack, ask4: inTools,
+            done: inProc, result4: gotBack }),
           ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
         { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
           stdin: { show: true }, active: ["start"] },
         { caption: "Variables that look like credentials are left out.", env: { show: true }, active: [] },
-        { caption: "The tests read the code, and one fails.", ask: { show: false }, failing: { show: true },
+        { caption: "The tests import the code, and one fails.", ask: { show: false }, failing: { show: true },
           active: ["reads"] },
-        { caption: "Its exit code and output come back.", failing: { show: false }, result1: { show: true },
-          active: ["back"], metrics: { exit: ["1", "bad"], kept: "all 900 bytes", timed: "no" } },
+        { caption: "Its exit code and all of its output come back.", failing: { show: false }, result1: { show: true },
+          active: ["back"], metrics: { exit: ["1", "bad"], kept: "all of it", timed: "no" } },
       ],
     },
     {
       name: "Long output",
       frames: [
-        { caption: "Another run prints two megabytes of log.", result1: { show: false }, noisy: { show: true },
-          active: [] },
+        { caption: "The export prints 2,000,000 bytes of log, then the wrong total.", result1: { show: false },
+          noisy: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
-          result2: { show: true }, active: ["back"], metrics: { kept: ["16,000 of 2,000,000 bytes", "warn"] } },
-        { caption: "A failure printed at the end is still in what comes back.", active: [] },
+          result2: { show: true }, active: ["back"],
+          metrics: { exit: ["1", "bad"], kept: ["16,000 of 2,000,000 bytes", "warn"], timed: "no" } },
+        { caption: "The wrong total, printed last, is in what comes back.", active: [] },
       ],
     },
     {
       name: "Too slow",
       tag: "problem",
       frames: [
-        { caption: "The full suite takes 40 seconds; the limit is 10.", result2: { show: false }, slow: { show: true },
+        { caption: "The model runs the slow test and gives it 1 second.", result2: { show: false }, ask3: { show: true },
           active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
-        { caption: "At 10 seconds its whole process group is killed.", slow: { show: false }, down: ["proc"],
-          killed: { show: true, is: "is-stopped" }, metrics: { timed: ["yes", "bad"], exit: "none" } },
-        { caption: "The model is told it timed out, with what it printed.", killed: { show: false },
-          result3: { show: true }, active: ["back"], metrics: { kept: "the first 10 seconds" } },
+        { ask3: { at: inProc }, active: ["start"] },
+        { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },
+        { caption: "At 1 second its whole process group is killed.", slow: { show: false }, down: ["proc"],
+          killed: { show: true, is: "is-stopped" }, active: [], metrics: { timed: ["yes", "bad"], exit: "none" } },
+        { caption: "The model is told it timed out, with what it had printed: nothing.", killed: { show: false },
+          result3: { show: true }, active: ["back"], metrics: { kept: "nothing" } },
       ],
     },
     {
       name: "A longer limit",
       tag: "fix",
       frames: [
-        { caption: "It runs the suite again and asks for 60 seconds.", result3: { show: false }, ask4: { show: true },
+        { caption: "It runs the test again and asks for 5 seconds.", result3: { show: false }, ask4: { show: true },
           active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { ask4: { at: inProc }, active: ["start"] },
-        { caption: "The suite passes after 40 seconds.", ask4: { show: false }, done: { show: true, is: "is-landed" },
+        { caption: "The test passes after 2 seconds.", ask4: { show: false }, done: { show: true, is: "is-landed" },
           active: ["reads"] },
-        { caption: "Exit code 0 comes back. A limit can go up to 120 seconds.", done: { show: false },
-          result4: { show: true }, active: ["back"], metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
+        { caption: "Exit code 0 comes back.", done: { show: false }, result4: { show: true }, active: ["back"],
+          metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
+        { caption: "A call may ask for up to 120 seconds; more is refused.", active: [] },
       ],
     },
   ],
@@ -2685,7 +2705,8 @@ const commands = {
 const SNAP = { tools: [20, 20, 260, 120], store: [20, 176, 260, 120], files: [380, 20, 400, 276] };
 const snapRow = (n) => [150, 230 + n * 34];
 const fileState = (n) => [580, 84 + n * 44];
-const atTool = [150, 96];
+// A call rests in the part it goes to: in Tools, then in the workspace, under the files.
+const atTool = [150, 96], inWorkspace = [580, 196];
 const checkpoints = {
   title: "Save Before the First Change",
   timeline: true,
@@ -2726,7 +2747,7 @@ const checkpoints = {
     {
       name: "Open",
       frames: [
-        { caption: "The user asks for the total to be fixed. Checkpoint 1 opens.",
+        { caption: "The user asks for the total to be fixed, and checkpoint 1 opens.",
           ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
             ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [580, 250] }),
           found: { at: fileState(0), show: true, is: "" }, metrics: { open: "1" } },
@@ -2738,7 +2759,7 @@ const checkpoints = {
         { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
         { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
           metrics: { copies: "report_export.py" } },
-        { caption: "Only then is the edit written.", ask1: { at: [330, 72] }, active: ["write"] },
+        { caption: "Only then is the edit written.", ask1: { at: inWorkspace }, active: ["write"] },
         { ask1: { show: false }, found: { show: false }, edit1: { show: true }, active: [],
           metrics: { file: "edit 1" } },
       ],
@@ -2749,7 +2770,7 @@ const checkpoints = {
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
           metrics: { copies: "report_export.py, notes.md" } },
-        { ask3: { at: [330, 72] }, active: ["write"] },
+        { ask3: { at: inWorkspace }, active: ["write"] },
         { ask3: { show: false }, notes: { show: true }, active: [] },
       ],
     },
@@ -2758,7 +2779,7 @@ const checkpoints = {
       tag: "problem",
       frames: [
         { caption: "A second edit to the same file saves nothing new.", ask2: { show: true } },
-        { ask2: { at: [330, 72] }, active: ["write"] },
+        { ask2: { at: inWorkspace }, active: ["write"] },
         { caption: "Edit 2 breaks the export, and the tests fail.", ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
         { caption: "The copy is still the file as checkpoint 1 found it.", active: [] },

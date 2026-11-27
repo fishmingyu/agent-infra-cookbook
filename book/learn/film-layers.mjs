@@ -48,9 +48,10 @@ function layersFilm({ writer = "edit_file" } = {}) {
   }));
   f.bars.workspace = workspace;
   f.bars.upper = upper;
-  // A bar's parts are the file's lines; a line the run changed is the tool's colour.
+  // A bar's parts are the file's lines, in the neutral of what no actor owns; a line the run changed is the tool's
+  // colour.
   const draw = (bar, text, changed = []) => bar.splice(0, bar.length,
-    ...text.trim().split("\n").map((line) => f.segment(changed.includes(line) ? "tool" : "session", part(line), 1)));
+    ...text.trim().split("\n").map((line) => f.segment(changed.includes(line) ? "tool" : "runtime", part(line), 1)));
   draw(workspace, workspaceText);
   const read = (note) => {
     f.event("model", "tool_calls · read_file(july_report.csv)", "Read before it edits, as the file tools ask.");
@@ -86,7 +87,8 @@ function layersFilm({ writer = "edit_file" } = {}) {
         line: 2,
       });
     }
-    f.event("model", run.answer, "The answer. Nothing in the workspace has changed yet.", { seen: true });
+    f.event("model", run.answer, second && command ? "The answer. The workspace already holds the change."
+      : "The answer. Nothing in the workspace has changed yet.", { seen: true });
 
     if (!second) {
       f.phase("Discard", "diff() shows Ada's row gone. Kim drops the layer, and the workspace was never touched.");

@@ -146,12 +146,15 @@ test("a flow's tool call carries its tool's icon, and a call that is stopped kee
   const hooks = flowMarkup("hooks");
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-text", "flow-tool")}read config.env`));
   assert.ok(hooks.includes(`flow-pill is-call">${icon("file-pen-line", "flow-tool")}`));
-  for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["commands", "terminal"], ["durable", "database"],
+  for (const [id, name] of [["workspace", "search"], ["testloop", "terminal"], ["durable", "database"],
     ["approvals", "database"], ["trajectory", "file-pen-line"], ["checkpoints", "file-pen-line"], ["mcp", "wrench"]]) {
     assert.ok(flowMarkup(id).includes(`flow-pill is-call">${icon(name, "flow-tool")}`), `${id}: ${name}`);
   }
-  // A shell command the model proposes is a card with the terminal's icon on its first row.
-  assert.ok(flowMarkup("safety").includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`));
+  // A shell command the model proposes is a card with the terminal's icon on its first row: in Commands & Tests the
+  // command itself, then its arguments and the time limit it asks for.
+  for (const id of ["safety", "commands"]) {
+    assert.ok(flowMarkup(id).includes(`flow-card is-call"><span class="flow-row">${icon("terminal", "flow-tool")}`), id);
+  }
   const css = learn("tools-walkthrough.css");
   assert.match(css, /\.is-stopped :is\(\.flow-pill, \.flow-card\)\.is-call \.flow-tool \{ display: none; \}/);
 });
