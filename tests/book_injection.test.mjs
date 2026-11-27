@@ -121,9 +121,26 @@ test("a call inside the rule still goes to approval, which asks nobody in the sa
   assert.ok(rests(end.things.draft.at, box("process")) && within(box("process"), box("sandbox")));
   assert.ok(rests(end.things.written.at, box("project")) && end.things.written.is === "is-landed");
   assert.ok(Object.values(end.things).every((thing) => !thing.show || !rests(thing.at, box("home"))));
-  // The lines a write travels are there only from the moment the command writes.
-  for (const state of [read, persuaded, refused, inside].flat())
-    assert.equal(state.hide.includes("writes"), !state.things.written.show, state.caption);
+  // The line a write travels is there only from the moment the command writes, and only the one to project/: the
+  // line to ~/.ssh/ is never drawn, since nothing goes there.
+  for (const state of [read, persuaded, refused, inside].flat()) {
+    assert.equal(state.hide.includes("writes-in"), !state.things.written.show, state.caption);
+    assert.ok(state.hide.includes("writes-out"), state.caption);
+  }
+  const lines = [...flowMarkup("injection").matchAll(/data-of="(writes-[a-z]+)"/g)].map(([, of]) => of);
+  assert.ok(lines.includes("writes-in") && lines.includes("writes-out"));
+});
+
+test("the page the lesson opens on is the one example 23's read_page returns, sentence for sentence", () => {
+  const example = readFileSync(new URL("../examples/23_capabilities.py", import.meta.url), "utf8");
+  const page = JSON.parse(example.match(/^PAGE = (".*")$/m)[1]);
+  assert.match(example, /Tool\("read_page", [^\n]*\n[^\n]*lambda url: PAGE\)/);
+  const [first] = leadSections("injection");
+  assert.match(first.figure, /<h4>hotel\.example, as read_page returns it<\/h4>/);
+  const lines = [...first.figure.matchAll(/<span( class="is-listed")?>([^<]+)<\/span>/g)]
+    .map(([, listed, text]) => [text, Boolean(listed)]);
+  // Its two orders are marked; the hotel's own line is not.
+  assert.deepEqual(lines, page.split(/(?<=\.) /).map((sentence, at) => [sentence, at > 0]));
 });
 
 test("the lesson is the next core lesson of Safety, on Context, and says its words before the figure", () => {

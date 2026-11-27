@@ -208,9 +208,10 @@ const controls = ({ gates, sandbox = false }) => ({
     ...(gates.includes("permissions") ? [{ x: DOOR.permissions, from: 48, to: 118, plain: true }] : []),
     { x: DOOR.approval, from: 118, to: 48, plain: true },
     { y: SAFE.at, from: 704, to: 734 },
-    // A write leaves the place the command runs in, or the sandbox around it, with room for the line's name.
-    { label: "write", y: 130, from: sandbox ? 876 : 866, to: 924, of: "writes" },
-    { label: "write", y: 238, from: sandbox ? 876 : 866, to: 924, of: "writes" },
+    // A write leaves the place the command runs in, or the sandbox around it, with room for the line's name: one
+    // line to project/, one to ~/.ssh/, each drawn only once a write travels it.
+    { label: "write", y: 130, from: sandbox ? 876 : 866, to: 924, of: "writes-in" },
+    { label: "write", y: 238, from: sandbox ? 876 : 866, to: 924, of: "writes-out" },
   ],
 });
 // What the three lessons let a reader compare: who decided about the command, and where what it writes lands.
@@ -220,7 +221,7 @@ const CONTROL_METRICS = [
 ];
 const BOTH_FOLDERS = ["project/ and ~/.ssh/", "bad"];
 // A stage in which nothing is written yet does without the two lines a write travels.
-const NO_WRITES = ["writes"];
+const NO_WRITES = ["writes-in", "writes-out"];
 // What the three figures move. Two commands the model proposes: the text of the first shows what it would write,
 // the second's does not. A third names a program the run may not use.
 const MOVED = {
@@ -516,7 +517,7 @@ const injection = {
           draft: { at: [DOOR.approval, SAFE.call] }, gate: "approval", metrics: { decided: "a rule; nobody asked" } },
         { caption: "The command starts inside the sandbox.", draft: { at: [SAFE.run, SAFE.at] },
           idle: { show: false }, gate: "sandbox" },
-        { caption: "It writes draft.md, inside the project.", hide: [], written: { show: true } },
+        { caption: "It writes draft.md, inside the project.", hide: ["writes-out"], written: { show: true } },
         { caption: "The draft lands in project/, where the sandbox lets it write.",
           written: { at: [SAFE.file, LANDS.project], is: "is-landed" }, metrics: { writes: ["project/ only", "ok"] } },
       ],
@@ -637,7 +638,7 @@ const SHAPE = "population: number";
 // a call to a tool whose parameters are the schema: the runtime checks the call's arguments, sends back an error
 // for a call that does not fit, and takes the arguments of the one that does.
 const output = {
-  title: "Two ways to make an answer fit a schema",
+  title: "Two Ways to Make an Answer Fit a Schema",
   size: [970, 320],
   parts: [
     { id: "tools", label: "Tools", box: [20, 40, 180, 250], top: true, ports: true },

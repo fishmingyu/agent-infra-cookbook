@@ -1,4 +1,7 @@
-"""Phase 12, offline: tool intermediates stay inside a bounded orchestration program."""
+"""Phase 12, offline: the model writes one tool program, which calls members() once and expense() three times. Only
+its result, the total and the count of calls, enters the conversation, and no expense row does, so two model requests
+do what five would.
+"""
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.program import ProgramTools
 from examples._offline import sequence_chat

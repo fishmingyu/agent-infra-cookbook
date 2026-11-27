@@ -426,8 +426,9 @@ test("the three control figures are one picture that grows by a control a lesson
   // The lines a write travels, and their names, are not there until the command writes.
   for (const id of ["safety", "capabilities", "sandbox"]) {
     const states = controlFrames(id).flat();
-    assert.ok(states[0].hide.includes("writes"), id);
-    for (const state of states) assert.equal(state.hide.includes("writes"), !state.things.inside.show, `${id}: ${state.caption}`);
+    assert.ok(["writes-in", "writes-out"].every((line) => states[0].hide.includes(line)), id);
+    for (const state of states) for (const [line, write] of [["writes-in", "inside"], ["writes-out", "outside"]])
+      assert.equal(state.hide.includes(line), !state.things[write].show, `${id}: ${line}: ${state.caption}`);
   }
   // One grid: the main row shares a bottom, Tools and the command's place a top, and the two gates are one size.
   assert.deepEqual([loop, tools, process].map(([, y, , h]) => y + h), [284, 284, 284]);

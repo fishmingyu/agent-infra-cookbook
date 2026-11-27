@@ -342,8 +342,19 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   const helpers = read("agent/ext/program.py").match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
   const contains = lesson("program").concepts.find((concept) => concept.title === "What a program may contain").text;
   assert.ok(helpers.length === 3 && contains.includes(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}`), contains);
+  // The Run tab's line, the example's docstring, says the run in the lesson's words and the figure's numbers: one
+  // tool program, its calls, and two requests against the one-call-at-a-time side's.
+  const about = example.match(/^"""([\s\S]*?)"""/)[1].replace(/\s+/g, " ").trim();
+  assert.equal(about, "Phase 12, offline: the model writes one tool program, which calls members() once and expense() three "
+    + "times. Only its result, the total and the count of calls, enters the conversation, and no expense row does, so two "
+    + "model requests do what five would.");
+  assert.doesNotMatch(about, /intermediates|orchestration/);
   const out = python("examples.20_programmatic");
   if (out === null) return t.skip("python3 is not installed");
+  // Once and three times are its four calls; five is the requests the other side of the figure ends on.
+  assert.match(out, /^model requests: 2\nprogram result: \{"result": 1005, "calls": 4\}$/m);
+  const last = lessonDiagrams.program.stages.at(-1).frames.at(-1);
+  assert.match(last.caption, /\*\*five requests\*\* with every row in Context, or \*\*two\*\* with only the result/);
   // One answer: what the example prints ends the figure and both settings of the film.
   const answer = out.match(/^answer: (.+)$/m)[1];
   assert.equal(answer, programAnswer);

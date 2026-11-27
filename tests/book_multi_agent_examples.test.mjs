@@ -269,3 +269,21 @@ test("the Durable Approvals figure plays examples/21_approvals.py: Worker B paus
   assert.ok(last.things.order.show && last.things.pending99.show);
   assert.deepEqual([last.metrics.orders[0], last.metrics.pending[0]], ["1", "1"]);
 });
+
+test("a cascade, a row's name and a phone's view say what the run did: Teams, Handoffs, Durable and Subagents", () => {
+  // Teams: the lead answers after both teammates are stopped, as the example shuts them down before its result.
+  const shutdown = frames("teams").at(-1);
+  assert.match(shutdown.caption, /shuts both teammates down\*\* and answers/);
+  assert.deepEqual(shutdown.cascade.map(group => group[0]), ["checker", "drafter", "lead"]);
+  // Handoffs: the row under the state is the request whose reply stands under it, not a next one.
+  assert.equal(cell("handoffs", "request").title, "Request");
+  // Durable: the crash is the frame's subject, so a phone's view rests on the worker that stops.
+  const crash = flowStages("durable").findIndex(stage => stage.name === "Crash");
+  assert.deepEqual(flowState("durable", crash, 0).about, ["worker-a"]);
+  // Subagents: the last stage plays example 56, which Go deeper names beside example 10.
+  const subagents = course.lessons.find(lesson => lesson.id === "subagents");
+  assert.ok(lessonDiagrams.subagents.stages.some(stage => stage.name === "Without Waiting"));
+  assert.deepEqual(subagents.moreExamples.map(more => more.example), ["uv run python -m examples.56_async_subagents"]);
+  assert.match(subagents.moreExamples[0].note, /Without Waiting/);
+  assert.ok(readFileSync(new URL("examples/56_async_subagents.py", root), "utf8").includes("wait_agent"));
+});
