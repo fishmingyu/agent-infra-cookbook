@@ -470,7 +470,8 @@ in the configuration column. Status uses text as well as semantic colour.
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
   Run shows the example's docstring, a `uv` or `python3` switch and the
-  command with Copy. Each panel takes its own height, at every width, so the Run tab's few lines leave no empty band
+  command with Copy. The command wraps between its words, a module path after a dot, and a name wider than its line
+  only after an underscore between its words, never inside one. Each panel takes its own height, at every width, so the Run tab's few lines leave no empty band
   under them; the tabs stay where they are, and only what is under the card moves.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does

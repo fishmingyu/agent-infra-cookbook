@@ -1707,8 +1707,9 @@ li {
 }
 .code-command .code-copy { margin-left: 0; }
 /* A command's words stand whole: it wraps between them, never inside a flag after its dashes, and inside a word only
-   where the word is wider than its line (commandWords). */
-:is(.code-command, .more-list) .cmd-word { display: inline-block; max-width: 100%; }
+   where the word is wider than its line, after a dot between its names, and inside a name of words (`.cmd-name`)
+   only after an underscore, where the name is wider than its line too (commandWords). */
+:is(.code-command, .more-list) :is(.cmd-word, .cmd-name) { display: inline-block; max-width: 100%; }
 .code-note { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
 @media (max-width: 600px) {
   .code-panel { padding: 14px 14px 16px; }
