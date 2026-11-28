@@ -140,10 +140,11 @@
 .sf-doc .is-more { font-family: var(--sans); color: var(--faint); }
 /* Two or more things set side by side. The columns are set, not drawn from the words (`table-layout: fixed`): the
    row names' column takes the share its table gives it (`--name-share`, lesson-resources.mjs), about a quarter, and
-   the value columns share the rest equally, so alternatives always compare at one width. Where the table is narrow,
-   in a pair or on a phone, the names take half as much again. A row is 14 over and under its words, and a long word
-   or a piece of code wraps inside its cell. Each value column opens with the 24 that parts it from the column before,
-   so every value has one measure. */
+   the value columns share the rest equally, so alternatives always compare at one width; a verdict, a short answer
+   beside its grounds, takes only what its words need. Where the table is narrow, in a pair or on a phone, the names
+   take half as much again, and beside a verdict no more than its grounds keep (`--name-narrow`). A row is 14 over
+   and under its words, and a long word or a piece of code wraps inside its cell. Each value column opens with the 24
+   that parts it from the column before, so every value has one measure. */
 .sf-table {
   width: 100%; border-collapse: collapse; table-layout: fixed; font: 400 var(--text-sm) / 1.55 var(--sans);
 }
@@ -158,8 +159,15 @@
   font-weight: 600; color: var(--ink);
 }
 .sf-table thead th:first-child { width: var(--name-share, 22%); }
-@container (max-width: 640px) { .sf-table thead th:first-child { width: calc(var(--name-share, 22%) * 1.5); } }
-@media (max-width: 600px) { .sf-table thead th:first-child { width: calc(var(--name-share, 22%) * 1.5); } }
+/* A verdict column takes the share its longest line needs (`--verdict-share`, lesson-resources.mjs, verdictShare),
+   so its grounds have the room it does not use. */
+.sf-table thead th[data-verdict] { width: var(--verdict-share); }
+@container (max-width: 640px) {
+  .sf-table thead th:first-child { width: var(--name-narrow, calc(var(--name-share, 22%) * 1.5)); }
+}
+@media (max-width: 600px) {
+  .sf-table thead th:first-child { width: var(--name-narrow, calc(var(--name-share, 22%) * 1.5)); }
+}
 .sf-table tbody tr:first-child > * { border-top: 0; }
 .sf-table tbody th { font-weight: 600; color: var(--ink); }
 /* A table stands on the page, so a rule closes it under its last row as a hairline parts each row from the next. */

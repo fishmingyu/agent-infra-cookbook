@@ -68,16 +68,65 @@ export const cellText = (text) => {
     detail ? `${parted(mark)}<span class="cell-detail">${emphasis(detail)}</span>` : ""}`;
 };
 
+// What a line of so many characters needs of a table's width from 1024px up, with the gap before its column.
+const lineShare = (chars) => Math.round(chars * 0.6 + 8);
+// A value column's longest line: its heading, or a cell's lead or detail, each a line of its own.
+const longestLine = (block, at) => Math.max(plain(block.columns[at]).length,
+  ...block.rows.flatMap((row) => leadParts(row[at] ?? "").slice(0, 2)).map((line) => plain(line).length));
+
 // The row names' column takes a share of the table set by its longest name (the part before a detail) and its
 // heading, from 14% for a number, so that from 1024px up a name stands on one line where it can. Beside two or more
 // columns of sentences a phrase takes at most 26%; beside values that are all a few words (`compactValues`), or one
 // column, which have room to spare, up to 40%, so "Both, then a reranker takes the top 150 to 20" no longer leaves
-// "20" on a line of its own beside columns three-quarters empty (R9C-02). The value columns share the rest equally
-// (`table-layout: fixed`), so alternatives set side by side always compare at one width.
+// "20" on a line of its own beside columns three-quarters empty (R9C-02). Beside a verdict and one column of
+// sentences (`verdictColumn`) it takes up to 40% too, where that column keeps what its longest line needs, so
+// Trajectory's trials stand on one line beside their records. The value columns share the rest equally
+// (`table-layout: fixed`), so alternatives set side by side always compare at one width; a verdict alone takes less
+// (`verdictShare`).
 export function nameShare(block) {
   const names = block.rows.map(([name]) => plain(nameParts(name)[0]).length);
-  const most = compactValues(block) || block.columns.length === 2 ? 40 : 26;
-  return Math.min(most, Math.max(14, Math.round(Math.max(plain(block.columns[0]).length, ...names) * 0.6 + 8)));
+  const verdict = verdictColumn(block);
+  const need = (at) => lineShare(longestLine(block, at));
+  const most = verdict > 0 && block.columns.length === 3
+    ? Math.max(26, Math.min(40, 100 - need(verdict) - need(3 - verdict)))
+    : compactValues(block) || block.columns.length === 2 ? 40 : 26;
+  return Math.min(most, Math.max(14, lineShare(Math.max(plain(block.columns[0]).length, ...names))));
+}
+
+// A table's verdict column: a short answer in each row, beside a column of sentences that gives its grounds, as
+// "Holds?" beside "Evidence". It is the column the rows' tones colour (`toneColumn`), or else one whose every cell is
+// a lead alone, where each cell is a lead of a few words (24 characters or fewer) and at most a detail as short. A
+// verdict and its grounds are no alternatives, so the verdict need not stand as wide as its grounds. A table of one
+// value column, or of values that are all a few words (`compactValues`), has none: its values compare at one width.
+// Gives the column's index, or -1.
+export function verdictColumn(block) {
+  if (block.columns.length < 3 || compactValues(block)) return -1;
+  const cells = (at) => block.rows.map((row) => leadParts(row[at] ?? ""));
+  const short = (at) => cells(at)
+    .every(([lead, detail]) => lead !== null && plain(lead).length <= 24 && plain(detail).length <= 24);
+  const toned = block.rowTones ? toneColumn(block) : -1;
+  if (toned > 0) return short(toned) ? toned : -1;
+  return block.columns.findIndex((_, at) => at > 0 && short(at) && cells(at).every(([, detail]) => !detail));
+}
+
+// The verdict column's share of the table, reckoned as a name's: what its longest line needs, a lead, a detail or its
+// heading, so that from 1024px up each stands on one line, and never more than an even share. The other value columns
+// share the rest equally. 0 where the table has no verdict column.
+export function verdictShare(block) {
+  const at = verdictColumn(block);
+  if (at < 0) return 0;
+  const even = Math.floor((100 - nameShare(block)) / (block.columns.length - 1));
+  return Math.min(even, lineShare(longestLine(block, at)));
+}
+
+// A table's shares, as its style. Where the table is narrow, in a pair or a narrow column (lead-ins.css), its names
+// take half as much again, and beside a verdict at most half of what the verdict leaves (`--name-narrow`), so the
+// verdict's grounds keep as much room as the names.
+export function tableShares(block) {
+  const name = nameShare(block), verdict = verdictShare(block);
+  if (!verdict) return `--name-share: ${name}%`;
+  const narrow = Math.min(Math.round(name * 1.5), Math.floor((100 - verdict) / 2));
+  return `--name-share: ${name}%; --verdict-share: ${verdict}%; --name-narrow: ${narrow}%`;
 }
 
 // Every value of a table, and of its total, is a few words, so on a phone two stand side by side.
@@ -91,7 +140,9 @@ export const compactValues = (block) => [...block.rows, ...(block.footer?.length
 // footer of more cells is a total, one in each column.
 
 function comparison(block) {
-  const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
+  const verdict = verdictColumn(block);
+  const headings = block.columns.map((label, index) =>
+    `<th scope="col"${index === verdict ? " data-verdict" : ""}>${emphasis(label)}</th>`).join("");
   const toned = block.rowTones ? toneColumn(block) : -1;
   const stacks = block.columns.length >= 3;
   const kind = stacks ? ` is-stacking${compactValues(block) ? " is-compact" : ""}` : "";
@@ -110,7 +161,7 @@ function comparison(block) {
       <b>${emphasis(block.footer[0])}</b> <p>${emphasis(block.footer[1])}</p></div></td></tr></tfoot>`;
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
     <div class="lead-figure"><table class="sf-table resource-table${kind}" aria-labelledby="${id}"
-      style="--name-share: ${nameShare(block)}%">
+      style="${tableShares(block)}">
     <thead><tr>${headings}</tr></thead>
     <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>${footer}</table>
     </div></section>`;

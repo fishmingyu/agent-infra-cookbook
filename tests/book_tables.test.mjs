@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, rowName } from "../book/learn/lesson-resources.mjs";
+import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, rowName, tableShares,
+  verdictColumn, verdictShare } from "../book/learn/lesson-resources.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -95,19 +96,23 @@ test("a table's value columns share its width equally, after the row names' shar
   const css = read("lead-ins.css");
   assert.match(rule(css, ".sf-table"), /table-layout: fixed;/);
   assert.match(rule(css, ".sf-table thead th:first-child"), /width: var\(--name-share, 22%\);/);
-  // No other column is given a width, so the fixed layout shares what is left equally among the values.
-  assert.doesNotMatch(css.replace(/\.sf-table thead th:first-child \{[^}]*\}/g, ""), /\.sf-table[^{]*\b(?:th|td|col)\b[^{]*\{[^}]*\bwidth: (?!auto)/);
+  // No other column is given a width, but a verdict (verdictShare), so the fixed layout shares what is left equally
+  // among the values.
+  assert.doesNotMatch(css.replace(/\.sf-table thead th(?::first-child|\[data-verdict\]) \{[^}]*\}/g, ""),
+    /\.sf-table[^{]*\b(?:th|td|col)\b[^{]*\{[^}]*\bwidth: (?!auto)/);
   // Each value column opens with the gap before it, and the names' column has none, so every value has one measure:
   // the last column is no wider for want of a gap after it.
   assert.match(rule(css, ".sf-table th, .sf-table td"), /padding: 14px 0 14px 24px;/);
   assert.match(rule(css, ".sf-table :is(th, td):first-child"), /^ padding-left: 0; $/);
   for (const [lesson, block] of blocks("comparison")) {
     const share = nameShare(block);
-    // Beside values that are all a few words, or one column, a long name takes up to 40% (R9C-02).
-    const most = compactValues(block) || block.columns.length === 2 ? 40 : 26;
+    // Beside values that are all a few words, or one column, or a verdict and one column, a long name takes up to
+    // 40% (R9C-02).
+    const most = compactValues(block) || block.columns.length === 2
+      || verdictColumn(block) > 0 && block.columns.length === 3 ? 40 : 26;
     assert.ok(share >= 14 && share <= most, `${lesson.id}: ${block.title} ${share}`);
     const markup = tableOf(block);
-    assert.match(markup, new RegExp(`style="--name-share: ${share}%"`));
+    assert.match(markup, new RegExp(`style="--name-share: ${share}%[;"]`));
     assert.doesNotMatch(markup, /<col|<th scope="col"[^>]*(?:width|style)/, `${lesson.id}: ${block.title}`);
   }
   // A number's column is narrow, a phrase's about a quarter; alternatives (an empty first heading) compare evenly.
@@ -125,6 +130,56 @@ test("a table's value columns share its width equally, after the row names' shar
   const long = "Both, then a reranker takes the top 150 to 20";
   assert.equal(nameShare({ columns: ["", "A", "B"], rows: [[long, "1st", "2nd"]] }), 35);
   assert.equal(nameShare({ columns: ["", "A", "B"], rows: [[long, "A sentence that runs past a few words.", "b"]] }), 26);
+});
+
+test("a verdict beside its grounds takes what its longest line needs, and the grounds the rest (R9-C2, R9-C3)", () => {
+  const css = read("lead-ins.css");
+  assert.match(rule(css, ".sf-table thead th[data-verdict]"), /^ width: var\(--verdict-share\); $/);
+  // Where the table is narrow, the names take half as much again, beside a verdict no more than its grounds keep.
+  const narrowRule = /\.sf-table thead th:first-child \{ width: var\(--name-narrow, calc\(var\(--name-share, 22%\) \* 1\.5\)\); \}/g;
+  assert.equal((css.match(narrowRule) ?? []).length, 2);
+  const tables = Object.fromEntries(blocks("comparison")
+    .map(([lesson, block]) => [`${lesson.id}: ${block.title}`, block]));
+  const verdicts = Object.entries(tables).filter(([, block]) => verdictColumn(block) > 0)
+    .map(([key, block]) => [key, block.columns[verdictColumn(block)]]);
+  // The toned verdicts of a few words, and a column of leads alone; never a table of values that are all a few words,
+  // whose values compare at one width, nor a toned column whose cells argue at length, as Resolved's clean grader's.
+  assert.deepEqual(verdicts, [
+    ["trajectory: Six trials of one task, told apart by their records", "Outcome"],
+    ["optimize: How others keep a prompt change", "What changes"],
+    ["self-edit: What the claims of recursive self-improvement rest on", "Holds?"],
+  ]);
+  for (const [key, block] of Object.entries(tables)) {
+    const markup = tableOf(block);
+    const at = verdictColumn(block);
+    assert.equal((markup.match(/data-verdict/g) ?? []).length, at > 0 ? 1 : 0, key);
+    assert.match(markup, new RegExp(`style="${tableShares(block)}"`), key);
+    if (at < 0) { assert.equal(verdictShare(block), 0, key); continue; }
+    // The verdict's share is under an even one, and the names and the verdict leave the grounds at least as much as
+    // the names take, at full width and where the table is narrow.
+    const name = nameShare(block), verdict = verdictShare(block);
+    const narrow = Number(tableShares(block).match(/--name-narrow: (\d+)%/)[1]);
+    assert.ok(verdict < (100 - name) / (block.columns.length - 1), `${key}: ${verdict}`);
+    assert.ok(100 - name - verdict >= name / 2 * (block.columns.length - 2), key);
+    assert.ok(narrow <= Math.round(name * 1.5), key);
+    assert.ok((100 - narrow - verdict) / (block.columns.length - 2) >= narrow / 2, key);
+  }
+  // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
+  // the model frozen." needs. Trajectory's "Outcome" takes what "Budget exceeded" needs, and its trials, beside one
+  // column of records, stand on one line (R9-C3).
+  const selfEdit = tables["self-edit: What the claims of recursive self-improvement rest on"];
+  const trajectory = tables["trajectory: Six trials of one task, told apart by their records"];
+  assert.deepEqual([nameShare(selfEdit), verdictShare(selfEdit)], [26, 21]);
+  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 17]);
+  // A verdict needs a column of sentences beside it, and the names keep 26% where those sentences need the room.
+  const short = { columns: ["Claim", "Holds?", "Evidence"], rowTones: ["ok", "bad"], toneColumn: "Holds?" };
+  assert.equal(verdictColumn({ ...short, rows: [["a", "**Yes**", "b"], ["c", "**No**", "d"]] }), -1);
+  const grounds = "**Grounds.** A sentence that runs well past a few words, on and on and on, as evidence does, to its end.";
+  const argued = { ...short, rows: [["a", "**Yes**", "A sentence that runs well past a few words, and on."],
+    ["c", "**No**", grounds]] };
+  assert.equal(verdictColumn(argued), 1);
+  const claim = "A claim that takes most of a line to say";
+  assert.equal(nameShare({ ...argued, rows: argued.rows.map(([, ...rest]) => [claim, ...rest]) }), 26);
 });
 
 test("a table's footer is its conclusion under it, labelled, its source in a small line, or a total in each column", () => {

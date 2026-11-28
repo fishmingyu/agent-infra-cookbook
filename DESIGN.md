@@ -581,9 +581,13 @@ in the configuration column. Status uses text as well as semantic colour.
   under the last, 14 over and under a row's words and 24 between columns, in every lesson. Its columns are set, not
   drawn from its words: the row names' column takes what its longest name needs to stand on one line from 1024 up,
   at most about a quarter beside columns of sentences and up to two fifths beside values of a few words or a single
-  column, and the value columns share the rest equally, so alternatives set side by side always compare at one width;
-  code and a long word wrap
-  inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
+  column, and the value columns share the rest equally, so alternatives set side by side always compare at one width.
+  A verdict is no alternative to its grounds: a column of short answers, a few words each, beside a column of
+  sentences that gives their grounds ("Holds?" beside "Evidence"), the column whose verdicts the table colours or one
+  whose every cell is a lead alone, takes only what its longest line needs, never more than an even share, and the
+  other value columns share the rest equally. Beside a verdict and one column of sentences the names take up to two
+  fifths where those sentences keep the room their longest line needs. A table whose values are all a few words has
+  no verdict column: its values stay even. Code and a long word wrap inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
   outside a link or code: the name on a line of its own and the detail under it, `xs` and `muted` ("A shadow git
   repository: Cline"); a name with no ": " stands as it is. A cell that opens with a bold span answers first: the span
   is its lead, a line of its own in `ink` at 600 (`**Yes.** Nothing came back…`), in its row's tone where the table
