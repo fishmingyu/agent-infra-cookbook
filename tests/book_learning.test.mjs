@@ -197,6 +197,15 @@ test("the ten stages have earlier prerequisites and every core prerequisite is a
   for (const group of groups) {
     assert.ok(group.label && group.milestone && group.checkpoint);
   }
+  // A chapter's label is its title, which the "full chapter" link shows; a reference's names what it covers after
+  // "API reference · ". One chapter has one label, whichever lessons link it.
+  const labels = new Map();
+  for (const lesson of [curriculum.introduction, ...lessons]) {
+    if (lesson.doc.startsWith("docs/reference/")) assert.match(lesson.referenceLabel, /^API reference · [^·]+$/, lesson.id);
+    else assert.doesNotMatch(lesson.referenceLabel, /·|^Phase \d/, lesson.id);
+    assert.equal(labels.get(lesson.doc) ?? lesson.referenceLabel, lesson.referenceLabel, lesson.id);
+    labels.set(lesson.doc, lesson.referenceLabel);
+  }
   for (const [index, lesson] of lessons.entries()) {
     assert.ok(lesson.project && lesson.referenceLabel);
     for (const id of lesson.prerequisites) {
@@ -208,9 +217,10 @@ test("the ten stages have earlier prerequisites and every core prerequisite is a
 });
 
 // What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
-test("every lesson names one to five pages from other agents: whose it is, its point, and the page", () => {
-  // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
-  // on structured output plays and no agent's documentation explains. openai.github.io holds the OpenAI Agents SDK's
+test("every lesson names one to five pages from elsewhere: whose it is, its point, and the page", () => {
+  // openai.com holds OpenAI's own posts, filed under OpenAI as anthropic.com's are under Anthropic: its account of
+  // constrained decoding, which the lesson on structured output plays and no agent's documentation explains, of
+  // the Codex loop's cache misses, and of SWE-bench Verified. openai.github.io holds the OpenAI Agents SDK's
   // documentation, which Handoffs reads for the handoff that is a tool, and www.anthropic.com one article: how the
   // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
   // huggingface.co holds one post: how an agentic evaluation is built, its grader checked and its rollouts clustered,
@@ -218,12 +228,12 @@ test("every lesson names one to five pages from other agents: whose it is, its p
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
     "huggingface.co", "blog.cloudflare.com"];
-  // Each source has a mark, kept in the repository as logo-<name>.svg.
+  // Each source has a mark, kept in the repository as logo-<name>.svg. LangSmith, LangChain's platform, takes its mark.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
-    "OpenAI Agents SDK": "openai", Pi: "pi",
+    "OpenAI Agents SDK": "openai", OpenAI: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
-    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai", "Hugging Face": "huggingface",
-    Cloudflare: "cloudflare" };
+    LangGraph: "langgraph", LangSmith: "langchain", "Claude API": "claude", "OpenAI API": "openai",
+    "Hugging Face": "huggingface", Cloudflare: "cloudflare" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);

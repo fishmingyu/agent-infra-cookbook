@@ -401,13 +401,15 @@ function home() {
 function goDeeper(lesson) {
   // The example's file, from the command that runs it.
   const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
+  // A chapter is named by its title; a reference's label, "API reference · Streaming events", by what it covers.
+  const chapter = lesson.referenceLabel.split(" · ").at(-1);
   return html`<section class="lesson-more" aria-labelledby="lesson-more-title">
       <h2 id="lesson-more-title">Go deeper</h2>
       <div class="more-grid">
         <div>
           <h3>In the repository</h3>
           <ul class="more-list">
-            ${moreEntry(onGitHub(lesson.doc), lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
+            ${moreEntry(onGitHub(lesson.doc), chapter, "The full chapter")}
             ${moreEntry(onGitHub(lesson.source), lesson.source, "The code behind this lesson")}
             ${moreEntry(
               onGitHub(example),
@@ -430,7 +432,7 @@ function goDeeper(lesson) {
           </ul>
         </div>
         <div>
-          <h3>${escape(lesson.readingTitle || "In other agents")}</h3>
+          <h3>${escape(lesson.readingTitle || "Elsewhere")}</h3>
           <ul class="more-list">
             ${lesson.reading.map((item) => moreEntry(item.href, item.title, escape(item.note), item.source)).join("")}
           </ul>
@@ -492,12 +494,14 @@ const LOGO = {
   "OpenAI Agents SDK": "openai",
   "Claude API": "claude",
   "OpenAI API": "openai",
+  OpenAI: "openai",
   Pi: "pi",
   "DeepSeek Harness": "deepseek",
   OpenCode: "opencode",
   LangChain: "langchain",
   "LangChain Deep Agents": "langchain",
   LangGraph: "langgraph",
+  LangSmith: "langchain",
   "Hugging Face": "huggingface",
   Cloudflare: "cloudflare",
 };

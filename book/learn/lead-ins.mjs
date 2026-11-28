@@ -661,7 +661,7 @@ const LEAD = {
       {
         title: "Permissions",
         sub: "What this run may do, set by the application",
-        text: "A call is checked against the run’s **permissions** before anyone is asked. Nothing the model reads can change them.",
+        text: "The run’s **permissions** name the tools each user may call, with a rule over each call’s arguments.",
         figure: table(["", "Approval", "Permissions"],
           ["Who decides", "the user, reading the call", "a rule the application set for the run"],
           ["When", "as a call arrives, if its tool asks", "on every call, before approval"]),
@@ -680,7 +680,7 @@ const LEAD = {
       {
         title: "Four things that can stop a call",
         sub: "A hook, approval, permissions and the sandbox",
-        text: "They differ in **who decides** and **what they look at**. Only the sandbox bounds what a started command reaches, so run_command in one asks nobody.",
+        text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
           ["Permissions", "the application’s rule", "before a call starts", "the call’s arguments and the user"],
@@ -883,7 +883,7 @@ const LEAD = {
       {
         title: "A command, bounded",
         sub: "What run_command gives a test, and takes away",
-        text: "**run_command** starts one shell in the sandbox. It returns the **exit code**, the output and whether it **timed out**.",
+        text: "**run_command** starts one shell, in a sandbox when the app gives it one. It returns the **exit code**, the output and whether it **timed out**.",
         figure: table(["", "By default", "So that"],
           ["Time limit", "10 seconds, at most 120", "a hung test cannot hold the run"],
           ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
