@@ -188,12 +188,19 @@ test("a table colours its verdict in the column it names, the last by default", 
 test("the interface calls a page a lesson, links on in title case with a drawn arrow, and shows a summary without its stop", () => {
   const app = learn("app.mjs");
   assert.ok(!/Question complete|Next question|Find (a|your next) question|No matching question|Search questions|All questions/.test(app));
-  for (const words of ["Lesson complete", "Next lesson", "Find a lesson", "Find your next lesson", "Search lessons", "All lessons"])
+  for (const words of ["Mark this lesson complete", "Completed", "Previous lesson", "Next lesson", "Find a lesson", "Find your next lesson", "Search lessons", "All lessons"])
     assert.ok(app.includes(words), words);
   const request = learn("request.html");
   assert.match(request, /Next: Message History <svg class="icon"/);
-  // In the book that line gives way to the footer every lesson ends on: all lessons, then the next lesson.
-  assert.match(app, /querySelector\("\.rq-footer"\)[\s\S]*?footer\.outerHTML = `<footer class="page-footer"><a href="#\/">All lessons<\/a><a class="footer-next"/);
+  // In the book that line gives way to the row every lesson ends on.
+  assert.match(app, /querySelector\("\.rq-footer"\)[\s\S]*?footer\.outerHTML = lessonFooter\(curriculum\.introduction\)/);
+  // That row: the lesson before (all lessons for the first), the button that marks the lesson complete or says it
+  // is, and the lesson after (the course again for the last). Once complete, the next lesson stands out.
+  const footer = app.slice(app.indexOf("function lessonFooter("), app.indexOf("\n}\n", app.indexOf("function lessonFooter(")));
+  for (const part of ["Previous lesson", "All lessons", 'data-action="finish"', "Completed", "Next lesson", "Review the course", "is-done"])
+    assert.ok(footer.includes(part), part);
+  assert.ok(!app.includes("completion-card") && !app.includes("finishButton"));
+  assert.match(learn("styles.css"), /\.lesson-footer\.is-done \.footer-next \{[^}]*background: var\(--accent-pale\)/);
   assert.ok(!/[→↗]/.test(request) && !/[→↗]/.test(streamReplayMarkup()));
   // A summary goes through one helper, which drops its closing stop, wherever the interface shows it.
   assert.ok(!app.includes("emphasis(lesson.summary)") && (app.match(/summaryOf\(lesson\)/g) ?? []).length >= 3);

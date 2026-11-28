@@ -149,7 +149,9 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    title and one line, the lesson's chapter, code and example in the repository, and
    one to five pages from other agents and model providers, most often three. Such a page's title starts
    with its source's mark and name and says, in a few words, what is worth reading there.
-4. **Mark it complete.** A lesson ends with a button that marks it complete.
+4. **Mark it complete.** A lesson ends on a row with the lesson before it, a
+   button that marks it complete, and the lesson after it, which stands out
+   once the lesson is complete.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 

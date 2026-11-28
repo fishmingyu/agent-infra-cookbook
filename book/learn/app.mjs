@@ -463,7 +463,6 @@ function stepNav(lesson) {
 }
 
 function lessonPage(lesson) {
-  const next = nextLesson(lessons, lesson);
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
@@ -472,17 +471,33 @@ function lessonPage(lesson) {
     </header>
     ${lessonBody(lesson)}
     ${goDeeper(lesson)}
-    <footer class="page-footer">
-      <a href="#/">All lessons</a>${next
-        ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
-            ><span>Next lesson</span
-            ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
-          >`
-        : html`<a class="footer-next" href="#/"
-            ><span>Course complete</span><strong>Review the course ${icon("arrow")}</strong></a
-          >`}
-    </footer>
+    ${lessonFooter(lesson)}
   </main>`;
+}
+
+// A lesson ends on one row: the lesson before it, the button that marks this one complete, and the lesson after it,
+// in the order the arrows by its title follow. The first lesson offers all lessons where the one before would be, and
+// the last offers the course again. Once the lesson is complete the button says so and the next lesson stands out.
+function lessonFooter(lesson) {
+  const pages = coursePages();
+  const at = pages.findIndex((item) => item.id === lesson.id);
+  const [before, after] = [pages[at - 1], pages[at + 1]];
+  const done = finishedIds().has(lesson.id);
+  return html`<footer class="page-footer lesson-footer${done ? " is-done" : ""}">
+    ${before
+      ? html`<a class="footer-prev" href="#/lesson/${before.id}/0"
+          ><span>Previous lesson</span><strong>${icon("back")} ${escape(before.title)}</strong></a
+        >`
+      : html`<a class="footer-prev" href="#/"><strong>All lessons</strong></a>`}
+    ${done
+      ? html`<span class="footer-done">Completed ${icon("check")}</span>`
+      : html`<button class="button primary" data-action="finish">Mark this lesson complete ${icon("check")}</button>`}
+    ${after
+      ? html`<a class="footer-next" href="#/lesson/${after.id}/0"
+          ><span>Next lesson</span><strong>${escape(after.title)} ${icon("arrow")}</strong></a
+        >`
+      : html`<a class="footer-next" href="#/"><span>Course complete</span><strong>Review the course ${icon("arrow")}</strong></a>`}
+  </footer>`;
 }
 
 // The mark of each source a lesson links to; the files are logo-<name>.svg.
@@ -558,12 +573,8 @@ function ideaToKeep(lesson, opened = false) {
   </section>`;
 }
 
-// A lesson asks nothing at its end: the reader marks it complete.
-const finishButton = (lesson) =>
-  html`<button class="button primary" data-action="finish">Mark this lesson complete ${icon("check")}</button>`;
-
 // A lesson is one page: its figure, a film, or a panel of its own, with the still sections around it, the idea it
-// shows, then the button that marks it complete.
+// shows. The button that marks it complete is in the row it ends on.
 function lessonBody(lesson) {
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
@@ -584,38 +595,20 @@ function lessonBody(lesson) {
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
       ${ideaToKeep(lesson, opensOnIdea(lesson))}
-      <section class="film-check" aria-label="Finish the lesson">
-        ${progress.completed.includes(lesson.id) ? completion(lesson) : finishButton(lesson)}
-      </section>
+      ${progress.completed.includes(lesson.id) ? stageCheckpoint(lesson) : ""}
     </div>
   </div>`;
 }
 
-function completion(lesson) {
+// The last lesson of a stage, once complete, asks the reader to apply the stage's idea to their own design.
+function stageCheckpoint(lesson) {
   const next = nextLesson(lessons, lesson);
+  if (next && next.group === lesson.group) return "";
   const group = curriculum.groups.find((item) => item.id === lesson.group);
-  return html`<section class="completion-card" aria-label="Lesson complete">
-      <span class="completion-symbol">${icon("check")}</span>
-      <div>
-        <h2>Lesson complete</h2>
-        ${!next || next.group !== lesson.group
-          ? html`<div class="stage-checkpoint">
-              <span class="label">Stage design checkpoint</span>
-              <p>${escape(group.checkpoint)}</p>
-              <small>Apply the idea to the report assistant.</small>
-            </div>`
-          : ""}
-        ${next
-          ? html`<p class="next-question">Next: ${lessonNumber(coursePages(), next)} · ${escape(next.title)}</p>`
-          : ""}
-        <div class="completion-actions">
-          ${next
-            ? html`<a class="button primary" href="#/lesson/${next.id}/0"
-                >Next lesson ${icon("arrow")}</a
-              >`
-            : '<a class="button primary" href="#/">Back to your learning path</a>'}
-        </div>
-      </div>
+  return html`<section class="stage-checkpoint" aria-label="Stage design checkpoint">
+      <span class="label">Stage design checkpoint</span>
+      <p>${escape(group.checkpoint)}</p>
+      <small>Apply the idea to the report assistant.</small>
     </section>`;
 }
 
@@ -656,6 +649,8 @@ function render(focus = true) {
       if (progress.introDone) return;
       progress.introDone = true;
       persist();
+      const footer = document.querySelector(".lesson-footer");
+      if (footer) footer.outerHTML = lessonFooter(curriculum.introduction);
       for (const done of document.querySelectorAll(".lesson-done")) done.classList.remove("is-later");
       document.querySelector(".progress-note").hidden = storageAvailable;
       const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
@@ -869,14 +864,17 @@ document.addEventListener("click", (event) => {
     resetDialog.close();
     render(false);
   } else if (action === "finish" && route.id) {
-    if (!progress.completed.includes(route.id)) {
-      progress.completed.push(route.id);
-      persist();
-    }
+    if (route.id === curriculum.introduction.id) progress.introDone = true;
+    else if (!progress.completed.includes(route.id)) progress.completed.push(route.id);
+    persist();
     const scroll = window.scrollY;
     render(false);
+    // The first lesson's page keeps its workbench through a render, so its row is redrawn here.
+    const footer = document.querySelector(".lesson-footer");
+    const page = coursePages().find((item) => item.id === route.id);
+    if (footer && page) footer.outerHTML = lessonFooter(page);
     window.scrollTo(0, scroll);
-    document.querySelector(".completion-actions a")?.focus({ preventScroll: true });
+    document.querySelector(".lesson-footer .footer-next")?.focus({ preventScroll: true });
   }
 });
 
@@ -971,12 +969,10 @@ try {
   for (const link of requestMain.querySelectorAll("a[href]")) {
     link.href = new URL(link.getAttribute("href"), new URL("./request.html", import.meta.url)).href;
   }
-  // The chapter is the first entry under "Go deeper". Under it, the page ends as every lesson does: all lessons,
-  // and the next lesson.
+  // The chapter is the first entry under "Go deeper". Under it, the page ends on the row every lesson ends on.
   const footer = requestMain.querySelector(".rq-footer");
   footer.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction) + goDeeper(curriculum.introduction));
-  footer.outerHTML = `<footer class="page-footer"><a href="#/">All lessons</a><a class="footer-next" href="#/lesson/messages/0"
-    ><span>Next lesson</span><strong>${escape(lessons.find((lesson) => lesson.id === "messages").title)} ${icon("arrow")}</strong></a></footer>`;
+  footer.outerHTML = lessonFooter(curriculum.introduction);
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
   // As on every lesson's page, the title's line ends on the lesson's part; the top bar and render() add where the
   // lesson is and how long it takes.

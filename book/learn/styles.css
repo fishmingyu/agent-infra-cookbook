@@ -1391,6 +1391,56 @@ button.lesson-step:hover { background: var(--hover); }
 .footer-next:hover {
   color: var(--accent);
 }
+/* A lesson's last row: the lesson before it, the button that marks it complete, and the lesson after it. */
+.lesson-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+.page-footer .footer-prev {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  justify-self: start;
+  font-weight: 600;
+  color: var(--ink);
+}
+.footer-prev > span {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+.footer-prev strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.footer-prev:hover {
+  color: var(--accent);
+}
+.lesson-footer .footer-next {
+  justify-self: end;
+}
+.footer-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--muted);
+}
+/* Once the lesson is complete, the next lesson is the way on: it takes the accent and a pale ground. */
+.lesson-footer.is-done .footer-next {
+  margin: -8px 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-pale);
+  color: var(--accent-ink);
+}
+.lesson-footer.is-done .footer-next > span {
+  color: var(--accent-ink);
+}
 
 /* Sidebar stages fold; the current stage stays open. */
 details.nav-group > summary {
