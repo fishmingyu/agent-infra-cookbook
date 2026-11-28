@@ -138,37 +138,63 @@
 .sf-doc .is-body { color: var(--muted); }
 /* What stands for the lines not shown is a note about the file, not a line of it: no ground, and the sans. */
 .sf-doc .is-more { font-family: var(--sans); color: var(--faint); }
-/* Two or more things set side by side. */
-.sf-table { width: 100%; border-collapse: collapse; font: 400 var(--text-sm) / 1.45 var(--sans); }
-.sf-table th, .sf-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
-.sf-table thead th { padding-top: 0; border-top: 0; font-weight: 600; color: var(--ink); }
-.sf-table tbody th { width: 150px; font-weight: 400; color: var(--muted); white-space: nowrap; }
-/* A table stands on the page, so a rule closes it under its last row as one opens each row. */
+/* Two or more things set side by side. The columns are set, not drawn from the words (`table-layout: fixed`): the
+   row names' column takes the share its table gives it (`--name-share`, lesson-resources.mjs), about a quarter, and
+   the value columns share the rest equally, so alternatives always compare at one width; a verdict, a short answer
+   beside its grounds, takes only what its words need. Where the table is narrow, in a pair or on a phone, the names
+   take half as much again, and beside a verdict no more than its grounds keep (`--name-narrow`). A row is 14 over
+   and under its words, and a long word or a piece of code wraps inside its cell. Each value column opens with the 24
+   that parts it from the column before, so every value has one measure. */
+.sf-table {
+  width: 100%; border-collapse: collapse; table-layout: fixed; font: 400 var(--text-sm) / 1.55 var(--sans);
+}
+.sf-table th, .sf-table td {
+  padding: 14px 0 14px 24px; text-align: left; vertical-align: top; border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.sf-table :is(th, td):first-child { padding-left: 0; }
+/* The column names are 600 over a stronger rule; the row names are names, in ink at 600. */
+.sf-table thead th {
+  padding-top: 0; padding-bottom: 10px; border-top: 0; border-bottom: 1px solid var(--line-strong);
+  font-weight: 600; color: var(--ink);
+}
+.sf-table thead th:first-child { width: var(--name-share, 22%); }
+/* A verdict column takes the share its longest line needs (`--verdict-share`, lesson-resources.mjs, verdictShare),
+   so its grounds have the room it does not use. */
+.sf-table thead th[data-verdict] { width: var(--verdict-share); }
+@container (max-width: 640px) {
+  .sf-table thead th:first-child { width: var(--name-narrow, calc(var(--name-share, 22%) * 1.5)); }
+}
+@media (max-width: 600px) {
+  .sf-table thead th:first-child { width: var(--name-narrow, calc(var(--name-share, 22%) * 1.5)); }
+}
+.sf-table tbody tr:first-child > * { border-top: 0; }
+.sf-table tbody th { font-weight: 600; color: var(--ink); }
+/* A table stands on the page, so a rule closes it under its last row as a hairline parts each row from the next. */
 .sf-table tbody tr:last-child :is(th, td) { border-bottom: 1px solid var(--line); }
-/* On a phone a table of three or more columns stands as one block per row, between the same rules: the row's name,
-   then each value beside the name of its column, so no column is cut and every value keeps its heading. The first
-   column's name is a small line of its own over the row's name, so the two never read as one phrase. The
-   column names stay in the table for a screen reader. A value's words are in one span, beside its label; the
+/* On a phone a table of three or more columns stands as one block per row, between the same rules: the row's name
+   as its title, a size larger, then each value under the name of its column, so no column is cut and every value
+   keeps its heading; where every value is a few words (`is-compact`), two stand side by side. The first column's
+   name is a small line of its own over the row's name. The column names stay in the table for a screen reader. The
    doubled class and `:nth-child(n)` outrank the rules a wide table sets on its last row. */
 @media (max-width: 600px) {
   .sf-table.is-stacking, .sf-table.is-stacking :is(tbody, tfoot) { display: block; }
   .sf-table.is-stacking thead {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  .sf-table.is-stacking tr { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .sf-table.is-stacking > :last-child > tr:last-child { border-bottom: 1px solid var(--line); }
+  .sf-table.is-stacking tr { display: grid; gap: 12px; padding: 18px 0 20px; border-top: 1px solid var(--line); }
+  .sf-table.is-stacking > tbody > tr:first-child { border-top-color: var(--line-strong); }
+  .sf-table.is-stacking > tbody > tr:last-child { border-bottom: 1px solid var(--line); }
   .sf-table.is-stacking.is-stacking > :is(tbody, tfoot) > tr:nth-child(n) > :is(th, td) {
     display: block; width: auto; padding: 0; border: 0; white-space: normal;
   }
-  .sf-table.is-stacking tbody th { font-weight: 600; color: var(--ink); }
-  .sf-table.is-stacking.is-stacking > :is(tbody, tfoot) > tr:nth-child(n) > td[data-label] {
-    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px;
-  }
-  .sf-table.is-stacking th[data-label]::before {
-    content: attr(data-label); display: block; margin-bottom: 2px; font: 400 var(--text-xs) / 1.4 var(--sans);
+  .sf-table.is-stacking tbody th { font-weight: 600; font-size: var(--text-body); color: var(--ink); }
+  .sf-table.is-stacking.is-compact tr { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .sf-table.is-stacking.is-compact tr > :is(th, td[colspan]) { grid-column: 1 / -1; }
+  .sf-table.is-stacking :is(th, td)[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px; font: 400 var(--text-xs) / 1.4 var(--sans);
     color: var(--muted);
   }
-  .sf-table.is-stacking td[data-label]::before { content: attr(data-label); color: var(--muted); }
 }
 .sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
 .sf-row.is-warn { background: var(--warn-pale); }
@@ -579,6 +605,9 @@
    stand over it. */
 /* A picture wider than its column scrolls inside its frame. */
 .lead-figure { max-width: 100%; overflow-x: auto; }
+/* A table's links stand at its edges, in a figure that scrolls sideways and so clips them: the figure keeps 4px round
+   its table, its table where it stood, so a focused link's ring stands whole (the layout smoke's ring findings). */
+.lead-figure:has(> .sf-table) { max-width: calc(100% + 8px); margin-inline: -4px; padding-inline: 4px; }
 .sf-stream > .sf-part, .sf-trip > .sf-part { position: relative; z-index: 2; padding-inline: 8px; }
 .sf-lane { position: relative; display: grid; align-items: center; height: 44px; margin-inline: 8px; }
 .sf-lane > svg:first-of-type { position: absolute; inset: 50% 0 auto; width: 100%; height: 10px; transform: translateY(-50%); }

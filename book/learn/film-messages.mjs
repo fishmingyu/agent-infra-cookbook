@@ -1,6 +1,6 @@
 import { plural, recorder } from "./film-kit.mjs";
 
-// examples/66_message_history.py, lines 32 to 42, without the lines that print.
+// examples/66_message_history.py, lines 32 to 46, without the lines that print: both turns, each to its append.
 const MESSAGES_CODE = [
   'messages = [{"role": "user", "content": INTRO}]',
   "raw = client.chat(messages, model=MODEL)",
@@ -9,6 +9,8 @@ const MESSAGES_CODE = [
   'messages.append({"role": "user", "content": ASK})',
   "sent = messages if history else messages[-1:]",
   "raw = client.chat(sent, model=MODEL)",
+  "r = extract_response(raw, include_message=True)",
+  'messages.append(r["message"])',
 ];
 
 // Three parties: you, the app that keeps the list and sends requests, and the model. The app's rows are not messages.
@@ -98,7 +100,7 @@ function messagesFilm({ history = true } = {}) {
     history
       ? "An answer grounded in the request."
       : "A model might guess a name. Saying it has no evidence is the correct answer to this request.",
-    { seen: true, line: 6 },
+    { seen: true, line: 7 },
   );
   commit();
   f.event(
@@ -107,7 +109,7 @@ function messagesFilm({ history = true } = {}) {
     history
       ? "The list grows by one exchange per turn. The next request will carry all 4 messages, plus the new one."
       : "The app’s list is complete and correct. It just was not sent.",
-    { ...APP, size: "+1 msg", line: 3 },
+    { ...APP, size: "+1 msg", line: 8 },
   );
   return { id: "messages", code: MESSAGES_CODE, phases: f.phases };
 }
@@ -115,7 +117,7 @@ function messagesFilm({ history = true } = {}) {
 export const film = {
   title: "The Model Keeps No History",
   source: "examples/66_message_history.py",
-  lines: [32, 42],
+  lines: [32, 46],
   // One line of head, the setting at its right, and the two bars named at their left: what this request holds,
   // and the history the app keeps.
   lean: true,

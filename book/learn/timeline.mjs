@@ -196,11 +196,49 @@ export const isTall = (height, screen, header) => height > screen - header;
 // How much of a foot that ends at `bottom` hangs past the screen's foot, where its transport's row ends at `row`: all
 // of it but the `gap` under the row, as the band's own room over the row.
 export const footHung = (bottom, row, gap = 12) => Math.max(0, Math.round(bottom - row - gap));
+// How far the page goes so that a figure, `top` to `bottom` on the screen, stands in view as the keyboard's focus
+// comes into it: whole, `margin` under the `header` or `margin` over the `screen`'s foot, whichever moves it less;
+// or, taller than that room, its top `margin` under the header, so its stage stands over its held foot. Null where it
+// already stands so.
+export function figureInView({ top, bottom }, { header, screen, margin = 8 }) {
+  const [low, high] = [header + margin, screen - margin];
+  const by = bottom - top > high - low ? top - low : Math.min(top - low, Math.max(bottom - high, 0));
+  return Math.abs(by) < 1 ? null : Math.round(by);
+}
 const headerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+// The keyboard's focus brings its figure into view (`figureInView`): a figure that fits the screen stands whole while
+// the focus is in it, and a taller one shows its top as the focus comes into it from outside (`enters`). The browser
+// centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top under the header
+// for the whole of its play (R10-01).
+function showFigure(el, enters) {
+  const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();
+  const room = { header: headerHeight(), screen: innerHeight };
+  const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
+  if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
+}
+// A figure that holds no foot, as Agent Swarm's slots and Updates & Expiry's week, comes into view as the keyboard's
+// focus moves in it all the same. Returns a function that stops it.
+export function focusShows(el) {
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const enters = entering;
+      entering = false;
+      if (target.matches(":focus-visible")) showFigure(el, enters);
+    });
+  };
+  el.addEventListener("focusin", focused);
+  return () => {
+    cancelAnimationFrame(frame);
+    el.removeEventListener("focusin", focused);
+  };
+}
 export function holdFoot(el) {
   const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
-  if (!foot) return () => {};
+  if (!foot) return focusShows(el);
   const phone = matchMedia(PHONE_QUERY);
   const measure = () => {
     const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
@@ -219,21 +257,37 @@ export function holdFoot(el) {
   // The keyboard's focus on what the held foot or the header covers, as a film's row or a card on a stage, brings it
   // into the room the foot leaves (roomFor), once the browser has scrolled it into the screen, so a focused control
   // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
-  let frame = 0;
-  const focused = ({ target }) => {
+  // A stop taller than that room, as a flow's stage is on a small phone, lets the foot go while it has the focus
+  // (`is-foot-free`), so the stop's ring stands whole on the screen; the foot holds again as the focus leaves it.
+  // Before all that, the keyboard's focus brings the figure into view (showFigure).
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (target === el || foot.contains(target) || !target.matches(":focus-visible")) return;
-      const to = roomFor(el, [target.getBoundingClientRect()]);
+      el.classList.remove("is-foot-free");
+      const enters = entering;
+      entering = false;
+      if (!target.matches(":focus-visible")) return;
+      showFigure(el, enters);
+      if (target === el || foot.contains(target)) return;
+      const box = target.getBoundingClientRect();
+      const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+      el.classList.toggle("is-foot-free", el.classList.contains("is-tall")
+        && box.height > innerHeight - headerHeight() - held - FOOT_FADE - 24);
+      const to = roomFor(el, [box]);
       if (to !== null) scrollTo({ top: to, behavior: "instant" });
     });
   };
+  const left = ({ relatedTarget }) => { if (!el.contains(relatedTarget)) el.classList.remove("is-foot-free"); };
   el.addEventListener("focusin", focused);
+  el.addEventListener("focusout", left);
   measure();
   return () => {
     sizes.disconnect();
     cancelAnimationFrame(frame);
     el.removeEventListener("focusin", focused);
+    el.removeEventListener("focusout", left);
     removeEventListener("resize", measure);
     phone.removeEventListener("change", measure);
   };
@@ -268,8 +322,10 @@ export function roomFor(el, boxes, ends = [], from = scrollY) {
   const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
   const there = list => extent(list.map(box => ({ top: box.top - from + scrollY,
     bottom: box.bottom - from + scrollY })));
+  // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
+  const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
   const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
-    { above: headerHeight(), below: innerHeight - held - FOOT_FADE });
+    { above: headerHeight(), below });
   if (by === null) return null;
   const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
   return Math.abs(to - from) < 1 ? null : to;

@@ -207,7 +207,7 @@ const focusOf = (spans, last, move = null) => ({ span: extent(spans), whole: rea
 // in view what changes its look, and else where a thing fades out. A row that appears in a detail panel as the line
 // into the part the panel magnifies lands (`mirrors`) is what the frame finishes with, and the line's end gives way to
 // it, so the view stands on the panel's rows. Null when nothing changes.
-export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = {}) {
+export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = {}, view = null) {
   const thing = ([key, item]) => ({ ...thingSpan(boxes, item.kind === "leave" ? item.from : item.to, widths[key]),
     at: item.land ?? item.moment ?? 0, key, item });
   const moves = Object.entries(plan.things);
@@ -240,7 +240,11 @@ export function flowFocus(plan, after, { boxes, lanes, mirrors = {} }, widths = 
     && !(item.lane && holders(boxes, item.end).some(id => mirrored.has(id))));
   // What carries the reader's eye to the end: a thing on its way there, or else the tip of a line drawn there.
   const goes = last.find(item => TRAVELS.has(item.item?.kind) && item.item.from[0] !== item.item.to[0]);
-  const tip = last.find(item => item.lane && item.start !== item.from);
+  // Of two lines drawn at once, as Test Loop's run and import, the one whose source stands farther out of `view`, what
+  // shows of the stage ([left, right]), is the one the view goes along, so the part it comes from is seen (R8-C2).
+  const outside = (item) => (view && item.out ? Math.max(0, view[0] - item.out[0], item.out[1] - view[1]) : 0);
+  const tip = last.filter(item => item.lane && item.start !== item.from)
+    .reduce((best, item) => (!best || outside(item) > outside(best) ? item : best), null);
   const move = goes ? { key: goes.key, from: goes.item.from[0], to: goes.item.to[0],
     source: extent([thingSpan(boxes, goes.item.from, widths[goes.key])]) }
     : tip ? { lane: tip.lane, from: tip.start, to: tip.from, source: tip.out ?? [tip.start, tip.start] } : null;

@@ -205,21 +205,22 @@ test("the ten stages have earlier prerequisites and every core prerequisite is a
 });
 
 // What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
-test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
+test("every lesson names one to five pages from other agents: whose it is, its point, and the page", () => {
   // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
   // on structured output plays and no agent's documentation explains. openai.github.io holds the OpenAI Agents SDK's
   // documentation, which Handoffs reads for the handoff that is a tool, and www.anthropic.com one article: how the
   // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
   // huggingface.co holds one post: how an agentic evaluation is built, its grader checked and its rollouts clustered,
-  // which Evaluation reads.
+  // which Evaluation reads. blog.cloudflare.com holds the post that named Code Mode, which Programmatic Tools reads.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
-    "huggingface.co"];
+    "huggingface.co", "blog.cloudflare.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
     "OpenAI Agents SDK": "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
-    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai", "Hugging Face": "huggingface" };
+    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai", "Hugging Face": "huggingface",
+    Cloudflare: "cloudflare" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);
@@ -230,7 +231,7 @@ test("every lesson names one to three pages from other agents: whose it is, its 
   assert.equal(curriculum.introduction.readingTitle, "From model providers");
   for (const lesson of [curriculum.introduction, ...curriculum.lessons]) {
     const reading = lesson.reading;
-    assert.ok(reading.length >= 1 && reading.length <= 3, lesson.id);
+    assert.ok(reading.length >= 1 && reading.length <= 5, lesson.id);
     assert.equal(new Set(reading.map((item) => item.href)).size, reading.length, lesson.id);
     for (const { source, title, note, href } of reading) {
       // The title names the source, then says in a few words what is worth reading there; the note is the page's title.

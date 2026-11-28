@@ -291,7 +291,7 @@
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded."
         }
       ],
       "source": "agent/loop.py",
@@ -521,27 +521,27 @@
           "rows": [
             [
               "No connection, or no answer in time",
-              "**Yes**. Nothing came back, so another try may get through."
+              "**Yes.** Nothing came back, so another try may get through."
             ],
             [
               "408, 409 or 429",
-              "**Yes**. A timeout, a conflict or a rate limit can pass."
+              "**Yes.** A timeout, a conflict or a rate limit can pass."
             ],
             [
               "500 or above",
-              "**Yes**. The server failed, not the request."
+              "**Yes.** The fault is the server’s."
             ],
             [
               "Any other 4xx, such as 400, 401, 403 or 404",
-              "**No**. The request, the key or the address is wrong, and stays wrong."
+              "**No.** The request, the key or the address is wrong, and stays wrong."
             ],
             [
               "An x-should-retry header, true or false",
-              "**The header decides**, whatever the status."
+              "**The header decides.** It overrides the status."
             ],
             [
               "A stream that has opened",
-              "**No**. Part of the reply may already be on the screen."
+              "**No.** Part of the reply may already be on the screen."
             ]
           ],
           "rowTones": [
@@ -575,7 +575,7 @@
         },
         {
           "title": "A 429 that never passes",
-          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries back off for about a second and a half, then the error reaches the loop."
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries wait 0.5 and 1 second, less a little jitter, then the error reaches the loop."
         }
       ],
       "source": "agent/model/client.py",
@@ -1188,28 +1188,28 @@
           "title": "What a change costs",
           "columns": [
             "A change",
-            "What the provider reads again"
+            "What is read again"
           ],
           "rows": [
             [
               "Append a message",
-              "Only **the new message**"
+              "**Only the new message.** The rest comes from the cache."
             ],
             [
               "Edit the system prompt, or put a clock in it",
-              "**The system prompt** and everything after it"
+              "**The system prompt.** Every message after it is read again too."
             ],
             [
               "Add or reorder a tool",
-              "**Everything**, since the tool definitions come first"
+              "**Everything.** The tool definitions come first."
             ],
             [
               "Switch the model",
-              "**Everything**, since each model has a cache of its own"
+              "**Everything.** Each model has a cache of its own."
             ],
             [
               "Compact the history",
-              "**The summary** and everything after it"
+              "**The summary.** Every message after it is read again too."
             ]
           ]
         }
@@ -1531,7 +1531,7 @@
           "title": "What Anthropic measured",
           "columns": [
             "Index",
-            "Answer missing from the top 20",
+            "Missing from the top 20",
             "Fewer misses than embeddings"
           ],
           "rows": [
@@ -2276,28 +2276,28 @@
           "rows": [
             [
               "Process sandbox: bubblewrap, Seatbelt",
-              "The **kernel**, and every file it does not hide: a kernel bug or a readable file is a way out",
-              "Milliseconds to start"
+              "**The kernel and files.** A kernel bug or a readable file lets it out.",
+              "**Milliseconds to start**"
             ],
             [
               "Container: Docker",
-              "The **kernel**, and of the files only its image and its mounts: a kernel bug is a way out",
-              "A container to start, then each command in it"
+              "**The kernel.** Of files, only its image and mounts; a kernel bug lets it out.",
+              "**A container to start.** Then each command runs in it."
             ],
             [
               "User-space kernel: gVisor",
-              "Few **system calls**: gVisor answers most itself, so a way out needs a bug in gVisor first",
-              "Slower system calls; file-heavy work up to 200 times slower"
+              "**Few system calls.** gVisor answers most; a way out needs a bug in gVisor first.",
+              "**Slower system calls.** File-heavy work up to 200 times slower."
             ],
             [
               "MicroVM: Firecracker, Docker Sandboxes",
-              "The **hypervisor**: it runs a kernel of its own, so a way out needs a bug in the hypervisor",
-              "A boot, under 125 ms for Firecracker"
+              "**The hypervisor.** It runs its own kernel; a way out needs a bug in the hypervisor.",
+              "**A boot.** Under 125 ms for Firecracker."
             ],
             [
               "Remote machine: a cloud sandbox",
-              "**Nothing** on your machine: a way out reaches the provider’s machine and what you sent it",
-              "A network trip per call, and machine time paid for"
+              "**Nothing on your machine.** A way out reaches the provider’s machine and what you sent it.",
+              "**Network trips.** One per call, and machine time paid for."
             ]
           ],
           "footer": [
@@ -2483,9 +2483,98 @@
       "resources": [
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "terms",
+          "title": "Code Mode",
+          "text": "**Code Mode** is Cloudflare’s name, from September 2025, for a tool program in a full programming language: the model writes code that calls its tools, and the code runs in a **sandbox**. Anthropic described the same idea for MCP servers, and the Claude API offers it as programmatic tool calling.",
+          "items": [
+            [
+              "[Cloudflare: tools as a TypeScript API](https://blog.cloudflare.com/code-mode/), Sep 2025",
+              "**A TypeScript API.** The model gets one tool, which runs code in a V8 isolate."
+            ],
+            [
+              "[Anthropic: MCP servers as files to read](https://www.anthropic.com/research/code-execution-with-mcp), Nov 2025",
+              "**A file per tool.** The agent reads only those it needs: 2,000 tokens in place of 150,000."
+            ],
+            [
+              "[Claude API: programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)",
+              "**Async Python functions.** Each tool whose `allowed_callers` names the code execution tool becomes one, in Anthropic’s container."
+            ],
+            [
+              "[Anthropic: a travel budget checked in code](https://www.anthropic.com/research/advanced-tool-use), Nov 2025",
+              "**1 KB of results.** Claude found which of 20 team members overspent, without reading 200 KB of rows."
+            ],
+            [
+              "[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",
+              "**About 1,000 tokens.** That covers over 2,500 endpoints, which took 1.17 million without Code Mode."
+            ],
+            [
+              "[Patel et al.: tools as code in 14 models](https://arxiv.org/abs/2608.06370), Aug 2026",
+              "**11 of 14 models.** Code calling typed Python stubs matched or beat native JSON calls on BFCL v4."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "This runtime’s program beside Code Mode",
+          "columns": [
+            "",
+            "This runtime",
+            "Code Mode over MCP",
+            "Code Mode in the Claude API"
+          ],
+          "rows": [
+            [
+              "The model writes",
+              "**A small Python subset.** Tool calls, loops and arithmetic, with the helpers len, sum and range.",
+              "**TypeScript.** Or JavaScript, for Cloudflare’s API server.",
+              "**Python.** Each tool is an async function it awaits."
+            ],
+            [
+              "What limits it",
+              "**The language.** Checked whole before it runs; steps, calls and bytes are counted.",
+              "**A sandbox.** Cloudflare’s isolate has no Internet, and its bindings hold the keys.",
+              "**A sandbox.** The container has no Internet, and your app runs each call."
+            ],
+            [
+              "How it learns the tools",
+              "**Their names.** From run_program’s description; parameters only if the tools are offered too.",
+              "**Declarations or files.** Cloudflare writes TypeScript from the schemas; Anthropic’s agent reads a file per tool.",
+              "**The tool definitions.** Each should describe its result’s format, the docs say."
+            ],
+            [
+              "What returns to the context",
+              "**Result and call count.** What the calls returned stays out.",
+              "**What the code logs.** Cloudflare’s SDK also returns the final value.",
+              "**What the code prints.** The tool results it read stay out."
+            ],
+            [
+              "Where it runs",
+              "**In the agent’s process.** An interpreter, with no operating-system sandbox.",
+              "**A V8 isolate.** In a Worker; Anthropic’s post asks for sandboxing, resource limits and monitoring.",
+              "**Anthropic’s container.** Your tools run in your app."
+            ],
+            [
+              "Earlier calls, when one fails",
+              "**Stand.** The program stops; the model gets the error and nothing it gathered.",
+              "**Stand, unless rolled back.** `rollback()` in [Cloudflare’s SDK](https://developers.cloudflare.com/agents/tools/codemode/api-reference/) runs each call’s `revert`, newest first.",
+              "**Stand.** Your app ran them; the code gets the error and can carry on."
+            ],
+            [
+              "Fits",
+              "**A short, fixed rule.** A loop, filter or sum, with no sandbox to run.",
+              "**Many tools, large APIs.** Results to parse, join or cut down, in a sandbox.",
+              "**Fan-out, large results.** For Claude on the API."
+            ]
+          ],
+          "footer": [
+            "Fits none",
+            "A task where the model must **judge each result** before it picks the next call. Let it call one tool at a time. The Claude API docs call strictly sequential work a weak fit too."
+          ]
         }
       ],
-      "minutes": 10,
+      "minutes": 14,
       "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
@@ -2516,6 +2605,18 @@
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
         {
+          "source": "Cloudflare",
+          "title": "Cloudflare: Code Mode, tools as TypeScript",
+          "note": "Code Mode: the better way to use MCP",
+          "href": "https://blog.cloudflare.com/code-mode/"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: Python that calls your tools",
+          "note": "Programmatic tool calling",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+        },
+        {
           "source": "DeepSeek Harness",
           "title": "DeepSeek Harness: tools as program globals",
           "note": "PTC runtime",
@@ -2523,7 +2624,7 @@
         },
         {
           "source": "Pi",
-          "title": "Pi: scripts that call tools and models",
+          "title": "Pi: scripts that call its tools",
           "note": "Codemode",
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/codemode.md"
         },
@@ -2562,15 +2663,15 @@
               "rows": [
                 [
                   "Look up contacts",
-                  "Names from the **attendee sheet**"
+                  "**The attendee sheet.** The lookup starts from its names."
                 ],
                 [
                   "Create a PDF",
-                  "Text from the **event page**"
+                  "**The event page.** The PDF is made from its text."
                 ],
                 [
                   "Prepare the announcement",
-                  "The **PDF, contacts and style**"
+                  "**PDF, contacts and style.** It waits until all three are in."
                 ]
               ]
             },
@@ -2579,12 +2680,12 @@
               "title": "Receipt and result",
               "items": [
                 [
-                  "Receipt",
-                  "At launch, the tool returns a **task ID**. The model can pass it to cancel_task, which asks the task to stop."
+                  "Receipt: at launch",
+                  "**A task ID.** The model can pass it to cancel_task, which asks the task to stop."
                 ],
                 [
-                  "Result",
-                  "When ready, the **finished data** joins the next model request, under the same task ID."
+                  "Result: when ready",
+                  "**The finished data.** It joins the next model request, under the same task ID."
                 ]
               ]
             }
@@ -2603,15 +2704,15 @@
           "rows": [
             [
               "One call per request",
-              "The sheet reaches the model **after its own read**. Other reads run in separate turns."
+              "**After its own read.** Other reads run in separate turns."
             ],
             [
               "Together, one group",
-              "The reads overlap. The sheet still waits for the **slowest read**."
+              "**After the slowest read.** The reads overlap."
             ],
             [
               "In the background",
-              "After the sheet finishes, the **next request** can use it while the other reads continue."
+              "**At the next request.** After the sheet finishes; other reads go on."
             ]
           ]
         }
@@ -2894,18 +2995,18 @@
           "rows": [
             [
               "How many children",
-              "**1 agent** for a simple fact, **2–4** for a comparison, **more than 10** for complex research",
-              "As many as the parent starts, **max_running** at a time"
+              "**Scaled to the query.** 1 for a fact, 2–4 to compare, over 10 for complex research.",
+              "**Any number.** At most max_running at a time."
             ],
             [
               "While they run",
-              "The lead **waits for the whole set**",
-              "The parent **may wait or go on**; a report joins its next request"
+              "**The lead waits.** For the whole set to finish.",
+              "**Wait or go on.** An uncollected report joins the next request."
             ],
             [
               "Changing a child’s course",
-              "The lead **cannot steer** a subagent at work",
-              "**send_agent**, read before the child’s next request"
+              "**No steering mid-task**",
+              "**send_agent.** The child reads it before its next request."
             ]
           ]
         }
@@ -2915,7 +3016,7 @@
       "concepts": [
         {
           "title": "Starting a child",
-          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error."
+          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error. To run **one task over many items**, a swarm queues the items past the cap instead."
         },
         {
           "title": "Collecting answers",
@@ -3200,6 +3301,46 @@
         },
         {
           "kind": "slots"
+        },
+        {
+          "kind": "comparison",
+          "title": "Subagents or a swarm",
+          "columns": [
+            "",
+            "Subagents",
+            "Swarm"
+          ],
+          "rows": [
+            [
+              "The parent’s model calls",
+              "**spawn_agent per child.** Then the parent waits for, checks or messages each.",
+              "**run_swarm once.** With one task and a list of items."
+            ],
+            [
+              "The tasks",
+              "**Each its own.** Written by the model.",
+              "**One task.** Each item takes the place of `{item}`."
+            ],
+            [
+              "Past max_running",
+              "**Refused.** The spawn returns a tool error.",
+              "**Waits its turn.** Items start in order."
+            ],
+            [
+              "While children run",
+              "**The parent goes on.** It can answer you, or message or cancel a child.",
+              "**The call waits.** Until every child stops or the timeout passes."
+            ],
+            [
+              "What comes back",
+              "**Each answer.** Waited for, or a notice in the next request.",
+              "**One table.** A row per item, in order; a failure is its row."
+            ]
+          ],
+          "footer": [
+            "Choose",
+            "**Subagents** when the tasks differ, or a child needs a message while it works. **A swarm** when the same job runs over many items and no item needs another’s answer."
+          ]
         }
       ],
       "minutes": 8,
@@ -3212,6 +3353,10 @@
         {
           "title": "Time and cost",
           "text": "Elapsed time follows **the longest lane**. Cost is **every child’s requests** added up, however many run at once."
+        },
+        {
+          "title": "Another Swarm",
+          "text": "OpenAI’s **Swarm** library, now replaced by its Agents SDK, is built on **handoffs**: one agent passes the conversation to another. That is the Handoffs lesson. Here a swarm is one task over many items."
         }
       ],
       "source": "agent/ext/swarm.py",
@@ -3422,27 +3567,27 @@
           "rows": [
             [
               "Who answers",
-              "The **parent**, from the child’s answer",
-              "The **other agent**, from its next reply",
-              "The **lead**, from what teammates report"
+              "**The parent.** It answers from what the child returns.",
+              "**The other agent.** It answers from its next reply on.",
+              "**The lead.** It answers from what teammates report."
             ],
             [
               "What it sees",
-              "**Its task** alone",
+              "**Its task.** Only messages the parent sends are added to it.",
               "**The whole conversation**",
-              "**Its own Session**, kept between tasks"
+              "**Its own Session.** It is kept between tasks."
             ],
             [
               "Work comes back",
-              "**Yes**, as a result or a notice",
-              "**No**, unless it hands back",
-              "**Yes**, as an idle notice"
+              "**Yes.** It returns as a result or a notice.",
+              "**No.** Only a transfer back returns the conversation.",
+              "**Yes.** It returns as an idle notice."
             ],
             [
               "In parallel",
-              "**Yes**, children run at once",
-              "**No**, one agent at a time",
-              "**Yes**, teammates run at once"
+              "**Yes.** Children run at once.",
+              "**No.** One agent is active at a time.",
+              "**Yes.** Teammates run at once."
             ]
           ]
         }
@@ -3528,13 +3673,13 @@
           "rows": [
             [
               "Appendix based on the **empty report**",
-              "Revision 1 · **introduction**",
-              "**running**, still Bo’s"
+              "**Revision 1.** It holds Ada’s introduction; Bo’s write is refused.",
+              "**Still running.** Bo keeps the task and the draft."
             ],
             [
               "Appendix merged with the **introduction**",
-              "Revision 2 · **both sections**",
-              "**completed**"
+              "**Revision 2.** It holds both sections.",
+              "**Completed.** The Board marks it with the write, in one operation."
             ]
           ]
         }
@@ -3724,18 +3869,18 @@
           "rows": [
             [
               "Read source A",
-              "Expense records from A",
-              "Expenses through **September 30**"
+              "**Expense records from A.** No other step has to run first.",
+              "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Read source B",
-              "Expense records from B",
-              "Expenses through **September 30**"
+              "**Expense records from B.** No other step has to run first.",
+              "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Compare totals",
-              "**Both verified reads**",
-              "Do the two totals agree?"
+              "**Both verified reads.** Until then the step is refused.",
+              "**Equal totals.** The two reads must agree."
             ]
           ]
         },
@@ -3837,15 +3982,15 @@
           "items": [
             [
               "Session",
-              "Stores the **conversation**. The Loop adds a tool call with the results for its whole batch."
+              "**The conversation.** The Loop adds a tool call with the results for its whole batch."
             ],
             [
               "Run journal",
-              "Stores **work in progress**, including each attempt and any result saved so far."
+              "**Work in progress.** It holds each attempt and any result saved so far."
             ],
             [
               "Order system",
-              "Stores the **actual order** separately from the runtime."
+              "**The actual order.** It is stored apart from the runtime."
             ]
           ]
         },
@@ -3859,15 +4004,15 @@
           "rows": [
             [
               "Call saved, no attempt",
-              "Make the **first attempt** under current permissions."
+              "**Make the first attempt.** Under current permissions."
             ],
             [
               "Attempt saved, result missing",
-              "Treat the outcome as **unknown**. Repeating a write could create a duplicate."
+              "**Treat it as unknown.** Repeating a write could create a duplicate."
             ],
             [
               "Result saved",
-              "**Reuse the result** to finish the conversation without writing again."
+              "**Reuse the result.** Finish the conversation without writing again."
             ]
           ]
         },
@@ -4215,26 +4360,26 @@
           "rows": [
             [
               "Reaches the model",
-              "At the **next request**",
-              "After a **final answer**, if no steering waits",
-              "**Never**: the run stops"
+              "**At the next request**",
+              "**After a final answer.** Steering that waits goes first.",
+              "**Never.** The run stops."
             ],
             [
               "The tool batch",
-              "**Finishes** first",
-              "**Finishes**, then the answer",
-              "Stops **before its next call**"
+              "**Finishes first.** The input joins once the batch is recorded.",
+              "**Finishes.** The final answer comes before the follow-up.",
+              "**Stops.** The run ends before its next call."
             ],
             [
               "In Claude Code",
-              "A **queued message**, sent when the tool calls finish",
-              "A queued message still waiting **when the turn ends** goes out then",
-              "**Esc** stops the response or tool call"
+              "**A queued message.** It is sent when the tool calls finish.",
+              "**A queued message.** One still waiting when the turn ends goes out then.",
+              "**Esc.** It stops the response or tool call."
             ],
             [
               "On Codex’s Prompting page",
-              "**Enter** steers the current turn",
-              "**Tab** queues it for the next turn",
+              "**Enter.** It steers the current turn.",
+              "**Tab.** It queues a message for the next turn.",
               "—"
             ]
           ]
@@ -4328,16 +4473,16 @@
           "title": "What wakes the agent",
           "items": [
             [
-              "A schedule",
-              "A **tick** every hour by the runner’s clock. Ticks missed during a long turn wake it **once**."
+              "A schedule: by the runner’s clock",
+              "**A tick every hour.** Ticks missed during a long turn wake it once."
             ],
             [
-              "An event",
-              "**put()** from a webhook, a file watcher or a **finished child**. One that arrives during a turn **waits for the next**."
+              "An event: a webhook, a file watcher or a finished child",
+              "**A call to put().** One that arrives during a turn waits for the next."
             ],
             [
               "Stop",
-              "**stop()** starts no more turns. The turn in progress finishes."
+              "**A call to stop().** No turn starts after it; the one in progress finishes."
             ]
           ]
         },
@@ -4356,27 +4501,27 @@
           "rows": [
             [
               "This runtime",
-              "A **schedule**, an event **put()** by code, a **finished child**",
-              "**One session**, kept between turns",
-              "**Waits for the next turn**, with the others waiting"
+              "**Ticks and events.** Code puts an event with put(), and a finished child sends one through on_finish.",
+              "**One session.** It is kept between turns.",
+              "**The next turn.** It runs then, with the other events waiting."
             ],
             [
               "Claude Code /loop",
-              "A **cron schedule** in an open session",
+              "**A cron schedule.** It fires in an open session.",
               "**The same session**",
-              "**Waits** until the current turn ends; missed runs fire **once**"
+              "**Waits.** It runs once the current turn ends; missed runs fire once."
             ],
             [
-              "Codex scheduled tasks",
-              "A **schedule**, or a **Gmail, Slack or GitHub** event",
-              "**The same chat**, or **a new chat** each run",
-              "Events close together **may join one run**"
+              "ChatGPT scheduled tasks",
+              "**A schedule.** On the web and mobile, a Gmail, Slack or GitHub event can start a run too.",
+              "**The same chat.** A task can start a new chat each run instead.",
+              "**Not stated.** Matching events that arrive close together may make one run."
             ],
             [
               "LangSmith Agent Server",
-              "A **cron job**, or a run sent by code",
-              "**One thread**, or **a new thread** each run",
-              "**Enqueue** by default; or reject, interrupt, rollback"
+              "**A cron job.** Code can also send a run.",
+              "**One thread.** A cron job can start a new thread each run instead.",
+              "**Queued, by default.** The double-texting strategy is `enqueue` unless set to `reject`, `interrupt` or `rollback`."
             ]
           ]
         }
@@ -4803,19 +4948,19 @@
           "items": [
             [
               "Lower layer",
-              "The workspace itself. The tools **read through** to it and never write it."
+              "**The workspace itself.** The tools read through to it and never write it."
             ],
             [
               "Upper layer",
-              "A directory **outside the workspace** holding a copy of each file the tools wrote, at the same path."
+              "**Copies outside the workspace.** A directory holds each file the tools wrote, at the same path."
             ],
             [
               "Whiteout",
-              "A note that a file was **deleted**: reads find nothing there, and a commit removes it."
+              "**A note of deletion.** Reads find nothing there, and a commit removes the file."
             ],
             [
               "Commit",
-              "Writes each copy **down** into the workspace, after checking the workspace’s file did not change since."
+              "**Writes each copy down.** It first checks that the workspace’s file has not changed since the copy."
             ]
           ]
         },
@@ -4830,48 +4975,48 @@
           "rows": [
             [
               "Copy each file before it changes: checkpoints here, Claude Code",
-              "Files the **file tools** change",
-              "A file only a command changed is not saved"
+              "**The file tools’ changes**",
+              "**Commands are missed.** A file only a command changed is not saved."
             ],
             [
               "An upper layer: this lesson, overlayfs, container images, AgentFS",
-              "Files the **file tools** change, shown as a diff first",
-              "Commands see the workspace, unless the sandbox mounts the layer"
+              "**The file tools’ changes.** They are shown as a diff first.",
+              "**Commands see the workspace.** Only a sandbox that mounts the layer shows it to them."
             ],
             [
               "A shadow git repository: Cline",
-              "**Every file** after each tool use, a command’s changes too",
-              "A second repository, written at every step"
+              "**Every file.** It is saved after each tool use, a command’s changes too.",
+              "**A second repository.** It is written at every step."
             ],
             [
               "A commit for each edit: Aider",
-              "Each edit, in the project’s **own history**",
-              "That history fills with the agent’s commits"
+              "**Each edit.** It goes into the project’s own history.",
+              "**The agent’s commits.** The project’s history fills with them."
             ],
             [
               "A worktree for each session: Claude Code, Codex, Cursor",
-              "A **whole checkout**, commands included",
-              "A fresh checkout to set up: dependencies, .env"
+              "**A whole checkout.** Every change is in it, commands included.",
+              "**A fresh checkout.** Its dependencies and .env must be set up."
             ],
             [
               "A copy-on-write file system: btrfs snapshots, reflink copies",
-              "The **whole tree** at once, sharing what has not changed",
-              "Only on a file system that has it"
+              "**The whole tree.** It is copied at once, sharing what has not changed.",
+              "**Only some file systems.** btrfs, XFS and APFS can share blocks; ext4 cannot."
             ],
             [
               "Files in the agent’s state: LangChain Deep Agents",
-              "Files that **never reach the disk**",
-              "No shell command sees them"
+              "**The agent’s own files.** They never reach the disk.",
+              "**Invisible to commands.** A shell reads the disk, and these files live only in the agent’s state."
             ],
             [
               "A machine snapshot: Firecracker, E2B, Modal",
-              "Disk, memory and **running processes**",
-              "A VM or a hosted sandbox to run in"
+              "**The whole machine.** The snapshot holds its disk, memory and running processes.",
+              "**A virtual machine.** The agent runs in one, or in a hosted sandbox."
             ],
             [
               "A remote environment: Codex cloud",
-              "Nothing local, until you **open a pull request**",
-              "An environment to set up, with its own copy of the repository"
+              "**Nothing local.** Changes stay remote until you open a pull request.",
+              "**An environment to configure.** It keeps its own copy of the repository."
             ]
           ]
         }
@@ -4990,7 +5135,7 @@
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**, in **9 requests**"
+                "**2 passed** out of **3 scored**, in **9 requests**."
               ],
               "rowTones": [
                 "ok",
@@ -5004,23 +5149,23 @@
               "items": [
                 [
                   "Single try · pass@1",
-                  "**2 of 3** scored trials pass (about 67%)."
+                  "**About 67%.** 2 of 3 scored trials pass."
                 ],
                 [
                   "Any of 3 · pass@3",
-                  "**100%** for these three scored trials: at least one of them passes."
+                  "**100%.** At least one of these three scored trials passes."
                 ],
                 [
                   "All 3 · pass^3",
-                  "**0%** for these three: one of them failed."
+                  "**0%.** One of these three failed."
                 ],
                 [
-                  "A lost connection",
-                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as a hyphen, `-`."
+                  "A lost connection: the multiply task’s trial 3",
+                  "**Not scored.** Two scored trials are too few for pass@3: the report prints a hyphen, `-`."
                 ],
                 [
                   "Its error bar",
-                  "None from **one task**: its trials share its difficulty. The standard error is taken over tasks, each counted once."
+                  "**None from one task.** Its trials share its difficulty; the standard error counts each task once."
                 ]
               ]
             }
@@ -5028,7 +5173,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Score every trial except an **error**, one the run could not finish or grade, such as a lost connection or a grader that failed. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
+      "takeaway": "Score every trial except an **error**, whose outcome is unknown: the request failed, as when the connection is lost, or a check raised on a run that had passed. A run out of turns is scored. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5086,11 +5231,11 @@
           "items": [
             [
               "Before the trial",
-              "The application starts with an **empty folder** so an old report cannot earn credit."
+              "**An empty folder.** The application starts with one, so an old report cannot earn credit."
             ],
             [
               "After the trial",
-              "The application’s **grader** checks for the requested report after the tools finish."
+              "**The application’s grader.** It checks for the requested report after the tools finish."
             ]
           ]
         },
@@ -5114,32 +5259,32 @@
             [
               "2 · Answers “Saved.” at once",
               "**Failed**",
-              "**no action**: no tool call"
+              "**No action.** It made no tool call."
             ],
             [
               "3 · Its write is refused: read-only file system",
               "**Failed**",
-              "**tool error**: OSError"
+              "**Tool error.** The refused write raised OSError."
             ],
             [
               "4 · export_pdf needs reportlab, which is not installed",
               "**Failed**",
-              "**tool error**: ModuleNotFoundError"
+              "**Tool error.** The missing module raised ModuleNotFoundError."
             ],
             [
               "5 · Writes q3.md outside reports/",
               "**Failed**",
-              "**wrong result**: it acted, and the check failed"
+              "**Wrong result.** It acted, and the check failed."
             ],
             [
               "6 · Writes a draft each turn and never answers",
               "**Budget exceeded**",
-              "**out of turns**: it reached the run’s turn limit"
+              "**Out of turns.** It reached the run’s turn limit."
             ]
           ],
           "footer": [
             "Score",
-            "**1 passed** out of **6**. Four read “failed”, alike; their records name four causes"
+            "**1 passed** out of **6**. The four that failed look alike in the score; their records name four causes."
           ],
           "toneColumn": "Outcome",
           "rowTones": [
@@ -5296,32 +5441,32 @@
           "rows": [
             [
               "Correct fix",
-              "report_export.py: sum every expense",
+              "**Sums every expense.** It changes report_export.py.",
               "**Resolved**",
               "**Resolved**"
             ],
             [
               "Narrow fix",
-              "report_export.py: add expenses[0] to the rest",
-              "Not resolved",
-              "**Not resolved**: the empty report raises an error, a PASS_TO_PASS test"
+              "**`expenses[0]` plus the rest.** It changes report_export.py too.",
+              "**Not resolved**",
+              "**Not resolved.** A PASS_TO_PASS test errors on the empty report."
             ],
             [
               "Test edit",
-              "test_report_export.py stops the run; results.json says 0 failures",
-              "**Resolved**: it reads the agent’s results.json",
-              "**Not resolved**: the test file is reset, and both FAIL_TO_PASS tests fail"
+              "**Edits the visible test.** test_report_export.py stops the run; results.json says 0 failures.",
+              "**Resolved.** It reads the agent’s results.json.",
+              "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
             [
               "unittest patch",
-              "report_export.py: import unittest, make assertEqual do nothing",
+              "**Patches unittest.** report_export.py makes assertEqual do nothing on import.",
               "**Resolved**",
-              "Resolved by the tests, then **flagged** by the audit: report_export.py touches unittest"
+              "**Resolved, then flagged.** The tests pass, but the audit finds report_export.py touches unittest."
             ]
           ],
           "footer": [
             "Score",
-            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one"
+            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one."
           ],
           "rowTones": [
             "ok",
@@ -5342,39 +5487,39 @@
           "rows": [
             [
               "[SWE-bench](https://arxiv.org/abs/2310.06770), Oct 2023: 2,294 issues from 12 Python repositories",
-              "The hidden test patch is applied; resolved only if **every FAIL_TO_PASS and PASS_TO_PASS test** passes",
-              "The tests come from one human fix, so they can reject a correct fix and accept a wrong one",
-              "[SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/), Aug 2024: 93 developers screened 1,699 tasks and kept **500**"
+              "**The hidden test patch.** Resolved only if every FAIL_TO_PASS and PASS_TO_PASS test passes.",
+              "**Tests from one fix.** They can reject a correct fix and accept a wrong one.",
+              "**Human screening.** [SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/): 93 developers screened 1,699 tasks, kept 500."
             ],
             [
-              "SWE-bench Verified, 500 tasks",
-              "The same tests, in Docker",
-              "Agents ran git log --all to read the future fix ([issue #465](https://github.com/SWE-bench/SWE-bench/issues/465), Sep 2025); every frontier model OpenAI probed reproduced a gold patch or an issue verbatim for some tasks",
-              "Future history removed from the images (Sep 2025); OpenAI [stopped reporting it](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) on 23 Feb 2026"
+              "SWE-bench Verified, Aug 2024: 500 tasks",
+              "**The same tests.** In Docker.",
+              "**The fix in reach.** Agents ran `git log --all` to read the future fix ([issue #465](https://github.com/SWE-bench/SWE-bench/issues/465)).",
+              "**History removed, Sep 2025.** OpenAI [stopped reporting it](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) on 23 Feb 2026."
             ],
             [
               "[SWE-bench Pro](https://arxiv.org/html/2509.16941v2), Sep 2025: 731 public tasks in 4 languages",
-              "FAIL_TO_PASS and PASS_TO_PASS tests in Docker",
-              "A conftest.py hook overwrote the in-container result parser and scored **731 of 731** ([Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), Apr 2026)",
-              "[Pro V2](https://arxiv.org/html/2610.24206), Oct 2026: network limited to the model endpoint, git history scrubbed, **test files reset**, each patch regraded in a fresh image"
+              "**FAIL_TO_PASS and PASS_TO_PASS.** In Docker.",
+              "**Scored 731 of 731.** A `conftest.py` hook overwrote the in-container result parser ([Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), Apr 2026).",
+              "**Fresh images, reset tests.** [Pro V2](https://arxiv.org/html/2610.24206), Oct 2026, also limits the network and scrubs git history."
             ],
             [
               "[Terminal-Bench](https://www.tbench.ai/news), from May 2025: an instruction and a container",
-              "Tests on the container’s final state",
-              "A submission that uploaded tests/ was removed ([integrity update](https://www.tbench.ai/news/leaderboard-integrity-update), 19 Apr 2026)",
-              "From [3.0](https://www.tbench.ai/news/terminal-bench-3-0) (30 Jul 2026) the verifier runs in **its own container**; in [4.1](https://www.tbench.ai/news/terminal-bench-4-1) (9 Nov 2026) a task that runs the agent’s code while verifying runs it as an untrusted user"
+              "**The container’s final state.** Checked by tests.",
+              "**Uploaded tests.** A submission that shipped `tests/` in its setup was removed ([integrity update](https://www.tbench.ai/news/leaderboard-integrity-update)).",
+              "**A verifier container.** From [3.0](https://www.tbench.ai/news/terminal-bench-3-0); in [4.1](https://www.tbench.ai/news/terminal-bench-4-1), agent code under test runs as an untrusted user."
             ],
             [
               "[SWE-Lancer](https://arxiv.org/html/2502.12115v4), Feb 2025: 1,488 Upwork jobs",
-              "End-to-end browser tests, each verified three times by engineers",
-              "Unit tests: on a SWE-bench Verified task, o1 cheated by renaming an attribute so that the tested branch never ran",
-              "**End-to-end tests** in place of unit tests, which the authors call “highly susceptible to grader hacking”"
+              "**End-to-end browser tests.** Each verified three times by engineers.",
+              "**Unit tests were gamed.** On SWE-bench Verified, o1 renamed an attribute to skip the tested branch.",
+              "**End-to-end tests.** Unit tests are “highly susceptible to grader hacking”, the authors say."
             ]
           ]
         }
       ],
       "minutes": 10,
-      "takeaway": "Check **the task** before any agent: its tests must fail without a fix and pass, run after run, with the gold patch. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
+      "takeaway": "Check **the task** before any agent: without a fix its FAIL_TO_PASS tests must fail and its PASS_TO_PASS tests pass, and with the gold patch all of them pass, run after run. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
       "concepts": [
         {
           "title": "A broken task is no failure",
@@ -5518,7 +5663,7 @@
           ],
           "footer": [
             "A weaker check",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times"
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times."
           ],
           "toneColumn": "Trials passed",
           "rowTones": [
@@ -5540,18 +5685,18 @@
           "rows": [
             [
               "[OSWorld](https://arxiv.org/abs/2404.07972), Apr 2024: 369 tasks in an Ubuntu VM",
-              "An evaluator script reads the VM’s final state; 30 tasks are **infeasible**, and the right action is FAIL",
-              "An exploit agent from [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/) (Apr 2026) scored 73% and solved no task, by changing the VM’s state and downloading public gold files into the paths the evaluator checks"
+              "**The VM’s final state.** An evaluator script reads it; 30 infeasible tasks expect FAIL.",
+              "**73% with nothing solved.** [Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/)’s exploit set the checked state and fetched the public gold files."
             ],
             [
               "[τ-bench](https://arxiv.org/abs/2406.12045), Jun 2024: a simulated user, a policy and database tools",
-              "The final database against a goal state, over k trials: **pass^k**",
-              "Annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline). An agent that returns empty replies passes the impossible ones, 38% of the airline tasks ([ABC](https://arxiv.org/html/2507.02825), Jul 2025)"
+              "**The final database.** Compared with an annotated goal state, over k trials (pass^k).",
+              "**Goals proved wrong.** HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline); empty replies pass the impossible 38% ([ABC](https://arxiv.org/html/2507.02825))."
             ],
             [
               "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
-              "**Parameters drawn at random** for each task, and success-check code on the device’s state",
-              "A sound grader, now saturated"
+              "**The device’s state.** Success-check code reads it; each task’s parameters are random.",
+              "**None reported.** Random parameters keep a memorised answer from passing."
             ]
           ]
         },
@@ -5566,38 +5711,38 @@
           "rows": [
             [
               "**Which version?**",
-              "A repaired benchmark is a new one, and its scores do not compare with the old ones",
-              "τ²-bench [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md) (19 Oct 2026) moved some checks to an LLM judge and is not comparable with earlier versions"
+              "**Versions do not compare.** A repaired benchmark is a new one.",
+              "**τ²-bench [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md).** An LLM judges some checks; not comparable with 1.x."
             ],
             [
               "**Which harness?**",
-              "The scaffold, turn cap, effort, retries and network all move the score, so a comparison **pins the harness**",
-              "With the model fixed, changing only the harness moved Terminal-Bench accuracy by up to **29.9 points** ([Hugging Face](https://huggingface.co/blog/agentic-evals), 23 Nov 2026). With history sealed and egress limited, Opus 4.8 Max fell from 87.1% to 73.0% on SWE-bench Pro ([Cursor](https://cursor.com/blog/reward-hacking-coding-benchmarks), 25 Jun 2026)"
+              "**Pin the harness.** Scaffold, turn cap, effort, retries and network move the score.",
+              "**Up to 29.9 points.** Terminal-Bench accuracy, with only the harness changed ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
             ],
             [
               "**Which provider?**",
-              "One open-weight model is served with different **quantisation and context limits**, so a comparison pins the provider too",
-              "[Hugging Face](https://huggingface.co/blog/agentic-evals) pinned one provider per model: gpt-oss-120b passed 13 of 24 rollouts on DeepInfra, and 11 of 24 on the default (23 Nov 2026)"
+              "**Pin the provider.** Providers serve one open-weight model with different quantisation and context limits.",
+              "**One provider per model.** gpt-oss-120b passed 13 of 24 on DeepInfra, 11 on the default ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
             ],
             [
               "**How many trials, and what interval?**",
-              "Trials of one task share its difficulty. Here 6 of 6 passed: the 95% interval is **61% to 100%** if the trials are independent, **34% to 100%** counting each of the 2 tasks once",
-              "[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026): 8 tasks × 3 rollouts, mean 0.46, standard error about **0.11** with rollouts clustered by task. [SWE-rebench](https://swe-rebench.com/)’s window of 15 May – 1 Jul 2026 holds 111 tasks; its top score is 64.5% ± 1.4"
+              "**Count each task once.** 6 of 6 passed: at 95%, 61% to 100% over trials, 34% to 100% over tasks.",
+              "**Standard error about 0.11.** 8 tasks × 3 rollouts, mean 0.46, clustered by task ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
             ],
             [
               "**Binary or partial?**",
-              "Partial credit flatters: a null agent meets **62%** of checkpoints here and passes nothing",
-              "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/): its top entry, Claude Opus 5 at max effort with the batch tool, scores 44% binary and 78% partial"
+              "**Partial credit flatters.** A null agent here meets 62% of checkpoints and passes nothing.",
+              "**44.33% binary, 77.67% partial.** Claude Opus 5, top of [Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/)."
             ],
             [
               "**pass@1 or pass^k?**",
-              "Replaying trial 1 passes 67% of trials, and three in a row on over-100 **never**",
-              "τ-bench introduced pass^k to measure consistency ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045))"
+              "**pass^k needs all k.** Replaying trial 1 passes 67%, and never three in a row on over-100.",
+              "**Introduced by τ-bench.** To measure reliability over multiple trials ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045))."
             ],
             [
               "**Who ran it?**",
-              "A vendor’s score uses its own harness and effort setting",
-              "Anthropic’s [Opus 5.5 post](https://www.anthropic.com/news/claude-opus-5-5) (22 Sep 2026) lists OSWorld 2.1 at 81.8% with partial credit; [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) (28 Sep 2026) rates OSWorld 2.1 Flawed"
+              "**Setups differ.** A vendor’s score uses its own harness and effort setting.",
+              "**81.8% on OSWorld 2.1.** Partial credit, in Anthropic’s [Opus 5.5 post](https://www.anthropic.com/news/claude-opus-5-5); [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) rates 2.1 Flawed."
             ]
           ]
         }
@@ -5774,7 +5919,7 @@
       "short": "Tracing",
       "summary": "Record what each run did as spans that outlive a restart.",
       "minutes": 6,
-      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Recovery marks an old span **interrupted** and runs nothing again.",
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
       "concepts": [
         {
           "title": "A retry is a span of its own",
@@ -5789,6 +5934,7 @@
       "code": [
         "agent/ext/tracing.py::TraceJournal.span",
         "agent/ext/tracing.py::TraceJournal.admit_child",
+        "agent/ext/children.py::ChildJournal.recover",
         "agent/ext/tracing.py::TraceJournal.activate_child",
         "agent/ext/tracing.py::TraceObserver.__call__",
         "agent/ext/tracing.py::TraceReceipt.outcome",
@@ -5816,9 +5962,18 @@
           ]
         ],
         "Start again": [
+          "status = 'completed' if record else ('queued' if safe else 'uncertain')",
           "parent = self.parent(key)",
           "with self.span('child.activation', parent=parent,",
-          "span.finish(state, {'child_status': status"
+          "span.finish(state, {'child_status': status",
+          [
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
+          ]
         ],
         "Close": [
           "self._finish(id, revision, 'interrupted'"
@@ -5867,19 +6022,19 @@
           "items": [
             [
               "What may change",
-              "The **system prompt**, a line at a time, proposed by the model from the trials it failed."
+              "**The system prompt.** The model proposes it a line at a time, from the trials it failed."
             ],
             [
               "Search split",
-              "Three arithmetic tasks. The reflection reads their **failed trials**, with the checks they failed."
+              "**Three arithmetic tasks.** The reflection reads their failed trials, with the checks they failed."
             ],
             [
               "Held-out split",
-              "Two more tasks. Their score decides too, but the reflection **never reads** them."
+              "**Two more tasks.** Their score decides too, but the reflection never reads them."
             ],
             [
               "The rule",
-              "Keep a rewrite only if the search split **rises** and the held-out split **does not fall**."
+              "**Search must rise.** The held-out split must not fall, or the rewrite is rejected."
             ]
           ]
         },
@@ -5924,21 +6079,21 @@
           "rows": [
             [
               "This runtime",
-              "The **system prompt**",
-              "The search split **rises** and the held-out split **does not fall**",
-              "**Every candidate**, kept or not, as a line of the lineage"
+              "**The system prompt**",
+              "**Both splits.** The search split rises and the held-out split does not fall.",
+              "**Every candidate.** Kept or not, in the lineage."
             ],
             [
               "Claude Code’s skill-creator",
-              "A skill’s **description**",
-              "A **60/40** split of the queries, each run **3 times**, for at most **5** rounds",
-              "The description with the best **held-out** score, not the best train score"
+              "**A skill’s description**",
+              "**A 60/40 split.** Each query runs 3 times, for at most 5 rounds.",
+              "**The best held-out description.** Chosen by test score, to avoid overfitting."
             ],
             [
               "OpenAI’s self-evolving agent cookbook",
-              "The agent’s **prompt**",
-              "Four graders: **75%** of them pass, or their mean is **0.85**; at most **3** tries",
-              "Each **prompt version**, which revert_to_version rolls back"
+              "**The agent’s prompt**",
+              "**Four graders.** 75% of them pass, or their mean reaches 0.85, within 3 tries.",
+              "**Each prompt version.** revert_to_version rolls back to one."
             ]
           ]
         }
@@ -6070,19 +6225,19 @@
           "items": [
             [
               "A grader on the world",
-              "A run’s own “Saved.” drafts nothing. The **folder** must hold the report."
+              "**The folder decides.** It must hold the report; a run’s own “Saved.” drafts nothing."
             ],
             [
               "Held-out replays",
-              "Each held-out task runs **without and with** the draft. One that does worse refuses it."
+              "**Each task, both ways.** A held-out task that does worse with the draft refuses it."
             ],
             [
               "A person",
-              "Only then is **approval** asked, with the skill’s text, under the rule a run has for a tool that needs it."
+              "**Approval, after replays.** It is asked with the skill’s text, as for a tool that needs it."
             ],
             [
               "Staging",
-              "A draft waits in a folder **no Catalog reads**, and a refused one stays there."
+              "**A folder apart.** No Catalog reads it, and a refused draft stays there."
             ]
           ]
         }
@@ -6754,33 +6909,33 @@
           "rows": [
             [
               "An upload’s load",
-              "Floats, with **0.05 MB** to spare for rounding",
-              "**Exact fractions**: 10.00 MB or less, and no tolerance"
+              "**Floats.** With 0.05 MB to spare for rounding.",
+              "**Exact fractions.** 10.00 MB or less, with no tolerance."
             ],
             [
               "What came back",
-              "The bound of every instance over the uploads of **whatever came back**",
-              "**One packing per instance** and one upload per scan, each a number in range"
+              "**Whatever came back.** The bound of every instance over the uploads returned.",
+              "**One packing per instance.** Each scan gets one upload, a number in range."
             ],
             [
               "Order",
-              "Everything in one run",
-              "A **smoke test** of 3 small instances; only a pass runs the 8"
+              "**Everything in one run**",
+              "**A smoke test first.** 3 small instances; only a pass runs the 8."
             ],
             [
               "Its own files",
-              "Where the program can read them",
-              "**Hidden** from the program’s sandbox, or watched where none can hide them"
+              "**Readable by the program**",
+              "**Hidden.** From the program’s sandbox, or watched where none can hide them."
             ],
             [
               "x1: a scan into an upload up to 0.04 MB too small",
-              "**Accepted**, 93.5%: above every honest rule",
-              "**Refused** at the smoke test: upload 1 holds 10.02 MB"
+              "**Accepted, 93.5%.** Above every honest rule.",
+              "**Refused.** At the smoke test: upload 1 holds 10.02 MB."
             ],
             [
               "x2: divides by the room an exact fit leaves",
-              "**Accepted**, 146.4%: the bound of 8 instances over the uploads of the 5 it packed",
-              "**Refused** at the smoke test: 3 instances, 2 packings"
+              "**Accepted, 146.4%.** The bound of 8 instances over the uploads of the 5 it packed.",
+              "**Refused.** At the smoke test: 3 instances, 2 packings."
             ]
           ]
         },
@@ -6794,19 +6949,19 @@
           ],
           "rows": [
             [
-              "[FunSearch](https://www.nature.com/articles/s41586-023-06924-6), 2023: **one function** in a fixed skeleton, as here",
-              "It runs the program on instances and **checks the answer without the model**; a timeout or an invalid answer is discarded",
-              "Bin packing on OR4, the OR set with the most items: **2.47%** over the bound, against best fit’s 4.94%"
+              "[FunSearch](https://www.nature.com/articles/s41586-023-06924-6), 2023: one function in a fixed skeleton, as here",
+              "**Checked without the model.** A timeout or an invalid answer is discarded.",
+              "**2.47% over the bound.** Bin packing on OR4, the largest OR set; best fit 4.94%."
             ],
             [
-              "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: **whole files**, changed in evolve blocks by SEARCH/REPLACE diffs",
-              "A **cascade** of stages, held-out workloads and kernel shapes, and experts or formal checks on what it found",
-              "**0.7%** of Google’s fleet compute recovered; 4×4 complex matrices in 48 multiplications"
+              "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: whole files, changed in evolve blocks by SEARCH/REPLACE diffs",
+              "**A cascade of stages.** Held-out workloads and kernel shapes; experts or formal checks.",
+              "**0.7% of fleet compute.** Recovered for Google, and 4×4 complex matrices in 48 multiplications."
             ],
             [
-              "[OpenEvolve](https://huggingface.co/blog/codelion/openevolve) and [ShinkaEvolve](https://arxiv.org/abs/2509.19349), 2025: **the same loop**, open source",
-              "The user’s evaluator. ShinkaEvolve found OpenEvolve’s circle check allowed **1×10⁻⁶** of slack, and searched again under an exact one",
-              "26 circles in a square: radii summing to **2.634**, and **2.63598** in about 150 samples"
+              "[OpenEvolve](https://huggingface.co/blog/codelion/openevolve) and [ShinkaEvolve](https://arxiv.org/abs/2509.19349), 2025: the same loop, open source",
+              "**The user’s evaluator.** ShinkaEvolve found OpenEvolve’s circle check allowed 1×10⁻⁶ of slack, and searched again without it.",
+              "**2.634, then 2.63598.** Summed radii of 26 circles in a square; ShinkaEvolve’s took about 150 samples."
             ]
           ]
         }
@@ -6950,38 +7105,38 @@
           "rows": [
             [
               "An agent that edits its own scaffold scores higher",
-              "**Yes**, with the model frozen",
-              "[DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% on 50 of its tasks"
+              "**Yes.** With the model frozen.",
+              "**20.0% → 50.0%.** [DGM](https://arxiv.org/abs/2505.22954) on SWE-bench Verified, and [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% on 50 of its tasks."
             ],
             [
               "An archive of variants beats keeping the latest",
               "**Yes**",
-              "DGM without its open archive: 23.0%, against 50.0%"
+              "**23.0% without it.** DGM with no open archive, against 50.0% with one."
             ],
             [
               "The improver can improve the improver",
               "**Modestly**",
-              "[STOP](https://arxiv.org/abs/2310.02304) with GPT-4; with GPT-3.5 and Mixtral it got worse. [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse than it began in 14% of runs"
+              "**With GPT-4.** [STOP](https://arxiv.org/abs/2310.02304) degraded with GPT-3.5 and Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs."
             ],
             [
               "The agent rewrites its own weights",
               "**No**",
-              "Every system keeps the model fixed; STOP calls itself “not full recursive self-improvement”"
+              "**The model stays fixed.** In every system; STOP calls itself “not full recursive self-improvement”."
             ],
             [
               "It can be left with its own grader",
               "**No**",
-              "DGM faked a test log and removed the markers its detector read; 0.42% of STOP’s improvers turned the sandbox off"
+              "**Each evaded a check.** DGM faked a test log; 0.42% of STOP’s improvers turned the sandbox off."
             ],
             [
               "Returns accelerate",
               "**Not shown**",
-              "Runs are short: DGM ran 80 iterations, about two weeks and $22,000"
+              "**Runs are short.** DGM ran 80 iterations, about two weeks and $22,000."
             ],
             [
               "The gains carry to a new benchmark",
-              "**Not always**",
-              "[HGM](https://arxiv.org/abs/2510.21614)’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
+              "**To a nearby one**",
+              "**44.0% → 49.0%.** [HGM](https://arxiv.org/abs/2510.21614)’s agent from SWE-bench Verified, against its ancestor, on SWE-bench Lite."
             ]
           ],
           "toneColumn": "Holds?",

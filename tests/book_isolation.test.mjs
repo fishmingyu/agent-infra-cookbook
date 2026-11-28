@@ -17,6 +17,8 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const curriculum = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = curriculum.lessons.find((item) => item.id === "isolation");
 const levels = lesson.resources.find((block) => block.kind === "comparison");
+// What a level shares is the bold lead its cell opens with; the rest says what a way out needs.
+const lead = (cell) => cell.match(/^\*\*(.+?)\*\*/)[1];
 const sandbox = read("agent/tools/shell/sandbox.py");
 // Each backend class, with the body that sets its attributes.
 const backends = Object.fromEntries([...sandbox.matchAll(/^class (\w+)\(Sandbox\):\n([\s\S]*?)(?=^\S)/gm)]
@@ -30,10 +32,10 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   // The levels, from the one that shares most with the host to the one that shares nothing local.
   assert.deepEqual(levels.rows.map(([level]) => level.split(":")[0]),
     ["Process sandbox", "Container", "User-space kernel", "MicroVM", "Remote machine"]);
-  assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\*\*kernel\*\*/.test(shares)));
+  assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
   for (const missing of ["gVisor", "microVM", "remote"]) assert.match(runtime, new RegExp(missing));
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
-  assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot>/);
+  assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot class="is-conclusion">/);
 });
 
 test("a command never gets a variable named like a credential, as the page says", () => {
@@ -121,7 +123,7 @@ test("between the command and the host's kernel: one wall for a sandbox, a conta
   assert.deepEqual(isolationLevels.map((level) => level.walls.map(([name]) => name)),
     [["bubblewrap"], ["Docker"], ["gVisor"], ["Its Own Kernel", "Hypervisor"]]);
   // The kernel is shared by the first two and by neither of the others: only there does uname -r reach it.
-  assert.deepEqual(levels.rows.slice(0, 4).map(([, shares]) => /\*\*kernel\*\*/.test(shares)), [true, true, false, false]);
+  assert.deepEqual(levels.rows.slice(0, 4).map(([, shares]) => /\bkernel\b/.test(lead(shares))), [true, true, false, false]);
   const uname = moves.filter((move) => move.from.endsWith("-uname"));
   assert.deepEqual(uname.map((move) => move.to), ["p-kernel", "c-kernel", "g-wall-0", "m-wall-0"]);
   // Nothing reaches the hypervisor: the microVM's own kernel answers every call first.
@@ -171,7 +173,8 @@ test("each attempt stops at the first wall that refuses or answers it, where the
 });
 
 test("what a way out needs at each level is what the table says it shares, shown only once every attempt has run", () => {
-  isolationLevels.forEach((level, index) => assert.ok(plain(levels.rows[index][1]).includes(level.way), level.level));
+  isolationLevels.forEach((level, index) =>
+    assert.ok(plain(levels.rows[index][1]).toLowerCase().includes(level.way.toLowerCase()), level.level));
   const last = diagram.stages.at(-1);
   assert.equal(last.name, "A Way Out");
   const before = lessonDiagramState("isolation", frames.indexOf(last.frames[0]) - 1).cells;

@@ -198,10 +198,13 @@ These pages were read on 2026-11-26:
   once per missed interval. Its [cloud scheduled tasks](https://code.claude.com/docs/en/routines)
   run on a schedule, an API call or a GitHub event, and each run is a new
   session.
-- Codex's [scheduled tasks](https://learn.chatgpt.com/docs/automations?surface=app)
-  either return to the same chat with its context or start a new chat each
-  run, can be started by Gmail, Slack or GitHub events, and "may combine"
-  several events that arrive close together into one run.
+- ChatGPT's [scheduled tasks](https://learn.chatgpt.com/docs/automations?surface=app),
+  which a ChatGPT or Codex chat can create, either return to the same chat
+  with its context or start a new chat each run. In ChatGPT on the web and
+  mobile, a Gmail, Slack or GitHub event can start a run, and ChatGPT "may
+  combine" matching events that arrive close together into one run; event
+  triggers are not available in the desktop app, the Codex CLI or the IDE
+  extension. The page does not say what happens to a run due while another runs.
 - LangSmith Agent Server [cron jobs](https://docs.langchain.com/langsmith/cron-jobs)
   run on one thread or start a new thread each time. A run sent to a thread
   that is busy follows its [double texting](https://docs.langchain.com/langsmith/double-texting)

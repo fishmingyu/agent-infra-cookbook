@@ -125,11 +125,14 @@ person can open the page at any moment:
   sandboxes, then `verify.py --skip-tests` for the examples, the CLI and the
   documentation links. A new push to a pull request cancels the run it
   replaces. Seatbelt is tested only when the suite runs on a Mac.
+- `pages` (`.github/workflows/pages.yml`) builds the book from `main` after each merge, or when started
+  by hand, and publishes `book/html` on GitHub Pages. It needs the repository's Pages source set to
+  GitHub Actions; the build checks every local link and asset before anything is uploaded.
 - `live eval` (`.github/workflows/live-eval.yml`) runs `examples.09_eval`
   against a real model, only when started by hand, with the
   `OPENROUTER_API_KEY` repository secret. The report and the trial records are
   kept as the run's artifact.
-- Both run on GitHub's hosted Ubuntu runners, which are thrown away after each
+- All three run on GitHub's hosted Ubuntu runners, which are thrown away after each
   run. The suite changes a kernel setting and runs Docker, and pull requests
   may come from forks, so it never runs on a machine of ours. Add a
   self-hosted runner only for work that needs one, such as a local model or a

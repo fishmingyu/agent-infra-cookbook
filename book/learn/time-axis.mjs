@@ -5,6 +5,7 @@
 // The week is examples/19_retrieval.py's, which prints what a search finds on each day.
 
 import { watchEdges } from "./edges.mjs";
+import { focusShows } from "./timeline.mjs";
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -107,6 +108,8 @@ export function mountTimeAxis(root) {
   // Where the week scrolls inside the card, as on a phone, the edge it holds more past fades; its left edge holds the
   // keys, pinned over the days that scroll under them, so only its right edge does.
   const releaseEdges = watchEdges(scroller, "x", { fade: "right" });
+  // The keyboard's focus brings the figure into view, as it does every figure (timeline.mjs).
+  const releaseFocus = focusShows(el);
   const show = (instant = false) => {
     const day = Number(input.value);
     el.style.setProperty("--now", day);
@@ -137,5 +140,6 @@ export function mountTimeAxis(root) {
   return () => {
     input.removeEventListener("input", pick);
     releaseEdges();
+    releaseFocus();
   };
 }

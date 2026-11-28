@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import threading
 
 import pytest
 
@@ -285,3 +286,48 @@ def test_the_fonts_every_page_needs_are_in_the_course():
         assert (LEARN / font).read_bytes()[:4] == b"wOF2"
     assert "font-display: optional" in tokens and "font-display: swap" not in tokens
     assert "SIL Open Font License" in (LEARN / "lab-fonts-OFL.txt").read_text(encoding="utf-8")
+
+
+def test_the_swarm_lesson_compares_what_the_runtime_does():
+    # "Subagents or a swarm": each column names its own tools, and past max_running a spawn is refused
+    # while a swarm's items wait their turn.
+    from agent import Agent, Tool
+    from agent.ext.subagents import Subagent, Subagents
+    from agent.ext.swarm import Swarm
+    from agent.model.client import ScriptedClient
+
+    course = json.loads((LEARN / "curriculum.json").read_text(encoding="utf-8"))
+    swarm = next(lesson for lesson in course["lessons"] if lesson["id"] == "swarm")
+    table = next(item for item in swarm["resources"] if item.get("title") == "Subagents or a swarm")
+    assert table["columns"] == ["", "Subagents", "Swarm"]
+    release = threading.Event()
+
+    def respond(messages, **kwargs):
+        if messages[-1]["role"] == "user" and messages[-1]["content"] == "hold":
+            call = {"id": "c1", "type": "function", "function": {"name": "hold", "arguments": "{}"}}
+            message, finish = {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
+        else:
+            message, finish = {"role": "assistant", "content": "done"}, "stop"
+        return json.dumps({"choices": [{"message": message, "finish_reason": finish}]})
+
+    child = Agent(model="child", tools=[Tool("hold", "Hold", {}, lambda: release.wait(5) and "ok")], compact_at=None)
+    subagents = Subagents([Subagent("worker", "Works", child)], client=ScriptedClient(respond), max_running=1)
+    names = {"Subagents": {tool.name for tool in subagents.tools()},
+             "Swarm": {tool.name for tool in Swarm(subagents).tools()}}
+    # A cell opens with its lead in bold; a tool it names there or after is the tool of its column.
+    lead = {column: [re.match(r"\*\*(.+?)\*\*", row[i]).group(1) for row in table["rows"]]
+            for i, column in enumerate(table["columns"]) if column}
+    for row in table["rows"]:
+        for column, cell in zip(table["columns"][1:], row[1:]):
+            for name in re.findall(r"\b[a-z]+_(?:agent|swarm)\b", cell):
+                assert name in names[column], (column, name)
+    assert lead["Subagents"][0].startswith("spawn_agent ") and lead["Swarm"][0].startswith("run_swarm ")
+    past = [row[0] for row in table["rows"]].index("Past max_running")
+    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Waits its turn."
+    subagents.spawn("worker", "hold")
+    with pytest.raises(ValueError, match="already running"):
+        subagents.spawn("worker", "another")
+    release.set()
+    subagents.close(wait=5)
+    assert Swarm(subagents).run("worker", "Do {item}", ["a", "b", "c"]).splitlines() == [
+        "[1] a: done", "[2] b: done", "[3] c: done"]

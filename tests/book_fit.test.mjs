@@ -5,20 +5,23 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { codeCardMarkup } from "../book/learn/code-card.mjs";
-import { moreOf, scrollerRole, snapToLine } from "../book/learn/edges.mjs";
+import { moreOf, scrollerRole, scrollsOn, snapToLine } from "../book/learn/edges.mjs";
 import { flowMarkup, hasFlow } from "../book/learn/flow.mjs";
 import { glidePage, MOTION, panStops } from "../book/learn/figure-motion.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { motionPlan } from "../book/learn/lesson-diagram-motion.mjs";
 import { codeBreaks } from "../book/learn/highlight.mjs";
 import { leadIn, LOOP_CYCLES, loopPlay, motionControl } from "../book/learn/lead-ins.mjs";
-import { lessonDiagramMarkup, lessonDiagramState, newestShown, stepsOf } from "../book/learn/lesson-diagrams.mjs";
-import { cachedBars, playerMarkup } from "../book/learn/player.mjs";
+import { endsOf, holdsWords, lessonDiagramMarkup, lessonDiagramState, newestShown, offView, stepsOf }
+  from "../book/learn/lesson-diagrams.mjs";
+import { cachedBars, codeMarkup, playerMarkup, rowLabel } from "../book/learn/player.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
-import { structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES, toolLayout } from "../book/learn/structured-output.mjs";
-import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
+import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_CHECKED_LINE, TOOL_EFFECT, TOOL_FRAMES,
+  TOOL_PLACES, toolCallMarkup, toolCompares, toolDefinitionText, toolLayout, toolResponseText }
+  from "../book/learn/structured-output.mjs";
+import { toolsStep, toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
-import { footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { figureInView, FOOT_FADE, footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const course = JSON.parse(read("curriculum.json"));
@@ -122,21 +125,218 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(player, /const wait = show\(where\.at \+ 1, \{ animate: true, follow: true \}\);/);
   assert.match(player, /slider\.addEventListener\("change", \(\) => show\(where\.at, \{ follow: true \}\)\);/);
   assert.match(read("player.css"), /\.player-row\.is-new \{\n {2}animation: player-in 260ms ease-out var\(--player-wait, 0ms\) backwards;/);
-  // The walkthrough ends "Receive a call" on the lines that make the call, and Structured Output's tool figure each
-  // step on what it changes: the call as the model writes it, the lines Tools checks, Tools' verdict on the map.
-  assert.equal(toolsStep(2).effect, ".tw-focus-line, .tw-binding, .tw-waiting");
-  assert.equal(toolsStep(3).effect, ".tw-pane:last-child");
-  assert.deepEqual(TOOL_FRAMES.map((frame) => TOOL_EFFECT[frame.phase]), [".so-tool-json-pane:first-child .is-active",
-    ".so-tool-json-pane:last-child", ".so-tool-json .is-active", ".so-map-frame", ".so-tool-json-pane:last-child",
-    ".so-map-frame"]);
+  // The walkthrough ends "Receive a call" on the lines that make the call, each with the note under it, which stood
+  // under the screen at "Receive a call" and under the held foot at "Return the result" at 390 and 360 (R8-02).
+  // Structured Output's tool figure ends every step on the map and the call's pane (the next test).
+  assert.equal(toolsStep(2).effect, ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note");
+  assert.equal(toolsStep(3).effect, ".tw-pane:last-child, .tw-note");
+  // On a phone the walkthrough's stage title stands in its held foot, over the transport, as a lesson diagram's
+  // sentence does: every stage's sentence laid unseen in one cell, so the foot keeps one height, and the scene leaves
+  // its title out. Stage 1, which has no title, says one there too (R8-02).
+  const walk = toolsWalkthroughMarkup();
+  assert.match(walk, /<div class="figure-foot"><div class="flow-foot is-ruled tw-said"><div class="flow-step-said"><div class="flow-said-now"><p\s+aria-live="polite">[\s\S]*?<\/div><\/div><\/div>\s*<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
+  assert.deepEqual([0, 1, 2, 3].map((index) => toolsStep(index).said), [toolsStep(0).said,
+    ...[1, 2, 3].map((index) => toolsStep(index).title)]);
+  assert.match(toolsStep(0).said, /\*\*definition\*\*/);
+  assert.equal((walk.match(/<p aria-hidden="true">/g) || []).length, 4);
+  const phoneWalk = block(css, "@container tools-walkthrough (max-width: 600px)", ".tw-said");
+  assert.match(phoneWalk, /\.tw-scene-heading \{ display: none; \}\n\s+\.tw-said \{ display: grid; padding-inline: 16px; \}/);
+  // Each pane is as tall as what it holds (R9-02); the scene keeps the tallest stage's height (the next test).
+  assert.match(phoneWalk, /\.tw-panes, \.tw-scene\.has-no-note \.tw-panes, \.tw-scene\.has-no-note\.has-no-title \.tw-panes \{\n\s+grid-template-columns: minmax\(0, 1fr\); grid-template-rows: auto; height: auto; border-top: 0;\n\s+\}/);
+  assert.match(css, /\.tw-said \{ display: none; \}/);
+  // From 1024 up "Receive a call"'s model response needs 367px of its pane: the panes hold 372, the title's room 60,
+  // so every stage keeps 495px, and no pane is a stop for the keyboard that fades its closing brackets (R8-04).
+  assert.match(css, /\.tw-scene-heading \{ display: flex; align-items: center; min-height: 60px; padding: 12px 20px; \}/);
+  assert.match(rule(css, ".tw-panes"), /height: 372px;/);
+  assert.equal(60 + 372 + 63, 495);
+  assert.match(css, /\.tw-scene\.has-no-note \.tw-panes \{ height: 435px; border-bottom: 0; \}/);
+  assert.match(css, /\.tw-scene\.has-no-note\.has-no-title \.tw-panes \{ height: 495px; \}/);
   // The keyboard's focus is never under the held foot (R7-02, WCAG 2.4.11): in the foot it raises the whole foot,
   // and elsewhere in the figure it brings what it focuses into the room the foot leaves, which a raised foot shrinks.
   assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\):has\(:focus-visible\) \{ bottom: 0; \}/);
-  assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\) \|\| !target\.matches\(":focus-visible"\)\) return;\n\s+const to = roomFor\(el, \[target\.getBoundingClientRect\(\)\]\);/);
+  assert.match(timeline, /if \(!target\.matches\(":focus-visible"\)\) return;/);
+  assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\)\) return;\n\s+const box = target\.getBoundingClientRect\(\);/);
+  // Before that, the focus brings the figure into view (R10-01): Chrome centres a stop it focuses in the room the page
+  // keeps for it, 72px under the 64px header to 8px over the screen's foot, so Tab onto a flow's Play, at its foot,
+  // left the figure's top under the header for the whole of its play: Injection's 214px at 1440 by 900. A figure that
+  // fits stands whole, 8px under the header or over the screen's foot, whichever moves it less, while the focus is in
+  // it; a taller one, as the focus comes into it from outside, stands its top 8px under the header.
+  const play = 36, under = 70;
+  for (const [width, screen] of [[1440, 900], [1280, 800], [1024, 768]]) {
+    const header = 64, room = { header, screen };
+    const centre = (header + 72 + screen - 8) / 2;
+    for (const height of [380, 520, 640, screen - header - 16, screen - header + 40, 1300]) {
+      // Play centred: the figure's top stands where its foot puts Play in the middle of that room.
+      const top = centre + play / 2 + under - height, bottom = top + height;
+      const by = figureInView({ top, bottom }, room) ?? 0;
+      const [now, end] = [top - by, bottom - by];
+      if (height <= screen - header - 16) {
+        assert.ok(now >= header + 8 - 0.5 && end <= screen - 8 + 0.5, `${width}x${screen}, ${height}: ${now}..${end}`);
+        // whichever moves it less: one of its edges stands 8px in, where it had to move
+        assert.ok(!by || Math.abs(now - header - 8) < 1 || Math.abs(end - screen + 8) < 1);
+      } else assert.ok(Math.abs(now - header - 8) < 1, `${width}x${screen}, ${height}: ${now}`);
+    }
+  }
+  assert.equal(figureInView({ top: 100, bottom: 600 }, { header: 64, screen: 900 }), null);
+  assert.equal(figureInView({ top: -150, bottom: 500 }, { header: 64, screen: 900 }), -150 - 72);
+  assert.equal(figureInView({ top: 400, bottom: 1000 }, { header: 64, screen: 900 }), 1000 - 892);
+  assert.match(timeline, /entering \|\|= !el\.contains\(relatedTarget\);/);
+  assert.match(timeline, /const by = \(enters \|\| figure\.height <= room\.screen - room\.header - 16\) && figureInView\(figure, room\);\n\s+if \(by\) scrollTo\(\{ top: Math\.max\(0, scrollY \+ by\), behavior: "instant" \}\);/);
+  assert.match(timeline, /if \(!target\.matches\(":focus-visible"\)\) return;\n\s+showFigure\(el, enters\);/);
+  // A figure that holds no foot comes into view all the same: Agent Swarm's slots, whose pick at the top of the card
+  // left its last rows under the screen's foot from 1024 to 1440, and Updates & Expiry's week.
+  assert.match(timeline, /if \(!foot\) return focusShows\(el\);/);
+  assert.match(read("swarm-slots.mjs"), /\n {2}focusShows\(el\);\n/);
+  assert.match(read("time-axis.mjs"), /const releaseFocus = focusShows\(el\);/);
+  assert.match(timeline, /const to = roomFor\(el, \[box\]\);/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
+  // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring
+  // stands whole on the screen; the foot holds again as the focus moves on (R8 context nit).
+  assert.match(timeline, /el\.classList\.toggle\("is-foot-free", el\.classList\.contains\("is-tall"\)\n\s+&& box\.height > innerHeight - headerHeight\(\) - held - FOOT_FADE - 24\);/);
+  assert.match(timeline, /const left = \(\{ relatedTarget \}\) => \{ if \(!el\.contains\(relatedTarget\)\) el\.classList\.remove\("is-foot-free"\); \};/);
+  assert.match(timeline, /const below = el\.classList\.contains\("is-foot-free"\) \? innerHeight : innerHeight - held - FOOT_FADE;/);
+  assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall\.is-foot-free > :is\(\.figure-foot, \.tw-controls\) \{ position: relative; \}/);
   // Agent Teams' Session rows sit closer on a phone, so the room the lead's four rows keep is shorter.
   const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
   assert.match(phone, /\.team-row \{ min-height: 26px; padding: 3px 8px; column-gap: 6px; \}/);
+});
+
+test("on a phone each Tools stage stands together in the room, and the walkthrough keeps its tallest stage's height", () => {
+  // What a phone draws: each stage's panes as tall as what they hold, then its note, at 390 and 360 (R9-02). Panes of
+  // 480 and 440px left 367px of "Return the result"'s room blank and its return value above the screen.
+  const phoneWalk = block(read("tools-walkthrough.css"), "@container tools-walkthrough (max-width: 600px)", ".tw-said");
+  const tallest = Number(phoneWalk.match(/\.tw-scene \{ min-height: (\d+)px; \}/)?.[1]);
+  const tools = Number(phoneWalk.match(/\.tw-pane\[data-scroll-name="tools"\] \{ max-height: (\d+)px; \}/)?.[1]);
+  const STAGES = {
+    390: [[511, 466 + 1], [217, tools + 1, 90], [367, 335 + 1, 90], [200, 175 + 1, 90]],
+    360: [[529, 466 + 1], [217, tools + 1, 90], [389, 360 + 1, 89], [200, 175 + 1, 90]],
+  };
+  const sum = (parts) => parts.reduce((total, part) => total + part, 0);
+  // Under the 56px header, over the 134px held foot and its fade, 12px in (roomFor).
+  const room = (height) => height - 134 - FOOT_FADE - 12 - (56 + 12);
+  assert.deepEqual([room(844), room(780)], [614, 550]);
+  for (const [width, stages] of Object.entries(STAGES)) {
+    // The scene's height is the first stage's at 360, the narrowest, so no stage is taller and the transport stays.
+    for (const stage of stages) assert.ok(sum(stage) <= tallest, `${width}: a stage of ${sum(stage)}px in ${tallest}`);
+    // "Return the result": the return value, the calls run, the tool message and the note, at once.
+    assert.ok(sum(stages[3]) <= room(780), `${width}: return the result, ${sum(stages[3])}px`);
+  }
+  assert.equal(sum(STAGES[360][0]), tallest);
+  // "Send the request": the messages, the four definitions scrolling in their pane and the note, at 390x844.
+  assert.ok(sum(STAGES[390][1]) <= room(844), `send the request, ${sum(STAGES[390][1])}px`);
+  // The follow stands on what the scene holds, not on the slack under it.
+  assert.match(read("tools-walkthrough.mjs"), /const shown = \[\.\.\.scene\.children\]\.filter\(\(node\) => node\.getClientRects\(\)\.length\);\n\s+const to = roomFor\(el, shown\.map\(\(node\) => node\.getBoundingClientRect\(\)\), ends\);/);
+  assert.match(toolsStep(1).panes, /<section class="tw-pane" data-scroll-name="tools">/);
+});
+
+test("on a phone the tool figure's map and call hold each step's subject and change, and the page glides once", () => {
+  // At 390x844 the page moved +583, -22, -474, +496 and -496px over the five steps: the definition stood between the
+  // map and a call pane of 416px, so the map was above the screen while Tools checked the call, and the call under the
+  // held foot as it was refused (R10-01). On a phone the definition and the call now take turns in one place under
+  // the map, each as tall as what it holds, and the definition's line the call is checked against stands over it.
+  const phone = block(read("structured-output.css"), "@container (max-width: 600px)", ".so-tool-against");
+  assert.match(phone, /\.so-map-frame \{ margin-bottom: 12px; \}/);
+  assert.match(phone, /\.so-tool-json-flow > \.so-tool-json-pane \{ grid-area: 1 \/ 1;/);
+  assert.match(phone, new RegExp(String.raw`\.so-tool-json-flow\[data-phase="send"\] > \.so-tool-json-pane:last-child,\n\s+`
+    + String.raw`\.so-tool-json-flow:not\(\[data-phase="send"\]\) > \.so-tool-json-pane:first-child \{ visibility: hidden; opacity: 0; \}`));
+  assert.match(phone, /\.so-tool-pane-heading \{ min-height: 24px; \}/);
+  assert.match(phone, /\.so-lesson \.so-tool-json \{ height: auto; padding-block: 8px; font-size: var\(--text-xs\); \}/);
+  assert.match(phone,
+    /\.so-lesson \.so-tool-against \{\n\s+display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 2px 0 6px;/);
+  assert.match(phone, /\.so-tool-against code \{\n\s+padding: 2px 6px;[^}]*background: var\(--sunken\); color: var\(--muted\);/);
+  assert.match(phone, /\.so-tool-against\.is-lit code \{ background: var\(--accent-pale\); color: var\(--accent-ink\); \}/);
+  assert.match(rule(read("structured-output.css"), ".so-lesson .so-tool-against"), /display: none;/);
+  // The line over the call is the definition's own, lit while the call is checked against it, as the steps that
+  // check light it in the definition, and the call's pane keeps the room of its whole text from the first step.
+  assert.equal(TOOL_CHECKED_LINE, '"total": {"type":"number"}');
+  assert.ok(toolDefinitionText().split("\n").some((line) => line.trim() === TOOL_CHECKED_LINE));
+  const lit = (markup, pane) => [...markup.split(`data-tool-${pane}>`)[1].split("</code>")[0]
+    .matchAll(/data-tool-line="(\d+)" class="so-tool-json-line is-active"/g)].map((match) => Number(match[1]));
+  for (const frame of TOOL_FRAMES) {
+    const markup = toolCallMarkup(frame);
+    assert.equal(/class="so-tool-against is-lit"/.test(markup), toolCompares(frame), frame.phase);
+    assert.equal(lit(markup, "definition").length > 0 && frame.phase !== "send", toolCompares(frame), frame.phase);
+    assert.match(markup, new RegExp(`<div class="so-tool-json-flow" data-phase="${frame.phase}">`));
+    const room = markup.match(/class="so-tool-room" aria-hidden="true">([\s\S]*?)<\/code>/)[1];
+    assert.equal((room.match(/class="so-tool-json-line"/g) || []).length, toolResponseText(frame).split("\n").length);
+  }
+  assert.deepEqual(TOOL_FRAMES.filter(toolCompares).map((frame) => frame.phase), ["inspect", "reject", "accept"]);
+
+  // What a phone draws, from the scene's top: its 16px padding, the map, 12px, then the place the two panes share.
+  // A pane is its 24px heading, the call's line over it, 8px, its lines at 13px x 1.45 and 8px; a line wider than the
+  // pane's inside, 12px in at each side, at Lab Mono's 0.6em advance, wraps once more. Measured in the page: the map
+  // [16, 252], the call's pane [264, 559] and the definition's [264, 606] at 360 (R10-01).
+  const LINE = 13 * 1.45, AGAINST = 2 + (13 * 1.3 + 2 * 2) + 6;
+  const rows = (text, pane) => text.split("\n").map((line) => Math.ceil(line.length * 13 * 0.6 / (pane - 24)));
+  const sum = (list) => list.reduce((total, value) => total + value, 0);
+  const PANE = { 360: 284, 390: 314 };
+  for (const [width, height] of [[360, 780], [390, 844]]) {
+    const pane = PANE[width], map = toolLayout(pane).height, slot = 16 + map + 12;
+    const definition = rows(toolDefinitionText(), pane), call = rows(toolResponseText(TOOL_FRAMES[1]), pane);
+    const panes = { definition: 24 + 16 + sum(definition) * LINE, call: 24 + AGAINST + 16 + sum(call) * LINE };
+    // The definition is the taller, so the place, and the figure, keep one height from step to step.
+    assert.ok(panes.definition > panes.call, `${width}: ${panes.definition} over ${panes.call}`);
+    const scene = slot + panes.definition + 16;
+    const line = (pane, list, index) => {
+      const top = slot + 24 + (pane === "response" ? AGAINST : 0) + 8 + sum(list.slice(0, index)) * LINE;
+      return [top, top + list[index] * LINE];
+    };
+    // Each step's subject, the map its box rides and Tools' verdict stands on, and what it changes: the definition's
+    // lit lines as the request offers it, the call as the model writes it, else the line over the call and the
+    // call's lines Tools checks.
+    const boxes = (frame) => {
+      const markup = toolCallMarkup(frame), list = [[16, 16 + map]];
+      if (frame.phase === "send")
+        list.push(...lit(markup, "definition").map((index) => line("definition", definition, index)));
+      else if (!toolCompares(frame)) list.push([slot, slot + panes.call]);
+      else list.push([slot + 24 + 2, slot + 24 + AGAINST - 6],
+        ...lit(markup, "response").map((index) => line("response", call, index)));
+      return [Math.min(...list.map(([top]) => top)), Math.max(...list.map(([, bottom]) => bottom))];
+    };
+    // Every step ends on the map and the call's pane (TOOL_PLACES), which hold each of those at once.
+    const places = [16, slot + panes.call];
+    for (const frame of TOOL_FRAMES) {
+      assert.equal(TOOL_EFFECT[frame.phase], TOOL_PLACES);
+      const [top, bottom] = boxes(frame);
+      assert.ok(top >= places[0] && bottom <= places[1], `${width}, ${frame.phase}: [${top}, ${bottom}]`);
+    }
+    // The room the held foot leaves (roomFor): under the 56px header, over the sentence in two lines and the
+    // transport's row, 132px, and its fade, 12px in. The first sentence took three lines at 360, and left 531px.
+    const room = { above: 56, below: height - 132 - FOOT_FADE };
+    const inside = room.below - 12 - (room.above + 12);
+    assert.ok(places[1] - places[0] <= inside, `${width}: ${places[1] - places[0]}px in a room of ${inside}`);
+    // So the page goes to them once, from wherever the reader stands, and stays for the run, Previous and a drag too.
+    for (const start of [56 + 8 + 75, height - 120, -scene / 2]) {
+      let top = start, glides = 0;
+      for (const frame of [...TOOL_FRAMES, ...TOOL_FRAMES.slice(0, -1).reverse()]) {
+        const by = rowsFocus({ span: [top, top + scene], end: [top + places[0], top + places[1]] }, room);
+        // As roomFor, a move under a pixel is none.
+        if (by !== null && Math.abs(by) >= 1) { top -= by; glides += 1; }
+        const [from, to] = boxes(frame).map((y) => top + y);
+        // rowsFocus moves by whole pixels.
+        assert.ok(from >= room.above + 12 - 0.5 && to <= room.below - 12 + 0.5,
+          `${width} from ${start}, ${frame.phase}: [${from}, ${to}]`);
+      }
+      assert.ok(glides <= 1, `${width} from ${start}: ${glides} glides`);
+    }
+  }
+  assert.match(TOOL_PLACES, /^\.so-map-frame, \.so-tool-json-pane:last-child$/);
+  assert.match(read("structured-output.mjs"), /const effect = scene\.effect\[frame\.phase\];/);
+});
+
+test("a lesson diagram that fits the screen comes whole into it, with its ring, when Tab focuses it", () => {
+  // The browser's focus scroll fits the diagram's box, grown by its scroll margin, into the screen less the page's
+  // scroll padding: 72px under the 56px header and 8px over the foot. Grown 66px at its top, Retries' 678px schedule
+  // could not fit an 844px phone, and Tab left its ring 18px past the foot (R9-03); its margin now gives back all but
+  // 8px of the 72, so a diagram of up to 772px stands whole, its 4px ring 4px from the header and from the foot.
+  assert.match(read("lesson-diagrams.mjs"), /aria-labelledby="lesson-diagram-title" tabindex="0">/);
+  const margin = rule(read("lesson-diagrams.css"), ".lesson-diagram");
+  assert.match(margin, /scroll-margin-top: calc\(8px - 72px\);/);
+  const [header, above, below, ring] = [56, 72, 8, 4];
+  const fits = (height, screen) => height - (72 - 8) <= screen - (header + above) - below;
+  assert.ok(fits(678, 844) && fits(678, 780) && fits(772, 844) && !fits(773, 844));
+  // Placed at the room's top or foot, its ring stands inside the screen under the header.
+  assert.ok(header + above - (72 - 8) - ring >= header && 844 - below + ring <= 844);
 });
 
 test("the page glides to what a frame changes on the travel easing, holds under Pause and gives way to the reader", () => {
@@ -227,7 +427,10 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   // beside the narrowed sidebar ("Use Python examples." was cut there).
   assert.match(read("lead-ins.css"), /\.time-axis \{ container: time-axis \/ inline-size; \}\n@container time-axis \(max-width: 1020px\) \{/);
   // Agent Swarm's slots on a phone: the chart fades its right edge, and its pinned lane names fade into it.
-  assert.match(read("swarm-slots.mjs"), /watchEdges\(el\.querySelector\("\.ss-chart"\), "x", \{ fade: "right" \}\)/);
+  assert.match(read("swarm-slots.mjs"), /watchEdges\(chart, "x", \{ fade: "right" \}\)/);
+  // A pick changes how much time there is to scroll through: as the bars glide to its span the chart says again
+  // whether it holds more, so no edge stays faded and no stop stays, after a pick that fits (ML8-06).
+  assert.match(read("swarm-slots.mjs"), /new ResizeObserver\(\(\) => \{ fit\(\); markEdges\(chart, "x"\); \}\)\.observe\(bars\);/);
   assert.match(block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".ss-chart"), /\.ss-name::after \{[^}]*left: 100%; width: 16px;/);
   // The Tools walkthrough's panes, as the four definitions a request sends (R5-12).
   assert.match(read("tools-walkthrough.mjs"), /pane\.dataset\.fade = "y";\n\s+markEdges\(pane\);/);
@@ -244,6 +447,26 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
     { tabindex: "0", role: "region", "aria-label": "DurableSession.claim, code" });
   assert.deepEqual(scrollerRole("DurableSession.claim, code", false), { tabindex: null, role: null, "aria-label": null });
   assert.match(read("edges.mjs"), /if \(box\.dataset\.more !== more\) box\.dataset\.more = more;\n {2}nameScroller\(box, more !== ""\);/);
+  // A box named otherwise, as a workbench's pane by its tab, keeps its role and name and is the one stop while it
+  // scrolls, whatever it holds: Talk to an LLM's and Streaming's raw response put the focus on a pre or a list of lines
+  // inside the pane, 3,244px tall in a pane of 420, whose ring never showed but at its sides (R8-01).
+  assert.deepEqual(scrollerRole("", true), { tabindex: "0" });
+  assert.deepEqual(scrollerRole("", false), { tabindex: null });
+  assert.match(read("edges.mjs"), /const name = box\.dataset\.scrollName;\n {2}if \(name === undefined\) return;/);
+  const request = read("request.html"), stream = read("stream-replay.mjs");
+  for (const [source, panes] of [[request, ["answer", "raw", "events", "request"]], [stream, ["answer", "raw", "events", "request"]]])
+    for (const pane of panes) assert.match(source, new RegExp(`<div[^>]* id="panel-${pane}"[^>]* data-scroll-name=""`), pane);
+  for (const source of [request, stream]) {
+    assert.doesNotMatch(source, /<pre id="(raw|request-body)"[^>]*tabindex/);
+    assert.doesNotMatch(source, /<div id="raw"[^>]*tabindex/);
+  }
+  // The workbench itself never scrolls (it clips), so it is no stop (R8 basics nit).
+  assert.match(request, /<div class="rq-workbench" role="region" aria-label="Request workbench">/);
+  // A box that clips without scrolling on an axis, as Agent Swarm's chart above a phone, holds nothing a reader can
+  // reach there: it fades no edge and is no stop, though its unused ticks run past it (ML8-06).
+  assert.match(read("edges.mjs"), /const y = \(\) => \(scrollsOn\(style\.overflowY\)\n\s+\? moreOf/);
+  assert.match(read("edges.mjs"), /const x = \(\) => \(scrollsOn\(style\.overflowX\)\n\s+\? moreOf/);
+  assert.deepEqual(["auto", "scroll", "hidden", "clip", "visible"].map(scrollsOn), [true, true, false, false, false]);
   // Every scroller a lesson has carries its name: the code card's snippets, a film's code, the Tools walkthrough's
   // panes, a lesson diagram's scene, a flow's stage that is no place's panel, Structured Output's map, Agent Swarm's
   // slots and Updates & Expiry's week; a lesson diagram's scene and a flow's stage say what they hold through markEdges.
@@ -252,32 +475,120 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   /<pre class="code-block" data-scroll-name="DurableSession\.claim, code">/);
   assert.match(playerMarkup("loop"), /<pre data-scroll-name="agent\/loop\.py, [^"]+"><code>/);
   assert.match(toolsStep(2).panes, /<section class="tw-pane" data-scroll-name="Tools · resolve and call">/);
-  assert.match(lessonDiagramMarkup("handoffs"), /<div class="lesson-diagram-scroll" data-scroll-name="[^"]+">/);
-  assert.match(flowMarkup("durable"), /<div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
+  // A figure's stage, as wide as its card, stands in a frame of its own that draws its ring (R10C-01).
+  assert.match(lessonDiagramMarkup("handoffs"),
+    /<div class="scroll-frame"><div class="lesson-diagram-scroll" data-scroll-name="[^"]+">/);
+  assert.match(flowMarkup("durable"),
+    /<div class="scroll-frame"><div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
+  assert.match(flowMarkup("hooks"), /<div class="scroll-frame"><div class="flow-viewport" role="tabpanel"/);
   assert.match(structuredOutputMarkup(), /<div class="so-map-frame" data-scroll-name="The parts the answer passes between">/);
-  assert.match(read("swarm-slots.mjs"), /<div class="ss-chart" data-scroll-name="The slots over time">/);
+  assert.match(read("swarm-slots.mjs"), /<div class="scroll-frame"><div class="ss-chart" data-scroll-name="The slots over time">/);
   assert.match(read("time-axis.mjs"), /<div class="ta-scroll" data-scroll-name="The saves, day by day">/);
   for (const file of ["lesson-diagrams.mjs", "flow.mjs"]) assert.match(read(file), /markEdges\((scroller|viewport), "x"\)/, file);
-  // The ring is a button's, 2px of accent; a figure's stage takes it inside its edge, and no fade cuts it.
+  // The ring is a button's, 2px of accent, outside the box, where nothing it holds paints over it, as on the week, 16px
+  // inside its card; no fade cuts it.
   const styles = read("styles.css");
   assert.match(styles, /\[data-more\]:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: 2px; mask-image: none !important; \}/);
-  assert.match(styles, /:is\(\.lesson-diagram-scroll, \.flow-viewport, \.ss-chart, \.ta-scroll, \.so-map-frame, \.tw-pane\):focus-visible \{\n {2}outline-offset: -2px;/);
-  // Streaming's raw lines, which take the focus to scroll, are named and ringed too.
-  assert.match(read("stream-replay.mjs"), /<div id="raw" class="stream-replay-raw" tabindex="0" role="region" aria-label="Raw response lines">/);
-  assert.match(read("stream-replay.css"), /\.stream-replay-raw:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -2px; \}/);
+  // A box as wide as a card that clips it, a workbench's pane, takes it inside its edge, so the card cannot cut it
+  // (R8-01: the Events pane showed its ring's bottom line alone at 390); the pane's own padding stands between the
+  // ring and its lines, so it no longer runs through each "data:".
+  assert.match(styles, /:is\(\.so-map-frame, \.tw-pane, \.rq-output-panel\):focus-visible \{ outline-offset: -2px; \}/);
+  // A figure's stage takes it inside its edge too, but drawn by the frame round it, which does not scroll, over all
+  // the stage holds: the stage's cards and pinned names painted over a ring drawn on the stage itself, which broke
+  // into pieces as the arrow keys scrolled it (R10C-01).
+  assert.match(styles, /\.scroll-frame \{ position: relative; isolation: isolate; min-width: 0; \}/);
+  assert.match(styles, /\.scroll-frame > :focus-visible \{ outline: none; \}/);
+  assert.match(styles, /\.scroll-frame:has\(> :focus-visible\)::after \{\n {2}content: ""; position: absolute; inset: 0; z-index: 10; border: 2px solid var\(--accent\);/);
+  // A stage at its card's top rounds its ring with the card's corners, which would cut it.
+  assert.match(styles, /\.walkthrough > \.scroll-frame:first-child \{ border-radius: var\(--radius-card\) var\(--radius-card\) 0 0; \}/);
+  // A tall figure's held foot hides its fade while a box that scrolls in it has the focus, so the fade never lies on
+  // the ring's lower edge where a stage let go of the foot rests on it (R10C-01: Compaction at 360 by 640).
+  assert.match(read("tools-walkthrough.css"), /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall:has\(\[data-more\]:focus-visible\) > :is\(\.figure-foot, \.tw-controls\)::before \{\n {2}visibility: hidden;/);
+  assert.match(rule(read("request.css"), ".rq-output-panel"), /padding: 20px 24px;/);
+  assert.doesNotMatch(read("stream-replay.css"), /\.stream-replay-raw:focus-visible/);
+  // A control in a box that scrolls comes into its view with room for its ring.
+  assert.match(styles, /:where\(\[data-more\]\) :is\(a, button, summary, input, select, textarea, \[tabindex\]\) \{ scroll-margin: 6px; \}/);
+  // Tab's own scroll leaves every stop 8px over the screen's foot, with room for its 4px ring: a code card's box stood
+  // with its ring 4px past it at 390 (R9-03).
+  assert.match(styles, /html \{\n {2}scroll-padding-top: calc\(var\(--header-height\) \+ 72px\);\n {2}scroll-padding-bottom: 8px;/);
+  // The rings of what stands in a box that scrolls or clips, as the panes' and the films' do: a workbench's tab, as
+  // tall as its row at the top of a card that clips or in a list that scrolls, rings 2px inside its top and bottom and
+  // 6px out at its sides; a film's row, as wide as its log, and the request's toolbar, at its pane's top, ring inside
+  // themselves; a film's setting does not clip its buttons. Before, each showed two or three sides of its ring.
+  const requestCss = read("request.css");
+  assert.match(requestCss, /\.request-page \.rq-tabs \[role="tab"\]:focus-visible \{ outline: none; \}\n\.rq-tabs \[role="tab"\]:focus-visible::after \{\n {2}content: ""; position: absolute; inset: 2px -6px; border: 2px solid var\(--accent\);/);
+  assert.match(requestCss, /\.request-page \.rq-request-toolbar \.rq-text-button:focus-visible \{ outline-offset: -2px; \}/);
+  // The Run trace's log scrolls and clips its rows, and the row's button is its only control: the smoke found 15 to 25
+  // cut rings a lesson there (Optimize the Prompt, Async Tools), each row's button now ringed inside itself.
+  assert.match(read("player.css"), /\.player-row button:focus-visible \{\n {2}outline-offset: -2px;\n\}/);
+  assert.doesNotMatch(read("player.mjs"), /<li class="player-row[^`]*<(a|input|select|summary)\b/);
+  assert.doesNotMatch(rule(read("player.css"), ".player-segmented"), /overflow/);
+  // A table's links stand at its edges, in a figure that scrolls sideways (Resolved's, Final State's and Evolve's
+  // benchmarks, Search Indexes' foot): the figure keeps 4px round the table, where the table stood, for their rings.
+  assert.match(read("lead-ins.css"), /\.lead-figure:has\(> \.sf-table\) \{ max-width: calc\(100% \+ 8px\); margin-inline: -4px; padding-inline: 4px; \}/);
+  // A total keeps 4px under it; a conclusion, as Search Indexes' foot is, holds its link inside its panel's padding.
+  assert.match(read("lesson-resources.css"), /\.resource-table > tfoot\.is-total :is\(th, td\) \{ padding-bottom: 4px;/);
+  assert.match(read("lesson-resources.css"), /\.resource-conclusion \{\n {2}display: grid; gap: 4px; padding: 14px 20px 16px;/);
+  // A button filled with the accent, as every figure's Play is, rings outside itself: an inset ring is drawn in its
+  // own fill and shows nothing (R8-01, safety and tools). No rule that rings a figure's buttons inside them reaches a
+  // filled one without this one winning.
+  const walkCss = read("tools-walkthrough.css");
+  assert.match(walkCss, /\.walkthrough button:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -3px; \}\n[\s\S]*?\.walkthrough \.button\.primary:focus-visible \{ outline-offset: 2px; \}/);
+  for (const name of ["styles.css", "stage.css", "player.css", "tools-walkthrough.css", "lesson-diagrams.css", "request.css",
+    "structured-output.css", "lead-ins.css", "lesson-resources.css"]) {
+    for (const [, selector, body] of read(name).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/outline-offset: -/.test(body)) continue;
+      assert.doesNotMatch(selector, /primary|tw-play|\[aria-(pressed|checked|selected)/, `${name}: ${selector.trim()}`);
+    }
+  }
 });
 
 test("on a 360px phone a schedule keeps its bars' names, and a film keeps the row its cache bracket needs", () => {
   // Once a schedule has scrolled, a bar that starts under the left fade keeps its name and status just past it, as a
   // bar wider than the view does: Retries' last frame read "uest 1" and "ly" (R7-08).
   const phone = block(read("lesson-diagrams.css"), "@container (max-width: 560px)", ".schedule-bar.is-wide");
-  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.schedule-bar:not\(\.schedule-queue\) > :is\(\.diagram-name, \.diagram-status\) \{\n {4}position: sticky; left: 28px;/);
+  // It keeps them so only while what shows of it holds them: at 390 Async's Style bar, scrolled mostly past the edge,
+  // pinned "Ready · queued" into the 40px left of it and read "ady · queued", and Request 3 "quest 3" (R8-02, safety
+  // and tools); a bar that shows less lets its words go under the fade with it.
+  assert.match(phone, /\.lesson-diagram-scroll\[data-more~="left"\] \.schedule-bar\[data-pinned\]:not\(\.schedule-queue\) > :is\(\.diagram-name,\n {4}\.diagram-status\) \{\n {4}position: sticky; left: 28px;/);
+  assert.equal(holdsWords(100 + 40, 100, [96, 60]), false);
+  assert.equal(holdsWords(100 + 100, 100, [96, 60]), true);
+  assert.equal(holdsWords(100 + 99, 100, [96]), false);
+  // The axis's last time ends at its edge, as the first starts at it, so the scene's ring, focused at its end, never
+  // runs through it: Always-On's "10:10" stood at the scroller's right edge at 390 and 360.
+  assert.match(phone, /\.diagram-schedule \[data-diagram-tick\]\.is-end \{ transform: translateX\(-100%\); \}/);
+  assert.match(lessonDiagramMarkup("always-on"), /<span data-diagram-tick="\d+" class="is-end" style="--at:100%">/);
+  const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /const edges = \(\) => \{ markEdges\(scroller, "x"\); pinWords\(\); \};/);
+  assert.match(diagrams, /next\.disabled = position === plan\.end;\n {4}pinWords\(\);/);
   // Prompt Caching's Run trace grew 12px at its fifth event, where the first cached part made room for its bracket
   // (R7C-01): a bar any run caches keeps that row from the first event, so no event changes the film's height.
   assert.deepEqual([...cachedBars("caching")], ["request"]);
   assert.equal(cachedBars("messages").size, 0);
   assert.match(playerMarkup("caching", { trace: true }), /<div class="player-track can-cache"><div class="player-segs" data-bar="request">/);
   assert.match(read("player.css"), /\.player-track:is\(\.has-cache, \.can-cache\) \{\n {2}margin-bottom: 12px;\n\}/);
+  // At 360 a Run trace's row leaves its label a column of 148px. Search Indexes' first row broke its file name at the
+  // dot, "cut handbook." / "md · 12 chunks, 96 words", though "handbook.md" alone, about 86px, fits a line: a file's
+  // name is one word, so the row breaks only at its spaces, "cut" / "handbook.md · 12" / "chunks, 96 words" (R8C-02).
+  // A call's file name stays whole too, with the bracket that closes the call.
+  const label = rowLabel("cut handbook.md · 12 chunks, 96 words");
+  assert.equal(label, 'cut <span class="player-word">handbook.md</span> · 12 chunks, 96 words');
+  const breaks = (markup) => markup.replace(/<span class="player-word">[^<]*<\/span>/g, "W").match(/<wbr>| /g) ?? [];
+  assert.deepEqual(breaks(label), [" ", " ", " ", " ", " ", " "], "only its spaces");
+  assert.ok("handbook.md".length * 7.8 < 148);
+  assert.equal(rowLabel("move_file(receipts/hotel-lyon.txt)"),
+    'move_file(<wbr>receipts/<span class="player-word">hotel-lyon.txt)</span>');
+  assert.equal(rowLabel("lineage.jsonl · 9 children"), '<span class="player-word">lineage.jsonl</span> · 9 children');
+  // An attribute or a call between names keeps its break at the dot.
+  assert.match(rowLabel("index.search(query)"), /index\.<wbr>search/);
+  // A command's flag is one word as well, in a row and in a film's code: Isolation's Run trace read "--" /
+  // "unshare-net" in its row and "'-" / "c'" in its code at 390 and 360 (R8-03, safety and tools).
+  assert.equal(rowLabel("bwrap --ro-bind / / --unshare-net … sh -c"), 'bwrap <span class="player-word">--ro-bind</span> / / '
+    + '<span class="player-word">--unshare-net</span> … sh <span class="player-word">-c</span>');
+  const code = codeMarkup(["argv = sandbox.wrap(['/bin/sh', '-c', command])", "# bwrap: --ro-bind / /, --unshare-net"]);
+  assert.match(code, /&#39;<span class="player-word">-c<\/span>&#39;/);
+  assert.match(code, /<span class="player-word">--ro-bind<\/span> \/ \/, <span class="player-word">--unshare-net<\/span>/);
+  assert.match(read("player.css"), /\.player-code \.player-word \{ white-space: nowrap; \}/);
 });
 
 test("on a phone a frame's moves that do not show at once play in turn, and the view goes to each", () => {
@@ -300,21 +611,76 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   assert.equal(stepsOf(iso, column(iso), 1200), null);
   // Agent Teams' shutdown: the lead, then the checker, then the drafter, each in a column of its own. The view went to
   // the drafter at once, past the lead's call (ML7-07); now each group changes as the view reaches it.
-  const [teams, teamsBefore] = [lessonDiagramState("teams", 15), lessonDiagramState("teams", 14)];
-  assert.match(teams.caption, /shuts both teammates down/);
+  const teamsAt = words => lessonDiagrams.teams.stages.flatMap(stage => stage.frames)
+    .findIndex(frame => frame.caption.includes(words));
+  const down = teamsAt("shuts both teammates down");
+  const [teams, teamsBefore] = [lessonDiagramState("teams", down), lessonDiagramState("teams", down - 1)];
   const at = { lead: 100, "lead-heard-3": 100, checker: 400, drafter: 700 };
   const shutdown = stepsOf(teams, (key) => at[key] ?? null, 316);
   assert.deepEqual(shutdown.frame, { stagger: MOTION.travel + 400 });
   const paced = motionPlan(teamsBefore, { ...teams, ...shutdown.frame }, lessonDiagrams.teams, "play");
   assert.deepEqual(shutdown.times(paced), [0, 960, 1920]);
   assert.ok(paced.evidence >= 1920, "the sentence waits for the last group");
+  // A run that ends hands its slot on in the same frame: the one that goes idle, then the one that takes the slot, in
+  // turn on a phone, each changing as the view reaches its column (ML8-01).
+  for (const [words, groups] of [["the drafter takes it", [["checker"], ["drafter"]]],
+    ["the checker takes it", [["drafter"], ["checker"]]]]) {
+    const frame = teamsAt(words);
+    const [after, before] = [lessonDiagramState("teams", frame), lessonDiagramState("teams", frame - 1)];
+    assert.deepEqual(after.cascade, groups, words);
+    const handed = stepsOf(after, (key) => at[key] ?? null, 316);
+    assert.deepEqual(handed.frame, { stagger: MOTION.travel + 400 }, words);
+    assert.deepEqual(handed.times(motionPlan(before, { ...after, ...handed.frame }, lessonDiagrams.teams, "play")),
+      [0, 960], words);
+  }
+  // The last frame changes only the lead, with the view on the drafter, where the shutdown ended; so does the frame
+  // that ends the lead's first run, after the view went on to the drafter. A frame that sends nothing and changes only
+  // what stands out of view glides there first, and its change and its sentence wait for the view (ML8-03): the shared
+  // follow does it, so neither frame holds a time of its own, which depended on how long a browser scrolls smoothly.
+  for (const index of [teamsAt("The lead’s run ends there"), down + 1]) {
+    const after = lessonDiagramState("teams", index);
+    assert.deepEqual(after.changed, ["lead"], after.caption);
+    assert.equal(after.transfers.length, 0, after.caption);
+    assert.equal(after.hold, undefined, after.caption);
+  }
+  assert.equal(offView([700], { left: 0, width: 316 }), true);
+  assert.equal(offView([700, 100], { left: 0, width: 316 }), false);
+  assert.equal(offView([], { left: 0, width: 316 }), false);
+  assert.equal(down + 1, lessonDiagrams.teams.stages.flatMap(stage => stage.frames).length - 1);
   const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /if \(mode === "play" && !instant && !transfers\.length && offView\(xs, view\)\) \{\n\s+const wait = glideFor\(scroller\.scrollLeft, target\);\n\s+return \{ wait, frame: \{\}, pan: \(\) => \{\n\s+stopPan = panStops\(/);
+  assert.match(diagrams, /const held = wait \? \{ \.\.\.paced, hold: Math\.max\(current\.hold \?\? 0, wait\) \} : paced;/);
   assert.match(diagrams, /const steps = mode === "play" && !instant \? stepsOf\(after, middle, view\.width\) : null;/);
   assert.match(diagrams, /const paced = \{ \.\.\.current, \.\.\.along\?\.frame, \.\.\.rows\?\.frame \};/);
   // The page does the same down a figure taller than the screen: the cells a pill makes appear count among a frame's
   // ends (ML7-10), and where the cause and the effect do not fit the room together the page shows the cause as the
   // pill sets off and goes with it to the effect; a cascade that does not fit plays its groups in turn (ML7-08).
-  assert.match(diagrams, /const ends = boxesOf\(\[\.\.\.\(effects\.at\(-1\) \?\? \[\]\), \.\.\.transfers\.slice\(-1\)\.map\(\(\{ to \}\) => to\),\n\s+\.\.\.\(after\.then \?\? \[\]\)\]\);/);
+  assert.match(diagrams, /const ends = boxesOf\(endsOf\(after\)\);/);
+  // A pill that lands in a cell the frame leaves as it was is no effect: the checker's refused claim of T3 ends on the
+  // refusal in its Session, and T3 may go under the foot, where the page went down to T3 and left the checker's head
+  // under the header at 390 (ML8-04). Elsewhere a landing is an end.
+  const teamsFrames = lessonDiagrams.teams.stages.flatMap(stage => stage.frames);
+  const refused = teamsFrames.findIndex(frame => frame.caption.includes("The Board refuses"));
+  assert.deepEqual(endsOf(lessonDiagramState("teams", refused)), ["checker-refused"]);
+  const succeeds = teamsFrames.findIndex(frame => frame.caption.includes("its claim of T3 succeeds"));
+  assert.deepEqual(endsOf(lessonDiagramState("teams", succeeds)), ["t3"]);
+  // A frame names the cells its sentence is about (`names`): Handoffs' "Its result names the move" ends on the reply's
+  // row and the state, which stood under the held foot at 360 while the page went on to the role cards (ML8-05).
+  const handoffs = lessonDiagrams.handoffs.stages.flatMap(stage => stage.frames);
+  for (const [words, row] of [["Its result names the move", "call-1"], ["writer is active", "call-3"]]) {
+    const index = handoffs.findIndex(frame => frame.caption.includes(words));
+    assert.deepEqual(endsOf(lessonDiagramState("handoffs", index)), ["state", row], words);
+  }
+  assert.match(diagrams, /const boxes = \[\.\.\.boxesOf\(\[\.\.\.\(after\.cascade \?\? \[\]\)\.flat\(\), \.\.\.after\.changed, \.\.\.\(after\.then \?\? \[\]\),\n\s+\.\.\.\(after\.names \?\? \[\]\),/);
+  // A schedule's frame that names a bar the clock has passed goes back to it as it changes, where the clock's view
+  // does not show it: Resolved's "draft 2 is valid" turned Valid off the left edge at 360 (R8-E3).
+  const resolved = lessonDiagrams.resolved.stages.flatMap(stage => stage.frames);
+  assert.deepEqual(resolved.find(frame => frame.caption.includes("draft 2 is valid")).names, ["draft-2"]);
+  assert.match(diagrams, /if \(playhead && follows && moving === "play" && current\.names && planned\) followNamed\(current, planned\);/);
+  assert.match(diagrams, /const clock = canvas\.animate\(\[\], \{ duration: Math\.max\(1, due - MOTION\.travel\) \}\);/);
+  // A tree's parent and child a little too wide to stand clear of both edges, 304px in a view of 316 at 360, stand
+  // from the parent's left edge, both cards named, not centred on the child with the parent cut (R8-C1).
+  assert.match(diagrams, /if \(right - left > view\.width - 16 && right - left <= view\.width && cell\) \{/);
   assert.match(diagrams, /stops: \[\[wait, start\], \[planned\.transfers\.at\(-1\)\.land, end\]\]/);
   assert.match(diagrams, /return \{ wait, frame: \{ stagger: STEP_GAP \}, pan: planned => \{/);
   // Programmatic Tools' Context column stands whole where the cells a frame changes fit the view: at 360 its role
@@ -330,6 +696,76 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   // from frame to frame at 1040–1366 (ML7-04).
   assert.match(lessonDiagramMarkup("handoffs"), /<div class="hand-slot" data-reserve>/);
   assert.match(diagrams, /slot\.style\.minHeight = `\$\{Math\.ceil\(tallest\)\}px`;/);
+});
+
+test("on a phone Agent Teams' member and what a frame changes there and on the Board fit the room at 360x780", () => {
+  // What a phone draws at 360x780: each cell's top and bottom in its block, the members' from their heads' top, every
+  // column keeping the lead's six rows of room, and the Board's from its head's top, its hairline and padding under
+  // its tasks; the lane runs under the mailboxes. Under the members the Board stood 45px below the lane's top, so a
+  // member's head and T3 were 753px apart (ML8-04); over them it stands the scene's 14px gap above their heads.
+  const MEMBERS = { height: 488, lead: [0, 56], "lead-task": [87, 113], "lead-heard-1": [116, 208],
+    "lead-said-1": [211, 237], "lead-heard-2": [240, 314], "lead-said-2": [317, 343], "lead-heard-3": [346, 421],
+    "lead-mail": [431, 459], checker: [0, 56], "checker-task": [87, 128], "checker-refused": [131, 189],
+    "checker-note": [192, 266], "checker-mail": [431, 488], drafter: [0, 56], "drafter-task": [87, 128],
+    lane: [488, 518] };
+  const BOARD = { height: 235, t1: [42, 99], t2: [102, 160], t3: [163, 220] };
+  const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
+  const over = /\n\s*\.team-board \{[^}]*\border: -1;/.test(phone);
+  const at = over ? { board: 0, members: BOARD.height + 14 } : { members: 0, board: MEMBERS.height + 45 };
+  const box = (key) => key in BOARD ? BOARD[key].map((y) => y + at.board) : MEMBERS[key].map((y) => y + at.members);
+  // The room the held foot leaves (roomFor): under the 56px header, over the 143px foot and its 16px fade, 12px in.
+  const room = 780 - 143 - FOOT_FADE - 12 - (56 + 12);
+  assert.equal(room, 541);
+  // Each member a frame acts on, with what the frame changes, makes appear, names or sends from or to in its column
+  // and on the Board, and the lane where a pill goes by it (followRows), stands in the room at once.
+  const cells = new Map(lessonDiagrams.teams.cells.map((cell) => [cell.id, cell]));
+  const column = (key) => cells.get(key).kind === "member" ? key : cells.get(key).member ?? null;
+  const frames = lessonDiagrams.teams.stages.flatMap((stage) => stage.frames);
+  for (let index = 0; index < frames.length; index++) {
+    const after = lessonDiagramState("teams", index);
+    const keys = [...after.cascade.flat(), ...after.changed, ...after.then, ...(after.names ?? []),
+      ...after.transfers.flatMap(({ from, to }) => [from, to])];
+    const shared = [...keys.filter((key) => column(key) === null),
+      ...(after.transfers.some(({ path }) => path === "lane") ? ["lane"] : [])];
+    for (const member of new Set(keys.map(column).filter(Boolean))) {
+      const boxes = [member, ...keys.filter((key) => column(key) === member), ...shared].map(box);
+      const span = Math.max(...boxes.map(([, bottom]) => bottom)) - Math.min(...boxes.map(([top]) => top));
+      assert.ok(span <= room, `frame ${index + 1}, ${member}: ${span}px in a room of ${room}`);
+    }
+  }
+  assert.match(read("lesson-diagrams.mjs"),
+    /const lane = transfers\.some\(\(\{ path \}\) => path === "lane"\)\n\s+\? \[el\.querySelector\("\[data-lane\]"\)/);
+});
+
+test("on a phone Handoffs' places stand over its roles, so a change of role and the reply it names fit 360x780", () => {
+  // What a phone draws at 360x780, from the top of the first place: the places, then 24px down each role's head, its
+  // tools (two for triage, three for the others) and its section. Under the roles the places put the heads 608px
+  // above the reply's call at a change of role, and the heads stood under the header in frames 3 and 9 (ML9-04).
+  const BOX = { you: [0, 54], state: [54, 126], request: [126, 199], reply: [199, 337], head: [360, 396],
+    tools: { triage: [427, 479], policy: [427, 507], writer: [427, 507] } };
+  const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
+  assert.match(phone, /\.hand-runtime \{ order: -1; padding: 0 0 6px; border-top: 0; border-bottom: 1px solid var\(--line\); \}/);
+  assert.match(phone, /\.hand-place:has\(> \.hand-tools\) \{ order: 1; \}\n\s+\.hand-place:has\(> \.hand-section\) \{ order: 2; \}/);
+  // The room the held foot leaves (roomFor): under the 56px header, over Handoffs' 165px foot and its fade, 12px in.
+  const room = 780 - 165 - FOOT_FADE - 12 - (56 + 12);
+  assert.equal(room, 519);
+  const diagram = lessonDiagrams.handoffs;
+  const cells = new Map(diagram.cells.map((cell) => [cell.id, cell]));
+  const box = (key) => {
+    const cell = cells.get(key);
+    return cell.kind === "role" ? BOX.head : cell.kind === "tool" ? BOX.tools[cell.member]
+      : cell.kind === "reply" ? BOX.reply : BOX[key];
+  };
+  const frames = diagram.stages.flatMap((stage) => stage.frames);
+  for (let index = 0; index < frames.length; index++) {
+    const after = lessonDiagramState("handoffs", index);
+    const keys = [...after.cascade.flat(), ...after.changed, ...after.then, ...(after.names ?? []),
+      ...after.transfers.flatMap(({ from, to }) => [from, to])];
+    if (!keys.length) continue;
+    const boxes = keys.map(box);
+    const span = Math.max(...boxes.map(([, bottom]) => bottom)) - Math.min(...boxes.map(([top]) => top));
+    assert.ok(span <= room, `frame ${index + 1}: ${span}px in a room of ${room}`);
+  }
 });
 
 test("the view goes from stop to stop on the travel easing, holds under Pause and gives way to the reader", () => {
@@ -374,9 +810,11 @@ test("the sidebar, search's results and the code card's panels fit what they hol
   const app = read("app.mjs");
   assert.match(app, /const nav = watchEdges\(app\.querySelector\("\.lesson-nav"\)\);/);
   assert.match(app, /releaseResults = watchEdges\(searchDialog\.querySelector\("\.search-results"\)\);/);
-  // On a phone each of the code card's panels takes its own height, and the code's box finds its marks on its return.
-  const phone = block(read("styles.css"), "@media (max-width: 600px)", ".code-panel { padding: 14px 14px 16px; }");
-  assert.match(phone, /\.code-panel\[aria-hidden="true"\] \{ display: none; \}/);
+  // At every width each of the code card's panels takes its own height, so the Run tab leaves no empty band under it,
+  // and the code's box finds its marks on its return.
+  const styles = read("styles.css");
+  assert.match(styles, /\n\.code-panel\[aria-hidden="true"\] \{ display: none; \}/);
+  assert.ok(!/\.code-panel \{[^}]*grid-area/.test(styles), "the panels no longer share one cell");
   assert.match(read("code-card.mjs"), /if \(name === "code" && marked !== null\) mark\(marked, "instant"\);/);
 });
 
@@ -434,8 +872,26 @@ test("on a small phone (360px) a card's head, a file, an answer and a map stand 
   assert.match(read("lesson-resources.css"),
     /@media \(max-width: 380px\) \{ \.search-demo \.tw-head \.player-segmented button \{ padding-inline: 9px; \} \}/);
   assert.match(read("lead-ins.css"), /@media \(max-width: 380px\) \{ \.sf-doc \{ padding-inline: 10px; \} \}/);
-  assert.match(read("structured-output.css"),
-    /@media \(max-width: 380px\) \{ \.so-generated pre \{ padding-inline: 12px; \} \.so-spot > \.sf-part \{ padding-inline: 4px; \} \}/);
+  const output = read("structured-output.css");
+  assert.match(output, /@media \(max-width: 380px\) \{ \.so-spot > \.sf-part \{ padding-inline: 4px; \} \}/);
+  // Structured Output's generated JSON ran 17px out of its box at 360, `{"title":"Travel report","total":125}` being
+  // 301px in a box of 284 (R8-03). Its box keeps 12px at its sides on a phone, so the answer stands whole on one line
+  // at 390; narrower it breaks only after the comma between its fields, each field a run that never breaks and the
+  // token just appended inside the last, and the box keeps room for both lines from the first frame.
+  assert.match(output, /@media \(max-width: 400px\) \{ \.so-generated pre \{ padding-inline: 12px; \} \}/);
+  const narrow = block(output, "@media (max-width: 387px)", ".so-run");
+  assert.match(narrow, /\.so-generated pre \{ min-height: calc\(2 \* 1\.55em \+ 32px\); \}/);
+  assert.match(narrow, /\.so-generated-text \{ display: inline; white-space: pre-wrap; \}\n\s+\.so-generated-text \.so-run \{ white-space: pre; \}/);
+  assert.match(narrow, /\.so-generated \.so-caret \{ display: inline-block; margin-right: -3px;/);
+  const generated = (frame) => decodingView(frame).match(/<span class="so-generated-text">([\s\S]*?)<\/span><span\s+class="so-caret"/)[1];
+  const end = generated(DECODING_FRAMES.at(-2));
+  assert.equal((end.match(/<span class="so-run">/g) || []).length, 2);
+  assert.match(end, /&quot;Travel report&quot;<\/span>,<\/span><wbr><span class="so-run"><span class="syntax-key">&quot;total&quot;<\/span>:/);
+  assert.match(end, /<span class="so-fragment"\s+data-output-fragment>\}<\/span><\/span>$/);
+  assert.equal(end.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"'), '{"title":"Travel report","total":125}');
+  // A check is as tall as the candidate it replaces, so the figure kept its height at the last frame on a phone,
+  // which shrank by 33px (936 to 903 at 390).
+  assert.match(output, /\.so-candidate\.so-check \{ grid-template-columns: auto minmax\(0, 1fr\); align-items: center; min-height: 96px; \}/);
   // At 360 the tool figure's map scrolled 20px and cut "Matches the schema" (R7-09): its card leaves 284px, where its
   // parts narrow to 122px, as far as Model Client's name allows, and the map fits.
   for (const width of [284, 300, 314]) {

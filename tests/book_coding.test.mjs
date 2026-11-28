@@ -285,3 +285,19 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.match(pinned, /call\("write_file"/);
   assert.match(pinned, /assert not \(workspace/);
 });
+
+test("Checkpoints says each saved file's write as it travels: the save first, then the write, each its own sentence", () => {
+  // Every frame that sends a write after a save, the edit and the new notes.md alike, says the write; the save's
+  // sentence ("...did not exist") stays with the save, and never with the write that follows it (R8-C3).
+  for (const [stage, wrote] of [["Save, then write", "the edit"], ["A new file", "notes.md"]]) {
+    const states = frames("checkpoints").filter((state) => state.stage === stage);
+    const saved = states.findIndex((state) => state.active.includes("save"));
+    const writes = states.map((state, n) => [state, n]).filter(([state]) => state.active.includes("write"));
+    assert.ok(saved >= 0 && writes.length === 1 && writes[0][1] > saved, stage);
+    const [write, n] = writes[0];
+    assert.equal(write.caption, `Only then is ${wrote} written.`);
+    // The write lands with that sentence on: the file it writes shows there.
+    assert.equal(states[n + 1].caption, write.caption);
+    assert.notEqual(write.caption, states[saved].caption);
+  }
+});

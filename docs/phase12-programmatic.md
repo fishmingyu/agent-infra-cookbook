@@ -62,3 +62,81 @@ success does not establish live-model reliability. See [runtime design](design.m
 for the layer, run-record and whole-batch contracts that remain in effect.
 
 Text results retain their text type, even if they look like JSON. Truncated structured results stop the program instead of being treated as complete data.
+
+## Code Mode
+
+Code Mode is Cloudflare's name, from September 2025, for a tool program in a full
+programming language: the model writes code that calls its tools, and the code runs in a
+sandbox. Anthropic described the same idea for MCP servers in November 2025, and the Claude
+API offers it as programmatic tool calling. `run_program` is a small version of the same
+idea, whose limit is a checked language. The book's Programmatic Tools lesson shows the same
+table.
+
+| | This runtime | Code Mode (Cloudflare; Anthropic's MCP files) | Programmatic tool calling (Claude API) |
+| --- | --- | --- | --- |
+| The model writes | A small Python subset: tool calls, loops, conditions, arithmetic, plain data and the helpers `len`, `sum` and `range` | TypeScript, or JavaScript for Cloudflare's API server | Python, each tool an async function it awaits |
+| What limits it | The language. `ProgramTools.run` checks the whole program before it runs and counts its steps, calls and bytes; each call passes the program's `check` and the run's `before_tool` hooks | A sandbox. Cloudflare's isolate has no Internet and reaches each server through a binding with keys the code never sees | A sandbox. The container has no Internet, and each call goes out through your app as a `tool_use` block, which your app runs |
+| How it learns the tools | `run_program`'s description names them; it sees their parameters only if the app offers the tools as well | Cloudflare: TypeScript declarations made from the schemas, in the context. Anthropic: a file per tool, read when needed | The tool definitions in the request; the docs ask each one to describe the format of its result |
+| What returns to the context | `{"result": ..., "calls": n}` | What the code logs; Cloudflare's SDK returns its final value as well | What the code prints (stdout and stderr); the tool results it read stay out |
+| Where it runs | In the agent's process, as an interpreter, with no operating-system sandbox | Cloudflare: a V8 isolate in a Worker. Anthropic's post asks for a sandbox with resource limits and monitoring | Anthropic's container, while your tools run in your app |
+| Earlier calls, when one fails | Stand. The program stops with a `ValueError`; the model gets the error and nothing the program had gathered | Stand, unless the app calls `rollback()` in Cloudflare's SDK, which runs each call's `revert`, newest first; a call with no revert stays applied | Stand, since your app ran them. The error goes back into the code, which can catch it and carry on |
+| Fits | A short rule written in advance over the agent's own tools: a loop, a filter, a sum, with no sandbox to run | Many tools or a large API, and results to parse, join or cut down, where you can run a sandbox | Claude on the API, with fan-out over many items, or large results to cut down before it reads them |
+
+None of the three fits a task where the model must judge each result before it picks the
+next call: let it call one tool at a time. The Claude API docs call strictly sequential work
+a weak fit too.
+
+In all three, a later failure leaves the earlier calls done. Cloudflare's SDK lets the app
+run a `revert` that the tool's author wrote; this runtime promises no rollback (see
+[Boundaries](#boundaries)).
+
+### Sources
+
+Each was read on 27 November 2026; a claim above goes no further than its source.
+
+- Cloudflare, [Code Mode: the better way to use MCP](https://blog.cloudflare.com/code-mode/),
+  26 September 2025. MCP tools become a TypeScript API with doc comments from their schemas;
+  the agent gets one tool that runs TypeScript in a V8 isolate loaded through the Worker
+  Loader API; `fetch()` and `connect()` throw, and the code reaches each MCP server through a
+  binding that is already authorised, so it cannot leak a key; the logs go back to the agent.
+  The post argues that models have seen far more code than tool calls. It says nothing of
+  errors or partial effects.
+- Anthropic, [Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp),
+  4 November 2025. Tools as a tree of TypeScript files (`servers/google-drive/getDocument.ts`)
+  that the agent lists and reads as needed, or finds with a `search_tools` tool; loading only
+  the definitions it needs took one example from 150,000 tokens to 2,000. Code filters data
+  first ("five rows instead of 10,000"), can tokenise personal data before the model sees it,
+  and can save working code as a skill. Running agent-written code needs sandboxing, resource
+  limits and monitoring. It names Cloudflare's Code Mode as similar findings.
+- Anthropic, [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/research/advanced-tool-use),
+  24 November 2025. Programmatic tool calling, in beta then: Claude writes Python that calls
+  tools marked with `allowed_callers`, and only the final output enters its context. Its
+  budget example checks 20 team members' expenses, 200 KB of rows reduced to 1 KB of results;
+  it reports 43,588 tokens falling to 27,297 on complex research tasks, and says not to use it
+  where Claude should reason over every intermediate result.
+- Claude API docs, [Programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling).
+  Listed as stable, on `code_execution_20260120` or later. Each call pauses the code and
+  returns a `tool_use` block whose `caller` names the code execution run; tool results do not
+  enter the context or count as input tokens; a pending call times out after about 4 minutes
+  inside the code; `allowed_callers` is not a security boundary. Strong fit: fan-out, large
+  results to filter, agentic search. Weak fit: strictly sequential work where each call
+  depends on Claude reasoning over the last result. The container has no Internet access
+  ([code execution tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool)).
+- Cloudflare, [Code Mode: give agents an entire API in 1,000 tokens](https://blog.cloudflare.com/code-mode-mcp/),
+  20 February 2026. One MCP server for the Cloudflare API, over 2,500 endpoints, with two
+  tools, `search()` and `execute()`, each taking JavaScript run in a Dynamic Worker isolate
+  with outbound fetches off by default: the model's code searches the OpenAPI spec, then calls
+  the API. About 1,000 tokens against 1.17 million for the same server without Code Mode.
+  The only limit the post describes on what the code may do is the OAuth scope the user
+  grants when connecting.
+- Cloudflare, [Code Mode API reference](https://developers.cloudflare.com/agents/tools/codemode/api-reference/),
+  updated 22 July 2026; Cloudflare's [Code Mode page](https://developers.cloudflare.com/agents/tools/codemode/)
+  marks the SDK experimental. Tool declarations are generated;
+  `DynamicWorkerExecutor` blocks the network by default (`globalOutbound: null`) and stops
+  code after 60 seconds; output is `{result, logs}` or `{error, logs}`; `createCodeTool()`
+  leaves out tools that need approval, and the durable runtime pauses on them instead;
+  `reject()` does not roll back earlier actions, and `rollback()` calls each `revert` in
+  reverse order, leaving applied any call without one.
+- Patel, Sen, Lumer and Subbiah, [The Bitter Lesson of Tool Calling](https://arxiv.org/abs/2608.06370),
+  6 August 2026. On BFCL v4, tools offered as typed Python stubs and called from code
+  matched or beat native JSON tool calls in 11 of 14 models.

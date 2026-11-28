@@ -1,6 +1,7 @@
 # Programmatic tools reference
 
-The [phase guide](../phase12-programmatic.md) develops the learning question.
+The [phase guide](../phase12-programmatic.md) develops the learning question, and sets the program beside
+[Code Mode](../phase12-programmatic.md#code-mode) and the Claude API's programmatic tool calling.
 
 ## Interface and state
 

@@ -242,8 +242,11 @@ reply text more room. The two columns stretch to the same height.
 The form and the response stand side by side where the workbench is 900px wide or more, whatever the window (a
 container query), so from 1024px, under the drawer, as beside the sidebar at 1280px; under that the form stands over
 the response, and each response pane keeps one height, 420px, and scrolls inside with its edges fading, so a long
-raw response never grows the page. Where the response's column is too narrow for the four metrics on one line, they
-stand two by two.
+raw response never grows the page. A pane that scrolls, in either workbench, is its view's one stop for the keyboard,
+whatever it holds, named by its tab and ringed just inside its edge, where the card cannot cut the ring and the
+pane's own padding keeps it off the lines; the workbench, which never scrolls, is no stop. A tab, as tall as its row,
+rings 2px inside its top and bottom and 6px out at its sides. Where the response's column is too narrow for the four
+metrics on one line, they stand two by two.
 Side by side it is as tall as its form needs, 600, or the window under the top bar where that is less; each
 column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
 as a tab that is not one; Reset is a plain button. The measurement
@@ -302,7 +305,9 @@ rules:
   sentence, wait for it; then the view goes with the pill. A row that lands in a detail panel as the line into the
   part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. A line is
   seen to come from the part it leaves: where that part and the line's end do not show together, the view starts on
-  the part and goes along the line. Moves that stand in columns a phone cannot show at once, as two sandboxes' pills
+  the part and goes along the line; of two lines drawn at once, the one whose part stands farther out of view. A
+  frame that sends nothing and changes only what stands out of view glides there first, and its change and its
+  sentence wait for the view. Moves that stand in columns a phone cannot show at once, as two sandboxes' pills
   or a cascade from the lead to each member, play one after another, the view going to each as it starts and holding
   there while it shows; the cells a frame changes in one column no wider than the view stand whole. Context
   compaction's rows keep their names pinned at the card's left edge while the bars scroll under them, and each frame
@@ -311,18 +316,25 @@ rules:
   keeps its three members side by side on a phone and scrolls, each as wide as the view between its faded edges, so
   its rows wrap no more than they must and its sentence and Play stand on the screen with the members' heads; its
   Board stands pinned at the card's left edge, as wide as the card, so whichever member is in view every task shows
-  its id, name and status. Handoffs keeps its three roles so, its places pinned
-  under them in the same way.
+  its id, name and status. The Board stands over the members there, the lane under their mailboxes: each column
+  keeps the lead's six rows of room, so under them the Board would stand a screen below a member's head; over them,
+  the task a member claims stands just above its head, with its Session in the room too. Handoffs keeps its three
+  roles so, its places pinned over them in the same way and each role's tools under its head, over its section, so a
+  change of role, its tools, the state and the reply's call stand in the room together.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
-  next, and scrolls inside its card. A row's name stays at the card's left edge as the axis scrolls under it, and
+  next, and scrolls inside its card; the axis's first time starts at its edge and its last ends at its other, so
+  neither runs past the scene. A row's name stays at the card's left edge as the axis scrolls under it, and
   the axis scrolls to keep the clock, or the day picked, in view, and with the clock the bars the frame changes,
   their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
   else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
   and status just inside the view's left edge as the axis scrolls under them, so what it holds shows wherever the
   clock stands, and a pill sent to it or from it goes straight across the rows from the other end; once the axis
-  has scrolled on a phone, any bar that starts under the left fade keeps its name and status so too. A tree keeps
-  its newest version in view with the parent its line comes from, the same under Next and Previous; one that
+  has scrolled on a phone, any bar that starts under the left fade keeps its name and status so too, while what shows
+  of it holds them; a bar that shows less lets them go under the fade with it, so no word is cut there. A schedule's
+  frame that names a bar the clock has passed goes back to it as it changes. A tree keeps
+  its newest version in view with the parent its line comes from, the same under Next and Previous, the pair standing
+  from the parent's left edge where it is only a little narrower than the view; one that
   names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
   slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
   it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
@@ -337,11 +349,19 @@ rules:
   small picture's card is as wide as the cards under it, the picture centred in it. A row of parts a stream runs
   along, as Model Context Protocol's opener, stands in a column on a phone, the stream running down it, so its words
   keep their size.
-- Under 600px a table of three or more columns stands as one block per row: the first column's name on a small line
-  of its own, the row's name under it, then each value beside the name of its column. A heading is never run into
-  the row's name, where the two would read as one phrase.
+- Under 600px a table of three or more columns stands as one block per row, 18 under its rule and 20 over the next:
+  the first column's name on a small line of its own, the row's name under it as the block's title (`body`, 600)
+  with its detail under that, then each value under the name of its column (`xs`, `muted`), its lead and detail kept;
+  where every value is a few words, two stand side by side. A heading is never run into the row's name, where the two
+  would read as one phrase. In a pair, or on a phone, a table's row names take half as much again of its width, never
+  more than two fifths, so its values keep the larger part.
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
+- Text in a box with a ground of its own never runs past it. Structured Output's generated JSON keeps 12px at its
+  box's sides on a phone, so it stands on one line at 390px; narrower, it breaks only after the comma between its
+  fields, and its box keeps room for both lines from the first frame, so nothing under it moves. Its checks are as
+  tall as the candidates they replace, so the last frame moves nothing either. A figure that holds a table keeps 4px
+  round it, the table where it stood, so a link at its edge keeps its whole ring in the figure that scrolls it.
 - A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
   wraps to more lines, a name longer than the whole line at its spaces under its own start, and keeps, through every
   run its settings play, the height of the most any event gives it, so changing a setting moves nothing; a setting's
@@ -378,8 +398,18 @@ on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a bu
 transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
 fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
 `line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
-stop for the keyboard named for what it holds, and takes a button's 2px accent ring, inside the edge of a figure's
-stage, with no edge faded while it has the focus. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
+stop for the keyboard named for what it holds, and takes a button's 2px accent ring, outside its edge, where nothing
+it holds can paint over it, or inside the edge of a box as wide as the card that clips it (a workbench's pane), with
+no edge faded while it has the focus. A figure's stage is as wide as its card, and its cards and pinned names reach
+its edge: it stands in a frame that does not scroll, which draws the ring just inside the stage's edge and over all
+the stage holds, so the ring stands whole however far the arrow keys scroll the stage; a stage at its card's top
+rounds the ring with the card's corners, and a tall figure's held foot drops its fade while a box in the figure that
+scrolls has the focus, so the fade never lies on the ring. A box that clips without scrolling holds nothing a reader
+can reach, and is no stop and fades no edge. A ring stands whole
+wherever its control stands: a control in a box that scrolls comes into view with room for it, Tab's own scroll
+leaves every stop 8px over the screen's foot and a lesson diagram, a stop for its arrow keys, 8px under the header
+where it fits the screen, a film's row, as wide as its log, rings inside itself, and a button filled with the accent, as every figure's Play is, rings outside
+itself, since a ring inside would be drawn in its own fill. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
 and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
 `--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
 is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step numbers and the completion mark.
@@ -440,8 +470,9 @@ in the configuration column. Status uses text as well as semantic colour.
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
   Run shows the example's docstring, a `uv` or `python3` switch and the
-  command with Copy. Both panels share one cell, so switching tabs moves nothing under the card; on a phone each
-  takes its own height, so the Run tab's few lines leave no empty band under them.
+  command with Copy. The command wraps between its words, a module path after a dot, and a name wider than its line
+  only after an underscore between its words, never inside one. Each panel takes its own height, at every width, so the Run tab's few lines leave no empty band
+  under them; the tabs stay where they are, and only what is under the card moves.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
   nothing. On a phone the part and the buttons take a row under the title.
@@ -466,7 +497,11 @@ in the configuration column. Status uses text as well as semantic colour.
   a Python mark and a name under the card it is registered as, beside the definition of one. A card and a function
   are buttons, under the hint "Pick one to see its definition": picking one shows that tool's definition, laid over
   the others unseen in one cell, so the pane keeps the longest one's height and nothing moves. A stage with no line
-  over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
+  over or under its panes gives that room to the panes, so the controls stay where they are. On a phone, where the
+  panes stand one over the other and the walkthrough is taller than the screen, a stage's title stands in the foot
+  it holds, over the transport, every stage's laid unseen in one cell, and the first stage says there that Tools
+  holds a definition for each function; above a phone the foot holds the transport alone. Each pane is tall enough
+  for all a stage puts in it, so it is no stop and fades no edge. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
   marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
@@ -524,10 +559,25 @@ in the configuration column. Status uses text as well as semantic colour.
   frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
   lands, what appears as it lands, what its cascade changes last), else its top; where the cause and the effect do
   not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect, and a
-  cascade plays its groups in turn, the page going to each. The glide stops wherever the reader scrolls. A film's change
-  is its row and the panel's note; the Tools walkthrough's, its stage; Structured Output's, what each step writes or
-  checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, and a control
-  focused elsewhere in the figure comes into the room. Figures refit
+  cascade plays its groups in turn, the page going to each. A pill that lands in a cell the frame leaves as it was is
+  no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
+  them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
+  so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
+  could not, the layout changes, not the follow, as Branches draws its tree narrower on a phone, its messages' roles
+  over their words, so the two messages both sessions share stand whole in one view. The glide stops wherever the
+  reader scrolls. A film's change
+  is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
+  in the held foot over the transport on a phone, as a lesson diagram's sentence does, and its panes as tall as what
+  they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each
+  step writes or checks, and its tool figure ends every step on the map and the call's pane: on a phone the
+  definition and the call take turns in one place under the map, each as tall as what it holds, the call checked
+  against the definition's line over it, so the page goes there once and stays for the run. The keyboard's focus
+  brings its figure into view, wherever in the figure it lands, Play at the foot included: a figure that fits the
+  screen stands whole while the focus is in it, 8px under the header or 8px over the screen's foot, whichever moves
+  it less, and a taller one stands its top 8px under the header as the focus comes into it. The keyboard's focus is
+  never under the held foot: focus in the foot raises it whole, a control focused elsewhere in the figure comes into
+  the room, and a stop taller than the room, as a flow's stage on a small
+  phone, lets the foot go while it has the focus, so its ring stands whole. Figures refit
   when their
   available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
   settled. Messages hidden in a frame are also
@@ -541,9 +591,32 @@ in the configuration column. Status uses text as well as semantic colour.
   with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A table stands on the page under its heading, with its column names
-  at 600 and no band behind them, a rule over each row and one under the last, in every lesson; a list of terms stands
-  between two rules. A picture of a few parts is a small figure, as wide
+  as text, a table that sets things side by side. A table stands on the page under its heading, in `sm` with a leading
+  of 1.55: its column names at 600 over a `line-strong` rule and no band behind them, a hairline between rows and one
+  under the last, 14 over and under a row's words and 24 between columns, in every lesson. Its columns are set, not
+  drawn from its words: the row names' column takes what its longest name needs to stand on one line from 1024 up,
+  at most about a quarter beside columns of sentences and up to two fifths beside values of a few words or a single
+  column, and the value columns share the rest equally, so alternatives set side by side always compare at one width.
+  A verdict is no alternative to its grounds: a column of short answers, a few words each, beside a column of
+  sentences that gives their grounds ("Holds?" beside "Evidence"), the column whose verdicts the table colours or one
+  whose every cell is a lead alone, takes only what its longest line needs, never more than an even share, and the
+  other value columns share the rest equally. Beside a verdict and one column of sentences the names take up to two
+  fifths where those sentences keep the room their longest line needs. A table whose values are all a few words has
+  no verdict column: its values stay even. Code and a long word wrap inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
+  outside a link or code: the name on a line of its own and the detail under it, `xs` and `muted` ("A shadow git
+  repository: Cline"); a name with no ": " stands as it is. A cell that opens with a bold span answers first: the span
+  is its lead, a line of its own in `ink` at 600 (`**Yes.** Nothing came back…`), in its row's tone where the table
+  colours a verdict, and the rest stands under it as the detail, a step softer and still 4.5:1. A span is a lead only
+  where a stop, comma or colon parts it from the rest, or it fills the cell; one that runs on into its sentence
+  ("**Its task** alone") leaves the cell one line of text. Bold later in a cell is 500, so the leads carry the scan; a
+  cell with no lead is plain text. What parted a name from its detail,
+  or a lead from its, is read by a screen reader and copied, never seen. A footer of a label and a sentence is the
+  table's conclusion ("Choose", "Limit"): under the last rule it stands as a block of its own, its label `xs` at 600
+  over its text in `body`, on a quiet tinted panel with rounded corners, and stays the table's last row for a screen
+  reader. A footer labelled "Source" is the citation the rows come from, a line in `xs` and `muted` under the last
+  rule. A footer with a value in each column is a total, over a `line-strong` rule. A list of terms stands between
+  two rules with a table's rhythm, its terms and meanings parted as a table's names and cells are. Nothing in a table
+  moves or changes size on any state. A picture of a few parts is a small figure, as wide
   as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline
   parts the two. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
@@ -707,7 +780,8 @@ takes the film's place.
   where the log is as narrow as a small phone leaves it every row's size stands under its text; a short call stays
   whole with the brackets and the comma or colon
   after it, so no line starts with them, and
-  a hyphenated name is one word. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
+  a hyphenated name, a command's flag (`--unshare-net`, `-c`) and a file's name (`handbook.md`) are each one word, in
+  a row and in the film's code. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
@@ -821,8 +895,8 @@ recognizable example on first use. Keep the material in reading order, visible w
 A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
 module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
-the value without color. A row's tone colours the verdict in the one column its table names (`toneColumn`, its last
-by default), so the same verdict has the same colour in every lesson.
+the value without color. A row's tone colours the verdict, its cell's lead, in the one column its table names
+(`toneColumn`, its last by default), so the same verdict has the same colour in every lesson.
 
 Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
@@ -877,8 +951,9 @@ A step is read as one cause and its effects, so at most one pill travels in it: 
 ("claim T1, T2 at revision 0"), and a call that only makes something appear sends none; it shows on its caller, and
 what it makes fades in where it stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's
 places stand in columns, as Agent Teams' members do, a pill goes by right angles and keeps to its own column: down
-or up it, or down to the lane over the Board, along the lane and up into the column it goes to, never across another
-member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight trip's.
+or up it, or down to the lane under the members' mailboxes, along the lane and up into the column it goes to, never
+across another member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight
+trip's.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and

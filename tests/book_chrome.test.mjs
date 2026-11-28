@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { codeCardMarkup, linesLabel, mergeRanges } from "../book/learn/code-card.mjs";
+import { scrollerRole } from "../book/learn/edges.mjs";
 import { actorOf } from "../book/learn/film-kit.mjs";
 import { events, films } from "../book/learn/films.mjs";
 import { flowMarkup } from "../book/learn/flow.mjs";
@@ -51,12 +52,17 @@ test("every tab list in the book is one: its role, one Tab stop, and the helper'
       assert.equal((list.match(/tabindex="-1"/g) ?? []).length, tabs.length - 1, name);
     }
   }
-  // A figure of places is a tab list over its stage, the panel the chosen place labels.
+  // A figure of places is a tab list over its stage, the panel the chosen place labels. Where the panel scrolls, as on
+  // a phone, it is a stop by that name too (`data-scroll-name=""`, edges.mjs), whose arrows scroll it.
   for (const id of ["hooks", "mcp"]) {
     const figure = lists[id];
-    assert.match(figure, new RegExp(`role="tabpanel" id="flow-panel-${id}"\\s+aria-labelledby="flow-tab-${id}-0"`));
+    assert.match(figure, new RegExp(`role="tabpanel" id="flow-panel-${id}" data-scroll-name=""\\s+aria-labelledby="flow-tab-${id}-0"`));
     assert.ok(!figure.includes('aria-current="step"'), id);
   }
+  // A flow's arrow keys step the figure, or change its place, from anywhere in it but its stage, which they scroll
+  // (R9-01, safety and tools: on a phone they stepped the figure and the stage could not be scrolled by the keyboard).
+  assert.match(learn("flow.mjs"), /if \(event\.defaultPrevented \|\| !\["ArrowLeft", "ArrowRight"\]\.includes\(event\.key\)\) return;\n\s+if \(event\.target\.closest\("\.flow-viewport"\)\) return;\n\s+event\.preventDefault\(\);/);
+  assert.deepEqual(scrollerRole("", true), { tabindex: "0" });
   // Every script that draws one uses the helper, and none keeps a key handler of its own.
   for (const name of ["request-ui.mjs", "stream-replay.mjs", "code-card.mjs", "flow.mjs"]) {
     const source = learn(name);
@@ -171,8 +177,8 @@ test("a table colours its verdict in the column it names, the last by default", 
   assert.equal(toneColumn({ ...table, toneColumn: "Outcome" }), 1);
   assert.throws(() => toneColumn({ ...table, toneColumn: "Verdict" }), /no column named Verdict/);
   const markup = lessonResourcesMarkup({ id: "x", resources: [{ kind: "comparison", ...table, toneColumn: "Outcome" }] });
-  // Three columns stack on a phone, so each value carries its column's name and stands in one span.
-  assert.match(markup, /<tr data-tone="ok">[\s\S]*<td data-label="Outcome" data-toned><span><strong>Passed<\/strong><\/span><\/td>\s*<td data-label="Note"><span><strong>fine/);
+  // Three columns stack on a phone, so each value carries its column's name; a bold opening is the cell's lead.
+  assert.match(markup, /<tr data-tone="ok">[\s\S]*<td data-label="Outcome" data-toned><strong class="cell-lead">Passed<\/strong><\/td>\s*<td data-label="Note"><strong class="cell-lead">fine/);
   // Every toned table in the course names a column it has.
   for (const lesson of curriculum.lessons)
     for (const block of lesson.resources ?? []) if (block.rowTones) assert.ok(toneColumn(block) > 0, lesson.id);
@@ -201,4 +207,22 @@ test("the phone's sidebar is inert while closed, search keeps its place and its 
   assert.match(css, /#search-dialog \{[^}]*margin-block: 12dvh auto;/);
   assert.match(css, /\.search-field:focus-within \{[^}]*box-shadow:/);
   assert.match(css, /\.brand > span:not\(\.brand-mark\) \{ display: none; \}/);
+});
+
+test("no box round a stop in the header clips, so the crumbs' path keeps its whole ring, and only the stage clips its name", () => {
+  const css = learn("styles.css").replace(/\/\*[^]*?\*\//g, "");
+  const app = learn("app.mjs");
+  // Every rule, at any width, for a box that holds the header's stops: the bar, the crumbs and the actions.
+  const holders = /(^|[\s>+~])(\.topbar|\.lesson-crumbs|\.top-actions)$/;
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selectors]) => selectors.split(",").some((selector) => holders.test(selector.trim())));
+  assert.ok(rules.length >= 6, "the bar's, the crumbs' and the actions' rules are found");
+  for (const [, selectors, body] of rules)
+    assert.doesNotMatch(body, /(^|[;\s])(overflow(-x|-y)?|contain|clip-path)\s*:/, `${selectors.trim()} clips a stop's ring`);
+  // The path's link is flush at the crumbs' left edge: a ring 2px out at 2px would be cut there by any clip (R9 G1).
+  assert.match(app, /<nav class="lesson-crumbs" aria-label="Breadcrumb">\s*<a href="#\/">Learning path<\/a>/);
+  // The stage's name gives way inside its own crumb, which holds no stop.
+  assert.match(css, /\.lesson-crumbs > \.lesson-stage \{[^}]*overflow: hidden;/);
+  const stage = app.match(/<span class="lesson-stage"[^]*?<\/span\s*><span aria-current/)?.[0] ?? "";
+  assert.ok(stage && !stage.includes("<a"), "the stage's crumb holds no link");
 });

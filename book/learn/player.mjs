@@ -24,15 +24,24 @@ const breakable = codeBreaks;
 // A short call (`add(4, 5)`, up to 24 characters as drawn) stays whole on one line, with the closing brackets and the
 // comma or colon after it, so no line starts with them; it breaks the same way only where the row is narrower than
 // it. A long one may break after "(", between names or after a bare comma.
-// A hyphenated name (`oslo-taxi`, `2026-08-31`) is one word, never broken at its hyphen (`.player-word`).
+// A hyphenated name (`oslo-taxi`, `2026-08-31`) is one word, never broken at its hyphen; so is a command's flag
+// (`--unshare-net`, `-c`), never broken after its dashes, as the Run tab keeps it (commandWords), and a file's name
+// (`handbook.md`), never broken at the dot before its extension, as a dot between names in code is (`.player-word`):
+// at 360px Search Indexes read "cut handbook." / "md · 12 chunks" (R8C-02), and Isolation "--" / "unshare-net".
 const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/, "").length;
-const words = (markup) => breakable(markup.replace(/\w+(?:-\w+)+/g, '<span class="player-word">$&</span>'));
+const FILE = String.raw`[\w-]+\.(?:md|py|json|jsonl|txt|db|toml|yaml|sh)\b`;
+const WORD = new RegExp(`${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
+const wordsIn = (markup) => markup.replace(WORD, '<span class="player-word">$&</span>');
+const unbroken = (markup) => markup.replace(/<span class="player-word">.*?<\/span>/g, (word) => word.replaceAll("<wbr>", ""));
+const words = (markup) => unbroken(breakable(wordsIn(markup)));
 // A call too long to stay whole keeps its last word with the brackets and quotes that close it, one word, so where it
-// breaks no line starts with them: `messages.append(` / `r["message"])`, never `r["message"]` / `)` (R7-05).
-const CLOSING = /[\w-]*(?:&quot;|&#39;)?[)\]]+(?:[),:;\]]|&quot;|&#39;)*$/;
+// breaks no line starts with them: `messages.append(` / `r["message"])`, never `r["message"]` / `)` (R7-05); a file's
+// name is that word whole (`receipts/` / `hotel-lyon.txt)`).
+const CLOSING = new RegExp(`(?:${FILE}|[\\w-]*)(?:&quot;|&#39;)?[)\\]]+(?:[),:;\\]]|&quot;|&#39;)*$`);
 const closed = (part) => {
   const tail = part.match(CLOSING)?.[0];
-  return tail ? `${words(part.slice(0, -tail.length))}<span class="player-word">${tail}</span>` : words(part);
+  return tail ? unbroken(breakable(`${wordsIn(part.slice(0, -tail.length))}<span class="player-word">${tail}</span>`))
+    : words(part);
 };
 export const rowLabel = (label) => escape(label).split(/([A-Za-z_][\w.]*\([^()]*\)[),:;\]]*)/).map((part, index) =>
   !(index % 2) ? words(part) : drawn(part) <= 24 ? `<span class="player-call">${words(part)}</span>` : closed(part))
@@ -122,9 +131,12 @@ const usageTone = (segments, bar) => {
 // The film's code, a line to a block; a line too long for the pane wraps under its own start (hangStyle), where a
 // row's label may wrap (BREAKS), so it never breaks inside a name. The break points are marked before the line is
 // coloured, with a character no code holds, and drawn as <wbr> after.
+// In the code, a token that holds a hyphen, as a flag in a comment or a string ('-c', --unshare-net), is one word too.
+const codeWords = (markup) => markup.replace(/(?<=^|>)[^<]+/g, (text) => text.replace(
+  /(?<![\w-])-{1,2}[A-Za-z][\w-]*|\w+(?:-\w+)+/g, '<span class="player-word">$&</span>'));
 export function codeMarkup(code) {
   return code.map((line, index) => `<span class="player-line" data-line="${index}"${hangStyle(line)}>${
-    highlightPython(line.replace(BREAKS, "$&\u0001")).replaceAll("\u0001", "<wbr>") || " "
+    codeWords(highlightPython(line.replace(BREAKS, "$&\u0001"))).replaceAll("\u0001", "<wbr>") || " "
   }</span>`).join("");
 }
 

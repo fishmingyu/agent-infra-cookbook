@@ -800,9 +800,12 @@ const LEAD = {
         title: "Span",
         sub: "One record for each piece of work",
         text: "A **span** records a piece of work, the span it runs **under** and how it ended; one task’s spans form a **trace**. Each is saved **before** its work starts, so a crash leaves it open.",
+        // An activation's number is the book's; an attempt's is the span's own, counted from 1 for each request, so
+        // the rerun's request is attempt 1 again (agent/ext/tracing.py, TraceObserver.new_series).
         figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
-          ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"]),
+          ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
+          ["model.attempt 1", "child.activation 2", "response"]),
         // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills a worker.
         note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks its spans interrupted.",
       },
@@ -913,7 +916,7 @@ const LEAD = {
         figure: `${bars(["Early in a task", turns(2)], ["Later", turns(5)], ["Later still", turns(8), { note: "refused" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["assistant", "assistant"],
             ["tool", "tool result"], ["window", "context window"])}`,
-        note: "Windows differ by model: GPT-4o reads 128,000 tokens in one request, GPT-5 reads 400,000, and Gemini 2.5 Pro about a million.",
+        note: "Windows differ by model: 128,000 tokens for GPT-4o, 400,000 for GPT-5 and about a million for Gemini 2.5 Pro.",
       },
       {
         title: "Compaction",

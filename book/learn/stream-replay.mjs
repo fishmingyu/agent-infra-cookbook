@@ -106,7 +106,7 @@ export function streamReplayMarkup() {
     <div class="stream-replay-split">
       <div class="stream-replay-side">
         <div class="rq-tabs"><h3 id="answer-title">Response</h3><p class="stream-replay-key"><mark class="stream-new">Added by the latest event</mark></p></div>
-        <div class="rq-output-panel" id="panel-answer" role="region" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
+        <div class="rq-output-panel" id="panel-answer" role="region" aria-labelledby="answer-title" data-scroll-name=""><pre id="answer">${note("The reply will appear here.")}</pre></div>
       </div>
       <div class="stream-replay-side">
         <div class="rq-tabs" role="tablist" aria-label="Raw views">
@@ -114,9 +114,9 @@ export function streamReplayMarkup() {
           <button type="button" id="tab-request" role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button>
           <button type="button" id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
-        <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" hidden><pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre></div>
-        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0" role="region" aria-label="Raw response lines">${note("No response received.")}</div></div>
-        <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
+        <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" data-scroll-name="" hidden><pre id="request-body" class="rq-json"></pre></div>
+        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" data-scroll-name=""><div id="raw" class="stream-replay-raw">${note("No response received.")}</div></div>
+        <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" data-scroll-name="" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>
     <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span>${hint("elapsed-help", "Explain elapsed time", "Seconds from clicking Send until the reply is complete.")}<output id="elapsed">—</output></div><div title="A call’s arguments arrive in pieces too, so the app runs it only once the response has finished."><span>Tool call</span><output id="call-state">—</output></div><div><span>Tokens</span>${hint("usage-help", "Explain tokens", "Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token, and in a tool definition each word and each run of marks; a provider’s tokens are not words.")}<output id="usage">—</output></div></div>

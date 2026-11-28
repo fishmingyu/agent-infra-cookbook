@@ -7,6 +7,7 @@ import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { leadParts } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lessons = [course.introduction, ...course.lessons];
@@ -19,8 +20,6 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
 const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
 const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
-// Quoted as written: what a person types, as the examples send it.
-const SAID_IZE = ["Summarize the answer"];
 
 // Every setting a film offers, one at a time, so a line one option alone shows is read too.
 function filmSettings(id) {
@@ -48,9 +47,10 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
     // A plural's possessive: the chunks’ own text.
     if (/[a-z]s' [a-z0-9]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
-    // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
+    // The book spells these verbs with -ise, in what the examples send too; a name in code keeps its own spelling,
+    // in backticks.
     const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);
-    if (ize && !SAID_IZE.some((quote) => text.includes(quote))) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
+    if (ize) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
   }
   assert.deepEqual(wrong, []);
 });
@@ -126,4 +126,63 @@ test("a summary carries a bold focus only in a lesson with resources; any other 
     if (lesson.resources?.length) assert.match(lesson.summary, /\*\*.+\*\*/, lesson.id);
     else assert.match(lesson.summary, /^[^*]+[.?]$/, `${lesson.id}: ${lesson.summary}`);
   }
+});
+
+// A comparison table that compares in words, rather than in counts, opens each cell with its answer: a bold lead of one
+// to four words, which the page sets on a line of its own, then at most one short sentence under it, of about 14 words
+// and never more than 16. A row's name may be written "Name: detail", and its detail stands on a muted line under it.
+// A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
+// Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
+const WORDED = {
+  "final-state": ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score"],
+  resolved: ["Five coding benchmarks, as their sources report them", "Four agents, two graders"],
+  program: ["Code Mode", "This runtime’s program beside Code Mode"],
+  evolve: ["The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust"],
+  "self-edit": ["What the claims of recursive self-improvement rest on"],
+  isolation: ["What each level shares with the host"],
+  subagents: ["Anthropic’s research lead and this runtime"],
+  async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
+  optimize: ["What may change, and what decides", "How others keep a prompt change"],
+  swarm: ["Subagents or a swarm"],
+  retries: ["What the client sends again"],
+  durable: ["Where the order is recorded", "What the next worker can do"],
+  caching: ["What a change costs"],
+  handoffs: ["Subagent, handoff or team"],
+  coordination: ["Bo’s task after each submission"],
+  planning: ["The plan for July–September"],
+  steering: ["Steering, follow-up and interrupt"],
+  "always-on": ["What wakes the agent", "With no one at the keyboard"],
+  layers: ["The words of a layer", "Ways to keep an agent’s changes apart"],
+  eval: ["What the scores tell you"],
+  trajectory: ["What counts as a save", "Six trials of one task, told apart by their records"],
+  experience: ["What keeps a bad skill out"],
+};
+
+test("a worded table's cell opens with a lead of one to four words, and at most one short sentence follows it", () => {
+  const words = (text) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]/g, "").split(/\s+/).filter(Boolean);
+  const wrong = [];
+  for (const [id, titles] of Object.entries(WORDED)) {
+    const lesson = course.lessons.find((item) => item.id === id);
+    for (const title of titles) {
+      const table = lesson.resources.flatMap((block) => block.blocks ?? [block]).find((block) => block.title === title);
+      assert.ok(table, `${id}: ${title}`);
+      // A dash is a cell with nothing to say, as a passed trial's record has.
+      for (const row of table.rows ?? table.items) for (const cell of row.slice(1).filter((value) => value !== "—")) {
+        const [, lead, rest] = cell.match(/^\*\*(.+?)\*\*(.*)$/) ?? [];
+        if (!lead) { wrong.push(`${id}: no lead: ${cell}`); continue; }
+        // The page sets it as a lead over its sentence (leadParts), not as a sentence that opens in bold.
+        if (leadParts(cell)[0] === null) wrong.push(`${id}: not set as a lead: ${cell}`);
+        if (words(lead).length > 4) wrong.push(`${id}: a lead of ${words(lead).length} words: ${cell}`);
+        // A lead with a detail under it ends on its own stop, inside the bold; a lead alone fills its cell, with none.
+        if (rest && !/[.?!]$/.test(lead)) wrong.push(`${id}: a lead with no stop of its own: ${cell}`);
+        if (!rest && /\.$/.test(lead)) wrong.push(`${id}: a lone lead with a stop: ${cell}`);
+        // The detail is a sentence of its own, so it reads the same under the lead or after it.
+        if (rest && !/^ [A-Z0-9`[(a-z]/.test(rest)) wrong.push(`${id}: the lead runs into its detail: ${cell}`);
+        if (rest && !/[.?!”)]$/.test(lead + rest)) wrong.push(`${id}: no full stop: ${cell}`);
+        if (words(rest).length > 16) wrong.push(`${id}: a detail of ${words(rest).length} words: ${cell}`);
+        if (/[.?!] [A-Z]/.test(rest.replace(/\[[^\]]*\]\([^)]*\)/g, "link"))) wrong.push(`${id}: two sentences: ${cell}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
 });

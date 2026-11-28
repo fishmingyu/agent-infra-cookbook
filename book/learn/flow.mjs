@@ -874,26 +874,28 @@ const sessions = {
 // One conversation, forked. The messages stand in storage as a tree; a session is an id that points at the last
 // message it holds. A fork is a new id at an earlier message: what it adds hangs from there, and the first
 // session's messages are untouched. A rewind moves an id back along its own line and removes nothing.
-// A message is a card 200 wide; a line runs from one card's edge to the next.
-const NODE = { x: [140, 390, 640, 890], first: 126, second: 216 };
-const EDGE = 100;
+// A message is a card `card` wide on a row at `rows`; a line runs from one card's edge to the next, starting `under`
+// the first row's centre where it goes down to the fork, and a session's id stands over the first row, between the
+// rows or under the second (`ids`). On a phone the tree is drawn narrower (the `phone` layout): its cards 136 wide,
+// each role over its words, 40 apart, so the first two messages, which both sessions share, stand whole together in
+// a phone's view, where two cards 200 wide could not (R10C-02).
 const pointer = (id) => `<span class="flow-pill is-pointer">${id}</span>`;
-const branches = {
+const branchScene = ({ x, card, rows: [first, second], under, ids: [above, between, below], size, box }) => ({
   title: "One Conversation, Two Sessions",
   timeline: true,
   frameMs: 1700,
-  size: [1030, 300],
+  size,
   parts: [],
-  focus: [{ id: "storage", label: "Storage", box: [20, 20, 990, 260], labelAt: 44, family: "data" }],
+  focus: [{ id: "storage", label: "Storage", box, labelAt: 44, family: "data" }],
   gates: [],
   lanes: [
-    { label: "", y: NODE.first, from: NODE.x[0] + EDGE, to: NODE.x[1] - EDGE },
-    { label: "", y: NODE.first, from: NODE.x[1] + EDGE, to: NODE.x[2] - EDGE, of: "later" },
-    { label: "", y: NODE.first, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "later" },
-    { label: "", x: NODE.x[1], from: NODE.first + 18, to: NODE.second, of: "fork", plain: true },
-    { label: "", y: NODE.second, from: NODE.x[1], to: NODE.x[2] - EDGE, of: "fork" },
+    { label: "", y: first, from: x[0] + card / 2, to: x[1] - card / 2 },
+    { label: "", y: first, from: x[1] + card / 2, to: x[2] - card / 2, of: "later" },
+    { label: "", y: first, from: x[2] + card / 2, to: x[3] - card / 2, of: "later" },
+    { label: "", x: x[1], from: first + under, to: second, of: "fork", plain: true },
+    { label: "", y: second, from: x[1], to: x[2] - card / 2, of: "fork" },
     // The line to the fork's reply is drawn with the reply, never before it, toward an empty place.
-    { label: "", y: NODE.second, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "forkReply" },
+    { label: "", y: second, from: x[2] + card / 2, to: x[3] - card / 2, of: "forkReply" },
   ],
   things: {
     u1: messages(said("user", "Write a toast")),
@@ -913,29 +915,35 @@ const branches = {
       hide: ["fork", "forkReply"],
       frames: [
         { caption: "Session 1 points at the last of four messages.", about: ["a2", "first"],
-          u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
-          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
-          u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
-          first: { at: [NODE.x[3], 86], show: true }, second: hidden(NODE.x[1], 86) },
-        { caption: "A fork starts session 2 at the first draft.", second: { at: [NODE.x[1], 166], show: true } },
-        { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
+          u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
+          u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
+          u3: hidden(x[1], second), a3: hidden(x[2], second),
+          first: { at: [x[3], above], show: true }, second: hidden(x[1], above) },
+        { caption: "A fork starts session 2 at the first draft.", second: { at: [x[1], between], show: true } },
+        { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [x[2], second], show: true }, second: { at: [x[2], below] } },
         { caption: "The model answers with a short draft; session 1 still ends at the formal one.", hide: [],
-          a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
+          a3: { at: [x[3], second], show: true }, second: { at: [x[3], below] } },
       ],
     },
     {
       name: "Rewind",
       frames: [
         { caption: "Both sessions share the first two messages.", about: ["u1", "a1"],
-          u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
-          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
-          u3: { at: [NODE.x[2], NODE.second], show: true }, a3: { at: [NODE.x[3], NODE.second], show: true },
-          first: { at: [NODE.x[3], 86], show: true }, second: { at: [NODE.x[3], 256], show: true } },
-        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [NODE.x[1], 86] } },
+          u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
+          u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
+          u3: { at: [x[2], second], show: true }, a3: { at: [x[3], second], show: true },
+          first: { at: [x[3], above], show: true }, second: { at: [x[3], below], show: true } },
+        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [x[1], above] } },
         { caption: "The messages after it stay in storage.", off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
   ],
+});
+const branches = {
+  ...branchScene({ x: [140, 390, 640, 890], card: 200, rows: [126, 216], under: 18, ids: [86, 166, 256],
+    size: [1030, 300], box: [20, 20, 990, 260] }),
+  layouts: { phone: branchScene({ x: [108, 284, 460, 636], card: 136, rows: [135, 237], under: 29,
+    ids: [84, 186, 288], size: [744, 316], box: [20, 20, 704, 296] }) },
 };
 
 // The compaction figure draws messages to scale: a unit of a request is PX wide, and a message too short to see is
@@ -1120,7 +1128,10 @@ export function bm25(query, texts) {
 }
 // Knowledge.search ranks a passage's key with its text, so its name counts as words of the passage.
 export const SCORES = bm25(QUESTION, DOC.map((piece) => `${piece.source} ${piece.text}`));
-const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, index]) => index);
+// The example's model asks the search for two passages (`"limit": 2`), and the search returns the two best.
+export const LIMIT = 2;
+const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, LIMIT)
+  .map(([, index]) => index);
 // The example's scripted model answers with the first line of the best passage and names it.
 export const ANSWER = `${DOC[BEST[0]].lines[0]} (${DOC[BEST[0]].source})`;
 // A text with the words it shares with the other side marked, so a search can light them.
@@ -1196,7 +1207,8 @@ const retrieval = {
     ...best((index) => passageCard(DOC[index]).replace('class="flow-passage"', 'class="flow-passage is-quoted"')),
     question: said3("user", shared(QUESTION, HANDBOOK)),
     query: piece("", shared(QUESTION, HANDBOOK), "query"),
-    call: said3("assistant", "Tool call: search_knowledge"),
+    // The call names the limit the example's model asks for, where Knowledge.search would return five.
+    call: said3("assistant", `Tool call: search_knowledge, limit ${LIMIT}`),
     answer: said3("assistant", escape(ANSWER)),
     noMessages: emptyNote("No messages yet"),
     nothingSaved: emptyNote("Nothing saved yet"),
@@ -1241,7 +1253,7 @@ const retrieval = {
           query: { is: "is-matched" }, ...each("s", () => ({ is: "is-matched" })) },
         { caption: "BM25 gives each passage a score.", active: ["search"],
           ...each("s", () => ({ is: "is-matched is-scored" })) },
-        { caption: "The two with the highest scores are returned.", active: ["search"],
+        { caption: "The call asked for two, so the two with the highest scores are returned.", active: ["search"],
           ...each("s", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
           ...best((index) => ({ ...inSearch(index), is: "is-matched" })) },
         { caption: "Copies of them enter Context as the tool’s result.", active: ["context"],
@@ -1637,7 +1649,8 @@ const discovery = {
       frames: [
         { caption: "No calendar tool is offered, but there is a calendar group, so the model searches.",
           active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" } },
-        { caption: "The search reads every name and description.", active: ["held"], search: { is: "" } },
+        { caption: "The search reads every name and description.", active: ["held"], about: ["held"],
+          search: { is: "" } },
         { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
         { caption: "The result names them, with their definitions.", active: ["said", "found"],
           found: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
@@ -2337,11 +2350,18 @@ const budget = {
 // Tracing (agent/ext/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
 // under the span it runs in. The parent saves the reader's parent with the work and ends; a worker reads it from the
 // journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
-// at a request is a span of its own, and the first gets an HTTP 503, as in the example. Recovery marks the old
-// span interrupted; it runs nothing again. The crash is the one step the example does not run: tests/test_tracing.py
-// kills a worker and recovers its spans. Spans carry the runtime's names, child.activation and model.attempt.
-const TRACE = { journal: [20, 20, 360, 276], parent: [450, 20, 260, 104], worker: [450, 144, 260, 152],
-  reader: [474, 176, 212, 104], model: [800, 144, 220, 152] };
+// at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
+// the reader's input active in the child journal, and agent/ext/children.py runs no input that is still active: a new
+// worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
+// queues it again since no answer was saved and the reader is replay-safe. That step changes the child journal, not
+// the trace, and no worker runs while the host takes it: the input's status, drawn in the reader, goes from active to
+// queued, and Worker B comes in after. Its activation then runs the reader again, and its request is sent anew: a
+// new request, whose attempts count from 1 again (TraceObserver.new_series). Marking the old span interrupted runs
+// nothing. The crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its
+// spans. Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active
+// and completed.
+const TRACE = { journal: [20, 20, 360, 300], parent: [450, 20, 260, 104], worker: [450, 144, 260, 176],
+  reader: [474, 176, 212, 128], model: [800, 144, 220, 176] };
 // A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
 // (`is-tree` stands a pill from its left edge). The note of the reader's parent, a pill placed by its centre, starts
 // where the top row does.
@@ -2349,17 +2369,18 @@ const spanRow = (n, depth = 0) => [36 + depth * 24, 64 + n * 38];
 const NOTE_ROW = [153, 102];
 const spanPill = (text, tone = "is-entry") => `<span class="flow-pill is-tree ${tone}">${text}</span>`;
 // What the reader holds rests under its name; what the parent and the Model API hold, under theirs.
-const IN_READER = [580, 254], IN_PARENT = [580, 84], IN_MODEL = [910, 240];
+const IN_READER = [580, 266], IN_PARENT = [580, 84], IN_MODEL = [910, 252];
 const tracing = {
   title: "A Trace Across a Restart",
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 340],
   metrics: [
     { id: "spans", label: "Spans saved", start: "0" },
     { id: "open", label: "Spans still open", start: "0" },
     { id: "parent", label: "The reader’s parent", start: "—" },
+    { id: "input", label: "The reader’s input", start: "—" },
   ],
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
@@ -2373,11 +2394,11 @@ const tracing = {
   gates: [],
   lanes: [
     { id: "p-save", label: "save", y: 64, from: 450, to: 380 },
-    { id: "w-save", label: "save", y: 210, from: 474, to: 380 },
-    { id: "w-read", label: "read", y: 240, from: 380, to: 474 },
+    { id: "w-save", label: "save", y: 222, from: 474, to: 380 },
+    { id: "w-read", label: "read", y: 252, from: 380, to: 474 },
     // A line that leaves the worker names itself past the worker's outline.
-    { id: "send", label: "request", y: 214, from: 686, to: 800, nameAt: 720 },
-    { id: "reply", label: "reply", y: 240, from: 800, to: 686, nameAt: 720 },
+    { id: "send", label: "request", y: 226, from: 686, to: 800, nameAt: 720 },
+    { id: "reply", label: "reply", y: 252, from: 800, to: 686, nameAt: 720 },
   ],
   things: {
     run: spanPill("parent.run · open"),
@@ -2395,9 +2416,17 @@ const tracing = {
     request: `<span class="flow-pill">request</span>`,
     failed: `<span class="flow-pill">${MARK.stop}HTTP 503</span>`,
     replied: `<span class="flow-pill">response</span>`,
+    // The reader's input as the child journal holds it, while no worker runs it.
+    inActive: `<span class="flow-pill is-notice">input · active</span>`,
+    inQueued: `<span class="flow-pill">input · queued</span>`,
     read2: `<span class="flow-pill">parent.run</span>`,
     act2: spanPill("↳ child.activation 2 · open"),
     act2Done: spanPill(`${MARK.done}↳ child.activation 2 · ok`),
+    // A new request, so its attempts count from 1 again.
+    rerun: spanPill("↳ model.attempt 1 · open"),
+    rerunDone: spanPill("↳ model.attempt 1 · response"),
+    request2: `<span class="flow-pill">request</span>`,
+    replied2: `<span class="flow-pill">response</span>`,
   },
   stages: [
     {
@@ -2408,7 +2437,9 @@ const tracing = {
           ...startHidden({ runDone: spanRow(0), hand: IN_PARENT, binding: NOTE_ROW, read: IN_READER,
             act1: spanRow(2, 1), act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2),
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
-            replied: IN_READER, read2: IN_READER, act2: spanRow(5, 1), act2Done: spanRow(5, 1) }),
+            replied: IN_READER, inActive: IN_READER, inQueued: IN_READER, read2: IN_READER, act2: spanRow(5, 1),
+            act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
+            replied2: IN_READER }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
         { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
           active: [] },
@@ -2416,7 +2447,7 @@ const tracing = {
         { caption: "That note is not a span: it says where the reader’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
         { caption: "The parent run ends, and the reader’s work waits for a worker.", run: { show: false },
-          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0" } },
+          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
       ],
     },
     {
@@ -2426,7 +2457,7 @@ const tracing = {
         { caption: "Worker A starts the reader, which reads its parent from the journal.", runDone: { is: "" },
           read: { show: true }, active: ["w-read"] },
         { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
-          active: ["w-save"], metrics: { spans: "2", open: "1" } },
+          active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
         { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
           active: ["w-save"], metrics: { spans: "3", open: "2" } },
         { request: { show: true }, active: ["send"] },
@@ -2446,7 +2477,10 @@ const tracing = {
       down: ["worker-a"],
       off: ["reader"],
       frames: [
-        { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
+        // The child journal still holds the input active, for a worker that no longer runs it. The sentence takes two
+        // lines on a 390-pixel phone, as the figure's others do, so the figure keeps its height.
+        { caption: "Worker A stops before an answer is saved, and the input stays active.", replied: { show: false },
+          inActive: { show: true }, active: [], metrics: { input: ["active", "warn"] } },
         { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
           act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
       ],
@@ -2454,21 +2488,36 @@ const tracing = {
     {
       name: "Start again",
       tag: "fix",
-      hide: AFTER_CRASH,
+      // An input still active runs nowhere (children.py's activate returns blocked), so the host recovers it first,
+      // with no worker in the worker's place, and Worker B comes in after.
+      hide: [...AFTER_CRASH, ...BEFORE_CRASH],
+      off: ["reader"],
       frames: [
-        { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
-          read2: { show: true }, active: ["w-read"] },
+        { caption: "The host recovers the reader’s input and queues it: no answer was saved.",
+          inActive: { show: false }, inQueued: { show: true }, metrics: { input: "queued" }, about: ["reader"] },
+        { caption: "Worker B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
+          inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
         { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
-          active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"] } },
-        { caption: "The reader finishes, and its span ends.", act2: { show: false },
-          act2Done: { show: true, is: "is-landed" }, active: ["w-save"], metrics: { open: ["1", "warn"] } },
+          active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
+        { caption: "The reader runs again, and its new request counts its attempts from 1.",
+          rerun: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
+        { request2: { show: true }, active: ["send"] },
+        // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
+        // phone goes from the reader to the journal.
+        { caption: "This time it gets a response, and that span ends.", request2: { show: false },
+          replied2: { show: true }, active: ["reply"] },
+        { replied2: { show: false }, rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"],
+          metrics: { open: ["2", "warn"] } },
+        { caption: "The reader saves its answer and finishes, and its span ends.",
+          act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
+          metrics: { open: ["1", "warn"], input: "completed" } },
       ],
     },
     {
       name: "Close",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The host marks the first activation interrupted, and runs nothing again.",
+        { caption: "The host marks the first activation interrupted; the mark runs nothing.",
           act1Open: { show: false }, act1Done: { show: true }, act2Done: { is: "" }, active: [],
           metrics: { open: "0" } },
       ],
@@ -2892,7 +2941,7 @@ const checkpoints = {
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
           metrics: { copies: "2 files" } },
-        { ask3: { at: inWorkspace }, active: ["write"] },
+        { caption: "Only then is notes.md written.", ask3: { at: inWorkspace }, active: ["write"] },
         { ask3: { show: false }, notes: { show: true }, active: [] },
       ],
     },
@@ -3081,7 +3130,8 @@ const optimizeScene = {
 // trial, and a skill is drafted into staging only from a trial it confirms. Admission replays the held-out tasks
 // without the draft and with it, refuses a draft that makes one worse before anyone is asked, and otherwise asks a
 // person, the reviewer outside the runtime, to approve the admit_skill call; only then does the draft move into
-// skills/, the folder a Catalog reads.
+// skills/, the folder a Catalog reads. A draft never leaves staging/ before that move: Admission holds the draft
+// where it stands, drawn as its path, and a refusal moves nothing.
 const LEARN = { grader: [20, 20, 200, 316], staging: [280, 20, 190, 316], admit: [530, 20, 260, 200],
   reviewer: [530, 250, 260, 86], skills: [850, 20, 170, 316] };
 const graded = (n) => [120, 72 + n * 70];
@@ -3111,7 +3161,6 @@ const experienceScene = {
   lanes: [
     { id: "draft", label: "draft", y: 110, from: 220, to: 280 },
     { id: "replay", label: "replay", y: 76, from: 470, to: 530 },
-    { id: "back", label: "refused", y: 112, from: 530, to: 470 },
     { id: "admit", label: "admit", y: 76, from: 790, to: 850 },
     // The approval asked of a person outside the runtime, and the answer, run down and up between the two parts.
     { id: "ask", label: "ask", x: 620, from: 220, to: 250, labelAt: [598, 239], still: true },
@@ -3121,6 +3170,8 @@ const experienceScene = {
     gJuly: marked("july-report", "is-task"), gJune: marked("june-report", "is-task"), gMeals: marked("july-meals", "is-task"),
     saidJune: `<span class="flow-idle">“Saved.”, and no report</span>`,
     monthly: marked("monthly-report", "is-task"), meals: marked("meals-total", "is-task"),
+    // The draft Admission replays, by its path: the directory stays in staging/.
+    monthlyAt: marked("staging/monthly-report"), mealsAt: marked("staging/meals-total"),
     aReport: marked("august-report", "is-task"), aMeals: marked("august-meals", "is-task"),
     ask: pill("admit_skill monthly-report", "is-notice"),
     say: `<span class="flow-say"><b class="when-yes">${MARK.done}approved</b></span>`,
@@ -3130,8 +3181,8 @@ const experienceScene = {
       name: "Grade",
       frames: [
         { caption: "Three report trials ran; the folder decides each one.",
-          ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), aReport: heldAt(0),
-            aMeals: heldAt(1), ask: ASK, say: SAY }),
+          ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), monthlyAt: reviewed,
+            mealsAt: reviewed, aReport: heldAt(0), aMeals: heldAt(1), ask: ASK, say: SAY }),
           gJuly: { at: graded(0), show: true, is: "" }, gJune: { at: graded(1), show: true, is: "" },
           gMeals: { at: graded(2), show: true, is: "" } },
         { caption: "The July report is in the folder, so that trial passes.", gJuly: { is: OK } },
@@ -3153,9 +3204,9 @@ const experienceScene = {
     {
       name: "Replay",
       frames: [
-        { caption: "Admission replays the held-out tasks for monthly-report.", monthly: { at: reviewed, is: "is-trying" },
-          aReport: { show: true }, aMeals: { show: true }, active: ["replay"], gate: "admit",
-          metrics: { staged: "meals-total" } },
+        { caption: "Admission replays the held-out tasks; the draft stays in staging.",
+          monthly: { is: "is-trying" }, monthlyAt: { show: true, is: "is-trying" }, aReport: { show: true },
+          aMeals: { show: true }, active: ["replay"], gate: "admit" },
         { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),
           active: [], metrics: { report: "failed", meals: "passed" } },
         { caption: "With it, both pass: the skill says to total each category.",
@@ -3170,8 +3221,9 @@ const experienceScene = {
           active: ["ask"], gate: "admit" },
         { caption: "The reviewer reads the skill’s text and approves.", ask: { show: false },
           say: { show: true, is: "is-yes" }, active: ["answer"] },
-        { caption: "The skill monthly-report moves into skills/, which the Catalog reads.", say: { show: false },
-          monthly: { at: skillAt(0), is: OK }, active: ["admit"], gate: "", metrics: { listed: "monthly-report" } },
+        { caption: "Only now does monthly-report move into skills/, which the Catalog reads.",
+          say: { show: false }, monthlyAt: { show: false }, monthly: { at: skillAt(0), is: OK }, active: ["admit"],
+          gate: "", metrics: { staged: "meals-total", listed: "monthly-report" } },
       ],
     },
     {
@@ -3179,8 +3231,9 @@ const experienceScene = {
       tag: "problem",
       frames: [
         { caption: "The draft meals-total is replayed next; it names July’s file.",
-          meals: { at: reviewed, is: "is-trying" }, ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"],
-          gate: "admit", metrics: { report: "—", meals: "—", staged: "nothing" } },
+          meals: { is: "is-trying" }, mealsAt: { show: true, is: "is-trying" },
+          ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit",
+          metrics: { report: "—", meals: "—" } },
         { caption: "Without it, both pass: monthly-report is in the Catalog now.",
           ...results(["aReport", "aMeals"], [OK, OK]), active: [], metrics: { report: "passed", meals: "passed" } },
         { caption: "With it, the August meals total is saved to the July file.", ...results(["aMeals"], [NO]),
@@ -3191,10 +3244,11 @@ const experienceScene = {
       name: "Refuse",
       tag: "fix",
       frames: [
-        { caption: "A task did worse, so it is refused before anyone is asked.", meals: { is: NO }, gate: "admit" },
-        { caption: "It goes back to staging, and the Catalog never lists it.", meals: { at: stagedAt(1) },
-          aReport: { show: false }, aMeals: { show: false }, active: ["back"], gate: "",
-          metrics: { staged: "meals-total" } },
+        { caption: "A task did worse, so it is refused before anyone is asked.", mealsAt: { is: NO }, gate: "admit" },
+        // Nothing moves: the draft is where it was drafted, marked refused.
+        { caption: "It stays in staging, and the Catalog never lists it.", meals: { is: NO },
+          mealsAt: { show: false }, aReport: { show: false }, aMeals: { show: false }, active: [], gate: "",
+          about: ["staging"] },
       ],
     },
   ],
@@ -3382,9 +3436,16 @@ const geometry = (scene) => ({
 
 export const hasFlow = (id) => id in FLOWS;
 
+// The scene a figure draws in a layout: one of its own `layouts`, as Branches' phone, or Sessions' overview or
+// expanded comparison (session-layouts.mjs); with none, the scene as it stands.
+const sceneOf = (id, layout) => !layout ? FLOWS[id] : FLOWS[id].layouts?.[layout] ?? sessionLayout(FLOWS[id], layout);
+// The layout a figure is drawn in where none is asked for: Sessions' overview, and a figure's phone layout on a phone.
+export const flowLayout = (id) => id === "sessions" ? "overview"
+  : FLOWS[id]?.layouts?.phone && globalThis.matchMedia?.(PHONE_QUERY).matches ? "phone" : undefined;
+
 // How every thing stands after frame `to` of stage `stage`: the frames before it, applied in order.
-export function flowState(id, stage, to, { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  return stateFor(layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id], stage, to);
+export function flowState(id, stage, to, { layout = flowLayout(id) } = {}) {
+  return stateFor(sceneOf(id, layout), stage, to);
 }
 
 // A metric's value is its text, or [text, tone] with a tone of "ok", "warn" or "bad".
@@ -3455,8 +3516,8 @@ export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[
 
 // When each change moves as the figure goes from frame `from` to frame `to`, counted along its timeline: `play` for
 // Play and the next-frame button, `jump` for a seek, `settle` for reduced motion (flow-motion.mjs).
-export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+export function flowMotionPlan(id, from, to, mode = "play", { layout = flowLayout(id) } = {}) {
+  const scene = sceneOf(id, layout);
   const plan = flowTimeline(id);
   const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
   return planFlowMotion(stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame),
@@ -3466,8 +3527,9 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "s
 // What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
 // (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width. With a `from` of
 // null, what frame `to` is about, as the figure opens on it (`flowSubject`).
-export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+export function flowFocusAt(id, from, to, widths = {}, { layout = flowLayout(id),
+  view = null } = {}) {
+  const scene = sceneOf(id, layout);
   const plan = flowTimeline(id);
   const b = timelineFrame(plan, to);
   const after = stateFor(scene, b.stage, b.frame);
@@ -3475,7 +3537,7 @@ export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessio
   const a = timelineFrame(plan, from);
   const before = stateFor(scene, a.stage, a.frame);
   return flowFocus(planFlowMotion(before, after, { ...geometry(scene), start: b.frame === 0 }),
-    after, geometry(scene), widths);
+    after, geometry(scene), widths, view);
 }
 
 const saved = {};
@@ -3490,8 +3552,8 @@ const partLabel = (label, kind, as) => kind === "pane"
 // the place's own steps. Nothing leads from one place to the next.
 const placeControls = (frames) => transportMarkup({ end: frames - 1, step: "step" });
 
-export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
+  const scene = sceneOf(id, layout);
   const viewId = layout ? `${id}-${layout}` : id;
   // The stage ends at its lowest box, so the sentence under the figure stands as far under it in every figure.
   const [width, size] = scene.size;
@@ -3540,8 +3602,9 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         `<button type="button" role="tab" id="flow-tab-${viewId}-${index}" aria-controls="flow-panel-${viewId}"
           data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
           escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
-    <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
-      : ` role="tabpanel" id="flow-panel-${viewId}"
+    <div class="scroll-frame"><div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
+      // A place's panel keeps the name its tab gives it; where it scrolls it is a stop all the same (edges.mjs).
+      : ` role="tabpanel" id="flow-panel-${viewId}" data-scroll-name=""
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>
@@ -3586,7 +3649,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           n}</span>`).join("")}
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
-    </div></div>
+    </div></div></div>
     <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       current}${tag}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${
@@ -3596,10 +3659,33 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
 }
 
-export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
+// Mounts the figure `flowMarkup` drew in `root`, in the layout it was drawn in (its `data-layout`) unless `layout`
+// names one. A figure with a phone layout, as Branches, is drawn again, at the stage it stands at, where the screen
+// crosses a phone's width. Returns a function that stops it.
+export function mountFlow(root, id, { layout } = {}) {
   const el = root.querySelector(".flow");
   if (!el) return;
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+  if (layout !== undefined || !FLOWS[id].layouts?.phone) return mountScene(el, id, layout ?? el.dataset.layout);
+  const phone = matchMedia(PHONE_QUERY);
+  let figure = el, release = mountScene(el, id, el.dataset.layout);
+  const redraw = () => {
+    release();
+    const outer = figure.closest(".figure-block") ?? figure;
+    outer.insertAdjacentHTML("afterend", flowMarkup(id));
+    const next = outer.nextElementSibling;
+    outer.remove();
+    figure = next.matches(".flow") ? next : next.querySelector(".flow");
+    release = mountScene(figure, id, figure.dataset.layout);
+  };
+  phone.addEventListener("change", redraw);
+  return () => {
+    phone.removeEventListener("change", redraw);
+    release();
+  };
+}
+
+function mountScene(el, id, layout) {
+  const scene = sceneOf(id, layout);
   const viewId = layout ? `${id}-${layout}` : id;
   const stages = flowStages(id);
   const last = stages.length - 1;
@@ -3786,9 +3872,10 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       .map((node) => [node.dataset.thing, node.getBoundingClientRect().width / scale]));
     const from = prior();
     const own = from && planFlowMotion(stateFor(scene, from.stage, from.frame), current, { ...place, start: frame === 0 });
-    const focus = own ? flowFocus(own, current, place, widths) : flowSubject(current, place, widths);
-    if (!focus && from) return 0;
     const origin = box.left - view.left - viewport.clientLeft + viewport.scrollLeft;
+    const shown = [(viewport.scrollLeft - origin) / scale, (viewport.scrollLeft + viewport.clientWidth - origin) / scale];
+    const focus = own ? flowFocus(own, current, place, widths, shown) : flowSubject(current, place, widths);
+    if (!focus && from) return 0;
     const at = (x) => origin + x * scale;
     // Rows that name themselves keep their names pinned at the left edge (tools-walkthrough.css), so what the frame
     // acts on keeps right of them, and needs no part's name of its own in view.
@@ -3951,8 +4038,11 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       seek(move);
       return;
     }
-    // A figure of places goes from place to place from its tabs, which are a tab list of their own.
+    // A figure of places goes from place to place from its tabs, which are a tab list of their own. A stage that
+    // scrolls keeps its arrows, which scroll it, as a lesson diagram's does: a phone's stage took them to step the
+    // figure, or to change the place, and could not be scrolled by the keyboard (R9-01, safety and tools).
     if (event.defaultPrevented || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (event.target.closest(".flow-viewport")) return;
     event.preventDefault();
     if (timeline) seek(position() + (event.key === "ArrowRight" ? 1 : -1));
     else enter(Math.max(0, Math.min(last, stage + (event.key === "ArrowRight" ? 1 : -1))));

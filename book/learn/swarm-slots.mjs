@@ -2,10 +2,10 @@
 // six, drawn as the schedule run_swarm keeps. Nothing plays: the reader picks the number and reads when the table is
 // complete and what it cost. Elapsed time falls with more slots, down to the slowest clerk's; the clerks' requests
 // stay twelve however many run at once.
-import { watchEdges } from "./edges.mjs";
+import { markEdges, watchEdges } from "./edges.mjs";
 import { ANSWER, ITEMS, swarmSchedule } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
-import { PHONE_QUERY } from "./timeline.mjs";
+import { focusShows, PHONE_QUERY } from "./timeline.mjs";
 
 // The schedule is the Run trace's, so the knob, the trace and the diagram keep one clock.
 export { swarmSchedule };
@@ -65,7 +65,7 @@ export function swarmSlotsMarkup() {
     </header>
     <div class="ss-metrics">${metric("table", "Table complete at")}${metric("answer", "Parent answers at")}${
       metric("requests", "Clerk requests")}${metric("atOnce", "At most at once")}</div>
-    <div class="ss-chart" data-scroll-name="The slots over time">
+    <div class="scroll-frame"><div class="ss-chart" data-scroll-name="The slots over time">
       <div class="ss-axis"><span class="ss-name">Time Units</span><div class="ss-ticks">${ticks.map((tick) =>
         `<span data-tick="${tick}" style="--tick:${tick}"${tick > axisSpan(START) ? ' class="is-past"' : ""}>${tick}</span>`)
         .join("")}</div></div>
@@ -80,7 +80,7 @@ export function swarmSlotsMarkup() {
           data-bar="${item}" title="${escape(`${title(item)}: ${error ?? answer}`)}"><b>${title(item)}</b><span>${
           escape(error ? UNREADABLE : answer)}</span></div>`).join("")}</div>
       </div>
-    </div>
+    </div></div>
     ${tableMarkup()}
     <div class="flow-foot is-ruled"><div class="flow-said-now"><p aria-live="polite" data-slots-line></p>${
       lines.map((line) => `<p aria-hidden="true">${emphasis(line)}</p>`).join("")}</div></div>
@@ -161,9 +161,15 @@ export function mountSwarmSlots(root) {
     show(next);
     el.querySelector(`[data-slots="${next}"]`).focus();
   });
-  if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(bars);
   // Where the chart scrolls inside the card, as on a phone, its right edge fades where it holds more; its left edge
-  // holds the lanes' names, pinned over the time that scrolls under them.
-  if (typeof ResizeObserver === "function") watchEdges(el.querySelector(".ss-chart"), "x", { fade: "right" });
+  // holds the lanes' names, pinned over the time that scrolls under them. A pick changes how much time there is to
+  // scroll through, which the chart's own size does not show and the bars' does, so as they glide to the pick's span
+  // the chart says again whether it holds more. Above a phone it clips without scrolling and says nothing (markEdges).
+  const chart = el.querySelector(".ss-chart");
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { fit(); markEdges(chart, "x"); }).observe(bars);
+  if (typeof ResizeObserver === "function") watchEdges(chart, "x", { fade: "right" });
+  // The keyboard's focus brings the figure into view, as it does every figure (timeline.mjs): a Tab onto a pick from
+  // 1024 to 1440 left the slots' last rows under the screen's foot.
+  focusShows(el);
   show(START);
 }

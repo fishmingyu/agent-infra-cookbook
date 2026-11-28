@@ -50,7 +50,8 @@ function schedule(id, spec, cell) {
     <div class="diagram-axis">
       ${name(spec.axis)}
       <div class="diagram-ticks">${spec.ticks.map((tick, index) =>
-        `<span data-diagram-tick="${index}" style="--at:${index / spec.columns * 100}%">${escape(tick)}</span>`).join("")}</div>
+        `<span data-diagram-tick="${index}"${index === spec.columns ? ' class="is-end"' : ""} style="--at:${
+          index / spec.columns * 100}%">${escape(tick)}</span>`).join("")}</div>
     </div>
     <div class="diagram-time-area">
       <div class="diagram-time-guides" aria-hidden="true">
@@ -142,7 +143,8 @@ function programScene(_id, spec, _cell, item) {
 }
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
-// Session, side by side; the Board's task list stands under them. Nothing joins them: what moves is drawn moving.
+// Session, side by side; the Board's task list stands under them, and over them on a phone (lesson-diagrams.css).
+// Nothing joins them: what moves is drawn moving.
 const CHIP = { user: "you", assistant: "model", notice: "runtime", tool: "tool" };
 function teamScene(_id, spec, _cell, item) {
   const of = (kind, owner) => spec.cells.filter(c => c.kind === kind && (!owner || c.member === owner));

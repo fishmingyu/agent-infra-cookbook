@@ -68,10 +68,58 @@ test("only the admitted skill reaches skills/, which the Catalog reads; the refu
   assert.ok(admitted.things.monthly.is === "is-landed" && admitted.stage === "Approve");
   assert.equal(where(last, "monthly"), where(admitted, "monthly"));
   assert.equal(last.things.meals.is, "is-stopped");
-  assert.ok(last.active.includes("back") && last.things.meals.at[0] < admitted.things.monthly.at[0]);
   assert.ok(!frames.some((state) => state.things.meals.at[0] >= admitted.things.monthly.at[0] - 1));
   assert.equal(metric(last, "listed"), "monthly-report");
   assert.equal(metric(last, "staged"), "meals-total");
+});
+
+// The staging/ part's box, and the drafts standing in it at a frame, by name.
+const figureBox = (part) => flowMarkup("experience").replace(/\s+/g, " ")
+  .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`))
+  .slice(1).map(Number);
+const within = ([x, y], [left, top, width, height]) => x > left && x < left + width && y > top && y < top + height;
+const DRAFTS = { monthly: "monthly-report", meals: "meals-total" };
+const inStaging = (state) => Object.entries(DRAFTS)
+  .filter(([key]) => state.things[key].show && within(state.things[key].at, figureBox("staging"))).map(([, name]) => name);
+const stagedText = (names) => names.length === 0 ? "nothing" : names.length === 1 ? names[0] : `${names.length} drafts`;
+
+test("a draft leaves staging/ only when admit_skill moves it: Admission replays it by its path, and a refusal moves nothing", () => {
+  // agent/ext/experience.py moves a directory in one place, admit_skill, which admit reaches only past the refusal.
+  const source = readFileSync(new URL("../agent/ext/experience.py", import.meta.url), "utf8");
+  assert.equal(source.match(/shutil\.move\(/g).length, 1);
+  const admitCode = source.slice(source.indexOf("def admit("));
+  assert.ok(admitCode.indexOf("if worse:") < admitCode.indexOf("def admit_skill(")
+    && admitCode.indexOf("def admit_skill(") < admitCode.indexOf("shutil.move("));
+  // Each draft stands in staging/ at every frame it shows, until the one frame that moves monthly-report along the
+  // admit line; "In staging" names what stands there.
+  const admitted = frames.findIndex((state) => state.active.includes("admit"));
+  frames.forEach((state, n) => {
+    for (const [key, name] of Object.entries(DRAFTS)) {
+      if (!state.things[key].show) continue;
+      const moved = key === "monthly" && n >= admitted;
+      assert.equal(within(state.things[key].at, figureBox(moved ? "skills" : "staging")), true, `${n}: ${name}`);
+    }
+    assert.equal(metric(state, "staged"), stagedText(inStaging(state)), `frame ${n}: ${state.caption}`);
+  });
+  // While a draft is replayed, Admission holds its path, and the draft itself is under test where it stands.
+  for (const [key, path] of [["monthly", "monthlyAt"], ["meals", "mealsAt"]]) {
+    const replayed = frames.filter((state) => state.things[path].show);
+    assert.ok(replayed.length > 0, path);
+    for (const state of replayed) {
+      assert.ok(within(state.things[path].at, figureBox("admit")), path);
+      assert.ok(inStaging(state).includes(DRAFTS[key]), `${state.caption}: ${DRAFTS[key]} is in staging/`);
+    }
+    assert.match(flowMarkup("experience"), new RegExp(`>staging/${DRAFTS[key]}<`));
+  }
+  // The refusal is said where the refused draft stands, and nothing travels: no line lights, no draft changes place.
+  const refused = frames.filter((state) => state.stage === "Refuse");
+  assert.equal(refused.at(-1).caption, "It stays in staging, and the Catalog never lists it.");
+  assert.deepEqual(refused.at(-1).about, ["staging"]);
+  for (const state of refused) {
+    assert.deepEqual(state.active, []);
+    assert.equal(where(state, "meals"), where(frames.find((each) => each.things.meals.show), "meals"));
+  }
+  assert.ok(!frames.some((state) => /goes back|returns? to staging/.test(state.caption)));
 });
 
 test("the film plays the example's run: two drafts, one approval, one refusal", () => {
@@ -132,4 +180,27 @@ test("the figure grades, replays and admits as examples/61_skills_from_experienc
   assert.equal(metric(frames.at(-1), "listed"), listed);
   const [, staged] = out.match(/^staging: (.+)$/m);
   assert.equal(metric(frames.at(-1), "staged"), staged);
+  // What staging/ holds as the example runs: each draft goes in as it is drafted, and leaves only once admitted; a
+  // refusal leaves it. The figure says the same from the replays on: both drafts while monthly-report is replayed
+  // and approved, then meals-total alone.
+  const held = [], during = {};
+  let under = null;
+  for (const line of out.split("\n")) {
+    const [, drafted] = line.match(/^ {2}drafted ([a-z-]+)$/) ?? [];
+    if (drafted) held.push(drafted);
+    const [, asked] = line.match(/^admit ([a-z-]+)\?$/) ?? [];
+    if (asked) under = asked;
+    if (/^ {2}admitted: /.test(line)) held.splice(held.indexOf(under), 1);
+    if (under && /^ {2}(admitted|refused): /.test(line)) during[under] = { ...during[under], after: stagedText(held) };
+    if (asked) during[under] = { replayed: stagedText(held) };
+  }
+  assert.equal(stagedText(held), staged);
+  const admittedAt = frames.findIndex((state) => state.active.includes("admit"));
+  for (const [name, key] of [["monthly-report", "monthlyAt"], ["meals-total", "mealsAt"]]) {
+    const replayed = frames.filter((state, n) => state.things[key].show && (key === "mealsAt" || n < admittedAt));
+    assert.ok(replayed.length > 0);
+    for (const state of replayed) assert.equal(metric(state, "staged"), during[name].replayed, `${name}: ${state.caption}`);
+  }
+  assert.equal(metric(frames[admittedAt], "staged"), during["monthly-report"].after);
+  assert.equal(metric(frames.at(-1), "staged"), during["meals-total"].after);
 });

@@ -56,7 +56,7 @@ def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points
     import_module('examples.38_interactive_inputs').main()
     assert capsys.readouterr().out.splitlines() == [
         'first delivery: root', 'requests before reopen: 0',
-        'request order: Read both sources -> Keep the answer brief -> Summarize the answer',
+        'request order: Read both sources -> Keep the answer brief -> Summarise the answer',
         'tool effects: A, B', 'input receipts: root, steer, follow', 'answer: Summary: A + B',
         'idle activation: None']
 
@@ -454,8 +454,9 @@ def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_i
             continue
         said, named = printed[number].split(', ', 1)
         assert said == outcome, number
-        assert cause.replace('*', '').split(':')[0] == named.split(':')[0], number
-        assert named.split(': ')[-1] in cause, number
+        assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
+        if ': ' in named:  # the error the tool raised, as its detail names it
+            assert named.split(': ')[-1] in cause, number
     assert 'agent/ext/evals.py::failure_cause' in lesson['code']
 
 
@@ -777,7 +778,7 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
     import_module('examples.52_handoffs').main()
     policy = 'read_policy, transfer_to_triage, transfer_to_writer'
     writer = 'read_draft, add_to_draft, transfer_to_policy'
-    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
+    answer = ('It was rejected under the expense policy: hotel refunds need an itemised receipt, '
               'and a card statement is not one.')
     assert capsys.readouterr().out.splitlines() == [
         'you: Why was my hotel refund rejected?',
@@ -1095,7 +1096,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
         score = re.search(r"accepted, ([\d.]+%)", lines[at + 1]).group(1)
         refusal = lines[at + 2].split('refused at smoke: ')[1]
-        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('at the smoke test: ')[1]), name
+        assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':
             assert f"scores it {score}" in captions and refusal.endswith(book['last']['smoke-x1']['status'])
 

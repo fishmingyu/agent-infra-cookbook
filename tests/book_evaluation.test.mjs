@@ -54,9 +54,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const table = resource("eval", "Trial results");
   assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
     [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
-  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests`);
+  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests.`);
   const scores = resource("eval", "What the scores tell you");
-  assert.match(term(scores, "Single try · pass@1"), /^2 of 3 scored trials pass \(about 67%\)/);
+  assert.match(term(scores, "Single try · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
   assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
   assert.match(term(scores, "All 3 · pass^3"), /^0%/);
   // The lost connection is multiply's trial 3, which leaves two scored trials and no pass@3.
@@ -64,10 +64,12 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3, which the report prints as a hyphen/);
+  // The term names the trial it loses; its meaning, that two scored trials are too few for pass@3.
+  const lostTerm = "A lost connection: the multiply task’s trial 3";
+  assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
-  const printed = scores.items.find(([key]) => key === "A lost connection")[1].match(/the report prints as a hyphen, `([^`]+)`/)[1];
+  const printed = scores.items.find(([key]) => key === lostTerm)[1].match(/the report prints a hyphen, `([^`]+)`/)[1];
   assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
   // The notes: the tight task allows two requests and every one of its trials runs out.
@@ -117,8 +119,12 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   // Trial 6's "Budget exceeded", just above it, is the turn limit, and its row says so (R5-E2).
   const trials = resource("trajectory", "Six trials of one task, told apart by their records");
   const sixth = trials.rows.find(([trial]) => trial.startsWith("6 "));
-  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "out of turns: it reached the run’s turn limit"]);
+  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "Out of turns. It reached the run’s turn limit."]);
   assert.match(out, /^trial 6: budget_exceeded, out of turns$/m);
+  // Each failed trial's record leads with the cause the example prints for it, in the runtime's words.
+  const causes = Object.fromEntries([...out.matchAll(/^trial (\d): \w+, ([a-z ]+)/gm)].map(([, at, cause]) => [at, cause]));
+  for (const [trial, , record] of trials.rows.slice(1))
+    assert.equal(record.match(/^\*\*(.+?)\.\*\*/)[1].toLowerCase(), causes[trial[0]], trial);
   // The Run trace's code and bar run the example's Budget, with its 32 tokens kept for output (R5-E1).
   const hook = `Budget(${limit}, reserve_output=${reserve})`;
   assert.deepEqual(events("trajectory", {}).code.slice(0, 2),
@@ -221,18 +227,19 @@ test("Final State names its words before its figure, and its table and Run trace
   const marked = table.rows.map(([name]) => plain(name).split(":")[0]);
   assert.deepEqual(marked.filter((name) => ["Null agent", "Shortcut"].includes(name)), ["Null agent", "Null agent", "Shortcut"]);
   assert.match(out, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”$/m);
-  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval (R5-E4).
+  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval over the six
+  // trials, as if they were independent, and over the two tasks, each counted once (R5-E4).
   const range = String.raw`(\d+% to \d+%)`;
   const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
   const trust = resource("final-state", "Before you trust a headline score").rows
     .find(([ask]) => plain(ask) === "How many trials, and what interval?");
-  assert.ok(plain(trust[1]).endsWith(`Here 6 of 6 passed: the ${level} interval is ${independent} if the trials are `
-    + `independent, ${clustered} counting each of the 2 tasks once`), trust[1]);
+  assert.ok(plain(trust[1]).endsWith(`6 of 6 passed: at ${level}, ${independent} over trials, ${clustered} over tasks.`),
+    trust[1]);
   // The table colours its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
-  assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td data-label="Trials passed" data-toned><span><strong>100%<\/strong>/);
+  assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td data-label="Trials passed" data-toned><strong class="cell-lead">100%<\/strong>/);
 });
 
 test("a table's tone colours the column that holds its verdict, and every toned row marks a word there", () => {

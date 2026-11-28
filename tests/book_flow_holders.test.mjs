@@ -70,14 +70,16 @@ test("the coding figures say each step in a short sentence, and name no runtime 
   assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
 });
 
-test("a worker and the one that replaces it share a place, so one of them is drawn at every frame", () => {
+test("a worker and the one that replaces it share a place, so one of them is drawn at every frame but the host's", () => {
   for (const id of HOLDERS) {
     const figure = flowMarkup(id);
     if (!figure.includes('data-part="worker-b"')) continue;
     assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"), id);
     frames(id).forEach((state, n) => {
       const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
-      assert.equal(drawn.length, 1, `${id} frame ${n}: ${drawn.join(", ")}`);
+      // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2).
+      const host = id === "tracing" && state.caption.startsWith("The host recovers");
+      assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
     });
   }
 });
@@ -222,8 +224,11 @@ test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their d
   // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
-  // The figure says what a table beside it would: one call at a time against one program.
-  assert.ok(!program.includes("resource-table"));
+  // The figure says what a table beside it would: one call at a time against one program. The page's one table sets the
+  // program beside Code Mode, which the figure does not draw.
+  const tables = lesson("program").resources.filter((block) => block.kind === "comparison");
+  assert.deepEqual(tables.map((block) => block.title), ["This runtime’s program beside Code Mode"]);
+  assert.equal(program.split("resource-table").length - 1, 1);
   // Subagents: the parent's request, alone or with two children, on one scale and with no window.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));

@@ -1,6 +1,11 @@
+/* A lesson diagram is a stop for its arrow keys. Where it fits the screen under the header, the browser's focus
+   scroll brings it there whole with its ring: 8px under the header, where the page keeps 72px for a stop (styles.css),
+   and 8px over the screen's foot. Retries' schedule at 390 stood with its ring 18px past the foot (R9-03). A taller
+   one the browser centres, which left Evolve's title under the header on a phone (R10-C3): as every figure does, it
+   stands its top 8px under the header as the focus comes into it (holdFoot, timeline.mjs). */
 .lesson-diagram {
   --scene-padding: 28px;
-  scroll-margin-top: calc(var(--header-height) + 10px);
+  scroll-margin-top: calc(8px - 72px);
 }
 /* A cell holds the old words while they fade out over the new ones (a .figure-ghost, stage.css). */
 .lesson-diagram [data-cell] { position: relative; }
@@ -567,7 +572,7 @@
 /* On a phone the team keeps its three columns side by side, as wide as a tablet draws them, and scrolls inside its
    card: stood one under another they made a figure three screens tall, with its sentence and controls far under what
    a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). Handoffs
-   keeps its three roles so, over its places, in the same way. */
+   keeps its three roles so, under its places, in the same way. */
 @media (max-width: 600px) {
   /* The Board does not scroll with the members: it is as wide as the card shows, and a pixel more, so followCells
      still reads a task as a row that always shows, and it is pinned at the card's left edge, whichever member is in
@@ -584,12 +589,23 @@
     margin-inline: calc(-1 * var(--scene-padding));
   }
   .team-board-head { margin-inline: 30px; }
+  /* The Board stands over the members, a hairline under it, and the lane under their mailboxes. Each member's column
+     keeps the lead's six rows of room, so under the members the Board stood a screen below a member's head, as T3
+     below the checker's: over them, the task a member claims stands just above its head, and the head, its Session's
+     rows and the task fit the room the held foot leaves at 360x780 (ML8-04). */
+  .team-board { order: -1; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid var(--line); }
   /* A Session's rows sit closer than on a wider card, a line of a notice a little tighter, so the room the run's rows
      keep is as short as it can be: the lead's four rows reserve it from the first frame. */
   .team-slot { gap: 3px; }
   .team-row { min-height: 26px; padding: 3px 8px; column-gap: 6px; }
   .team-row :is(.team-text, .diagram-detail) { line-height: 1.3; }
-  /* Handoffs' places under its roles do the same: each row its name over its words and status, clear of the edges,
+  /* Handoffs' places stand over its roles, as the Board stands over the members, and each role's tools stand under
+     its head, over its section: a change of role lights the heads, the tools and the state and names the reply's
+     call, which under the roles stood 608px apart at 360x780, the heads under the header (ML9-04). */
+  .hand-runtime { order: -1; padding: 0 0 6px; border-top: 0; border-bottom: 1px solid var(--line); }
+  .hand-place:has(> .hand-tools) { order: 1; }
+  .hand-place:has(> .hand-section) { order: 2; }
+  /* Its places do as the Board's tasks do: each row its name over its words and status, clear of the edges,
      and each call or answer of the reply as wide as the row, the call and its status over what it returned. */
   .hand-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 30px; }
   .hand-row > .hand-name { grid-column: 1 / -1; }
@@ -929,12 +945,16 @@
   /* Once the axis has scrolled, any bar that starts under the left fade, not only one wider than the view, keeps its
      name and status just past it: Retries' last frame read "uest 1" and "ly" at 360 (R7-08). A queued input, whose
      words and status stand side by side, keeps them where they are, since pinned apart the words would slide over
-     the status. */
-  .lesson-diagram-scroll[data-more~="left"] .schedule-bar:not(.schedule-queue) > :is(.diagram-name, .diagram-status) {
+     the status. A bar keeps them so only while what shows of it holds them (`data-pinned`, lesson-diagrams.mjs);
+     one that shows less lets them go under the fade with it, so no word is cut there ("ady · queued", R8-02). */
+  .lesson-diagram-scroll[data-more~="left"] .schedule-bar[data-pinned]:not(.schedule-queue) > :is(.diagram-name,
+    .diagram-status) {
     position: sticky; left: 28px;
   }
-  /* The first time on the axis starts at the axis's edge, inside the card. */
+  /* The first time on the axis starts at the axis's edge, inside the card, and the last ends at its other edge, so
+     the view's ring, as the scene has the focus scrolled to its end, never runs through it (Always-On's "10:10"). */
   .diagram-schedule [data-diagram-tick="0"] { transform: none; }
+  .diagram-schedule [data-diagram-tick].is-end { transform: translateX(-100%); }
   /* A bar's status keeps its fill and gives up its dot, so a unit of time needs less room. */
   .schedule-bar .diagram-status > span:not(.is-dot) { padding-inline: 3px; }
   .schedule-bar .diagram-status > span:not(.is-dot)::before { display: none; }

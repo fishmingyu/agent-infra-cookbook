@@ -39,21 +39,31 @@ test("the card shows the code with its own line numbers and links to those lines
   assert.match(markup, /blob\/main\/agent\/ext\/subagents\.py#L155-L156/);
   assert.match(markup, /data-code-panel="run" aria-hidden="true" inert/);
   // The command's words stand whole, so on a phone it wraps between them and never after a flag's dashes.
-  assert.match(markup, /><span class="cmd-word">uv<\/span> <span class="cmd-word">run<\/span> <span class="cmd-word">python<\/span> <span class="cmd-word">-m<\/span> <span class="cmd-word">examples\.<wbr>10_subagents<\/span><\/code>/);
+  assert.match(markup, /><span class="cmd-word">uv<\/span> <span class="cmd-word">run<\/span> <span class="cmd-word">python<\/span> <span class="cmd-word">-m<\/span> <span class="cmd-word">examples\.<wbr><span class="cmd-name">10_<wbr>subagents<\/span><\/span><\/code>/);
   assert.equal(commandWords("python3 -m examples.08_safety --sandbox auto").replace(/<[^>]+>/g, ""),
     "python3 -m examples.08_safety --sandbox auto");
   assert.match(commandWords("x --sandbox"), /<span class="cmd-word">--sandbox<\/span>/);
   // A module path wider than a 360px phone's line breaks after its dot, never inside a name
   // ("examples.66_message_hist" / "ory", R7-06); a number keeps its point.
+  // A name of words is a block of its own in the line, so it goes whole to the next line where it fits there, and
+  // only a name wider than the line itself breaks, after an underscore between its words: at 360 Skills from
+  // Experience's stood as "61_skills_from_experienc" over a lone "e" under both runners (R10-C2); it breaks as
+  // "61_skills_from_" over "experience".
   assert.equal(commandWords("python -m examples.66_message_history"), '<span class="cmd-word">python</span> '
-    + '<span class="cmd-word">-m</span> <span class="cmd-word">examples.<wbr>66_message_history</span>');
+    + '<span class="cmd-word">-m</span> <span class="cmd-word">examples.<wbr><span class="cmd-name">66_<wbr>message_<wbr>'
+    + 'history</span></span>');
+  assert.match(commandWords("uv run python -m examples.61_skills_from_experience"),
+    /<span class="cmd-word">examples\.<wbr><span class="cmd-name">61_<wbr>skills_<wbr>from_<wbr>experience<\/span><\/span>$/);
+  assert.ok(!/<wbr>[^_<]*<wbr>|[a-z]<wbr>[a-z]/.test(commandWords("examples.61_skills_from_experience")));
+  assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
+    /:is\(\.code-command, \.more-list\) :is\(\.cmd-word, \.cmd-name\) \{ display: inline-block; max-width: 100%; \}/);
   assert.equal(commandWords("--wait 0.5"), '<span class="cmd-word">--wait</span> <span class="cmd-word">0.5</span>');
   // Go deeper's commands are set the same way ("examples.08_safety --" / "sandbox auto" broke there on a phone).
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   assert.match(app, /<code>\$\{commandWords\(escape\(lesson\.example\)\)\}<\/code>/);
   assert.match(app, /<code>\$\{commandWords\(escape\(more\.example\)\)\}<\/code>/);
   assert.match(readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8"),
-    /:is\(\.code-command, \.more-list\) \.cmd-word \{ display: inline-block; max-width: 100%; \}/);
+    /:is\(\.code-command, \.more-list\) :is\(\.cmd-word, \.cmd-name\) \{ display: inline-block; max-width: 100%; \}/);
   assert.match(markup, /Runs offline/);
   assert.equal(codeCardMarkup({ id: "x" }), "");
 });

@@ -1,0 +1,43 @@
+name: pages
+
+# Builds the book from main and publishes it on GitHub Pages. Every link in book/html is relative, so the site
+# works under the project path, https://<owner>.github.io/<repository>/. The build needs only the standard
+# library, and it checks every local link, fragment and asset before anything is uploaded.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time: a newer push waits for the one in progress instead of cutting it off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the book
+        run: python3 scripts/build_book.py build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: book/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

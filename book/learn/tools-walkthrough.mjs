@@ -95,8 +95,9 @@ const registered = (tool) => {
 const stages = [
   {
     // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
-    // or under them. Every definition is laid unseen under the one shown, so picking another moves nothing.
-    name: "Define the tool", title: "", note: "",
+    // or under them. Every definition is laid unseen under the one shown, so picking another moves nothing. On a
+    // phone the held foot says a sentence at every stage, this one's `said` (toolsWalkthroughMarkup).
+    name: "Define the tool", title: "", note: "", said: "Tools holds a **definition** for each function it can run.",
     panes: (result, tool) => registered(tool) + pane("Tool definition", `<div class="tw-definitions">${
       [tool, ...Object.keys(DEFINITIONS).filter((name) => name !== tool)].map((name, index) =>
         `<div${index ? ' class="is-unseen" aria-hidden="true"' : ""}>${json(DEFINITIONS[name], definitionBoxes, marker(name))}</div>`)
@@ -111,9 +112,10 @@ const stages = [
   },
   {
     // What a stage ends on, where the scene is taller than the room a phone's held foot leaves: the lines that turn
-    // the name into a call, and the tool message the return value becomes (`effect`, followStage).
+    // the name into a call, and the tool message the return value becomes, each with the note under it (`effect`,
+    // followStage). The stage's title stands in the held foot there, so it is always in view.
     name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
-    effect: ".tw-focus-line, .tw-binding, .tw-waiting",
+    effect: ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note",
     note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
@@ -128,7 +130,8 @@ const stages = [
         '<code>add(a=2, b=3)</code></div><p class="tw-waiting">Function calls run: <strong>0</strong></p>'),
   },
   {
-    name: "Return the result", title: "The **return value** becomes a **tool message**.", effect: ".tw-pane:last-child",
+    name: "Return the result", title: "The **return value** becomes a **tool message**.",
+    effect: ".tw-pane:last-child, .tw-note",
     note: "**tool_call_id** matches **sum** in the model response. The next request can carry this result back to the model.",
     // What the function returned, as the tool message's content holds it.
     panes: (result) => pane("add(a=2, b=3) · return value", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
@@ -158,7 +161,7 @@ export function toolsStep(index, tool = "add") {
   const result = index === 3 ? executeCall() : null;
   const shown = TOOLS.some(([name]) => name === tool) ? tool : "add"; // `steps.map(toolsStep)` passes an index here
   return { name: current.name, title: current.title, note: current.note, effect: current.effect, result,
-    panes: current.panes(result, shown) };
+    said: current.title || current.said, panes: current.panes(result, shown) };
 }
 
 // The four stages follow one another, so they play on the shared timeline, one frame each: Play runs them to the
@@ -166,11 +169,19 @@ export function toolsStep(index, tool = "add") {
 const STAGE_MS = 4500;
 export const toolsTimeline = () => timelinePlan(stages.map(({ name }) => ({ name, frames: 1 })), { frameMs: STAGE_MS });
 
+// On a phone the panes stand one over the other and the walkthrough is taller than the screen, so a stage's title
+// stands in the foot it holds, over the transport, as a lesson diagram's sentence does, and so is always in view; the
+// scene leaves it out (tools-walkthrough.css). Every stage's sentence is laid unseen in one cell, so the foot keeps
+// one height. Above a phone the foot holds the transport alone, and the title heads the scene.
 export function toolsWalkthroughMarkup() {
+  const said = stages.map((_, index) => toolsStep(index).said);
   return `<section class="walkthrough tools-walkthrough" aria-label="From a tool definition to a tool result" tabindex="-1">
     <header class="tw-head"><h2>From a Tool Definition to a Tool Result</h2><span>Scripted walkthrough</span></header>
     <div class="tw-scene" aria-live="polite"></div>
-    ${timelineMarkup(toolsTimeline(), savedStage)}
+    <div class="figure-foot"><div class="flow-foot is-ruled tw-said"><div class="flow-step-said"><div class="flow-said-now"><p
+      aria-live="polite">${emphasis(said[savedStage])}</p>${said.map((text) => `<p aria-hidden="true">${emphasis(text)}</p>`)
+      .join("")}</div></div></div>
+    ${timelineMarkup(toolsTimeline(), savedStage)}</div>
   </section>`;
 }
 
@@ -183,6 +194,7 @@ export function mountToolsWalkthrough(root) {
   const input = el.querySelector('input[type="range"]');
 
   const scene = el.querySelector(".tw-scene");
+  const said = el.querySelector(".tw-said .flow-said-now > p[aria-live]");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // A pane that holds more than it shows, as the four definitions a request sends, scrolls and fades the edge it holds
   // more past (edges.mjs), so its last line in view is never cut through its letters.
@@ -212,6 +224,21 @@ export function mountToolsWalkthrough(root) {
         width: `${at.width}px`, height: `${at.height}px` });
       for (const [index, pane] of [...scene.querySelectorAll(".tw-pane")].entries())
         ghost.querySelectorAll(".tw-pane")[index].dataset.scroll = pane.scrollTop;
+    }
+    // The held foot's sentence, where it shows (on a phone), cross-fades with the scene: the old words laid over the
+    // new where they stood.
+    const words = emphasis(current.said);
+    if (said.innerHTML !== words) {
+      if (ghost && said.offsetParent) {
+        const old = said.cloneNode(true);
+        old.removeAttribute("aria-live");
+        old.setAttribute("aria-hidden", "true");
+        old.className = "tw-said-ghost";
+        said.after(old);
+        old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.fade, easing: MOTION.fadeEase })
+          .finished.finally(() => old.remove());
+      }
+      said.innerHTML = words;
     }
     // A pick redraws the first stage in place: the cards do not arrive again.
     scene.classList.toggle("is-picked", picked);
@@ -254,14 +281,16 @@ export function mountToolsWalkthrough(root) {
   }
 
   // A walkthrough taller than the screen, as it is on a phone, keeps the stage it shows in the room its held foot
-  // leaves (roomFor): the scene where it fits, else what the stage ends on (`effect`), else the scene's top, where the
-  // stage's sentence stands. The page glides there as a lesson diagram's does (R7-03).
+  // leaves (roomFor): what the scene holds where it fits, else what the stage ends on (`effect`), else the scene's
+  // top. On a phone the scene keeps its tallest stage's height, and the slack under a shorter one is not followed
+  // (tools-walkthrough.css). The page glides there as a lesson diagram's does (R7-03).
   let stopGlide = () => {};
   function followStage() {
     stopGlide();
     const effect = toolsStep(stage, tool).effect;
     const ends = effect ? [...scene.querySelectorAll(effect)].map((node) => node.getBoundingClientRect()) : [];
-    const to = roomFor(el, [scene.getBoundingClientRect()], ends);
+    const shown = [...scene.children].filter((node) => node.getClientRects().length);
+    const to = roomFor(el, shown.map((node) => node.getBoundingClientRect()), ends);
     stopGlide = to === null ? () => {} : glidePage(to, { on: scene, instant: reduced.matches }).stop;
   }
   function pause() { clearTimeout(timer); playing = false; }

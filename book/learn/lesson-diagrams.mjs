@@ -49,8 +49,23 @@ export function lessonDiagramState(id, position) {
       }
     }
   }
-  const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade } = frames[index];
-  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers, sequence, hold, then, cascade, names } = frames[index];
+  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cascade, names, cells,
+    changed: Object.keys(changes) };
+}
+
+/** The cells a frame ends on where all it changes is taller than the room a phone's held foot leaves (followRows): the
+ *  cells its sentence is about (`names`), as Handoffs' "Its result names the move" names the reply's row (ML8-05);
+ *  else what its cascade changes last, where its last pill lands and what that makes appear (`then`). A pill that
+ *  lands in a cell the frame leaves as it was, as the checker's refused claim lands on T3, has no effect there: the
+ *  refusal in the checker's Session is the effect, and T3 may go under the foot (ML8-04). */
+export function endsOf(after) {
+  if (after.names) return after.names;
+  const transfers = after.transfers ?? [];
+  const changes = new Set([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? [])]);
+  const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
+  return [...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to).filter((to) => changes.has(to)),
+    ...(after.then ?? [])];
 }
 
 // Where a scene of places that scrolls inside its card keeps what a frame does (followCells), in the screen's x: `xs`,
@@ -76,6 +91,14 @@ export function cellsFocus({ xs, effects = [], from, to }, { left, width, reach 
   if (from === undefined) return { start: null, end };
   return fits([from, end]) ? { start: null, end: (from + end) / 2 } : { start: from, end };
 }
+
+/** Whether what shows of a bar, from `edge`, where pinned words stand, to the bar's `right`, holds its words, each
+ *  of `widths` wide, with 4px to spare: only then are they pinned at the edge as the schedule scrolls (pinWords). */
+export const holdsWords = (right, edge, widths) => right - edge >= Math.max(0, ...widths) + 4;
+
+/** Whether every one of `xs`, the middles of the cells a frame changes on the screen, stands out of `view`, what a
+ *  scene that scrolls inside its card shows (its left and width): the view then glides to them before they change. */
+export const offView = (xs, { left, width }) => xs.length > 0 && xs.every(x => x < left || x > left + width);
 
 // Where a frame's moves stand in columns of their own that a view in its card cannot show at once, as on a phone,
 // it plays them one after another, its pills in a sequence or its cascade's groups, STEP_GAP apart, so the view can go
@@ -192,8 +215,8 @@ export function lessonDiagramMarkup(id) {
   const figure = `<section class="walkthrough lesson-diagram${diagram.subtitle ? " has-outside-title" : ""}" data-lesson-diagram="${id}"
     aria-labelledby="lesson-diagram-title" tabindex="0">
     ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
-    <div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
-      lessonDiagramScene(id, diagram, current, stage)}</div>
+    <div class="scroll-frame"><div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
+      lessonDiagramScene(id, diagram, current, stage)}</div></div>
     <div class="figure-foot"><div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       now}</div></div>
     ${timelineMarkup(plan, stage)}</div>
@@ -289,6 +312,18 @@ export function mountLessonDiagram(root, id) {
     });
   }
 
+  // Once a schedule has scrolled on a phone, a bar that starts under the left fade keeps its name and status just past
+  // it while what shows of the bar holds them (`data-pinned`, lesson-diagrams.css); a bar that shows less lets them
+  // go under the fade with it, so neither is cut through its letters at the edge (R8-02, safety and tools).
+  function pinWords() {
+    const edge = el.querySelector(".lesson-diagram-scroll").getBoundingClientRect().left + EDGE_FADE;
+    for (const bar of el.querySelectorAll(".schedule-bar:not(.schedule-queue)")) {
+      const words = [...bar.querySelectorAll(":scope > :is(.diagram-name, .diagram-status)")];
+      bar.toggleAttribute("data-pinned", holdsWords(bar.getBoundingClientRect().right, edge,
+        words.map(word => word.scrollWidth)));
+    }
+  }
+
   function paint() {
     const { stage } = timelineFrame(plan, position);
     const { cells, links, time } = current;
@@ -337,6 +372,7 @@ export function mountLessonDiagram(root, id) {
     timecode(el, position, plan.end);
     previous.disabled = position === 0;
     next.disabled = position === plan.end;
+    pinWords();
     paintPlay();
   }
 
@@ -362,6 +398,30 @@ export function mountLessonDiagram(root, id) {
     if (left === null) return;
     scroller.scrollTo({ left: scroller.scrollLeft + left - view.left,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+
+  // A schedule's frame that names the bars it ends on (`names`), as Resolved's "so no test is flaky: draft 2 is valid"
+  // names a bar the clock has passed, keeps the clock in view as it runs (follow), then, where those bars do not show
+  // there, glides back to them so that it arrives as they change, the glide on the figure's clock, which Pause holds
+  // (R8-E3).
+  function followNamed(after, planned) {
+    const scroller = el.querySelector(".lesson-diagram-scroll");
+    if (scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const view = scroller.getBoundingClientRect();
+    const boxes = after.names.map(key => cellNodes.get(key)?.getBoundingClientRect()).filter(box => box?.width);
+    if (!boxes.length) return;
+    const inScene = x => x - view.left + scroller.scrollLeft;
+    const [low, high] = [Math.min(...boxes.map(box => inScene(box.left))), Math.max(...boxes.map(box => inScene(box.right)))];
+    const target = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, low - EDGE_FADE));
+    const due = Math.max(0, ...after.names.map(key => planned.moments[key] ?? 0));
+    const clock = canvas.animate([], { duration: Math.max(1, due - MOTION.travel) });
+    stopPan = () => clock.cancel();
+    clock.finished.then(() => {
+      const shows = low >= scroller.scrollLeft + EDGE_FADE && high <= scroller.scrollLeft + scroller.clientWidth - EDGE_FADE;
+      if (shows) return;
+      stopPan = panStops({ get: () => scroller.scrollLeft, set: x => { scroller.scrollLeft = x; }, on: canvas,
+        stops: [[MOTION.travel, target]] });
+    }, () => {});
   }
 
   // A scene with no clock that scrolls inside its card, as a tree does on a phone, keeps in view what the frame
@@ -391,6 +451,13 @@ export function mountLessonDiagram(root, id) {
       scroller.scrollLeft + x - view.left - scroller.clientWidth / 2));
     const middle = box => box.left + box.width / 2;
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // A pair a little too wide to stand clear of both edges, as a parent and its child are at 360px (304px in a view
+    // of 316), stands from the parent's left edge, where both cards name themselves, not centred on the child (R8-C1).
+    if (right - left > view.width - 16 && right - left <= view.width && cell) {
+      scroller.scrollTo({ left: Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
+        scroller.scrollLeft + left - view.left - 2)), behavior: instant ? "instant" : "smooth" });
+      return;
+    }
     if (right - left <= view.width - 16 || cell || instant) {
       const x = right - left <= view.width - 16 ? (left + right) / 2 : middle(cell ? boxes[0] : boxes.at(-1));
       scroller.scrollTo({ left: scrollFor(x), behavior: instant ? "instant" : "smooth" });
@@ -457,8 +524,17 @@ export function mountLessonDiagram(root, id) {
       } };
     }
     if (focus.start === null || instant) {
-      scroller.scrollTo({ left: inside(whole(inside(scrollFor(focus.end)))),
-        behavior: instant ? "instant" : "smooth" });
+      const target = inside(whole(inside(scrollFor(focus.end))));
+      // A frame that sends nothing and changes only what stands out of view, as the lead's answer after the view went
+      // on to the drafter, glides there first, and its change and its sentence wait for the view to arrive.
+      if (mode === "play" && !instant && !transfers.length && offView(xs, view)) {
+        const wait = glideFor(scroller.scrollLeft, target);
+        return { wait, frame: {}, pan: () => {
+          stopPan = panStops({ get: () => scroller.scrollLeft, set: x => { scroller.scrollLeft = x; }, on: canvas,
+            stops: [[wait, target]] });
+        } };
+      }
+      scroller.scrollTo({ left: target, behavior: instant ? "instant" : "smooth" });
       return null;
     }
     // Where the pill leaves and lands.
@@ -482,6 +558,7 @@ export function mountLessonDiagram(root, id) {
   // under Play or a step the frame holds its motion that long (`wait`), so what moves is seen to move. Where the cause
   // and the effect do not fit the room together, the page shows the cause as the pill sets off and goes with it to
   // the effect, and a cascade that does not fit plays its groups one after another, the page going to each (ML7-08).
+  // A pill that goes by the lane under Agent Teams' mailboxes is seen along it, so the lane counts with the cells.
   let stopRows = () => {};
   function followRows(after, mode) {
     stopRows();
@@ -489,11 +566,11 @@ export function mountLessonDiagram(root, id) {
     const transfers = after.transfers ?? [];
     const boxesOf = keys => [...new Set(keys)].map(key => cellNodes.get(key)?.getBoundingClientRect())
       .filter(box => box?.height);
-    const boxes = boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
-      ...transfers.flatMap(({ from, to }) => [from, to])]);
-    const effects = (after.cascade ?? []).slice(transfers.length ? 0 : 1);
-    const ends = boxesOf([...(effects.at(-1) ?? []), ...transfers.slice(-1).map(({ to }) => to),
-      ...(after.then ?? [])]);
+    const lane = transfers.some(({ path }) => path === "lane")
+      ? [el.querySelector("[data-lane]").getBoundingClientRect()] : [];
+    const boxes = [...boxesOf([...(after.cascade ?? []).flat(), ...after.changed, ...(after.then ?? []),
+      ...(after.names ?? []), ...transfers.flatMap(({ from, to }) => [from, to])]), ...lane];
+    const ends = boxesOf(endsOf(after));
     const to = roomFor(el, boxes, ends);
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const page = { get: () => scrollY, set: y => { document.scrollingElement.scrollTop = y; }, on: canvas };
@@ -578,6 +655,7 @@ export function mountLessonDiagram(root, id) {
     if (along?.frame && planned) along.pan(pill, planned);
     else if (along && pill) along.pan(pill);
     if (rows?.pan && planned) rows.pan(planned);
+    if (playhead && follows && moving === "play" && current.names && planned) followNamed(current, planned);
     awaitingEvidence = said.at > 0;
     canvas.dataset.settled = String(!awaitingEvidence);
     if (awaitingEvidence && before.time !== current.time) markTime(null);
@@ -770,7 +848,7 @@ export function mountLessonDiagram(root, id) {
   document.fonts?.ready.then(() => { if (el.isConnected) reserve(); });
   // A scene that scrolls says on which side there is more of it: that edge fades (lesson-diagrams.css), and it is a
   // named stop for the keyboard (markEdges).
-  const edges = () => markEdges(scroller, "x");
+  const edges = () => { markEdges(scroller, "x"); pinWords(); };
   scroller.addEventListener("scroll", edges, { passive: true });
   const sizing = new ResizeObserver(() => fitScene());
   sizing.observe(scroller);

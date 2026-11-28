@@ -11,13 +11,15 @@ const stage = (name, ...frames) => ({ name, frames });
 // `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves; `then`
 // names the cells whose change is an effect of what the transfers carry, so they change once those have landed;
 // `cascade` lists groups of cells that follow one cause in order, a `stagger` apart, from where the pill lands or,
-// where nothing travels, from the frame's start.
+// where nothing travels, from the frame's start. `names` lists the cells the sentence is about, which a phone keeps
+// in view over the rest of what the frame changes (lesson-diagrams.mjs, followRows).
 const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold, then = [],
-  cascade = [] } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade });
+  cascade = [], names } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade,
+  names });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
-// Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane over the Board, along
-// the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
+// Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane under the mailboxes,
+// along the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
 const down = (from, to, text) => ({ ...move(from, to, text), path: "column" });
 const byLane = (from, to, text) => ({ ...move(from, to, text), path: "lane" });
 // Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a
@@ -155,7 +157,7 @@ export const HANDOFF_ROLES = [
   ["writer", "You are writer. Change the July report with the draft tools, then say what changed.",
     ["read_draft", "add_to_draft", "transfer_to_policy"]],
 ];
-export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemized receipt, "
+export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemised receipt, "
   + "and a card statement is not one.", "Added it to the July report."];
 // A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
 // state, the next request and the reply's batch, one at a time.
@@ -531,8 +533,9 @@ export const lessonDiagrams = {
   // examples/53_agent_team.py, frame by frame: a lead, a checker and a drafter over one Board, with max_running=1, so
   // one teammate runs at a time. The checker's claim of T3 is refused and it goes idle; the drafter claims and
   // publishes T1 and T2, then messages the checker, which is idle: the message waits for the run slot, then starts the
-  // checker's second run on the same Session, which claims and publishes T3. Each run that ends reaches the lead as an
-  // idle notice, through the lead's mailbox into its Session, and wakes the lead: twice it has nothing to do and
+  // checker's second run on the same Session, which claims and publishes T3. A slot passes to the teammate waiting for
+  // it in the frame its run ends, as Team._next does, and the lead's runs take none. Each run that ends reaches the lead
+  // as an idle notice, through the lead's mailbox into its Session, and wakes the lead: twice it has nothing to do and
   // answers "Waiting for the team.", as the example prints; the third brings the shutdowns.
   // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   teams: {
@@ -581,15 +584,19 @@ export const lessonDiagrams = {
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
         }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
-        frame("With nothing it can do, the checker answers and **goes idle**. Its answer reaches the lead as an **idle notice**, which **wakes the lead**.", {
-          checker: state("Idle", "quiet", ""), "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
+        // The slot passes as the checker's run ends: the drafter starts in the same frame, before the lead hears.
+        frame("With nothing it can do, the checker answers and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
+          checker: state("Idle", "quiet", ""), drafter: state("Running", "active", ""),
+        }, { cascade: [["checker"], ["drafter"]] }),
+        frame("The checker’s answer reaches the lead as an **idle notice** and **wakes the lead**, whose runs take no slot.", {
+          "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
         }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-1", "lead"],
           cascade: [["lead-heard-1"], ["lead"]] }),
-        frame("The lead has nothing to do yet. It answers **Waiting for the team.** and waits for mail again.", {
+        frame("The lead has nothing to do yet. It answers **“Waiting for the team.”** and waits for mail again.", {
           "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
         }, { cascade: [["lead-heard-1", "lead-said-1"], ["lead"]] })),
       stage("Drafts",
-        frame("The slot is free, so the drafter runs. It claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
+        frame("The drafter claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2 at revision 0")], cascade: [["t1"], ["t2"]] }),
@@ -602,19 +609,22 @@ export const lessonDiagrams = {
           drafter: state("Running", "active", "send_message"), "checker-mail": state("", "active"),
           checker: state("Waiting", "quiet", ""),
         }, { transfers: [byLane("drafter", "checker-mail", "send_message")], then: ["checker"] }),
-        frame("The drafter’s run ends. It **goes idle**, and its answer **wakes the lead** the same way.", {
-          drafter: state("Idle", "quiet", ""), "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
+        frame("The drafter’s run ends, and it **goes idle**. That frees the slot again, and **the checker takes it**.", {
+          drafter: state("Idle", "quiet", ""), checker: state("Running", "active", ""),
+        }, { cascade: [["drafter"], ["checker"]] }),
+        frame("The drafter’s answer **wakes the lead** the same way, as an idle notice.", {
+          "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
         }, { transfers: [byLane("drafter", "lead-mail", "idle notice")], then: ["lead-heard-2", "lead"],
           cascade: [["lead-heard-2"], ["lead"]] }),
-        frame("The totals have not come, so the lead answers **Waiting for the team.** again.", {
+        frame("The totals have not come, so the lead again answers **“Waiting for the team.”**", {
           "lead-heard-2": shown(), "lead-said-2": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
         }, { cascade: [["lead-heard-2", "lead-said-2"], ["lead"]] })),
       stage("Wake",
-        // The note rises from the mailbox into the Session's last row, just over it; the checker runs once it is stored.
-        frame("The slot is free. The team stores the message in the checker’s Session as a notice and resumes it: **its second run** starts there.", {
-          checker: state("Running", "active", ""), "checker-mail": state("", "idle"),
-          "checker-note": state("", "ok"), "lead-said-2": shown(),
-        }, { transfers: [down("checker-mail", "checker-note", "notice")], then: ["checker"] }),
+        // The note rises from the mailbox into the Session's last row, just over it: the checker's run, holding the
+        // slot since the drafter went idle, starts with it.
+        frame("The team stores the message in the checker’s Session as a notice and resumes it: **its second run** starts there.", {
+          "checker-mail": state("", "idle"), "checker-note": state("", "ok"), "lead-said-2": shown(),
+        }, { transfers: [down("checker-mail", "checker-note", "notice")] }),
         frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
           checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
           t3: state("Running", "active", "checker · revision 1"),
@@ -669,13 +679,13 @@ export const lessonDiagrams = {
         frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
-        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")] })),
+        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
       stage("Policy answers",
         frame("**Request 2** carries policy’s section and tools over **the same history**: the question, the call and its result.", {
           request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
         }),
         frame("Policy calls **read_policy**, which only it has.", {
-          "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
+          "call-2": state("Saved", "ok", "→ hotel refunds need an itemised receipt, and a card statement is not one"),
         }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
         frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
           request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
@@ -691,7 +701,7 @@ export const lessonDiagrams = {
         frame("Once that batch is saved, with the state, **writer is active**.", {
           "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
           ...activeRole("writer"),
-        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")] }),
+        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
         frame("**Request 5** offers writer’s tools. Writer adds policy’s answer, read from the history, to the report.", {
           request: asked(5, "writer", 10), "call-3": state("", "idle", ""),
           "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
@@ -721,7 +731,7 @@ export const lessonDiagrams = {
       bar("read-b", 1, 5, 2, "read_b"),
       // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
       { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
-      { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarise the answer”"), waiting: true },
     ],
     stages: [
       stage("While It Works",
@@ -751,7 +761,7 @@ export const lessonDiagrams = {
       stage("Follow-Up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
-        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarise the answer")] }),
         frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
           "request-3": state("Summary", "ok"),
         }, { time: 13, during: "The model **summarises its answer**." })),
@@ -1035,7 +1045,8 @@ export const lessonDiagrams = {
         frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
           "draft-2": state("Valid", "ok"),
           "gold-1": state("5/5", "ok"), "gold-2": state("5/5", "ok"), "gold-3": state("5/5", "ok"),
-        }, { time: 5, during: "The gold patch runs **three times**." })),
+        // The gold runs, then draft 2 found valid: on a phone the view goes back to draft 2 as it turns (R8-E3).
+        }, { time: 5, during: "The gold patch runs **three times**.", names: ["draft-2"] })),
       stage("Patch",
         frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
           "patch-fix": state("Running"),
