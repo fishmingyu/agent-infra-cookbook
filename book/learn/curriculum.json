@@ -81,31 +81,31 @@
       "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
-      "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime calls that history a **session**.",
+      "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime stores that history in a **Session**.",
       "concepts": [
         {
           "title": "Every message has a role",
-          "text": "The **role** says who wrote a message.",
+          "text": "The **role** says who wrote a message: you, the model or your program.",
           "rows": [
             {
               "actor": "you",
               "tag": "user",
-              "text": "A message you wrote."
+              "text": "Written by you: what you ask."
             },
             {
               "actor": "model",
               "tag": "assistant",
-              "text": "A message the model wrote."
+              "text": "Written by the model: its reply, or the tool calls it asks for."
             },
             {
               "actor": "runtime",
               "tag": "system",
-              "text": "The top-level rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
+              "text": "Written by your program: the rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
             },
             {
               "actor": "tool",
               "tag": "tool",
-              "text": "A tool’s result. See [Tools & Execution](#/lesson/tools/0)."
+              "text": "Written by your program once it has run a tool: the result. See [Tools & Execution](#/lesson/tools/0)."
             },
             {
               "actor": "runtime",
@@ -211,7 +211,7 @@
       "group": "basics",
       "title": "Tools & Execution",
       "short": "Tools & Execution",
-      "summary": "Who actually executes a tool call?",
+      "summary": "The model asks for a tool call; your program runs it.",
       "minutes": 6,
       "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
       "concepts": [
@@ -281,7 +281,7 @@
       "group": "basics",
       "title": "The Agent Loop",
       "short": "The Agent Loop",
-      "summary": "Why isn’t one model request enough?",
+      "summary": "Run the calls, send the results back, and ask again until the model answers.",
       "minutes": 8,
       "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
@@ -481,7 +481,7 @@
       "group": "basics",
       "title": "Retries",
       "short": "Retries",
-      "summary": "A failed request is **sent again** after a **wait**, when another try can succeed",
+      "summary": "Send a failed request again after a wait, when another try can succeed.",
       "resources": [
         {
           "kind": "specimen",
@@ -762,7 +762,7 @@
       "group": "context",
       "title": "Context Compaction",
       "short": "Context Compaction",
-      "summary": "What happens when the conversation no longer fits?",
+      "summary": "Send a summary in place of old turns once the conversation no longer fits.",
       "minutes": 6,
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
@@ -817,7 +817,7 @@
       "group": "context",
       "title": "Prompt Caching",
       "short": "Prompt Caching",
-      "summary": "A provider reads the **longest unchanged start** of a request from its cache",
+      "summary": "A provider reads the longest unchanged start of a request from its cache.",
       "resources": [
         {
           "kind": "context",
@@ -1409,7 +1409,7 @@
       "group": "context",
       "title": "Search Indexes",
       "short": "Search Indexes",
-      "summary": "Score a chunk by its **words** or its **meaning**, and index it with its **context**",
+      "summary": "Score a chunk by its words or its meaning, and index it with its context.",
       "resources": [
         {
           "kind": "search"
@@ -1669,8 +1669,44 @@
       "referenceLabel": "Retrieval memory"
     },
     {
+      "id": "revisions",
+      "group": "context",
+      "title": "Updates & Expiry",
+      "short": "Updates & Expiry",
+      "summary": "Update, expire or delete a saved entry without bringing back an older one.",
+      "minutes": 6,
+      "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
+      "concepts": [],
+      "source": "agent/ext/memory/retrieval.py",
+      "code": [
+        "agent/ext/memory/retrieval.py::Knowledge._write",
+        "agent/ext/memory/retrieval.py::Knowledge.search"
+      ],
+      "doc": "docs/phase11-retrieval.md",
+      "example": "uv run python -m examples.19_retrieval",
+      "reading": [
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: items saved under a key",
+          "note": "Stores",
+          "href": "https://docs.langchain.com/oss/python/langgraph/stores"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: store items that expire",
+          "note": "How to add TTLs to your application",
+          "href": "https://docs.langchain.com/langsmith/configure-ttl"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "retrieval"
+      ],
+      "project": "Keep the current reporting policy without reviving one it replaced.",
+      "referenceLabel": "Retrieval memory"
+    },
+    {
       "id": "memory",
-      "unit": "Long-Term Memory",
       "group": "context",
       "title": "Saved Facts",
       "short": "Saved Facts",
@@ -1730,45 +1766,6 @@
       ],
       "project": "Decide which reporting preferences should follow the user into another conversation.",
       "referenceLabel": "Context engineering"
-    },
-    {
-      "id": "revisions",
-      "parent": "memory",
-      "group": "context",
-      "title": "Updates & Expiry",
-      "short": "Updates & Expiry",
-      "summary": "Update, expire or delete a saved fact.",
-      "minutes": 6,
-      "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
-      "concepts": [],
-      "source": "agent/ext/memory/retrieval.py",
-      "code": [
-        "agent/ext/memory/retrieval.py::Knowledge._write",
-        "agent/ext/memory/retrieval.py::Knowledge.search"
-      ],
-      "doc": "docs/phase11-retrieval.md",
-      "example": "uv run python -m examples.19_retrieval",
-      "reading": [
-        {
-          "source": "LangGraph",
-          "title": "LangGraph: items saved under a key",
-          "note": "Stores",
-          "href": "https://docs.langchain.com/oss/python/langgraph/stores"
-        },
-        {
-          "source": "LangGraph",
-          "title": "LangGraph: store items that expire",
-          "note": "How to add TTLs to your application",
-          "href": "https://docs.langchain.com/langsmith/configure-ttl"
-        }
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "memory",
-        "retrieval"
-      ],
-      "project": "Keep the current reporting policy without reviving one it replaced.",
-      "referenceLabel": "Retrieval memory"
     },
     {
       "id": "hooks",
@@ -1848,7 +1845,7 @@
         },
         {
           "title": "A skill is read, not run",
-          "text": "Loading a skill puts its text in the request. Its scripts are never executed."
+          "text": "Loading a skill puts its text in the request. To run one of its scripts, the model calls a tool, as for any other command."
         }
       ],
       "source": "agent/ext/scale/skills.py",
@@ -2265,7 +2262,7 @@
       "group": "safety",
       "title": "Isolation Levels",
       "short": "Isolation Levels",
-      "summary": "A sandbox shares **part of the host**; the less it shares, the **more a way out needs**",
+      "summary": "The less of the host a sandbox shares, the more a way out needs.",
       "resources": [
         {
           "kind": "diagram"
@@ -2484,7 +2481,7 @@
       "group": "tools-at-scale",
       "title": "Programmatic Tools",
       "short": "Programmatic Tools",
-      "summary": "A **tool program** is code the model writes to call tools for it",
+      "summary": "A tool program is code the model writes to call tools for it.",
       "resources": [
         {
           "kind": "diagram"
@@ -2653,7 +2650,7 @@
       "group": "tools-at-scale",
       "title": "Async Tools",
       "short": "Async Tools",
-      "summary": "A **background tool** runs while the model plans its next call",
+      "summary": "A background tool runs while the model plans its next call.",
       "resources": [
         {
           "kind": "pair",
@@ -2784,7 +2781,7 @@
       "group": "multi-agent",
       "title": "Subagents",
       "short": "Subagents",
-      "summary": "A **subagent** takes part of a task into a Session of its own",
+      "summary": "A subagent takes part of a task into a Session of its own.",
       "resources": [
         {
           "kind": "specimen",
@@ -3110,7 +3107,7 @@
       "group": "multi-agent",
       "title": "Agent Swarm",
       "short": "Agent Swarm",
-      "summary": "One **template** and a list of **items** start a child for each item, a few at a time",
+      "summary": "One template and a list of items start a child for each, a few at a time.",
       "resources": [
         {
           "kind": "specimen",
@@ -3427,7 +3424,7 @@
       "group": "multi-agent",
       "title": "Handoffs",
       "short": "Handoffs",
-      "summary": "A **handoff** passes the conversation to another agent, which answers from then on",
+      "summary": "A handoff passes the conversation to another agent, which answers from then on.",
       "resources": [
         {
           "kind": "context",
@@ -3662,7 +3659,7 @@
       "group": "multi-agent",
       "title": "Agent Coordination",
       "short": "Agent Coordination",
-      "summary": "The **Board** tracks task owners and each **revision** of a shared report",
+      "summary": "The Board tracks who owns each task and each revision of a shared report.",
       "resources": [
         {
           "kind": "flow"
@@ -3760,7 +3757,7 @@
       "group": "multi-agent",
       "title": "Agent Teams",
       "short": "Agent Teams",
-      "summary": "A **team** is a lead and named teammates, each with **a mailbox**, sharing **one task list**",
+      "summary": "A lead and named teammates, each with a mailbox, share one task list.",
       "resources": [
         {
           "kind": "diagram"
@@ -3861,7 +3858,7 @@
       "group": "long-running",
       "title": "Plans & Verification",
       "short": "Plans & Verification",
-      "summary": "The app supplies a **plan** and **verifies** each result against a rule",
+      "summary": "The app supplies a plan and verifies each result against a rule.",
       "resources": [
         {
           "kind": "comparison",
@@ -3979,7 +3976,7 @@
       "group": "long-running",
       "title": "Durable Execution",
       "short": "Durable Execution",
-      "summary": "A worker stops in the middle of a tool call: **what survives a restart**",
+      "summary": "Record each tool call before it runs, so a restart knows what may have happened.",
       "resources": [
         {
           "kind": "terms",
@@ -4026,7 +4023,7 @@
         }
       ],
       "minutes": 12,
-      "takeaway": "To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
+      "takeaway": "An **attempt** recorded with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
           "title": "Retry permission",
@@ -4098,7 +4095,7 @@
       "group": "long-running",
       "title": "Durable Approvals",
       "short": "Durable Approvals",
-      "summary": "**Human approval** may arrive after the worker that asked has stopped",
+      "summary": "Human approval may arrive after the worker that asked has stopped.",
       "resources": [
         {
           "kind": "specimen",
@@ -4219,7 +4216,7 @@
       "group": "long-running",
       "title": "Steering",
       "short": "Steering",
-      "summary": "What you type while the agent works joins at the **next request**, or waits for **the answer**",
+      "summary": "What you type mid-run joins the next request, or waits for the answer.",
       "resources": [
         {
           "kind": "context",
@@ -4471,7 +4468,7 @@
       "group": "long-running",
       "title": "Always-On Agents",
       "short": "Always-On",
-      "summary": "An **always-on** agent sleeps until a schedule or an event wakes it, and runs **one turn** at a time",
+      "summary": "An always-on agent sleeps until a schedule or an event wakes it, then runs one turn.",
       "resources": [
         {
           "kind": "terms",
@@ -4685,6 +4682,32 @@
           "self._finish(id, revision, 'interrupted'"
         ]
       },
+      "codeFolds": [
+        [
+          "except BaseException as error:\nif not span.done:\nstate = 'cancelled'",
+          9
+        ],
+        [
+          "with self._connection() as db:",
+          8
+        ],
+        [
+          "if path.exists():",
+          9
+        ],
+        [
+          "member = children.get(child)",
+          9
+        ],
+        [
+          "try:\ndelegate = self.admit(body)",
+          8
+        ],
+        [
+          "except BaseException as error:\nfor callback in",
+          8
+        ]
+      ],
       "doc": "docs/reference/tracing.md",
       "example": "uv run python -m examples.36_tracing",
       "reading": [
@@ -4720,7 +4743,7 @@
       "group": "coding",
       "title": "Workspace Tools",
       "short": "Workspace Tools",
-      "summary": "Find the lines a task needs, and change a file by naming the exact text to replace.",
+      "summary": "Find the lines a task needs, and edit a file by naming the exact text to replace.",
       "minutes": 7,
       "takeaway": "A coding agent **searches**, then reads **only the lines it needs**, numbered. It changes a file by naming **text that occurs once** and its replacement, and is told **which lines changed**.",
       "concepts": [
@@ -4763,6 +4786,36 @@
           ]
         ]
       },
+      "codeFolds": [
+        [
+          "if not isinstance(pattern, str) or not pattern:",
+          12
+        ],
+        [
+          "if source.stat().st_size > MAX_FILE:",
+          5
+        ],
+        [
+          "if len(matches) == MAX_MATCHES or size + _size(entry) > MAX_READ:",
+          5
+        ],
+        [
+          "if not matches:",
+          4
+        ],
+        [
+          "if type(offset) is not int or offset < 1:",
+          7
+        ],
+        [
+          "except UnicodeDecodeError:",
+          4
+        ],
+        [
+          "if not isinstance(old_text, str) or not old_text:",
+          6
+        ]
+      ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -4809,6 +4862,7 @@
         "examples/50_workspace.py::STEPS",
         "examples/50_workspace.py::model"
       ],
+      "codeAbout": "This is the example’s scripted model, a stand-in for a real one: `STEPS` lists its calls in order, and `model` sends the next. The tools it calls and the loop that runs them are the runtime’s own.",
       "codeSteps": {
         "Run first": [
           "\"command\": TEST_COMMAND}),  # before any change",
@@ -5024,7 +5078,7 @@
       "group": "coding",
       "title": "Workspace Layers",
       "short": "Workspace Layers",
-      "summary": "The file tools change **copies in a layer**; the workspace changes only on a **commit**",
+      "summary": "The file tools change copies in a layer; the workspace changes only on a commit.",
       "resources": [
         {
           "kind": "specimen",
@@ -5181,7 +5235,7 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "How often is the agent **correct** on repeated runs of one task?",
+      "summary": "Measure how often the agent is correct over repeated runs of one task.",
       "resources": [
         {
           "kind": "specimen",
@@ -5275,7 +5329,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Score every trial except an **error**, whose outcome is unknown: the request failed, as when the connection is lost, or a check raised on a run that had passed. A run out of turns is scored. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
+      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k tries passes, **pass^k** whether all k do. Every trial is scored except an **error**, whose outcome is unknown: the request failed, as when the connection is lost, or a check raised on a run that had passed. A run out of turns is scored.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5325,7 +5379,7 @@
       "group": "evaluation",
       "title": "Outcomes",
       "short": "Outcomes",
-      "summary": "Check **what an agent did**, not what its answer says it did",
+      "summary": "Check what an agent did, not what its answer says it did.",
       "resources": [
         {
           "kind": "terms",
@@ -5500,7 +5554,7 @@
       "group": "evaluation",
       "title": "Resolved",
       "short": "Resolved",
-      "summary": "A coding task is **resolved** when its hidden and visible tests pass on a **fresh copy of the repository** with the agent’s patch applied",
+      "summary": "A task is resolved when all its tests pass on a fresh copy with the agent’s patch.",
       "resources": [
         {
           "kind": "specimen",
@@ -5711,7 +5765,7 @@
       "group": "evaluation",
       "title": "Final State",
       "short": "Final State",
-      "summary": "Grade a run by **the state it leaves**, against what the harness knows the task should leave",
+      "summary": "Grade a run by the state it leaves, against what the task should leave.",
       "resources": [
         {
           "kind": "flow"
@@ -6039,7 +6093,7 @@
       "group": "self-improvement",
       "title": "Optimize the Prompt",
       "short": "Optimize the Prompt",
-      "summary": "The agent rewrites its **system prompt** from failed trials, and a **held-out split** decides which rewrite it keeps",
+      "summary": "The agent rewrites its system prompt; a held-out split decides what is kept.",
       "resources": [
         {
           "kind": "terms",
@@ -6216,7 +6270,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A skill drafted from a run joins the Catalog only after **held-out replays** and **a person’s approval**",
+      "summary": "A drafted skill joins the Catalog after held-out replays and a person’s approval.",
       "resources": [
         {
           "kind": "specimen",
@@ -6271,8 +6325,8 @@
       "takeaway": "Draft a skill only from a run **the world confirms**, keep it in **staging**, and move it to the folder the Catalog reads only after **no held-out task does worse** with it and **a person approves**.",
       "concepts": [
         {
-          "title": "Self-written skills often do not help",
-          "text": "In [SkillsBench](https://arxiv.org/html/2602.12670v1), curated skills raised pass rates by **16.2 points**; skills the models wrote for themselves changed them by **−1.3**."
+          "title": "Self-written skills do not help",
+          "text": "In [SkillsBench](https://arxiv.org/abs/2602.12670) (v4), curated skills raised the average pass rate by **16.6 points**; skills the models wrote for themselves lowered it on every configuration tried, by **8.1 to 11.5**."
         },
         {
           "title": "Verify, then add",
@@ -6349,7 +6403,7 @@
       "group": "self-improvement",
       "title": "Evolve a Program",
       "short": "Evolve a Program",
-      "summary": "A model proposes **diffs** to a program, a **grader it cannot reach** decides which child is kept, and a **MAP-Elites grid** keeps the best of each kind",
+      "summary": "A model proposes diffs; a grader it cannot reach keeps the best program of each kind.",
       "resources": [
         {
           "kind": "specimen",
@@ -7207,7 +7261,7 @@
         },
         {
           "title": "Exact, or exploited",
-          "text": "A tolerance is room to cheat: with it, AlphaEvolve piled points into one place. With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
+          "text": "A loose check is room to cheat: scored by numerical integration, AlphaEvolve “always eventually figured out a way to cheat” ([Georgiev et al.](https://arxiv.org/abs/2511.02864), Problem 6.6). With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
         },
         {
           "title": "A fixture measures the harness",
@@ -7301,7 +7355,7 @@
       "group": "self-improvement",
       "title": "An Agent That Edits Itself",
       "short": "An Agent That Edits Itself",
-      "summary": "The agent changes **a copy of its own tool**, and a grader **outside every path it can write** decides what is kept",
+      "summary": "The agent edits a copy of its own tool; a grader out of its reach decides what stays.",
       "resources": [
         {
           "kind": "specimen",
@@ -7400,7 +7454,7 @@
         },
         {
           "title": "Score over children",
-          "text": "A parent is drawn with weight **score / (1 + children)**, as the Darwin Gödel Machine draws one, so a weaker branch still gets turns: c6, at 7 of 10, led to c8 at 10."
+          "text": "A parent is drawn with weight **score / (1 + children)**, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule, so a weaker branch still gets turns: c6, at 7 of 10, led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",

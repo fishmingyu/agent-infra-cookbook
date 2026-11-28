@@ -17,7 +17,7 @@ import { films, events } from "../book/learn/films.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = {
-  id: "subagents", title: "Subagents", summary: "A **subagent** takes part of a task into a Session of its own",
+  id: "subagents", title: "Subagents", summary: "A subagent takes part of a task into a Session of its own.",
   takeaway: "A child gets **the task its parent sends**.", concepts: [{ title: "Starting a child", text: "An **ID**." }],
   doc: "docs/phase5-subagents.md", source: "agent/ext/agents/subagents.py", reading: [],
   example: "uv run python -m examples.10_subagents", exampleAbout: "Start two subagents.",
@@ -75,6 +75,25 @@ test("the Run tab sets a command or flag the example's docstring puts in backtic
     /<p class="code-about">Run <code>sh setup\.sh<\/code>\.<\/p>/);
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
   assert.match(css.match(/\.code-about code \{[^}]*\}/)[0], /white-space: nowrap/);
+});
+
+test("a lesson whose code is the example's own scaffolding says so over its code, and in the copied Markdown", () => {
+  const about = "The scripted model: `STEPS` lists its calls.";
+  const markup = codeCardMarkup({ ...lesson, codeAbout: about });
+  const code = markup.slice(markup.indexOf('data-code-panel="code"'), markup.indexOf('data-code-panel="run"'));
+  assert.ok(code.indexOf('<p class="code-about">') < code.indexOf('class="code-snippet"'), "the note stands over the code");
+  assert.match(code, /<p class="code-about">The scripted model: <code>STEPS<\/code> lists its calls\.<\/p>/);
+  assert.match(lessonMarkdown({ ...lesson, codeAbout: about }), /scripted model: `STEPS` lists its calls\.\n\n## Code:/);
+  // Edit, Test, Fix shows the scripted model, and says what it is.
+  const testloop = curriculum.lessons.find((item) => item.id === "testloop");
+  assert.ok(testloop.code.every((reference) => reference.startsWith("examples/")));
+  assert.match(testloop.codeAbout, /scripted model, a stand-in for a real one/);
+});
+
+test("the copied Markdown lists a note's rows under it, each with its tag", () => {
+  const rows = [{ actor: "you", tag: "user", text: "Written by you." }, { actor: "model", tag: "assistant", text: "By the model." }];
+  const text = lessonMarkdown({ ...lesson, concepts: [{ title: "Roles", text: "Who wrote it.", rows }] });
+  assert.match(text, /\*\*Roles\.\*\* Who wrote it\.\n- user: Written by you\.\n- assistant: By the model\./);
 });
 
 test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {

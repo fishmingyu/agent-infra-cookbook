@@ -11,16 +11,15 @@ const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", 
 const lessons = [course.introduction, ...course.lessons];
 const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
-test("lessons 06, 10, 13, 20, 22–33, 39–43 and 45–48 provide static reading material and render the selected demonstrations", () => {
+test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["06", "10", "13", "20", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "39", "40", "41", "42", "43",
-      "45", "46", "47", "48"]);
+    ["06", "10", "13", "21", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "40", "41", "42", "43", "44",
+      "46", "47", "48", "49"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
     if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-specimen"/);
-    assert.match(lesson.summary, /\*\*.+\*\*/);
     // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
     else {
@@ -46,7 +45,7 @@ test("lessons 06, 10, 13, 20, 22–33, 39–43 and 45–48 provide static readin
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["06", "24", "25", "29", "22", "23", "28", "26", "32", "33", "47", "48", "20", "42"]);
+    ["06", "25", "26", "30", "23", "24", "29", "27", "33", "34", "48", "49", "21", "43"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);

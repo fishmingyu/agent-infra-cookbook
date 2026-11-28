@@ -113,12 +113,15 @@ test("the stage control names every stage, presses the one shown, and the line u
 });
 
 test("a completed lesson fills its tab, a stage counts its completed lessons, and the key names a filled tab", () => {
-  // The two parts of Long-Term Memory hang on Memory and share its tab, which fills only when both are done.
+  // Approval and Permissions, two parts of Safety Controls, hang on Tools and share its tab, which fills only when both
+  // are done. Updates & Expiry and Saved Facts are lessons of their own on Memory, a tab each.
   const tab = (done) => [...renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(done) })
     .matchAll(/<a class="e-badge is-done"[^>]*aria-label="Lesson (\d+)/g)].map(([, n]) => n);
   assert.deepEqual(tab(["tools"]), ["03"]);
-  assert.deepEqual(tab(["memory"]), []);
-  assert.deepEqual(tab(["memory", "revisions"]), ["14"]);
+  assert.deepEqual(tab(["safety"]), []);
+  assert.deepEqual(tab(["safety", "capabilities"]), ["19"]);
+  assert.deepEqual(tab(["revisions"]), ["14"]);
+  assert.deepEqual(tab(["memory"]), ["15"]);
   const map = renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(["tools", "memory"]) });
   assert.match(map, /Basic Agent <span class="map-stage-count">1\/\d+<span class="sr-only"> completed/);
   assert.match(map, /Context and Memory <span class="map-stage-count">1\/\d+</);

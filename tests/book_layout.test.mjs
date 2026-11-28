@@ -478,9 +478,9 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
     assert.ok(shows(path.start, 830, 1020) && shows(path.end, 490, 720), `${caption} ${JSON.stringify(path)}`);
   }
   // Test Loop draws the run and the import at once ("The tests run in the sandbox and import the code", frames 3 and
-  // 20): the view went along the run from Tools and never showed the Workspace on a phone. Of two lines drawn at once
+  // 17): the view went along the run from Tools and never showed the Workspace on a phone. Of two lines drawn at once
   // it goes along the one whose source stands farther out of what shows, here the import from the Workspace (R8-C2).
-  for (const to of [2, 19]) {
+  for (const to of [2, 16]) {
     assert.deepEqual(flowFocusAt("testloop", to - 1, to, {}, { view: [0, 395] }).move,
       { lane: "reads", from: 744, to: 670, source: [744, 1020] }, String(to));
     assert.equal(flowFocusAt("testloop", to - 1, to, {}, { view: [600, 995] }).move.lane, "run", String(to));

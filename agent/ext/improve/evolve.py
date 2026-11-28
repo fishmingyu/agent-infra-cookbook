@@ -113,10 +113,10 @@ def _block(code: str, block: tuple[str, str]) -> tuple[int, int]:
 class Archive:
     """The candidates the grader kept, and the choice of parents among them.
 
-    A parent is drawn with weight score / (1 + children), as the Darwin Gödel Machine draws one: a high score
-    makes a candidate likely, and every child already proposed from it makes it less so, so one good line does
-    not take every turn and a refused child still counts against its parent. `size` keeps only that many of the
-    best; FunSearch keeps islands of them, one small pool is enough here.
+    A parent is drawn with weight score / (1 + children), a simpler form of the Darwin Gödel Machine's rule: a
+    high score makes a candidate likely, and every child already proposed from it makes it less so, so one good
+    line does not take every turn and a refused child still counts against its parent. `size` keeps only that
+    many of the best; FunSearch keeps islands of them, one small pool is enough here.
     """
 
     def __init__(self, size: int | None = None):

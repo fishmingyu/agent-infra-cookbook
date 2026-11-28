@@ -153,7 +153,7 @@ test("the lesson stands after Steering on the course, on the Interface, with a f
   assert.match(markup, /<dl>/);
   assert.match(markup, /data-lesson-diagram="always-on"/);
   assert.doesNotMatch(markup, /\*\*/);
-  assert.match(lesson.summary, /\*\*.+\*\*/);
+  assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
   assert.ok(lesson.concepts.every((item) => /\*\*.+\*\*/.test(item.text)));
   const figure = lessonDiagramMarkup("always-on");

@@ -56,7 +56,7 @@ test("the table marks a status as sent again exactly when the client's rule retr
   assert.match(markup, /class="resource-specimen"/);
   assert.match(markup, /retry-after: <span class="syntax-number">2<\/span>/);
   assert.doesNotMatch(markup, /\*\*/);
-  assert.match(lesson.summary, /\*\*.+\*\*/);
+  assert.match(lesson.summary, /^[^*]+\.$/);
   assert.match(lesson.takeaway, /\*\*.+\*\*/);
   assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
   assert.match(lesson.concepts[0].text, new RegExp(`over ${MAX_RETRY_AFTER} s`));

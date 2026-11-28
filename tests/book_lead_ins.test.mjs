@@ -65,7 +65,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(leadIn("compaction", "before").includes("<strong>context window</strong>"));
   // It is counted in tokens, which the section says, with the sizes of real models under its picture.
   assert.ok(leadSections("compaction")[0].text.includes("**tokens**, pieces of words, not characters"));
-  assert.match(leadSections("compaction")[0].note, /128,000 tokens.*400,000.*a million/);
+  // The note gives the range windows span and names no model, whose numbers date.
+  assert.match(leadSections("compaction")[0].note, /a hundred thousand tokens to a million/);
+  assert.doesNotMatch(leadSections("compaction")[0].note, /GPT|Gemini|Claude/);
   // The window and the request that outgrows it are one section and one picture: three requests on one scale,
   // each message in its role's colour, and no row named by a count of turns.
   const [window, compaction] = leadSections("compaction").filter((section) => section.figure?.includes("sf-"));
@@ -107,8 +109,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // An arrow of such a picture carries a word or two: the figure under it says what travels and why.
   for (const picture of [loop, placed])
     for (const [, name] of picture.matchAll(/<small style="[^"]*">([^<]+)<\/small>/g)) assert.ok(name.split(" ").length <= 2, name);
-  // Retrieval comes before Saved facts, so it says what Memory is itself.
-  assert.ok(leadIn("retrieval", "before").includes("<strong>Memory</strong>"));
+  // Retrieval names the store it searches after its class, Knowledge; Memory is the list Saved Facts keeps.
+  assert.ok(leadIn("retrieval", "before").includes("<strong>Knowledge</strong>"));
+  assert.ok(!leadIn("retrieval", "before").includes("<strong>Memory</strong>"));
   assert.ok(leadIn("retrieval", "before").includes("<strong>passages</strong>"));
   // Why search at all: most of what several documents say is unrelated to the question. The picture is about
   // what a request holds, so it has no window and refuses nothing, and both rows carry the text that is needed.
@@ -217,7 +220,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   const inside = (id, at, part) => new RegExp(`<div class="sf-held c-[a-z]+"><h4><svg[^>]*class="part-mark[^>]*>.*?</svg>${part}</h4>`, "s")
     .test(leadSections(id)[at].figure);
   assert.ok(inside("mcp", 1, "Tools") && inside("discovery", 1, "Tools"));
-  assert.ok(inside("revisions", 0, "Memory") && inside("revisions", 1, "Memory"));
+  assert.ok(inside("revisions", 0, "Knowledge") && inside("revisions", 1, "Knowledge"));
   // Every kind of part a bar is cut into has a colour.
   const kinds = new Set([...["compaction", "retrieval", "discovery"].flatMap((id) => leadSections(id))
     .flatMap((section) => [...(section.figure || "").matchAll(/class="sf-seg is-([a-z]+)/g)].map((m) => m[1]))]);
@@ -260,7 +263,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!hasLeadIn("hooks") && lesson("hooks").opens === "idea");
   assert.ok(lesson("hooks").takeaway.startsWith("A **hook** is") && !/your code|three places/i.test(lesson("hooks").summary));
   assert.deepEqual(curriculum.lessons.filter((item) => item.opens).map((item) => item.id), ["hooks"]);
-  // Updates & expiry searches Memory by key; it does not list facts as Saved facts does.
+  // Updates & expiry searches Knowledge by key; it does not list facts as Saved facts does.
   assert.ok(said("revisions").includes("**searched**") && said("revisions").includes("**key**"));
 });
 
@@ -268,8 +271,9 @@ test("a still figure draws runtime parts as the flow figures do, and carries no 
   const all = ["request", "loop", "stream", "branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
     "safety", "capabilities", "sandbox"].map((id) => leadIn(id, "before") + leadIn(id, "after")).join("");
   for (const family of ["c-runs", "c-reach"]) assert.ok(all.includes(`sf-part ${family}`), family);
-  assert.ok(!/\(\)|SQLite|Knowledge|search_knowledge|read_skill|before_request|compact_at/.test(all));
-  // The closing table of the unit's last lesson sets the four controls of lessons 12 and 15 side by side.
+  // Knowledge names a store, as Session and Memory do; what is code is a call on it.
+  assert.ok(!/\(\)|SQLite|Knowledge\.|search_knowledge|read_skill|before_request|compact_at/.test(all));
+  // The closing table of the unit's last lesson sets the four controls of Hooks and Safety Controls side by side.
   const table = leadIn("sandbox", "after");
   for (const name of ["Hook", "Approval", "Sandbox", "Permissions"]) assert.ok(table.includes(`<th>${name}</th>`), name);
 });

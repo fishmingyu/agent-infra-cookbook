@@ -273,7 +273,7 @@ test("Outcomes names the causes its six trials show as the example prints them, 
   const twice = [...new Set(kinds.filter((kind, at) => kinds.indexOf(kind) !== at))];
   assert.equal(footer, `${6 - trials.length} passed out of 6. The other ${spelled[trials.length]} look alike in the score; `
     + `their records name ${spelled[new Set(kinds).size]} causes, a ${twice.join(", a ")} twice.`);
-  // Evaluation's summary asks a question and ends with its question mark; the copied Markdown keeps it.
-  assert.match(lesson("eval").summary, /^How often .+\?$/);
-  assert.match(lessonMarkdown(lesson("eval")), /^How often is the agent correct on repeated runs of one task\?$/m);
+  // Evaluation's summary says what it measures, as every summary does, and the copied Markdown keeps its stop.
+  assert.equal(lesson("eval").summary, "Measure how often the agent is correct over repeated runs of one task.");
+  assert.match(lessonMarkdown(lesson("eval")), /^Measure how often the agent is correct over repeated runs of one task\.$/m);
 });

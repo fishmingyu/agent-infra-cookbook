@@ -55,8 +55,8 @@ Times are editorial estimates, not measured completion times.
 ## Find the implementation
 
 Lesson numbers follow the order of the course. A lesson taught in parts keeps one number and gives each part a
-letter: 02-a and 02-b are the two parts of Messages, 14-a and 14-b those of Long-term memory and 18-a to 18-c those
-of Safety controls, and each part counts as a lesson in the course's totals. Each chapter's file name keeps a phase
+letter: 02-a and 02-b are the two parts of Messages and 19-a to 19-c those of Safety controls, and each part counts
+as a lesson in the course's totals. Each chapter's file name keeps a phase
 number, which records the order the code was built in; the numbers stay so that existing links keep working. One
 chapter can serve several lessons: [Context and sessions](phase4-context.md) covers Sessions and Context
 Compaction, and [Context engineering](phase6-context-engineering.md) covers Structured Output, Prompt Caching, Saved
@@ -78,44 +78,44 @@ Facts and Hooks. A lesson's reference panel names its chapter, and this table li
 | 11. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
 | 12. Retrieval | Deep dive | [Retrieval memory](phase11-retrieval.md) |
 | 13. Search Indexes | Deep dive | [Retrieval memory](phase11-retrieval.md) |
-| 14-a. Saved Facts | Deep dive | [Context engineering](phase6-context-engineering.md#keep-facts-between-conversations) |
-| 14-b. Updates & Expiry | Deep dive | [Retrieval memory](phase11-retrieval.md) |
-| 15. Hooks | Core | [Context engineering](phase6-context-engineering.md) |
-| 16. Skills | Core | [Skills and discovery](phase9-skills.md) |
-| 17. Model Context Protocol | Core | [MCP client](phase5-mcp.md) |
-| 18-a. Approval | Core | [Sandbox and safety](phase5-safety.md) |
-| 18-b. Permissions | Core | [Injection and authority](phase15-capabilities.md) |
-| 18-c. Sandbox | Core | [Sandbox and safety](phase5-safety.md) |
-| 19. Prompt Injection | Core | [Injection and authority](phase15-capabilities.md) |
-| 20. Isolation Levels | Deep dive | [Sandbox and safety](phase5-safety.md) |
-| 21. Tool Search | Deep dive | [Skills and discovery](phase9-skills.md) |
-| 22. Programmatic Tools | Deep dive | [Programmatic tools](phase12-programmatic.md) |
-| 23. Async Tools | Deep dive | [Asynchronous tools](phase7-async-tools.md) |
-| 24. Subagents | Core | [Subagents](phase5-subagents.md) |
-| 25. Agent Swarm | Core | [Agent swarm](phase19-agent-swarm.md) |
-| 26. Handoffs | Deep dive | [Handoffs](phase20-handoffs.md) |
-| 27. Agent Coordination | Deep dive | [Agent coordination](phase14-coordination.md) |
-| 28. Agent Teams | Deep dive | [Agent teams](phase21-agent-teams.md) |
-| 29. Plans & Verification | Core | [Plans and verification](phase10-planning.md) |
-| 30. Durable Execution | Deep dive | [Durable execution](phase8-durable.md) |
-| 31. Durable Approvals | Deep dive | [Durable approvals](phase13-approvals.md) |
-| 32. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
-| 33. Always-On Agents | Deep dive | [Always-on agents](phase22-always-on.md) |
-| 34. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
-| 35. Workspace Tools | Core | [Coding workspace](phase18-workspace.md) |
-| 36. Edit, Test, Fix | Core | [Coding workspace](phase18-workspace.md) |
-| 37. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
-| 38. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
-| 39. Workspace Layers | Deep dive | [Coding workspace](phase18-workspace.md) |
-| 40. Evaluation | Core | [Evaluation](phase5-evaluation.md) |
-| 41. Outcomes | Core | [Outcomes and resource evidence](phase16-trajectory.md) |
-| 42. Resolved | Core | [Benchmarks](phase25-benchmarks.md) |
-| 43. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
-| 44. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 45. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 46. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 47. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
-| 48. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 14. Updates & Expiry | Deep dive | [Retrieval memory](phase11-retrieval.md) |
+| 15. Saved Facts | Deep dive | [Context engineering](phase6-context-engineering.md#keep-facts-between-conversations) |
+| 16. Hooks | Core | [Context engineering](phase6-context-engineering.md) |
+| 17. Skills | Core | [Skills and discovery](phase9-skills.md) |
+| 18. Model Context Protocol | Core | [MCP client](phase5-mcp.md) |
+| 19-a. Approval | Core | [Sandbox and safety](phase5-safety.md) |
+| 19-b. Permissions | Core | [Injection and authority](phase15-capabilities.md) |
+| 19-c. Sandbox | Core | [Sandbox and safety](phase5-safety.md) |
+| 20. Prompt Injection | Core | [Injection and authority](phase15-capabilities.md) |
+| 21. Isolation Levels | Deep dive | [Sandbox and safety](phase5-safety.md) |
+| 22. Tool Search | Deep dive | [Skills and discovery](phase9-skills.md) |
+| 23. Programmatic Tools | Deep dive | [Programmatic tools](phase12-programmatic.md) |
+| 24. Async Tools | Deep dive | [Asynchronous tools](phase7-async-tools.md) |
+| 25. Subagents | Core | [Subagents](phase5-subagents.md) |
+| 26. Agent Swarm | Core | [Agent swarm](phase19-agent-swarm.md) |
+| 27. Handoffs | Deep dive | [Handoffs](phase20-handoffs.md) |
+| 28. Agent Coordination | Deep dive | [Agent coordination](phase14-coordination.md) |
+| 29. Agent Teams | Deep dive | [Agent teams](phase21-agent-teams.md) |
+| 30. Plans & Verification | Core | [Plans and verification](phase10-planning.md) |
+| 31. Durable Execution | Deep dive | [Durable execution](phase8-durable.md) |
+| 32. Durable Approvals | Deep dive | [Durable approvals](phase13-approvals.md) |
+| 33. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
+| 34. Always-On Agents | Deep dive | [Always-on agents](phase22-always-on.md) |
+| 35. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 36. Workspace Tools | Core | [Coding workspace](phase18-workspace.md) |
+| 37. Edit, Test, Fix | Core | [Coding workspace](phase18-workspace.md) |
+| 38. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 39. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 40. Workspace Layers | Deep dive | [Coding workspace](phase18-workspace.md) |
+| 41. Evaluation | Core | [Evaluation](phase5-evaluation.md) |
+| 42. Outcomes | Core | [Outcomes and resource evidence](phase16-trajectory.md) |
+| 43. Resolved | Core | [Benchmarks](phase25-benchmarks.md) |
+| 44. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
+| 45. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 46. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 47. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 48. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 49. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
 
 Use the chapters and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

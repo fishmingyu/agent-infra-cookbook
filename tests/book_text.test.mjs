@@ -106,7 +106,7 @@ test("the design notes and the reference name the lessons with resources by the 
   const { lessonNumber } = await import("../book/learn/learning-path.mjs");
   const pages = [course.introduction, ...course.lessons];
   const numbers = course.lessons.filter((lesson) => lesson.resources?.length).map((lesson) => Number(lessonNumber(pages, lesson)));
-  // Runs of three or more as a range: 06, 10, 13, 20, 22–33, 39–43 and 45–48.
+  // Use a range for three or more consecutive lessons.
   const runs = [];
   for (const n of numbers) {
     const last = runs.at(-1);
@@ -121,10 +121,10 @@ test("the design notes and the reference name the lessons with resources by the 
   }
 });
 
-test("a summary carries a bold focus only in a lesson with resources; any other is a plain sentence or a question", () => {
-  for (const lesson of course.lessons) {
-    if (lesson.resources?.length) assert.match(lesson.summary, /\*\*.+\*\*/, lesson.id);
-    else assert.match(lesson.summary, /^[^*]+[.?]$/, `${lesson.id}: ${lesson.summary}`);
+test("every summary is one plain sentence with its stop, short enough for one line beside its title", () => {
+  for (const lesson of [course.introduction, ...course.lessons]) {
+    assert.match(lesson.summary, /^[A-Z][^*?]+\.$/, `${lesson.id}: ${lesson.summary}`);
+    assert.ok(lesson.summary.length <= 85, `${lesson.id}: ${lesson.summary.length} characters`);
   }
 });
 
