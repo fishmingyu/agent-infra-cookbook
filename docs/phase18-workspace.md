@@ -1,4 +1,4 @@
-# Phase 18: Coding workspace
+# Coding workspace
 
 Read and change a project's files in small, checked steps, test each change, and keep a way back.
 
@@ -173,7 +173,7 @@ program; no tool offers it to the model.
 The loop already has a `checkpoint` hook, a `ToolCheckpoint`. It journals a
 tool batch, the assistant message, each call's attempt and its checked result,
 so that a run restarted after a crash knows what was asked and what came back
-([Phase 8](phase8-durable.md)). It never sees a file, and it is called around a
+([Durable execution](phase8-durable.md)). It never sees a file, and it is called around a
 call without knowing which files the call will write. Only the tool knows that,
 and only just before it writes. So the workspace snapshot hangs on the tool,
 through `before_write`, and the two compose: a durable session keeps the

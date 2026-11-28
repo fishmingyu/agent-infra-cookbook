@@ -1,4 +1,4 @@
-# Phase 21: Agent teams
+# Agent teams
 
 A lead and named teammates that keep their conversations between tasks, get
 messages the host delivers, and share one task list.
@@ -283,5 +283,4 @@ those durable children.
 
 Read [team.py](../agent/ext/agents/team.py) for the implementation,
 [53_agent_team.py](../examples/53_agent_team.py) for the example and the
-[contract reference](reference/agent-team.md). See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.
+[contract reference](reference/agent-team.md).

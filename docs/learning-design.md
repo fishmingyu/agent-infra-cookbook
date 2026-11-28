@@ -13,32 +13,30 @@ No earlier response is accumulated into a later send, and offered tool schemas
 never grant execution.
 
 The Agent Lab helps Python developers build a mental model before following a
-runtime's implementation. The entry point asks what makes a model an agent and
-lets the reader advance a proposed tool call into a simulated execution. Each
-question links to its chapter and code on GitHub; neither is a prerequisite to the lesson.
+runtime's implementation. Each lesson links to its chapter and code on GitHub;
+neither is a prerequisite to the lesson.
 
 ## Ten stages, one report assistant
 
-The [learning path](learning-path.md) organizes 51 questions around ten concerns:
-the basic agent, context and memory, extensions, safety and permissions, tools at
-scale, multi-agent work, long-running work, coding agents, evaluation, and self-improvement. The course is one
-line of 52 lessons: 24 core lessons (the introduction and 23 questions) and 28 optional deep
-dives. Every core question's prerequisites are also core questions and occur earlier in the course.
-Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
-a request carries and how long the model waits, and a reader who skips the deep dives goes from Prompt Injection to subagents.
+The [learning path](learning-path.md) lists the course's 52 lessons, its core path and its deep dives, in ten
+stages: the basic agent, context and memory, extensions, safety and permissions, tools at scale, multi-agent work,
+long-running work, coding agents, evaluation and cost, and self-improvement. Every core lesson's prerequisites are
+also core lessons and occur earlier in the course. Tools at Scale is the one stage with no core lesson: Tool search,
+Programmatic tools and Async tools cut what a request carries and how long the model waits, and a reader who skips
+the deep dives goes from Prompt Injection to Subagents.
 Prerequisites set the order of the course; a lesson's page does not list them, and none is an access gate.
 
 Use the same expense-report assistant to connect the stages. Each group names
-the design capability its reader is working toward; each question explains its
+the design capability its reader is working toward; each lesson explains its
 place in that design. A stage ends with an ungraded design checkpoint. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific figures.
 
-Question numbers follow learning order. Phase labels retain implementation
-order, and the reference uses the same nine subject areas. A lesson's reference
-panel explicitly names its Phase or API reference. Existing lesson ids, routes
-and browser progress remain stable when the teaching order changes.
+Lesson numbers follow the order of the course. Each chapter's file name keeps a
+phase number, which records the order the code was built in. A lesson's reference
+panel names its chapter or API reference. Lesson ids, routes and browser progress
+stay the same when the teaching order changes.
 
 ## Say it still, then show it
 
@@ -581,8 +579,9 @@ identical architecture.
 
 ### Lessons with resources
 
-Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
-(lessons 06, 10, 13, 20, 22–33, 39–43 and 45–48) carry `resources`.
+Twenty-five lessons carry `resources` (lessons 06, 10, 13, 20, 22–33, 39–43 and 45–48): Retries, Prompt Caching,
+Search Indexes, Isolation Levels, Programmatic Tools, Async Tools, Workspace Layers, every lesson of Multi-Agent and
+of Self-Improvement, those of Long-Running Work but Tracing, and those of Evaluation and Cost but Shared Budget.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -680,7 +679,7 @@ where a result could otherwise be mistaken for evidence:
   describe LocalSandbox or claim to detect prompt injection.
 
 The book's tests pin these distinctions. Question feedback should teach the
-same contract as the corresponding phase doc and linked Python implementation.
+same contract as the corresponding chapter and linked Python implementation.
 When the runtime changes, update all three together.
 
 ## Presentation

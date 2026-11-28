@@ -1,7 +1,7 @@
-# Phase 1: Talk to the Model
+# Model requests
 
 Send a chat request over HTTP, extract the answer, then display it as a stream.
-This is the transport layer used by every later phase.
+Every other chapter sends its requests through this transport layer.
 
 ## Run it
 
@@ -50,6 +50,11 @@ parsing separate lets you inspect the raw response before using its fields.
 The result includes `content`, `reasoning`, `refusal`, `tool_calls`,
 `finish_reason`, `model` and `usage`; missing optional fields may be `None`.
 Text content parts are joined, while refusal text stays separate from the answer.
+
+An opt-in [response journal](reference/response-records.md) retains the raw JSON
+or ordered SSE lines before parsing or delivery. Accounting, captured output
+and conversation publication remain independent. An exact-request offline
+client can reuse complete known output without another transport request.
 
 ## Send the history again
 
@@ -147,7 +152,7 @@ The limits of this policy:
 - A 400 that says the request does not fit the context window is not retried
   here either. The loop raises it as `ContextLimitExceeded` and, in a session,
   compacts and sends a smaller request once, as
-  [Phase 4](phase4-context.md#compact-a-long-conversation) describes.
+  [Context and sessions](phase4-context.md#compact-a-long-conversation) describes.
 
 ## Boundaries
 
@@ -177,11 +182,4 @@ uses these seams to correlate cold child activations with captured responses.
 
 Read [client.py](../agent/model/client.py) for requests and retries,
 [extract.py](../agent/model/extract.py) for parsing, and [stream.py](../agent/model/stream.py)
-for SSE assembly. The next step is [Phase 2: Tools](phase2-tools.md).
-
-## Keep the response before parsing
-
-An opt-in [response journal](reference/response-records.md) retains the raw JSON
-or ordered SSE lines before parsing or delivery. Accounting, captured output
-and conversation publication remain independent. An exact-request offline
-client can reuse complete known output without another transport request.
+for SSE assembly.

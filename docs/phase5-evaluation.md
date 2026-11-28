@@ -1,4 +1,4 @@
-# Phase 5: Evaluation
+# Evaluation
 
 Run versioned tasks against an agent several times, check each final answer,
 and report outcomes, pass rates with their standard error, what kept each
@@ -109,6 +109,15 @@ trial, a function that a `ScriptedClient` calls in place of the API;
 with subagents passes them as `run_eval(..., subagents=...)`, so each trial
 closes its children and counts their usage.
 
+[Outcomes and resource evidence](phase16-trajectory.md) extends this harness through optional
+`prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
+after cleanup; grading errors stay outside the scored denominator. Trace metadata
+is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.
+
+[Benchmarks](phase25-benchmarks.md) builds on those callbacks: a coding task is validated before
+its trials and its patch graded on a fresh copy, as SWE-bench does, and a run is graded by the
+folder it leaves, as OSWorld and τ-bench grade a final state.
+
 ## Outcomes
 
 | Outcome | Raised or returned | Counts toward pass rates |
@@ -184,7 +193,7 @@ whether it failed, and its type from that call's result; a result cut to its
 size limit leaves `tool error` without a type. In the example, `add-nested`
 trial 2 and both `multiply` failures added and answered wrongly, the tight
 task ran out of turns three times, and the lost connection is unscored.
-[Phase 16](phase16-trajectory.md#which-failure-was-it) tells four failures of
+[Outcomes and resource evidence](phase16-trajectory.md#which-failure-was-it) tells four failures of
 one task apart that way.
 
 ## Usage
@@ -233,7 +242,7 @@ Running again adds new lines, and the report covers only the current run.
 
 ## Boundaries
 
-- The original task-file checks read the final answer. [Phase 16](phase16-trajectory.md)
+- The original task-file checks read the final answer. [Outcomes and resource evidence](phase16-trajectory.md)
   adds application-provided trajectory/environment graders, snapshots and reset callbacks.
 - Trials run one at a time, with no retry of errors; only a trial's own
   subagents run alongside it.
@@ -276,15 +285,4 @@ not theirs. It also reads traces to group failures by cause, which
 `failure_cause` does for the records this harness keeps.
 
 Read [evals.py](../agent/ext/evaluation/evals.py) for the runner and
-[09_eval.py](../examples/09_eval.py) for the example. Further extensions are
-listed in the [roadmap](../ROADMAP.md).
-
-
-[Phase 16](phase16-trajectory.md) extends this harness through optional
-`prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
-after cleanup; grading errors stay outside the scored denominator. Trace metadata
-is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.
-
-[Phase 25](phase25-benchmarks.md) builds on those callbacks: a coding task is validated before
-its trials and its patch graded on a fresh copy, as SWE-bench does, and a run is graded by the
-folder it leaves, as OSWorld and τ-bench grade a final state.
+[09_eval.py](../examples/09_eval.py) for the example.

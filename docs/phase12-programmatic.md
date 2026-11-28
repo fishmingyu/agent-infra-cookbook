@@ -1,4 +1,4 @@
-# Phase 12: Programmatic tools
+# Programmatic tools
 
 Move explicit orchestration and data reduction into bounded code while retaining tool policy.
 
@@ -13,9 +13,6 @@ After the [setup](../README.md#quickstart):
 ```bash
 uv run python -m examples.20_programmatic
 ```
-
-The scripted client makes the example deterministic; it demonstrates the harness
-contract, not a live model's competence. Tests check actual state and denied effects.
 
 ## How it works
 
@@ -43,23 +40,11 @@ agent = Agent(tools=program.tools())
 ProgramTools(tools, approve=..., check=..., max_steps=2000, max_calls=50) exposes run_program(code). The interpreter supports JSON literals, named variables, subscripts, numeric operations, if, bounded for, direct registered keyword calls, and bounded len/sum/range. Programs must assign result.
 
 Read the [implementation](../agent/ext/scale/program.py) and
-[contract reference](reference/programmatic.md). The owning layer is `agent/ext/`;
-it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
-
-## Reference and adaptation
-
-[Primary reference](https://www.anthropic.com/research/advanced-tool-use) supplies context for the mechanism.
-This cookbook's API, examples, fixtures and browser experiments are original teaching
-implementations with the explicit limits below; no reported performance improvement
-from another system is attributed to this implementation.
+[contract reference](reference/programmatic.md).
 
 ## Boundaries
 
 No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error.
-
-Keep world-facing validation in tool handlers and backends. A diagram or scripted
-success does not establish live-model reliability. See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.
 
 Text results retain their text type, even if they look like JSON. Truncated structured results stop the program instead of being treated as complete data.
 

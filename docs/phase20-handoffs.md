@@ -1,4 +1,4 @@
-# Phase 20: Handoffs
+# Handoffs
 
 One conversation, several roles. The model passes the conversation to another
 role by calling `transfer_to_<name>`, and from the next request that role's

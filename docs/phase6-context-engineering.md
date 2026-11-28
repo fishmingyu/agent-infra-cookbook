@@ -1,12 +1,12 @@
-# Phase 6: Context engineering
+# Context engineering
 
 An agent fails most often because the model did not get what it needed: the
 right instructions, the right tools, the right facts. Context engineering is
 deciding what each request sends, what each tool may see and do, and what is
 kept between requests and conversations.
 
-Phases 3 and 4 already fix most of it once per agent: a system prompt, a tool
-registry, the conversation and its summaries. This phase makes it depend on the
+[The agent loop](phase3-agent-loop.md) and [Context and sessions](phase4-context.md) already fix most of it once
+per agent: a system prompt, a tool registry, the conversation and its summaries. This chapter makes it depend on the
 run. A `Hook` changes one request, or refuses or rewrites one tool call, without
 changing what the run records; a run's `context` tells the hooks and the tools
 who and what the run is for.
@@ -209,6 +209,11 @@ batch is still recorded whole. A hook refuses; it cannot approve. A call marked
 `needs_approval` that a hook lets through still asks `approve`. Use [sandboxes](phase5-safety.md) to contain what
 a command may do; a hook that inspects arguments is a policy, not a boundary.
 
+For [background tools](phase7-async-tools.md), `after_tool` processes the dispatch
+receipt. Later completion redaction belongs to `AsyncTools.filter_result`, before
+completion content is retained or delivered. A pending function cannot modify an
+in-flight request or bypass the request's tool guard and approval policy.
+
 ## Pass the run's context
 
 `run(prompt, context=...)` hands one object to every hook, as `request.context`,
@@ -392,6 +397,21 @@ Hooks never add entries to the history themselves. An entry the runtime adds
 gets its own role, as `notice` and `compaction` do, so it can always be told
 apart from what the person and the model said.
 
+## Decide, assemble, then check
+
+The [request pipeline](reference/request-pipeline.md) puts model selection before
+context preparation. Run [example 48](../examples/48_request_pipeline.py): the
+first request discovers `read_calendar`, the complete tool batch commits its
+activation, and the second request offers it. Reopening the saved session keeps
+that activation even when its discovery messages are no longer in the model view.
+
+Register `Memory`, `Catalog`, `Capabilities`, `Budget` and `Trace` once in
+`Agent(extensions=[...])`. Prompt/tool contributions precede compaction, permission
+sets intersect, transforms rebuild from the compacted view, and budget checks
+read the final calibrated size. `route` chooses the model once for that request;
+`summary_model` chooses transcript summaries. Existing hooks remain compatible,
+with a deprecation warning for changing the model during request mutation.
+
 ## Boundaries
 
 - Hooks are Python code inside the runtime's boundaries: their return values are
@@ -410,25 +430,4 @@ See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
 Read [loop.py](../agent/loop.py) for `Request` and `Hook`,
 [registry.py](../agent/tools/registry.py) for `only()`, the tool check and
 `run_context()`, [output.py](../agent/model/output.py) for the schema check and
-[memory.py](../agent/ext/memory/memory.py) for long-term memory. The [roadmap](../ROADMAP.md) lists what comes next.
-
-
-For [background tools](phase7-async-tools.md), `after_tool` processes the dispatch
-receipt. Later completion redaction belongs to `AsyncTools.filter_result`, before
-completion content is retained or delivered. A pending function cannot modify an
-in-flight request or bypass the request's tool guard and approval policy.
-
-## Decide, assemble, then check
-
-The [request pipeline](reference/request-pipeline.md) puts model selection before
-context preparation. Run [example 48](../examples/48_request_pipeline.py): the
-first request discovers `read_calendar`, the complete tool batch commits its
-activation, and the second request offers it. Reopening the saved session keeps
-that activation even when its discovery messages are no longer in the model view.
-
-Register `Memory`, `Catalog`, `Capabilities`, `Budget` and `Trace` once in
-`Agent(extensions=[...])`. Prompt/tool contributions precede compaction, permission
-sets intersect, transforms rebuild from the compacted view, and budget checks
-read the final calibrated size. `route` chooses the model once for that request;
-`summary_model` chooses transcript summaries. Existing hooks remain compatible,
-with a deprecation warning for changing the model during request mutation.
+[memory.py](../agent/ext/memory/memory.py) for long-term memory.

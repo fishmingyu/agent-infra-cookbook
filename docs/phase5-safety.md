@@ -1,4 +1,4 @@
-# Phase 5: Sandbox & Safety
+# Sandbox and safety
 
 Let the model use tools with side effects, within limits: ask a person before
 marked calls run, keep the web tools away from internal addresses, and run
@@ -222,5 +222,3 @@ bubblewrap and Docker sandboxes on Linux; the Seatbelt tests run only when the
 suite runs on a Mac. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.
-Next: [Phase 5: Evaluation](phase5-evaluation.md); further extensions are listed
-in the [roadmap](../ROADMAP.md).

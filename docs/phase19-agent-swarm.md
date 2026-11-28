@@ -1,4 +1,4 @@
-# Phase 19: Agent swarm
+# Agent swarm
 
 One task and a list of items start one child per item, a few at a time, and the
 parent gets back one table of answers in item order.
@@ -262,7 +262,7 @@ and a failed child is a row that says why.
 The name means something else elsewhere. OpenAI's
 [Swarm](https://github.com/openai/swarm/blob/6af0b4caf37dca4526dfd98e9fbd8ce36e7eeb22/README.md),
 now replaced by its Agents SDK, is built on agents and handoffs: an agent passes
-the conversation to another, which is [phase 20](phase20-handoffs.md) here.
+the conversation to another, which this cookbook teaches in [Handoffs](phase20-handoffs.md).
 
 Read [swarm.py](../agent/ext/agents/swarm.py) for the implementation,
 [51_agent_swarm.py](../examples/51_agent_swarm.py) for the example and the

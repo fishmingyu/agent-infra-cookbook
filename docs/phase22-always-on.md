@@ -1,4 +1,4 @@
-# Phase 22: Always-on agents
+# Always-on agents
 
 An agent that keeps one conversation open with no one at the keyboard: it
 sleeps until a schedule or an event wakes it, runs one turn, and sleeps again.
@@ -165,7 +165,7 @@ in the process. What it runs is a normal session run, so it combines with
 [durable execution](phase8-durable.md) through the session:
 
 - Give it a `DurableSession` and every turn's tool calls are journaled before
-  they run, as phase 8 describes. A wake's notices are a complete batch, stored
+  they run, as [Durable execution](phase8-durable.md) describes. A wake's notices are a complete batch, stored
   before the turn's first request.
 - After a crash, the session may hold an unfinished tool batch. A runner made
   on such a session refuses it: a wake stored now would stand in front of the

@@ -1,4 +1,4 @@
-# Phase 3: Agent Loop
+# The agent loop
 
 Feed tool results back to the model so it can use them in another call or a
 final answer. The loop repeats **request → execute → append results** until it
@@ -78,7 +78,7 @@ print(result.content)
 
 `Agent.from_files()` reads [config/tools.json](../config/tools.json) and
 [config/system.md](../config/system.md) once. `Agent.run()` starts a fresh task;
-[Phase 4](phase4-context.md) adds a session to keep history across user requests.
+[Context and sessions](phase4-context.md) adds a session to keep history across user requests.
 Use `tools_path` and `system_prompt_path` to load different files, or construct
 `Agent(tools=my_tools, system_prompt="My instructions.")` directly.
 
@@ -131,7 +131,7 @@ summarizes their results:
 Agent Infra Cookbook is in Phase 2: define tools, execute calls, access APIs and web pages.
 ```
 
-The fixture describes the Phase 2 tool layer. This Phase 3 example adds the
+The fixture page describes the tool layer of [Tools](phase2-tools.md); this example adds the
 feedback loop. Without `--offline`, it reads GitHub's CPython repository API and
 `https://www.python.org/`; use `--api-url` and `--page-url` to change the sources.
 The [HTTP safety boundaries](reference/tools.md#safety-boundaries) apply; offline mode
@@ -148,4 +148,4 @@ lets the tools reach its local fixture with `private_addresses_allowed()`.
 
 See the [agent loop reference](reference/agent-loop.md) for stop rules, events,
 configuration precedence and error recovery, and [runtime.py](../agent/runtime.py)
-for the wrapper. Next: [Phase 4: Context](phase4-context.md).
+for the wrapper.

@@ -1,4 +1,4 @@
-# Phase 5: Subagents
+# Subagents
 
 A parent agent starts child agents that work in background threads while it
 keeps going, then waits for them or hears from them when they stop.
@@ -297,6 +297,33 @@ its next request.)`. After Ctrl+C it names the children still running, such as
 `1 subagent still running (agent-1); /cancel stops them.`; `/cancel` stops them
 all without leaving the chat, and exiting cancels them too.
 
+## Keep children across a restart
+
+The separate [child journal](reference/children.md) persists membership,
+accepted follow-ups and activation outcomes. It admits work before a bounded
+host dispatch, keeps each child's input queue ordered and resumes its
+`DurableSession`. Outcome and parent outbox insertion commit together;
+structured notice ids acknowledge delivery only after parent session storage.
+Unknown unsafe effects remain uncertain until host reconciliation.
+
+![Child identity, input queue, activations and parent delivery](assets/durable-children.svg)
+
+Run `uv run python -m examples.32_durable_children` for concurrent offline
+children and a follow-up resumed after reopening. The host supplies its
+executor, current context and cancellation. Persistent identity and live
+execution have separate lifetimes; ordinary `Subagents` threads are not restored.
+
+The [owned child tree](reference/child-tree.md) composes the durable child and
+branch journals for local nested delegation. It keeps creation ancestry,
+invocation authority and each input's reply destination separate. All depths
+share one activation bound; a creator becoming idle does not erase its
+descendants. Switching the displayed root branch cannot retarget accepted work.
+
+Run `uv run python -m examples.39_child_tree`.
+This host-driven composition is separate from the in-memory `Subagents` helper
+above. Original/current replay consent, current guards and exact approval still
+apply; closing a subtree is not proof its external effects stopped.
+
 ## Boundaries
 
 - Children are threads in one process. A request in progress cannot be stopped,
@@ -313,35 +340,6 @@ all without leaving the chat, and exiting cancels them too.
 - A message sent with `send_agent` waits for the child's next request; it never
   stops a tool call or a request in progress. The parent cannot hand the
   conversation over, and a child never sees the parent's history.
-
-## Which parts of a child should survive a process restart?
-
-The separate [child journal](reference/children.md) persists membership,
-accepted follow-ups and activation outcomes. It admits work before a bounded
-host dispatch, keeps each child's input queue ordered and resumes its
-`DurableSession`. Outcome and parent outbox insertion commit together;
-structured notice ids acknowledge delivery only after parent session storage.
-Unknown unsafe effects remain uncertain until host reconciliation.
-
-![Child identity, input queue, activations and parent delivery](assets/durable-children.svg)
-
-Run `uv run python -m examples.32_durable_children` for concurrent offline
-children and a follow-up resumed after reopening. The host supplies its
-executor, current context and cancellation. Persistent identity and live
-execution have separate lifetimes; ordinary `Subagents` threads are not restored.
-
-## Keep descendants and reply destinations across a restart
-
-The [owned child tree](reference/child-tree.md) composes the durable child and
-branch journals for local nested delegation. It keeps creation ancestry,
-invocation authority and each input's reply destination separate. All depths
-share one activation bound; a creator becoming idle does not erase its
-descendants. Switching the displayed root branch cannot retarget accepted work.
-
-Run `examples.39_child_tree`.
-This host-driven composition is separate from the in-memory `Subagents` helper
-above. Original/current replay consent, current guards and exact approval still
-apply; closing a subtree is not proof its external effects stopped.
 
 ## Design notes
 

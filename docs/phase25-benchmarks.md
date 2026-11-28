@@ -1,6 +1,6 @@
-# Phase 25: Benchmarks: resolved, and the final state
+# Benchmarks
 
-A benchmark score is worth what its tasks and its grader are worth. This phase
+A benchmark score is worth what its tasks and its grader are worth. This chapter
 builds the two graders that agent benchmarks use, SWE-bench's for a coding task
 and OSWorld's and τ-bench's for the state a run leaves, and the checks that come
 before either is trusted: the task's own tests, the checker on states it must
@@ -8,8 +8,8 @@ fail, an agent that does nothing, and one that takes a shortcut.
 
 ## The question
 
-[Phase 5](phase5-evaluation.md) runs tasks and counts outcomes, and
-[Phase 16](phase16-trajectory.md) grades what a run did to the world. Neither
+[Evaluation](phase5-evaluation.md) runs tasks and counts outcomes, and
+[Outcomes and resource evidence](phase16-trajectory.md) grades what a run did to the world. Neither
 asks whether the task itself is sound, or whether the agent could reach its
 grader. The report assistant's export module leaves out the first expense. If an
 agent can edit the test that would catch it, or leave a results file the grader

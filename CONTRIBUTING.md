@@ -51,8 +51,8 @@ serve it with `uv run python scripts/build_book.py serve` and open `http://127.0
   and a run's record lives on its `Run`. The list is in [docs/design.md](docs/design.md).
 - **Readable first.** People learn from this code: keep the main path short and the hardening at the boundaries. A
   docstring states the contract; history and provider quirks go in `docs/reference/`.
-- **Docs in the same pull request.** A change to behavior updates its phase doc, `docs/reference/`, `docs/design.md`
-  for a layer or contract, and the README's table or layout.
+- **Docs in the same pull request.** A change to behavior updates its chapter in `docs/`, `docs/reference/`,
+  `docs/design.md` for a layer or contract, and the README's stage table or layout.
 - **The book** follows [DESIGN.md](DESIGN.md), and its tests (`tests/book_*.test.mjs`) hold its writing rules: a
   section's length, a table's leads, curly apostrophes.
 
@@ -60,12 +60,12 @@ serve it with `uv run python scripts/build_book.py serve` and open `http://127.0
 
 **A capability or a phase.** Follow [add-capability](.agents/skills/add-capability/SKILL.md): pick the owning layer,
 write the contract down, check only at boundaries, then add the code, an offline example `examples/NN_name.py` with a
-test that pins its output, tests through the public interface, and the docs, including the phase table in the README
-and [ROADMAP.md](ROADMAP.md).
+test that pins its output, tests through the public interface, and the docs, including its row in the README's stage
+table and [ROADMAP.md](ROADMAP.md).
 
 **A lesson.** Read the [teaching design](docs/learning-design.md) and the
 [book reference](docs/reference/learning-book.md) first. A lesson lives in `book/learn/curriculum.json`, its figure
-plays what its example runs, and it links the code and the phase doc behind it.
+plays what its example runs, and it links the code and the chapter behind it.
 
 **A reading.** A lesson's "In other agents" names a few pages from other agents: whose page it is, its point in a
 title, and the link. A new site goes into the list in `tests/book_learning.test.mjs`, with a line on why.

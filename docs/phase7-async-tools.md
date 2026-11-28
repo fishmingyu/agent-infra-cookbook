@@ -1,8 +1,8 @@
-# Phase 7: Asynchronous tools
+# Asynchronous tools
 
 Run functions in background threads while the same parent agent continues making
 model requests. Consume the first useful completion instead of waiting for the
-slowest member of a batch. This phase implements **turn-boundary delivery**;
+slowest member of a batch. This chapter implements **turn-boundary delivery**;
 it does not modify a model's token stream.
 
 ## Run it
