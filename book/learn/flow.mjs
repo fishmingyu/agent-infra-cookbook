@@ -3548,7 +3548,8 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
           escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
     <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
-      : ` role="tabpanel" id="flow-panel-${viewId}"
+      // A place's panel keeps the name its tab gives it; where it scrolls it is a stop all the same (edges.mjs).
+      : ` role="tabpanel" id="flow-panel-${viewId}" data-scroll-name=""
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>
@@ -3959,8 +3960,11 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       seek(move);
       return;
     }
-    // A figure of places goes from place to place from its tabs, which are a tab list of their own.
+    // A figure of places goes from place to place from its tabs, which are a tab list of their own. A stage that
+    // scrolls keeps its arrows, which scroll it, as a lesson diagram's does: a phone's stage took them to step the
+    // figure, or to change the place, and could not be scrolled by the keyboard (R9-01, safety and tools).
     if (event.defaultPrevented || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (event.target.closest(".flow-viewport")) return;
     event.preventDefault();
     if (timeline) seek(position() + (event.key === "ArrowRight" ? 1 : -1));
     else enter(Math.max(0, Math.min(last, stage + (event.key === "ArrowRight" ? 1 : -1))));

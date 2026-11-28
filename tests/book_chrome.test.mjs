@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { codeCardMarkup, linesLabel, mergeRanges } from "../book/learn/code-card.mjs";
+import { scrollerRole } from "../book/learn/edges.mjs";
 import { actorOf } from "../book/learn/film-kit.mjs";
 import { events, films } from "../book/learn/films.mjs";
 import { flowMarkup } from "../book/learn/flow.mjs";
@@ -51,12 +52,17 @@ test("every tab list in the book is one: its role, one Tab stop, and the helper'
       assert.equal((list.match(/tabindex="-1"/g) ?? []).length, tabs.length - 1, name);
     }
   }
-  // A figure of places is a tab list over its stage, the panel the chosen place labels.
+  // A figure of places is a tab list over its stage, the panel the chosen place labels. Where the panel scrolls, as on
+  // a phone, it is a stop by that name too (`data-scroll-name=""`, edges.mjs), whose arrows scroll it.
   for (const id of ["hooks", "mcp"]) {
     const figure = lists[id];
-    assert.match(figure, new RegExp(`role="tabpanel" id="flow-panel-${id}"\\s+aria-labelledby="flow-tab-${id}-0"`));
+    assert.match(figure, new RegExp(`role="tabpanel" id="flow-panel-${id}" data-scroll-name=""\\s+aria-labelledby="flow-tab-${id}-0"`));
     assert.ok(!figure.includes('aria-current="step"'), id);
   }
+  // A flow's arrow keys step the figure, or change its place, from anywhere in it but its stage, which they scroll
+  // (R9-01, safety and tools: on a phone they stepped the figure and the stage could not be scrolled by the keyboard).
+  assert.match(learn("flow.mjs"), /if \(event\.defaultPrevented \|\| !\["ArrowLeft", "ArrowRight"\]\.includes\(event\.key\)\) return;\n\s+if \(event\.target\.closest\("\.flow-viewport"\)\) return;\n\s+event\.preventDefault\(\);/);
+  assert.deepEqual(scrollerRole("", true), { tabindex: "0" });
   // Every script that draws one uses the helper, and none keeps a key handler of its own.
   for (const name of ["request-ui.mjs", "stream-replay.mjs", "code-card.mjs", "flow.mjs"]) {
     const source = learn(name);
