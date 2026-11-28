@@ -248,32 +248,19 @@ const tallTips = (ids) => ids.slice(1).map((id) => {
   const [dir, x] = [tallWay(ids), TALL.at], y = TALL.y[id] + (tallWay(ids) > 0 ? -3 : 47);
   return `M${x - 4.5} ${y - dir * 7}L${x} ${y}L${x + 4.5} ${y - dir * 7}`;
 }).join("");
-// One stream, drawn twice, over the parts and under them. It is a thin line of the accent inside two soft halos,
-// each a blurred copy of the line, so the light falls away evenly from it. It is uncovered from its first part to
-// its last behind a head of light with a fading tail: the head is three strokes that end at one point, each
-// shorter and paler than the one under it. What uncovers it is blurred too, so its end fades in and is never a
-// cut across the glow. Nothing along the line repeats.
+// One stream, drawn twice, over the parts and under them: a thin solid line of the accent, as every figure draws what
+// runs now, and nothing glows (DESIGN.md). It is uncovered from its first part to its last, the heads of its arrows
+// with it, so it is seen to go from one part to the next. Nothing along the line repeats.
 const flowStream = (ids, which, tall = false) => {
-  // The column stands its first part near its top, so its glow and the light that uncovers it reach further out.
+  // The column stands its first part near its top, so what uncovers it reaches further out.
   const [edge, width, height] = tall ? [64, TALL.width + 128, TALL.height + 128] : [24, 944, 170];
-  const [key, routes, area] = [`sf-flow-${which}-${ids.join("-")}${tall ? "-tall" : ""}`,
-    [true, false].map((side) => tall ? tallRoute(ids, side) : flowRoute(ids, which, side)),
-    `filterUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}"`];
+  const [key, routes] = [`sf-flow-${which}-${ids.join("-")}${tall ? "-tall" : ""}`,
+    [true, false].map((side) => tall ? tallRoute(ids, side) : flowRoute(ids, which, side))];
   const each = (name, more = "") => routes.map((d) => `<path class="${name}"${more} d="${d}"/>`).join("");
-  // The heads of its arrows glow with the line that reaches them.
   const tips = `<path class="is-tip" d="${tall ? tallTips(ids) : flowTips(ids, which)}"/>`;
-  return `<filter id="${key}-soft" ${area}><feGaussianBlur stdDeviation="1.6"/></filter>
-    <filter id="${key}-wide" ${area}><feGaussianBlur stdDeviation="5"/></filter>
-    <filter id="${key}-edge" ${area}><feGaussianBlur stdDeviation="4"/></filter>
-    <mask id="${key}" maskUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}"><g filter="url(#${key}-edge)">${
-      each(`is-reveal is-${which}`, ' pathLength="100"')}</g></mask>
-    <g class="sf-run is-${which}" mask="url(#${key})">
-      <g class="is-halo" filter="url(#${key}-wide)">${each("is-line")}${tips}</g>
-      <g class="is-aura" filter="url(#${key}-soft)">${each("is-line")}${tips}</g>
-      ${each("is-stream")}${tips}
-      <g class="is-head is-${which}" filter="url(#${key}-soft)">${[14, 8, 3].map((length, layer) =>
-        each(`is-light is-layer-${layer}`, ` pathLength="100" style="--length:${length}"`)).join("")}</g>
-    </g>`;
+  return `<mask id="${key}" maskUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}">${
+    each(`is-reveal is-${which}`, ' pathLength="100"')}</mask>
+    <g class="sf-run is-${which}" mask="url(#${key})">${each("is-stream")}${tips}</g>`;
 };
 // What Tools holds stands under it, a tool a line. One in `fresh` is put there by the stream that ends in Tools:
 // it comes in as that stream arrives.

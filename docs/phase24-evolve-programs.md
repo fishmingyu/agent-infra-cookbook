@@ -236,6 +236,7 @@ Open archive: 38 proposals, 8,390 tokens, 30 routes kept
   7.....
   best a1: 1 U, ends at (0, 2), score 0.79
   reached the mail room: no
+  parents drawn from past the wall's end: 3 of 38
 Grid: 38 proposals, 8,412 tokens, 6 routes kept
   1.1.1.
   ####..
@@ -243,21 +244,47 @@ Grid: 38 proposals, 8,412 tokens, 6 routes kept
   S.....
   best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95
   reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L
+  parents drawn from past the wall's end: 19 of 38
   its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) <- g1 ends at (0, 2)
-The same two searches on 100 more seeds, 8,500 tokens each, graded in this process
-  open archive: reached the mail room on 15 of 100
-  grid: reached the mail room on 67 of 100
+On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail room:
+  open archive: 15 of 100
+  grid by the block where a route ends: 67 of 100
+  grid by the rightmost column a route reaches: 43 of 100
+  grid by the number of legs: 7 of 100
+  grid by code length, in 10 bins of 70 characters: 0 of 100
 ```
 
-A number is how many kept routes end on that square, `+` ten or more. The open
-archive's routes pile up under the wall. The grid's winner came from g9, at the
-wall's far end, which scored half what g1 did; in the grid it only had to beat
-g7 in its own block, while a pool ranked by score keeps drawing g1 and its kin. Each child of the two traced searches runs in the sandbox; the sweep
-grades the route itself in this process, the same walk the stage's grader does.
-The scripted model stands in for an LLM, so this measures the program database,
-not a model. On the bin-packing rule of example 62 a grid finds nothing a pool
-does not: there the best rule is a small change to best fit, and no kind that
-scores lower leads anywhere better.
+A number is how many kept routes end on that square, `+` ten or more. Both
+databases keep routes past the wall's end; the open archive holds five there.
+They differ in the draw. Ranked by score over one plus children, the open
+archive took a parent from past the wall's end for 3 of its 38 proposals, since
+the routes under the wall score higher; drawing every block alike, the grid did
+for 19, and g17 came of that line, through g9, which scored half what g1 did.
+Each child of the two traced searches runs in the sandbox; the sweep grades the
+route itself in this process, the same walk the stage's grader does, and stops
+each search before the request that would pass its 8,500 tokens, as a
+`TokenLedger` would. The scripted model stands in for an LLM, so this measures
+the program database, not a model.
+
+### The axes are yours
+
+What makes a cell is the caller's choice, and the grid is only as good as it.
+The sweep runs the same grid four ways:
+
+| What makes a cell | Reached the mail room, of 100 seeds |
+| --- | --- |
+| The block where a route ends | 67: a route past the wall's end has a block of its own |
+| The rightmost column a route reaches | 43: a route that went right and came back under the wall scores higher, and takes the column |
+| The number of legs | 7: every length's best route ends under the wall or at the printer |
+| Code length, in 10 bins of 70 characters | 0: every route is about as long, so the grid is one or two cells |
+| No grid: the open archive | 15 |
+
+An axis that cannot tell the trap from the way out does no better than the
+open archive, and can do worse. Code length is what OpenEvolve's default
+complexity axis measures; with its diversity axis, also a property of the code,
+it knows nothing of the wall. On the bin-packing rule of example 62 no axis
+helps: the best rule is a small change to best fit, and no kind that scores
+lower leads anywhere better.
 
 ## An agent that edits itself
 

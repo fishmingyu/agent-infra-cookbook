@@ -465,10 +465,10 @@
 .sf-switch:has(input[value="1"]:checked) .sf-stack > [data-pick="1"],
 .sf-switch:has(input[value="2"]:checked) .sf-stack > [data-pick="2"] { visibility: visible; }
 /* Parts in a row and one stream at a time between them. Nothing joins the parts until a stream does: it draws its
-   own line and the heads of its arrows, and runs along the border of every part it meets. A stream is a thin line
-   of the accent in a glow that falls away evenly, uncovered from its first part to its last behind a head of light
-   with a fading tail; nothing along it repeats, so it never reads as a dashed line. Its name comes up over it as
-   it sets off. When it has arrived it fades and the stream back begins. One cycle is 7.6 seconds. */
+   own line and the heads of its arrows, and runs along the border of every part it meets, which rings the part in
+   the accent. A stream is a thin solid line of the accent, uncovered from its first part to its last; nothing
+   glows, as in every figure, and nothing along it repeats, so it never reads as a dashed line. Its name comes up
+   over it as it sets off. When it has arrived it fades and the stream back begins. One cycle is 7.6 seconds. */
 .sf-flowline { position: relative; }
 /* On a phone the parts stand in a column at their own size, and the stream runs down it: a row scaled to the column
    would leave its words too small to read. */
@@ -479,25 +479,7 @@
   .sf-flowline.is-tall > small, .sf-flowline.is-tall .sf-flow-tools .player-chip { font-size: var(--text-xs); }
 }
 .sf-flowline > svg { position: absolute; inset: 0; z-index: 2; overflow: visible; fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
-.sf-flowline .is-line, .sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); }
-.sf-flowline .is-halo { opacity: 0.3; }
-.sf-flowline .is-halo .is-line, .sf-flowline .is-halo .is-tip { stroke-width: 9; }
-.sf-flowline .is-aura { opacity: 0.5; }
-.sf-flowline .is-aura .is-line, .sf-flowline .is-aura .is-tip { stroke-width: 4; }
-.sf-flowline .is-stream, .sf-flowline .sf-run > .is-tip { stroke-width: 1.75; }
-/* The head: its strokes end at one point and each is shorter and paler than the one under it. */
-.sf-flowline .is-light { stroke-linecap: butt; stroke-dasharray: var(--length) 300; stroke-dashoffset: var(--length); opacity: 0; }
-.sf-flowline .is-layer-0 { stroke: color-mix(in srgb, var(--accent) 65%, #fff); stroke-width: 4; }
-.sf-flowline .is-layer-1 { stroke: color-mix(in srgb, var(--accent) 35%, #fff); stroke-width: 3.25; }
-.sf-flowline .is-layer-2 { stroke: #fff; stroke-width: 2.5; }
-.sf-flowline .is-head.is-out .is-light { animation: sf-head-out 7.6s linear infinite; }
-.sf-flowline .is-head.is-back .is-light { animation: sf-head-back 7.6s linear infinite; }
-/* A head is drawn only while its light runs: a blurred group with nothing lit in it leaves a dark square at the
-   drawing's corner in Chrome. */
-.sf-flowline .is-head.is-out { animation: sf-lit-out 7.6s linear infinite; }
-.sf-flowline .is-head.is-back { animation: sf-lit-back 7.6s linear infinite; }
-@keyframes sf-lit-out { 0%, 34.2% { visibility: visible; } 34.3%, 99.9% { visibility: hidden; } 100% { visibility: visible; } }
-@keyframes sf-lit-back { 0%, 43.3% { visibility: hidden; } 43.4%, 77.6% { visibility: visible; } 77.7%, 100% { visibility: hidden; } }
+.sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); stroke-width: 2; }
 .sf-flowline .is-reveal { stroke: #fff; stroke-width: 56; stroke-linecap: butt; stroke-dasharray: 100; stroke-dashoffset: 100; }
 .sf-flowline .is-reveal.is-out { animation: sf-reveal-out 7.6s linear infinite; }
 .sf-flowline .is-reveal.is-back { animation: sf-reveal-back 7.6s linear infinite; }
@@ -516,26 +498,14 @@
 .sf-flow-tools { position: absolute; z-index: 1; display: grid; justify-items: start; gap: 6px; width: 148px; padding-left: 8px; }
 .sf-flow-tools .player-chip { padding: 3px 8px; font: 400 var(--text-sm) / 1.2 var(--mono); }
 .sf-flow-tools .is-new { opacity: 0; animation: sf-register 7.6s linear infinite; animation-delay: calc(var(--i) * 0.3s); }
-/* The line and its head set off slowly, run and slow into the last part, on one curve so the head stays at the
-   line's end. */
+/* The line sets off slowly, runs and slows into the last part. */
 @keyframes sf-reveal-out {
   0% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
   30.3%, 42.1% { stroke-dashoffset: 0; } 42.2%, 100% { stroke-dashoffset: 100; }
 }
-@keyframes sf-head-out {
-  0% { stroke-dashoffset: var(--length); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
-  30.3% { stroke-dashoffset: calc(var(--length) - 100); opacity: 1; }
-  34.2%, 100% { stroke-dashoffset: calc(var(--length) - 100); opacity: 0; }
-}
 @keyframes sf-reveal-back {
   0%, 43.4% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
   73.7%, 99.9% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; }
-}
-@keyframes sf-head-back {
-  0%, 43.3% { stroke-dashoffset: var(--length); opacity: 0; }
-  43.4% { stroke-dashoffset: var(--length); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
-  73.7% { stroke-dashoffset: calc(var(--length) - 100); opacity: 1; }
-  77.6%, 100% { stroke-dashoffset: calc(var(--length) - 100); opacity: 0; }
 }
 @keyframes sf-run-out { 0%, 38.2% { opacity: 1; } 42.1%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes sf-run-back { 0%, 43.3% { opacity: 0; } 43.4%, 90.8% { opacity: 1; } 96.1%, 100% { opacity: 0; } }
@@ -554,15 +524,11 @@
   77.0%, 90.8% { opacity: 1; transform: none; }
   95.4%, 100% { opacity: 0; transform: none; }
 }
-/* Without motion the stream out stands whole in its glow, with no head, under its name, and Tools holds every tool.
+/* Without motion the stream out stands whole under its name, and Tools holds every tool.
    A moving picture rests so too once it has played its cycles on the screen (`data-motion="still"`, restLoops). */
 @media (prefers-reduced-motion: reduce) {
-  .sf-flowline .is-head { display: none; }
   .sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new { animation: none; }
   .sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new { stroke-dashoffset: 0; opacity: 1; }
-}
-.lead-figure[data-motion="still"] :is(.sf-flowline .is-head, .sf-flowline .is-head .is-light) {
-  display: none; animation: none;
 }
 .lead-figure[data-motion="still"]
   :is(.sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new) {

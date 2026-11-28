@@ -9,9 +9,11 @@ going round it is right under the mail room, and every route round it starts by 
 Two searches get the same token allowance. One keeps an open archive, every kept route, and draws parents by score
 over one plus children, as Evolve a Program does. The other keeps a MAP-Elites grid: the floor in 2 by 2 blocks,
 one route per block where routes end, the best of each, and parents drawn evenly from the blocks. Each child runs
-in a directory of its own under the sandbox. The same two searches then run on 100 more seeds with the same
-allowance, graded in this process from the route itself, to show that one run is not luck. The scripted model
-stands in for an LLM, so this measures the program database, not a model.
+in a directory of its own under the sandbox. Both keep routes past the wall's end; they differ in how often they
+draw one as a parent. The searches then run on 100 more seeds with the same allowance, graded in this process from
+the route itself, with the grid's cells chosen four ways: the block where a route ends, the rightmost column it
+reaches, its number of legs, and its code's length. The scripted model stands in for an LLM, so this measures the
+program database, not a model.
 """
 
 import ast
@@ -97,6 +99,30 @@ def block(candidate: Candidate) -> tuple[int, int]:
     return x // 2, y // 2
 
 
+def rightmost(candidate: Candidate) -> int:
+    """Another cell: the rightmost column a route reaches on its way."""
+    return max(walk(route_of(candidate.code)[:leg])[0] for leg in range(len(route_of(candidate.code)) + 1))
+
+
+def leg_count(candidate: Candidate) -> int:
+    """Another: how many legs a route has."""
+    return len(route_of(candidate.code))
+
+
+def code_length(candidate: Candidate) -> int:
+    """Another: the program's length in ten bins of 70 characters, the length OpenEvolve's complexity axis measures."""
+    return min(9, len(candidate.code) // 70)
+
+
+AXES = {  # what makes a cell, as the sweep names it
+    "the block where a route ends": block,
+    "the rightmost column a route reaches": rightmost,
+    "the number of legs": leg_count,
+    "code length, in 10 bins of 70 characters": code_length,
+}
+PAST = 4  # the two columns past the wall's end start here
+
+
 def route_of(code: str) -> list:
     return ast.literal_eval(ROUTE.search(code).group(1))
 
@@ -171,11 +197,11 @@ def arrived(children: list[Candidate]) -> Candidate | None:
     return next((c for c in children if c.scores and tuple(c.feedback["floor"]["end"]) == MAIL), None)
 
 
-def search(name, seed, evaluator, rng, usage, prefix, ledger=None, steps=None):
-    archive = Elites(block) if name == "grid" else Archive()
-    found = Search(ScriptedClient(scripted_model(random.Random(rng), usage)), "scripted", seed, evaluator, STAGES,
-                   prompt, parents=1, archive=archive, rng=rng, max_tokens=60, prefix=prefix)
-    return found, found.run(ledger=ledger, steps=steps)
+def search(cell, seed, evaluator, rng, usage, prefix) -> Search:
+    """A search over an open archive when `cell` is None, else over a grid of those cells."""
+    archive = Archive() if cell is None else Elites(cell)
+    return Search(ScriptedClient(scripted_model(random.Random(rng), usage)), "scripted", seed, evaluator, STAGES,
+                  prompt, parents=1, archive=archive, rng=rng, max_tokens=60, prefix=prefix)
 
 
 def ends_of(archive) -> dict[tuple[int, int], int]:
@@ -185,6 +211,16 @@ def ends_of(archive) -> dict[tuple[int, int], int]:
         end = tuple(kept.feedback["floor"]["end"])
         ends[end] = ends.get(end, 0) + 1
     return ends
+
+
+def within(found: Search, allowance: int) -> list[Candidate]:
+    """For the sweep: step until the next request, as large as the last, would pass `allowance`, as a TokenLedger
+    would refuse it, but kept in memory, since 500 searches would wait on a file's commits otherwise."""
+    made, spent = [], 0
+    while not made or spent + made[-1].tokens <= allowance:
+        made.append(found.step())
+        spent += made[-1].tokens
+    return made
 
 
 def floor_map(archive) -> list[str]:
@@ -216,10 +252,12 @@ def main(rng=2) -> dict:
             seed = evaluator.evaluate(Candidate("c0", PROGRAM), STAGES)
             print(f"Seed c0, no legs: ends at the printer {START}, {distance(START)} squares from the mail room, "
                   f"score {seed.score:.2f}")
-            for name, prefix in (("open archive", "a"), ("grid", "g")):
+            for name, prefix, cell in (("open archive", "a", None), ("grid", "g", block)):
                 usage = []
                 ledger = TokenLedger(Path(directory) / "tokens.db", name, TOKENS)
-                found, children = search(name, seed, evaluator, rng, usage, prefix, ledger=ledger)
+                found = search(cell, seed, evaluator, rng, usage, prefix)
+                children = found.run(ledger=ledger)
+                end = {c.id: c.feedback["floor"]["end"] for c in [seed, *children] if c.scores}
                 there = arrived(children)
                 print(f"{name.capitalize()}: {len(children)} proposals, {ledger.snapshot()['spent']:,} tokens, "
                       f"{len(found.archive)} routes kept")
@@ -229,6 +267,8 @@ def main(rng=2) -> dict:
                 print(f"  best {best.id}: {legs(route_of(best.code))}, ends at {tuple(best.feedback['floor']['end'])}"
                       f", score {best.score:.2f}")
                 print(f"  reached the mail room: {f'{there.id}, {legs(route_of(there.code))}' if there else 'no'}")
+                past = sum(end[child.parent][0] >= PAST for child in children)
+                print(f"  parents drawn from past the wall's end: {past} of {len(children)}")
                 if name == "grid" and there is not None:
                     line = {}
                     for child in children:
@@ -241,19 +281,23 @@ def main(rng=2) -> dict:
                                                       for c in path))
                 drawn[name] = {
                     "children": [{"id": c.id, "parent": c.parent, "route": route_of(c.code), "status": c.status,
-                                  "stage": c.stage, "end": c.feedback.get("floor", {}).get("end")} for c in children],
+                                  "stage": c.stage, "end": c.feedback.get("floor", {}).get("end"),
+                                  "score": c.scores.get("floor")} for c in children],
                     "kept": [c.id for c in found.archive], "arrived": there.id if there else None,
                     "ends": {f"{x},{y}": n for (x, y), n in sorted(ends_of(found.archive).items())},
                     "path": corners(route_of(there.code)) if there else None,
                     "cells": {f"{x},{y}": elite.id for (x, y), elite in found.archive.cells.items()}
                     if name == "grid" else None,
+                    # Each cell's elites in the order they took it, the last still holding it, with their scores.
+                    "history": {f"{x},{y}": [[c.id, c.score] for c in children if c.scores and block(c) == (x, y)
+                                             and c.stage != "elite"] for (x, y) in found.archive.cells}
+                    if name == "grid" else None,
                 }
-            print(f"The same two searches on {SWEEP} more seeds, {TOKENS:,} tokens each, graded in this process")
-            for name in ("open archive", "grid"):
-                reached = sum(arrived(search(name, seed, Walked(), more, [], name[0], ledger=TokenLedger(
-                    Path(directory) / "sweep.db", f"{name} {more}", TOKENS))[1]) is not None
-                    for more in range(1000, 1000 + SWEEP))
-                print(f"  {name}: reached the mail room on {reached} of {SWEEP}")
+            print(f"On {SWEEP} more seeds, {TOKENS:,} tokens each, graded in this process, reached the mail room:")
+            for name, cell in [("open archive", None), *((f"grid by {axis}", cell) for axis, cell in AXES.items())]:
+                reached = sum(arrived(within(search(cell, seed, Walked(), more, [], "s"), TOKENS)) is not None
+                              for more in range(1000, 1000 + SWEEP))
+                print(f"  {name}: {reached} of {SWEEP}")
         finally:
             sandbox.close()
     return drawn

@@ -146,7 +146,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // Each form is drawn as a row, and as a column for a phone; the row is read first.
   const [[discover, discoverTall], [call, callTall]] = picture.split(/<div data-pick="\d">/).slice(1)
     .map((form) => form.split('<div class="sf-flowline is-tall"'));
-  const streams = (form, which) => [...form.split(`class="sf-run is-${which}"`)[1].split("<filter")[0]
+  const streams = (form, which) => [...form.split(`class="sf-run is-${which}"`)[1].split("<mask")[0]
     .matchAll(/class="is-stream" d="([^"]+)"/g)].map((m) => m[1]);
   // Where a stream starts and ends, and how many parts it runs round: a part's edge is two quarter turns a side.
   // The part a stream leaves is not marked: the stream starts at that part's side and marks each part after it.
@@ -156,18 +156,14 @@ test("a lesson defines the words its figure uses before the figure", () => {
     // The server's tools are held by the names the model calls them by, mcp__<server>__<tool>; no call is code.
     assert.ok(form.includes(">MCP Server<") && !/tools\/|\(\)/.test(form));
     // One stream out and one back, each drawn over and under the parts, so two lines that part round a part. The
-    // stream lies on each part's own border, a pixel inside its box, and is a solid line with lights running down it.
+    // stream lies on each part's own border, a pixel inside its box, and is a solid line uncovered along its way.
     for (const which of ["out", "back"]) {
       assert.equal(streams(form, which).length, 2, which);
       assert.equal(form.split(`class="is-reveal is-${which}"`).length - 1, 2, which);
     }
-    // A stream glows by blurred copies of its line, and flows by one head of light with a fading tail: three
-    // strokes, each shorter than the one under it. Nothing along it repeats, so it is no dashed line.
-    assert.ok(form.includes("<feGaussianBlur") && !form.includes("is-spark") && !/stroke-dasharray/.test(form));
-    for (const which of ["out", "back"]) {
-      const head = form.split(`class="is-head is-${which}"`)[1].split("</g>")[0];
-      assert.deepEqual([...head.matchAll(/--length:(\d+)/g)].map((m) => Number(m[1])), [14, 14, 8, 8, 3, 3], which);
-    }
+    // Nothing glows, as in every figure: no blurred copy of the line, no halo and no head of light. Nothing along
+    // it repeats, so it is no dashed line.
+    assert.ok(!/feGaussianBlur|filter=|is-halo|is-aura|is-head|is-spark/.test(form) && !/stroke-dasharray/.test(form));
   }
   // Discover: the MCP Client asks the server, and what comes back passes the client and ends in Tools. The Loop
   // has no hand in it. Call: from the Loop round Tools and the client to the server, and back to the Loop.
@@ -180,7 +176,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   for (const form of [discover, call]) {
     assert.ok(!form.includes("is-bed"));
     assert.deepEqual(["out", "back"].map((which) => Number(streams(form, which)[0].match(/^M\d+ (\d+)/)[1])), [62, 62]);
-    assert.equal(form.split('class="is-tip"').length - 1, 6);
+    assert.equal(form.split('class="is-tip"').length - 1, 2);
   }
   const tips = (form, which) => form.split(`class="sf-run is-${which}"`)[1].match(/class="is-tip" d="([^"]+)"/)[1].split("M").length - 1;
   assert.deepEqual([tips(discover, "out"), tips(discover, "back"), tips(call, "out"), tips(call, "back")], [1, 2, 3, 3]);
@@ -199,16 +195,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // part's two sides: the same streams, the same heads, the same tools and names, and no word scaled down.
   const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.match(css, /@media \(max-width: 600px\) \{\n {2}\.sf-flowline\.is-wide \{ display: none; \}\n {2}\.sf-flowline\.is-tall \{ display: block; \}/);
-  // A head of light is drawn only while it runs, the same share of the cycle as its lights: a blurred group with
-  // nothing lit in it leaves a dark square at the drawing's corner.
-  // A keyframes rule, up to the next rule or comment.
-  const frames = (name) => css.slice(css.indexOf(`@keyframes ${name} `)).split(/\n(?=[@.]|\/\*)/)[0];
-  assert.match(css, /\.sf-flowline \.is-head\.is-out \{ animation: sf-lit-out 7\.6s linear infinite; \}/);
-  assert.match(css, /\.sf-flowline \.is-head\.is-back \{ animation: sf-lit-back 7\.6s linear infinite; \}/);
-  assert.match(frames("sf-head-out"), /34\.2%, 100% \{[^}]*opacity: 0/);
-  assert.match(frames("sf-lit-out"), /0%, 34\.2% \{ visibility: visible; \} 34\.3%, 99\.9% \{ visibility: hidden; \}/);
-  assert.match(frames("sf-head-back"), /0%, 43\.3% \{[^}]*opacity: 0;[\s\S]*77\.6%, 100% \{[^}]*opacity: 0/);
-  assert.match(frames("sf-lit-back"), /0%, 43\.3% \{ visibility: hidden; \} 43\.4%, 77\.6% \{ visibility: visible; \}/);
+  // The stream is a solid line of the accent, and the stylesheet draws no glow, halo or head for it.
+  assert.match(css, /\.sf-flowline \.is-stream, \.sf-flowline \.is-tip \{ stroke: var\(--accent\); stroke-width: 2; \}/);
+  assert.ok(!/is-halo|is-aura|is-head|is-light|sf-lit-|sf-head-/.test(css));
   const down = (d) => [Number(d.match(/^M\d+ (\d+)/)[1]), Number(d.match(/H\d+$/) && d.match(/ (\d+)H\d+$/)[1]), d.split("Q").length - 1];
   assert.deepEqual(streams(discoverTall, "out").map(down), [[303, 391, 2], [303, 391, 2]]);
   assert.deepEqual(streams(discoverTall, "back").map(down), [[349, 113, 4], [349, 113, 4]]);
@@ -217,10 +206,10 @@ test("a lesson defines the words its figure uses before the figure", () => {
   for (const [wide, tall] of [[discover, discoverTall], [call, callTall]]) {
     assert.deepEqual(tools(tall), tools(wide));
     for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(tall.includes(`</svg>${part}</span>`), part);
-    assert.equal(tall.split('class="is-tip"').length - 1, 6);
+    assert.equal(tall.split('class="is-tip"').length - 1, 2);
     assert.deepEqual([...tall.matchAll(/<small class="is-\w+"[^>]*>([^<]+)</g)].map((m) => m[1]),
       [...wide.matchAll(/<small class="is-\w+"[^>]*>([^<]+)</g)].map((m) => m[1]));
-    // Its own ids, so the row's masks and filters never stand in for the column's.
+    // Its own ids, so the row's masks never stand in for the column's.
     assert.ok([...tall.matchAll(/id="(sf-flow-[^"]+)"/g)].every((m) => /-tall(-\w+)?$/.test(m[1])));
   }
   // What a part holds is drawn inside that part, under its mark and name: the tools a request offers and a tool's
