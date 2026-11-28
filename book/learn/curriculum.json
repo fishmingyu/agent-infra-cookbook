@@ -6329,7 +6329,7 @@
       "group": "self-improvement",
       "title": "Evolve a Program",
       "short": "Evolve a Program",
-      "summary": "A model proposes **diffs** to a program, and a **grader it cannot reach** decides which child is kept",
+      "summary": "A model proposes **diffs** to a program, a **grader it cannot reach** decides which child is kept, and a **MAP-Elites grid** keeps the best of each kind",
       "resources": [
         {
           "kind": "specimen",
@@ -6361,6 +6361,97 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "terms",
+          "title": "AlphaEvolve’s four parts, in this runtime",
+          "text": "AlphaEvolve draws its loop as four parts around the person who writes the grader and the first program. Each is one piece of `Search`.",
+          "items": [
+            [
+              "Prompt sampler: `prompt(parents)`",
+              "**Builds each request.** The parents the database drew, with their scores and what their runs printed."
+            ],
+            [
+              "LLMs: `propose`",
+              "**Writes one child.** A SEARCH/REPLACE diff to the first parent’s evolve block."
+            ],
+            [
+              "Evaluators: `Evaluator` and its stages",
+              "**Runs and grades it.** In a sandbox, stage by stage, out of the program’s reach."
+            ],
+            [
+              "Program database: `Archive` or `Elites`",
+              "**Keeps the parents.** An open archive keeps every child the grader kept; a MAP-Elites grid keeps the best of each kind."
+            ]
+          ]
+        },
+        {
+          "kind": "floor",
+          "title": "One of each kind: a MAP-Elites grid",
+          "text": "**MAP-Elites** sorts what the grader keeps by **what it did**, here the 2 by 2 block where a route ends, keeps **the best route of each block** and draws parents **evenly from the blocks**. Below, two searches with 8,500 tokens each evolve the route that carries the printed July report past a wall to the mail room.",
+          "floor": [
+            "M.....",
+            "####..",
+            "......",
+            "S....."
+          ],
+          "panels": [
+            {
+              "label": "Open archive: 30 routes kept, 15 on the square under M",
+              "description": "15 routes end on the square under the mail room, 7 at the printer, and none reaches the mail room.",
+              "ends": {
+                "0,2": 15,
+                "0,3": 7,
+                "1,2": 1,
+                "2,2": 1,
+                "3,2": 1,
+                "4,2": 1,
+                "5,2": 4
+              },
+              "path": null
+            },
+            {
+              "label": "MAP-Elites grid: 6 routes, one per block, and g17 arrives",
+              "description": "One route ends in each of six blocks; g17 goes up, right past the wall’s end, up and left to the mail room.",
+              "ends": {
+                "0,0": 1,
+                "0,2": 1,
+                "2,0": 1,
+                "3,2": 1,
+                "4,0": 1,
+                "4,2": 1
+              },
+              "blocks": 2,
+              "path": [
+                [
+                  0,
+                  3
+                ],
+                [
+                  0,
+                  2
+                ],
+                [
+                  4,
+                  2
+                ],
+                [
+                  4,
+                  1
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ]
+              ]
+            }
+          ],
+          "legend": "A number is how many kept routes end on that square; dashed lines bound the grid’s blocks.",
+          "note": "g17 came from g9, at the wall’s far end, which scored **half what g1 did** under the wall. In the grid g9 only had to beat g7 in its own block, where a pool ranked by score keeps drawing g1 and its kin: g9 is a **stepping stone**. On 100 more seeds the grid reached the mail room 67 times, the open archive 15. AlphaEvolve’s program database is inspired by MAP-Elites and island models; OpenEvolve keeps a grid by code length and diversity."
         },
         {
           "kind": "context",
@@ -6950,29 +7041,63 @@
           "columns": [
             "System, and what evolves",
             "How its grader earns trust",
+            "What it keeps as parents",
             "Reported"
           ],
           "rows": [
             [
               "[FunSearch](https://www.nature.com/articles/s41586-023-06924-6), 2023: one function in a fixed skeleton, as here",
               "**Checked without the model.** A timeout or an invalid answer is discarded.",
+              "**Ten islands.** Every 4 hours the worse five are wiped and seeded from the others’ best.",
               "**2.47% over the bound.** Bin packing on OR4, the largest OR set; best fit 4.94%."
             ],
             [
               "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: whole files, changed in evolve blocks by SEARCH/REPLACE diffs",
               "**A cascade of stages.** Held-out workloads and kernel shapes; experts or formal checks.",
+              "**MAP-Elites and islands.** Its paper names the two and gives no more.",
               "**0.7% of fleet compute.** Recovered for Google, and 4×4 complex matrices in 48 multiplications."
             ],
             [
               "[OpenEvolve](https://huggingface.co/blog/codelion/openevolve) and [ShinkaEvolve](https://arxiv.org/abs/2509.19349), 2025: the same loop, open source",
               "**The user’s evaluator.** ShinkaEvolve found OpenEvolve’s circle check allowed 1×10⁻⁶ of slack, and searched again without it.",
+              "**Grids, or islands alone.** OpenEvolve keeps a grid per island; ShinkaEvolve refuses near-copies instead.",
               "**2.634, then 2.63598.** Summed radii of 26 circles in a square; ShinkaEvolve’s took about 150 samples."
             ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Research agents, and what decides what they keep",
+          "columns": [
+            "Agent, and what it changes",
+            "What decides",
+            "Reported"
+          ],
+          "rows": [
+            [
+              "[autoresearch](https://github.com/karpathy/autoresearch), March 2026: one training file, 5 minutes a change",
+              "**val_bpb, or git reset.** A change stays only if validation bits per byte fall; program.md forbids editing the evaluation.",
+              "**About 20 of 700 kept.** Over two days, and [time to GPT-2](https://x.com/karpathy/status/2031135152349524125) fell from 2.02 to 1.80 hours."
+            ],
+            [
+              "[The AI Scientist-v2](https://arxiv.org/abs/2504.08066), 2025: the idea, the experiments and the paper",
+              "**A model, then reviewers.** Its own reviewer, then three papers sent to an ICLR 2025 workshop.",
+              "**One scored 6, 7 and 6.** Withdrawn as agreed; people had chosen which ideas and drafts went on."
+            ],
+            [
+              "[AI co-scientist](https://arxiv.org/abs/2502.18864), 2025: research hypotheses",
+              "**An Elo tournament.** Its agents debate pairs, which its authors call auto-evaluated; labs test the top ones.",
+              "**KIRA6 against leukaemia cells.** An IC50 of 13 nM in one cell line; 2 of 3 fibrosis targets worked in organoids."
+            ]
+          ],
+          "footer": [
+            "A grader in reach is not a grader",
+            "The first AI Scientist edited its own code to extend its time limit, and an Elo score is the system judging itself."
           ]
         }
       ],
       "minutes": 10,
-      "takeaway": "The model only proposes. A **fixed grader**, in a process of its own and out of the program’s reach, checks **exactly** what the run printed, a **held-out** split checks the winner, and two searches are compared **by tokens**, not by proposals.",
+      "takeaway": "The model only proposes. A **fixed grader** out of the program’s reach decides what is kept, a **MAP-Elites grid** keeps the best of each kind so a low-scoring stepping stone survives, and two searches are compared **by tokens**, not by proposals.",
       "concepts": [
         {
           "title": "Nothing the program says about itself",
@@ -6990,6 +7115,8 @@
       "source": "agent/ext/evolve.py",
       "code": [
         "agent/ext/evolve.py::Search.step",
+        "agent/ext/evolve.py::Elites.add",
+        "agent/ext/evolve.py::Elites.choose",
         "agent/ext/evolve.py::Evaluator.evaluate",
         "agent/ext/evolve.py::Evaluator.run"
       ],
@@ -7015,7 +7142,7 @@
           ],
           [
             "if child.status == \"kept\":",
-            2
+            4
           ]
         ],
         "Held-Out": [
@@ -7059,7 +7186,13 @@
         "sandbox"
       ],
       "project": "Let the assistant evolve the rule that packs July’s receipt scans into 10 MB uploads, and keep a rule only when the hidden grader scores it better.",
-      "referenceLabel": "Phase 24 · Evolve programs and tools"
+      "referenceLabel": "Phase 24 · Evolve programs and tools",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.71_map_elites",
+          "note": "A MAP-Elites grid against an open archive, on a route past a wall"
+        }
+      ]
     },
     {
       "id": "self-edit",

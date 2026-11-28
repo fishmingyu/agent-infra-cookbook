@@ -185,6 +185,44 @@ function specimen(block) {
     <h2>${emphasis(block.title)}</h2><div class="resource-parts">${parts}</div></section>`;
 }
 
+// A floor plan seen from above, once per program database: the walls, the printer S and the mail room M, how many of
+// the routes a database keeps end on each square, a grid's blocks as dashed lines, and the route that reached M. Its
+// numbers are examples/71_map_elites.py's, which a test checks.
+const SQUARE = 40;
+function floorPlan(floor, { ends = {}, blocks = 0, path = null }) {
+  const [w, h] = [floor[0].length, floor.length];
+  const centre = ([x, y]) => `${x * SQUARE + SQUARE / 2},${y * SQUARE + SQUARE / 2}`;
+  // The squares and their names first, then the blocks and the route, and the ends last, over the route they end.
+  const squares = floor.flatMap((row, y) => [...row].map((mark, x) => `<rect class="floor-square${
+    mark === "#" ? " is-wall" : ""}" x="${x * SQUARE}" y="${y * SQUARE}" width="${SQUARE}" height="${SQUARE}"/>${
+    mark === "S" || mark === "M"
+      ? `<text class="floor-name" x="${x * SQUARE + 4}" y="${y * SQUARE + 13}">${mark}</text>` : ""}`)).join("");
+  // A count stands a little below and right of the square's middle, clear of the name in its top left corner.
+  const counts = Object.entries(ends).map(([at, count]) => {
+    const [x, y] = at.split(",").map(Number);
+    const [cx, cy] = [x * SQUARE + SQUARE / 2 + 4, y * SQUARE + SQUARE / 2 + 4];
+    return `<circle class="floor-end" cx="${cx}" cy="${cy}" r="11"/><text class="floor-count" x="${cx}" y="${
+      cy + 4.5}">${count}</text>`;
+  }).join("");
+  const across = (count, size) => [...Array(Math.ceil(count / blocks) - 1)].map((_, i) => (i + 1) * blocks * size);
+  const lines = blocks ? across(w, SQUARE).map((x) => `<line class="floor-block" x1="${x}" y1="0" x2="${x}" y2="${
+    h * SQUARE}"/>`).join("") + across(h, SQUARE).map((y) => `<line class="floor-block" x1="0" y1="${y}" x2="${
+    w * SQUARE}" y2="${y}"/>`).join("") : "";
+  const route = path ? `<polyline class="floor-route" points="${path.map(centre).join(" ")}"/>` : "";
+  return `<svg class="floor-plan" viewBox="-1 -1 ${w * SQUARE + 2} ${h * SQUARE + 2}" aria-hidden="true">${squares}${
+    lines}${route}${counts}</svg>`;
+}
+
+function floor(block) {
+  const panels = block.panels.map((panel) => `<figure class="floor-panel" role="img" aria-label="${
+    plain(panel.label).replace(/"/g, "&quot;")}: ${plain(panel.description).replace(/"/g, "&quot;")}">
+      <figcaption>${emphasis(panel.label)}</figcaption>${floorPlan(block.floor, panel)}</figure>`).join("");
+  return `<section class="resource-floor"><h2>${emphasis(block.title)}</h2>
+    ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="floor-panels">${panels}</div>
+    ${block.legend ? `<p class="floor-legend">${emphasis(block.legend)}</p>` : ""}
+    ${block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
+}
+
 function resource(block, id) {
   switch (block.kind) {
     case "pair":
@@ -193,6 +231,9 @@ function resource(block, id) {
       return specimen(block);
     case "comparison":
       return comparison(block);
+    // Program databases drawn on the floor plan their routes cross: Evolve a Program's MAP-Elites grid.
+    case "floor":
+      return floor(block);
     // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do. A term
     // is a row's name and its meaning a value: "Name: detail" and a leading bold span part as they do in a table.
     case "terms":

@@ -1281,3 +1281,40 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
     # the clustered standard error is sqrt(((1/3 - 2/3)² + (1 - 2/3)²) / (2 · 1)) = 1/3.
     assert scores['replay']['se'] == pytest.approx(1 / 3)
     assert scores['reader']['se'] == 0.0
+
+
+def test_map_elites_example_keeps_a_stepping_stone_the_open_archive_drowns_and_reaches_the_mail_room(capsys):
+    import re
+    from importlib import import_module
+    drawn = import_module('examples.71_map_elites').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"Sandbox: \w+", lines[0])
+    assert lines[1:] == [
+        'Seed c0, no legs: ends at the printer (0, 3), 3 squares from the mail room, score 0.70',
+        'Open archive: 38 proposals, 8,390 tokens, 30 routes kept',
+        '  M.....',
+        '  ####..',
+        '  +11114',
+        '  7.....',
+        '  best a1: 1 U, ends at (0, 2), score 0.79',
+        '  reached the mail room: no',
+        'Grid: 38 proposals, 8,412 tokens, 6 routes kept',
+        '  1.1.1.',
+        '  ####..',
+        '  1..11.',
+        '  S.....',
+        '  best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95',
+        '  reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L',
+        '  its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) '
+        '<- g1 ends at (0, 2)',
+        'The same two searches on 100 more seeds, 8,500 tokens each, graded in this process',
+        '  open archive: reached the mail room on 15 of 100',
+        '  grid: reached the mail room on 67 of 100']
+    # What the book draws: where the kept routes end, and the route that arrived, corner by corner.
+    assert drawn['open archive']['ends'] == {'0,2': 15, '0,3': 7, '1,2': 1, '2,2': 1, '3,2': 1, '4,2': 1, '5,2': 4}
+    assert drawn['grid']['path'] == [[0, 3], [0, 2], [4, 2], [4, 1], [4, 0], [0, 0]]
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
+    floor = next(block for block in lesson['resources'] if block['kind'] == 'floor')
+    assert [(panel['ends'], panel.get('path')) for panel in floor['panels']] == [
+        (drawn[name]['ends'], drawn[name]['path']) for name in ('open archive', 'grid')]

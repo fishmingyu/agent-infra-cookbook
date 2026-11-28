@@ -281,3 +281,30 @@
 @media (prefers-reduced-motion: reduce) {
   .sd-track i, .sd-w, .sd-rank, .sd-chunk, .sd-context { transition: none; }
 }
+
+/* Program databases on the floor plan their routes cross (Evolve a Program): two still pictures set against each
+   other, each under a short name with no frame and one line between them (DESIGN.md), one under the other on a phone.
+   A square is the sunken ground, a wall the strong line's colour, an end the accent with its count in the accent's
+   ink, the grid's blocks dashed and the route that arrived in the accent. A plan is never drawn narrower than 260px,
+   so its 13-unit words stay 13px or more. */
+.resource-floor { display: grid; gap: 14px; }
+.resource-floor > p { max-width: var(--measure); margin: 0; }
+.floor-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.floor-panel { margin: 0; padding: 4px 24px 8px 0; }
+.floor-panel + .floor-panel { padding-inline-start: 24px; border-inline-start: 1px solid var(--line); }
+.floor-panel figcaption { margin: 0 0 10px; color: var(--muted); font: 600 var(--text-xs) / 1.4 var(--sans); }
+.floor-plan { display: block; width: 100%; max-width: 360px; height: auto; }
+.floor-square { fill: var(--sunken); stroke: var(--surface); stroke-width: 2; }
+.floor-square.is-wall { fill: var(--line-strong); }
+.floor-name { fill: var(--muted); font: 600 13px var(--sans); }
+.floor-end { fill: var(--accent); }
+.floor-count { fill: var(--on-accent); font: 600 13px var(--sans); text-anchor: middle; }
+.floor-block { stroke: var(--wire); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.floor-route { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0.55; }
+.floor-legend { max-width: var(--measure); margin: 0; color: var(--muted); font-size: var(--text-sm); }
+/* Stacked on a phone, the line between the plans lies across, above the second. */
+@media (max-width: 600px) {
+  .floor-panel { padding: 4px 0 8px; }
+  .floor-panel + .floor-panel { padding: 16px 0 8px; border-inline-start: 0; border-top: 1px solid var(--line); }
+}

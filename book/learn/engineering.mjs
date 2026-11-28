@@ -358,7 +358,7 @@ const ORDER = [
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "resolved", "final-state"],
+  interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
   multi: ["subagents", "swarm", "handoffs", "coordination", "teams"],
   loop: ["loop", "planning", "testloop", "steering"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
@@ -368,7 +368,7 @@ export const PART_LESSONS = {
   mcp: ["mcp"],
   hooks: ["hooks"],
   memory: ["retrieval", "memory", "revisions", "indexes"],
-  sandbox: ["sandbox", "commands", "isolation", "evolve", "self-edit"],
+  sandbox: ["sandbox", "commands", "isolation", "self-edit"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
@@ -567,7 +567,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
-  const GATE = 176; // the sandbox's width, which holds five tabs and a change mark
+  const GATE = 176; // the sandbox's width, which holds four tabs and a change mark
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
@@ -597,9 +597,12 @@ function architecture(lessons = [], stage = null, done = new Set()) {
     nodes: [
       // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
       // a tool reaches out.
+      // Wider than the parts under it, so its eight tabs and the mark of the change Self-Improvement makes all fit
+      // on its top edge.
       part("interface", col.L, runtime.y - 24, "Interface", "", {
         family: "yours",
         edge: "Agent runtime",
+        w: W + 48,
         h: 48,
         questions: PART_LESSONS.interface,
       }),

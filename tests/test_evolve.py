@@ -9,8 +9,8 @@ import pytest
 
 from agent import ScriptedClient
 from agent.ext.budget import TokenLedger
-from agent.ext.evolve import (EVOLVE_BLOCK, Archive, Candidate, DiffError, Evaluator, Refused, Search, Stage,
-                              apply_diff, propose)
+from agent.ext.evolve import (EVOLVE_BLOCK, Archive, Candidate, DiffError, Elites, Evaluator, Refused, Search,
+                              Stage, apply_diff, propose)
 from agent.tools.shell.sandbox import DEFAULT_DOCKER_IMAGE, Bubblewrap, Docker, Sandbox, Seatbelt
 
 START, END = EVOLVE_BLOCK
@@ -81,6 +81,39 @@ def test_a_parent_is_drawn_by_score_over_one_plus_its_children():
     pair = archive.choose(rng, 2)
     assert sorted(c.id for c in pair) == ["a", "b"]  # distinct parents
     assert len(archive.choose(rng, 5)) == 2
+
+
+def placed(id, score, cell):
+    candidate = kept(id, score, code=f"{PROGRAM}# {id}\n")
+    candidate.feedback["full"] = cell
+    return candidate
+
+
+def test_a_grid_keeps_the_best_of_each_kind_and_a_kind_that_scores_low_keeps_its_cell():
+    grid = Elites(lambda candidate: candidate.feedback["full"])
+    assert grid.add(placed("a", 0.4, "left")) is None
+    assert grid.add(placed("b", 0.9, "right")) is None
+    # A candidate enters its own cell only by beating the elite there, and a tie keeps the elite.
+    assert grid.add(placed("c", 0.4, "left")) == "cell left holds a, which scores 0.4"
+    assert grid.add(placed("d", 0.6, "left")) is None
+    assert {cell: elite.id for cell, elite in grid.cells.items()} == {"left": "d", "right": "b"}
+    # The low kind is not dropped for the high one, however many candidates arrive: one elite per cell.
+    assert [elite.id for elite in grid] == ["b", "d"] and grid.best().id == "b" and len(grid) == 2
+    # Code it has graded is a copy whether or not it kept the cell: a, displaced by d, and c, refused, both are.
+    assert [grid.copy_of(f"{PROGRAM}# {id}\n") for id in "abcdx"] == ["a", "b", "c", "d", None]
+    with pytest.raises(ValueError, match="only a kept candidate"):
+        grid.add(Candidate("e", PROGRAM, status="refused"))
+
+
+def test_a_grid_draws_parents_evenly_from_its_cells_whatever_their_scores():
+    grid = Elites(lambda candidate: candidate.feedback["full"])
+    for candidate in (placed("low", 0.1, 0), placed("high", 0.9, 1)):
+        grid.add(candidate)
+    grid.children["low"] = 7  # an archive would weigh this; a grid does not
+    rng = random.Random(0)
+    drawn = [grid.choose(rng)[0].id for _ in range(900)]
+    assert 0.45 < drawn.count("low") / len(drawn) < 0.55
+    assert sorted(c.id for c in grid.choose(rng, 2)) == ["high", "low"] and len(grid.choose(rng, 5)) == 2
 
 
 # ---- evaluation ----
@@ -235,6 +268,21 @@ def test_a_step_applies_the_answer_to_the_first_parent_grades_the_child_and_reco
     assert [(r["id"], r["status"]) for r in lineage] == [("c1", "kept"), ("c2", "refused"), ("c3", "refused")]
     assert lineage[0]["diff"] == child.diff and lineage[0]["parent"] == "c0"
     assert sum(search.archive.children.values()) == 3
+
+
+def test_a_child_the_grader_keeps_is_refused_at_elite_when_its_cell_holds_one_as_good(tmp_path):
+    evaluator, stages, seed = search_parts(tmp_path)
+    client, _ = answering(diff("    return x", "    return x + x"), diff("    return x + x", "    return x * 2"))
+    grid = Elites(lambda candidate: "one")
+    search = Search(client, "scripted", seed, evaluator, stages, show, parents=1, archive=grid,
+                    lineage=tmp_path / "lineage.jsonl")
+    better = search.step()
+    assert better.status == "kept" and grid.cells == {"one": better}  # it took the seed's cell
+    tie = search.step()
+    assert tie.scores == {"full": 1.0}  # graded, and as good as the elite, which keeps its cell
+    assert (tie.status, tie.stage, tie.reason) == ("refused", "elite", "cell one holds c1, which scores 1")
+    lineage = [json.loads(line) for line in (tmp_path / "lineage.jsonl").read_text().splitlines()]
+    assert [(r["id"], r["status"], r["stage"]) for r in lineage] == [("c1", "kept", ""), ("c2", "refused", "elite")]
 
 
 def test_independent_sampling_asks_from_the_seed_every_time(tmp_path):
