@@ -6,9 +6,9 @@ import threading
 import pytest
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
-from agent.ext.always_on import KEY, TICK, WAKE, AlwaysOn
-from agent.ext.durable import DurableSession
-from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+from agent.ext.long_running.always_on import KEY, TICK, WAKE, AlwaysOn
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
 TASK = "Keep the July expense report up to date."
 

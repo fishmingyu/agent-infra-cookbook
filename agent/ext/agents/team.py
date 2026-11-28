@@ -27,7 +27,7 @@ from typing import Callable
 
 from agent.context.session import JSONSession
 from agent.errors import APIError, AgentError, Cancelled
-from agent.ext.subagents import APPROVAL_WAIT, CLOSE_WAIT, POLL, Subagent
+from agent.ext.agents.subagents import APPROVAL_WAIT, CLOSE_WAIT, POLL, Subagent
 from agent.loop import Hook
 from agent.messages import notice, truncate_middle
 from agent.tools.registry import Tool, run_context

@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from agent.ext.evals import EvalTask
+from agent.ext.evaluation.evals import EvalTask
 from agent.tools.files import path_kind
 from agent.tools.shell.command import run as run_command
 from agent.tools.shell.sandbox import Policy, Sandbox

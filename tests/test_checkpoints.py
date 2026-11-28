@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from agent.ext import checkpoints as checkpoints_module
-from agent.ext.checkpoints import Checkpoints
+from agent.ext.workspace import checkpoints as checkpoints_module
+from agent.ext.workspace.checkpoints import Checkpoints
 from agent.tools.files import file_tools
 from agent.tools.registry import ToolRegistry
 

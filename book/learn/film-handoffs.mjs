@@ -132,7 +132,7 @@ function handoffsFilm({ batch = "one" } = {}) {
 
 export const film = {
   title: "One Conversation, Three Roles",
-  source: "agent/ext/handoffs.py",
+  source: "agent/ext/agents/handoffs.py",
   bars: [
     { key: "request", label: "next request · prompt, role, history", capacity: 3600, unit: "token" },
     { key: "role", label: "extension state · active role", capacity: 1, unit: "role" },

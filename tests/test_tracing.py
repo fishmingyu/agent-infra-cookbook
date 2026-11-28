@@ -11,11 +11,11 @@ import pytest
 
 from agent import Agent, Cancelled, Client, JSONSession, ScriptedClient
 from agent.errors import Paused, TokenBudgetExceeded
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.decision_journal import DecisionDefinition, DecisionJournal
-from agent.ext.requests import RequestJournal
-from agent.ext.tracing import Span, TraceContext, TraceHook, TraceJournal, current_trace
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.decisions.decision_journal import DecisionDefinition, DecisionJournal
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.evaluation.tracing import Span, TraceContext, TraceHook, TraceJournal, current_trace
 from agent.model.decisions import DecisionClient, Question
 from examples._offline import budget_chat, decision_reply
 from test_request_journal import response, server, stream
@@ -376,10 +376,10 @@ import os
 from pathlib import Path
 import sys
 from agent import Agent, Client
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.requests import RequestJournal
-from agent.ext.tracing import TraceHook, TraceJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.evaluation.tracing import TraceHook, TraceJournal
 root, mode, endpoint = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 trace = TraceJournal(root / 'traces.sqlite', scope='workflow')
 evidence = RequestJournal(root / 'requests.sqlite')

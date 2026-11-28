@@ -6,8 +6,8 @@ import os
 import pytest
 
 from agent import Agent, Sandbox, file_tools
-from agent.ext.evals import run_eval
-from agent.ext.resolve import ResolveTask, Resolver, changes, failing, run_tests, unified_diff
+from agent.ext.evaluation.evals import run_eval
+from agent.ext.evaluation.resolve import ResolveTask, Resolver, changes, failing, run_tests, unified_diff
 from examples._offline import sequence_chat
 
 CODE = "def total(amounts):\n    return sum(amounts[1:])\n"

@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 
 from agent.errors import ConfigError
-from agent.ext.model_steps import ModelRecoveryRequired
-from agent.ext.tasks import Complete, Failed
+from agent.ext.recovery.model_steps import ModelRecoveryRequired
+from agent.ext.scheduling.tasks import Complete, Failed
 
 
 def _digest(value):

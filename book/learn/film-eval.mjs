@@ -16,7 +16,7 @@ const comb = (n, k) => {
   for (let i = 1; i <= k; i += 1) value = (value * (n - k + i)) / i;
   return value;
 };
-// pass_at_k and pass_hat_k in agent/ext/evals.py: None when fewer than k trials were scored.
+// pass_at_k and pass_hat_k in agent/ext/evaluation/evals.py: None when fewer than k trials were scored.
 const passAt = (n, c, k) => (n < k ? null : n - c < k ? 1 : 1 - comb(n - c, k) / comb(n, k));
 const passHat = (n, c, k) => (n < k ? null : comb(c, k) / comb(n, k));
 // A rate as format_report prints it: two places, or "-" where too few trials were scored.
@@ -166,7 +166,7 @@ const trialBar = (key, label, countLabel) => ({
 
 export const film = {
   title: "Three Trials of One Task",
-  source: "agent/ext/evals.py",
+  source: "agent/ext/evaluation/evals.py",
   bars: [trialBar("recorded", "All trials", "started"), trialBar("scored", "Scored trials · denominator", "scored")],
   controls: [
     {

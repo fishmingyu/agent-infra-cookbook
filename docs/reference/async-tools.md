@@ -1,7 +1,7 @@
 # Background tool reference
 
 The [phase guide](../phase7-async-tools.md) explains execution and delivery.
-[async_tools.py](../../agent/ext/async_tools.py) owns the threaded extension.
+[async_tools.py](../../agent/ext/scale/async_tools.py) owns the threaded extension.
 
 ## API
 

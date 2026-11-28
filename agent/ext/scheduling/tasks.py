@@ -23,7 +23,7 @@ import time
 import uuid
 from typing import Callable, Iterable
 
-from agent.ext.task_graph import TaskGraph
+from agent.ext.scheduling.task_graph import TaskGraph
 
 
 @dataclass(frozen=True)

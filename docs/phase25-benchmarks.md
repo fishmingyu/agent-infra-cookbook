@@ -81,7 +81,7 @@ not a model.
 
 ## A task instance
 
-A [`ResolveTask`](../agent/ext/resolve.py) is what SWE-bench calls an instance:
+A [`ResolveTask`](../agent/ext/evaluation/resolve.py) is what SWE-bench calls an instance:
 the issue the agent is told, the repository at its base commit, and two sets of
 tests named by their unittest ids.
 
@@ -142,7 +142,7 @@ drops the edited test, applies `results.json` to the fresh copy and never reads
 it, and both FAIL_TO_PASS tests fail.
 
 The patch is the workspace against the snapshot rather than an
-[`Overlay`](../agent/ext/overlay.py)'s `diff()`: an agent that runs its tests
+[`Overlay`](../agent/ext/workspace/overlay.py)'s `diff()`: an agent that runs its tests
 needs commands that see its edits, and a command writes the workspace itself,
 below any layer.
 
@@ -254,6 +254,6 @@ sets kept private, are the defences against that.
 | `run_tests(directory, sandbox, *, timeout=60.0) -> dict` | The grader's runner: each test's id and how it ended |
 | `failing(task, tests) -> list` | Each FAIL_TO_PASS and PASS_TO_PASS test that did not pass |
 
-Read [resolve.py](../agent/ext/resolve.py), the
+Read [resolve.py](../agent/ext/evaluation/resolve.py), the
 [evaluation harness](phase5-evaluation.md) it plugs into, and the
 [sandbox](phase5-safety.md) its tests run in.

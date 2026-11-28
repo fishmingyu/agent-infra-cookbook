@@ -292,8 +292,8 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
     # "Subagents or a swarm": each column names its own tools, and past max_running a spawn is refused
     # while a swarm's items wait their turn.
     from agent import Agent, Tool
-    from agent.ext.subagents import Subagent, Subagents
-    from agent.ext.swarm import Swarm
+    from agent.ext.agents.subagents import Subagent, Subagents
+    from agent.ext.agents.swarm import Swarm
     from agent.model.client import ScriptedClient
 
     course = json.loads((LEARN / "curriculum.json").read_text(encoding="utf-8"))

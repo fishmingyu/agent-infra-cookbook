@@ -14,7 +14,7 @@ The figure was drawn from a recorded runtime checkpoint and is kept as a still p
 the picture. It shows A's first result, the checker's result to reviewer, and B's
 later result as three separate destinations.
 
-[`ChildTree`](../../agent/ext/child_tree.py) owns a persistent local descendant catalog, sibling-unique immutable
+[`ChildTree`](../../agent/ext/scheduling/child_tree.py) owns a persistent local descendant catalog, sibling-unique immutable
 names, a depth/member bound and one shared activation capacity. It composes
 public ChildJournal and BranchJournal APIs. The root occupies no worker slot.
 Children and grandchildren share the same capacity; capacity never creates a
@@ -66,8 +66,8 @@ automatic cross-host scheduler or learned orchestrator.
 
 ```python
 from agent.context.branches import BranchJournal
-from agent.ext.child_tree import ChildTree
-from agent.ext.children import ChildDefinition
+from agent.ext.scheduling.child_tree import ChildTree
+from agent.ext.scheduling.children import ChildDefinition
 
 branches = BranchJournal("root-branches.sqlite", scope="project")
 a = branches.fork("A")

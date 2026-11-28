@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 
 from agent import Agent, Client, Hook, Tool, ToolRegistry
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
 from examples._offline import request_evidence_replies
 
 

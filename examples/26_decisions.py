@@ -1,7 +1,7 @@
 """Phase 17, always offline: validate three native formats, abstain, then enter a real specialist loop."""
 
 from agent import Agent, ScriptedClient
-from agent.ext.decisions import ChoicePolicy, evaluate_choices
+from agent.ext.decisions.decisions import ChoicePolicy, evaluate_choices
 from agent.model.decisions import Question, parse_decision
 from examples._offline import decision_reply, sequence_chat
 

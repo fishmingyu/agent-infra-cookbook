@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
-from agent.ext.observability import Budget, Trace
-from agent.ext.skills import Catalog
+from agent.ext.evaluation.observability import Budget, Trace
+from agent.ext.scale.skills import Catalog
 from examples._offline import sequence_chat
 
 

@@ -1027,7 +1027,7 @@ def test_ctrl_c_at_a_subagents_prompt_while_the_chat_waits_rejects_it_and_the_ch
         if len(asked) == 1:
             raise KeyboardInterrupt  # as at "Approve agent-1's call?"
         return 0
-    monkeypatch.setattr("agent.ext.subagents.Subagents.ask_pending", interrupted)
+    monkeypatch.setattr("agent.ext.agents.subagents.Subagents.ask_pending", interrupted)
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
     assert main(["--subagents"]) == 0
     assert "Rejected." in capsys.readouterr().err and len(asked) == 2

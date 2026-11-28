@@ -9,8 +9,8 @@ import pytest
 
 from agent import Agent, Hook, SQLiteSession, ScriptedClient
 from agent.errors import Cancelled
-from agent.ext.background import DurableSummaries
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 from agent.messages import notice
 from test_background_compaction import (BUSY, FULL, SMALL, SUMMARY_USAGE, Model, add_call, make_agent,
                                         markers, reply, run, sent_text)

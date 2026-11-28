@@ -13,7 +13,7 @@ from pathlib import Path
 import tempfile
 
 from agent import Agent, JSONSession, ScriptedClient
-from agent.ext.memory import HEADING, Memory
+from agent.ext.memory.memory import HEADING, Memory
 
 
 def model(messages, **params):

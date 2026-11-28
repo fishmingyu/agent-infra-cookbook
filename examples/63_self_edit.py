@@ -19,8 +19,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import ScriptedClient, choose
-from agent.ext.budget import TokenLedger
-from agent.ext.evolve import EVOLVE_BLOCK, Archive, Candidate, Evaluator, Refused, Search, Stage, digest
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.improve.evolve import EVOLVE_BLOCK, Archive, Candidate, Evaluator, Refused, Search, Stage, digest
 from agent.messages import estimate_tokens
 
 SEED = (Path(__file__).parent / "amount_tool.py").read_text(encoding="utf-8")

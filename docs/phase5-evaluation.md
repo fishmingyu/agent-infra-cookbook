@@ -91,7 +91,7 @@ pass, as they do for sessions.
 
 ```python
 from agent import Agent
-from agent.ext.evals import format_report, load_tasks, run_eval
+from agent.ext.evaluation.evals import format_report, load_tasks, run_eval
 
 agent = Agent.from_files(compact_at=None)
 report = run_eval(agent, load_tasks("evals/arithmetic.json"), trials=3, record="results.jsonl")
@@ -275,7 +275,7 @@ it gives no formula, so the one above is the textbook cluster-robust estimate,
 not theirs. It also reads traces to group failures by cause, which
 `failure_cause` does for the records this harness keeps.
 
-Read [evals.py](../agent/ext/evals.py) for the runner and
+Read [evals.py](../agent/ext/evaluation/evals.py) for the runner and
 [09_eval.py](../examples/09_eval.py) for the example. Further extensions are
 listed in the [roadmap](../ROADMAP.md).
 

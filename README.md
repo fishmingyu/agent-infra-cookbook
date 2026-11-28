@@ -138,11 +138,18 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
-              tools, skills, plans, retrieval and search indexes, programs, coordination, teams,
-              capabilities, budgets, workspace checkpoints and layers, always-on agents, benchmark tasks,
-              self-improvement (prompts, skills, evolved code), and recovery: responses, model steps,
-              phases, scheduling, summary jobs
+  ext/        built on the runtime, a package for each kind of work:
+    memory/         saved facts, retrieval and search indexes
+    safety/         capabilities, and provenance for untrusted data
+    scale/          skills and tool discovery, programs, asynchronous tools
+    agents/         subagents, swarms, handoffs, teams, coordination
+    long_running/   durable tools and approvals, steering, plans, always-on agents
+    workspace/      checkpoints and layers
+    evaluation/     tasks and trials, coding benchmarks, budgets, tracing, routing
+    improve/        prompts, skills and programs kept against a grader
+    scheduling/     durable phase tasks, owned children, swarm dispatch
+    recovery/       request and response evidence, model steps, summary jobs
+    decisions/      native decisions and their journal
   cli.py      python -m agent
 ```
 

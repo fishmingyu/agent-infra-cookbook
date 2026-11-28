@@ -5,9 +5,9 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from agent import Agent, SQLiteSession, ScriptedClient
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.recovery.responses import ResponseJournal
 from examples._offline import response_record_chat
 
 

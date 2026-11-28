@@ -38,5 +38,5 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See [the implementation](../../agent/ext/capabilities.py),
+See [the implementation](../../agent/ext/safety/capabilities.py),
 and the [offline example](../../examples/23_capabilities.py).

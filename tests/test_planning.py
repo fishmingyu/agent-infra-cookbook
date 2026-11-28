@@ -1,7 +1,7 @@
 import json
 import pytest
 from agent import Tool, ToolRegistry
-from agent.ext.planning import Plan, Step
+from agent.ext.long_running.planning import Plan, Step
 
 
 def test_verified_dependencies_block_failure_and_revision_invalidates_only_descendants():

@@ -12,9 +12,9 @@ import pytest
 from agent import Agent, Hook, JSONSession, ScriptedClient, Tool
 from agent.context.compaction import model_view, plan_compaction
 from agent.errors import APIConnectionError, Cancelled, MaxTurnsExceeded
-from agent.ext.durable import DurableSession
-from agent.ext.budget import TokenLedger
-from agent.ext.inputs import InputJournal
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.long_running.inputs import InputJournal
 from agent.messages import is_request, model_messages
 
 
@@ -423,8 +423,8 @@ WORKER = r'''
 import json, os, sqlite3, sys
 from pathlib import Path
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.inputs import InputJournal
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.inputs import InputJournal
+from agent.ext.long_running.durable import DurableSession
 root, point = Path(sys.argv[1]), sys.argv[2]
 queue = InputJournal(root/'queue.sqlite', scope='process')
 queue.enqueue('root', 'work')

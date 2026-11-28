@@ -1360,10 +1360,10 @@
       "minutes": 6,
       "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
       "concepts": [],
-      "source": "agent/ext/retrieval.py",
+      "source": "agent/ext/memory/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge.search",
-        "agent/ext/indexes.py::BM25Index.scores"
+        "agent/ext/memory/retrieval.py::Knowledge.search",
+        "agent/ext/memory/indexes.py::BM25Index.scores"
       ],
       "codeSteps": {
         "Search": [
@@ -1578,13 +1578,13 @@
           "text": "Under about **200,000 tokens**, some 500 pages, Anthropic’s advice is to skip retrieval and send the whole knowledge base, read from the cache."
         }
       ],
-      "source": "agent/ext/indexes.py",
+      "source": "agent/ext/memory/indexes.py",
       "code": [
-        "agent/ext/indexes.py::Chunk.indexed",
-        "agent/ext/indexes.py::BM25Index.scores",
-        "agent/ext/indexes.py::VectorIndex.scores",
-        "agent/ext/indexes.py::fuse",
-        "agent/ext/indexes.py::contextualize"
+        "agent/ext/memory/indexes.py::Chunk.indexed",
+        "agent/ext/memory/indexes.py::BM25Index.scores",
+        "agent/ext/memory/indexes.py::VectorIndex.scores",
+        "agent/ext/memory/indexes.py::fuse",
+        "agent/ext/memory/indexes.py::contextualize"
       ],
       "codeSteps": {
         "Write contexts": [
@@ -1683,10 +1683,10 @@
           "text": "Anthropic stacks transcripts, notes, linked pages and **a small context every session loads**. This list is that top layer, so it stays short."
         }
       ],
-      "source": "agent/ext/memory.py",
+      "source": "agent/ext/memory/memory.py",
       "code": [
-        "agent/ext/memory.py::Memory.remember",
-        "agent/ext/memory.py::_ShowFacts.before_request"
+        "agent/ext/memory/memory.py::Memory.remember",
+        "agent/ext/memory/memory.py::_ShowFacts.before_request"
       ],
       "codeSteps": {
         "Save a fact": [
@@ -1741,10 +1741,10 @@
       "minutes": 6,
       "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
-      "source": "agent/ext/retrieval.py",
+      "source": "agent/ext/memory/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge._write",
-        "agent/ext/retrieval.py::Knowledge.search"
+        "agent/ext/memory/retrieval.py::Knowledge._write",
+        "agent/ext/memory/retrieval.py::Knowledge.search"
       ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
@@ -1851,10 +1851,10 @@
           "text": "Loading a skill puts its text in the request. Its scripts are never executed."
         }
       ],
-      "source": "agent/ext/skills.py",
+      "source": "agent/ext/scale/skills.py",
       "code": [
-        "agent/ext/skills.py::Catalog.listing",
-        "agent/ext/skills.py::Skill.read"
+        "agent/ext/scale/skills.py::Catalog.listing",
+        "agent/ext/scale/skills.py::Skill.read"
       ],
       "codeSteps": {
         "List skills": [
@@ -2063,9 +2063,9 @@
           "text": "It still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
-      "source": "agent/ext/capabilities.py",
+      "source": "agent/ext/safety/capabilities.py",
       "code": [
-        "agent/ext/capabilities.py::Capabilities.allowed"
+        "agent/ext/safety/capabilities.py::Capabilities.allowed"
       ],
       "codeSteps": {
         "Set permissions": [
@@ -2206,10 +2206,10 @@
           "text": "OpenAI advises passing untrusted text in **user messages**, never developer ones, and designing so it never drives behaviour directly."
         }
       ],
-      "source": "agent/ext/capabilities.py",
+      "source": "agent/ext/safety/capabilities.py",
       "code": [
-        "agent/ext/capabilities.py::Capabilities.after_tool",
-        "agent/ext/capabilities.py::Capabilities.before_tool"
+        "agent/ext/safety/capabilities.py::Capabilities.after_tool",
+        "agent/ext/safety/capabilities.py::Capabilities.before_tool"
       ],
       "codeSteps": {
         "Read the page": [
@@ -2428,10 +2428,10 @@
         }
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
-      "source": "agent/ext/skills.py",
+      "source": "agent/ext/scale/skills.py",
       "code": [
-        "agent/ext/skills.py::Catalog.find",
-        "agent/ext/skills.py::_Offered.resolve"
+        "agent/ext/scale/skills.py::Catalog.find",
+        "agent/ext/scale/skills.py::_Offered.resolve"
       ],
       "codeSteps": {
         "Search": [
@@ -2591,9 +2591,9 @@
           "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
         }
       ],
-      "source": "agent/ext/program.py",
+      "source": "agent/ext/scale/program.py",
       "code": [
-        "agent/ext/program.py::ProgramTools.run"
+        "agent/ext/scale/program.py::ProgramTools.run"
       ],
       "codeSteps": {
         "One Program": [
@@ -2730,10 +2730,10 @@
           "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**’s first request."
         }
       ],
-      "source": "agent/ext/async_tools.py",
+      "source": "agent/ext/scale/async_tools.py",
       "code": [
-        "agent/ext/async_tools.py::AsyncTools.tools",
-        "agent/ext/async_tools.py::AsyncTools.finished"
+        "agent/ext/scale/async_tools.py::AsyncTools.tools",
+        "agent/ext/scale/async_tools.py::AsyncTools.finished"
       ],
       "codeSteps": {
         "File Reads": [
@@ -3032,13 +3032,13 @@
           "text": "The parent can **check**, **message** or **list** its children and answer you meanwhile. A report it has not collected joins **its next request**."
         }
       ],
-      "source": "agent/ext/subagents.py",
+      "source": "agent/ext/agents/subagents.py",
       "code": [
-        "agent/ext/subagents.py::Subagents.spawn",
-        "agent/ext/subagents.py::Subagents.wait",
-        "agent/ext/subagents.py::Subagents.check",
-        "agent/ext/subagents.py::Subagents.send",
-        "agent/ext/subagents.py::Subagents.finished"
+        "agent/ext/agents/subagents.py::Subagents.spawn",
+        "agent/ext/agents/subagents.py::Subagents.wait",
+        "agent/ext/agents/subagents.py::Subagents.check",
+        "agent/ext/agents/subagents.py::Subagents.send",
+        "agent/ext/agents/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
         "One Child": [
@@ -3364,9 +3364,9 @@
           "text": "OpenAI’s **Swarm** library, now replaced by its Agents SDK, is built on **handoffs**: one agent passes the conversation to another. That is the Handoffs lesson. Here a swarm is one task over many items."
         }
       ],
-      "source": "agent/ext/swarm.py",
+      "source": "agent/ext/agents/swarm.py",
       "code": [
-        "agent/ext/swarm.py::Swarm.run"
+        "agent/ext/agents/swarm.py::Swarm.run"
       ],
       "codeSteps": {
         "Start Three": [
@@ -3609,9 +3609,9 @@
           "text": "The role’s section sits in the **system prompt**, so at each handoff the cached prefix **ends there**, and the history after it is read again."
         }
       ],
-      "source": "agent/ext/handoffs.py",
+      "source": "agent/ext/agents/handoffs.py",
       "code": [
-        "agent/ext/handoffs.py::Handoffs.transfer"
+        "agent/ext/agents/handoffs.py::Handoffs.transfer"
       ],
       "codeSteps": {
         "Triage first": [
@@ -3701,9 +3701,9 @@
           "text": "A message stays in the recipient’s mailbox until they **acknowledge it**, even if they read it twice."
         }
       ],
-      "source": "agent/ext/coordination.py",
+      "source": "agent/ext/agents/coordination.py",
       "code": [
-        "agent/ext/coordination.py::Board.publish"
+        "agent/ext/agents/coordination.py::Board.publish"
       ],
       "codeSteps": {
         "Publish": [
@@ -3782,11 +3782,11 @@
           "text": "A message **grants nothing**. A teammate’s call that needs approval still waits for the lead’s thread to ask."
         }
       ],
-      "source": "agent/ext/team.py",
+      "source": "agent/ext/agents/team.py",
       "code": [
-        "agent/ext/team.py::Team.send",
-        "agent/ext/team.py::_Mailbox.wake",
-        "agent/ext/team.py::Team._entry"
+        "agent/ext/agents/team.py::Team.send",
+        "agent/ext/agents/team.py::_Mailbox.wake",
+        "agent/ext/agents/team.py::Team._entry"
       ],
       "codeSteps": {
         "Refused": [
@@ -3909,10 +3909,10 @@
           "text": "A revision **leaves earlier tool effects in place**. A file already written still exists."
         }
       ],
-      "source": "agent/ext/planning.py",
+      "source": "agent/ext/long_running/planning.py",
       "code": [
-        "agent/ext/planning.py::Plan.execute",
-        "agent/ext/planning.py::Plan.revise"
+        "agent/ext/long_running/planning.py::Plan.execute",
+        "agent/ext/long_running/planning.py::Plan.revise"
       ],
       "codeSteps": {
         "Date Checks": [
@@ -4037,9 +4037,9 @@
           "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognise the same write."
         }
       ],
-      "source": "agent/ext/durable.py",
+      "source": "agent/ext/long_running/durable.py",
       "code": [
-        "agent/ext/durable.py::DurableSession.claim"
+        "agent/ext/long_running/durable.py::DurableSession.claim"
       ],
       "codeSteps": {
         "Write": [
@@ -4141,9 +4141,9 @@
           "text": "A **rejection** blocks the tool. An approved call still has to pass the current permission checks."
         }
       ],
-      "source": "agent/ext/durable.py",
+      "source": "agent/ext/long_running/durable.py",
       "code": [
-        "agent/ext/durable.py::DurableSession.approve"
+        "agent/ext/long_running/durable.py::DurableSession.approve"
       ],
       "codeSteps": {
         "Ask": [
@@ -4406,11 +4406,11 @@
           "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
         }
       ],
-      "source": "agent/ext/inputs.py",
+      "source": "agent/ext/long_running/inputs.py",
       "code": [
         "agent/loop.py::Loop._inputs",
-        "agent/ext/inputs.py::InputJournal.enqueue",
-        "agent/ext/inputs.py::InputJournal._select"
+        "agent/ext/long_running/inputs.py::InputJournal.enqueue",
+        "agent/ext/long_running/inputs.py::InputJournal._select"
       ],
       "codeSteps": {
         "While It Works": [
@@ -4547,12 +4547,12 @@
           "text": "The queue and the clock **live in the process**. A **DurableSession** journals each turn’s tool calls, not the events still waiting."
         }
       ],
-      "source": "agent/ext/always_on.py",
+      "source": "agent/ext/long_running/always_on.py",
       "code": [
-        "agent/ext/always_on.py::AlwaysOn.put",
-        "agent/ext/always_on.py::AlwaysOn.step",
-        "agent/ext/always_on.py::AlwaysOn._take",
-        "agent/ext/always_on.py::AlwaysOn._run"
+        "agent/ext/long_running/always_on.py::AlwaysOn.put",
+        "agent/ext/long_running/always_on.py::AlwaysOn.step",
+        "agent/ext/long_running/always_on.py::AlwaysOn._take",
+        "agent/ext/long_running/always_on.py::AlwaysOn._run"
       ],
       "codeSteps": {
         "Tick": [
@@ -4862,11 +4862,11 @@
           "text": "No tool offers restore to the model. The person or the application decides when to go back."
         }
       ],
-      "source": "agent/ext/checkpoints.py",
+      "source": "agent/ext/workspace/checkpoints.py",
       "code": [
-        "agent/ext/checkpoints.py::Checkpoints.mark",
-        "agent/ext/checkpoints.py::Checkpoints.save",
-        "agent/ext/checkpoints.py::Checkpoints.restore"
+        "agent/ext/workspace/checkpoints.py::Checkpoints.mark",
+        "agent/ext/workspace/checkpoints.py::Checkpoints.save",
+        "agent/ext/workspace/checkpoints.py::Checkpoints.restore"
       ],
       "codeSteps": {
         "Open": [
@@ -5042,12 +5042,12 @@
           "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, each by working in a copy of its own."
         }
       ],
-      "source": "agent/ext/overlay.py",
+      "source": "agent/ext/workspace/overlay.py",
       "code": [
-        "agent/ext/overlay.py::Overlay.source",
-        "agent/ext/overlay.py::Overlay.write",
-        "agent/ext/overlay.py::Overlay.discard",
-        "agent/ext/overlay.py::Overlay.commit"
+        "agent/ext/workspace/overlay.py::Overlay.source",
+        "agent/ext/workspace/overlay.py::Overlay.write",
+        "agent/ext/workspace/overlay.py::Overlay.discard",
+        "agent/ext/workspace/overlay.py::Overlay.commit"
       ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.59_workspace_layers",
@@ -5189,9 +5189,9 @@
           "text": "The report prints the **requests** beside the score. The scripted replies report no usage, so their tokens print as **?**: unknown, never zero."
         }
       ],
-      "source": "agent/ext/evals.py",
+      "source": "agent/ext/evaluation/evals.py",
       "code": [
-        "agent/ext/evals.py::check_answer"
+        "agent/ext/evaluation/evals.py::check_answer"
       ],
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
@@ -5346,10 +5346,10 @@
           "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; these six trials show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
-      "source": "agent/ext/evals.py",
+      "source": "agent/ext/evaluation/evals.py",
       "code": [
-        "agent/ext/evals.py::run_trial",
-        "agent/ext/evals.py::failure_cause"
+        "agent/ext/evaluation/evals.py::run_trial",
+        "agent/ext/evaluation/evals.py::failure_cause"
       ],
       "codeSteps": {
         "Save": [
@@ -5539,11 +5539,11 @@
           "text": "Code in the patch can **silence the tests** it is graded by. Only reading the diff, by an audit or a person, catches it."
         }
       ],
-      "source": "agent/ext/resolve.py",
+      "source": "agent/ext/evaluation/resolve.py",
       "code": [
-        "agent/ext/resolve.py::Resolver.validate",
-        "agent/ext/resolve.py::Resolver.observe",
-        "agent/ext/resolve.py::Resolver.grade_patch"
+        "agent/ext/evaluation/resolve.py::Resolver.validate",
+        "agent/ext/evaluation/resolve.py::Resolver.observe",
+        "agent/ext/evaluation/resolve.py::Resolver.grade_patch"
       ],
       "codeSteps": {
         "Validate": [
@@ -5768,7 +5768,7 @@
           "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the evaluator stay the same."
         }
       ],
-      "source": "agent/ext/evals.py",
+      "source": "agent/ext/evaluation/evals.py",
       "code": [
         "examples/65_final_state.py::July.prepare",
         "examples/65_final_state.py::July.observe",
@@ -5857,12 +5857,12 @@
           "text": "The ledger is one SQLite file, shared by the threads and processes on the machine that holds it. A child on another machine, or in a container that cannot open the file, is outside the allowance, and on a network file system SQLite’s locks are not reliable."
         }
       ],
-      "source": "agent/ext/budget.py",
+      "source": "agent/ext/evaluation/budget.py",
       "code": [
-        "agent/ext/budget.py::TokenLedger.reserve",
-        "agent/ext/budget.py::Reservation.start",
-        "agent/ext/budget.py::TokenLedger._observe",
-        "agent/ext/budget.py::TokenLedger.resolve"
+        "agent/ext/evaluation/budget.py::TokenLedger.reserve",
+        "agent/ext/evaluation/budget.py::Reservation.start",
+        "agent/ext/evaluation/budget.py::TokenLedger._observe",
+        "agent/ext/evaluation/budget.py::TokenLedger.resolve"
       ],
       "codeSteps": {
         "Reserve": [
@@ -5955,15 +5955,15 @@
           "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
         }
       ],
-      "source": "agent/ext/tracing.py",
+      "source": "agent/ext/evaluation/tracing.py",
       "code": [
-        "agent/ext/tracing.py::TraceJournal.span",
-        "agent/ext/tracing.py::TraceJournal.admit_child",
-        "agent/ext/children.py::ChildJournal.recover",
-        "agent/ext/tracing.py::TraceJournal.activate_child",
-        "agent/ext/tracing.py::TraceObserver.__call__",
-        "agent/ext/tracing.py::TraceReceipt.outcome",
-        "agent/ext/tracing.py::TraceJournal.recover"
+        "agent/ext/evaluation/tracing.py::TraceJournal.span",
+        "agent/ext/evaluation/tracing.py::TraceJournal.admit_child",
+        "agent/ext/scheduling/children.py::ChildJournal.recover",
+        "agent/ext/evaluation/tracing.py::TraceJournal.activate_child",
+        "agent/ext/evaluation/tracing.py::TraceObserver.__call__",
+        "agent/ext/evaluation/tracing.py::TraceReceipt.outcome",
+        "agent/ext/evaluation/tracing.py::TraceJournal.recover"
       ],
       "codeSteps": {
         "Save first": [
@@ -6139,10 +6139,10 @@
           "text": "The scripted model follows a rule only when the prompt holds it, so this run checks **the loop and the gate**, not a model."
         }
       ],
-      "source": "agent/ext/optimize.py",
+      "source": "agent/ext/improve/optimize.py",
       "code": [
-        "agent/ext/optimize.py::optimize",
-        "agent/ext/optimize.py::_gate"
+        "agent/ext/improve/optimize.py::optimize",
+        "agent/ext/improve/optimize.py::_gate"
       ],
       "codeSteps": {
         "Run": [
@@ -6279,10 +6279,10 @@
           "text": "[Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once **self-verification** says the task is done. Here the folder decides, not the model."
         }
       ],
-      "source": "agent/ext/experience.py",
+      "source": "agent/ext/improve/experience.py",
       "code": [
-        "agent/ext/experience.py::draft_skill",
-        "agent/ext/experience.py::admit"
+        "agent/ext/improve/experience.py::draft_skill",
+        "agent/ext/improve/experience.py::admit"
       ],
       "codeSteps": {
         "Grade": [
@@ -7132,13 +7132,13 @@
           "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. With tokens matched and scorer exploits removed, evolution led by 5% or less on 12 of the 15 task–method pairs [Oved et al.](https://arxiv.org/abs/2610.23977) replayed."
         }
       ],
-      "source": "agent/ext/evolve.py",
+      "source": "agent/ext/improve/evolve.py",
       "code": [
-        "agent/ext/evolve.py::Search.step",
-        "agent/ext/evolve.py::Elites.add",
-        "agent/ext/evolve.py::Elites.choose",
-        "agent/ext/evolve.py::Evaluator.evaluate",
-        "agent/ext/evolve.py::Evaluator.run"
+        "agent/ext/improve/evolve.py::Search.step",
+        "agent/ext/improve/evolve.py::Elites.add",
+        "agent/ext/improve/evolve.py::Elites.choose",
+        "agent/ext/improve/evolve.py::Evaluator.evaluate",
+        "agent/ext/improve/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
         "Propose": [
@@ -7325,13 +7325,13 @@
           "text": "Without one, the task file is **read-only by mode** and watched, and a child could still read it. bwrap, Seatbelt and Docker keep it **out of reach**."
         }
       ],
-      "source": "agent/ext/evolve.py",
+      "source": "agent/ext/improve/evolve.py",
       "code": [
-        "agent/ext/evolve.py::Search.run",
-        "agent/ext/evolve.py::Search.step",
-        "agent/ext/evolve.py::Archive.choose",
-        "agent/ext/evolve.py::Evaluator.evaluate",
-        "agent/ext/evolve.py::Evaluator.run"
+        "agent/ext/improve/evolve.py::Search.run",
+        "agent/ext/improve/evolve.py::Search.step",
+        "agent/ext/improve/evolve.py::Archive.choose",
+        "agent/ext/improve/evolve.py::Evaluator.evaluate",
+        "agent/ext/improve/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
         "Generation 1": [

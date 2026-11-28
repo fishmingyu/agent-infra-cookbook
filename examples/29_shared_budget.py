@@ -13,8 +13,8 @@ import threading
 
 from agent import Agent, ScriptedClient
 from agent.errors import APIConnectionError, ConfigError
-from agent.ext.budget import TokenLedger
-from agent.ext.subagents import Subagent, Subagents
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.agents.subagents import Subagent, Subagents
 from examples._offline import budget_chat, budget_stream
 
 

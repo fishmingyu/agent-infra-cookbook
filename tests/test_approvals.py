@@ -5,7 +5,7 @@ import sys
 import pytest
 from agent import Agent, ScriptedClient, Tool
 from agent.errors import Paused
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from examples._offline import durable_chat
 
 

@@ -2,7 +2,7 @@ import json
 import threading
 import pytest
 from agent import Tool, ToolRegistry
-from agent.ext.program import ProgramTools
+from agent.ext.scale.program import ProgramTools
 from agent.tools.registry import cancel_requested, run_context
 
 

@@ -1,7 +1,7 @@
 # Agent swarm reference
 
 For the walkthrough, start with [Phase 19: Agent swarm](../phase19-agent-swarm.md).
-The implementation is [swarm.py](../../agent/ext/swarm.py); the durable
+The implementation is [swarm.py](../../agent/ext/agents/swarm.py); the durable
 Board-to-ChildJournal bridge is a separate module, [swarm dispatch](swarm-dispatch.md).
 
 ## Swarm
@@ -36,7 +36,7 @@ its handler.
 | `STOPPED` | `completed`, `failed`, `cancelled` | the statuses of a stopped child |
 
 `MAX_WAIT` and `POLL`, 0.05 seconds, come from
-[subagents.py](../../agent/ext/subagents.py).
+[subagents.py](../../agent/ext/agents/subagents.py).
 
 ## run_swarm
 

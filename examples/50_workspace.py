@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 from agent import Agent, Policy, ScriptedClient, ToolRegistry, choose, command_tool, file_tools
-from agent.ext.checkpoints import Checkpoints
+from agent.ext.workspace.checkpoints import Checkpoints
 
 EXPORT = '''"""Export the expense report as CSV."""
 

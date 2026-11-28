@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 from agent import Agent, Hook, ScriptedClient
-from agent.ext.skills import Catalog
+from agent.ext.scale.skills import Catalog
 from agent.mcp import McpServers, StdioServer
 from examples._offline import sequence_chat
 

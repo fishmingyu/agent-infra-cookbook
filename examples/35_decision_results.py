@@ -6,10 +6,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from agent.ext.budget import TokenLedger
-from agent.ext.decision_journal import DecisionDefinition, DecisionJournal
-from agent.ext.decisions import ChoicePolicy, estimate_decision_input
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.decisions.decision_journal import DecisionDefinition, DecisionJournal
+from agent.ext.decisions.decisions import ChoicePolicy, estimate_decision_input
+from agent.ext.recovery.requests import RequestJournal
 from agent.model.decisions import DecisionClient, Question
 from examples._offline import decision_reply
 

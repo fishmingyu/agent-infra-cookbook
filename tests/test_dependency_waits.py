@@ -10,8 +10,8 @@ from threading import Event
 
 import pytest
 
-from agent.ext.tasks import Complete, DurableTasks, Failed, Wait, Workflow
-from agent.ext.scheduler import PhaseScheduler
+from agent.ext.scheduling.tasks import Complete, DurableTasks, Failed, Wait, Workflow
+from agent.ext.scheduling.scheduler import PhaseScheduler
 
 
 def definitions(calls, *, policy='allSettled', bad=False):
@@ -104,7 +104,7 @@ def test_a_held_failure_cancels_owned_work_without_running_that_work(tmp_path):
 
 
 def test_fail_fast_wakeup_does_not_sleep_until_an_owned_siblings_deadline(tmp_path):
-    from agent.ext.tasks import Continue
+    from agent.ext.scheduling.tasks import Continue
     now = [100]
     def open_tasks(cancel):
         def plan(task):
@@ -295,7 +295,7 @@ def test_a_real_stopped_cancelled_claim_needs_exact_explicit_join_evidence(tmp_p
         tasks.submit('child', 'work', 'go', {}, owner='parent')
     worker = r'''
 import os,sys
-from agent.ext.tasks import DurableTasks,Workflow
+from agent.ext.scheduling.tasks import DurableTasks,Workflow
 with DurableTasks(sys.argv[1],[Workflow('work',1,{'go':lambda task:os._exit(23)})]) as tasks:
     tasks.advance('child',invocation_id='stopped-owner')
 '''

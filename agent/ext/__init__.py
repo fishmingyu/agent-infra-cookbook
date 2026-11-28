@@ -1,3 +1,6 @@
-"""Built on the runtime, never imported by it: subagents, handoffs, evaluation, memory, async and durable tools,
-skills, plans, retrieval, programs, coordination, capabilities, trace, budgets, decision policies and workspace
-checkpoints."""
+"""Built on the runtime, never imported by it, a package for each kind of work.
+
+memory, safety, scale (skills, programs, asynchronous tools), agents, long_running, workspace, evaluation and
+improve follow the book's stages; scheduling, recovery and decisions are the durable machinery the course does not
+teach. A module imports any other in ext, and nothing above it.
+"""

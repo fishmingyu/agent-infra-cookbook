@@ -30,7 +30,7 @@ The application derives scope from run context. Mentioning another user in a que
 
 ## Search indexes
 
-[indexes.py](../../agent/ext/indexes.py) ranks chunks of a document the caller holds; `Knowledge.search` ranks
+[indexes.py](../../agent/ext/memory/indexes.py) ranks chunks of a document the caller holds; `Knowledge.search` ranks
 its facts with the same `BM25Index`. The [phase guide](../phase11-retrieval.md#search-indexes) compares them.
 
 | Call | Contract |
@@ -60,7 +60,7 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See [the implementation](../../agent/ext/retrieval.py), [the indexes](../../agent/ext/indexes.py),
+See [the implementation](../../agent/ext/memory/retrieval.py), [the indexes](../../agent/ext/memory/indexes.py),
 [offline example](../../examples/19_retrieval.py), the
 [document search example](../../examples/49_documents.py), the
 [search index example](../../examples/58_search_index.py) with [its tests](../../tests/test_indexes.py),

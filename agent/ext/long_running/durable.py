@@ -23,7 +23,7 @@ from agent.context.session import Session, check_snapshots, load_context_report,
 from agent.context.configuration import SnapshotStore
 from agent.context.publication import CompactionPublications
 from agent.errors import Paused
-from agent.ext.skills import CALL_TOOL
+from agent.ext.scale.skills import CALL_TOOL
 from agent.loop import ToolCheckpoint
 from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items
 from agent.model.extract import content_text

@@ -18,7 +18,7 @@ import json
 import re
 
 from agent import ScriptedClient
-from agent.ext.indexes import BM25Index, Chunk, HybridIndex, ToyEmbedder, VectorIndex, contextualize
+from agent.ext.memory.indexes import BM25Index, Chunk, HybridIndex, ToyEmbedder, VectorIndex, contextualize
 
 HANDBOOK = """# Travel
 Book trains in standard class.

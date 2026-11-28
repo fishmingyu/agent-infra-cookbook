@@ -42,7 +42,7 @@ agent = Agent(tools=program.tools())
 
 ProgramTools(tools, approve=..., check=..., max_steps=2000, max_calls=50) exposes run_program(code). The interpreter supports JSON literals, named variables, subscripts, numeric operations, if, bounded for, direct registered keyword calls, and bounded len/sum/range. Programs must assign result.
 
-Read the [implementation](../agent/ext/program.py) and
+Read the [implementation](../agent/ext/scale/program.py) and
 [contract reference](reference/programmatic.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

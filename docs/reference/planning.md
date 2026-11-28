@@ -43,5 +43,5 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See [the implementation](../../agent/ext/planning.py),
+See [the implementation](../../agent/ext/long_running/planning.py),
 and the [offline example](../../examples/18_planning.py).

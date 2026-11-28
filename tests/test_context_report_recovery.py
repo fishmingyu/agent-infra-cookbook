@@ -12,13 +12,13 @@ from agent.context.compaction import (PREFIX_INSTRUCTION, SUMMARY_PROMPT, estima
 from agent.context.branches import BranchJournal
 from agent.context.control import check_control_state
 from agent.errors import ConfigError, ContextLimitExceeded, TokenBudgetExceeded, status_error
-from agent.ext.background import DurableSummaries
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.compaction_jobs import CompactionJobs
-from agent.ext.durable import DurableSession
-from agent.ext.model_steps import ModelJournal
-from agent.ext.observability import Budget
-from agent.ext.responses import ResponseJournal
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.compaction_jobs import CompactionJobs
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.evaluation.observability import Budget
+from agent.ext.recovery.responses import ResponseJournal
 from agent.messages import notice
 from agent.model.client import ModelLimits, ScriptedClient
 

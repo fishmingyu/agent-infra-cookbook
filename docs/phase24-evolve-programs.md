@@ -80,9 +80,9 @@ sandbox, and graded by code that never trusts what the child says about itself.
 
 ## How a search runs
 
-[`Search.step`](../agent/ext/evolve.py) is one child:
+[`Search.step`](../agent/ext/improve/evolve.py) is one child:
 
-1. The [`Archive`](../agent/ext/evolve.py) draws parents, each with weight
+1. The [`Archive`](../agent/ext/improve/evolve.py) draws parents, each with weight
    score / (1 + children), as the Darwin Gödel Machine draws them: a high score
    makes a version likely, and each child already proposed from it makes it less
    so, so one good line does not take every turn.
@@ -97,7 +97,7 @@ sandbox, and graded by code that never trusts what the child says about itself.
    not apply is refused at `diff`.
 4. A child whose code the archive already holds, or a grid has graded, is
    refused at `archive`, before any run: there is nothing new to learn from it.
-5. The [`Evaluator`](../agent/ext/evolve.py) runs the child stage by stage, and
+5. The [`Evaluator`](../agent/ext/improve/evolve.py) runs the child stage by stage, and
    the child is kept only if every stage scores it.
 6. A kept child enters the archive; every child, kept or refused, is appended
    to the lineage as one JSON line with its parent, the other parents it read,
@@ -113,7 +113,7 @@ application, so those still see every request the search sends.
 
 ## The grader decides
 
-A [`Stage`](../agent/ext/evolve.py) is a name, the input files written for it and
+A [`Stage`](../agent/ext/improve/evolve.py) is a name, the input files written for it and
 a `grade(result)` function. Before each stage the evaluator empties the child's
 directory, writes the child's code and the stage's files, and runs one command
 there in a fresh process under the sandbox:
@@ -206,7 +206,7 @@ the best answer first scores worse, a pool ranked by score keeps choosing the
 same trap, and a grid keeps the stepping stone that leads out of it.
 
 ```python
-from agent.ext.evolve import Elites
+from agent.ext.improve.evolve import Elites
 
 grid = Elites(lambda candidate: tuple(x // 2 for x in candidate.feedback["floor"]["end"]))
 search = Search(client, model, seed, evaluator, stages, prompt, parents=1, archive=grid)
@@ -322,6 +322,6 @@ every system that reports recursive self-improvement today:
 | `propose(client, model, messages, *, max_tokens) -> (text, tokens)` | One request |
 | `write_lineage(path, candidate)` | Append one JSON line |
 
-Read [evolve.py](../agent/ext/evolve.py), the
+Read [evolve.py](../agent/ext/improve/evolve.py), the
 [evaluation harness](phase5-evaluation.md) that grades whole runs, and the
 [sandbox](phase5-safety.md) it runs children in.

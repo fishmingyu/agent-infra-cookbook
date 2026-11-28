@@ -163,7 +163,7 @@ const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 //   Approval     a gate inside Tools, where a call arrives: a call that needs it is put to the user, who stands
 //                outside the runtime (agent/tools/registry.py);
 //   Permissions  a gate in front of it: a rule the application set for this run decides, and nobody is asked
-//                (agent/ext/capabilities.py; the registry runs this check first);
+//                (agent/ext/safety/capabilities.py; the registry runs this check first);
 //   Sandbox      around the command the tool starts, not around Tools or the Loop: it decides which of the
 //                command's writes land (agent/tools/shell/sandbox.py).
 // The command runs in a place of its own, outside the runtime, between Tools and the two folders it can write
@@ -1113,7 +1113,7 @@ const DOC = PIECES.filter((piece) => !piece.heading);
 export const handbookPassages = DOC.map(({ source, text }) => ({ source, text }));
 const QUESTION = "How many days of paid leave do staff get?";
 const wordsOf = (text) => text.toLowerCase().match(/\w+/g) || [];
-// BM25 as agent/ext/indexes.py computes it for Knowledge.search: a word of the question counts for more the fewer
+// BM25 as agent/ext/memory/indexes.py computes it for Knowledge.search: a word of the question counts for more the fewer
 // passages have it, and a long passage needs it more often. The figure's scores are this function's, not numbers
 // written by hand.
 export function bm25(query, texts) {
@@ -1275,7 +1275,7 @@ const retrieval = {
 
 // Memory: the model saves a fact with a tool, and when a conversation starts the saved facts are listed after
 // its system prompt, in a user message that opens with the runtime's heading. A new conversation starts with none
-// of the first one's messages and still has the fact. agent/ext/memory.py's hook adds the list to every request,
+// of the first one's messages and still has the fact. agent/ext/memory/memory.py's hook adds the list to every request,
 // the same list through a conversation, so the figure draws it once, where it stands in that conversation's
 // Context. The words are examples/14_memory.py's.
 // The runtime's parts stand small at the left, as a block. At the right is what they hold, large enough to read:
@@ -1296,7 +1296,7 @@ const inSecondAfter = (row, show = true) =>
   ({ at: [710, FACTS.second[1] + 58 + row * 40 + Math.min(row, 2) * 10], show });
 const FIRST_SAID = ["system", "said", "call", "result"];
 const faded = (keys, is = "is-faint") => Object.fromEntries(keys.map((key) => [key, { is }]));
-// The fact as examples/14_memory.py saves it, and the heading agent/ext/memory.py lists it under.
+// The fact as examples/14_memory.py saves it, and the heading agent/ext/memory/memory.py lists it under.
 const FACT = "The user prefers answers in one sentence.";
 const HEADING = "What you remember from earlier conversations (…):";
 const facts = {
@@ -1413,7 +1413,7 @@ const facts = {
   ],
 };
 
-// Skills in agent/ext/skills.py, as examples/17_skills.py uses them. A skill is a folder with a file of
+// Skills in agent/ext/scale/skills.py, as examples/17_skills.py uses them. A skill is a folder with a file of
 // instructions. The context lists every skill by its name and one line; the model asks for a skill's full text
 // with a tool when it judges a task needs it, and the skills it never asks for stay on disk.
 // The overview is a small block at the left, each part at the height of what it holds; the two panels take the
@@ -1434,7 +1434,7 @@ export const SKILL_FILES = [
 ];
 const skill = (name, does, lines) => `<div class="flow-line is-passage"><span class="flow-source">${name}</span>
   <span>${does}</span><span class="flow-tag"><i class="when-live">${lines} lines</i></span></div>`;
-// The system prompt as Catalog.listing (agent/ext/skills.py) leaves it: its own words, then the catalog's heading,
+// The system prompt as Catalog.listing (agent/ext/scale/skills.py) leaves it: its own words, then the catalog's heading,
 // which tells the model read_skill exists, and a line for each skill, "- name: description". A message of several
 // lines, the blank line between the two parts left out; `.is-added` marks the lines the catalog added.
 export const SKILLS_HEADING = "Available skills (read_skill loads instructions; permissions remain unchanged):";
@@ -1544,7 +1544,7 @@ const skills = {
   ],
 };
 
-// Tool search in agent/ext/skills.py. Tools holds every tool. Every request offers the same list: bash, which
+// Tool search in agent/ext/scale/skills.py. Tools holds every tool. Every request offers the same list: bash, which
 // most tasks need, the search tool and call_tool; its system prompt names the groups of the rest but none of their
 // tools. A search ranks the held tools by the words their names and descriptions share with the query, and its
 // result carries the definitions of the ones it found. The model calls one of them through call_tool, which the
@@ -1558,7 +1558,7 @@ const listRow = ([x, y, w]) => (row, show = true) => ({ at: [x + w / 2, y + 50 +
 const inHeld = listRow(LISTS.held), inOffered = listRow(LISTS.offered), inSaid = listRow(LISTS.said);
 const toolRow = (name, does, wrapped = false) => `<div class="flow-line is-tool${wrapped ? " is-wrapped" : ""}"><span
   class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
-// The two controls as the runtime describes them (Catalog.search_tool and call_tool in agent/ext/skills.py): the
+// The two controls as the runtime describes them (Catalog.search_tool and call_tool in agent/ext/scale/skills.py): the
 // start of each description, to the end of a sentence or a clause, and a mark for the rest. A row 34 high holds one
 // line; find_tools's three lines and call_tool's two stand under bash with the same 2px between rows.
 export const CONTROLS = { find_tools: "Search the names and descriptions of tools that are not offered. …",
@@ -1723,7 +1723,7 @@ const startHidden = (places) => Object.fromEntries(Object.entries(places).map(([
 // What the first process runs in, and what the second: a stage before the crash does without the second.
 const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 
-// Durable execution (agent/ext/durable.py, examples/16_durable.py). The call is saved before it runs, and an
+// Durable execution (agent/ext/long_running/durable.py, examples/16_durable.py). The call is saved before it runs, and an
 // attempt before the write; the write lands, and its confirmation reaches only the worker's memory before the
 // worker stops. A new worker finds an attempt with no result: the runtime saves the call's result as an unknown
 // effect, tells the model so and repeats nothing. A tool the application marks safe to repeat is run again as
@@ -1855,7 +1855,7 @@ const durable = {
   ],
 };
 
-// Durable approvals (agent/ext/durable.py, examples/21_approvals.py). A call that needs a person's decision is
+// Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). A call that needs a person's decision is
 // saved with that decision pending, and no attempt is spent. A worker that stops leaves both in the journal; the
 // next worker resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The
 // decision is saved with the call it is for, and the app resumes the run once more, so the tool runs once it is
@@ -1966,7 +1966,7 @@ const approvals = {
   ],
 };
 
-// Agent coordination (agent/ext/coordination.py), as examples/22_coordination.py runs it. Two workers draft sections
+// Agent coordination (agent/ext/agents/coordination.py), as examples/22_coordination.py runs it. Two workers draft sections
 // of one shared report. The board records who owns each task and which revision of the report a draft starts from.
 // It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
 // draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
@@ -2082,7 +2082,7 @@ const coordination = {
   ],
 };
 
-// Outcomes (examples/24_trajectory.py, agent/ext/evals.py). A trial gives the agent an empty folder; after the run
+// Outcomes (examples/24_trajectory.py, agent/ext/evaluation/evals.py). A trial gives the agent an empty folder; after the run
 // the grader reads the answer and inspects the folder. Both run in the caller's process, so no outline is drawn.
 // Here the write fails, the answer still says it saved, and only the folder shows it. The Loop and Tools carry their
 // names at the top, so what each holds rests under its name.
@@ -2162,7 +2162,7 @@ const trajectory = {
   ],
 };
 
-// Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger that no
+// Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger that no
 // run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and marked
 // started just before it goes out (Reservation.start): from then on it cannot be released, and only the usage it
 // reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
@@ -2369,11 +2369,11 @@ const budget = {
   ],
 };
 
-// Tracing (agent/ext/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
+// Tracing (agent/ext/evaluation/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
 // under the span it runs in. The parent saves the reader's parent with the work and ends; a worker reads it from the
 // journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
-// the reader's input active in the child journal, and agent/ext/children.py runs no input that is still active: a new
+// the reader's input active in the child journal, and agent/ext/scheduling/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
 // queues it again since no answer was saved and the reader is replay-safe. That step changes the child journal, not
 // the trace, and no worker runs while the host takes it: the input's status, drawn in the reader, goes from active to
@@ -2891,7 +2891,7 @@ const commands = {
   ],
 };
 
-// Checkpoints (agent/ext/checkpoints.py, examples/50_workspace.py). A checkpoint opens with the user's message.
+// Checkpoints (agent/ext/workspace/checkpoints.py, examples/50_workspace.py). A checkpoint opens with the user's message.
 // Before edit_file or write_file first changes a file, its bytes are copied into the open checkpoint, or noted
 // as not existing; a second change to the same file saves nothing new. Restore puts every such file back and
 // deletes the new ones. The copies live outside the workspace, where the file tools cannot reach them.
@@ -2999,7 +2999,7 @@ const marked = (text, kind = "") => `<span class="flow-pill flow-marked${kind ? 
   MARK.done}${MARK.stop}</span>${escape(text)}</span>`;
 const pill = (text, kind = "") => `<span class="flow-pill${kind ? ` ${kind}` : ""}">${escape(text)}</span>`;
 
-// Optimize the prompt (agent/ext/optimize.py, examples/60_optimize_prompt.py). The kept prompt runs on a search
+// Optimize the prompt (agent/ext/improve/optimize.py, examples/60_optimize_prompt.py). The kept prompt runs on a search
 // split, whose failed trials the reflection reads, and on a held-out split it never reads. The model proposes a line
 // for the prompt from the failures; the new prompt runs on both splits and is kept only if the search split rose and
 // the held-out split did not fall. Every candidate becomes a line of the lineage, kept or not. optimize returns the
@@ -3148,7 +3148,7 @@ const optimizeScene = {
   ],
 };
 
-// Skills from experience (agent/ext/experience.py, examples/61_skills_from_experience.py). The folder grades each
+// Skills from experience (agent/ext/improve/experience.py, examples/61_skills_from_experience.py). The folder grades each
 // trial, and a skill is drafted into staging only from a trial it confirms. Admission replays the held-out tasks
 // without the draft and with it, refuses a draft that makes one worse before anyone is asked, and otherwise asks a
 // person, the reviewer outside the runtime, to approve the admit_skill call; only then does the draft move into

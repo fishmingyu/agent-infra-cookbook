@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.skills import Catalog, Skill
+from agent.ext.scale.skills import Catalog, Skill
 from examples._offline import sequence_chat
 
 # A name, the description a request lists, the first two instructions, and how many lines the file has; the rest of

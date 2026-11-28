@@ -33,7 +33,7 @@ the shared ledger records 21. This demonstrates ownership and recovery rather
 than live cache savings, latency or model quality.
 
 ```python
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 
 with CompactionJobs("summary-jobs", current_client_factory,
                     scope="experiment", target="configured provider",
@@ -163,7 +163,7 @@ and after raw capture, completed stage, fallback stage, source commit and final
 task checkpoint. Separate publication tests cover SQLiteSession, DurableSession
 and BranchSession, including real transaction rollback and archive changes.
 
-Code: [jobs](../../agent/ext/compaction_jobs.py),
+Code: [jobs](../../agent/ext/recovery/compaction_jobs.py),
 [source publication](../../agent/context/publication.py),
 [job tests](../../tests/test_compaction_jobs.py),
 [source tests](../../tests/test_compaction_publication.py),

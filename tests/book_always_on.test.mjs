@@ -1,4 +1,4 @@
-// The Always-On Agents lesson keeps the contract of agent/ext/always_on.py: one run at a time; an event that arrives
+// The Always-On Agents lesson keeps the contract of agent/ext/long_running/always_on.py: one run at a time; an event that arrives
 // during a run waits for the next one, which takes every event waiting; each run records what woke it. Its figure and
 // its film are checked here against the runner's code and against example 57 run for real.
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ function python(args) {
 }
 
 test("the runner takes a run's events under the turn lock, and put() never waits for a run", () => {
-  const source = read("agent/ext/always_on.py");
+  const source = read("agent/ext/long_running/always_on.py");
   const method = (name) => source.slice(source.indexOf(`    def ${name}(`), source.indexOf("\n    def ", source.indexOf(`    def ${name}(`) + 1));
   // One run at a time: a step holds the turn lock while it takes its events and runs them.
   const step = method("step");

@@ -1,7 +1,7 @@
 # Durable tool journal
 
 The [phase guide](../phase8-durable.md) explains failure windows and recovery.
-[durable.py](../../agent/ext/durable.py) owns SQLite state. The
+[durable.py](../../agent/ext/long_running/durable.py) owns SQLite state. The
 [loop](../../agent/loop.py) knows only the downward `ToolCheckpoint` protocol.
 
 ## API
@@ -88,7 +88,7 @@ attempt commit atomically. Resolution is trusted host input; it is not a tool.
 Cancellation/publication retires requests, stale or changed calls cannot reuse
 approval, and rejection is enforced even if the current predicate is removed.
 A call made through tool search's `call_tool`, in a batch that was offered the
-definition `CALL_TOOL` of [skills.py](../../agent/ext/skills.py), is journaled
+definition `CALL_TOOL` of [skills.py](../../agent/ext/scale/skills.py), is journaled
 as the model made it and approved as the call of the tool it names, with the
 same id; `replay_safe` and `tasks` use the name of that tool. A tool of one's own
 named `call_tool`, offered without tool search, is journaled as itself, so what

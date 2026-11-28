@@ -529,7 +529,7 @@ const LEAD = {
         </div>`,
       },
       {
-        // The store of Retrieval, which agent/ext/retrieval.py keeps; the facts of Saved Facts are another store,
+        // The store of Retrieval, which agent/ext/memory/retrieval.py keeps; the facts of Saved Facts are another store,
         // listed and never searched.
         title: "Memory, searched",
         sub: "The store Retrieval searches, not the list of Saved Facts",
@@ -803,7 +803,7 @@ const LEAD = {
         sub: "One record for each piece of work",
         text: "A **span** records a piece of work, the span it runs **under** and how it ended; one task’s spans form a **trace**. Each is saved **before** its work starts, so a crash leaves it open.",
         // An activation's number is the book's; an attempt's is the span's own, counted from 1 for each request, so
-        // the rerun's request is attempt 1 again (agent/ext/tracing.py, TraceObserver.new_series).
+        // the rerun's request is attempt 1 again (agent/ext/evaluation/tracing.py, TraceObserver.new_series).
         figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],

@@ -11,7 +11,7 @@ child with `wait()`, so no notice reports it again. See docs/phase19-agent-swarm
 import math
 import time
 
-from agent.ext.subagents import MAX_WAIT, POLL, Subagents
+from agent.ext.agents.subagents import MAX_WAIT, POLL, Subagents
 from agent.messages import truncate_middle
 from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, cancel_requested
 

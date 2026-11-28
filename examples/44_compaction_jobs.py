@@ -7,8 +7,8 @@ from threading import Event
 
 from agent import Agent, SQLiteSession, ScriptedClient
 from agent.context.compaction import prefix_summary_request
-from agent.ext.budget import TokenLedger
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 from agent.messages import notice
 from examples._offline import response_record_chat, summary_job_chat
 

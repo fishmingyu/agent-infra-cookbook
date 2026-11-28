@@ -5,8 +5,8 @@ import json
 import pytest
 
 from agent import Agent, APIConnectionError, ScriptedClient
-from agent.ext.evals import EvalTask
-from agent.ext.optimize import Candidate, optimize, read_lineage
+from agent.ext.evaluation.evals import EvalTask
+from agent.ext.improve.optimize import Candidate, optimize, read_lineage
 
 
 def task(name, answer):

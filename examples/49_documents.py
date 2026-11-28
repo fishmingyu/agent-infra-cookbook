@@ -10,7 +10,7 @@ replies stand in for the model.
 import json
 
 from agent import Agent, ScriptedClient
-from agent.ext.retrieval import Knowledge
+from agent.ext.memory.retrieval import Knowledge
 
 HANDBOOK = """# Leave
 

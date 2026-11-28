@@ -120,8 +120,8 @@ test("Go deeper names each file once: the evaluator whose hooks the harness fill
     assert.notEqual(item.source, example, item.id);
   }
   // The harness here is the example's July class; run_eval in the evaluator calls its prepare and observe.
-  assert.equal(lesson.source, "agent/ext/evals.py");
-  const evals = readFileSync(new URL("../agent/ext/evals.py", import.meta.url), "utf8");
+  assert.equal(lesson.source, "agent/ext/evaluation/evals.py");
+  const evals = readFileSync(new URL("../agent/ext/evaluation/evals.py", import.meta.url), "utf8");
   assert.match(evals, /def run_eval\([^)]*prepare=None, observe=None, grade=None\)/);
   assert.ok(lesson.code.every((reference) => reference.startsWith("examples/65_final_state.py::")));
 });

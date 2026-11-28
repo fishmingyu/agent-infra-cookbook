@@ -12,7 +12,7 @@ import json
 import threading
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
 # The opening of each project's licence file.
 LICENCES = {

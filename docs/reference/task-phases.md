@@ -9,7 +9,7 @@ or sleeping thread is needed.
 
 [Open the full-size SVG](../assets/task-phases.svg).
 
-The [implementation](../../agent/ext/tasks.py) is an extension above the runtime.
+The [implementation](../../agent/ext/scheduling/tasks.py) is an extension above the runtime.
 `DurableTasks` owns phase state; [DurableSession](durable.md) owns conversation
 and tool checkpoints. They are separate journals with separate commit boundaries.
 Run [the example](../../examples/31_task_phases.py) to compose them explicitly:

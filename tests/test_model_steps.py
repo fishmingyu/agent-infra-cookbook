@@ -16,11 +16,11 @@ import pytest
 from agent import Agent, Client, Hook, JSONSession, ScriptedClient, Tool
 from agent.context.compaction import SUMMARY_PROMPT
 from agent.errors import APIConnectionError, Cancelled, ConfigError
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.model_steps import ModelJournal, ModelRecoveryRequired
-from agent.ext.requests import RequestJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.model_steps import ModelJournal, ModelRecoveryRequired
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.recovery.responses import ResponseJournal
 from agent.model.client import ModelOrigin
 from examples._offline import response_record_chat
 
@@ -413,10 +413,10 @@ CRASH = r'''
 import os,sys
 from pathlib import Path
 from agent import Agent,Client
-from agent.ext.children import ChildJournal,ChildDefinition
-from agent.ext.model_steps import ModelJournal
-from agent.ext.budget import TokenLedger
-from agent.ext.responses import ResponseJournal,ResponseReceipt,ResponseObserver
+from agent.ext.scheduling.children import ChildJournal,ChildDefinition
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.responses import ResponseJournal,ResponseReceipt,ResponseObserver
 path=Path(sys.argv[1]);point=sys.argv[3]
 ledger=TokenLedger(path/'tokens.sqlite','root',1000) if 'budget' in sys.argv else None
 client=Client(base_url=sys.argv[2],api_key='test',max_retries=0,

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
 from agent.context.branches import BranchJournal
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 from examples._offline import budget_chat, sequence_chat
 
 

@@ -11,7 +11,7 @@ import pytest
 
 from agent import Agent, ScriptedClient, ToolRegistry
 from agent.errors import Cancelled
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 from examples._offline import sequence_chat
 
 
@@ -242,7 +242,7 @@ def test_existing_unleased_database_is_not_silently_assigned_a_deadline(tmp_path
 WORKER = r'''
 import os, sys
 from pathlib import Path
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 root = Path(sys.argv[1])
 with Board(root / 'board.sqlite', root / 'drafts', ['ada', 'bo'], lease_seconds=10, clock=lambda: 100) as board:
     claim = board.claim('ada', 'a', 0)

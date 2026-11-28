@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from agent import Agent, Hook, ScriptedClient, Tool
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from examples._offline import durable_chat
 
 

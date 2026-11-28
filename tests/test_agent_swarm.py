@@ -8,8 +8,8 @@ import pytest
 
 from agent import Agent, Tool, ToolRegistry
 from agent.errors import APIConnectionError, Cancelled
-from agent.ext.subagents import Subagent, Subagents
-from agent.ext.swarm import MAX_ITEMS, Swarm
+from agent.ext.agents.subagents import Subagent, Subagents
+from agent.ext.agents.swarm import MAX_ITEMS, Swarm
 from agent.model.client import ScriptedClient
 from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, cancel_requested
 

@@ -1,6 +1,6 @@
 // Workspace Layers plays examples/59_workspace_layers.py: the file tools write to an Overlay, the workspace's report
 // changes only on a commit, and a command writes the workspace itself. The film's data is checked here against the
-// example's script, whose output tests/test_examples.py pins, and against agent/ext/overlay.py.
+// example's script, whose output tests/test_examples.py pins, and against agent/ext/workspace/overlay.py.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -12,7 +12,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const curriculum = JSON.parse(read("book/learn/curriculum.json"));
 const lesson = curriculum.lessons.find((item) => item.id === "layers");
 const example = read("examples/59_workspace_layers.py");
-const overlay = read("agent/ext/overlay.py");
+const overlay = read("agent/ext/workspace/overlay.py");
 const python = (text) => JSON.stringify(text).slice(1, -1); // a Python string literal as the example writes it
 const lastLine = (segments) => segments.at(-1).label;
 
@@ -58,7 +58,7 @@ test("with run_command the second fix lands in the workspace at once, and no dif
   assert.ok(answers({ writer: "edit_file" }).every((e) => e.note === "The answer. Nothing in the workspace has changed yet."));
 });
 
-test("the layer the page describes is the one agent/ext/overlay.py keeps", () => {
+test("the layer the page describes is the one agent/ext/workspace/overlay.py keeps", () => {
   for (const method of ["source", "write", "files", "delete", "diff", "commit", "discard"])
     assert.match(overlay, new RegExp(`    def ${method}\\(self`), method);
   // Outside the workspace, and refused inside it; a commit checks the workspace's file first.

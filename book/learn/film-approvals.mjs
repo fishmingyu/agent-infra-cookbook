@@ -167,7 +167,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
 
 export const film = {
   title: "An Order Awaiting Review",
-  source: "agent/ext/durable.py",
+  source: "agent/ext/long_running/durable.py",
   bars: [
     { key: "approvals", label: "durable_approvals · in approval.sqlite", capacity: 2, unit: "request" },
     { key: "attempts", label: "Attempts charged · durable_calls", capacity: 2, unit: "attempt" },

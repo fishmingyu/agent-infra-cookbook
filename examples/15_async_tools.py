@@ -11,7 +11,7 @@ import threading
 import time
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.async_tools import NOTIFICATION, AsyncTools
+from agent.ext.scale.async_tools import NOTIFICATION, AsyncTools
 from examples._offline import async_tools_chat
 
 # The request each task ends during, once that request is out and never sooner: the sheet while request 2 waits,

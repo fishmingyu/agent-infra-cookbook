@@ -1,7 +1,7 @@
 import json
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.capabilities import Capabilities
-from agent.ext.program import ProgramTools
+from agent.ext.safety.capabilities import Capabilities
+from agent.ext.scale.program import ProgramTools
 from examples._offline import sequence_chat
 
 

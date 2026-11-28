@@ -270,8 +270,8 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.ok(restored.things.back.show && !restored.things.edit2.show);
   assert.equal(metric(restored, "file"), "as found ok");
   // The code card shows mark, save and restore, in the order the figure plays them.
-  assert.deepEqual(lesson("checkpoints").code, ["agent/ext/checkpoints.py::Checkpoints.mark",
-    "agent/ext/checkpoints.py::Checkpoints.save", "agent/ext/checkpoints.py::Checkpoints.restore"]);
+  assert.deepEqual(lesson("checkpoints").code, ["agent/ext/workspace/checkpoints.py::Checkpoints.mark",
+    "agent/ext/workspace/checkpoints.py::Checkpoints.save", "agent/ext/workspace/checkpoints.py::Checkpoints.restore"]);
   // The example saves and restores one file; the page says so, and names the test that runs the figure's second
   // edit and new file, which does.
   const after = leadIn("checkpoints", "after").replace(/<[^>]+>/g, "");

@@ -13,7 +13,7 @@ import json
 import threading
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
-from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
 RECEIPTS = {"travel": [("flight", 620.00), ("hotel", 280.00)],
             "meals": [("team lunch", 90.00), ("client dinner", 120.00)]}

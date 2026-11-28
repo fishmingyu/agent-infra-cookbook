@@ -8,8 +8,8 @@ from threading import Event, Lock, current_thread, main_thread
 
 import pytest
 
-from agent.ext.scheduler import PhaseScheduler
-from agent.ext.tasks import Complete, Continue, DurableTasks, Workflow
+from agent.ext.scheduling.scheduler import PhaseScheduler
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 
 
 def setup(path, handler, *, workers=1, safe=True, now=lambda: 100, max_attempts=3):

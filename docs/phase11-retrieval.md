@@ -84,7 +84,7 @@ a changed document into a new store.
 and how many times. A passage's score adds, for each word of the question it holds, the word's
 rarity (the fewer passages hold it, the more it counts) times how often it holds it, which counts
 for less with each repeat and in a passage longer than the average. A passage that shares no word
-with the question scores 0. [indexes.py](../agent/ext/indexes.py) holds that index, `BM25Index`,
+with the question scores 0. [indexes.py](../agent/ext/memory/indexes.py) holds that index, `BM25Index`,
 and three more ways to turn a question and a chunk of a document into a score:
 
 | Index | Scores a chunk by | Finds | Misses |
@@ -189,7 +189,7 @@ with Knowledge("facts.sqlite", scope=identity_scope) as memory:
 
 Knowledge(path, scope=..., now=..., needs_approval=True) appends scoped revisions. put(key,text,source,expires_at) supersedes by key; an `expires_at` that has already passed raises ValueError, as it would hide the older revision unseen. The model's `save_knowledge` takes `expires_in` seconds instead, since the model has no clock. forget(key,source) writes a tombstone. search(query,limit) ranks only current eligible facts. Model-facing tools cannot supply scope.
 
-Read the [implementation](../agent/ext/retrieval.py), the [indexes](../agent/ext/indexes.py) and the
+Read the [implementation](../agent/ext/memory/retrieval.py), the [indexes](../agent/ext/memory/indexes.py) and the
 [contract reference](reference/retrieval.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

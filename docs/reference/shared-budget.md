@@ -51,7 +51,7 @@ implicitly cover another API. See [native admission](decisions.md#share-native-d
 
 ```python
 from agent import Agent, Client
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 
 ledger = TokenLedger('tokens.db', 'job-41', 50_000)
 client = Client(on_attempt=ledger.observer('parent+summaries'))
@@ -117,7 +117,7 @@ figure plays.
 [Contract tests](../../tests/test_shared_budget.py) exercise local HTTP retries,
 background prefix summaries, two-thread and two-process contention, process
 crashes, a live fenced worker, storage rollback and streaming usage regressions.
-The implementation is [budget.py](../../agent/ext/budget.py), using the lower
+The implementation is [budget.py](../../agent/ext/evaluation/budget.py), using the lower
 layer's [attempt observation seam](../../agent/model/attempts.py).
 
 ## Keep request evidence beside accounting

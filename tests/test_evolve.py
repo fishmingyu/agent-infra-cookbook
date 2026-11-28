@@ -8,8 +8,8 @@ import subprocess
 import pytest
 
 from agent import ScriptedClient
-from agent.ext.budget import TokenLedger
-from agent.ext.evolve import (EVOLVE_BLOCK, Archive, Candidate, DiffError, Elites, Evaluator, Refused, Search,
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.improve.evolve import (EVOLVE_BLOCK, Archive, Candidate, DiffError, Elites, Evaluator, Refused, Search,
                               Stage, apply_diff, propose)
 from agent.tools.shell.sandbox import DEFAULT_DOCKER_IMAGE, Bubblewrap, Docker, Sandbox, Seatbelt
 

@@ -110,7 +110,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   const told = frames("durable").find((state) => metric(state, "result") !== "—");
   assert.deepEqual([told.stage, metric(told, "result")], ["Resume", "effect unknown warn"]);
   assert.match(told.caption, /^The model is told/);
-  // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/durable.py
+  // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/long_running/durable.py
   // does, the model is told so, and there is still one order.
   const resumed = atEnd("durable", "Resume");
   assert.deepEqual([resumed.hide, resumed.down], [["worker-a"], []]);

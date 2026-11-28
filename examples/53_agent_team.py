@@ -15,9 +15,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, JSONSession, Tool
-from agent.ext.coordination import Board
-from agent.ext.subagents import Subagent
-from agent.ext.team import KEY, Team
+from agent.ext.agents.coordination import Board
+from agent.ext.agents.subagents import Subagent
+from agent.ext.agents.team import KEY, Team
 from agent.loop import Hook
 from agent.model.client import ScriptedClient
 from examples._offline import team_chats

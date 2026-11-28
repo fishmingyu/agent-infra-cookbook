@@ -22,7 +22,7 @@ import sqlite3
 import uuid
 
 from agent.errors import Cancelled, Paused
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from agent.messages import notice, truncate_middle
 from agent.tools.registry import Tool
 

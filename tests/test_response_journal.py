@@ -13,9 +13,9 @@ import pytest
 
 from agent import Agent, Client, Hook, JSONSession, SQLiteSession, ScriptedClient, Tool
 from agent.errors import APIConnectionError, APIStatusError, ExtractionError, status_error
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.recovery.responses import ResponseJournal
 from agent.model.response import respond
 
 
@@ -495,7 +495,7 @@ def test_failed_terminal_write_requires_explicit_recovery_of_the_already_known_b
 CRASH = r'''
 import os,sys
 from agent import Agent, Client, SQLiteSession
-from agent.ext.responses import ResponseJournal
+from agent.ext.recovery.responses import ResponseJournal
 journal=ResponseJournal(sys.argv[1],scope='crash')
 point=sys.argv[3]
 class Kill:

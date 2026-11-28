@@ -118,7 +118,7 @@ def test_branch_configuration_forks_reopens_and_pop_skips_metadata(tmp_path):
 
 
 def test_durable_configuration_snapshots_reopen(tmp_path):
-    from agent.ext.durable import DurableSession
+    from agent.ext.long_running.durable import DurableSession
     path = tmp_path / 'durable.sqlite'
     with DurableSession(path) as session:
         records = configuration(session)

@@ -67,7 +67,7 @@ with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
 
 Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
 
-Read the [implementation](../agent/ext/coordination.py) and
+Read the [implementation](../agent/ext/agents/coordination.py) and
 [contract reference](reference/coordination.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

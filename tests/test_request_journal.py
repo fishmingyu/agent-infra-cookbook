@@ -16,8 +16,8 @@ import pytest
 
 from agent import Agent, Client, Hook, JSONSession, ScriptedClient, Tool, ToolRegistry
 from agent.errors import APIConnectionError, APIStatusError, ExtractionError, TokenBudgetExceeded
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
 from agent.model.decisions import DecisionClient, Question
 from agent.model.stream import iter_sse_data
 from examples._offline import budget_chat, decision_reply
@@ -442,7 +442,7 @@ def test_parallel_logical_calls_do_not_share_retry_series(tmp_path):
 CRASH_WORKER = '''
 import os, sys
 from agent import ScriptedClient
-from agent.ext.requests import RequestJournal
+from agent.ext.recovery.requests import RequestJournal
 path, point = sys.argv[1:]
 journal = RequestJournal(path)
 def admission(body):
@@ -482,7 +482,7 @@ def test_real_old_process_cannot_overwrite_a_fenced_request_receipt(tmp_path):
     code = '''
 import sys
 from agent import ScriptedClient
-from agent.ext.requests import RequestJournal
+from agent.ext.recovery.requests import RequestJournal
 journal = RequestJournal(sys.argv[1])
 def reply(**body):
     print('admitted', flush=True)

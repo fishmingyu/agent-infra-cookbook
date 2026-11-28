@@ -9,8 +9,8 @@ from threading import Event
 import pytest
 
 from agent import ScriptedClient
-from agent.ext.durable import DurableSession
-from agent.ext.tasks import Complete, Continue, DurableTasks, Workflow
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 from importlib import import_module
 
 
@@ -70,7 +70,7 @@ def test_process_loss_during_schema_upgrade_rolls_back_metadata_without_losing_e
         db.execute('DROP TABLE phase_invocations')
     crash = r'''
 import os, sqlite3, sys
-from agent.ext.tasks import DurableTasks
+from agent.ext.scheduling.tasks import DurableTasks
 original = sqlite3.connect
 class Crash(sqlite3.Connection):
     def execute(self, sql, *args, **kwargs):
@@ -338,7 +338,7 @@ def test_cancellation_prevents_future_invocation_and_clears_wakeup(tmp_path, sta
 
 CRASH_WORKER = '''
 import os, sqlite3, sys
-from agent.ext.tasks import Complete, Continue, DurableTasks, Workflow
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 path, point = sys.argv[1:]
 def phase(task):
     if point == 'claim': os._exit(17)
@@ -390,7 +390,7 @@ def test_agent_answer_is_reused_after_process_death_before_phase_checkpoint(tmp_
 import os, sys
 from importlib import import_module
 from agent import ScriptedClient
-from agent.ext.tasks import DurableTasks, Workflow
+from agent.ext.scheduling.tasks import DurableTasks, Workflow
 from examples._offline import session_chat
 definition = import_module('examples.31_task_phases').calculation_workflow(ScriptedClient(session_chat()))
 original = definition.phases['calculate']

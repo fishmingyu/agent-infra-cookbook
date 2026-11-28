@@ -1,4 +1,4 @@
-// The collaboration and evidence films keep the contracts of agent/ext/subagents.py, swarm.py, handoffs.py,
+// The collaboration and evidence films keep the contracts of agent/ext/agents/subagents.py, swarm.py, handoffs.py,
 // coordination.py, team.py and evals.py.
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -163,7 +163,7 @@ function durableFilm({ replay = "never" } = {}) {
 
 export const film = {
   title: "An Order Across a Restart",
-  source: "agent/ext/durable.py",
+  source: "agent/ext/long_running/durable.py",
   bars: [
     { key: "journal", label: "work.sqlite · survives the worker", capacity: 6, unit: "row" },
     { key: "backend", label: "Backend orders · a separate transaction", capacity: 2, unit: "order" },

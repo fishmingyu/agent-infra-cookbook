@@ -46,7 +46,7 @@ See the [reference comparison](reference/durable.md#scope-of-the-adaptation).
 ## Connect the journal
 
 ```python
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 
 with DurableSession("work.sqlite", replay_safe=["record_order"]) as session:
     admitted = session.submit("job-41", "Record order #41.")

@@ -6,8 +6,8 @@ import pytest
 
 from agent import Agent, ConfigError, JSONSession, ScriptedClient, SQLiteSession, Tool, run_context
 from agent.context.compaction import SUMMARY_PROMPT
-from agent.ext.durable import DurableSession
-from agent.ext.handoffs import Handoffs, Role
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.agents.handoffs import Handoffs, Role
 
 BASE = "You help with expense reports."
 NO_ARGUMENTS = {"type": "object", "properties": {}}
@@ -284,7 +284,7 @@ def test_a_tool_two_roles_share_is_registered_once_and_offered_to_both():
 def test_a_transfer_that_started_without_a_saved_result_runs_again_only_with_replay_consent(tmp_path, consent):
     # The process dies after the transfer started and before its result was stored. Without consent the call is
     # answered as interrupted and the role stays; with the transfer names in replay_safe it runs again.
-    from agent.ext.durable import DurableSession
+    from agent.ext.long_running.durable import DurableSession
     path = tmp_path / "durable.sqlite"
     names = [f"transfer_to_{name}" for name in ("triage", "policy", "writer")] if consent else []
     class Crash(DurableSession):

@@ -44,7 +44,7 @@ history holds the two answers, one as `wait_agent`'s result and one as a
 
 ```python
 from agent import Agent
-from agent.ext.subagents import Subagent, Subagents
+from agent.ext.agents.subagents import Subagent, Subagents
 
 researcher = Agent.from_files(system_prompt="Read the pages you need; report facts with their URLs.")
 subagents = Subagents([Subagent("researcher", "reads web pages and reports facts", researcher)])
@@ -365,6 +365,6 @@ These projects were read on 2026-10-19 at the commits shown:
   runs each child as a separate process without a session and reports each
   child's usage.
 
-Read [subagents.py](../agent/ext/subagents.py) for the implementation, and
+Read [subagents.py](../agent/ext/agents/subagents.py) for the implementation, and
 [10_subagents.py](../examples/10_subagents.py) and
 [56_async_subagents.py](../examples/56_async_subagents.py) for the examples.

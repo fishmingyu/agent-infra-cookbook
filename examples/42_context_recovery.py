@@ -6,10 +6,10 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.model_steps import ModelJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.recovery.responses import ResponseJournal
 from examples._offline import control_recovery_chat
 
 

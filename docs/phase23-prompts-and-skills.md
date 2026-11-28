@@ -85,7 +85,7 @@ Run [example 09](../examples/09_eval.py) without `--offline` to score a live mod
 
 ### Two splits, one rule
 
-[`optimize(agent, search, held_out, lineage=...)`](../agent/ext/optimize.py) scores the agent's prompt on both
+[`optimize(agent, search, held_out, lineage=...)`](../agent/ext/improve/optimize.py) scores the agent's prompt on both
 splits with `run_eval`, then rounds of:
 
 1. **Reflect.** One request, through `client` (the agent's own by default), carries the current prompt, each
@@ -115,7 +115,7 @@ line's prompt; to see why one was rejected, read its reason.
 
 ### Draft only from what the world confirms
 
-[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/experience.py) drafts from a trial
+[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/improve/experience.py) drafts from a trial
 that passed, whose environment was observed and that `grade`, the application's grader of that environment, passes
 again: `trial.outcome == "passed"`, `trial.environment` set by run_eval's `observe`, and `grade(trial)` empty. The
 grader is asked again because a trial records no sign that one ran: with `observe` and no `grade`, a pass is still
@@ -130,7 +130,7 @@ written to `staging/<name>/SKILL.md`, a folder no `Catalog` reads.
 
 ### Admit after replays and approval
 
-[`admit(skill, root, build, held_out, approve=...)`](../agent/ext/experience.py) decides one draft:
+[`admit(skill, root, build, held_out, approve=...)`](../agent/ext/improve/experience.py) decides one draft:
 
 1. `build(skills)` is the application's agent with those skills in its `Catalog`. The held-out tasks run with the
    skills already in `root`, then with them and the draft, through `run_eval` and the same graders.
@@ -156,8 +156,8 @@ the August meals total is saved to `reports/july-meals.md`, so it is refused.
 ## Connect it
 
 ```python
-from agent.ext.evals import load_tasks
-from agent.ext.optimize import optimize, read_lineage
+from agent.ext.evaluation.evals import load_tasks
+from agent.ext.improve.optimize import optimize, read_lineage
 
 best = optimize(agent, load_tasks("evals/products-search.json"), load_tasks("evals/products-held-out.json"),
                 lineage="lineage.jsonl", rounds=3)
@@ -165,8 +165,8 @@ agent.system_prompt = best.prompt  # or any earlier line of read_lineage("lineag
 ```
 
 ```python
-from agent.ext.experience import admit, draft_skill, installed
-from agent.ext.skills import Catalog
+from agent.ext.improve.experience import admit, draft_skill, installed
+from agent.ext.scale.skills import Catalog
 
 report = run_eval(build(installed("skills")), tasks, prepare=reset, observe=read_folder, grade=check_folder)
 for trial in (trial for summary in report.tasks for trial in summary.trials):
@@ -226,7 +226,7 @@ All pages were read on 2026-11-26. The numbers are their authors'; none of them 
   built with.
 - Neither function edits code, tools or the evaluation itself.
 
-Read [optimize.py](../agent/ext/optimize.py), [experience.py](../agent/ext/experience.py) and the examples
+Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the examples
 [60_optimize_prompt.py](../examples/60_optimize_prompt.py) and
 [61_skills_from_experience.py](../examples/61_skills_from_experience.py). The owning layer is `agent/ext/`; both use
 `run_eval`, the `Agent`, the registry and the skills `Catalog`, and add no runtime dependency.

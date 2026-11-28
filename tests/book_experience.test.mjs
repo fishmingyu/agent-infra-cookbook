@@ -1,4 +1,4 @@
-// Skills From Experience keeps the contract of agent/ext/experience.py, as examples/61_skills_from_experience.py runs
+// Skills From Experience keeps the contract of agent/ext/improve/experience.py, as examples/61_skills_from_experience.py runs
 // it: a draft only from a trial the folder confirms, a refusal before anyone is asked when a held-out task does worse,
 // approval only after the replays, and a Catalog that reads only what was admitted.
 import assert from "node:assert/strict";
@@ -84,8 +84,8 @@ const inStaging = (state) => Object.entries(DRAFTS)
 const stagedText = (names) => names.length === 0 ? "nothing" : names.length === 1 ? names[0] : `${names.length} drafts`;
 
 test("a draft leaves staging/ only when admit_skill moves it: Admission replays it by its path, and a refusal moves nothing", () => {
-  // agent/ext/experience.py moves a directory in one place, admit_skill, which admit reaches only past the refusal.
-  const source = readFileSync(new URL("../agent/ext/experience.py", import.meta.url), "utf8");
+  // agent/ext/improve/experience.py moves a directory in one place, admit_skill, which admit reaches only past the refusal.
+  const source = readFileSync(new URL("../agent/ext/improve/experience.py", import.meta.url), "utf8");
   assert.equal(source.match(/shutil\.move\(/g).length, 1);
   const admitCode = source.slice(source.indexOf("def admit("));
   assert.ok(admitCode.indexOf("if worse:") < admitCode.indexOf("def admit_skill(")

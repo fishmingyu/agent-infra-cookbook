@@ -457,7 +457,7 @@ def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_i
         assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
         if ': ' in named:  # the error the tool raised, as its detail names it
             assert named.split(': ')[-1] in cause, number
-    assert 'agent/ext/evals.py::failure_cause' in lesson['code']
+    assert 'agent/ext/evaluation/evals.py::failure_cause' in lesson['code']
 
 
 def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_handler(capsys):
@@ -952,7 +952,7 @@ def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one
 
 def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answer(capsys, tmp_path):
     from importlib import import_module
-    from agent.ext.optimize import read_lineage
+    from agent.ext.improve.optimize import read_lineage
     lineage = tmp_path / 'lineage.jsonl'
     import_module('examples.60_optimize_prompt').main(['--lineage', str(lineage)])
     lines = capsys.readouterr().out.splitlines()
@@ -1178,7 +1178,7 @@ def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_bo
 @pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])
 def test_the_hardened_grader_refuses_packings_that_are_not_a_list(packings):
     from importlib import import_module
-    from agent.ext.evolve import Refused
+    from agent.ext.improve.evolve import Refused
     example = import_module('examples.62_evolve_program')
     grade = example.Hardened([["1.5", "2"]])
     result = {"timed_out": False, "exit_code": 0, "stdout": json.dumps({"packings": packings})}

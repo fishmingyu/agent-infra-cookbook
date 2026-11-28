@@ -1,6 +1,6 @@
 # Durable task admission for a swarm
 
-The [Board](../../agent/ext/coordination.py) combines immutable dependency
+The [Board](../../agent/ext/agents/coordination.py) combines immutable dependency
 readiness, worker-bound claims, optional leases and canonical artifact
 publication. These are host scheduling primitives. The host still chooses
 workers, starts their agent loops and handles their process lifetime.
@@ -44,7 +44,7 @@ without its canonical artifact.
 ## Compose the existing interfaces
 
 ```python
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 
 def verify(task, candidate):
     # Independent domain check; it may inspect source/backend state.

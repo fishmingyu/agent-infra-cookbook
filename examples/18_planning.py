@@ -9,7 +9,7 @@ refusal go through the real plan.
 """
 import json
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.planning import Plan, Step
+from agent.ext.long_running.planning import Plan, Step
 from examples._offline import sequence_chat
 
 QUARTER_END = "2026-09-30"

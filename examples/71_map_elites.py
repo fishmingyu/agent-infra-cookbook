@@ -22,8 +22,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import ScriptedClient, choose
-from agent.ext.budget import TokenLedger
-from agent.ext.evolve import Archive, Candidate, Elites, Evaluator, Refused, Search, Stage
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.improve.evolve import Archive, Candidate, Elites, Evaluator, Refused, Search, Stage
 from agent.messages import estimate_tokens
 
 FLOOR = [  # the printer at S, the mail room at M, a wall of cabinets between them

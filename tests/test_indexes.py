@@ -8,9 +8,9 @@ import pytest
 
 from agent import ScriptedClient
 from agent.errors import ExtractionError
-from agent.ext.indexes import (CONTEXT_PROMPT, BM25Index, Chunk, HybridIndex, ToyEmbedder, VectorIndex, contextualize,
+from agent.ext.memory.indexes import (CONTEXT_PROMPT, BM25Index, Chunk, HybridIndex, ToyEmbedder, VectorIndex, contextualize,
                                cosine, fuse)
-from agent.ext.retrieval import Knowledge
+from agent.ext.memory.retrieval import Knowledge
 
 CHUNKS = [Chunk("a", "Taxis are covered when no train runs."),
           Chunk("b", "Client dinners go under category code 6420."),

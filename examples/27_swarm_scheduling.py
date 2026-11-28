@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 from examples._offline import swarm_chat
 
 

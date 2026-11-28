@@ -80,7 +80,7 @@ def team_chats():
     The totals come from the actual expense tool results, the revisions from the actual Board results, and the
     lead's answer from the idle notices it was delivered, so a reply never assumes a step that did not happen.
     """
-    from agent.ext.team import IDLE, MESSAGE
+    from agent.ext.agents.team import IDLE, MESSAGE
 
     def reply(messages, content=None, calls=()):
         message = {'role': 'assistant', 'content': content}
@@ -465,7 +465,7 @@ def web_chat(api_url, page_url):
 
 def async_tools_chat():
     """Use real asynchronous results to schedule dependencies; wait for any result when nothing is ready."""
-    from agent.ext.async_tools import NOTIFICATION
+    from agent.ext.scale.async_tools import NOTIFICATION
 
     counter = 0
 

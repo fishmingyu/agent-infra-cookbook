@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 from agent import Agent, Policy, ScriptedClient, Tool, choose, command_tool
-from agent.ext.capabilities import Capabilities
+from agent.ext.safety.capabilities import Capabilities
 from examples._offline import sequence_chat
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])

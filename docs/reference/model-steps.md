@@ -4,7 +4,7 @@ A response log can retain an answer without knowing where an interrupted
 workflow should use it. Matching prompt text is insufficient: two child inputs
 can send the same request, and a request hook can hide their different histories.
 
-[`ModelJournal`](../../agent/ext/model_steps.py) joins the actual child input,
+[`ModelJournal`](../../agent/ext/recovery/model_steps.py) joins the actual child input,
 runtime history point and request purpose to numbered physical response receipts.
 The host stops the old invocation, reinstalls current configuration and explicitly
 recovers its revision. A subsequent activation automatically finds a complete
@@ -46,9 +46,9 @@ and usage are authored offline fixtures, not evidence of provider performance.
 ## Compose the owners
 
 ```python
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.responses import ResponseJournal
-from agent.ext.model_steps import ModelJournal
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.responses import ResponseJournal
+from agent.ext.recovery.model_steps import ModelJournal
 
 children = ChildJournal("children.sqlite", [ChildDefinition(
     "reader", "Inspect a report", agent, replay_safe=True)], parent="report")

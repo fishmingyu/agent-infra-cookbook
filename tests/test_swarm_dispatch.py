@@ -11,9 +11,9 @@ from threading import Barrier, Event
 import pytest
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.coordination import Board
-from agent.ext.swarm_dispatch import Swarm
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.agents.coordination import Board
+from agent.ext.scheduling.swarm_dispatch import Swarm
 from examples._offline import sequence_chat
 
 
@@ -248,9 +248,9 @@ WORKER = r'''
 import json, os, sys
 from pathlib import Path
 from agent import Agent, ScriptedClient
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.coordination import Board
-from agent.ext.swarm_dispatch import Swarm
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.agents.coordination import Board
+from agent.ext.scheduling.swarm_dispatch import Swarm
 from examples._offline import sequence_chat
 root, boundary = Path(sys.argv[1]), sys.argv[2]
 def respond(**request):

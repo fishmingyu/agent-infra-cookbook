@@ -10,7 +10,7 @@ model: they read the role from the end of the system prompt and answer from the 
 import json
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
-from agent.ext.handoffs import Handoffs, Role
+from agent.ext.agents.handoffs import Handoffs, Role
 
 POLICY = {"hotel": "hotel refunds need an itemised receipt, and a card statement is not one"}
 DRAFT: list[str] = []  # the July report's lines

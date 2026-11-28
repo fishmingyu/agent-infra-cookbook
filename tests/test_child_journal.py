@@ -13,8 +13,8 @@ import pytest
 
 from agent import Agent, APIConnectionError, ScriptedClient, SQLiteSession, Tool, ToolRegistry
 from agent.tools.registry import run_context
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.durable import DurableSession
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.long_running.durable import DurableSession
 from examples._offline import sequence_chat
 
 
@@ -255,7 +255,7 @@ def test_parent_tool_dispatch_failure_retains_deduplicated_admission(tmp_path):
 CRASH_WORKER = '''
 import os, sqlite3, sys
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.children import ChildJournal, ChildDefinition
+from agent.ext.scheduling.children import ChildJournal, ChildDefinition
 from examples._offline import sequence_chat
 path, point, safe = sys.argv[1:]
 def effect():
@@ -401,7 +401,7 @@ def test_real_old_process_cannot_overwrite_a_recovered_committed_answer(tmp_path
     code = '''
 import sys
 from agent import Agent, ScriptedClient
-from agent.ext.children import ChildJournal, ChildDefinition
+from agent.ext.scheduling.children import ChildJournal, ChildDefinition
 from examples._offline import sequence_chat
 class HeldAfterAnswer(Agent):
     def resume(self, session, **options):

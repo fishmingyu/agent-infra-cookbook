@@ -5,7 +5,7 @@ For the walkthrough, start with [Phase 20: Handoffs](../phase20-handoffs.md).
 ## Roles and options
 
 `Role(prompt, tools, to=())` and `Handoffs(roles, *, start, max_handoffs=8)` are
-in [handoffs.py](../../agent/ext/handoffs.py). Connect the roles at two points:
+in [handoffs.py](../../agent/ext/agents/handoffs.py). Connect the roles at two points:
 
 ```python
 handoffs = Handoffs(roles, start="triage")
@@ -132,7 +132,7 @@ Frameworks pick different transfers when one response asks for several:
 | OpenAI Agents SDK | the first; the others get "Multiple handoffs detected, ignoring this one." | [turn_resolution.py, 6afdd47](https://github.com/openai/openai-agents-python/blob/6afdd47b4fab14d61e0e6f7c002e6ec9b36fcd71/src/agents/run_internal/turn_resolution.py#L581-L645) |
 | AutoGen AgentChat | the first ("Only the first is executed") and warns to turn off parallel tool calls | [_assistant_agent.py, 8390985](https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/packages/autogen-agentchat/src/autogen_agentchat/agents/_assistant_agent.py#L1328-L1403) |
 | OpenAI Swarm | the last: each handoff overwrites the one before | [core.py, 6af0b4c](https://github.com/openai/swarm/blob/6af0b4caf37dca4526dfd98e9fbd8ce36e7eeb22/swarm/core.py#L134-L135) |
-| This extension | the first; the others are refused with the name of the role that took over | [handoffs.py](../../agent/ext/handoffs.py) |
+| This extension | the first; the others are refused with the name of the role that took over | [handoffs.py](../../agent/ext/agents/handoffs.py) |
 
 Taking the first follows the order the loop runs a batch in, the order the
 model sent its calls: the first transfer runs first, and each later one finds

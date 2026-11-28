@@ -53,7 +53,7 @@ exporter. No metrics, provider cache measurement or cross-host scheduler is impl
 ## Use it across a restart
 
 ```python
-from agent.ext.tracing import TraceHook, TraceJournal
+from agent.ext.evaluation.tracing import TraceHook, TraceJournal
 
 trace = TraceJournal("traces.sqlite", scope="support-workflow")
 with trace.span("parent.run"):

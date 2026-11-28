@@ -178,7 +178,7 @@ const lane = (key, label) => ({ key, label, capacity: 7, unit: "time unit" });
 
 export const film = {
   title: "Two Children, One Comparison",
-  source: "agent/ext/subagents.py",
+  source: "agent/ext/agents/subagents.py",
   bars: [
     lane("parent", "parent · waits, then compares"),
     lane("one", "agent-1 · reads httpx, 2 units"),

@@ -150,7 +150,7 @@ function steeringFilm({ mode = "steering" } = {}) {
 
 export const film = {
   title: "Steered While the Sources Are Read",
-  source: "agent/ext/inputs.py",
+  source: "agent/ext/long_running/inputs.py",
   bars: [
     { key: "history", label: "next request · prompt and history", capacity: 1600, unit: "token" },
     { key: "queue", label: "input journal · waiting", capacity: 3, unit: "input" },

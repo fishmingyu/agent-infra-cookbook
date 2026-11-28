@@ -1,7 +1,7 @@
 import { call, plural, recorder } from "./film-kit.mjs";
 import { programAnswer, programAsk, programCode, programMembers } from "./lesson-diagram-content.mjs";
 
-// ProgramTools.run in agent/ext/program.py, and the program the model sends to run_program: the one the lesson's
+// ProgramTools.run in agent/ext/scale/program.py, and the program the model sends to run_program: the one the lesson's
 // figure shows and examples/20_programmatic.py runs. The player draws the code once, so it names the setting instead
 // of changing with it: without ProgramTools the model runs the same steps itself, one tool call per request.
 const PROGRAM = programCode.split("\n");
@@ -188,7 +188,7 @@ function programFilm({ mode = "program" } = {}) {
 
 export const film = {
   title: "Totalling the Team’s Expenses",
-  source: "agent/ext/program.py",
+  source: "agent/ext/scale/program.py",
   bars: [
     { key: "request", label: "History the next request carries", capacity: 1000, unit: "unit", context: true },
     { key: "local", label: "Read inside run_program, never sent", capacity: 1000, unit: "unit" },

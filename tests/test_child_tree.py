@@ -14,9 +14,9 @@ import pytest
 
 from agent import Agent, Hook, JSONSession, ScriptedClient, Tool, ToolRegistry
 from agent.context.branches import BranchJournal
-from agent.ext.budget import TokenLedger
-from agent.ext.child_tree import ChildTree
-from agent.ext.children import ChildDefinition, ChildJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.child_tree import ChildTree
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
 from examples._offline import arithmetic_chat, arithmetic_stream, sequence_chat
 
 
@@ -537,9 +537,9 @@ import json, os, sqlite3, sys
 from pathlib import Path
 from agent import Agent, ScriptedClient, Tool
 from agent.context.branches import BranchJournal, BranchSession
-from agent.ext.child_tree import ChildTree
-from agent.ext.children import ChildJournal, ChildDefinition
-from agent.ext.durable import DurableSession
+from agent.ext.scheduling.child_tree import ChildTree
+from agent.ext.scheduling.children import ChildJournal, ChildDefinition
+from agent.ext.long_running.durable import DurableSession
 root, point = Path(sys.argv[1]), sys.argv[2]
 mode = sys.argv[3] if len(sys.argv)>3 else 'plain'
 branches=BranchJournal(root/'branches.sqlite', scope='root')

@@ -1,7 +1,7 @@
 // Search Indexes shows what examples/58_search_index.py prints: how BM25, vectors and their fusion score one chunk,
 // where each of four indexes ranks the answers to five July questions, and what a chunk's context adds. The figure's
 // and the film's numbers are checked here against the example run for real, and against the formulas of
-// agent/ext/indexes.py: reciprocal rank fusion adds 1 / (60 + rank), and a vector's score is its cosine.
+// agent/ext/memory/indexes.py: reciprocal rank fusion adds 1 / (60 + rank), and a vector's score is its cosine.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

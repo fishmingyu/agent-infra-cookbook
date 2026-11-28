@@ -217,7 +217,7 @@ def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started
 def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matches(started, extension):
     from dataclasses import replace
     from agent import Hook
-    from agent.ext.skills import Catalog
+    from agent.ext.scale.skills import Catalog
     from examples._offline import sequence_chat
     server = started(trusted=True)
     servers = McpServers([server])

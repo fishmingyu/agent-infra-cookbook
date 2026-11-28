@@ -8,11 +8,11 @@ import pytest
 
 from agent import Agent, Hook, ScriptedClient, Tool
 from agent.errors import APIConnectionError, APIStatusError, ContextLimitExceeded, status_error
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.durable import DurableSession
-from agent.ext.model_steps import ModelJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.recovery.responses import ResponseJournal
 from agent.messages import notice
 from examples._offline import control_recovery_chat, model_step_chat
 

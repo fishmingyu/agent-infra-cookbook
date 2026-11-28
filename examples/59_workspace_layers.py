@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from agent import Agent, ScriptedClient, ToolRegistry, file_tools
-from agent.ext.overlay import Overlay
+from agent.ext.workspace.overlay import Overlay
 
 REPORT = "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695\n"
 RUNS = [

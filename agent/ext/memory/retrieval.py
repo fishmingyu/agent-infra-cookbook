@@ -3,7 +3,7 @@
 One current revision per (scope, key) participates in search. Expiring or deleting it never resurrects an
 older value. Tool handlers derive scope from trusted run context; the model cannot select another identity.
 Results are data with source and revision metadata, not additions to the system prompt. Writes can require
-approval. Search ranks by BM25, the inverted index of agent/ext/indexes.py, which also has vector and hybrid
+approval. Search ranks by BM25, the inverted index of agent/ext/memory/indexes.py, which also has vector and hybrid
 indexes; the store does no semantic conflict resolution and is not a trained memory.
 """
 
@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Callable
 
-from agent.ext.indexes import BM25Index, Chunk
+from agent.ext.memory.indexes import BM25Index, Chunk
 from agent.tools.registry import Tool, run_context
 
 

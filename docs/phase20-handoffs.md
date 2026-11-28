@@ -50,7 +50,7 @@ conversation, and `writer` copies `policy`'s answer from it.
 
 ```python
 from agent import Agent
-from agent.ext.handoffs import Handoffs, Role
+from agent.ext.agents.handoffs import Handoffs, Role
 
 # read_policy, read_draft and add_to_draft are Tools, as in examples/52_handoffs.py
 roles = {
@@ -236,6 +236,6 @@ These projects were read on 2026-11-25 at the commits shown:
 One tool per target, as the Agents SDK and LangGraph do, lets `allowed_tools`
 leave out a target a role may not reach, so the model never sees it.
 
-Read [handoffs.py](../agent/ext/handoffs.py) for the implementation,
+Read [handoffs.py](../agent/ext/agents/handoffs.py) for the implementation,
 [the reference](reference/handoffs.md) for the exact contract and
 [52_handoffs.py](../examples/52_handoffs.py) for the example.

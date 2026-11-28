@@ -179,7 +179,7 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
   assert.equal(state.caption, `The request offers ${offered[0]}, a search tool and call_tool.`);
   // The two controls are described in the runtime's own words: each row is the start of the description, cut after
   // a sentence or a clause and marked so.
-  const controls = JSON.parse(pythonCode("import json; from agent.ext.skills import CALL_TOOL, Catalog; " +
+  const controls = JSON.parse(pythonCode("import json; from agent.ext.scale.skills import CALL_TOOL, Catalog; " +
     "print(json.dumps({'find_tools': Catalog().search_tool().description, 'call_tool': CALL_TOOL['function']['description']}))"));
   for (const [name, row] of Object.entries(CONTROLS)) {
     const start = row.replace(/ …$/, "");
@@ -236,7 +236,7 @@ test("Hooks: the line the hook adds and the mask it writes are the example's", (
 });
 
 test("Skills: Context lists each skill as the catalog writes it, and every picture counts the same lines", () => {
-  assert.match(read("agent/ext/skills.py"), /f"- \{s\.name\}: \{s\.description\}"/);
+  assert.match(read("agent/ext/scale/skills.py"), /f"- \{s\.name\}: \{s\.description\}"/);
   const figure = flowMarkup("skills");
   for (const file of SKILL_FILES) {
     assert.ok(figure.includes(skillLine(file)), skillLine(file));
@@ -456,7 +456,7 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   assert.equal(figure["r-user"].title, programAsk);
   for (const mode of ["program", "calls"]) assert.ok(events("program", { mode }).events.some((event) => event.label === programAsk), mode);
   // What a program may contain names every helper ProgramTools.run lets a program call besides the tools.
-  const helpers = read("agent/ext/program.py").match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
+  const helpers = read("agent/ext/scale/program.py").match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
   const contains = lesson("program").concepts.find((concept) => concept.title === "What a program may contain").text;
   assert.ok(helpers.length === 3 && contains.includes(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}`), contains);
   // The Run tab's line, the example's docstring, says the run in the lesson's words and the figure's numbers: one
@@ -507,7 +507,7 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
   // counts steps, calls and bytes, that run_program's description names the tools, what run returns, and no sandbox.
   const here = Object.fromEntries(table.rows.map(([point, runtime]) => [point, plain(runtime)]));
-  const code = read("agent/ext/program.py");
+  const code = read("agent/ext/scale/program.py");
   const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
   assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}.`));
   assert.match(code, /for node in ast\.walk\(tree\):[\s\S]*?state\.block\(tree\.body\)/);

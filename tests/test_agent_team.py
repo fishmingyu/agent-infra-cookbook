@@ -8,9 +8,9 @@ import pytest
 
 from agent import Agent, JSONSession, Tool
 from agent.errors import APIConnectionError
-from agent.ext.coordination import Board
-from agent.ext.subagents import Subagent
-from agent.ext.team import IDLE, KEY, MESSAGE, Team
+from agent.ext.agents.coordination import Board
+from agent.ext.agents.subagents import Subagent
+from agent.ext.agents.team import IDLE, KEY, MESSAGE, Team
 from agent.model.client import ScriptedClient
 from agent.tools.registry import cancel_requested
 
