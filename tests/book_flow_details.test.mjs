@@ -282,3 +282,16 @@ test("a line's name stands clear of anything resting on the line: above it, or b
   assert.deepEqual(names["bo-submit"], { below: false, top: 218 - 15 });
   assert.deepEqual(names["bo-back"], { below: true, top: 250 + 15 });
 });
+
+test("a store is drawn as a cylinder filled whole: its lid is a line of its own, never part of the filled body", () => {
+  // In one path the lid's arc would close on itself and cancel the body's fill under it, leaving half the top unfilled.
+  const svgs = [flowMarkup("sessions"), readFileSync(new URL("../book/learn/session-layouts.mjs", import.meta.url), "utf8")]
+    .flatMap((text) => [...text.matchAll(/<svg class="(?:flow-store-shape|session-record-cylinder)"[\s\S]*?<\/svg>/g)].map((m) => m[0]));
+  assert.ok(svgs.length >= 2);
+  for (const svg of svgs) {
+    const paths = [...svg.matchAll(/<path\s+d="([^"]+)"([^>]*)>/g)];
+    assert.equal(paths.length, 2, svg);
+    assert.ok(/Z$/.test(paths[0][1].trim()) && (paths[0][1].match(/M/g) || []).length === 1, paths[0][1]);
+    assert.match(paths[1][2], /fill:none/);
+  }
+});

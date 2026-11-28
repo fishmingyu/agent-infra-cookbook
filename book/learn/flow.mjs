@@ -3566,7 +3566,7 @@ const saved = {};
 const partLabel = (label, kind, as) => kind === "pane"
   ? `<h3>${escape(label)}</h3>`
   : kind === "store" ? `<svg class="flow-store-shape" viewBox="0 0 148 70" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M1 12C1 -2 147 -2 147 12V58C147 72 1 72 1 58Z M1 12C1 26 147 26 147 12"/>
+      <path d="M1 12C1 -2 147 -2 147 12V58C147 72 1 72 1 58Z"/><path d="M1 12C1 26 147 26 147 12" style="fill:none"/>
     </svg><span class="flow-store-label">${partName(label, as)}</span>`
   : partName(label, as);
 

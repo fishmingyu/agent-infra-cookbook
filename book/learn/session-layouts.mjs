@@ -1,8 +1,8 @@
 // Geometry for the session overview and its expanded comparison. Message origins and commit order stay fixed.
 const filesystemLabel = '<span class="session-filesystem-title">File System</span>';
 const cylinder = `<svg class="session-record-cylinder" viewBox="0 0 468 208" preserveAspectRatio="none"
-  aria-hidden="true"><path d="M1 14C1 -3 467 -3 467 14V193C467 211 1 211 1 193Z
-  M1 14C1 32 467 32 467 14"/></svg><span class="session-store-title">Session</span>`;
+  aria-hidden="true"><path d="M1 14C1 -3 467 -3 467 14V193C467 211 1 211 1 193Z"/><path d="M1 14C1 32 467 32 467 14"
+  style="fill:none"/></svg><span class="session-store-title">Session</span>`;
 const fileEntry = width => `<div class="session-file" style="width:${width}px" aria-label="Report saved">
   <svg class="session-document" viewBox="0 0 20 24" aria-hidden="true">
     <path d="M4 2h7l5 5v15H4ZM11 2v5h5"/></svg>
