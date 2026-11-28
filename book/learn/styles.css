@@ -1065,14 +1065,14 @@ dialog::backdrop {
   justify-content: flex-end;
   gap: 8px;
   min-width: 0;
-  overflow: hidden;
   font-size: var(--text-sm);
   color: var(--muted);
 }
 .lesson-crumbs > [aria-current] { color: var(--ink); }
 /* The path and the page's own crumb keep their width. Where the bar is short the stage's name gives way, ending in
-   an ellipsis, with the whole name on hover. Were even that not enough, the path would be cut and not the lesson's
-   number, since the crumbs stand at the end of their box. */
+   an ellipsis, with the whole name on hover: the stage's crumb clips its own name, and the row clips nothing, so the
+   path's focus ring, flush at the row's edge, stands whole. At 761px, the narrowest bar that shows the path, the
+   stage still keeps 190px of its name, so the row never overflows. */
 .lesson-crumbs > * { flex: none; }
 .lesson-crumbs > .lesson-stage { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .lesson-stage > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

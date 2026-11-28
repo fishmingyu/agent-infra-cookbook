@@ -208,3 +208,21 @@ test("the phone's sidebar is inert while closed, search keeps its place and its 
   assert.match(css, /\.search-field:focus-within \{[^}]*box-shadow:/);
   assert.match(css, /\.brand > span:not\(\.brand-mark\) \{ display: none; \}/);
 });
+
+test("no box round a stop in the header clips, so the crumbs' path keeps its whole ring, and only the stage clips its name", () => {
+  const css = learn("styles.css").replace(/\/\*[^]*?\*\//g, "");
+  const app = learn("app.mjs");
+  // Every rule, at any width, for a box that holds the header's stops: the bar, the crumbs and the actions.
+  const holders = /(^|[\s>+~])(\.topbar|\.lesson-crumbs|\.top-actions)$/;
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selectors]) => selectors.split(",").some((selector) => holders.test(selector.trim())));
+  assert.ok(rules.length >= 6, "the bar's, the crumbs' and the actions' rules are found");
+  for (const [, selectors, body] of rules)
+    assert.doesNotMatch(body, /(^|[;\s])(overflow(-x|-y)?|contain|clip-path)\s*:/, `${selectors.trim()} clips a stop's ring`);
+  // The path's link is flush at the crumbs' left edge: a ring 2px out at 2px would be cut there by any clip (R9 G1).
+  assert.match(app, /<nav class="lesson-crumbs" aria-label="Breadcrumb">\s*<a href="#\/">Learning path<\/a>/);
+  // The stage's name gives way inside its own crumb, which holds no stop.
+  assert.match(css, /\.lesson-crumbs > \.lesson-stage \{[^}]*overflow: hidden;/);
+  const stage = app.match(/<span class="lesson-stage"[^]*?<\/span\s*><span aria-current/)?.[0] ?? "";
+  assert.ok(stage && !stage.includes("<a"), "the stage's crumb holds no link");
+});
