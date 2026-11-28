@@ -211,7 +211,10 @@ called again. Its usage is reported once, on the run that first collects it,
 including a run stopped by that storage error.
 
 A summary is stored only if the session still begins with its snapshot and no
-other marker was stored since; otherwise it is discarded. This hides the
+other marker was stored since; otherwise it is discarded. This step is the
+summary's publication, apart from the compaction that wrote it; the
+[durable summary jobs](reference/compaction-jobs.md) commit a receipt of each
+publication with its marker. This hides the
 summary's latency but costs one more prompt-cache miss, for the messages added
 meanwhile, and lets the context grow past `compact_at` until it is ready.
 

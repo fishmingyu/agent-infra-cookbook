@@ -948,6 +948,18 @@ const LEAD = {
         </div>`,
         note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
       },
+      {
+        // What Agent.compact_while_running does with a summary made on another thread (agent/runtime.py), and what
+        // agent/context/publication.py records for a durable summary job.
+        title: "Compaction and publication",
+        sub: "When the summary is made in the background",
+        text: "**Compaction** writes a summary. One made **in the background** comes back to a session that has moved on, and **publication** decides whether its marker still belongs.",
+        figure: table(["Since the summary began, the session", "Publication"],
+          ["only gained messages", "adds the marker after them, and sends them whole"],
+          ["changed or lost a message the summary read", "discards the summary"],
+          ["stored another summary", "discards this one, since the newer one already stands"]),
+        note: "The CLI publishes this way when it compacts while running. examples/44_compaction_jobs also keeps a receipt with each marker, so a restart never adds a second one.",
+      },
     ],
   },
 };
