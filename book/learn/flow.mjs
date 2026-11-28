@@ -1128,7 +1128,10 @@ export function bm25(query, texts) {
 }
 // Knowledge.search ranks a passage's key with its text, so its name counts as words of the passage.
 export const SCORES = bm25(QUESTION, DOC.map((piece) => `${piece.source} ${piece.text}`));
-const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, index]) => index);
+// The example's model asks the search for two passages (`"limit": 2`), and the search returns the two best.
+export const LIMIT = 2;
+const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, LIMIT)
+  .map(([, index]) => index);
 // The example's scripted model answers with the first line of the best passage and names it.
 export const ANSWER = `${DOC[BEST[0]].lines[0]} (${DOC[BEST[0]].source})`;
 // A text with the words it shares with the other side marked, so a search can light them.
@@ -1204,7 +1207,8 @@ const retrieval = {
     ...best((index) => passageCard(DOC[index]).replace('class="flow-passage"', 'class="flow-passage is-quoted"')),
     question: said3("user", shared(QUESTION, HANDBOOK)),
     query: piece("", shared(QUESTION, HANDBOOK), "query"),
-    call: said3("assistant", "Tool call: search_knowledge"),
+    // The call names the limit the example's model asks for, where Knowledge.search would return five.
+    call: said3("assistant", `Tool call: search_knowledge, limit ${LIMIT}`),
     answer: said3("assistant", escape(ANSWER)),
     noMessages: emptyNote("No messages yet"),
     nothingSaved: emptyNote("Nothing saved yet"),
@@ -1249,7 +1253,7 @@ const retrieval = {
           query: { is: "is-matched" }, ...each("s", () => ({ is: "is-matched" })) },
         { caption: "BM25 gives each passage a score.", active: ["search"],
           ...each("s", () => ({ is: "is-matched is-scored" })) },
-        { caption: "The two with the highest scores are returned.", active: ["search"],
+        { caption: "The call asked for two, so the two with the highest scores are returned.", active: ["search"],
           ...each("s", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
           ...best((index) => ({ ...inSearch(index), is: "is-matched" })) },
         { caption: "Copies of them enter Context as the tool’s result.", active: ["context"],
