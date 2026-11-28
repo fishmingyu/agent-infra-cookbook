@@ -8,6 +8,11 @@ For Python developers who want to understand the code behind an agent. Each
 phase adds one layer, with runnable examples and links to the implementation.
 The `agent` package has no runtime dependencies or provider SDKs.
 
+Read the course online at
+**[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/)**: 52 interactive
+lessons, from one model request to an agent that improves itself, each with its figure,
+code and example. It needs no API key.
+
 ## Quickstart
 
 Requires Python 3.10+. After cloning, run commands from the repository root.
@@ -87,9 +92,9 @@ tools; omit `--offline` to run them live.
 
 ## Tutorial
 
-The book's [Talk to an LLM](book/learn/request.html) lets you compose a model
+The book's [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html) lets you compose a model
 request and inspect its JSON body, response and SSE events; a scripted model answers. See the
-[local book setup](book/README.md) to build and serve it.
+[local book setup](book/README.md) to build and serve it yourself.
 
 This table follows implementation phases. For a guided first read, start with
 the [learning path and reference map](docs/learning-path.md): ten stages,
@@ -204,7 +209,8 @@ decision. The lessons need no model API key. Each question links to the real Pyt
 implementation and to the Phase doc that explains it. The home map places every
 lesson on the runtime and grows stage by stage.
 
-See the [local book setup](book/README.md) to build and open the learning path.
+Open it at [The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/), which the `pages` workflow rebuilds from `main`
+after each merge, or see the [local book setup](book/README.md) to build and serve it yourself.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
 
 ## Tests
