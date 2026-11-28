@@ -1,19 +1,10 @@
-# Phase 17: Decision models
+# Decision models
 
 Should a ticket enter a specialist workflow, go to a person, or remain undecided?
 Build a small judgment step whose output is a closed answer space and a
 probability distribution. The host keeps workflow and authority explicit.
 
-## Predict before running
-
-A second failure to predict: the provider returned a complete decision, then
-the process stopped before its caller received the result. Must it pay for a
-new decision? The [durable result lesson](reference/decision-results.md) places
-an immutable response commit before accounting, validation and cancellation.
-A saved valid body can be parsed again without another model call; a missing
-response requires separately justified replay.
-
-![Durable native decision response and recovery boundaries](assets/decision-results.svg)
+## The question
 
 A model returns `billing: 0.52`, `technical: 0.48`. The label is valid and its
 JSON parses. Should the host dispatch a billing agent automatically?
@@ -23,11 +14,16 @@ goes to review. A second result with probabilities `0.95` and `0.05` passes.
 Neither result authorizes a refund. Routing and action approval have separate
 contracts.
 
-## Run it offline
+A second question: the provider returned a complete decision, then the process
+stopped before its caller received the result. Must it pay for a new decision?
+The [decision results reference](reference/decision-results.md) places an
+immutable response commit before accounting, validation and cancellation. A
+saved valid body can be parsed again without another model call; a missing
+response requires separately justified replay.
 
-The persistence companion is `uv run python -m examples.35_decision_results`.
-It restores Jev, pplx and OpenAI fixtures, recovers an observer failure without
-another HTTP request, and keeps a refused answer's missing usage unknown.
+![Durable native decision response and recovery boundaries](assets/decision-results.svg)
+
+## Run it offline
 
 After the [setup](../README.md#quickstart):
 
@@ -49,6 +45,10 @@ The example parses native-format fixtures for three providers, applies one
 host policy and enters the real `Agent` loop for a permitted specialist route.
 No provider is contacted. The probabilities are authored examples, not
 measurements of Jev, pplx-decider or OpenAI.
+
+For the second question, run `uv run python -m examples.35_decision_results`.
+It restores Jev, pplx and OpenAI fixtures, recovers an observer failure without
+another HTTP request, and keeps a refused answer's missing usage unknown.
 
 ## What is a decision model doing?
 
@@ -228,5 +228,5 @@ account for decision attempts separately from `Run.usage`; the run-local
 `Budget` hook does not reserve these calls. The client's shared-ledger observer
 does so before dispatch, without inserting native answers into chat history.
 
-Next: inspect the [wire and failure contracts](reference/decisions.md),
-[swarm composition](agent-swarms.md) and [remaining harness gaps](frontier-harnesses.md).
+The [decisions reference](reference/decisions.md) has the wire and failure contracts; the
+[swarm guide](agent-swarms.md) and the [harness gap audit](frontier-harnesses.md) say what remains.

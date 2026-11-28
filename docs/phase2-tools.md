@@ -1,8 +1,8 @@
-# Phase 2: Tools
+# Tools
 
 Give the model function schemas, read its requested calls, and execute Python
-handlers. This phase ends with tool results; [Phase 3](phase3-agent-loop.md)
-feeds those results back to the model.
+handlers. This chapter ends with tool results; [The agent loop](phase3-agent-loop.md)
+feeds them back to the model.
 
 ## Run it
 
@@ -107,12 +107,10 @@ that restricted visibility. See the [tool reference](reference/tools.md).
 - Registration files import Python handlers: load only trusted files.
 - HTTP tools follow redirects but reach only public addresses: private,
   loopback, link-local and cloud metadata addresses are refused at every hop
-  (see [Phase 5](phase5-safety.md#address-checks)). Fetched pages can contain
+  (see [Sandbox and safety](phase5-safety.md#address-checks)). Fetched pages can contain
   prompt injection; see the [HTTP and safety reference](reference/tools.md#http-tools).
 
 Read [tools/registry.py](../agent/tools/registry.py) for registration and execution,
 [tools/builtin.py](../agent/tools/builtin.py) for the handlers, and
 [web.py](../agent/tools/web.py) for HTTP access. The [tools reference](reference/tools.md)
 contains result formats, HTTP limits and error behavior.
-
-Next: [Phase 3: Agent Loop](phase3-agent-loop.md).

@@ -1,4 +1,4 @@
-# Phase 8: Durable execution
+# Durable execution
 
 A worker can die after changing the world and before saving its result. Recover
 from the knowledge actually committed, keeping the original tool intent separate
@@ -172,33 +172,6 @@ must commit its key and effect atomically; otherwise reconcile external state.
 A model can still propose a new call later, so recovery policy alone does not
 prevent semantic duplicates.
 
-## Boundaries
-
-For the larger task-phase, sleep/wake and child-ownership design documented by
-Pi Durable, see the [pinned harness comparison](frontier-harnesses.md).
-This phase's tool checkpoint is one part of that design; it does not supply
-a general persistent task scheduler.
-
-- One owner and one conversation per dedicated database. There is no multi-worker
-  lease, cross-process scheduling or concurrent-owner fencing.
-- SQLite uses WAL and `synchronous=FULL`; crash tests cover process death. Durability
-  still depends on the filesystem and storage. This is not replication.
-- Storage errors stop the run. Stop that owner and reopen before continuing;
-  do not blindly retry a tool after a journal write fails.
-- Only ordinary synchronous tools participate. This does not make `AsyncTools`
-  threads or `Subagents` durable; a receipt is not their eventual output.
-- `DurableSession` does not own generic task phases or timers; use the separate
-  [phase journal](reference/task-phases.md) below. No arbitrary Python-stack continuation,
-  queued multi-user inputs, forks, migrations or durable
-  model retry accounting. Schema equality cannot detect changed handler semantics.
-- Streaming text remains speculative display. Validated tool intents and checked
-  results have commit boundaries; partial model text is not persisted as Pi's
-  streaming transcript is.
-- Stored arguments and results may contain sensitive content. Use the same
-  conversation identity and completion filters, and protect its database.
-
-[Phase 13](phase13-approvals.md) adds exact-call persistent approvals to this session.
-
 ## Can a task sleep without keeping a process alive?
 
 The separate [phase journal](reference/task-phases.md) adds `Workflow`,
@@ -227,7 +200,7 @@ trees and failed model-attempt reconstruction remain separate.
 
 [Response capture and offline replay](reference/response-records.md) adds the
 model boundary: complete JSON bodies and SSE lines survive before conversation
-publication. Example 40 uses an actual SQLite write failure and `Agent.resume`
+publication. [Example 40](../examples/40_response_records.py) uses an actual SQLite write failure and `Agent.resume`
 to save a known answer without another model call. Partial output remains
 uncertain; host recovery neither authorizes tools nor settles unknown usage.
 
@@ -334,3 +307,30 @@ it cannot activate a newer follow-up or grant a model retry. A cancelled task
 still needs its invocation-end receipt, and a decided parent result is held
 until owned work settles. Eight actual process-exit boundaries exercise these
 contracts. Full mixed-journal ownership-graph restoration remains separate work.
+
+## Boundaries
+
+For the larger task-phase, sleep/wake and child-ownership design documented by
+Pi Durable, see the [pinned harness comparison](frontier-harnesses.md).
+This chapter's tool checkpoint is one part of that design; it does not supply
+a general persistent task scheduler.
+
+- One owner and one conversation per dedicated database. There is no multi-worker
+  lease, cross-process scheduling or concurrent-owner fencing.
+- SQLite uses WAL and `synchronous=FULL`; crash tests cover process death. Durability
+  still depends on the filesystem and storage. This is not replication.
+- Storage errors stop the run. Stop that owner and reopen before continuing;
+  do not blindly retry a tool after a journal write fails.
+- Only ordinary synchronous tools participate. This does not make `AsyncTools`
+  threads or `Subagents` durable; a receipt is not their eventual output.
+- `DurableSession` does not own generic task phases or timers; use the separate
+  [phase journal](reference/task-phases.md) above. No arbitrary Python-stack continuation,
+  queued multi-user inputs, forks, migrations or durable
+  model retry accounting. Schema equality cannot detect changed handler semantics.
+- Streaming text remains speculative display. Validated tool intents and checked
+  results have commit boundaries; partial model text is not persisted as Pi's
+  streaming transcript is.
+- Stored arguments and results may contain sensitive content. Use the same
+  conversation identity and completion filters, and protect its database.
+
+[Durable approvals](phase13-approvals.md) adds exact-call persistent approvals to this session.

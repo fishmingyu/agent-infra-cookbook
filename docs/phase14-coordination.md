@@ -1,4 +1,4 @@
-# Phase 14: Agent coordination
+# Agent coordination
 
 Bind worker identity, isolate drafts and compare revisions when publishing shared results.
 
@@ -37,9 +37,7 @@ Bo's refused publication changes nothing: the appendix task stays `running`
 and Bo's, and its draft stays in Bo's folder. The host gives Bo revision 1,
 and the merged report is published against it. Bo's mail names him as its
 sender because his tools do, and it stays in Ada's mailbox, read twice, until
-she acknowledges it. The scripted client makes the
-example deterministic; it demonstrates the harness contract, not a live
-model's competence. Tests check actual state and denied effects.
+she acknowledges it.
 
 ## How it works
 
@@ -68,8 +66,7 @@ with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
 Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
 
 Read the [implementation](../agent/ext/agents/coordination.py) and
-[contract reference](reference/coordination.md). The owning layer is `agent/ext/`;
-it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
+[contract reference](reference/coordination.md).
 
 ## What if the owner disappears?
 
@@ -108,8 +105,8 @@ dispatch and process cleanup; a task board is not an inbox or a model scheduler.
 
 ## A ready task is not a running child
 
-Predict what survives if the host stops after claiming a task but before
-creating its child. The [persistent dispatch bridge](reference/swarm-dispatch.md)
+What survives if the host stops after claiming a task but before creating its
+child? The [persistent dispatch bridge](reference/swarm-dispatch.md)
 reserves a stable dispatch identity, retains the claim receipt, then admits one
 exact child input. Two ready tasks may execute concurrently; their dependent
 starts only after both candidates pass the Board verifier.
@@ -130,10 +127,8 @@ stale-owner fencing. The current Board has no automatic scheduler. The pinned
 is a concrete reference for a revisioned DAG whose task updates remain separate
 from subagent inbox delivery.
 
-[Primary reference](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) supplies context for the mechanism.
-This cookbook's API, examples, fixtures and browser experiments are original teaching
-implementations with the explicit limits below; no reported performance improvement
-from another system is attributed to this implementation.
+Anthropic's [Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
+hands work from one session to the next through a progress file and the git history.
 
 ## Boundaries
 
@@ -142,7 +137,3 @@ Claims are unleased by default; optional deadlines fence Board publication, not 
 Recovery and dispatch are explicit host operations. The dispatch bridge supplies
 single-host persistent worker reservations and child admission; cross-host execution
 ownership, owned descendant trees and learned orchestration remain open.
-
-Keep world-facing validation in tool handlers and backends. A diagram or scripted
-success does not establish live-model reliability. See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.

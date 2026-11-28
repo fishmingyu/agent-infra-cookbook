@@ -1,11 +1,11 @@
-# Phase 23: Prompts and skills from experience
+# Prompts and skills from experience
 
 Let the agent propose a better system prompt and new skills from its own runs, and keep a change only when a fixed
 evaluation says it helps and does not hurt.
 
 ## The question
 
-In [Phase 5](phase5-evaluation.md) the `multiply` task failed every trial: the model added where it should have
+In [Evaluation](phase5-evaluation.md) the `multiply` task failed every trial: the model added where it should have
 multiplied. A model can read those failed trials and propose a line for the system prompt. It can also write a
 skill from a report it got right. Either change is easy to make. What decides whether to keep it, and what stops a
 change that only fits the tasks it came from?
@@ -78,8 +78,8 @@ catalog reads: monthly-report
 
 In both, a scripted model stands in for the agent's model, for the reflection and for the drafter. It follows a
 rule only when the system prompt holds it, and a skill only when it reads one. The runs check the loop, the gate,
-the replays and the lineage; as in [Phase 16](phase16-trajectory.md), a fixture measures the harness, not a model.
-Run [example 09](../examples/09_eval.py) without `--offline` to score a live model.
+the replays and the lineage; as in [Outcomes and resource evidence](phase16-trajectory.md), a fixture measures the
+harness, not a model. Run [example 09](../examples/09_eval.py) without `--offline` to score a live model.
 
 ## How it works
 
@@ -104,7 +104,7 @@ that is empty, unchanged or tried before is written as rejected without being sc
 raises `ValueError` before anything runs, since the reflection would read that task's checks.
 
 Pass rates are pass@1 averaged over a split's tasks, as `EvalReport.pass_at(1)` gives them, so a budget that runs
-out counts as a failure and an API error is left out, as [Phase 5](phase5-evaluation.md#outcomes) scores them.
+out counts as a failure and an API error is left out, as [Evaluation](phase5-evaluation.md#outcomes) scores them.
 
 ### The lineage
 
@@ -228,5 +228,4 @@ All pages were read on 2026-11-26. The numbers are their authors'; none of them 
 
 Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the examples
 [60_optimize_prompt.py](../examples/60_optimize_prompt.py) and
-[61_skills_from_experience.py](../examples/61_skills_from_experience.py). The owning layer is `agent/ext/`; both use
-`run_eval`, the `Agent`, the registry and the skills `Catalog`, and add no runtime dependency.
+[61_skills_from_experience.py](../examples/61_skills_from_experience.py).

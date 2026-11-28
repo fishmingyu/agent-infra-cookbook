@@ -1,4 +1,4 @@
-# Phase 13: Durable approvals
+# Durable approvals
 
 Persist the pending decision and bind it to the exact operation it authorizes.
 
@@ -19,14 +19,14 @@ process resumes the run, finds the decision still pending and pauses again, aski
 process resumes once more and records it, then pauses again, since order 99 is another call and waits for a decision
 of its own.
 
-The scripted client makes the example deterministic; it demonstrates the harness
-contract, not a live model's competence. Tests check actual state and denied effects.
-
 ## How it works
 
 ### Pause is durable state
 
 The approval request and release of the not-yet-executed attempt share a SQLite transaction. A reopened process pauses again without spending the attempt budget. The attempt is counted before guards and approval run, so a process that dies between the two leaves no request: on restart the call is settled as `Interrupted`, unless its tool is replay-safe, and it never runs unapproved.
+
+LangGraph's [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) also save a paused graph's state
+with a checkpointer and wait until the caller resumes it with a value.
 
 ### Resolution belongs to the host
 
@@ -51,20 +51,8 @@ session.resume(agent, approve=session.approve)
 DurableSession.approve is a run approval callback that persists exact-call requests and raises Paused. pending_approvals lists only still-actionable requests. resolve(id, approved, actor) is trusted host input, not a model tool. Resume reconstructs current policy and the original checkpoint.
 
 Read the [implementation](../agent/ext/long_running/durable.py) and
-[contract reference](reference/approvals.md). The owning layer is `agent/ext/`;
-it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
-
-## Reference and adaptation
-
-[Primary reference](https://docs.langchain.com/oss/python/langgraph/interrupts) supplies context for the mechanism.
-This cookbook's API, examples, fixtures and browser experiments are original teaching
-implementations with the explicit limits below; no reported performance improvement
-from another system is attributed to this implementation.
+[contract reference](reference/approvals.md).
 
 ## Boundaries
 
-Same single-owner synchronous journal as Phase 8. The example supports approve/reject, not editing a pending intent. To change parameters, reject and propose a new call. Durable approvals do not make external effects atomic.
-
-Keep world-facing validation in tool handlers and backends. A diagram or scripted
-success does not establish live-model reliability. See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.
+Same single-owner synchronous journal as [Durable execution](phase8-durable.md). The example supports approve/reject, not editing a pending intent. To change parameters, reject and propose a new call. Durable approvals do not make external effects atomic.

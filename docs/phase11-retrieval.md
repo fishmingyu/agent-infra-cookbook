@@ -1,4 +1,4 @@
-# Phase 11: Retrieval memory
+# Retrieval memory
 
 Select current scoped evidence before ranking; expiry and deletion do not resurrect history.
 
@@ -34,9 +34,6 @@ older saves found: 0
 Each day searches by the key, which is ranked with the text. The lesson
 [Updates & expiry](../book/learn/time-axis.mjs) draws the same week on a time axis.
 
-The scripted client makes the example deterministic; it demonstrates the harness
-contract, not a live model's competence. Tests check actual state and denied effects.
-
 ## How it works
 
 ### Separate archive from current view
@@ -45,7 +42,7 @@ SQLite appends revisions under scope and key. A latest revision supersedes its p
 
 ### Retrieve with provenance
 
-BM25 lexical ranking runs over current, unexpired facts in the trusted scope. Results include source and revision and remain tool-result data.
+BM25 lexical ranking runs over current, unexpired facts in the trusted scope. Results include source and revision and remain tool-result data. Anthropic's [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) calls this agentic memory: notes an agent writes outside its context window and pulls back in later.
 
 ### Bind identity outside the query
 
@@ -190,22 +187,10 @@ with Knowledge("facts.sqlite", scope=identity_scope) as memory:
 Knowledge(path, scope=..., now=..., needs_approval=True) appends scoped revisions. put(key,text,source,expires_at) supersedes by key; an `expires_at` that has already passed raises ValueError, as it would hide the older revision unseen. The model's `save_knowledge` takes `expires_in` seconds instead, since the model has no clock. forget(key,source) writes a tombstone. search(query,limit) ranks only current eligible facts. Model-facing tools cannot supply scope.
 
 Read the [implementation](../agent/ext/memory/retrieval.py), the [indexes](../agent/ext/memory/indexes.py) and the
-[contract reference](reference/retrieval.md). The owning layer is `agent/ext/`;
-it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
-
-## Reference and adaptation
-
-[Primary reference](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) supplies context for the mechanism.
-This cookbook's API, examples, fixtures and browser experiments are original teaching
-implementations with the explicit limits below; no reported performance improvement
-from another system is attributed to this implementation.
+[contract reference](reference/retrieval.md).
 
 ## Boundaries
 
 `Knowledge` ranks by BM25 alone; the vector and hybrid indexes rank chunks the caller holds, with the
 caller's embedder, and none of them arbitrates semantic truth. A toy embedder's scores say nothing about a real
 model's. Different keys can still contradict. Source labels do not prove source trust, and the application controls expiry clocks and access policy.
-
-Keep world-facing validation in tool handlers and backends. A diagram or scripted
-success does not establish live-model reliability. See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.

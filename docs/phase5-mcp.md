@@ -1,4 +1,4 @@
-# Phase 5: MCP client
+# MCP client
 
 Start Model Context Protocol servers over stdio, or reach them over Streamable
 HTTP, and offer their tools to the agent like any other tool, their resources
@@ -458,6 +458,4 @@ Restarts, list changes, resources and prompts follow these, read on 2026-10-30:
 
 Read [mcp/](../agent/mcp/) for the client, [cli.py](../agent/cli.py) for the
 hook and `/prompt`, and
-[11_mcp.py](../examples/11_mcp.py) for the example. Next:
-[Phase 6: Context engineering](phase6-context-engineering.md); the
-[roadmap](../ROADMAP.md) lists the rest.
+[11_mcp.py](../examples/11_mcp.py) for the example.

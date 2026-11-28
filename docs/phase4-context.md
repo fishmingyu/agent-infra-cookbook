@@ -1,4 +1,4 @@
-# Phase 4: Context
+# Context and sessions
 
 Keep a conversation across user requests, save it, and resume unfinished work.
 When history grows, summarize older turns to reduce the context sent to the model.
@@ -272,6 +272,17 @@ result while idle. The example demonstrates prefix preservation; it does not
 measure provider cache hits. As with manual compaction, idle application does
 not attach summary usage to a run.
 
+A saved answer does not record whether its runtime was using a prefix summary,
+falling back to a transcript or skipping an unhelpful summary at that window.
+The [context recovery reference](reference/context-recovery.md) adds opt-in
+foreground checkpoints to durable child inputs. [Example 42](../examples/42_context_recovery.py) kills an actual
+SQLite write after the transcript arrives, reopens its exact fallback stage and
+finishes with one prefix dispatch, one transcript dispatch and three page reads.
+The accepted input retains its remaining generation turns. A summary prefix
+whose model step was admitted continues as recorded; a restored last request is
+rebuilt with current request policy before a prefix not yet admitted uses it, and
+provider windows are revalidated; unknown usage remains independent.
+
 ## Leave an exploration without losing its evidence
 
 The cache branch and barrier branch share a baseline, then append different
@@ -326,25 +337,12 @@ known-response recovery, cancellation, input budgets and independent accounting.
   stops the run. Completed batches stay stored. A first message larger than the
   window has nothing older to summarize. A router's first request is checked against the router's own
   listing; later ones use the window of the model that answered.
-- Failed or unhelpful linear compaction_usage leave the previous context unchanged. They are
-  not retried before later model requests at the same window in that run; the
-  independent post-run check may try again.
-
-## Which context decision survives a restart?
-
-A saved answer does not record whether its runtime was using a prefix summary,
-falling back to a transcript or skipping an unhelpful summary at that window.
-The [context recovery reference](reference/context-recovery.md) adds opt-in
-foreground checkpoints to durable child inputs. Example 42 kills an actual
-SQLite write after the transcript arrives, reopens its exact fallback stage and
-finishes with one prefix dispatch, one transcript dispatch and three page reads.
-The accepted input retains its remaining generation turns. A summary prefix
-whose model step was admitted continues as recorded; a restored last request is
-rebuilt with current request policy before a prefix not yet admitted uses it, and
-provider windows are revalidated; unknown usage remains independent.
+- A summary request that fails, or returns a summary that is unfinished, empty,
+  refused or would not make the context smaller, stores nothing, so the context
+  stays as it was. The run does not ask for another summary at the
+  same window before its later model requests; the post-run check may still try.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),
 [runtime.py](../agent/runtime.py) and [compaction.py](../agent/context/compaction.py) for
-the implementation. Next: [Phase 5: Sandbox & Safety](phase5-safety.md); further
-extensions are listed in the [roadmap](../ROADMAP.md).
+the implementation.

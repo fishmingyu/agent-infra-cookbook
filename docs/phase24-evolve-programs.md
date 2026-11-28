@@ -1,4 +1,4 @@
-# Phase 24: Evolve programs, and the agent's own code
+# Evolve programs and tools
 
 A model proposes a change to a program, or to one of the agent's own tools; the
 child runs in a sandbox, and a grader the child cannot reach decides whether it is
@@ -72,7 +72,7 @@ Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c
 
 A scripted model stands in for an LLM in both. It reads the parents in each
 request and draws its change from a seeded random generator, or from a script,
-so the runs are the same every time. As in [Phase 16](phase16-trajectory.md), a
+so the runs are the same every time. As in [Outcomes and resource evidence](phase16-trajectory.md), a
 fixture measures the harness, not a model: which rule wins, and by how much,
 says nothing about what a live model would propose. Everything else is real:
 every child is a file in a directory of its own, run in a subprocess under the

@@ -1,4 +1,4 @@
-# Phase 16: Outcomes & resource evidence
+# Outcomes and resource evidence
 
 Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit.
 
@@ -18,14 +18,17 @@ In it the folder refuses the write, the answer still says "Saved.", and the grad
 fails the trial on what the folder holds. The run is under `Budget(1000, reserve_output=32)`, and the example
 prints the budget's check before the second request, `48 reported + 164 input + 32 output = 244 of 1000`, and
 the 48 tokens each response reported. Six more trials of the same task then
-end in six ways, and each failed one is named by its record. The scripted client makes the example
-deterministic; it demonstrates the harness contract, not a live model's competence. Tests check actual state and denied effects.
+end in six ways, and each failed one is named by its record.
 
 ## How it works
 
 ### Extend the evaluation harness
 
 run_eval accepts per-trial prepare, observe and grade callbacks. The application resets the world, captures JSON state after execution/cleanup, and adds checks beyond final text. Grading errors remain errors.
+
+Anthropic's [Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
+separates a trial's transcript from its outcome, the final state of the environment: a flight-booking agent may say
+the flight is booked, and the outcome is whether a reservation exists in the environment's database.
 
 ### Which failure was it?
 
@@ -48,7 +51,7 @@ Trial 2 answers "Saved." at once; trial 3's write is refused; trial 4 calls
 turns run out. The score counts four failures alike. The records hold what
 tells them apart: whether the model called a tool, which call's execution
 failed in `Trial.audit` and with what error type, and whether a budget stopped
-the run. [Phase 5](phase5-evaluation.md#failures-by-trace) lists the causes in
+the run. [Evaluation](phase5-evaluation.md#failures-by-trace) lists the causes in
 the order they are tried.
 
 [Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) did this by
@@ -126,35 +129,17 @@ a real local HTTP retry and reconstruction after reopening. Transport completion
 model-output validity and valid token accounting have separate meanings. A
 recording callback failure never causes a fresh HTTP request.
 
-## Connect it
+The [response journal](reference/response-records.md) complements request facts
+with complete raw JSON, HTTP errors and timed SSE lines. Captures bind physical
+attempts and frozen requests. Known output, application success, conversation
+publication and token settlement are separate evidence.
 
-```python
-agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])
-report = run_eval(agent, tasks, prepare=reset_world,
-    observe=read_backend_state, grade=check_actual_outcome)
-# Fixture runs validate the harness, not live model quality.
-```
+### The worker restarted. Did it lose its caller?
 
-run_eval optionally calls prepare(task,trial), observe() and grade(record). Trial stores audit and JSON environment evidence. Trace appends request fingerprints; Budget checks each model request against reported usage, the estimated input and the output limit, and can route to configured model windows.
-
-Read the implementation in [evals.py](../agent/ext/evaluation/evals.py) and
-[observability.py](../agent/ext/evaluation/observability.py), and the
-[contract reference](reference/trajectory.md). The owning layer is `agent/ext/`;
-it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
-
-## Reference and adaptation
-
-[Primary reference](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) supplies context for the mechanism.
-This cookbook's API, examples, fixtures and browser experiments are original teaching
-implementations with the explicit limits below; no reported performance improvement
-from another system is attributed to this implementation.
-
-## The worker restarted. Did it lose its caller?
-
-Predict the graph before running the example: a parent admits work and exits;
-a new Python process activates the child; its first HTTP request fails and is
-retried. There is one caller, one new child activation and two sibling HTTP
-attempts. A retry does not become the parent of the next retry.
+In the example a parent admits work and exits, a new Python process activates
+the child, and the child's first HTTP request fails and is retried. There is one
+caller, one new child activation and two sibling HTTP attempts. A retry does not
+become the parent of the next retry.
 
 ![Persistent parent carrier, cold activation and sibling HTTP attempts](assets/cross-process-traces.svg)
 
@@ -174,19 +159,23 @@ operation two parents would conflate separate execution trees. Trace recovery
 marks an unfinished span interrupted after its owner stops; child recovery and
 unknown token reconciliation remain separate host actions.
 
+## Connect it
+
+```python
+agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])
+report = run_eval(agent, tasks, prepare=reset_world,
+    observe=read_backend_state, grade=check_actual_outcome)
+# Fixture runs validate the harness, not live model quality.
+```
+
+run_eval optionally calls prepare(task,trial), observe() and grade(record). Trial stores audit and JSON environment evidence. Trace appends request fingerprints; Budget checks each model request against reported usage, the estimated input and the output limit, and can route to configured model windows.
+
+Read the implementation in [evals.py](../agent/ext/evaluation/evals.py) and
+[observability.py](../agent/ext/evaluation/observability.py), and the
+[contract reference](reference/trajectory.md).
+
 ## Boundaries
 
 No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
 A shared allowance requires explicit observer binding for every chat or [native decision client](reference/decisions.md#share-native-decision-admission-with-chat).
 The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
-
-Keep world-facing validation in tool handlers and backends. A diagram or scripted
-success does not establish live-model reliability. See [runtime design](design.md)
-for the layer, run-record and whole-batch contracts that remain in effect.
-
-## Preserve what the model actually returned
-
-The [response journal](reference/response-records.md) complements request facts
-with complete raw JSON, HTTP errors and timed SSE lines. Captures bind physical
-attempts and frozen requests. Known output, application success, conversation
-publication and token settlement are separate evidence.

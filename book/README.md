@@ -1,25 +1,22 @@
 # The Agent Lab
 
-The entry page is an interactive, question-driven course in English. Its 52
-lessons follow ten stages, from a model request to an agent that improves itself against a fixed
-evaluator: 24 core lessons (an introduction and 23 questions) and 28 optional deep dives, marked with an
-asterisk, in one order. Each lesson is one page: a figure, a film or a
-walkthrough of a concrete task, the idea to keep and further reading. The Tools
-lesson follows a definition, request, proposed call and correlated result, as
-example 03 runs them offline, with a scripted fixture in place of the function.
+The entry page is an interactive course in English: 52 lessons in ten stages, from a model request to an agent that
+improves itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists them, with the core
+path and the optional deep dives. Each lesson is one page: a figure, a film or a walkthrough of a concrete task, the
+idea to keep and further reading.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
 The stage checkpoints are design reflections; the individual lessons and examples
-do not execute a complete report application. Each question names its place in that assistant and the next
-question. Direct links and progress use stable
-question ids.
+do not execute a complete report application. Each lesson names its place in that assistant and the next
+lesson. Direct links and progress use stable lesson ids.
 
-Most lessons show a flow figure: the parts of the runtime a mechanism touches,
-stage by stage. Message history, System prompt and The agent loop play a film
-beside its code. Tools uses a four-stage walkthrough with paired Python and JSON
-panes. The home map locates each lesson in the runtime and grows stage by
-stage; its figures follow the light or dark theme.
+About half the lessons show a flow figure: the parts of the runtime a mechanism
+touches, step by step. Twenty-eight play a film: Message history, System prompt
+and The agent loop beside their code, and each of the 25 lessons with resources
+as its optional Run trace. Tools walks through the four steps example 03 runs
+offline, with paired Python and JSON panes. The home map locates each lesson in
+the runtime and grows stage by stage; its figures follow the light or dark theme.
 
 The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
 introduction before Message history: compose one
@@ -31,10 +28,10 @@ The figures and films are scripted. They do not call a model, execute Python or
 shell tools, or write to the runtime's memory store. Progress and theme
 preference stay in the current browser. No account is needed.
 
-The book is the course alone. Each question links to its chapter in `docs/` and
-to the code behind it on GitHub; the Phase docs keep the implementation order.
-The [learning path and reference map](../docs/learning-path.md) explain how the nine
-stages correspond to them.
+The book is the course alone. Each lesson links to its chapter in `docs/` and
+to the code behind it on GitHub. A chapter's file name keeps a phase number,
+which records the order the code was built in; the
+[learning path](../docs/learning-path.md) maps each lesson of the ten stages to its chapter.
 
 The build needs only Python 3.10 or later. From the repository root:
 
@@ -57,7 +54,7 @@ avoids a collision with a service already using your computer's port 3000.
 
 The build copies the course into `book/html`, which Git ignores, and versions
 its modules together so a rebuilt book never mixes old and new ones. It then
-checks local links, fragments and assets, and that each question's chapter and
+checks local links, fragments and assets, and that each lesson's chapter and
 source file exist in the checkout.
 
 Browser assets need no bundler or frontend package installation. Optional
@@ -69,7 +66,7 @@ node --test tests/book_*.test.mjs
 ```
 
 Read the [teaching design](../docs/learning-design.md) and
-[maintenance reference](../docs/reference/learning-book.md) before adding a question.
+[maintenance reference](../docs/reference/learning-book.md) before adding a lesson.
 
 Every link in the output is relative, so `book/html` can be served from any path.
 The `pages` workflow ([pages.yml](../.github/workflows/pages.yml)) builds it from `main` after
