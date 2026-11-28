@@ -387,6 +387,9 @@ class Loop:
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
         limits(model)    a model's ModelLimits, which each Request carries for a hook choosing where to send it;
                          without it, the client is asked and an unreachable list means unknown limits
+        route, on_model, extensions, history, on_assembly, request_size, on_request
+                         choose the model and assemble each request; the Runtime hooks section of
+                         docs/reference/agent-loop.md describes all eighteen
 
     Requests go through `client`: by default a `Client` that reads the environment,
     or a `ScriptedClient` for offline runs. `params` join the request body, such

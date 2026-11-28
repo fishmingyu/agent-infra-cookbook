@@ -1,6 +1,6 @@
 # Handoffs reference
 
-For the walkthrough, start with [Phase 20: Handoffs](../phase20-handoffs.md).
+For the walkthrough, start with [Handoffs](../phase20-handoffs.md).
 
 ## Roles and options
 

@@ -1,7 +1,7 @@
 # Benchmarks
 
 What the agent benchmarks are, how each grades a task, what went wrong with them
-and what fixed it, as of 2026-11-27. [Phase 25](../phase25-benchmarks.md) builds
+and what fixed it, as of 2026-11-27. [Benchmarks](../phase25-benchmarks.md) builds
 the two graders they use, for a coding task and for the state a run leaves, and
 the lessons Resolved and Final State in the book teach them.
 
@@ -280,7 +280,7 @@ of a graphene Raman spectrum, run with the Terminus-2 harness on open-weight mod
 | The tests are wrong | `Resolver.validate` rejects a task whose FAIL_TO_PASS test passes without a fix, whose PASS_TO_PASS test fails, or whose gold patch fails on any of three runs |
 | Doing nothing passes | [65_final_state.py](../../examples/65_final_state.py) runs a do-nothing and a "Done."-only agent, and tests its checker on an empty and a wrong state |
 | The grader passes a shortcut | The same example's shortcut answers the right count and moves nothing; a checker of the answer passes it 3 of 3 times, and the folder check refuses it before any trial counts |
-| The harness is part of the score | [Phase 25](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
+| The harness is part of the score | [Benchmarks](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
 | The answer is reachable | The final-state checker derives what to expect from the amounts the harness drew, never from a file in the folder; amounts are drawn per trial |
 | Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evaluation/evals.py)) |
 | Failures look alike in a score | `failure_cause(trial)` names each failed trial from its record: no action, a tool error by type, a wrong result, a budget ([24_trajectory.py](../../examples/24_trajectory.py)) |

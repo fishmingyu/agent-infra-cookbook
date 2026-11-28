@@ -48,9 +48,9 @@ runs:
 
 | Mechanism | Who decides what runs | How results are joined | Main failure to test | In this cookbook |
 | --- | --- | --- | --- | --- |
-| Template fan-out | One call or script: the same task for each item | One table or list, in item order | Correlated errors; cost multiplied by the items without more evidence | [Phase 19: `run_swarm`](phase19-agent-swarm.md) |
-| Orchestrator-worker | A lead model, call by call, writing each worker's task | The lead reads each result and synthesizes | The lead becomes the bottleneck; duplicate searches; unverified summaries | [Phase 5: subagents](phase5-subagents.md) |
-| Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | [Phase 21: `Team`](phase21-agent-teams.md): members message each other and share the [Board](phase14-coordination.md)'s task list; [swarm dispatch](reference/swarm-dispatch.md) runs durable workers over the same Board |
+| Template fan-out | One call or script: the same task for each item | One table or list, in item order | Correlated errors; cost multiplied by the items without more evidence | [Agent swarm](phase19-agent-swarm.md) |
+| Orchestrator-worker | A lead model, call by call, writing each worker's task | The lead reads each result and synthesizes | The lead becomes the bottleneck; duplicate searches; unverified summaries | [Subagents](phase5-subagents.md) |
+| Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | [`Team`](phase21-agent-teams.md): members message each other and share the [Board](phase14-coordination.md)'s task list; [swarm dispatch](reference/swarm-dispatch.md) runs durable workers over the same Board |
 | Learned orchestration | A trained controller chooses decomposition and allocation | The controller, from the workers' outputs | Treating more spawning as success; serial collapse; reward gaming | none: a scripted `spawn()` is not a trained policy |
 
 [Anthropic's research system](https://www.anthropic.com/research/multi-agent-research-system)
@@ -88,7 +88,7 @@ documents no such feature.
 In each parallel mechanism a worker is a model loop with a context window of
 its own, started from a task its parent writes. Copying the parent's history
 instead is an option in Claude Code and DeepSeek Harness, and the default of
-Codex's current tools. The [template fan-out of Phase 19](phase19-agent-swarm.md)
+Codex's current tools. The [template fan-out in Agent swarm](phase19-agent-swarm.md)
 builds the smallest of these mechanisms on the cookbook's subagents.
 
 ## Which control-plane contracts already exist?

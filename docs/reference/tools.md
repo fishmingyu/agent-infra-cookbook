@@ -1,6 +1,6 @@
 # Tools reference
 
-For the walkthrough, start with [Phase 2: Tools](../phase2-tools.md).
+For the walkthrough, start with [Tools](../phase2-tools.md).
 
 ## Registration
 
@@ -117,7 +117,7 @@ in a user message after the system prompt, as they stood when the messages the
 model sees began; a save or `forget` in those messages shows as its tool call, so
 the list changes only with a new conversation, a compaction, or a change made
 outside the conversation. A fact forgotten in those messages is listed only for
-the scope that forgot it. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+the scope that forgot it. See [Context engineering](../phase6-context-engineering.md#keep-facts-between-conversations).
 The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
 scopes and, once a fact is forgotten, `forgotten`: the ids each scope forgot.
 The counter survives deletion and reload, so a stale `forget(id)` fails
@@ -129,7 +129,7 @@ their highest saved id. A failed save changes neither facts nor the counter.
 These tools accept model-provided HTTP/HTTPS URLs and follow redirects. They
 connect only to public addresses: private, loopback, link-local, multicast and
 cloud metadata addresses are refused at every hop, and proxy settings are
-ignored; see [Phase 5](../phase5-safety.md#address-checks).
+ignored; see [Sandbox and safety](../phase5-safety.md#address-checks).
 
 Fetched pages may contain prompt injection. Treat their contents as source
 material rather than instructions; a system prompt alone does not enforce this

@@ -3,7 +3,7 @@
 Native typed-decision clients live in [agent/model/decisions.py](../../agent/model/decisions.py).
 Host policy and offline probability evaluation live in
 [agent/ext/decisions/decisions.py](../../agent/ext/decisions/decisions.py).
-Read [Phase 17](../phase17-decisions.md) for the teaching path and executable example.
+Read [Decision models](../phase17-decisions.md) for the teaching path and executable example.
 
 ## Python API
 

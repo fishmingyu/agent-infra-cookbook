@@ -219,13 +219,13 @@ A core lesson's prerequisites are core lessons. The shared report assistant is
 a design thread; stage reflections do not execute or grade a complete project.
 
 "Go deeper" is two lists. "In the repository" has the lesson's chapter (`doc`, named by
-`referenceLabel` without its phase), its code (`source`) and its example, whose file is read from
+`referenceLabel`, the chapter's title), its code (`source`) and its example, whose file is read from
 the `example` command; then any `moreExamples`, each an `example` command and a `note` on what it adds, as Tool
 search lists the MCP example that searches a server's hundred tools, a command that does not fit after
 its note moving whole to the next line; then, for a lesson with resources, the Run
 trace, which opens the lesson's film
-under both lists. "In other agents" has the lesson's `reading`: one to five pages on the
-same mechanism, most often three. Each has a `source` (the agent), a `title` that starts with the source and says in
+under both lists. "Elsewhere" has the lesson's `reading`: one to five pages on the
+same mechanism, most often three. Each has a `source` (the agent or model provider), a `title` that starts with the source and says in
 two to six words what is worth reading there, a `note` that is the page's own title, and an
 `href`. The source's mark is drawn before the title from `logo-<name>.svg`. A file in a
 repository is linked at the commit that was read; a test checks the form, not that the page

@@ -1,6 +1,6 @@
 # Safety reference
 
-For the walkthrough, start with [Phase 5: Sandbox & Safety](../phase5-safety.md).
+For the walkthrough, start with [Sandbox and safety](../phase5-safety.md).
 
 ## Approval
 

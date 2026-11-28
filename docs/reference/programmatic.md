@@ -1,7 +1,7 @@
 # Programmatic tools reference
 
 The contract of `ProgramTools`, which runs a small Python subset over registered tools.
-[Phase 12](../phase12-programmatic.md#how-it-works) explains why the language is small and why every inner call
+[Programmatic tools](../phase12-programmatic.md#how-it-works) explains why the language is small and why every inner call
 still crosses a boundary, and sets the program beside [Code Mode](../phase12-programmatic.md#code-mode) and the
 Claude API's programmatic tool calling.
 

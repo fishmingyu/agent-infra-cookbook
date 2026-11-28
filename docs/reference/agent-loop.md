@@ -1,6 +1,6 @@
 # Agent loop reference
 
-For the walkthrough, start with [Phase 3: Agent Loop](../phase3-agent-loop.md).
+For the walkthrough, start with [The agent loop](../phase3-agent-loop.md).
 
 ## Loop
 
@@ -16,7 +16,7 @@ appends one result per call ID. The tool calls drive execution: both `stop`
 and `tool_calls` finish reasons are accepted when calls are present.
 
 A final answer requires `stop`, no calls and nonempty text content. Text parts
-are joined as in [Phase 1](../phase1-model.md). A truncated or otherwise unfinished
+are joined as in [Model requests](../phase1-model.md). A truncated or otherwise unfinished
 response raises `AgentError` before executing tools. So does an HTTP 400 that
 reports the output limit in place of `finish_reason` "length", as OpenAI does
 through OpenRouter ("max_tokens or model output limit was reached"); its cause
@@ -219,7 +219,7 @@ exception from `before_request` propagates and stops the run before that
 request; `error.run` keeps the responses and completed batches already recorded.
 A subagent copies that run's `turns`, usage and messages into its final record
 even when a hook, API failure or cancellation stops it. Streaming and synchronous runs call the hooks at
-the same points. See [Phase 6](../phase6-context-engineering.md) for examples.
+the same points. See [Context engineering](../phase6-context-engineering.md) for examples.
 
 ## Streaming
 

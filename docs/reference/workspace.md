@@ -1,6 +1,6 @@
 # Workspace reference
 
-For the walkthrough, start with [Phase 18: Coding workspace](../phase18-workspace.md).
+For the walkthrough, start with [Coding workspace](../phase18-workspace.md).
 
 ## File tools
 
