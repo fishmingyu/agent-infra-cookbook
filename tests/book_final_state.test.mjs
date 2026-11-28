@@ -90,10 +90,10 @@ test("a null agent scores nothing however many checkpoints it meets, and the tab
   // The closing checklist asks the questions of a headline score: the harness and the provider are variables, and
   // the interval says what it assumes about trials of one task.
   const checklist = lesson.resources.find((item) => item.title === "Before you trust a headline score");
-  assert.deepEqual(checklist.rows.map(([ask]) => ask.replace(/\*/g, "")), ["Which version?", "Which harness?",
+  assert.deepEqual(checklist.rows.map(([ask]) => ask.replace(/\*/g, "")), ["Which version?", "Which agent harness?",
     "Which provider?", "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?", "Who ran it?"]);
   const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
-  assert.match(row("Which harness?"), /29\.9 points/);
+  assert.match(row("Which agent harness?"), /29\.9 points/);
   assert.match(row("Which provider?"), /quantisation and context limits/);
   assert.match(row("what interval?"), /61% to 100% over trials, 34% to 100% over tasks/);
 });

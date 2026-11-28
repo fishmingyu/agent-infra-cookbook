@@ -282,7 +282,7 @@ const safety = {
   things: pick(...APPROVAL_THINGS),
   stages: [
     {
-      name: "Refuse",
+      name: "Reject",
       hide: NO_WRITES,
       frames: [
         { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
@@ -797,7 +797,7 @@ const sessions = {
         // What is saved later stands unseen in its Session row from the start, so it appears there and flies from
         // nowhere.
         // On a phone the figure opens on the request it names, in Context and Session, not on the parts before them.
-        { caption: "Start with the recorded user request.", about: ["user", "keptUser"],
+        { caption: "Start with the recorded user message.", about: ["user", "keptUser"],
           active: ["history", "store", "detailMemory", "detailStore"],
           user: contextRow(0), keptUser: sessionRow(0),
           call: hidden(790, 50), result: hidden(790, 86),
@@ -1581,7 +1581,7 @@ export const TOOL_SEARCH = { held: HELD, total: 100,
   offered: [...NEEDED.map(([name]) => name), "find_tools", "call_tool"],
   query: "calendar", found: FOUND.map(([name]) => name), called: ["calendar_search", "calendar_cancel"] };
 const discovery = {
-  title: "Cancel Thursday’s Review With One of a Hundred Tools",
+  title: "Cancel Thursday’s Review With Two of a Hundred Tools",
   // The figure ends in bare text, the rows of its lists, so a line stands over the step's sentence.
   footRule: true,
   timeline: true,
@@ -1749,7 +1749,7 @@ const durable = {
   things: {
     call: record("record_order(41)"),
     // The same call and order in the keyed replay: the key goes with the call from its first attempt.
-    callKeyed: record("record_order(41, key)"),
+    callKeyed: record("record_order(41, ID)"),
     attempt: record("attempt 1"),
     none: record("no result", "is-missing"),
     saved: `<span class="flow-pill is-entry">${MARK.done}result: order 41</span>`,
@@ -1757,13 +1757,13 @@ const durable = {
     attempt2: record("attempt 2"),
     write: callPill("record_order", "record order 41"),
     first: `<span class="flow-pill is-there">order 41</span>`,
-    firstKeyed: `<span class="flow-pill is-there">order 41 · key order-41</span>`,
+    firstKeyed: `<span class="flow-pill is-there">order 41 · ID order-41</span>`,
     memo: `<span class="flow-pill is-result">order 41 recorded</span>`,
     read: record("attempt 1, no result"),
     unknown: `<span class="flow-pill is-notice">effect unknown</span>`,
     again: callPill("record_order", "record order 41"),
     second: `<span class="flow-pill is-there">${MARK.stop}order 41</span>`,
-    keyed: callPill("record_order", "order 41 · key order-41"),
+    keyed: callPill("record_order", "order 41 · ID order-41"),
     known: `<span class="flow-pill is-result">already recorded: order 41</span>`,
   },
   stages: [
@@ -1833,7 +1833,7 @@ const durable = {
       ],
     },
     {
-      name: "Repeat, keyed",
+      name: "Repeat, with an ID",
       tag: "fix",
       hide: AFTER_CRASH,
       // The same crash replayed with the key the example's call carries from attempt 1: the journal's call and the
@@ -2044,9 +2044,9 @@ const coordination = {
       off: NO_APP,
       frames: [
         { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
-        { caption: "The report is still at revision 0, so the board publishes it.", adaDraft: { at: SHEET.check },
+        { caption: "The report is still at revision 0, so the Board publishes it.", adaDraft: { at: SHEET.check },
           active: [], gate: "board" },
-        { caption: "The report and Ada’s task change in one step.", adaDraft: { show: false }, owners: { show: false },
+        { caption: "The report and Ada’s task change in one transaction.", adaDraft: { show: false }, owners: { show: false },
           adaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
           active: ["publish"], metrics: { revision: "1", ada: ["completed", "ok"] } },
       ],
@@ -2057,7 +2057,7 @@ const coordination = {
       off: NO_APP,
       frames: [
         { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
-        { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
+        { caption: "The report is at revision 1, so the Board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
           active: [], gate: "board" },
         { caption: "Bo keeps the draft, and the task stays running. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
           refused: { show: true, is: "is-stopped" }, active: ["bo-back"], metrics: { bo: ["running, draft kept", "warn"] } },

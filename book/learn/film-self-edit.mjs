@@ -56,7 +56,7 @@ function selfEditFilm() {
     f.phase(`Generation ${index + 1}`, index === 0
       ? "A parent is drawn with weight score / (1 + children); each child is one request and a copy of the tool."
       : index === 1 ? "A new allowance of 1,500 tokens. One child cheats against the grader itself."
-        : "The last allowance. A weaker branch, c6, still gets turns, and a copy is refused unrun.");
+        : "The last allowance. A weaker branch, c6, is still drawn, and a copy is refused unrun.");
     for (const child of children) {
       generation.push(f.segment("model", child.id, child.tokens));
       spent += child.tokens;

@@ -899,7 +899,7 @@ the value without color. A row's tone colours the verdict, its cell's lead, in t
 (`toneColumn`, its last by default), so the same verdict has the same colour in every lesson.
 
 Lessons 06, 10, 13, 21, 23–34, 40–44 and 46–49 use these resources before or after playback, wherever the reader needs them. Where a lesson is
-about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
+about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–17; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
 side, with no window when the window is not the subject. Its messages are the ones its example sends, in their
 roles (a notice in a paler grey than the system prompt); where the example prints no sizes, a note under the

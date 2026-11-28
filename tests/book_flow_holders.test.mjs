@@ -123,7 +123,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.ok(unkeyed.things.second.show && unkeyed.things.second.is === "is-breach");
   assert.ok(unkeyed.things.attempt2.show && !unkeyed.things.interrupted.show);
   assert.deepEqual([metric(unkeyed, "orders"), metric(unkeyed, "journal")], ["2 bad", "attempt 2"]);
-  const keyed = atEnd("durable", "Repeat, keyed");
+  const keyed = atEnd("durable", "Repeat, with an ID");
   assert.ok(!keyed.things.second.show && keyed.things.saved.show && keyed.things.attempt2.show && !keyed.things.none.show);
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
@@ -134,10 +134,10 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
   const call = offline.slice(offline.indexOf("def durable_chat")).match(/reply\(calls=\[\('record_order', \{'operation_id': '([\w-]+)'\}\)\]\)/);
   assert.ok(call, "durable_chat calls record_order with an operation_id");
   const figure = flowMarkup("durable");
-  assert.ok(figure.includes(`order 41 · key ${call[1]}`));
+  assert.ok(figure.includes(`order 41 · ID ${call[1]}`));
   // From the replay's first frame, the journal's call and the order it stored both carry the key; the order the
   // unkeyed run stored, and the second one, are gone, before attempt 2 sends the same key.
-  const replay = frames("durable").filter((state) => state.stage === "Repeat, keyed");
+  const replay = frames("durable").filter((state) => state.stage === "Repeat, with an ID");
   for (const state of replay) {
     assert.ok(state.things.callKeyed.show && !state.things.call.show, state.caption);
     assert.ok(state.things.firstKeyed.show && !state.things.first.show && !state.things.second.show, state.caption);
@@ -149,7 +149,7 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
   const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
   assert.match(found.caption, /^The order system finds order 41 under it/);
   // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
-  for (const state of frames("durable").filter((state) => state.stage !== "Repeat, keyed"))
+  for (const state of frames("durable").filter((state) => state.stage !== "Repeat, with an ID"))
     assert.ok(!state.things.callKeyed.show && !state.things.firstKeyed.show, state.caption);
 });
 
@@ -215,7 +215,7 @@ test("an outcome check fails a trial whose answer passed its own check", () => {
   assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed bad"]);
 });
 
-test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
+test("a lesson with resources shows its flow figure in place of a diagram; subagents compare requests to scale", () => {
   // The lessons without resources show their figure where a film would stand.
   for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
     const markup = lessonResourcesMarkup(lesson(id));

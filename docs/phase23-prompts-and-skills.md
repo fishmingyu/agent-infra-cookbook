@@ -203,7 +203,7 @@ Codex memories, off by default, come from past chats in the background, and `mem
 keeps chats that used MCP, web search or tool search out of them.
 
 Two results set the bar for skills a model writes itself. In
-[SkillsBench](https://arxiv.org/abs/2602.12670) (v4, June 2026), curated skills raised the average pass rate from
+[SkillsBench](https://arxiv.org/abs/2602.12670v4) (v4, June 2026), curated skills raised the average pass rate from
 33.9% to 50.5%, 16.6 percentage points, while skills the models generated for themselves left every one of the three
 configurations tried below its pass rate with no skills, by 8.1 to 11.5 points.
 [Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once self-verification says

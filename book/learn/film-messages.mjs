@@ -90,7 +90,7 @@ function messagesFilm({ history = true } = {}) {
   f.phase(
     "Turn 2 · the answer",
     history
-      ? "The model finds the name in the request it was sent. Conversation memory is the list your program keeps and resends."
+      ? "The model finds the name in the request it was sent. The conversation is the list your program keeps and resends."
       : "The model answered correctly from what it was sent. The bug is the line that built the request.",
   );
   kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know your name.", 1, { pending: true }));

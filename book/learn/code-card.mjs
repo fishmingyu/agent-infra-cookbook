@@ -348,9 +348,10 @@ export function lessonMarkdown(lesson) {
   const idea = lesson.takeaway ? [lesson.takeaway] : lesson.takeaways ?? [];
   if (idea.length)
     lines.push("", "## The idea to keep", "", ...idea.map((point) => (idea.length > 1 ? `- ${point}` : point)));
-  // A note's rows follow it as a list, each under the tag its chip shows.
+  // A note's rows follow it as a list, each under the tag its chip shows; an aside describes the card and is left out.
   for (const concept of lesson.concepts ?? [])
-    lines.push("", `**${concept.title}.** ${concept.text}`, ...(concept.rows ?? []).map((row) => `- ${row.tag}: ${row.text}`));
+    lines.push("", `**${concept.title}.** ${concept.text}`,
+      ...(concept.rows ?? []).filter((row) => !row.aside).map((row) => `- ${row.tag}: ${row.text}`));
   if (lesson.codeAbout && lesson.snippets?.length) lines.push("", lesson.codeAbout);
   for (const { file, name, line, text } of lesson.snippets ?? [])
     lines.push("", `## Code: \`${name}\` in ${file}, from line ${line}`, "", "```python", text, "```");

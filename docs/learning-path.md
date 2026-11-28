@@ -11,9 +11,9 @@ The book is one course of 52 lessons in ten stages, read in order, with two kind
   enough to understand an agent with a stored session, a managed context, extensions, controlled effects that an
   injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes to
-  its own prompt and code that a fixed evaluator must accept.
+  its own prompt and to a program that a fixed evaluator must accept.
 - **Optional deep dives:** 28 lessons, marked with an asterisk: Streaming, Retries, Structured Output, Prompt
-  Caching, Branches, Retrieval, Search Indexes, Saved Facts, Updates & Expiry, Isolation Levels, Tool Search,
+  Caching, Branches, Retrieval, Search Indexes, Updates & Expiry, Saved Facts, Isolation Levels, Tool Search,
   Programmatic Tools, Async Tools, Handoffs, Agent Coordination, Agent Teams, Durable Execution, Durable Approvals,
   Steering, Always-On Agents, Tracing, Commands & Tests, Checkpoints, Workspace Layers, Final State, Shared Budget,
   Skills From Experience and An Agent That Edits Itself. A reader may skip any of them.
@@ -29,12 +29,12 @@ reader marks each lesson complete; nothing is graded.
 | 1. Basic agent | The report assistant reads expenses and uses the results to answer. |
 | 2. Context and memory | The report conversation continues after the assistant restarts, stays usable as it grows, and a new one follows the user’s reporting preferences. |
 | 3. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
-| 4. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
+| 4. Safety and permissions | The assistant writes a report file only with a program its user may run, asks first wherever no sandbox bounds the command, and its sandbox keeps the write inside the project. |
 | 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
-| 6. Multi-agent | Workers draft report sections in parallel, a policy question reaches the agent that can answer it, and one revision controls the published report. |
-| 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
+| 6. Multi-agent | Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision. |
+| 7. Long-running work | The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing. |
 | 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
-| 9. Evaluation and cost | The assistant’s success is checked against the saved report and its execution evidence. |
+| 9. Evaluation and cost | The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance. |
 | 10. Self-improvement | The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on. |
 
 Every stage but Tools at Scale has at least one core lesson. A stage's deep dives come after its core lessons, except

@@ -1,8 +1,8 @@
 """Phase 16, offline: the write is refused and the answer still says "Saved."; the folder shows nothing was saved.
 
-Then six trials of the same task, each scripted to end another way. The score counts four failures alike; each
-trial's record tells them apart: an answer with no call, a refused write, a missing package, a file in the wrong
-place, and a run out of turns.
+Then six trials of the same task, each scripted to end another way. The score counts the five that did not pass
+alike; each trial's record tells them apart: an answer with no call, a refused write, a missing package, a file in
+the wrong place, and a run out of turns.
 """
 from agent import Agent, Tool
 from agent.ext.evaluation.evals import OUTCOMES, EvalTask, failure_cause, run_eval

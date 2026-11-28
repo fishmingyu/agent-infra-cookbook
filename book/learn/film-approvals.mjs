@@ -52,7 +52,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
     line: 3,
   });
 
-  f.phase("Pause on disk", "One transaction stores the request and gives the attempt back. The worker can exit: nothing it needs lives in memory.");
+  f.phase("Pause on disk", "One transaction stores the pending decision and gives the attempt back. The worker can exit: nothing it needs lives in memory.");
   f.event("loop", "needs_approval → session.approve(call_1)", "The approval callback is the session itself, so the question goes to SQLite instead of a terminal prompt.", {
     line: 4,
   });
@@ -66,7 +66,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   f.event("error", 'raise Paused · "…waiting for approval"', "Paused stops the run before the handler. Batch b1 stays unpublished, and call_2 has not been reached.", {
     line: 6,
   });
-  f.event("runtime", "pending_approvals → [a1 · record_order order-41]", "The host shows Kim what can be decided. Only call_1 has a request: the run stopped there.", {
+  f.event("runtime", "pending_approvals → [a1 · record_order order-41]", "The host shows Kim what can be decided. Only call_1 has a pending decision: the run stopped there.", {
     ...approval("waiting"),
     tag: "host",
     seen: true,
@@ -156,7 +156,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   });
   request("a2", "order-99");
   release(second);
-  f.event("session", "INSERT a2 pending · attempts 1 → 0", "A second request, in its own row, and the attempt is given back again.", { tag: "journal", line: 6 });
+  f.event("session", "INSERT a2 pending · attempts 1 → 0", "A second pending decision, in its own row, and the attempt is given back again.", { tag: "journal", line: 6 });
   worker = "Paused";
   f.event("error", "raise Paused · pending_approvals → [a2]", approved ? "The run pauses again. order-41 ran once; order-99 waits for Kim." : "The run pauses again. Nothing was recorded; order-99 waits for Kim.", {
     seen: true,

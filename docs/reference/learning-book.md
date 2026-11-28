@@ -170,10 +170,11 @@ hide a line a stage marks. The Agent Loop names each request of its film by
 what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
 marks the lines of `Loop.run` that request runs: the turn, the request built
 and sent, the check for calls, then the batch or the recorded answer and
-`return run`; its folds keep each request's lines inside the code's box. Tracing and Workspace Tools fold their
-error handling and argument checks the same way. A question whose code is not the runtime's, such as the scripted model
-Edit, Test, Fix shows, says what it is in `codeAbout`, which the Code tab shows over the code and the copied Markdown
-keeps; the copied Markdown also lists a note's rows. The build adds `exampleAbout`, the first paragraph of
+`return run`; its folds keep each request's lines inside the code's box. Tracing and Workspace Tools fold the
+error handling, argument checks and lookups their figures do not teach the same way. A question whose code is not the runtime's, the scripted model of
+Edit, Test, Fix, the provider's cache Prompt Caching stands in for or the task Final State grades, says what it is in
+`codeAbout`, which the Code tab shows over the code and the copied Markdown
+keeps; the copied Markdown also lists a note's rows. The build adds `exampleAbout`, without a leading phase number, the first paragraph of
 the example's docstring, unless the question gives its own where its command's flags change the run (Sandbox), which
 the Run tab shows with each span in backticks set as code on one line, so every command and flag stands in backticks, and writes `llms.txt` at the root: the questions by
 stage, each with its line, its chapter and its code, as llmstxt.org lays an
@@ -208,7 +209,7 @@ counts, ranks or rates is not, its bold marking the best value or the verdict. A
 lesson's chapter. A lesson that names another
 links it as `[Title](#/lesson/<id>/0)`; a link counts as its words, not its address, when a sentence is measured.
 
-Nine groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
+Ten groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit

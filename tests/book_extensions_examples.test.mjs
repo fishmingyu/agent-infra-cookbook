@@ -147,11 +147,12 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   assert.match(out, /"content": "4"/);
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
   // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
-  // it. The concept says so in its title, which names approval and says what it does: it still applies.
+  // it. The concept says so in its title. Approval is taught after MCP, so the text links that lesson.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
   const [concept] = lesson("mcp").concepts;
-  assert.equal(concept.title, "Approval still applies");
-  assert.match(concept.text, /A call still asks first, unless the application trusts the server and the tool says it only reads\./);
+  assert.equal(concept.title, "A call can ask first");
+  assert.match(concept.text,
+    /A call asks first, as \[Approval\]\(#\/lesson\/safety\/0\) shows, unless the application trusts the server and the tool says it only reads\./);
 });
 
 test("Tool Search: the figure holds, offers, finds and calls what examples/69_tool_search.py does", (t) => {
@@ -304,9 +305,9 @@ test("Approval: examples/08_safety.py refuses and approves the figure's two comm
   if (out === null) return t.skip("python3 is not installed");
   assert.match(out, /^Sandbox: none; every command needs approval$/m);
   const [plain, script, metadata] = safetyCalls(out);
-  // Refuse: the command whose text shows a write outside the project is put to the user, who says no; it never
+  // Reject: the command whose text shows a write outside the project is put to the user, who says no; it never
   // starts, and the model is told it was rejected.
-  assert.deepEqual(flowStages("safety").map((stage) => stage.name), ["Refuse", "Allow"]);
+  assert.deepEqual(flowStages("safety").map((stage) => stage.name), ["Reject", "Allow"]);
   assert.deepEqual([plain.tool, plain.args.command, plain.approved], ["run_command", thingText("safety", "plain"), "no"]);
   assert.match(plain.told, /"type": "Rejected"/);
   // Allow: the command whose text looks harmless, the user says yes, it runs, and both its writes land: setup.md in
@@ -505,14 +506,14 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
     "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
   // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
-  // counts steps, calls and bytes, that run_program's description names the tools, what run returns, and no sandbox.
+  // counts instructions, calls and bytes, that run_program's description names the tools, what run returns, and no sandbox.
   const here = Object.fromEntries(table.rows.map(([point, runtime]) => [point, plain(runtime)]));
   const code = read("agent/ext/scale/program.py");
   const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
   assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}.`));
   assert.match(code, /for node in ast\.walk\(tree\):[\s\S]*?state\.block\(tree\.body\)/);
   for (const budget of ["max_steps", "max_calls", "MAX_CREATED"]) assert.ok(code.includes(budget), budget);
-  assert.match(here["What limits it"], /^The language\. Checked whole before it runs; steps, calls and bytes are counted\.$/);
+  assert.match(here["What limits it"], /^The language\. Checked whole before it runs; instructions, calls and bytes are counted\.$/);
   assert.match(code, /Tool\('run_program', f'Run bounded Python-subset code using tools: \{listed\}\./);
   assert.match(here["How it learns the tools"], /^Their names\. From run_program’s description/);
   assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);

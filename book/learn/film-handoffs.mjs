@@ -85,7 +85,7 @@ function handoffsFilm({ batch = "one" } = {}) {
   commit("policy", "The new state is stored with the batch, in the same write. Nothing is removed from the history.");
 
   f.phase("Policy answers", "Policy’s section and tools, over the same history: the question and the transfer are still there.");
-  ask("The cache matches the base prompt only: from policy’s section on, the request is read again.");
+  ask("Policy’s tools replace triage’s, and tool definitions come first, so this request reads nothing from the cache.");
   add("model", "call", 40);
   f.event("model", "tool_calls · read_policy", "Only policy has read_policy. Triage could not have called it.", { tag: "policy" });
   add("tool", "policy", 1400);

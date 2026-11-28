@@ -614,9 +614,10 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 48 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
 | 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
 
-A lesson's title is its topic. The line under it is one sentence: what the part
-does, or a question about the topic itself. Neither names one example, which a
-reader could not place before the lesson and would take for the whole of it.
+A lesson's title is its topic. The line under it, its summary, is one plain
+sentence with its stop, short enough to stand on one line beside the title: what
+the part does or what the lesson shows. It names no example, which a reader could
+not place before the lesson and would take for the whole of it.
 
 | Lesson | What the lesson makes visible |
 | --- | --- |

@@ -159,11 +159,12 @@ streamed run leaves the same history and state as a synchronous one.
 
 The history stays and the prompt changes. A provider that caches prompt
 prefixes matches a request from its start up to the first difference, and a
-handoff makes one at the role section: the base prompt before it still
-matches, and the role section and every message after it are read again
-without the cache, once, on the first request after the handoff. The tool list
-changes too; a provider that puts tool definitions before the system prompt
-loses even more. Each handoff is also a model request of its own, which
+handoff makes one at the role section, and its tools change with it. Where tool
+definitions come first in a request, as they do for the providers Prompt
+Caching describes, the first request after a handoff reads nothing from the
+cache; where they do not, the base prompt before the role section still
+matches, and the rest is read again. Either way it happens once, on the first
+request after the handoff. Each handoff is also a model request of its own, which
 answers nothing.
 
 A long conversation that changes hands often pays for its history each time.

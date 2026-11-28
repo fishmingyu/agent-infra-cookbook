@@ -139,10 +139,11 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
   const map = renderRuntimeMap(pages);
   // On the map a tab carries the unit's number without a part's letter. The two parts of Messages hang on
-  // different parts of the runtime, so 02 stands twice; the two parts of Long-Term Memory hang on one, so 13 stands once.
+  // different parts of the runtime, so 02 stands twice; of the three parts of Safety Controls, Approval and Permissions
+  // hang on Tools and Sandbox on its own part, so 19 stands twice.
   const tabs = [...map.matchAll(/class="e-text e-badge-text"[^>]*><tspan[^>]*>([^<]+)</g)].map((match) => match[1]);
   assert.ok(tabs.every((label) => /^\d\d$/.test(label)), tabs.join(" "));
-  assert.deepEqual(["02", "03", "08", "13"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 1]);
+  assert.deepEqual(["02", "03", "08", "19"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 2]);
   assert.ok(map.includes('aria-label="Lesson 08: Sessions"') && map.includes('href="#/lesson/sessions/0" aria-label="Lesson 08:'));
   // The key under the map draws a tab as a pill with a number and calls it a lesson. The regions are named on the
   // map and the parts told apart by colour, so neither a runtime part nor an outside system is keyed.
@@ -457,7 +458,7 @@ test("the three control figures are one picture that grows by a control a lesson
 });
 
 test("the approval figure refuses one command, lets one through, and shows what the user could not see", () => {
-  assert.deepEqual(flowStages("safety").map((stage) => stage.name), ["Refuse", "Allow"]);
+  assert.deepEqual(flowStages("safety").map((stage) => stage.name), ["Reject", "Allow"]);
   const box = controlBoxes("safety"), [refuse, allow] = controlFrames("safety");
   const gate = box("approval");
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
