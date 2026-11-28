@@ -1,7 +1,7 @@
 # Retrieval memory reference
 
 The contract of `Knowledge`, scoped facts in SQLite, and of the search indexes.
-[Phase 11](../phase11-retrieval.md#how-it-works) explains why the archive and the current view are separate and
+[Retrieval memory](../phase11-retrieval.md#how-it-works) explains why the archive and the current view are separate and
 why scope is bound outside the query.
 
 ## API

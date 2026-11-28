@@ -83,7 +83,7 @@ streaming loop tests preserve the base runtime contract.
 
 ## Persistent approval extension
 
-[Phase 13](../phase13-approvals.md) adds `approve(call)`, `pending_approvals` and
+[Durable approvals](../phase13-approvals.md) adds `approve(call)`, `pending_approvals` and
 `resolve(id, approved, actor)`. Pending requests and release of the not-started
 attempt commit atomically. Resolution is trusted host input; it is not a tool.
 Cancellation/publication retires requests, stale or changed calls cannot reuse

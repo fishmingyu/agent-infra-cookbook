@@ -12,7 +12,7 @@ provider user message, stripping admission fields. Unlike `notice` and
 Session validation permits it at the start and rejects it inside an unfinished
 tool batch, including during a partial undo.
 
-For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
+For the walkthrough, start with [Context and sessions](../phase4-context.md).
 
 ## Storage protocol
 

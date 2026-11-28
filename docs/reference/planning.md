@@ -1,6 +1,6 @@
 # Plans & verification reference
 
-The contract of `Plan`, a fixed DAG of tool calls. [Phase 10](../phase10-planning.md#how-it-works) explains why
+The contract of `Plan`, a fixed DAG of tool calls. [Plans and verification](../phase10-planning.md#how-it-works) explains why
 dependencies are explicit and why revising a step has consequences.
 
 ## API

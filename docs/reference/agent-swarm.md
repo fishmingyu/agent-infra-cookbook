@@ -1,6 +1,6 @@
 # Agent swarm reference
 
-For the walkthrough, start with [Phase 19: Agent swarm](../phase19-agent-swarm.md).
+For the walkthrough, start with [Agent swarm](../phase19-agent-swarm.md).
 The implementation is [swarm.py](../../agent/ext/agents/swarm.py); the durable
 Board-to-ChildJournal bridge is a separate module, [swarm dispatch](swarm-dispatch.md).
 

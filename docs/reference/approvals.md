@@ -1,6 +1,6 @@
 # Durable approvals reference
 
-The contract of the approval methods of `DurableSession`. [Phase 13](../phase13-approvals.md#how-it-works)
+The contract of the approval methods of `DurableSession`. [Durable approvals](../phase13-approvals.md#how-it-works)
 explains why a pause is durable state and why resolution belongs to the host.
 
 ## API

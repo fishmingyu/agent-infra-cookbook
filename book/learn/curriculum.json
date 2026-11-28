@@ -2059,7 +2059,7 @@
           "text": "The rule looks at the call’s actual arguments. An unknown user or a failing rule denies."
         },
         {
-          "title": "Then approval",
+          "title": "Allowed calls still need approval",
           "text": "A call the permissions allow still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
@@ -2202,7 +2202,7 @@
           "text": "Claude Code’s auto mode hides **tool results** from the model that judges each action, since hostile text enters there."
         },
         {
-          "title": "In user messages",
+          "title": "Untrusted text goes in user messages",
           "text": "OpenAI advises passing untrusted text in **user messages**, never developer ones, and designing so it never drives behaviour directly."
         }
       ],
@@ -3028,7 +3028,7 @@
           "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
         },
         {
-          "title": "Answering meanwhile",
+          "title": "The parent keeps answering",
           "text": "The parent can **check**, **message** or **list** its children and answer you meanwhile. A report it has not collected joins **its next request**."
         }
       ],
@@ -4874,7 +4874,7 @@
       "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with everything it started, and only the **start and end** of its output come back.",
       "concepts": [
         {
-          "title": "When it ends",
+          "title": "Ending kills its process group",
           "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too."
         },
         {
