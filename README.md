@@ -162,7 +162,7 @@ Run the tests with `uv run python -m pytest`. They use scripted models and local
 
 <a href="https://discord.com/invite/AtrukE7Jpx"><img alt="Join our Discord" src="docs/assets/readme/badge-discord.svg" height="28"></a>
 
-Ask a question, share what you built on the runtime, or tell us which lesson lost you on
+Ask a question, share what you built on the runtime, or tell us which lesson lost you or what was hard to read on
 [Discord](https://discord.com/invite/AtrukE7Jpx). Bugs and doc fixes go in
 [issues](https://github.com/fishmingyu/agent-infra-cookbook/issues).
 
