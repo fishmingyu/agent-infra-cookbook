@@ -37,16 +37,17 @@ export function nameParts(text) {
 
 // A cell that opens with a bold span answers first: the span is its lead, on a line of its own, and the rest its
 // detail under it ("**Yes.** Nothing came back…"). The stop, comma or colon that parted the two, inside the span or
-// after it, is left to the line break; it stays in the text a screen reader or a copy reads. A span that fills its
-// cell is a lead alone. Gives [lead, detail, mark]; a cell that opens otherwise, or whose span runs on into its
-// sentence with no stop, comma or colon ("**Its task** alone"), has no lead: [null, text, ""].
+// after it, is left to the line break; it stays in the text a screen reader or a copy reads. A question or an
+// exclamation keeps its mark in the lead. A span that fills its cell is a lead alone. Gives [lead, detail, mark]; a
+// cell that opens otherwise, or whose span runs on into its sentence with no stop, comma or colon ("**Its task**
+// alone"), has no lead: [null, text, ""].
 export function leadParts(text) {
   const open = /^\*\*(.+?)\*\*/.exec(text);
   if (!open) return [null, text, ""];
   const [, lead, inside] = /^(.*?)([.,:;]?)$/.exec(open[1]);
   const [after] = /^[.,:;]?\s*/.exec(text.slice(open[0].length));
   const detail = text.slice(open[0].length + after.length);
-  if (detail && !inside && !after.trim()) return [null, text, ""];
+  if (detail && !inside && !after.trim() && !/[?!]$/.test(lead)) return [null, text, ""];
   return [lead, detail, inside + after];
 }
 

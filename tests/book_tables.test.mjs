@@ -48,21 +48,9 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
     "**Waits** until the current turn ends; missed runs fire **once**"])
     assert.deepEqual(leadParts(cell), [null, cell, ""], cell);
   assert.equal(cellText("**Its task** alone"), "<strong>Its task</strong> alone");
-  // Every cell of the 14 tables written as a lead and a sentence (WORDED in book_text.test.mjs) still parts there.
-  const worded = ["final-state", "resolved", "program", "evolve", "self-edit", "isolation", "subagents", "async",
-    "optimize", "swarm", "retries", "durable"];
-  const titles = ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score",
-    "Five coding benchmarks, as their sources report them", "This runtime’s program beside Code Mode",
-    "The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust",
-    "What the claims of recursive self-improvement rest on", "What each level shares with the host",
-    "Anthropic’s research lead and this runtime", "Three ways to run the reads", "How others keep a prompt change",
-    "Subagents or a swarm", "What the client sends again", "What the next worker can do"];
-  const found = blocks("comparison").filter(([lesson, block]) => worded.includes(lesson.id) && titles.includes(block.title));
-  assert.equal(found.length, 14);
-  for (const [lesson, block] of found) {
-    for (const cell of block.rows.flatMap((row) => row.slice(1)))
-      assert.notEqual(leadParts(cell)[0], null, `${lesson.id}: ${cell}`);
-  }
+  // A question or an exclamation parts as a stop does, its mark kept in the lead. Every cell of the tables written as
+  // a lead and a sentence parts there (WORDED in book_text.test.mjs).
+  assert.deepEqual(leadParts("**Why?** The file was gone."), ["Why?", "The file was gone.", " "]);
   assert.equal(cellText("**Yes**. Nothing came back."),
     '<strong class="cell-lead">Yes</strong><span class="cell-sep">. </span><span class="cell-detail">Nothing came back.</span>');
   assert.equal(cellText("**Passed**"), '<strong class="cell-lead">Passed</strong>');

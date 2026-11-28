@@ -7,6 +7,7 @@ import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { leadParts } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lessons = [course.introduction, ...course.lessons];
@@ -169,6 +170,8 @@ test("a worded table's cell opens with a lead of one to four words, and at most 
       for (const row of table.rows ?? table.items) for (const cell of row.slice(1).filter((value) => value !== "—")) {
         const [, lead, rest] = cell.match(/^\*\*(.+?)\*\*(.*)$/) ?? [];
         if (!lead) { wrong.push(`${id}: no lead: ${cell}`); continue; }
+        // The page sets it as a lead over its sentence (leadParts), not as a sentence that opens in bold.
+        if (leadParts(cell)[0] === null) wrong.push(`${id}: not set as a lead: ${cell}`);
         if (words(lead).length > 4) wrong.push(`${id}: a lead of ${words(lead).length} words: ${cell}`);
         // A lead with a detail under it ends on its own stop, inside the bold; a lead alone fills its cell, with none.
         if (rest && !/[.?!]$/.test(lead)) wrong.push(`${id}: a lead with no stop of its own: ${cell}`);
