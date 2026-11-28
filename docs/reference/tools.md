@@ -156,10 +156,10 @@ borrow another execution's status. If none matches, `failed` is None, unknown,
 and verification and programs never treat that as success. Copied contexts in
 background threads cannot update the parent's observation callback.
 
-Nested executors, such as programs and plans, pass `run_context()`,
-`run_cancel()` and `run_guard()` from [loop.py](../../agent/loop.py) to their own
-registry calls. `run_guard(check)` refuses an inner call by the executor's own
-`check`, then by the `before_tool` hooks of the run whose tool is running. A hook
+Nested executors, such as programs and plans, pass `run_context()` and
+`run_cancel()` from [registry.py](../../agent/tools/registry.py), and `run_guard()`
+from [loop.py](../../agent/loop.py), to their own registry calls.
+`run_guard(check)` refuses an inner call by the executor's own `check`, then by the `before_tool` hooks of the run whose tool is running. A hook
 that only leaves a tool out of a request does not refuse it inside a program; put
 a refusal in `before_tool`. A program stops at a truncated inner result instead
 of computing over part of it, and a plan step whose result was truncated fails

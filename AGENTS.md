@@ -31,7 +31,8 @@ agent/
   model/      talk to the model: HTTP client, response parsing, streaming
   tools/      what the model can do: registry, web, workspace files, shell/ with its sandboxes
   mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
-  context/    what the model sees: session storage, compaction
+  context/    what the model sees: sessions and branches, compaction and its publication receipts,
+              request configuration, control checkpoints
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime, a package for each kind of work:
@@ -52,8 +53,9 @@ agent/
 A module imports only from layers listed before its own; `tests/test_layers.py`
 fails on an upward import or on a private name used across modules. A lower
 layer learns about a higher one only through the hooks it is given: the loop
-through `on_messages`, `on_response`, `on_history`, `prepare`, `recheck`, `overflow`, `inbox`, `inputs`,
-`continuing`, `limits` and `checkpoint`, the runtime about subagents through their tools and `inbox`.
+through the `Loop` arguments listed under
+[Runtime hooks](docs/reference/agent-loop.md#runtime-hooks), the runtime about
+subagents through their tools and `inbox`.
 `docs/design.md` says what each layer owns.
 
 ## Where checks belong
@@ -104,7 +106,7 @@ person can open the page at any moment:
 
 - When the session starts, serve the book on a port no other session uses and
   give the person the address: `uv run python scripts/build_book.py serve --port 3109`.
-  In Claude Code, start it with the preview tool from `.claude/launch.json`.
+  In Claude Code, run that command in the background so it keeps serving while you work.
 - After a change, run `uv run python scripts/build_book.py build` and reload;
   the server keeps running. [book/README.md](book/README.md) has the rest.
 - Check that the address still answers on a timer and before each report, and

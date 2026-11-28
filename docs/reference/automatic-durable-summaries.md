@@ -1,7 +1,7 @@
 # Can automatic compaction resume the right background job?
 
 The optional adapter connects the [summary job service](compaction-jobs.md)
-to actual Agent thresholds and model control. Without a driver, the process-local
+to Agent thresholds and model control. Without a driver, the process-local
 Future behavior remains.
 
 ![Foreground generations, frozen summary child and independently owned collection records](../assets/automatic-summaries.svg)
@@ -46,7 +46,7 @@ The existing transient mode remains available without the extension.
 
 ## Freeze what the runtime actually prepared
 
-Admission needs the actual source storage/conversation identity, complete frozen
+Admission needs the source storage/conversation identity, complete frozen
 history, compaction plan, reserve and output limits, window, transcript model and
 the eligible prepared prefix request. The job must use this exact snapshot if
 hooks or other coordinator actions add history after it was prepared. Recapturing
@@ -66,14 +66,14 @@ one valid output-limit spelling.
 Current configuration and guards apply before new dispatch. Credentials,
 callbacks and live run context are supplied again, never serialized. A summary
 child uses its own client binding and Run; a foreground ModelJournal proxy is
-bound to its actual Session and cannot be borrowed for a different summary
+bound to its Session and cannot be borrowed for a different summary
 child. Returned tool calls still cannot execute through the summary worker.
 
 ## Discover before deciding what may continue
 
 `CompactionJobs.jobs()` now exposes checked admissions and terminal outcomes
 without dispatch, source publication, client construction or current guard
-evaluation. The adapter selects by the actual source identity and a stable
+evaluation. The adapter selects by the source identity and a stable
 job/owner binding. Matching text alone is insufficient. Reopening must preserve
 original/current attempt limits and component archive consistency.
 
@@ -119,7 +119,7 @@ unkept summaries. It preserves later whole batches and notices, honors
 `compact_after_run` lifetimes, and leave reusable pending work available when a
 foreground wait is cancelled. Explicit job cancellation remains its own action.
 
-The collecting Run must expose only actual consumed summary reports, preserving
+The collecting Run must expose only the summary reports it consumed, preserving
 unknown usage and links to their owning job/child. Cold recovery must not invent
 zero usage, double-report a prior collection or present captured output as a new
 physical dispatch. The shared ledger independently owns physical spend and
@@ -147,7 +147,7 @@ describe that Run's collection; they are not additional physical spend.
 ## Evidence needed before this adapter is complete
 
 The [runtime tests](../../tests/test_automatic_summaries.py) exercise ordinary
-and streamed runs, actual hooks, routed prefix/transcript models, notices after
+and streamed runs, real hooks, routed prefix/transcript models, notices after
 freeze, hard-window waits and cancellation. The
 [owned control tests](../../tests/test_automatic_summary_control.py) terminate
 real processes at admission, source publication, task completion and foreground

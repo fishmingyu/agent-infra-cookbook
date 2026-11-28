@@ -30,7 +30,7 @@ shared spent: 14
 answers: a=42 samples, b=42 samples
 ```
 
-Two actual worker threads enter phase handlers. An actual SQLite trigger fails
+Two worker threads enter phase handlers. A SQLite trigger fails
 one sleeping checkpoint after its child answer commits. The old workers are
 joined, the scheduler is reopened and the phase is explicitly recovered. Its
 stable child admission and ModelJournal preserve the known answer: two total
@@ -55,7 +55,7 @@ consume this scheduler's worker capacity.
 The task checkpoint and scheduler completion receipt are separate transactions.
 A crash can leave an active slot even when a sleeping or terminal task already
 committed. After stopping and joining the previous invocation, call `reconcile`
-with the slot's exact revision and a host actor/reason. It reads actual task
+with the slot's exact revision and a host actor/reason. It reads the task's
 progress, recovers only the matching running phase under original/current
 consent and attempt limits, then records the reconciled slot. It never invokes
 a phase. A crash after task recovery but before slot settlement can repeat this
@@ -82,7 +82,7 @@ Event belongs only to that invocation and is never stored.
 | `poll()` | Reserve up to the available capacity and dispatch at most one exact phase per reservation; no phase is run on the caller's thread. |
 | `wake()` | Passive `active`, earliest eligible future `at`, blocked task reasons and slots needing recovery. Due times are checked again at dispatch. No timer is armed here. |
 | `get(id)`, `attempts()`, `events(id)` | Read checked reservation/receipt evidence without running or recovering work. Checkpoints are digest projections; source task state remains in `DurableTasks`. |
-| `local()`, `wait(timeout=None)` | Observe or wait for this object's actual Futures. These observations do not prove that a different host's worker stopped. |
+| `local()`, `wait(timeout=None)` | Observe or wait for this object's Futures. These observations do not prove that a different host's worker stopped. |
 | `reconcile(id, revision, actor=..., reason=...)` | After stopping the owner, reconcile the task/receipt gap and release the reservation without dispatch. A locally live Future blocks reconciliation. |
 | `cancel(task, revision, actor=..., reason=...)` | Commit task cancellation before signalling its local Event. A live handler retains capacity until it exits. |
 | `close(wait=True)` | Stop local admission, signal local invocation Events and optionally join the pool. It writes no task cancellation or recovery. A blocked socket is not forcibly stopped. |
@@ -112,7 +112,7 @@ finalization or fail-fast cancellation can require a poll even with no free
 worker. This does not invoke a parent while it waits or re-run a held result.
 
 Version-two tasks expose passive `invocation_end(task, claim)` evidence.
-Cancellation requires that evidence before dependency settlement. If an actual
+Cancellation requires that evidence before dependency settlement. If a
 worker ends but its end write fails, capacity may be finished while the task
 remains unsettled. `wake().recovery` retains the exact finished reservation for
 explicit stopped-owner reconciliation. The original error, attempts and paid

@@ -1,9 +1,10 @@
 # What is still missing from this harness?
 
-Review date: **2026-11-04**. Cookbook baseline: `2cbd7ff` on `main`, plus the
-recovery work merged after it (#46, #48 to #53 and #55).
-This is a contract comparison, not a model leaderboard or a claim of feature parity.
-Broader upstream registry pins stay unchanged.
+This audit describes the cookbook's `main` at `640024a` (2026-11-05), compared
+with Pi and DeepSeek Harness (DSH) sources pinned on 2026-11-04. It has no rows
+for phases 18 to 25, which were added later; the memory consolidation row was
+added on 2026-11-27. It compares documented contracts. It ranks no models and
+claims no feature parity.
 
 Start with a failure: the parent process dies while three workers are running.
 Which worker identities, accepted inputs, paid requests and completed effects can
@@ -32,25 +33,25 @@ in linked implementation and tests. Neither side was performance-benchmarked her
 
 **Present** means a bounded implementation exists. **Partial** means the linked
 implementation leaves out the stated behavior. **Absent** means this baseline has
-no such public contract. **PR** means available for review, not part of `main`.
+no such public contract.
 
 | Mechanism | Cookbook evidence | Status and specific gap | Next acceptance evidence |
 | --- | --- | --- | --- |
 | Whole tool batches | [loop](../agent/loop.py), [tests](../tests/test_loop.py) | Present: validation, checked results and complete conversation batches. | Preserve matching call/result IDs through concurrency, interruption and streaming. |
-| Canonical request evidence | [request journal](reference/request-evidence.md), [tests](../tests/test_request_journal.py) | Present: final JSON body, declared policy version, physical retry identity and failed-attempt transport facts. Credentials and headers remain host configuration. | Keep request reconstruction equal to actual HTTP capture as native adapters are added. |
+| Canonical request evidence | [request journal](reference/request-evidence.md), [tests](../tests/test_request_journal.py) | Present: final JSON body, declared policy version, physical retry identity and failed-attempt transport facts. Credentials and headers remain host configuration. | Keep the reconstructed request equal to an HTTP capture as native adapters are added. |
 | Generative response recovery | [response journal](reference/response-records.md), [process-loss tests](../tests/test_response_journal.py) | Present: complete JSON/HTTP errors and timed SSE captured before parsing; exact-request offline replay and stopped-owner recovery. | Retain complete/partial distinctions and independent usage when adding production retention or batching. |
-| Cold model-step continuation | [model-step contract](reference/model-steps.md), [worker-loss tests](../tests/test_model_workflow.py) | Present: actual child/input/Session binding, full-history/purpose identity, automatic known-result selection and bounded physical attempts. Opt-in foreground control now preserves prefix/fallback and original generation turns. | Preserve frozen requests and current policy while adding remaining background, arbitrary hook and full scheduler state. |
+| Cold model-step continuation | [model-step contract](reference/model-steps.md), [worker-loss tests](../tests/test_model_workflow.py) | Present: child/input/Session binding, full-history/purpose identity, automatic known-result selection and bounded physical attempts. Opt-in foreground control now preserves prefix/fallback and original generation turns. | Preserve frozen requests and current policy while adding remaining background, arbitrary hook and full scheduler state. |
 | Native generative protocols | [client](../agent/model/client.py), [response](../agent/model/response.py) | Partial: generative transport is Chat Completions. Native Responses/Messages modalities, cache controls and replay items need complete adapter contracts. | Provider-specific fixtures retain opaque reasoning/tool replay, refusal, cancellation and usage. |
-| Context reduction and forks | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present: linear summaries, immutable context forks, pinned cursors, source-bound handoffs and explicit adoption. Terminal tree navigation, cumulative file tracking and environment snapshots remain open. | Keep complete boundaries and actual source/publication lineage while adding navigation and environment state. |
-| Background and prefix summaries | [background](../tests/test_background_compaction.py), [prefix](../tests/test_prefix_compaction.py) | Present: PR #30/#31 merged; frozen eligible prefixes compose with background snapshots, fallback usage and cancellation. Provider cache gains remain unmeasured. | Live cached-token evidence before claiming cache performance; foreground recovery is opt-in; background recovery retains a separate ownership contract. |
+| Context reduction and forks | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present: linear summaries, immutable context forks, pinned cursors, source-bound handoffs and explicit adoption. Terminal tree navigation, cumulative file tracking and environment snapshots remain open. | Keep complete boundaries and source/publication lineage while adding navigation and environment state. |
+| Background and prefix summaries | [background](../tests/test_background_compaction.py), [prefix](../tests/test_prefix_compaction.py) | Present: frozen eligible prefixes compose with background snapshots, fallback usage and cancellation. Provider cache gains remain unmeasured. | Live cached-token evidence before claiming cache performance; foreground recovery is opt-in; background recovery retains a separate ownership contract. |
 | Interactive steering | [input journal](reference/interactive-inputs.md), [tests](../tests/test_inputs.py) | Present: durable distinct steering/follow-up admission, prefix-bound selection, typed history receipts and epoch recovery. Child activations now accept request steering; follow-ups use their own accepted input. CLI queue controls and batching modes remain open. | Exercise new delivery modes without weakening one activation budget or complete tool recovery. |
 | Durable task phases | [phase journal](reference/task-phases.md), [tests](../tests/test_task_phases.py) | Present: JSON phase checkpoints, deadlines, injected clock and explicit bounded stopped-owner recovery. Schema migration and general execution-stack restoration remain open. | Migration fixtures preserve old versions and do not execute work on passive reopen. |
 | Background phase dispatch | [phase scheduler](reference/phase-scheduler.md), [process-loss tests](../tests/test_scheduler_process.py) | Present: persistent capacity, exact-revision dispatch, task-side invocation tokens, cancelled-worker retention and explicit stopped-owner reconciliation. Sleeps retain deadlines without workers. | Preserve invocation and receipt boundaries while adding full ownership-graph restoration and cross-host dispatch. |
-| Owned dependency waits | [wait contract](reference/dependency-waits.md), [process-loss tests](../tests/test_dependency_process.py) | Present: immutable phase owners, parked waits, held outcomes, owner-aware cycles, fail-fast owned joins and actual accepted child inputs. One worker runs two real model-backed children. | Restore and validate the complete mixed-journal graph without conflating phase joins, child/model recovery, publication or spend. This first stage covers one phase journal and one host. |
+| Owned dependency waits | [wait contract](reference/dependency-waits.md), [process-loss tests](../tests/test_dependency_process.py) | Present: immutable phase owners, parked waits, held outcomes, owner-aware cycles, fail-fast owned joins and accepted child inputs. One worker runs two real model-backed children. | Restore and validate the complete mixed-journal graph without conflating phase joins, child/model recovery, publication or spend. This first stage covers one phase journal and one host. |
 | Durable background summaries | [summary jobs](reference/compaction-jobs.md), [automatic runtime](reference/automatic-durable-summaries.md), [owned-control tests](../tests/test_automatic_summary_control.py) | Present: frozen source/requests, committed child/input binding, known output reuse and atomic source disposition. Automatic Agent thresholds retain foreground turn budgets and exact receipt checks. | Retain complete batches, prepared requests, current guards, consistent archives and independent Run/physical-spend ownership while adding dependency waits and ownership-graph restoration. |
 | Child execution recovery | [child journal](reference/children.md), [tests](../tests/test_child_journal.py) | Present: membership, ordered accepted follow-ups, durable conversations, activation outcomes and parent outbox, and owned descendant trees; cross-host ownership remains open. | Stop/join old owners, retain descendant capacity across restart and prove cancellation propagation. |
 | Swarm dependency dispatch | [dispatch bridge](reference/swarm-dispatch.md), [tests](../tests/test_swarm_dispatch.py) | Present: verified Board readiness, immutable dependencies, persistent worker slots, child-input dispatch and recoverable publication receipts. | Add cross-host execution without releasing uncertain workers or bypassing independent verification. |
-| Failure and stale ownership | [scheduling](reference/swarm-scheduling.md), [tests](../tests/test_swarm_leases.py) | Present: journaled attempts, optional leases, cancellation fences and explicit uncertain-effect reconciliation. A lease cannot prove that an old process or effect stopped. | Prove actual worker ownership and cleanup before distributing execution across hosts. |
+| Failure and stale ownership | [scheduling](reference/swarm-scheduling.md), [tests](../tests/test_swarm_leases.py) | Present: journaled attempts, optional leases, cancellation fences and explicit uncertain-effect reconciliation. A lease cannot prove that an old process or effect stopped. | Prove worker ownership and cleanup before distributing execution across hosts. |
 | Shared resource limits | [shared allowance](reference/shared-budget.md), [native decisions](reference/decisions.md#share-native-decision-admission-with-chat) | Present: persistent atomic reservations for parent, summary, child, native decisions and physical retries. Unknown usage blocks fresh admission. Estimates are not hard billing ceilings. | Keep every native adapter in its declared scope; resolve lost usage only with independent host evidence. |
 | Cross-process traces | [trace journal](reference/tracing.md), [tests](../tests/test_tracing.py) | Present: durable parent carriers, cold activations, retry siblings, receipt links and linked shared work. OTLP export, metrics and a cross-host scheduler remain open. | Preserve accounting on trace failures and keep shared-work links distinct from parents. |
 | Memory consolidation | [memory](../agent/ext/memory/memory.py), [Phase 6](phase6-context-engineering.md#where-saved-facts-sit-among-memorys-layers) | Partial: the model saves notes, and every note is the list each conversation starts with. No pass between sessions reads the stored transcripts to correct, merge or move notes, as the dreaming in [Anthropic's account](https://www.anthropic.com/research/components-of-agent-memory) does. | A pass that reads only stored sessions, names the transcript each change rests on and keeps the started-with list within its bound. |
@@ -60,33 +61,14 @@ no such public contract. **PR** means available for review, not part of `main`.
 
 ## What to build next
 
-The [context-checkpoint feature](reference/context-recovery.md) adds foreground
-prefix/fallback and generation-turn recovery over the model-step journal. Its model
-and control admission share a transaction; response, history and accounting
-still have explicit recovery boundaries. The [phase scheduler](reference/phase-scheduler.md)
-adds persistent worker capacity, exact invocation tokens and host wakeups.
-[Durable summary jobs](reference/compaction-jobs.md) now compose
-those workers with frozen requests, actual child/input binding and source-bound
-publication receipts. The [automatic adapter](reference/automatic-durable-summaries.md)
-connects those jobs to actual Agent thresholds and versioned foreground control,
-and keeps original turns, exact receipts and the unhelpful decision across cold recovery.
-[Dependency waits](reference/dependency-waits.md) preserve immutable phase
-owners, exact selections and held outcomes on one worker. Arbitrary hook state,
-complete mixed-journal ownership restoration and cross-host execution remain open.
-
-The completed baseline now includes phases, persistent child inputs, shared
+The Present rows above cover task phases, persistent child inputs, shared
 allowances, request evidence, traces, context branches and verified swarm
-dispatch. The next gaps are more specific than “add durability”:
+dispatch. The gaps that remain are specific:
 
-1. **Connect the durable runtime.** Response/model/context recovery and owned
-   trees are merged.
-   Phase scheduling preserves capacity and invocation authority; durable summary
-   jobs now preserve frozen inputs and atomic source publication. The automatic
-   adapter connects threshold checks, saved job handles and foreground decisions.
-   Owned dependency waits release workers,
-   select exact child results and preserve held parent outcomes through eight
-   process-exit boundaries. Next restore the complete mixed-journal ownership
-   graph, preserving these independently owned records.
+1. **Connect the durable runtime.** Each journal recovers its own records:
+   responses, model steps, context control, owned trees, phases, summary jobs
+   and dependency waits. Restore the complete mixed-journal ownership graph and
+   arbitrary hook state while keeping those records independently owned.
 2. **Native generative adapters.** Give Responses and Messages their own wire
    contracts and fixtures, including opaque reasoning/tool replay, refusals,
    cancellation, cache controls and usage. Keep decision inference separate.
@@ -108,48 +90,62 @@ separate concrete capabilities; none follows automatically from the journals.
 
 ## Keep the comparison current
 
-The [ownership reference](reference/child-tree.md#source-scope-and-evidence)
-now records a scoped review of Pi P2 at `707888e` and DSH at `fcc0ad4`. The
-reporter implementation fixes the requesting branch per input. DSH's manager
-checks exact live callers/root instances, keeps creation ancestry and shares
-one activation pool; catalog names locate members without granting authority.
-The source registry's separate `scoped_reviews` lists the documents and code
-read for those mechanisms. It leaves the broader repository pins unchanged:
-unrelated telemetry, UI and persistence changes still require their own audit.
+The [source registry](../scripts/frontier_sources.json) records each reviewed
+commit, the documents read, the date and the decisions they inform. Its
+`repositories` hold the broad pins: Pi at `5131354` and DSH at `8bd0733`. Its
+`scoped_reviews` record narrower reads at later commits, each limited to the
+documents it lists. A scoped review does not advance a broad pin, because
+unrelated telemetry, UI and persistence changes still need their own audit.
 
+The scoped reviews, all on 2026-11-04:
 
-The earlier input-admission review observed Pi at
-[707888e](https://github.com/earendil-works/pi/compare/51313540a462f5f865e277e4118a3fde76d12f1b...707888ece685778881c40d232880c5a0b93a12f1),
-32 commits beyond its registry pin. Its complete 293-file comparison left the
-queue README/loop and the compaction, extension and durable README contracts
-unchanged. This is a recorded observation, not a fresh HEAD check.
+- **Owned trees.** Pi P2 at `707888e` and DSH at `fcc0ad4`, described in the
+  [ownership reference](reference/child-tree.md#source-scope-and-evidence). The
+  reporter implementation fixes the requesting branch per input. DSH's manager
+  checks exact live callers and root instances, keeps creation ancestry and
+  shares one activation pool; catalog names locate members without granting
+  authority.
+- **Input admission.** Pi at
+  [707888e](https://github.com/earendil-works/pi/compare/51313540a462f5f865e277e4118a3fde76d12f1b...707888ece685778881c40d232880c5a0b93a12f1),
+  32 commits beyond its registry pin. The 293-file comparison left the queue
+  README and loop, and the compaction, extension and durable README contracts,
+  unchanged. DSH at
+  [fcc0ad4](https://github.com/deepseek-ai/deepseek-harness/compare/8bd073392eef6f54e921a093b95076248eb08cbb...fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159)
+  is 260 commits ahead. The API returns only 250 commit records and 300 file
+  records for that range, so absence from the list cannot prove a contract
+  unchanged.
+- **Generative responses.** DSH's architecture and conversation documents at
+  `fcc0ad4`, for the [response journal](reference/response-records.md). DSH
+  settles compact streams and keeps a process-local live stream, a different
+  crash window from this per-line SQLite journal. Retaining an answer restores
+  no credentials, environment, branch or external effects.
+- **Model steps.** Pi Durable's conversation, model-attempt and tool-recovery
+  contracts at `5131354`, the broad pin. Retaining outputs implies no scheduler
+  parity.
+- **Phase scheduling.** Pi at `4bb837c`, ten commits beyond the storage review
+  at `55d3fda`. The specification delta only adds a `submission(id)` read
+  interface; scheduler/abort section 5.4 and sleep/wakeup section 5.6 are
+  byte-identical between the two pins. The implementation and newer P2/Chord
+  changes were not audited, and upstream TypeScript tests were not run.
+- **SQLite storage.** Pi Durable's commit paths, row and statement helpers and
+  their tests at `55d3fda`, for [context recovery](reference/context-recovery.md).
+- **Dependency waits.** Pi's structured-concurrency specification at `d57c2d2`,
+  for [dependency waits](reference/dependency-waits.md); DSH's task DAG and
+  subagent activation documents at `fcc0ad4`.
 
-That review observed DSH at
-[fcc0ad4](https://github.com/deepseek-ai/deepseek-harness/compare/8bd073392eef6f54e921a093b95076248eb08cbb...fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159),
-260 commits ahead. The API returned only 250 commit records and 300 file records;
-absence from the list cannot prove a contract unchanged. Subsequent scoped
-reviews are recorded separately. The response review read complete architecture
-and conversation documents, while broader team/subagent/runtime changes still
-need their own audit. Broader source pins are not advanced by a partial review.
-
-The model-step feature reuses the already inspected Pi Durable conversation,
-model-attempt and tool-recovery contracts at `5131354`. It does not infer
-scheduler parity from retaining outputs. Local process-loss tests and the
-specific continuation limits are linked in the matrix above.
-
-The [source registry](../scripts/frontier_sources.json) records reviewed commits,
-specific documents, dates and the decisions they inform. Run:
+Show the pins or check them against the public repositories:
 
 ```bash
 python3 scripts/check_frontier.py             # offline: show the reviewed pins
 python3 scripts/check_frontier.py --check     # compare public repository HEADs
 ```
 
-A changed HEAD means **review needed**, not that the relevant contract changed.
-Read the pinned-to-current diff for the listed files; inspect the implementing
-code if a contract changes. Update the matrix, source pin and acceptance tests
-together. An unsuccessful fetch remains unknown and exits nonzero. The checker
-never rewrites review dates or pins and installs no background schedule.
+A changed HEAD means **review needed**; the relevant contract may be unchanged.
+Read the pinned-to-current diff for the listed files, and inspect the
+implementing code if a contract changes. Update the matrix, source pin and
+acceptance tests together. An unsuccessful fetch remains unknown and exits
+nonzero. The checker never rewrites review dates or pins and installs no
+background schedule.
 
 For API documentation, re-open the primary endpoint and model pages when adding
 or changing an adapter. Record conflicting pages instead of silently borrowing
@@ -158,52 +154,4 @@ class taxonomy, language or traffic distribution changes.
 
 Continue with [agent swarms](agent-swarms.md), [decision models](phase17-decisions.md)
 and the [implementation roadmap](../ROADMAP.md). Passing offline tests proves
-these local contracts; it does not prove live-model quality or a speedup.
-
-## Focused generative response review
-
-[PR #48](https://github.com/fishmingyu/agent-infra-cookbook/pull/48) adds the
-[response journal and exact-request replay](reference/response-records.md),
-example 40 and the nine-condition/19-checkpoint experiment.
-
-[PR #49](https://github.com/fishmingyu/agent-infra-cookbook/pull/49) adds
-[model-step association and cold input continuation](reference/model-steps.md),
-example 41 and the ten-condition/26-checkpoint recovery experiment.
-
-[PR #50](https://github.com/fishmingyu/agent-infra-cookbook/pull/50) adds
-[foreground context recovery](reference/context-recovery.md), example 42 and the
-seven-condition/22-checkpoint experiment. It retains exact prefix/fallback
-positions, original logical turns and the consumed overflow resend. Background
-work, arbitrary hooks, full scheduler and cross-host restoration remain separate
-contracts.
-
-These changes build on main `2cbd7ff`, including task phases, child inputs,
-native decision persistence, shared allowances, traces, input/context branches
-and verified swarm dispatch. The separate
-[response capture contract](reference/response-records.md) addresses raw model
-output and exact-request offline recovery. Its source review read DSH's
-architecture and conversation assembly at `fcc0ad4`; the registry records that
-limited scope without advancing broader Pi or DSH pins. DSH's settled compact
-streams and process-local live stream have a different crash window from this
-per-line SQLite journal. Neither supplies automatic credential, environment,
-branch or external-effect restoration merely by retaining an answer.
-
-## Scoped phase scheduling review
-
-Pi was observed at `4bb837c` on 2026-11-04, ten commits beyond the previous
-storage review at `55d3fda`. The retrieved specification delta only adds a
-`submission(id)` read interface. Scheduler/abort section 5.4 and sleep/wakeup
-section 5.6 are byte-identical between those two pins and were read for this
-phase dispatcher. The implementation and newer P2/Chord changes were not audited;
-upstream TypeScript tests were not run. The registry records this narrow scope
-without advancing either broader repository pin.
-
-[PR #51](https://github.com/fishmingyu/agent-infra-cookbook/pull/51) adds the
-[phase scheduler](reference/phase-scheduler.md), example 43 and the
-eight-condition/23-checkpoint experiment.
-[PR #52](https://github.com/fishmingyu/agent-infra-cookbook/pull/52) adds
-[durable summary jobs](reference/compaction-jobs.md), example 44 and the
-eleven-condition/40-record recovery lab. The
-[automatic adapter](reference/automatic-durable-summaries.md) now adds Agent
-thresholds, original foreground turn budgets and the six-condition/52-record
-runtime experiment. Ownership-graph restoration and cross-host dispatch remain open.
+these local contracts. It proves neither live-model quality nor a speedup.

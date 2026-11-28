@@ -57,9 +57,9 @@ Reference reviewed on 2026-11-02:
 | Explicit safe replay | Original and current trusted name sets, with bounded attempts |
 | Stable input request id | Deduplicated admission and final answer lookup |
 | Generic phase checkpoints and sleeps | Separate [phase journal](task-phases.md); explicit host advance and recovery |
-| Ownership graph | Future work; no restored thread or child task |
-| Durable model attempts and streaming transcript | Future work; partial generation is speculative |
-| Forks, watches, documents and migrations | Future work |
+| Ownership graph | Separate [child journal](children.md), [child tree](child-tree.md) and [dependency waits](dependency-waits.md); this journal restores no thread or child task |
+| Durable model attempts and streaming transcript | Separate [response journal](response-records.md) and [model-step journal](model-steps.md); this journal keeps partial generation speculative |
+| Forks, watches, documents and migrations | Context forks in the separate [branch journal](branches.md); no watches, documents or schema migrations |
 
 A memo marking intent before an external action provides no proof the action
 happened. The browser and subprocess examples deliberately keep the journal and
@@ -68,7 +68,8 @@ backend transactions separate and show both sides of that gap.
 The separate [child journal](children.md) persists membership, follow-up admission,
 activation outcomes and a parent outbox. It uses one `DurableSession` per child
 and looks up final answers with `submission`; the journals have separate
-transactions. It does not restore live threads or a descendant ownership graph.
+transactions. It does not restore live threads. The [child tree](child-tree.md)
+composes child journals into persistent descendant ownership.
 
 ## Verification
 

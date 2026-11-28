@@ -31,10 +31,10 @@ Mailbox reads are repeatable until the recipient explicitly acknowledges a messa
 
 | Call | Contract |
 | --- | --- |
-| `Board(database, directory, workers, lease_seconds=None, clock=time.time, verify=None)` | Distinct worker names matching `[a-z][a-z0-9-]{0,31}`, each with its own draft directory. Optional finite positive leases and a host publication verifier. |
-| `add(id, description, needs=(), replay_safe=False)`, `tasks()` | Immutable existing dependencies and host replay policy. Task status is pending, running, completed, failed, cancelled or uncertain. Only completed releases dependencies. |
+| `Board(database, directory, workers, *, lease_seconds=None, clock=time.time, verify=None)` | Distinct worker names matching `[a-z][a-z0-9-]{0,31}`, each with its own draft directory. Optional finite positive leases and a host publication verifier. |
+| `add(id, description, *, needs=(), replay_safe=False)`, `tasks()` | Immutable existing dependencies and host replay policy. Task status is pending, running, completed, failed, cancelled or uncertain. Only completed releases dependencies. |
 | `schedule()`, `attempts(id)` | Readiness/deadline diagnostics and persistent admission/settlement records. Reads neither dispatch nor recover work. |
-| `claim(worker, id, revision)` | `{"id", "owner", "revision"}` with the new revision. A changed or non-pending task raises `ValueError`. |
+| `claim(worker, id, revision, *, request_id=None)` | `{"id", "owner", "revision"}` with the new revision. A changed or non-pending task raises `ValueError`. |
 | `draft(worker, path, content)` | `{"path", "worker"}`: up to 100,000 characters in the worker's own directory. |
 | `publish(worker, id, revision, name, base_revision, content)` | `{"id", "artifact", "revision"}`: completes the task and publishes in one transaction. Another owner, a stale task revision or an artifact published since `base_revision` raise `ValueError` and change nothing. |
 | `release(worker, id, revision)` | `{"id", "revision"}`: the task returns to pending without an owner. Leased attempts must be unexpired and replay-safe. |
@@ -81,11 +81,7 @@ attempt cannot use `release` to bypass its recovery policy. See the
 Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator.
 The host dispatches and recovers tasks explicitly. The board stores scheduling state, not live child processes, model history or a shared resource budget.
 
-Normal tool errors are model feedback. An error that stops the run carries `error.run`;
-run-local audit metadata stays on `Run.audit`, outside model context. Each example uses
-explicit resource ownership and cleanup. No generic external rollback is promised.
-
-## Verification
+## Source
 
 See [the implementation](../../agent/ext/agents/coordination.py),
 and the [offline example](../../examples/22_coordination.py).

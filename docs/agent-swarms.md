@@ -17,7 +17,7 @@ For a fixed task graph, a useful latency lower bound is:
 elapsed >= max(critical-path duration, total worker work / worker capacity)
 ```
 
-Actual elapsed time also includes orchestration, queueing, communication,
+Elapsed time also includes orchestration, queueing, communication,
 verification and retries. A busy lead model can itself become the sequential
 resource. Total token cost includes every worker's repeated context, not just
 the lead's final answer.
@@ -50,7 +50,7 @@ runs:
 | --- | --- | --- | --- | --- |
 | Template fan-out | One call or script: the same task for each item | One table or list, in item order | Correlated errors; cost multiplied by the items without more evidence | [Phase 19: `run_swarm`](phase19-agent-swarm.md) |
 | Orchestrator-worker | A lead model, call by call, writing each worker's task | The lead reads each result and synthesizes | The lead becomes the bottleneck; duplicate searches; unverified summaries | [Phase 5: subagents](phase5-subagents.md) |
-| Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | The [Board](phase14-coordination.md) and [swarm dispatch](reference/swarm-dispatch.md), without messages between workers |
+| Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | [Phase 21: `Team`](phase21-agent-teams.md): members message each other and share the [Board](phase14-coordination.md)'s task list; [swarm dispatch](reference/swarm-dispatch.md) runs durable workers over the same Board |
 | Learned orchestration | A trained controller chooses decomposition and allocation | The controller, from the workers' outputs | Treating more spawning as success; serial collapse; reward gaming | none: a scripted `spawn()` is not a trained policy |
 
 [Anthropic's research system](https://www.anthropic.com/research/multi-agent-research-system)
@@ -97,6 +97,11 @@ builds the smallest of these mechanisms on the cookbook's subagents.
 one child per item through `Subagents`, within their one `max_running` bound,
 and returns one table in item order. Nothing about it survives a restart.
 
+[Agent teams](phase21-agent-teams.md) put a lead and named teammates over one
+Board. Each teammate keeps its Session between runs, and its mail reaches it
+through its loop's `inbox` before the next request. The team lives in one
+process; a restart loses its threads and Sessions.
+
 [Swarm dispatch](reference/swarm-dispatch.md) connects the verified Board DAG to persistent
 ChildJournal inputs. It reserves capacity, records the exact Board claim and
 child input, retains activation outcomes and publishes only through independent
@@ -110,17 +115,17 @@ A lease's expiry does not prove that a worker or an external operation stopped.
 
 The [phase scheduler](reference/phase-scheduler.md) adds a different queue:
 checkpointed phases and persisted sleep deadlines. It binds its worker to the
-actual task-side invocation token before recovering a stopped phase, because
+task-side invocation token before recovering a stopped phase, because
 revision+1 alone cannot identify the caller. A sleeping phase uses no worker after settlement.
 
 Keep phase capacity, child/DAG capacity and the shared model allowance in their
 declared resource envelope when composing them. Separate pools do not establish
-one global worker bound. The new phase example runs durable child activations
+one global worker bound. [Example 43](../examples/43_phase_scheduler.py) runs durable child activations
 inside the same bounded handler threads and reuses known model output; it makes
 no live-model throughput claim.
 
-The reference [DSH Team DAG](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
-separates task revisions, readiness and advisory write scopes from ordinary
+DSH's [team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
+at `8bd0733`, the [gap audit](frontier-harnesses.md)'s pin of 2026-11-04, separates task revisions, readiness and advisory write scopes from ordinary
 subagent messaging. A task board and an inbox retain distinct delivery contracts.
 Cross-host liveness, learned orchestration and equal-total-budget topology
 quality still require their own implementation and evaluation evidence.
@@ -154,7 +159,7 @@ verification instead of replacing every finding with a lossy summary.
 Select worker capabilities in trusted host code. A message from another agent
 is data, not authority to widen tools. Workspaces isolate drafts by convention;
 the [sandbox](phase5-safety.md) must enforce process filesystem/network access.
-The [capability layer](phase15-capabilities.md) checks actual tool arguments.
+The [capability layer](phase15-capabilities.md) checks the arguments of each tool call.
 
 ## Who owns a descendant after its creator becomes idle?
 

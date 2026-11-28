@@ -4,7 +4,7 @@ A response log can retain an answer without knowing where an interrupted
 workflow should use it. Matching prompt text is insufficient: two child inputs
 can send the same request, and a request hook can hide their different histories.
 
-[`ModelJournal`](../../agent/ext/recovery/model_steps.py) joins the actual child input,
+[`ModelJournal`](../../agent/ext/recovery/model_steps.py) joins the accepted child input,
 runtime history point and request purpose to numbered physical response receipts.
 The host stops the old invocation, reinstalls current configuration and explicitly
 recovers its revision. A subsequent activation automatically finds a complete
@@ -67,8 +67,8 @@ the admission chain. Shared clients are copied through `with_observer(bind)`;
 one child never replaces another child's observer. Custom transports must
 implement that public seam while retaining their own behavior.
 
-The runtime supplies a public `ModelOrigin`: the actual Session, `generation`
-or `summary`, a history snapshot, and optional actual-Run audit callback. Summary
+The runtime supplies a public `ModelOrigin`: the Session, `generation`
+or `summary`, a history snapshot, and an optional audit callback for the Run. Summary
 workers receive a snapshot frozen by the session's owner. Origins never enter
 provider parameters. `ChildJournal.activate(client_scope=...)` binds the proxy
 to that exact Session and active child revision. Its scope ends when
@@ -83,7 +83,7 @@ another Session cannot start a model call using that binding.
 | Complete saved-history digest | The exact conversation point, including tool batches and typed runtime entries |
 | Purpose and occurrence ordinal | Summary versus generation, and repeated requests at the same history point |
 | Logical step id | One frozen request, declared target, policy version, replay consent and original attempt limit |
-| Physical attempt id | Each actual admission, including HTTP retries; also the response receipt's explicit host label |
+| Physical attempt id | Each admission, including HTTP retries; also the response receipt's explicit host label |
 
 Before I/O permission can return, the logical intent and physical identity are
 committed, response admission completes, and the physical response binding is
@@ -185,9 +185,9 @@ part of a broader task system. This extension adds the missing model-step
 association to the cookbook's separate public journals; it does not claim
 equivalence with that scheduler or move the broader source-registry pin.
 
-[Model-step tests](../../tests/test_model_steps.py) cover actual HTTP retries,
+[Model-step tests](../../tests/test_model_steps.py) cover HTTP retries,
 admission gaps, changed requests, observer composition, parallel children and
 unknown accounting. [Workflow tests](../../tests/test_model_workflow.py) terminate
 real processes at intent, attempt, external effect, result, whole-batch and final
 answer commits, then reopen through public APIs. The offline example additionally
-fails actual model-step storage after the final response capture.
+fails model-step storage after the final response capture.

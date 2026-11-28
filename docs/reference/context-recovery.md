@@ -83,8 +83,8 @@ route, policy or history changes require reconciliation instead of silent reuse.
   per-model ratios, a window a refusal stated, what hooks added to the last request,
   that request's estimate and the tokens reported for it. A cold owner takes the
   record's last response into the session's context report before its first check,
-  so a Session that keeps no report across objects, such as `DurableSession`, still
-  sizes from reported tokens. A record saved before `sizing` existed loads with the
+  so a Session that keeps its report only as long as the object, as a subclass that
+  does not override the report methods does, still sizes from reported tokens. A record saved before `sizing` existed loads with the
   defaults and estimates until its next report.
 - Record a summary's frozen history, plan, prefix, operation and fallback stage
   before dispatch. Restore the occurrence cursor for that exact model step.
@@ -116,9 +116,9 @@ route, policy or history changes require reconciliation instead of silent reuse.
   for a new summary, and uses the transcript form when it builds differently.
 - Save received model metadata before tool dispatch, and save the history
   boundary after a complete batch commits. A gap between the two journals
-  recovers from the actual conversation plus the model receipt.
-- Keep physical spend in the ledger and current-invocation metrics on the actual
-  Run. Restored size estimates and historical prefix metadata are control data;
+  recovers from the stored conversation plus the model receipt.
+- Keep physical spend in the ledger and current-invocation metrics on the
+  invocation's Run. Restored size estimates and historical prefix metadata are control data;
   they are not fabricated new usage or new budget reservations.
 
 The runtime checks a prepared request's complete current body **before** recheck
@@ -133,8 +133,8 @@ old pending summary. Its stale result is not published over the newer boundary.
 
 `models.controls(children, child)` reads digest- and shape-checked snapshots.
 It does not restore cursors, reconcile history, dispatch or settle usage. Restore
-also checks model positions and the logical turn against actual complete
-assistant publications, then gives the new Loop its remaining turn allowance.
+also checks model positions and the logical turn against the complete
+assistant publications in history, then gives the new Loop its remaining turn allowance.
 `Run.audit` records the restored logical position and remaining allowance;
 `Run.turns`, `usage` and `compaction_usage` describe this invocation's consumed results.
 An unknown ledger reservation remains the ledger's responsibility.
@@ -147,7 +147,7 @@ outcome and reply destination attached to the same input.
 Ordinary clients and non-checkpointed sessions keep their existing behavior.
 A root can be expressed as a host-owned child input. The optional
 [automatic summary driver](automatic-durable-summaries.md) adds version-two
-control state: its frozen driver configuration, actual source/job handle and
+control state: its frozen driver configuration, source/job handle and
 reports-consumed flag commit before background dispatch and source publication.
 The source receipt can close a lost foreground checkpoint only for that owned
 artifact, after any prepared request or tool batch has finished. Original

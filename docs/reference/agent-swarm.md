@@ -61,17 +61,20 @@ written; the task is not a format string.
    through `subagents.spawn(agent, task)`. Children the parent started itself
    count toward that bound; items past it wait in the queue.
 2. Every `POLL` seconds the call asks the children's pending questions with
-   `ask_pending()`, from the thread running the call, and takes the report of
-   each stopped child with `subagents.wait(id, timeout=0)`. Taking the report
-   marks the child reported and adds its record to `subagents.delivered`; its
-   slot goes to the next item.
-3. The call returns when no item waits and no child it started is still
-   running. It stops early when `cancel_requested()` is true, which is the
+   `ask_pending()`, from the thread running the call. A child that stops frees
+   its slot for the next item; its report is not taken yet.
+3. The polling ends when no item waits and no child it started is still
+   running. It ends early when `cancel_requested()` is true, which is the
    parent run's `cancel` event, or when `timeout` seconds have passed since the
-   call started.
-4. On an early stop, and on an exception, each child still running is cancelled
-   with `subagents.cancel(id)`, which waits up to one second for it to stop and
-   takes its report if it has. Items still waiting are never started.
+   call started. Items still waiting are never started.
+4. After the polling, the call takes each started child's report once, in item
+   order: `subagents.wait(id, timeout=0)` for a child that stopped, and
+   `subagents.cancel(id)` for one still running after an early stop, which
+   waits up to one second for it to stop. Taking a report marks the child
+   reported and adds its record to `subagents.delivered`.
+5. On an exception, the call asks each child it started to stop with
+   `subagents.stop(id)` and raises without taking their reports;
+   `subagents.finished()` reports those children later.
 
 | How the call ends | Rows of children that did not finish | Result |
 | --- | --- | --- |

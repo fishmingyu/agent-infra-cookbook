@@ -39,7 +39,7 @@ Completed reservations survive process exit. Unfinished ones are not reclaimed
 by a timer: host recovery releases an unstarted reservation or marks a started
 one uncertain. The ledger stores counts and labels, not prompts or tool results.
 
-Token estimates can be wrong. Actual usage above its reservation is recorded in
+Token estimates can be wrong. Usage above its reservation is recorded in
 full, even above the allowance; later admission stops. This is admission control
 over a declared scope, not an exact tokenizer or a hard provider billing ceiling.
 Provider retries hidden inside an unrelated custom client are outside this
@@ -78,7 +78,7 @@ The default input estimate includes outgoing messages, tools and output schemas.
 It excludes the requested output cap and adds that cap separately. When a
 request has no explicit cap, `reserve_output` is an estimate; it does not add a
 cap to the wire request. `estimate(body)` may supply a model-specific estimate.
-The callback sees a copy of the actual request body, without connection keys.
+The callback sees a copy of the request body, without connection keys.
 Cached tokens are not subtracted from reported total tokens.
 
 `prompt_tokens` and `input_tokens` must count every input token, cached ones
@@ -96,10 +96,12 @@ and before network I/O. An admission exception prevents that attempt entirely.
 explicitly honor this protocol; wrapping a client that hides its own requests
 does not give visibility into those requests.
 
-The existing run-local `Budget` hook remains useful for model routing and
-window checks. A ledger does not add shared usage to each child's `Run` or
-double-count a summary when the runtime later collects it. Create or reopen the
-scope deliberately across evaluation trials; the ledger is not reset with a Run.
+The run-local [`Budget`](trajectory.md#budget) hook checks one run's reported
+usage. Its `choose=` and `windows=` options are deprecated: route with
+`Agent(route=...)`, and context control owns model windows. A ledger does not add
+shared usage to each child's `Run` or double-count a summary when the runtime
+later collects it. Create or reopen the scope deliberately across evaluation
+trials; the ledger is not reset with a Run.
 
 ## Recovery and verification
 

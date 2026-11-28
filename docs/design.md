@@ -1,19 +1,17 @@
 # Design
 
-The book's [Talk to an LLM](../book/learn/request.html) belongs to the
-presentation layer. A scripted model in the page answers its requests, so the
-book needs no server, key or network. It keeps no conversation, executes no
-tools and adds nothing to `agent/`.
-
 The cookbook teaches the boundaries of an agent runtime: requests, execution,
 storage, context and presentation. Each phase introduces one responsibility and
 keeps its implementation available to read.
 
 The [interactive learning path](learning-design.md) is a browser presentation
 outside `agent/`. Its deterministic experiments illustrate these contracts;
-they do not execute Python tools or provide evidence about a live model. Each
-question links to its chapter and its source on GitHub. See
-the [book reference](reference/learning-book.md) for packaging and local state.
+they do not execute Python tools or provide evidence about a live model. Its
+introduction, [Talk to an LLM](../book/learn/request.html), sends each request
+to a scripted model in the page, so the book needs no server, key or network;
+the page keeps no conversation and executes no tools. Each question links to its
+chapter and its source on GitHub. See the [book reference](reference/learning-book.md)
+for packaging and local state.
 
 ## Layers and ownership
 
@@ -23,11 +21,11 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, swarms, handoffs, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets]
+    CLI[cli: python -m agent] --> Ext[ext: memory, safety, scale, agents, long_running, workspace, evaluation, improve, scheduling, recovery, decisions]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
-    Runtime --> Context[context: session, branches, compaction]
+    Runtime --> Context[context: sessions, branches, compaction, configuration, control]
     Loop --> Model[model: client, parsing, streaming]
     Loop --> Tools[tools: registry, web, shell]
     MCP --> Tools
@@ -39,9 +37,9 @@ flowchart TD
 ```
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
-and compaction only through the hooks the runtime passes it (`on_messages`,
-`on_response`, `on_history`, `prepare`, `recheck`, `overflow`, `inbox`, `inputs`, `continuing`, `limits`,
-and a session's `checkpoint`), and the runtime learns about subagents only through its tools and its `inbox`.
+and compaction only through the hooks the runtime passes it, listed under
+[Runtime hooks](reference/agent-loop.md#runtime-hooks), and the runtime learns
+about subagents only through its tools and its `inbox`.
 
 | Layer | Owns | Source |
 | --- | --- | --- |
@@ -49,7 +47,7 @@ and a session's `checkpoint`), and the runtime learns about subagents only throu
 | Model | HTTP requests and retries, per-attempt observation and opt-in raw capture, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes; the workspace file tools and their path checks | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
-| Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
+| Context | Validated conversation storage and typed configuration records, immutable branch ancestry, source-bound handoffs, control checkpoints, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
 | Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy. One package for each kind of work: `memory`, `safety`, `scale`, `agents`, `long_running`, `workspace`, `evaluation`, `improve`, and the untaught `scheduling`, `recovery` and `decisions` | [ext/](../agent/ext/) |
@@ -89,6 +87,8 @@ Arguments from Python code inside these boundaries are not type-checked again;
 type hints document them. A setting is still checked when a wrong value would
 fail silently, such as `max_turns=0`, which would make no request at all.
 
+### Extension ownership
+
 The [asynchronous-tools extension](phase7-async-tools.md) uses the existing tool
 registry and inbox. Wrapped calls produce immediate receipts; completion notices
 enter only before a subsequent request. Original guards and approval precede
@@ -120,7 +120,7 @@ optional invocation identity atomically with the running claim and started
 event; recovery requires that token, not merely revision+1. Every worker opens
 and closes its own task connection. Task checkpoints and scheduler receipts
 have a separate transaction gap; explicit stopped-owner reconciliation collects
-actual progress or uses the task's bounded original/current recovery contract.
+the progress made or uses the task's bounded original/current recovery contract.
 Opening, wake and inspection never run or recover phases. Cancellation commits
 intent before signalling, while local close only signals/joins invocations.
 
@@ -129,7 +129,7 @@ journal with immutable admitted parent edges, parked wait sets, checked
 invocation-end evidence and held terminal outcomes. Waits release their handler;
 the scheduler's explicit poll publishes settled selections before dispatch.
 The selection and next ready checkpoint share one task transaction. Cancellation
-alone is not settlement: actual invocation ends and owned descendants must join.
+alone is not settlement: invocations must end and owned descendants must join.
 An owner-aware cycle check includes both wait and live child edges. `TaskGraph`
 uses its caller's task transaction and read/save hooks; it invokes no handler.
 The `ChildTask` bridge binds real accepted child/model inputs through public
@@ -139,14 +139,14 @@ this does not restore a complete mixed-journal graph or provide cross-host work.
 [Durable summary jobs](reference/compaction-jobs.md) compose these mechanisms
 in the extension layer. Workers receive a frozen source snapshot, plan and
 prepared prefix/transcript requests, and own separate child/model records. The job store
-commits the actual child/input binding before model activation. Publication runs
+commits the child/input binding before model activation. Publication runs
 on the source Session's coordinating thread; the context-layer receipt protocol
 commits a typed marker and its source-bound disposition together. The enclosing
 task checkpoint remains separate. A task write fence serializes publication
 against cancellation; known source receipts can be collected after task recovery
 without another model request. The optional [automatic adapter](reference/automatic-durable-summaries.md)
 connects Agent thresholds through the context-layer `SummaryDriver` protocol.
-The runtime freezes its actual plan/prefix, records a handle before scheduling,
+The runtime freezes its plan/prefix, records a handle before scheduling,
 and collects on the source thread. Version-two model control preserves that
 handle and report-consumption state; only an exact owned source receipt can
 close the publication/control gap. Prepared generations and pending tool batches
@@ -154,7 +154,7 @@ retain their original history point. Arbitrary hook state remains separate work.
 
 `CompactionJobs.jobs()` discovers checked admissions in order, including
 terminal outcomes, without running current clients/guards or recovering work.
-A host selects the actual source identity before using guarded continuation;
+A host selects the source identity before using guarded continuation;
 matching text or a saved result does not grant source publication authority.
 
 The [child journal](reference/children.md) separates persistent membership from
@@ -165,12 +165,12 @@ session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
 
-The [model-step journal](reference/model-steps.md) correlates an actual accepted
+The [model-step journal](reference/model-steps.md) correlates an accepted
 child input with full-history points, generation/summary purposes and physical
 response receipts. The runtime's optional `ModelOrigin` carries that identity
 through a client factory, never through provider parameters. Summary snapshots
 are frozen before worker dispatch. The child journal's `client_scope` binds the
-current configured client to its actual Session and activation revision, ending
+current configured client to its Session and activation revision, ending
 before outcome publication. Model-step recovery reuses known output or holds
 unknown work; original/current model retry consent and physical attempt limits
 remain distinct from child replay, tool replay and token reconciliation.
@@ -188,7 +188,7 @@ The [child tree](reference/child-tree.md) composes public child/branch journals.
 It owns stable ancestry and names, immutable per-input reply targets, one shared
 persistent activation pool and target-specific delivery receipts. It reserves
 child identities before cross-log admission, binds descendant tools to the
-actual invocation Event and slot revision, and injects tools through
+invocation's Event and slot revision, and injects tools through
 `ToolRegistry.with_tools` so custom execution policy remains in force. A per-run
 inbox override lets ChildJournal bind delivery to its owned DurableSession.
 Subtree closure fences admission and caller authority; stopped-owner recovery
@@ -238,15 +238,6 @@ owns everything that survives.
 
 ## Three views of one run
 
-The [decision-result journal](reference/decision-results.md) owns immutable
-decision admission, numbered attempts, raw-response capture and typed-result
-recovery in the extension layer. The native model client supplies complete-body
-capture and per-call observation hooks without importing storage. Capture and
-accounting are independently attempted before semantic validation and post-I/O
-cancellation; final publication rechecks cancellation after acquiring its write
-lock. Job revisions fence late publication while immutable old-attempt responses
-remain inspectable. Result, request and token journals have separate transactions.
-
 | View | Purpose | Lifetime |
 | --- | --- | --- |
 | Progress events | Show text fragments, announced calls and completed results | Current iterator; consumers may stop reading |
@@ -261,8 +252,11 @@ The [event contract](reference/agent-loop.md#event-contract) defines the orderin
 
 Compaction appends a marker to history. `model_view()` derives the summary and
 retained messages without deleting the stored conversation. The runtime then
-adds its system prompt. Sessions currently omit configuration and failed model
-attempts, so a saved session is not a complete audit of every request.
+adds its system prompt. A session also stores typed configuration records (the
+model, prompt and tool snapshots, and enabled extensions; see
+[Request ownership and session configuration](#request-ownership-and-session-configuration)).
+It keeps no failed model attempts, so a saved session is not a complete audit of
+every request; the [request evidence journal](reference/request-evidence.md) keeps those.
 
 An automatic summary may reuse a frozen request prefix while running on a
 background thread. Its messages and tool schemas are copied before dispatch;
@@ -315,16 +309,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 [test_compaction.py](../tests/test_compaction.py) and
 [test_layers.py](../tests/test_layers.py).
 
-## Extension points available today
-
-The [request evidence journal](reference/request-evidence.md) is an opt-in
-extension at the model client's admission seam. It freezes final JSON bodies
-and physical-attempt facts without changing conversation history or the next
-request. The model layer owns optional series/outcome notifications and retries
-only physical transport failures. The extension owns storage, bounded evidence,
-body reconstruction and revisioned host recovery. Accounting and transport
-notifications are both attempted; their independent journals do not share a
-transaction, and neither replays a failed audit write automatically.
+## Extension points
 
 | Goal | Use | Contract |
 | --- | --- | --- |
@@ -360,12 +345,12 @@ transaction, and neither replays a failed audit write automatically.
 | Run a lead with named teammates | `Team(board, [Subagent(...)])`, `team.tools()` in the lead's tools and `team.run(lead, prompt, session=...)` | Name members from the Board's workers; deliver mail through each member's inbox before a request and acknowledge it once its Session holds it; ask teammates' approvals from the lead's thread; `close()` when done; nothing survives a restart |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
-| Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
+| Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind the Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
 | Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; check a prepared generation and a restored last request against current policy, and continue a frozen summary prefix as its model step recorded it; revalidate window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue`, `Complete` and `Failed` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon |
 | Wait for owned or external task dependencies | `submit(owner=...)`, `Wait`, `wait_record`, `reconcile_dependencies`; optional `ChildTask` bridge | Immutable owner edges, exact selected outcomes, owner-aware cycle refusal, held parent results and checked cancellation joins; component recovery and paid attempts remain independent |
-| Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
-| Schedule durable summaries and publish on the source owner | `CompactionJobs.prepare/poll/recover/apply`, source publication protocol | Freeze both stages and actual child/input ownership; retain known model evidence; atomically commit source marker plus receipt under a task cancellation fence; preserve independent accounting |
+| Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
+| Schedule durable summaries and publish on the source owner | `CompactionJobs.prepare/poll/recover/apply`, source publication protocol | Freeze both stages and child/input ownership; retain known model evidence; atomically commit source marker plus receipt under a task cancellation fence; preserve independent accounting |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
@@ -378,7 +363,6 @@ The current transport speaks Chat Completions. Supporting another native protoco
 needs a `ModelClient` that translates requests, responses, streams and errors to
 that text. Compaction decides what the stored history becomes; hooks change only
 what one request makes of it.
-
 
 ## Advanced extension contracts
 
@@ -412,9 +396,18 @@ start a child run with its own hooks and record when background orchestration is
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/evaluation/budget.py) |
 | Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/recovery/responses.py) |
-| Model-step continuation | Child/input and actual-Session binding, full-history/purpose identity, physical response linkage and explicit bounded recovery; reuse known output through current guards, keep tool checkpoints/accounting independent; [model_steps.py](../agent/ext/recovery/model_steps.py) |
+| Model-step continuation | Child/input and Session binding, full-history/purpose identity, physical response linkage and explicit bounded recovery; reuse known output through current guards, keep tool checkpoints/accounting independent; [model_steps.py](../agent/ext/recovery/model_steps.py) |
 | Durable summary publication | Frozen source/model requests, committed child/input binding, coordinator-only source publication and atomic source disposition; the final task checkpoint and physical accounting remain separate; [compaction_jobs.py](../agent/ext/recovery/compaction_jobs.py) |
 | Automatic durable summaries | `SummaryDriver` binds runtime thresholds to independently owned jobs; versioned model control saves handles before scheduling and reports before publication; [background.py](../agent/ext/recovery/background.py) |
+
+The [request evidence journal](reference/request-evidence.md) is an opt-in
+extension at the model client's admission seam. It freezes final JSON bodies
+and physical-attempt facts without changing conversation history or the next
+request. The model layer owns optional series/outcome notifications and retries
+only physical transport failures. The extension owns storage, bounded evidence,
+body reconstruction and revisioned host recovery. Accounting and transport
+notifications are both attempted; their independent journals do not share a
+transaction, and neither replays a failed audit write automatically.
 
 The [trace journal](reference/tracing.md) owns durable span identities, bounded
 parent carriers and shared-work links. Its admission wrappers use a new-input-only
@@ -460,6 +453,15 @@ workflow restoration and live calibration remain explicit roadmap work.
 Generative response capture and model-step association have their own contracts
 below; neither is a native decision workflow adapter.
 
+The [decision-result journal](reference/decision-results.md) owns immutable
+decision admission, numbered attempts, raw-response capture and typed-result
+recovery in the extension layer. The native model client supplies complete-body
+capture and per-call observation hooks without importing storage. Capture and
+accounting are independently attempted before semantic validation and post-I/O
+cancellation; final publication rechecks cancellation after acquiring its write
+lock. Job revisions fence late publication while immutable old-attempt responses
+remain inspectable. Result, request and token journals have separate transactions.
+
 The [swarm scheduling contract](reference/swarm-scheduling.md) keeps dependency
 readiness and lease recovery in `Board`. A claim commits its attempt before
 dispatch; publication rechecks ownership/deadline after an independent verifier
@@ -469,45 +471,7 @@ Workers cannot invoke recovery or resolution through their tools. A cancellation
 records the request and fences publication; it does not assert process cleanup.
 The host still owns bounded dispatch, worker lifetimes and each child's Session.
 
-## Lessons from DSH and Pi
-
-The references below were reviewed on 2026-10-13 and pinned to commits so the
-design comparison can be checked as those projects evolve. These are design
-references; their packages are not dependencies of this cookbook.
-
-- **DSH: name the owner and extension point.** Its architecture distinguishes
-  services, providers and consumers, with separate durable session events and
-  live agent events. We apply that distinction to the module map and event
-  contract above. Our extension surface remains ordinary Python interfaces;
-  plugin mounting and unloading are outside the current implementation.
-  [DSH architecture, d743267](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/docs/architecture.md).
-- **Pi: explain the message flow and event lifecycle.** Its agent core documents
-  context transformation, conversion to model messages, and ordered progress
-  events. The corresponding cookbook mechanisms are `model_view()`, request
-  construction and the streaming iterator. Their schemas and policies differ;
-  these are comparable responsibilities, not interchangeable APIs.
-  [Pi agent core, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/agent/README.md).
-- **Pi: preserve history when reducing context.** Compaction stores a summary
-  entry and derives subsequent requests from retained history. Our marker uses
-  a message count and linear history. Branches, entry IDs and overflow recovery
-  would each need a separate lesson and tests.
-  [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
-
-## Criteria for the next phase
-
-The [current gap audit](frontier-harnesses.md) refreshes the upstream comparison
-with pinned 2026-11-04 sources, including Pi Durable and DSH Teams. It separates
-baseline implementation, open summary PRs and missing runtime contracts.
-
-A new capability should identify its owning layer, inputs, outputs, state and
-failure behavior. Its example should run offline, show an expected result, and
-exercise the existing loop through an explicit interface. State changes should
-specify what survives interruption and what the next model request receives.
-
-The [roadmap](../ROADMAP.md) prioritizes task evaluation and execution boundaries
-before adding subagents and MCP. A task evaluation must report the scenario,
-model or fixture, expected outcome and request budget; passing protocol tests
-alone does not establish live model quality.
+### Response, model-step and context recovery
 
 Generative response retention belongs to `agent/ext/recovery/responses.py`. The model
 layer calls optional receipt capture methods and contains no journal policy.
@@ -535,14 +499,14 @@ stores that state and its logical model position in one transaction. A mode
 intent precedes first activation. Restore verifies configuration, history,
 occurrence positions and complete assistant publication before assigning the
 Loop its remaining generation-turn budget. The optional client factory binds
-this checkpoint to the actual Session, never a serialized run context.
+this checkpoint to the Session, never a serialized run context.
 
 `Loop.prepare_request` rebuilds current policy without dispatch. `continuing`
 defers input selection/inbox delivery for an already prepared generation;
 `on_response` commits newly received metadata before tools; `on_history` runs
 after whole-batch publication and Run.messages update. Their storage failures
 stop the run, including overflow recovery. The runtime restores frozen
-prefix/fallback plans and preserves later notices or a newer marker. Actual Run
+prefix/fallback plans and preserves later notices or a newer marker. Run
 metrics remain invocation-local; its audit exposes the durable logical position.
 Child activations leave idle follow-ups queued for a new `ChildJournal.send`
 input, preserving one conversation answer and outcome per accepted input.
@@ -571,3 +535,47 @@ reference session configuration and retain frozen paid/pending request positions
 they do not independently own the system prompt or tool catalog. Extension set
 changes during unfinished work stop for reconciliation, version changes require
 migration, and removing a security extension needs an explicit host callback.
+
+## Lessons from DSH and Pi
+
+These lessons come from a review on 2026-10-13 of DSH at `d743267` and Pi at
+`db6497c`, linked below. Neither project is a dependency of this cookbook. The
+[gap audit](frontier-harnesses.md) compares later pins, of 2026-11-04, contract
+by contract, and [agent swarms](agent-swarms.md#how-the-harnesses-implement-them)
+compares multi-agent features at the commits read on 2026-11-25.
+
+- **DSH: name the owner and extension point.** Its architecture distinguishes
+  services, providers and consumers, with separate durable session events and
+  live agent events. We apply that distinction to the module map and event
+  contract above. Our extension surface remains ordinary Python interfaces;
+  plugin mounting and unloading are outside the current implementation.
+  [DSH architecture, d743267](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/docs/architecture.md).
+- **Pi: explain the message flow and event lifecycle.** Its agent core documents
+  context transformation, conversion to model messages, and ordered progress
+  events. The corresponding cookbook mechanisms are `model_view()`, request
+  construction and the streaming iterator. Their schemas and policies differ;
+  these are comparable responsibilities, not interchangeable APIs.
+  [Pi agent core, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/agent/README.md).
+- **Pi: preserve history when reducing context.** Compaction stores a summary
+  entry and derives subsequent requests from retained history. Our marker uses
+  a message count over linear history. [Branches](reference/branches.md) add
+  immutable forks, and the loop's `overflow` hook compacts and resends a request
+  the API refused as too large ([agent loop](reference/agent-loop.md#runtime-hooks)).
+  [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
+
+## Criteria for the next phase
+
+The [gap audit](frontier-harnesses.md) compares the runtime on `main` at
+`640024a` (2026-11-05) with Pi, Pi Durable and DSH sources pinned on 2026-11-04.
+It lists what is present, partial or absent, and has no rows for phases 18 to 25.
+
+A new capability should identify its owning layer, inputs, outputs, state and
+failure behavior. Its example should run offline, show an expected result, and
+exercise the existing loop through an explicit interface. State changes should
+specify what survives interruption and what the next model request receives.
+
+The [roadmap](../ROADMAP.md) put task evaluation and execution boundaries
+before subagents and MCP. A task evaluation must report the scenario,
+model or fixture, expected outcome and request budget; passing protocol tests
+alone does not establish live model quality.
+

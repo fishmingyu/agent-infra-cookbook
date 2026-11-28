@@ -9,9 +9,9 @@ Python Future disappeared.
 
 The extension composes PhaseScheduler, DurableTasks, ChildJournal and
 ModelJournal. It supplies independently scheduled summary jobs and explicit
-coordinator publication. The existing `Agent.compact_while_running` integration
-remains a separate adapter until it can preserve the same source and result
-ownership contracts. No execution stack or run context is serialized.
+coordinator publication. The [automatic adapter](automatic-durable-summaries.md),
+`DurableSummaries`, connects `Agent(compact_while_running=True)` to these jobs
+through `Agent(summary_driver=...)`. No execution stack or run context is serialized.
 
 ## Freeze, run, publish
 
@@ -25,7 +25,7 @@ uv run python -m examples.44_compaction_jobs
 
 The authored offline example runs a foreground `Agent.resume` while a real
 background prefix request waits. It then refuses the prefix and summarizes its
-frozen transcript. An actual SQLite failure loses the final task checkpoint
+frozen transcript. A SQLite trigger makes the final task checkpoint fail
 after the source marker commits. Recovery leaves one marker, retains two later
 entries, and makes three total physical requests: prefix, foreground, transcript.
 Summary children report 14 fixture tokens, the foreground Run reports 7, and
@@ -35,7 +35,7 @@ than live cache savings, latency or model quality.
 ```python
 from agent.ext.recovery.compaction_jobs import CompactionJobs
 
-with CompactionJobs("summary-jobs", current_client_factory,
+with CompactionJobs("summary-jobs", client_factory,
                     scope="experiment", target="configured provider",
                     policy_version="summary-v1") as jobs:
     job = jobs.prepare("summary-41", source, model="configured-model", window=32000)
@@ -46,7 +46,7 @@ with CompactionJobs("summary-jobs", current_client_factory,
         jobs.apply("summary-41", source)  # source's coordinating thread
 ```
 
-`current_client_factory(spec, stage)` supplies the current model client with
+`client_factory(spec, stage)` supplies the current model client with
 its existing admission observers. `prepare` and `get` never configure that
 client. `prefix_body`, if supplied, is the complete already-prepared summary
 request, including the final instruction and explicit output cap. Its caller
@@ -79,7 +79,7 @@ Reusing an id with identical explicit options returns its original snapshot
 even after the source grows. Changed options or a different source under that
 id are refused. The frozen spec also binds the stable child, model and response
 journal identities. Before any model activation, the job store records the
-actual child and immutable input identity for that stage. A missing promised
+child and immutable input identity for that stage. A missing promised
 child, an old child-only archive or a replaced journal holds continuation.
 Protect and back up the composed stores together; this is not an atomic backup
 protocol across independently restored databases.
@@ -88,7 +88,7 @@ protocol across independently restored databases.
 terminal outcomes. It does not configure a client, call a guard, publish on a
 source or advance another ready stage. The returned copies retain the original
 source and request identities even when the current route or policy differs;
-that read grants no permission to continue. A resumed host must select by actual
+that read grants no permission to continue. A resumed host must select by
 source ownership and use the current guarded continuation APIs. Missing or
 corrupt component ownership still fails closed.
 
@@ -141,7 +141,7 @@ pretending the old request never happened.
 Current clients, admission observers, credentials and host guards are supplied
 again on reopen. The guard can reject a frozen request or publication; it cannot
 silently rewrite the job's captured body. Summary usage belongs to the job's
-actual child Run and shared ledger. It is not fabricated on an unrelated parent
+child Run and shared ledger. It is not fabricated on an unrelated parent
 Run, and collecting known output does not settle an old uncertain reservation.
 
 The current `guard(event)` sees `operation`, `job`, `spec` and optional `body`.
@@ -151,14 +151,15 @@ while a publication or cancellation fence is held.
 
 The Python runtime and storage remain standard-library-only. Snapshot size and
 physical attempt bounds apply before dispatch. Durable capture adds I/O;
-retention, migrations, cross-host execution, automatic background threshold
-selection and live cache/latency measurements need separate evidence.
+retention, migrations, cross-host execution and live cache/latency
+measurements need separate evidence. Automatic threshold selection is the
+[automatic adapter](automatic-durable-summaries.md).
 
 An old child-only archive holds at its committed input binding. A reached phase
 cap can still collect a source disposition without another invocation.
 
 The tests cover real concurrent workers, source publication/cancellation races,
-and eight actual process exits: frozen admission, physical admission, before
+and eight process exits: frozen admission, physical admission, before
 and after raw capture, completed stage, fallback stage, source commit and final
 task checkpoint. Separate publication tests cover SQLiteSession, DurableSession
 and BranchSession, including real transaction rollback and archive changes.

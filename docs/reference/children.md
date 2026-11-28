@@ -39,7 +39,7 @@ durable recipient; it replaces the Agent's configured inbox and cannot be
 combined with an explicit `inbox` option. The tree composes the configured inbox
 inside its own factory. `history(child)` reads an existing complete conversation
 or returns `None` before its file exists, without creating or executing one.
-If outcome storage fails after the Agent ran, the error carries that actual
+If outcome storage fails after the Agent ran, the error carries that
 Run; a later answer-only recovery still leaves missing metrics unknown.
 
 `ChildDefinition(name, description, agent, version=1, replay_safe=False,
@@ -86,7 +86,7 @@ after parent save: 0
 known outcomes: completed, completed
 ```
 
-It uses two worker threads, actual tool results and `ScriptedClient`. It tests
+It uses two worker threads, real tool results and `ScriptedClient`. It tests
 the harness, not live-model quality.
 
 ## What happens to a follow-up sent during execution?
@@ -136,12 +136,12 @@ uncertain revision and never dispatches a worker. It reads the explicit
 by message text. A committed answer survives the gap before the activation
 outcome/outbox commit. Its recovered `turns`, `usage`, `models` and `compaction_usage`
 remain **unknown** (`None`), not zero. Ordinary outcomes copy those fields from
-the actual `Run`, including failed responses and partial usage.
+the activation's `Run`, including failed responses and partial usage.
 
 `inputs(child)` shows current input state. `outcomes(child)` retains every
 captured activation, including failures before a later retry, with its attempt,
 activation revision and immutable outbox id. `events(child)` records transitions.
-The activation revision identifies the actual `started` event. A recovered
+The activation revision identifies its `started` event. A recovered
 answer also records the revision reconciled by the host, which can be a later
 cancellation revision rather than the original claim.
 
@@ -213,12 +213,14 @@ same-child contention, ordered follow-ups, parent save failure, save-before-ack
 restart, exact approvals, consent revocation, bounded reconciliation, stale
 outcome fencing, atomic storage failure and a parent dispatching through tools.
 
-The [model-step journal](model-steps.md) associates retained output with actual
+The [model-step journal](model-steps.md) associates retained output with
 accepted inputs. Its opt-in [context checkpoints](context-recovery.md) preserve
 foreground prefix/fallback decisions and the input's turn budget. The separate
 [request journal](request-evidence.md) reconstructs frozen wire bodies.
 The [owned tree](child-tree.md) composes descendant ancestry and branch-bound
-reply ownership with this direct-child journal. Cross-host leases, background
-work, arbitrary hook state and migrations still need their own contracts. A
+reply ownership with this direct-child journal, and
+[durable summary jobs](compaction-jobs.md) run background summaries as child
+inputs. Cross-host leases, arbitrary hook state and migrations have no
+contract here. A
 client can use a shared budget observer; child recovery never resolves unknown
 receipts or recreates a Python thread.

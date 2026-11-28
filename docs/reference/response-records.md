@@ -133,12 +133,12 @@ Replayed calls pass the current runtime's tool guards and approval checks.
 Different tool feedback changes the next request and prevents reuse of an
 unrelated historical answer. Model replay alone does not make tool effects
 exactly-once: compose the existing durable tool journal when effects may already
-have happened. The host must correlate the selected attempts with the actual
+have happened. The host must correlate the selected attempts with the
 session and its original unanswered request. There is no automatic workflow,
 branch, environment, credential or Python-stack restoration.
 
 For automatic association within a durable child input, compose the
-[model-step journal](model-steps.md). It binds the actual Session, saved-history
+[model-step journal](model-steps.md). It binds the Session, saved-history
 point and request purpose before admission, retains physical receipt identities,
 and reuses complete output after explicit stopped-owner recovery. It still holds
 unknown work and leaves token settlement and tool checkpoints with their owners.
