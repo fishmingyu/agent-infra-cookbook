@@ -4,6 +4,10 @@ Every contribution is welcome, from a typo to a new phase. New content is the mo
 from another agent worth teaching, a lesson that makes an idea click, an example that shows a failure, a reading
 that explains something better than we do. Keep to the constraints below and we will review it and help it land.
 
+Tell us, too, about anything in the book that is uncomfortable to read or use: a crowded layout, small or faint text,
+a figure that is hard to follow, a page that breaks on a phone, a control the keyboard cannot reach. A report with a
+screenshot helps as much as a fix.
+
 What you contribute is released under the repository's [MIT License](LICENSE).
 
 If you are unsure where something belongs, ask on [Discord](https://discord.com/invite/AtrukE7Jpx) or open an issue
@@ -15,6 +19,7 @@ first.
 | --- | --- |
 | A capability the runtime lacks, or a new phase | A [New capability](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=capability.yml) issue, so the owning layer and the contract are agreed before the code |
 | A lesson, a figure or a reading for the book | A pull request, or an issue if the lesson needs a new mechanism first |
+| Something in the book that is hard to read or use | A [Reading or interface](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=reading.yml) issue with the page and a screenshot, or the fix; [DESIGN.md](DESIGN.md) holds the rules a change to the book keeps |
 | A doc or a lesson that says what the code does not do | A [Docs or lesson error](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=docs.yml) issue, or the fix |
 | A bug in the runtime, a tool, the CLI or an example | A [Bug report](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=bug_report.yml) |
 | A question about how or why | A [Question](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=question.yml), or Discord |

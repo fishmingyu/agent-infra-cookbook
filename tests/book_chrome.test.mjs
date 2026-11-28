@@ -246,3 +246,15 @@ test("both headers link to the repository in their top-right corner, by GitHub's
   assert.ok(actions.indexOf("githubLink()") < actions.indexOf('data-action="theme"'));
   assert.ok(request.indexOf('class="top-actions"') < request.indexOf("github-link"));
 });
+
+test("every lesson ends with a line that opens the reading form, its page filled in with the lesson's address", async () => {
+  const { reportPage, SITE, REPOSITORY } = await import("../book/learn/learning-path.mjs");
+  const url = new URL(reportPage({ id: "evolve", title: "Evolve a Program" }));
+  assert.equal(`${url.origin}${url.pathname}`, `${REPOSITORY}/issues/new`);
+  assert.equal(url.searchParams.get("template"), "reading.yml");
+  assert.equal(url.searchParams.get("page"), `${SITE}#/lesson/evolve/0`);
+  assert.equal(url.searchParams.get("title"), "Reading: Evolve a Program");
+  // The form's field is named page, so GitHub fills it from the address.
+  assert.match(learn("../../.github/ISSUE_TEMPLATE/reading.yml"), /\n {4}id: page\n/);
+  assert.match(learn("app.mjs"), /<p class="page-report">Anything on this page hard to read or use\?\n\s+<a href="\$\{reportPage\(lesson\)\}"/);
+});

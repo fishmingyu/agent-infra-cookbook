@@ -88,3 +88,7 @@ export const REPOSITORY = "https://github.com/fishmingyu/agent-infra-cookbook";
 
 // A lesson's chapter and its code are read on GitHub: a path in the repository, with an optional #section.
 export const onGitHub = (path = "") => (path ? `${REPOSITORY}/blob/main/${path}` : REPOSITORY);
+// Where the book is published, and the reading form a page's reader can file about it, with the page filled in.
+export const SITE = "https://fishmingyu.github.io/agent-infra-cookbook/";
+export const reportPage = (lesson) => `${REPOSITORY}/issues/new?template=reading.yml&page=${
+  encodeURIComponent(`${SITE}#/lesson/${lesson.id}/0`)}&title=${encodeURIComponent(`Reading: ${lesson.title}`)}`;

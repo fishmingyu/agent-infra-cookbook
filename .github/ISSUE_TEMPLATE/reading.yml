@@ -1,0 +1,46 @@
+name: Reading or interface
+description: Something in the book is hard to read or use, such as a layout, small text or low contrast, a figure, motion, a phone screen or the keyboard.
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: Anything that made reading or using a page uncomfortable is worth a report, however small.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page's address, or the lesson's title.
+      placeholder: https://fishmingyu.github.io/agent-infra-cookbook/#/lesson/evolve/0, or "Evolve a Program"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of trouble
+      options:
+        - layout or spacing
+        - text size, contrast or colour
+        - a figure, film or animation
+        - on a phone or tablet
+        - keyboard, focus or screen reader
+        - wording that is hard to follow
+        - something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What was uncomfortable
+      description: What you saw or did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Paste or drop one here if you can.
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, screen and theme
+      placeholder: Safari on an iPhone 15, 393 wide, dark theme
