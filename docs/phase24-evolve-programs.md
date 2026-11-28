@@ -222,9 +222,10 @@ uv run python -m examples.71_map_elites
 ```
 
 The example evolves the route that carries the printed July report from the
-printer to the mail room, past a wall. The closest a route gets without going
-round the wall is right under the mail room, and every route round it starts by
-moving away. Both searches get 8,500 tokens, 38 proposals each, from the same
+printer to the mail room, past a wall. A route scores by how close it ends to
+the mail room, less 0.01 a leg. The closest a route gets without going round the
+wall is just below it, under the mail room, which scores 0.79, and every route
+round it starts by moving away: one at the wall's far end scores about 0.38. Both searches get 8,500 tokens, 38 proposals each, from the same
 scripted model, which extends a route toward the mail room when an open
 direction gets closer:
 
@@ -256,10 +257,11 @@ On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail r
 
 A number is how many kept routes end on that square, `+` ten or more. Both
 databases keep routes past the wall's end; the open archive holds five there.
-They differ in the draw. Ranked by score over one plus children, the open
+They differ in the draw. Weighted by score over one plus children, the open
 archive took a parent from past the wall's end for 3 of its 38 proposals, since
-the routes under the wall score higher; drawing every block alike, the grid did
-for 19, and g17 came of that line, through g9, which scored half what g1 did.
+the routes under the wall score higher; drawing every block alike, the grid by
+block did for 19 of its 38, and g17 came of that line, through g9, which scored
+half what g1 did. g17 ends on the mail room in five legs, so it scores 0.95.
 Each child of the two traced searches runs in the sandbox; the sweep grades the
 route itself in this process, the same walk the stage's grader does, and stops
 each search before the request that would pass its 8,500 tokens, as a

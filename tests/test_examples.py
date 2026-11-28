@@ -1319,7 +1319,7 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
     # grid's feature map, each block's elites in the order they took it, with the line to the route that arrived.
     assert drawn['open archive']['ends'] == {'0,2': 15, '0,3': 7, '1,2': 1, '2,2': 1, '3,2': 1, '4,2': 1, '5,2': 4}
     grid = drawn['grid']
-    assert grid['path'] == [[0, 3], [0, 2], [4, 2], [4, 1], [4, 0], [0, 0]]
+    assert grid['path'] == [[0, 3], [0, 2], [4, 2], [4, 0], [0, 0]]  # three turns: two legs go up in a row
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
     floor = next(block for block in lesson['resources'] if block['kind'] == 'floor')
