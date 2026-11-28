@@ -80,6 +80,11 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(placed.includes("<strong>compaction</strong>") && placed.includes("Session still holds every message"));
   for (const part of ["Session", "Context", "Model Client"])
     assert.equal(placed.split(`</svg>${part}</span>`).length - 1, 2, part);
+  // A summary made in the background is published apart from being written: its table says what publication
+  // does with each way the session can have moved.
+  const published = leadIn("compaction", "after");
+  assert.ok(published.includes("<strong>publication</strong>") && published.includes("<th>Publication</th>"));
+  assert.equal(published.split("<th>").length - 1, 2 + 3);
   // The Loop is drawn once, between the two parts it talks to, in the lesson that builds it.
   const loop = leadIn("loop", "before");
   for (const part of ["Tools", "Loop", "Model Client"]) assert.ok(loop.includes(`</svg>${part}</span>`), part);
