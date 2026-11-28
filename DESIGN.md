@@ -397,9 +397,14 @@ on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a bu
 transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
 fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
 `line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
-stop for the keyboard named for what it holds, and takes a button's 2px accent ring, inside the edge of a box as wide
-as the card that clips it (a figure's stage, a workbench's pane), with no edge faded while it has the focus; a box
-that clips without scrolling holds nothing a reader can reach, and is no stop and fades no edge. A ring stands whole
+stop for the keyboard named for what it holds, and takes a button's 2px accent ring, outside its edge, where nothing
+it holds can paint over it, or inside the edge of a box as wide as the card that clips it (a workbench's pane), with
+no edge faded while it has the focus. A figure's stage is as wide as its card, and its cards and pinned names reach
+its edge: it stands in a frame that does not scroll, which draws the ring just inside the stage's edge and over all
+the stage holds, so the ring stands whole however far the arrow keys scroll the stage; a stage at its card's top
+rounds the ring with the card's corners, and a tall figure's held foot drops its fade while a box in the figure that
+scrolls has the focus, so the fade never lies on the ring. A box that clips without scrolling holds nothing a reader
+can reach, and is no stop and fades no edge. A ring stands whole
 wherever its control stands: a control in a box that scrolls comes into view with room for it, Tab's own scroll
 leaves every stop 8px over the screen's foot and a lesson diagram, a stop for its arrow keys, 8px under the header
 where it fits the screen, a film's row, as wide as its log, rings inside itself, and a button filled with the accent, as every figure's Play is, rings outside

@@ -3583,7 +3583,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         `<button type="button" role="tab" id="flow-tab-${viewId}-${index}" aria-controls="flow-panel-${viewId}"
           data-tw-stage="${index}" aria-selected="${index === at}" tabindex="${index === at ? 0 : -1}"><strong>${
           escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</div>`}
-    <div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
+    <div class="scroll-frame"><div class="flow-viewport"${scene.timeline ? ` data-scroll-name="${escape(scene.title)}"`
       // A place's panel keeps the name its tab gives it; where it scrolls it is a stop all the same (edges.mjs).
       : ` role="tabpanel" id="flow-panel-${viewId}" data-scroll-name=""
       aria-labelledby="flow-tab-${viewId}-${at}"`}><div class="flow-stage" style="width:${width}px;height:${height}px">
@@ -3630,7 +3630,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           n}</span>`).join("")}
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
-    </div></div>
+    </div></div></div>
     <div class="figure-foot"><div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       current}${tag}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${

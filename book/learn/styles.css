@@ -1558,12 +1558,23 @@ li {
 [data-fade="xy"][data-more~="right"] { --more-right: transparent; }
 [data-fade]:focus-visible, [data-fade]:has([data-open] > [role="tooltip"]) { mask-image: none; }
 /* A box that scrolls is a stop for the keyboard, named for what it holds (nameScroller, edges.mjs), and takes the
-   book's ring as a button does; a box as wide as a card that clips it, a figure's stage or a workbench's pane, takes
-   it just inside its edge, where the card cannot cut it. While it has the focus no edge fades, whatever rule fades
-   it, so the ring is whole. */
+   book's ring as a button does, outside its edge, where nothing it holds can paint over it; a box as wide as a card
+   that clips it, a workbench's pane, takes it just inside its edge, where the card cannot cut it. While it has the
+   focus no edge fades, whatever rule fades it, so the ring is whole. */
 [data-more]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; mask-image: none !important; }
-:is(.lesson-diagram-scroll, .flow-viewport, .ss-chart, .ta-scroll, .so-map-frame, .tw-pane,
-  .rq-output-panel):focus-visible { outline-offset: -2px; }
+:is(.so-map-frame, .tw-pane, .rq-output-panel):focus-visible { outline-offset: -2px; }
+/* A figure's stage that scrolls is as wide as its card, and its cards and pinned names reach its edge, where they
+   would paint over a ring drawn there. It stands in a frame that does not scroll, which draws the stage's ring just
+   inside its edge while the stage has the focus, over everything the stage holds, so the ring stands whole however
+   far the arrow keys scroll the stage under it. A tall figure's held foot still passes over it. */
+.scroll-frame { position: relative; isolation: isolate; min-width: 0; }
+.scroll-frame > :focus-visible { outline: none; }
+.scroll-frame:has(> :focus-visible)::after {
+  content: ""; position: absolute; inset: 0; z-index: 10; border: 2px solid var(--accent); border-radius: inherit;
+  pointer-events: none;
+}
+/* A stage at the top of its card, under a title outside it, rounds its ring with the card's corners, which clip it. */
+.walkthrough > .scroll-frame:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
 /* A control in a box that scrolls comes into its view with room for its ring, as the focus brings it there. */
 :where([data-more]) :is(a, button, summary, input, select, textarea, [tabindex]) { scroll-margin: 6px; }
 

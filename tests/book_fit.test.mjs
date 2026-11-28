@@ -442,19 +442,35 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   /<pre class="code-block" data-scroll-name="DurableSession\.claim, code">/);
   assert.match(playerMarkup("loop"), /<pre data-scroll-name="agent\/loop\.py, [^"]+"><code>/);
   assert.match(toolsStep(2).panes, /<section class="tw-pane" data-scroll-name="Tools · resolve and call">/);
-  assert.match(lessonDiagramMarkup("handoffs"), /<div class="lesson-diagram-scroll" data-scroll-name="[^"]+">/);
-  assert.match(flowMarkup("durable"), /<div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
+  // A figure's stage, as wide as its card, stands in a frame of its own that draws its ring (R10C-01).
+  assert.match(lessonDiagramMarkup("handoffs"),
+    /<div class="scroll-frame"><div class="lesson-diagram-scroll" data-scroll-name="[^"]+">/);
+  assert.match(flowMarkup("durable"),
+    /<div class="scroll-frame"><div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
+  assert.match(flowMarkup("hooks"), /<div class="scroll-frame"><div class="flow-viewport" role="tabpanel"/);
   assert.match(structuredOutputMarkup(), /<div class="so-map-frame" data-scroll-name="The parts the answer passes between">/);
-  assert.match(read("swarm-slots.mjs"), /<div class="ss-chart" data-scroll-name="The slots over time">/);
+  assert.match(read("swarm-slots.mjs"), /<div class="scroll-frame"><div class="ss-chart" data-scroll-name="The slots over time">/);
   assert.match(read("time-axis.mjs"), /<div class="ta-scroll" data-scroll-name="The saves, day by day">/);
   for (const file of ["lesson-diagrams.mjs", "flow.mjs"]) assert.match(read(file), /markEdges\((scroller|viewport), "x"\)/, file);
-  // The ring is a button's, 2px of accent; a figure's stage takes it inside its edge, and no fade cuts it.
+  // The ring is a button's, 2px of accent, outside the box, where nothing it holds paints over it, as on the week, 16px
+  // inside its card; no fade cuts it.
   const styles = read("styles.css");
   assert.match(styles, /\[data-more\]:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: 2px; mask-image: none !important; \}/);
-  // A box as wide as a card that clips it, a figure's stage or a workbench's pane, takes it inside its edge, so the
-  // card cannot cut it (R8-01: the Events pane showed its ring's bottom line alone at 390); the pane's own padding
-  // stands between the ring and its lines, so it no longer runs through each "data:".
-  assert.match(styles, /:is\(\.lesson-diagram-scroll, \.flow-viewport, \.ss-chart, \.ta-scroll, \.so-map-frame, \.tw-pane,\n {2}\.rq-output-panel\):focus-visible \{ outline-offset: -2px; \}/);
+  // A box as wide as a card that clips it, a workbench's pane, takes it inside its edge, so the card cannot cut it
+  // (R8-01: the Events pane showed its ring's bottom line alone at 390); the pane's own padding stands between the
+  // ring and its lines, so it no longer runs through each "data:".
+  assert.match(styles, /:is\(\.so-map-frame, \.tw-pane, \.rq-output-panel\):focus-visible \{ outline-offset: -2px; \}/);
+  // A figure's stage takes it inside its edge too, but drawn by the frame round it, which does not scroll, over all
+  // the stage holds: the stage's cards and pinned names painted over a ring drawn on the stage itself, which broke
+  // into pieces as the arrow keys scrolled it (R10C-01).
+  assert.match(styles, /\.scroll-frame \{ position: relative; isolation: isolate; min-width: 0; \}/);
+  assert.match(styles, /\.scroll-frame > :focus-visible \{ outline: none; \}/);
+  assert.match(styles, /\.scroll-frame:has\(> :focus-visible\)::after \{\n {2}content: ""; position: absolute; inset: 0; z-index: 10; border: 2px solid var\(--accent\);/);
+  // A stage at its card's top rounds its ring with the card's corners, which would cut it.
+  assert.match(styles, /\.walkthrough > \.scroll-frame:first-child \{ border-radius: var\(--radius-card\) var\(--radius-card\) 0 0; \}/);
+  // A tall figure's held foot hides its fade while a box that scrolls in it has the focus, so the fade never lies on
+  // the ring's lower edge where a stage let go of the foot rests on it (R10C-01: Compaction at 360 by 640).
+  assert.match(read("tools-walkthrough.css"), /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall:has\(\[data-more\]:focus-visible\) > :is\(\.figure-foot, \.tw-controls\)::before \{\n {2}visibility: hidden;/);
   assert.match(rule(read("request.css"), ".rq-output-panel"), /padding: 20px 24px;/);
   assert.doesNotMatch(read("stream-replay.css"), /\.stream-replay-raw:focus-visible/);
   // A control in a box that scrolls comes into its view with room for its ring.

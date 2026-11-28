@@ -215,8 +215,8 @@ export function lessonDiagramMarkup(id) {
   const figure = `<section class="walkthrough lesson-diagram${diagram.subtitle ? " has-outside-title" : ""}" data-lesson-diagram="${id}"
     aria-labelledby="lesson-diagram-title" tabindex="0">
     ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
-    <div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
-      lessonDiagramScene(id, diagram, current, stage)}</div>
+    <div class="scroll-frame"><div class="lesson-diagram-scroll" data-scroll-name="${escape(diagram.title)}">${
+      lessonDiagramScene(id, diagram, current, stage)}</div></div>
     <div class="figure-foot"><div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${
       now}</div></div>
     ${timelineMarkup(plan, stage)}</div>

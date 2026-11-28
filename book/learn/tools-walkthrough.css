@@ -25,7 +25,8 @@
 /* A figure whose title stands outside its card, as a section's heading over it. */
 .figure-block { display: grid; gap: 12px; }
 .figure-block > .walkthrough { margin-top: 0; }
-.has-outside-title > :is(.flow-metrics, .flow-viewport, .lesson-diagram-scroll) { padding-top: 20px; }
+.has-outside-title > .flow-metrics,
+.has-outside-title > .scroll-frame > :is(.flow-viewport, .lesson-diagram-scroll) { padding-top: 20px; }
 .flow .tw-head + .tw-stages { border-top: 0; }
 .tw-head h2 { margin: 0; font: 600 var(--text-lg) / 1.3 var(--sans); }
 .tw-head > span { flex-shrink: 0; font-size: var(--text-xs); color: var(--faint); }
@@ -217,6 +218,11 @@
 :is(:is(.walkthrough, .so-figure).is-tall > .figure-foot, :is(.walkthrough, .player).is-tall > .tw-controls)::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface));
+}
+/* While a box that scrolls in the figure, as its stage, has the focus, the fade gives way, as the box's own fades do,
+   so it never lies over the ring's lower edge: a stage let go of the foot rests with its foot on the foot's top. */
+:is(.walkthrough, .so-figure, .player).is-tall:has([data-more]:focus-visible) > :is(.figure-foot, .tw-controls)::before {
+  visibility: hidden;
 }
 .flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .flow-step-said .flow-said-now { flex: 1; }
