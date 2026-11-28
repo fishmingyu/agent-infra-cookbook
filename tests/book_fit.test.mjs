@@ -596,6 +596,37 @@ test("on a phone Agent Teams' member and what a frame changes there and on the B
     /const lane = transfers\.some\(\(\{ path \}\) => path === "lane"\)\n\s+\? \[el\.querySelector\("\[data-lane\]"\)/);
 });
 
+test("on a phone Handoffs' places stand over its roles, so a change of role and the reply it names fit 360x780", () => {
+  // What a phone draws at 360x780, from the top of the first place: the places, then 24px down each role's head, its
+  // tools (two for triage, three for the others) and its section. Under the roles the places put the heads 608px
+  // above the reply's call at a change of role, and the heads stood under the header in frames 3 and 9 (ML9-04).
+  const BOX = { you: [0, 54], state: [54, 126], request: [126, 199], reply: [199, 337], head: [360, 396],
+    tools: { triage: [427, 479], policy: [427, 507], writer: [427, 507] } };
+  const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
+  assert.match(phone, /\.hand-runtime \{ order: -1; padding: 0 0 6px; border-top: 0; border-bottom: 1px solid var\(--line\); \}/);
+  assert.match(phone, /\.hand-place:has\(> \.hand-tools\) \{ order: 1; \}\n\s+\.hand-place:has\(> \.hand-section\) \{ order: 2; \}/);
+  // The room the held foot leaves (roomFor): under the 56px header, over Handoffs' 165px foot and its fade, 12px in.
+  const room = 780 - 165 - FOOT_FADE - 12 - (56 + 12);
+  assert.equal(room, 519);
+  const diagram = lessonDiagrams.handoffs;
+  const cells = new Map(diagram.cells.map((cell) => [cell.id, cell]));
+  const box = (key) => {
+    const cell = cells.get(key);
+    return cell.kind === "role" ? BOX.head : cell.kind === "tool" ? BOX.tools[cell.member]
+      : cell.kind === "reply" ? BOX.reply : BOX[key];
+  };
+  const frames = diagram.stages.flatMap((stage) => stage.frames);
+  for (let index = 0; index < frames.length; index++) {
+    const after = lessonDiagramState("handoffs", index);
+    const keys = [...after.cascade.flat(), ...after.changed, ...after.then, ...(after.names ?? []),
+      ...after.transfers.flatMap(({ from, to }) => [from, to])];
+    if (!keys.length) continue;
+    const boxes = keys.map(box);
+    const span = Math.max(...boxes.map(([, bottom]) => bottom)) - Math.min(...boxes.map(([top]) => top));
+    assert.ok(span <= room, `frame ${index + 1}: ${span}px in a room of ${room}`);
+  }
+});
+
 test("the view goes from stop to stop on the travel easing, holds under Pause and gives way to the reader", () => {
   const saved = ["requestAnimationFrame", "cancelAnimationFrame"].map((key) => globalThis[key]);
   const frames = [];

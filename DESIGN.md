@@ -319,7 +319,8 @@ rules:
   its id, name and status. The Board stands over the members there, the lane under their mailboxes: each column
   keeps the lead's six rows of room, so under them the Board would stand a screen below a member's head; over them,
   the task a member claims stands just above its head, with its Session in the room too. Handoffs keeps its three
-  roles so, its places pinned under them in the same way.
+  roles so, its places pinned over them in the same way and each role's tools under its head, over its section, so a
+  change of role, its tools, the state and the reply's call stand in the room together.
 - A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
   measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
   next, and scrolls inside its card; the axis's first time starts at its edge and its last ends at its other, so

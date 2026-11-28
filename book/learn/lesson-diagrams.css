@@ -570,7 +570,7 @@
 /* On a phone the team keeps its three columns side by side, as wide as a tablet draws them, and scrolls inside its
    card: stood one under another they made a figure three screens tall, with its sentence and controls far under what
    a step changed. The scene follows each step to the member it acts on (followCells in lesson-diagrams.mjs). Handoffs
-   keeps its three roles so, over its places, in the same way. */
+   keeps its three roles so, under its places, in the same way. */
 @media (max-width: 600px) {
   /* The Board does not scroll with the members: it is as wide as the card shows, and a pixel more, so followCells
      still reads a task as a row that always shows, and it is pinned at the card's left edge, whichever member is in
@@ -597,7 +597,13 @@
   .team-slot { gap: 3px; }
   .team-row { min-height: 26px; padding: 3px 8px; column-gap: 6px; }
   .team-row :is(.team-text, .diagram-detail) { line-height: 1.3; }
-  /* Handoffs' places under its roles do the same: each row its name over its words and status, clear of the edges,
+  /* Handoffs' places stand over its roles, as the Board stands over the members, and each role's tools stand under
+     its head, over its section: a change of role lights the heads, the tools and the state and names the reply's
+     call, which under the roles stood 608px apart at 360x780, the heads under the header (ML9-04). */
+  .hand-runtime { order: -1; padding: 0 0 6px; border-top: 0; border-bottom: 1px solid var(--line); }
+  .hand-place:has(> .hand-tools) { order: 1; }
+  .hand-place:has(> .hand-section) { order: 2; }
+  /* Its places do as the Board's tasks do: each row its name over its words and status, clear of the edges,
      and each call or answer of the reply as wide as the row, the call and its status over what it returned. */
   .hand-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 30px; }
   .hand-row > .hand-name { grid-column: 1 / -1; }
