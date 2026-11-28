@@ -94,7 +94,8 @@ test("progress counts every lesson, and saved ids survive reordering", () => {
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
   // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
-  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 51,
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: lessons.length,
+    numbers: lessons.filter(item => !item.parent).length,
     minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
   assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
@@ -169,7 +170,11 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 52);
+  assert.equal(pathProgress(pages, fresh).total, curriculum.lessons.length + 1);
+  // A unit's parts share its number, so the count is larger than the last lesson's number, which the book shows too.
+  const { numbers, total } = pathProgress(pages, fresh);
+  assert.equal(String(numbers).padStart(2, "0"), lessonNumber(pages, pages.at(-1)).slice(0, 2));
+  assert.equal(total - numbers, pages.filter(page => page.parent).length);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -179,7 +184,7 @@ test("the introduction counts once in progress, including saved completions", ()
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 52);
+  assert.equal(pathProgress(pages, allDone).completed, pages.length);
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 

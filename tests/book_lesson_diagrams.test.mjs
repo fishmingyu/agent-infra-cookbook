@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
-import { lessonNumber } from "../book/learn/learning-path.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 
@@ -13,9 +12,11 @@ const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
 test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
-  assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["06", "10", "13", "21", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "40", "41", "42", "43", "44",
-      "46", "47", "48", "49"]);
+  // By id, so a lesson added before them changes nothing here.
+  assert.deepEqual(readings.map(lesson => lesson.id),
+    ["retries", "caching", "indexes", "isolation", "program", "async", "subagents", "swarm", "handoffs", "coordination",
+      "teams", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
+      "final-state", "optimize", "experience", "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
@@ -44,8 +45,8 @@ test("lessons with resources render their readings and diagrams", () => {
 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
-  assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["06", "25", "26", "30", "23", "24", "29", "27", "33", "34", "48", "49", "21", "43"]);
+  assert.deepEqual(entries.map(([id]) => id), ["retries", "subagents", "swarm", "planning", "program", "async", "teams",
+    "handoffs", "steering", "always-on", "evolve", "self-edit", "isolation", "resolved"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);

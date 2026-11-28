@@ -5,18 +5,18 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The book is one course of 52 lessons in ten stages, read in order, with two kinds of lesson:
+The book is one course of 52 lessons in ten stages, read in order. They are numbered 01 to 49: a lesson taught in
+parts keeps one number and gives each part a letter, as 02-a and 02-b do, and each part counts as a lesson. The book
+works both numbers out from its curriculum, and `tests/test_book.py` checks the ones on this page against it. There
+are two kinds of lesson:
 
 - **Core lessons:** 24 lessons, the introduction and 23 more, about 180 minutes of estimated activity. They are
   enough to understand an agent with a stored session, a managed context, extensions, controlled effects that an
   injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes to
   its own prompt and to a program that a fixed evaluator must accept.
-- **Optional deep dives:** 28 lessons, marked with an asterisk: Streaming, Retries, Structured Output, Prompt
-  Caching, Branches, Retrieval, Search Indexes, Updates & Expiry, Saved Facts, Isolation Levels, Tool Search,
-  Programmatic Tools, Async Tools, Handoffs, Agent Coordination, Agent Teams, Durable Execution, Durable Approvals,
-  Steering, Always-On Agents, Tracing, Commands & Tests, Checkpoints, Workspace Layers, Final State, Shared Budget,
-  Skills From Experience and An Agent That Edits Itself. A reader may skip any of them.
+- **Optional deep dives:** 28 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
+  reader may skip any of them.
 
 The course starts with **Talk to an LLM**, where the reader composes a request to a scripted model and inspects it.
 Every lesson stays open, whatever the reader has finished, and “Next lesson” follows the order of the course. The
@@ -54,11 +54,9 @@ Times are editorial estimates, not measured completion times.
 
 ## Find the implementation
 
-Lesson numbers follow the order of the course. A lesson taught in parts keeps one number and gives each part a
-letter: 02-a and 02-b are the two parts of Messages and 19-a to 19-c those of Safety controls, and each part counts
-as a lesson in the course's totals. Each chapter's file name keeps a phase
-number, which records the order the code was built in; the numbers stay so that existing links keep working. One
-chapter can serve several lessons: [Context and sessions](phase4-context.md) covers Sessions and Context
+Lesson numbers follow the order of the course, and the table gives each part its letter. Each chapter's file name keeps
+a phase number, which records the order the code was built in; the numbers stay so that existing links keep working.
+One chapter can serve several lessons: [Context and sessions](phase4-context.md) covers Sessions and Context
 Compaction, and [Context engineering](phase6-context-engineering.md) covers Structured Output, Prompt Caching, Saved
 Facts and Hooks. A lesson's reference panel names its chapter, and this table links each lesson to it.
 

@@ -1,8 +1,8 @@
 # The Agent Lab
 
-The entry page is an interactive course in English: 52 lessons in ten stages, from a model request to an agent that
-improves itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists them, with the core
-path and the optional deep dives. Each lesson is one page: a figure, a film or a walkthrough of a concrete task, the
+The entry page is an interactive course in English, in ten stages, from a model request to an agent that improves
+itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists its lessons, with the core path
+and the optional deep dives. Each lesson is one page: a figure, a film or a walkthrough of a concrete task, the
 idea to keep and further reading.
 
 One report assistant connects the stages: read expenses, prepare a draft,
@@ -12,8 +12,8 @@ do not execute a complete report application. Each lesson names its place in tha
 lesson. Direct links and progress use stable lesson ids.
 
 About half the lessons show a flow figure: the parts of the runtime a mechanism
-touches, step by step. Twenty-eight play a film: Message history, System prompt
-and The agent loop beside their code, and each of the 25 lessons with resources
+touches, step by step. Others play a film: Message history, System prompt
+and The agent loop beside their code, and each lesson with resources
 as its optional Run trace. Tools walks through the four steps example 03 runs
 offline, with paired Python and JSON panes. The home map locates each lesson in
 the runtime and grows stage by stage; its figures follow the light or dark theme.

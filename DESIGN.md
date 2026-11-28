@@ -442,7 +442,9 @@ in the configuration column. Status uses text as well as semantic colour.
   stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
-  done. An asterisk after the name marks a deep dive, as in the sidebar. A lesson's summary is a line without a
+  done. An asterisk after the name marks a deep dive, as in the sidebar. Under the path's heading a `muted` line says
+  how many lessons there are and the numbers they take, from the curriculum, since a unit's parts share one number
+  and the count is the larger. A lesson's summary is a line without a
   closing stop wherever it stands: under the title, in the path and in search.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge
@@ -901,8 +903,9 @@ Keep labels and values together when columns stack. In a table, the row and colu
 the value without color. A row's tone colours the verdict, its cell's lead, in the one column its table names
 (`toneColumn`, its last by default), so the same verdict has the same colour in every lesson.
 
-Lessons 06, 10, 13, 21, 23–34, 40–44 and 46–49 use these resources before or after playback, wherever the reader needs them. Where a lesson is
-about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–17; where it is
+A lesson with resources uses them before or after playback, wherever the reader needs them. Where a lesson is
+about which part holds what, its resource is a flow figure on the runtime's parts, as in the lessons from Talk to an
+LLM to Skills; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
 side, with no window when the window is not the subject. Its messages are the ones its example sends, in their
 roles (a notice in a paler grey than the system prompt); where the example prints no sizes, a note under the
