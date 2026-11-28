@@ -151,15 +151,6 @@ The [design](docs/design.md) says what each layer owns, where values are checked
 
 Run the tests with `uv run python -m pytest`. They use scripted models and local HTTP servers, so they need no key.
 
-## Read further
-
-- [Learning path](docs/learning-path.md): the course's order, and the runtime it does not teach
-- [Teaching design](docs/learning-design.md): how the lessons ask questions and give feedback
-- [Roadmap](ROADMAP.md): every phase, all implemented; each phase doc's Boundaries section says what it leaves out
-- [Pi / DSH gap audit](docs/frontier-harnesses.md) and [agent swarm design](docs/agent-swarms.md): what comes next
-- [Observation recipe](docs/recipes/observe-and-store.md): progress events, stored history and model context, with `07_observe`
-- [Architecture explainer](https://claude.ai/artifact/5XAJaMVN2DTSmFc8ACJQW7): the layers, one request with its hooks, and every phase on one page
-
 ## Community
 
 <a href="https://discord.com/invite/AtrukE7Jpx"><img alt="Join our Discord" src="docs/assets/readme/badge-discord.svg" height="28"></a>
