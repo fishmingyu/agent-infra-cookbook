@@ -416,7 +416,7 @@ kbd {
   align-items: baseline;
   margin-bottom: 20px;
 }
-/* Why the count above is larger than the last lesson's number. */
+/* Which lessons come in parts, and when such a lesson counts as completed. */
 .section-heading:has(+ .path-note) { margin-bottom: 8px; }
 .path-note {
   margin: 0 0 20px;

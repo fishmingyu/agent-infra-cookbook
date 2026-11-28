@@ -5,12 +5,12 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The book is one course of 52 lessons in ten stages, read in order. They are numbered 01 to 49: a lesson taught in
-parts keeps one number and gives each part a letter, as 02-a and 02-b do, and each part counts as a lesson. The book
-works both numbers out from its curriculum, and `tests/test_book.py` checks the ones on this page against it. There
-are two kinds of lesson:
+The book is one course of 49 lessons in ten stages, read in order and numbered 01 to 49. A lesson taught in parts
+keeps one number and gives each part a letter, as 02-a and 02-b do; the reader marks each part, and the lesson counts
+as completed when all its parts are. The book counts lessons from its curriculum, and `tests/test_book.py` checks
+the counts on this page against it. There are two kinds of lesson:
 
-- **Core lessons:** 24 lessons, the introduction and 23 more, about 180 minutes of estimated activity. They are
+- **Core lessons:** 21 lessons, the introduction and 20 more, about 180 minutes of estimated activity. They are
   enough to understand an agent with a stored session, a managed context, extensions, controlled effects that an
   injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes to

@@ -442,9 +442,9 @@ in the configuration column. Status uses text as well as semantic colour.
   stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
-  done. An asterisk after the name marks a deep dive, as in the sidebar. Under the path's heading a `muted` line says
-  how many lessons there are and the numbers they take, from the curriculum, since a unit's parts share one number
-  and the count is the larger. A lesson's summary is a line without a
+  done. An asterisk after the name marks a deep dive, as in the sidebar. Under the path's heading a `muted` line names
+  the lessons taught in parts and says such a lesson counts as completed when all its parts are: every count of
+  lessons, there, in the sidebar and on the map's stages, counts lessons by their numbers. A lesson's summary is a line without a
   closing stop wherever it stands: under the title, in the path and in search.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge

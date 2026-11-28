@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { MAP_PARTS, STAGE_CHANGES, engineeringSpec, renderRuntimeMap, stageLine } from "../book/learn/engineering.mjs";
+import { lessonNumber } from "../book/learn/learning-path.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const pages = [curriculum.introduction, ...curriculum.lessons];
@@ -97,11 +98,12 @@ test("the stage control names every stage, presses the one shown, and the line u
   // The axis runs through the stages and ends on the whole runtime, which is shown until a stage is chosen.
   assert.deepEqual(buttons.map(([stage]) => stage), [...stages, ""]);
   assert.deepEqual(buttons.map(([, pressed]) => pressed), [...stages.map(() => "false"), "true"]);
-  // Each name is followed by how many of its lessons the reader has completed: none, on a first visit.
-  const count = (group) => pages.filter((page) => !group || page.group === group.id).length;
+  // Each name is followed by how many of its lessons the reader has completed: none, on a first visit. A lesson
+  // counts by its number, so a part does not count on its own.
+  const count = (group) => pages.filter((page) => !page.parent && (!group || page.group === group.id)).length;
   assert.deepEqual(buttons.map(([, , label]) => label),
     [...curriculum.groups.map((group, i) => `${i + 1}${group.label} 0/${count(group)} completed`),
-      `All 0/${pages.length} completed`]);
+      `All 0/${count()} completed`]);
   const safety = renderRuntimeMap(pages, { groups: curriculum.groups, stage: "safety" });
   assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
   // The line is the stage's sentence alone: what it adds and changes is marked on the map, and the whole runtime
@@ -125,6 +127,13 @@ test("a completed lesson fills its tab, a stage counts its completed lessons, an
   const map = renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(["tools", "memory"]) });
   assert.match(map, /Basic Agent <span class="map-stage-count">1\/\d+<span class="sr-only"> completed/);
   assert.match(map, /Context and Memory <span class="map-stage-count">1\/\d+</);
+  // A stage counts its lessons by number, as the sidebar does: Safety Controls' three parts are one lesson of the
+  // stage's three, completed when all three are, and All counts up to the last lesson's number.
+  const stageCount = (done, label) => renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(done) })
+    .match(new RegExp(`${label}<span class="map-stage-count[^"]*">(\\d+/\\d+)`))[1];
+  assert.equal(stageCount(["safety", "capabilities"], "Safety and Permissions "), "0/3");
+  assert.equal(stageCount(["safety", "capabilities", "sandbox"], "Safety and Permissions "), "1/3");
+  assert.equal(stageCount([], "All "), `0/${Number(lessonNumber(pages, pages.at(-1)).slice(0, 2))}`);
   // The key names a filled tab "completed", in the fifth column of the colours' row; before any lesson is done it
   // keeps that cell unseen.
   assert.match(map, /Legend: [^<]*your code, completed/);

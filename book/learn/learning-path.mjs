@@ -31,13 +31,14 @@ function isComplete(lesson, progress) {
   return lesson.path === "introduction" ? Boolean(progress.introDone) : progress.completed.includes(lesson.id);
 }
 
-// The course is one line: every lesson in order, the optional deep dives counted as the core lessons are. The parts
-// of a unit share its number, so `numbers`, the last lesson's number, is smaller than `total` when the course has one.
+// The course is one line: every lesson in order, the optional deep dives counted as the core lessons are. A lesson
+// counts by its number, so one taught in parts counts once, completed when every part is, and the total is the last
+// lesson's number. Minutes count every page.
 export function pathProgress(lessons, progress) {
+  const numbered = numberedLessons(lessons);
   return {
-    completed: lessons.filter((lesson) => isComplete(lesson, progress)).length,
-    total: lessons.length,
-    numbers: lessons.filter((lesson) => !lesson.parent).length,
+    completed: numbered.filter((pages) => pages.every((lesson) => isComplete(lesson, progress))).length,
+    total: numbered.length,
     minutes: lessons.reduce((total, lesson) => total + lesson.minutes, 0),
   };
 }
@@ -53,6 +54,15 @@ export function unitPages(lessons, lesson) {
   const top = lesson.parent ? lessons.find((item) => item.id === lesson.parent) : lesson;
   const parts = lessons.filter((item) => item.parent === top.id);
   return parts.length ? [top, ...parts] : [];
+}
+
+// The lessons as the book numbers them, each as its pages: a unit's parts together, a lesson standing alone by itself.
+// A count of lessons, of the course or of a stage, counts these.
+export function numberedLessons(lessons) {
+  return lessons.filter((lesson) => !lesson.parent).map((lesson) => {
+    const unit = unitPages(lessons, lesson);
+    return unit.length ? unit : [lesson];
+  });
 }
 
 // The parts of a unit share one number and take a letter (02-a, 02-b), so a part does not move the numbers after it.
