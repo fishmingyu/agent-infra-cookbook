@@ -2163,10 +2163,13 @@ const trajectory = {
 };
 
 // Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger that no
-// run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the usage
-// it reports settles it and frees the rest. Child b is refused while child a's 520 is held, and admitted once child
-// a has settled. The parent's stream loses its connection after 30 tokens, so its cost is unknown, and the ledger
-// admits nothing more until the host settles it from the provider's own records. Every number is the example's.
+// run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and marked
+// started just before it goes out (Reservation.start): from then on it cannot be released, and only the usage it
+// reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
+// their request goes out. Child b is refused while child a's 520 is held, and admitted once child a has settled. The
+// parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 was an estimate, not a
+// ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. Every number
+// is the example's.
 const LEDGER = { ledger: [20, 20, 290, 284], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
   b: [420, 220, 230, 84], model: [790, 20, 230, 284] };
 // Where a thing rests in a run and in the Model API, under the part's name, and a row of the ledger.
@@ -2211,12 +2214,15 @@ const budget = {
     pReserve: plainPill("reserve 120"),
     pHeld: record("parent · 120 held"),
     pAdmitted: plainPill(`${MARK.done}admitted`),
+    pStart: plainPill("start"),
+    pActive: record("parent · 120 held · started"),
     pRequest: plainPill("request"),
     pUsage: plainPill("20 tokens"),
     pSpent: record(`${MARK.done}parent · 20 spent`),
     aReserve: plainPill("reserve 520"),
     aHeld: record("child a · 520 held"),
     aAdmitted: plainPill(`${MARK.done}admitted`),
+    aActive: record("child a · 520 held · started"),
     aRequest: plainPill("request"),
     aUsage: plainPill("80 tokens"),
     aSpent: record(`${MARK.done}child a · 80 spent`),
@@ -2225,12 +2231,14 @@ const budget = {
     bReserve: plainPill("reserve 520"),
     bHeld: record("child b · 520 held"),
     bAdmitted: plainPill(`${MARK.done}admitted`),
+    bActive: record("child b · 520 held · started"),
     bRequest: plainPill("request"),
     bUsage: plainPill("220 tokens"),
     bSpent: record(`${MARK.done}child b · 220 spent`),
     sReserve: plainPill("reserve 120"),
     sHeld: record("parent · 120 held"),
     sAdmitted: plainPill(`${MARK.done}admitted`),
+    sActive: record("parent · 120 held · started"),
     sRequest: plainPill("stream"),
     lost: plainPill(`${MARK.stop}stream ended · 30 known`),
     unknown: plainPill("cost unknown"),
@@ -2244,26 +2252,33 @@ const budget = {
       name: "Reserve",
       frames: [
         { caption: "The parent needs a request: about 20 tokens in, 100 out at most.", about: ["parent"],
-          ...startHidden({ pHeld: ledgerRow(1), pAdmitted: runAt("parent"), pRequest: modelAt("parent"),
-            pUsage: runAt("parent"), pSpent: ledgerRow(1), aReserve: runAt("a"), aHeld: ledgerRow(2),
-            aAdmitted: runAt("a"), aRequest: modelAt("a"), aUsage: runAt("a"), aSpent: ledgerRow(2), bAsk: runAt("b"),
-            refused: runAt("b"), bReserve: runAt("b"), bHeld: ledgerRow(3), bAdmitted: runAt("b"),
+          ...startHidden({ pHeld: ledgerRow(1), pAdmitted: runAt("parent"), pStart: runAt("parent"),
+            pActive: ledgerRow(1), pRequest: modelAt("parent"), pUsage: runAt("parent"), pSpent: ledgerRow(1),
+            aReserve: runAt("a"), aHeld: ledgerRow(2), aAdmitted: runAt("a"), aActive: ledgerRow(2),
+            aRequest: modelAt("a"), aUsage: runAt("a"), aSpent: ledgerRow(2), bAsk: runAt("b"), refused: runAt("b"),
+            bReserve: runAt("b"), bHeld: ledgerRow(3), bAdmitted: runAt("b"), bActive: ledgerRow(3),
             bRequest: modelAt("b"), bUsage: runAt("b"), bSpent: ledgerRow(3), sReserve: runAt("parent"),
-            sHeld: ledgerRow(4), sAdmitted: runAt("parent"), sRequest: modelAt("parent"), lost: runAt("parent"),
-            unknown: runAt("parent"), sUnknown: ledgerRow(4), again: runAt("parent"), frozen: runAt("parent"),
-            sSpent: ledgerRow(4) }),
+            sHeld: ledgerRow(4), sAdmitted: runAt("parent"), sActive: ledgerRow(4), sRequest: modelAt("parent"),
+            lost: runAt("parent"), unknown: runAt("parent"), sUnknown: ledgerRow(4), again: runAt("parent"),
+            frozen: runAt("parent"), sSpent: ledgerRow(4) }),
           allowance: { at: ledgerRow(0), show: true, is: "" }, pReserve: { at: runAt("parent"), show: true, is: "" } },
         { caption: "It reserves 120 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
           active: ["p-record"] },
         { caption: "The allowance has room, so the ledger admits it.", pReserve: { show: false }, pHeld: { show: true },
           pAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "680" } },
-        { caption: "Only then does the request go out.", pAdmitted: { show: false }, pRequest: { show: true },
+        // Reservation.start: the hold is marked started before any I/O. A thing that reaches a row of the ledger takes
+        // it: what stood there gives way as it arrives, so neither covers the other.
+        { caption: "Before it sends anything, the parent marks the hold started.", pAdmitted: { show: false },
+          pStart: { show: true }, active: [] },
+        { pStart: { at: ledgerRow(1) }, pHeld: { show: false }, active: ["p-record"] },
+        { caption: "Now it cannot be released: only the usage it reports settles it.", pStart: { show: false },
+          pActive: { show: true, is: "is-landed" }, active: [] },
+        { caption: "Only then does the request go out.", pActive: { is: "" }, pRequest: { show: true },
           active: ["p-send"] },
         { caption: "Its response reports 20 tokens.", pRequest: { show: false }, pUsage: { show: true },
           active: ["p-usage"] },
-        // The usage takes the hold's row: the hold gives way as it arrives, so neither covers the other.
         { caption: "The ledger records 20 spent and frees the other 100.", pUsage: { at: ledgerRow(1) },
-          pHeld: { show: false }, active: ["p-record"] },
+          pActive: { show: false }, active: ["p-record"] },
         { pUsage: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "20", free: "780" } },
       ],
@@ -2277,7 +2292,8 @@ const budget = {
         { caption: "The ledger admits it, and child a’s request goes out.", aReserve: { show: false },
           aHeld: { show: true }, aAdmitted: { show: true, is: "is-landed" }, active: ["a-answer"],
           metrics: { held: "520", free: "260" } },
-        { aAdmitted: { show: false }, aRequest: { show: true }, active: ["a-send"] },
+        { aAdmitted: { show: false }, aHeld: { show: false }, aActive: { show: true }, aRequest: { show: true },
+          active: ["a-send"] },
         { caption: "Child b asks for 520 while child a’s 520 is still held.", bAsk: { show: true }, active: [] },
         { bAsk: { at: ledgerRow(3) }, active: ["b-record"] },
         { caption: "Only 260 are free, so the ledger cannot reserve 520.", bAsk: { show: false },
@@ -2291,7 +2307,7 @@ const budget = {
         { caption: "Child a’s response reports 80 tokens.", aRequest: { show: false }, aUsage: { show: true },
           active: ["a-usage"] },
         { caption: "The ledger records 80 spent and frees the other 440.", aUsage: { at: ledgerRow(2) },
-          aHeld: { show: false }, active: ["a-record"] },
+          aActive: { show: false }, active: ["a-record"] },
         { aUsage: { show: false }, aSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "100", free: "700", admit: "admitted" } },
         { caption: "Child b is started again, and now 520 fit.", refused: { show: false }, aSpent: { is: "" },
@@ -2300,11 +2316,12 @@ const budget = {
         { caption: "The ledger admits it, and child b’s request goes out.", bReserve: { show: false },
           bHeld: { show: true }, bAdmitted: { show: true, is: "is-landed" }, active: ["b-answer"],
           metrics: { held: "520", free: "180" } },
-        { bAdmitted: { show: false }, bRequest: { show: true }, active: ["b-send"] },
+        { bAdmitted: { show: false }, bHeld: { show: false }, bActive: { show: true }, bRequest: { show: true },
+          active: ["b-send"] },
         { caption: "Its response reports 220 tokens.", bRequest: { show: false }, bUsage: { show: true },
           active: ["b-usage"] },
         { caption: "The ledger records 220 spent and frees the other 300.", bUsage: { at: ledgerRow(3) },
-          bHeld: { show: false }, active: ["b-record"] },
+          bActive: { show: false }, active: ["b-record"] },
         { bUsage: { show: false }, bSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "320", free: "480" } },
       ],
@@ -2318,14 +2335,19 @@ const budget = {
         { sReserve: { at: ledgerRow(4) }, active: ["p-record"] },
         { caption: "The ledger admits it, and the stream starts.", sReserve: { show: false }, sHeld: { show: true },
           sAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "360" } },
-        { sAdmitted: { show: false }, sRequest: { show: true }, active: ["p-send"] },
+        { sAdmitted: { show: false }, sHeld: { show: false }, sActive: { show: true }, sRequest: { show: true },
+          active: ["p-send"] },
         { caption: "The connection drops after the stream has reported 30 tokens.", sRequest: { show: false },
           lost: { show: true, is: "is-stopped" }, active: ["p-usage"] },
         { caption: "The parent records in the ledger that the full cost is unknown.", lost: { show: false },
           unknown: { show: true }, active: [] },
-        { unknown: { at: ledgerRow(4) }, sHeld: { show: false }, active: ["p-record"] },
+        { unknown: { at: ledgerRow(4) }, sActive: { show: false }, active: ["p-record"] },
         { caption: "The ledger keeps the 120 held and stops admitting requests.", unknown: { show: false },
           sUnknown: { show: true }, active: [], metrics: { admit: ["stopped", "bad"] } },
+        // Why the ledger stops although 360 read as available: what a request holds is its estimated input and its
+        // output cap, and the input can be estimated short, so the hold is no bound on what the stream cost.
+        { caption: "The 120 is an estimate, not a ceiling: the stream may cost more." },
+        { caption: "So the 360 shown as available may already be spent.", metrics: { free: ["360", "warn"] } },
         { caption: "The parent asks for 120, which would fit, and is refused.", again: { show: true } },
         { again: { at: ledgerRow(5) }, active: ["p-record"] },
         { caption: "Nothing is admitted until someone settles the unknown cost.", again: { show: false },

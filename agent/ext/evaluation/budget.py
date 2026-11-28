@@ -55,6 +55,8 @@ def usage_tokens(usage: object) -> tuple[int | None, dict | None]:
     Accept total_tokens, or a complete prompt/completion or input/output pair.
     Reject negative, noninteger, contradictory and SQLite-unrepresentable counts.
     Cached and reasoning detail fields are not additional charges or discounts.
+    prompt_tokens and input_tokens must count all input, cached input included;
+    a client whose provider reports cached input apart adds it in before this call.
     """
     if not isinstance(usage, dict):
         return None, None

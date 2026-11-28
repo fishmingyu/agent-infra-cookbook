@@ -110,6 +110,34 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
     /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
 });
 
+test("the budget figure starts each hold before its request goes out, and says why an unknown cost stops the rest", () => {
+  // Reservation.start moves a hold from reserved to active before any I/O; only an unstarted hold can be released.
+  const source = read("agent/ext/evaluation/budget.py");
+  assert.match(source, /def start\(self\) -> None:\n.*\n\s+self\.revision = self\.ledger\._change\(self, 'reserved', 'active'\)/);
+  assert.match(source, /def release\(self\) -> None:\n.*\n\s+self\.revision = self\.ledger\._change\(self, 'reserved', 'released'/);
+  const course = JSON.parse(read("book/learn/curriculum.json"));
+  const lesson = course.lessons.find((item) => item.id === "budget");
+  assert.ok(lesson.code.includes("agent/ext/evaluation/budget.py::Reservation.start"));
+  assert.ok(lesson.codeSteps.Reserve.includes("self.ledger._change(self, 'reserved', 'active')"));
+  // Every request the figure sends has its hold marked started first, in the ledger, and the first shows the step.
+  const run = frames("budget");
+  const thing = said("budget");
+  for (const [active, request, label] of [["pActive", "pRequest", "parent · 120"], ["aActive", "aRequest", "child a · 520"],
+    ["bActive", "bRequest", "child b · 520"], ["sActive", "sRequest", "parent · 120"]]) {
+    assert.equal(thing(active), `${label} held · started`);
+    const sent = run.find((state) => state.things[request].show);
+    assert.ok(sent.things[active].show, `${request} goes out while ${active} is drawn`);
+  }
+  assert.ok(run.findIndex((state) => state.things.pStart.show) < run.findIndex((state) => state.things.pActive.show));
+  // Once new requests are stopped, the figure says why: the hold is an estimate, so what reads as free may be spent.
+  const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "admit") === "stopped");
+  assert.ok(stopped.some((state) => /estimate, not a ceiling/.test(state.caption)));
+  assert.ok(stopped.some((state) => state.metrics.free[1] === "warn" && /may already be spent/.test(state.caption)));
+  // The lead-in names the guessed output, and the notes say the ledger reaches one machine.
+  assert.ok(lesson.concepts.some((item) => item.title === "One machine" && /SQLite/.test(item.text)));
+  assert.match(read("book/learn/lead-ins.mjs"), /or a guess when the request has none/);
+});
+
 test("the tracing figure plays the example's trace: one parent, an activation under it and two attempts", (t) => {
   const out = python(["-m", "examples.36_tracing"]);
   if (out === null) return t.skip("python3 is not installed");

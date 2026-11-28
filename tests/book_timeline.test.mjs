@@ -51,5 +51,16 @@ test("equal stage spacing preserves every frame even when chapter lengths differ
   }
   const plan = flowTimeline("sessions");
   assert.deepEqual(plan.offsets.map(frame => timelinePosition(plan, frame)), [0, 100, 200]);
-  assert.deepEqual([99, 100, 199, 200, 300].map(value => timelineSeek(plan, value)), [10, 11, 13, 14, 23]);
+  assert.deepEqual([90, 99, 100, 166, 199, 200, 300].map(value => timelineSeek(plan, value)), [10, 11, 11, 13, 14, 14, 23]);
+});
+
+test("a press on a stage's dot lands on that stage's first frame, not the end of the stage before", () => {
+  // The track reads a press by its pixel: the dot's centre read 99.9916 in Shared Budget, and its left half less, so
+  // a press there landed on the last frame of the stage before, with the stage before still marked as current.
+  for (const plan of [timelinePlan(stages), flowTimeline("budget"), flowTimeline("sessions")]) {
+    plan.offsets.forEach((offset, stage) => {
+      for (const short of [0, 0.01, 2]) assert.equal(timelineSeek(plan, stage * 100 - short), offset, `${stage} - ${short}`);
+      assert.equal(timelineSeek(plan, stage * 100 + 2), offset);
+    });
+  }
 });

@@ -33,14 +33,14 @@ export function timelinePosition(plan, position) {
   return (stage + frame / Math.max(1, intervals)) * 100;
 }
 
+// The frame drawn nearest a place on the track. A stage's dot stands where its first frame is drawn, and a press on
+// the dot lands on that frame: the track reads a press by its pixel, so a press on the dot's centre or its left half
+// reads just short of the stage, which is nearer the stage's first frame than the last frame of the stage before.
 export function timelineSeek(plan, value) {
-  const total = plan.stages.length;
-  if (value >= total * 100) return plan.end;
-  const progress = Math.max(0, value) / 100;
-  const stage = Math.floor(progress);
-  const frames = plan.stages[stage].frames;
-  const intervals = frames - (stage === total - 1 ? 1 : 0);
-  return plan.offsets[stage] + Math.min(frames - 1, Math.round((progress - stage) * intervals));
+  let nearest = 0;
+  for (let frame = 1; frame <= plan.end; frame++)
+    if (Math.abs(timelinePosition(plan, frame) - value) < Math.abs(timelinePosition(plan, nearest) - value)) nearest = frame;
+  return nearest;
 }
 
 export const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
