@@ -516,7 +516,7 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.match(code, /Tool\('run_program', f'Run bounded Python-subset code using tools: \{listed\}\./);
   assert.match(here["How it learns the tools"], /^Their names\. From run_program’s description/);
   assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
-  assert.equal(here["What returns to the context"], "result and call count");
+  assert.equal(here["What returns to the context"], "Result and call count. What the calls returned stays out.");
   assert.ok(code.includes("not an operating-system sandbox") && here["Where it runs"].includes("no operating-system sandbox"));
   // Nowhere does a failure undo the calls before it, as the lesson's note on the call limit says of this runtime.
   const failed = table.rows.find(([point]) => point === "Earlier calls, when one fails").slice(1).map(plain);

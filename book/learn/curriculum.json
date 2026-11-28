@@ -2545,7 +2545,7 @@
             ],
             [
               "What returns to the context",
-              "**result and call count**",
+              "**Result and call count.** What the calls returned stays out.",
               "**What the code logs.** Cloudflare’s SDK also returns the final value.",
               "**What the code prints.** The tool results it read stay out."
             ],
@@ -2624,7 +2624,7 @@
         },
         {
           "source": "Pi",
-          "title": "Pi: scripts that call tools and models",
+          "title": "Pi: scripts that call its tools",
           "note": "Codemode",
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/codemode.md"
         },
