@@ -11,6 +11,14 @@ the same reservations. SQLite transactions serialize admission across threads
 and processes. Reopening a scope requires the same limit; a new scope is a new
 allowance, not a continuation of the old one.
 
+The scope reaches only the processes that open the same file on one machine,
+including containers there that mount it. A child on another machine, or in a
+container without that file, is outside the allowance. Do not put the ledger on
+a network file system: SQLite's file locking is not reliable there (see the
+[SQLite FAQ](https://www.sqlite.org/faq.html#q5)), so two hosts could both admit
+against the same remaining tokens. Sharing one allowance across machines needs a
+ledger behind a server that every machine reaches.
+
 Before dispatch, reserve estimated input plus the requested output cap, then
 mark the reservation started. Known usage settles the attempt and releases its
 unused reservation. A reservation cancelled before start can be released. An
@@ -72,6 +80,15 @@ request has no explicit cap, `reserve_output` is an estimate; it does not add a
 cap to the wire request. `estimate(body)` may supply a model-specific estimate.
 The callback sees a copy of the actual request body, without connection keys.
 Cached tokens are not subtracted from reported total tokens.
+
+`prompt_tokens` and `input_tokens` must count every input token, cached ones
+included. OpenAI's Chat Completions and Responses APIs report them that way,
+with cached tokens as a detail inside the count. Anthropic's Messages API does
+not: its `input_tokens` is the uncached input only, and
+`cache_creation_input_tokens` and `cache_read_input_tokens` are reported beside
+it. The native `Client` speaks only `chat/completions`; a client for the Messages
+API adds those two fields to `input_tokens` before usage reaches the ledger, or
+cached input goes uncounted and the scope admits more than its allowance.
 
 `Client` calls its observer on every retry, after local request construction
 and before network I/O. An admission exception prevents that attempt entirely.
