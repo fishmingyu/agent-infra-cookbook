@@ -6431,17 +6431,8 @@
               "path": null
             },
             {
-              "label": "MAP-Elites grid: 6 routes, one per block, and g17 arrives",
-              "description": "One route ends in each of six blocks; g17 goes up, right past the wall’s end, up and left to the mail room.",
-              "ends": {
-                "0,0": 1,
-                "0,2": 1,
-                "2,0": 1,
-                "3,2": 1,
-                "4,0": 1,
-                "4,2": 1
-              },
-              "blocks": 2,
+              "label": "MAP-Elites grid: g17’s route to the mail room",
+              "description": "g17 goes up, right past the wall’s end, up and left to the mail room, turning at four squares.",
               "path": [
                 [
                   0,
@@ -6470,8 +6461,101 @@
               ]
             }
           ],
-          "legend": "A number is how many kept routes end on that square; dashed lines bound the grid’s blocks.",
-          "note": "g17 came from g9, at the wall’s far end, which scored **half what g1 did** under the wall. In the grid g9 only had to beat g7 in its own block, where a pool ranked by score keeps drawing g1 and its kin: g9 is a **stepping stone**. On 100 more seeds the grid reached the mail room 67 times, the open archive 15. AlphaEvolve’s program database is inspired by MAP-Elites and island models; OpenEvolve keeps a grid by code length and diversity."
+          "legend": "On the open archive’s plan a number is how many kept routes end on that square. The feature map holds the grid’s one route per block, its id and score over the ones it replaced; g17’s line is in blue.",
+          "note": "Both databases keep routes past the wall’s end: the open archive holds five there. They differ in **the draw**. Ranked by score, the open archive took a parent from past the wall’s end for **3 of its 38 proposals**; drawing every block alike, the grid did for **19**, and g17 came of that line. On 100 more seeds the grid reached the mail room 67 times, the open archive 15. AlphaEvolve’s program database is inspired by MAP-Elites and island models.",
+          "map": {
+            "title": "Feature map: the 2 by 2 block where a route ends",
+            "description": "Top row g17 0.95, g38 0.75, g12 0.56 over g11 0.47; bottom row g1 0.79, g28 0.48, g9 0.38 over g7 0.28.",
+            "columns": 3,
+            "rows": 2,
+            "cells": {
+              "0,0": [
+                [
+                  "g17",
+                  0.95
+                ]
+              ],
+              "1,0": [
+                [
+                  "g38",
+                  0.75
+                ]
+              ],
+              "2,0": [
+                [
+                  "g11",
+                  0.47
+                ],
+                [
+                  "g12",
+                  0.56
+                ]
+              ],
+              "0,1": [
+                [
+                  "g1",
+                  0.79
+                ]
+              ],
+              "1,1": [
+                [
+                  "g28",
+                  0.48
+                ]
+              ],
+              "2,1": [
+                [
+                  "g7",
+                  0.28
+                ],
+                [
+                  "g9",
+                  0.38
+                ]
+              ]
+            },
+            "line": [
+              "g1",
+              "g9",
+              "g11",
+              "g12",
+              "g17"
+            ]
+          }
+        },
+        {
+          "kind": "comparison",
+          "title": "The same grid on other axes",
+          "columns": [
+            "What makes a cell",
+            "Reached the mail room, of 100 seeds"
+          ],
+          "rows": [
+            [
+              "The block where a route ends: as above",
+              "**67.** A route past the wall’s end has a block of its own."
+            ],
+            [
+              "The rightmost column a route reaches",
+              "**43.** A route that went right and came back under the wall scores higher, and takes the column."
+            ],
+            [
+              "The number of legs",
+              "**7.** Every length’s best route ends under the wall or at the printer."
+            ],
+            [
+              "Code length, in 10 bins of 70 characters",
+              "**0.** Every route is about as long, so the grid is one or two cells."
+            ],
+            [
+              "No grid: the open archive",
+              "**15.** It keeps every route and draws by score."
+            ]
+          ],
+          "footer": [
+            "The axes are yours",
+            "A grid helps only along an axis that tells the trap from the way out; code length and diversity, OpenEvolve’s defaults, know nothing of the wall."
+          ]
         },
         {
           "kind": "context",

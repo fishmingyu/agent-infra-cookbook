@@ -63,9 +63,8 @@ off, large enough to read at a glance, and goes when it does, so only one
 name is ever shown. Under Tools stand the tools it holds, a tool a line: in
 Discover the stream that ends in Tools puts the server's two there beside the
 local one, one after the other, and in Call Tools holds all three. A stream is a thin solid line of
-the accent in a glow that falls away evenly, made of blurred copies of the
-line, and it is uncovered from end to end behind one head of light with a
-fading tail. Nothing along it repeats, so it never reads as a dashed line. It starts
+the accent, uncovered from end to end; nothing glows, as in every figure. Nothing along it repeats, so it never
+reads as a dashed line. It starts
 at the side of the part it leaves, which is not marked. Each part it then
 meets it runs along that part's own border, over it and under it at
 once, with no gap between the two, and goes on from its far side, so the
@@ -612,7 +611,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 43 · Final state | The harness, the getter, the evaluator and its checkpoints, named before the figure; the scores of the null agents and a shortcut; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score, with the harness and the provider as variables | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
 | 45 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
 | 46 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
-| 47 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
+| 47 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
 | 48 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part

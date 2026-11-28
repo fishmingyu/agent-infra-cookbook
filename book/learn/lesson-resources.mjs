@@ -208,9 +208,30 @@ function floorPlan(floor, { ends = {}, blocks = 0, path = null }) {
   const lines = blocks ? across(w, SQUARE).map((x) => `<line class="floor-block" x1="${x}" y1="0" x2="${x}" y2="${
     h * SQUARE}"/>`).join("") + across(h, SQUARE).map((y) => `<line class="floor-block" x1="0" y1="${y}" x2="${
     w * SQUARE}" y2="${y}"/>`).join("") : "";
-  const route = path ? `<polyline class="floor-route" points="${path.map(centre).join(" ")}"/>` : "";
+  // The route that arrived, with a small dot where it turns, so its corners do not read as routes of their own.
+  const route = path ? `<polyline class="floor-route" points="${path.map(centre).join(" ")}"/>${path.slice(1, -1)
+    .map((point) => `<circle class="floor-turn" cx="${centre(point).split(",")[0]}" cy="${centre(point).split(",")[1]}"
+      r="4"/>`).join("")}` : "";
   return `<svg class="floor-plan" viewBox="-1 -1 ${w * SQUARE + 2} ${h * SQUARE + 2}" aria-hidden="true">${squares}${
     lines}${route}${counts}</svg>`;
+}
+
+// A grid's feature map, apart from the floor: one cell for each block, its elite's id and score over those it
+// replaced, struck out; the ids on the line to the route that arrived are in the accent.
+function featureMap(map) {
+  const line = new Set(map.line ?? []);
+  const id = (name) => `<span class="${line.has(name) ? "is-line" : ""}">${name}</span>`;
+  const cells = [...Array(map.rows)].flatMap((_, y) => [...Array(map.columns)].map((_, x) => {
+    const held = map.cells[`${x},${y}`] ?? [];
+    const [elite, ...replaced] = [...held].reverse();
+    const shown = elite ? `<b>${id(elite[0])} ${elite[1].toFixed(2)}</b>` : "";
+    return `<div class="feature-cell${elite ? "" : " is-empty"}">${shown}${
+      replaced.map(([name, score]) => `<s>${id(name)} ${score.toFixed(2)}</s>`).join("")}</div>`;
+  })).join("");
+  const said = `${plain(map.title)}: ${plain(map.description)}`.replace(/"/g, "&quot;");
+  return `<figure class="floor-panel feature-panel" role="img" aria-label="${said}"><figcaption>${
+    emphasis(map.title)}</figcaption>
+    <div class="feature-map" style="--columns:${map.columns}">${cells}</div></figure>`;
 }
 
 function floor(block) {
@@ -218,7 +239,8 @@ function floor(block) {
     plain(panel.label).replace(/"/g, "&quot;")}: ${plain(panel.description).replace(/"/g, "&quot;")}">
       <figcaption>${emphasis(panel.label)}</figcaption>${floorPlan(block.floor, panel)}</figure>`).join("");
   return `<section class="resource-floor"><h2>${emphasis(block.title)}</h2>
-    ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="floor-panels">${panels}</div>
+    ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="floor-panels">${panels}${
+    block.map ? featureMap(block.map) : ""}</div>
     ${block.legend ? `<p class="floor-legend">${emphasis(block.legend)}</p>` : ""}
     ${block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
 }
