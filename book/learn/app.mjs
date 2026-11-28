@@ -4,6 +4,7 @@ import {
   lessonNumber,
   migrateProgress,
   nextLesson,
+  numberedLessons,
   onGitHub,
   pathProgress,
   reportPage,
@@ -314,9 +315,11 @@ function sidebar() {
 }
 
 function home() {
-  const { completed, total, numbers } = pathProgress(coursePages(), progress);
+  const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
-  const parts = unitPages(coursePages(), coursePages().find((lesson) => lesson.unit));
+  // The lessons taught in parts, by number: "02 and 19".
+  const units = numberedLessons(coursePages()).filter((pages) => pages.length > 1)
+    .map((pages) => lessonNumber(coursePages(), pages[0]).slice(0, 2));
   const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
@@ -344,11 +347,12 @@ function home() {
           <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
         >
       </div>
-      ${numbers < total
+      ${units.length
         ? html`<p class="path-note">
-            ${total} lessons, numbered 01 to ${String(numbers).padStart(2, "0")}: the parts of a unit share its number,
-            as ${lessonNumber(coursePages(), parts[0])} and ${lessonNumber(coursePages(), parts[1])} do, and each part
-            counts as a lesson.
+            ${units.length > 1
+              ? `Lessons ${units.slice(0, -1).join(", ")} and ${units.at(-1)} come`
+              : `Lesson ${units[0]} comes`}
+            in parts, each marked on its own; such a lesson counts as completed when all its parts are.
           </p>`
         : ""}
       ${curriculum.groups

@@ -1,6 +1,6 @@
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { ICONS } from "./elements.mjs";
-import { lessonNumber } from "./learning-path.mjs";
+import { lessonNumber, numberedLessons } from "./learning-path.mjs";
 import { MARKS, mark } from "./marks.mjs";
 
 const esc = (s) =>
@@ -827,11 +827,13 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done
   const [, groundTop, ground] = art.match(/class="e-region is-ground" x="\S+" y="(\S+)" width="\S+" height="(\S+)"/).map(Number);
   // The axis ends on the whole runtime: a node after the last stage, reached only when the whole runtime is shown.
   const reached = shown + 1;
-  // How many of a stage's lessons the reader has completed, after its name; a finished stage's count is in green.
+  // How many of a stage's lessons the reader has completed, after its name; a finished stage's count is in green. A
+  // lesson counts by its number, as the sidebar's counter does: one taught in parts is completed when every part is.
   const count = (pages) => {
-    const finished = pages.filter((lesson) => done.has(lesson.id)).length;
-    return pages.length ? ` <span class="map-stage-count${finished === pages.length ? " is-done" : ""}">${
-      finished}/${pages.length}<span class="sr-only"> completed</span></span>` : "";
+    const numbered = numberedLessons(pages);
+    const finished = numbered.filter((unit) => unit.every((lesson) => done.has(lesson.id))).length;
+    return numbered.length ? ` <span class="map-stage-count${finished === numbered.length ? " is-done" : ""}">${
+      finished}/${numbered.length}<span class="sr-only"> completed</span></span>` : "";
   };
   const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage"
       style="--over:${groundTop - top};--ground:${ground};--under:${total - ground - (groundTop - top)};--stages:${

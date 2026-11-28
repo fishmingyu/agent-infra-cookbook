@@ -196,18 +196,22 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     assert [numbers[page['id']] for page in pages[:4]] == ['01', '02-a', '02-b', '03']
     assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
     # The counts the guide states are the course's own: a lesson added or moved fails here until the guide follows.
-    core = [page for page in pages if page['path'] != 'deep-dive']
-    minutes = round(sum(page['minutes'] for page in core), -1)
-    assert f"one course of {len(pages)} lessons in ten stages" in guide
-    assert f"They are numbered 01 to {numbers[pages[-1]['id']][:2]}:" in guide
+    # A lesson counts by its number, so a lesson in parts counts once; minutes count every part.
+    numbered = [page for page in pages if 'parent' not in page]
+    core = [page for page in numbered if page['path'] != 'deep-dive']
+    minutes = round(sum(page['minutes'] for page in pages if page['path'] != 'deep-dive'), -1)
+    assert numbers[pages[-1]['id']][:2] == f"{len(numbered):02}"
+    assert f"one course of {len(numbered)} lessons in ten stages, read in order and numbered 01 to {len(numbered)}." \
+        in guide
     assert f"**Core lessons:** {len(core)} lessons, the introduction and {len(core) - 1} more, about {minutes}" in guide
-    assert f"**Optional deep dives:** {len(pages) - len(core)} lessons" in guide
+    assert f"**Optional deep dives:** {len(numbered) - len(core)} lessons" in guide
     for position, lesson in enumerate(pages):
         assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide
         if 'parent' in lesson:
             # A part comes right after its unit, in the same stage, and the unit has a name for its row.
             unit = next(page for page in pages[:position] if page['id'] == lesson['parent'])
-            assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group']
+            assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group'] \
+                and unit['path'] == lesson['path']
             assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for the book's contract tests")

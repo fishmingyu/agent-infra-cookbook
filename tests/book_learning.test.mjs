@@ -7,6 +7,7 @@ import {
   lessonNumber,
   migrateProgress,
   nextLesson,
+  numberedLessons,
   pathProgress,
   resumeLesson,
   searchFields,
@@ -89,14 +90,15 @@ test("every lesson's page has a body: a panel of its own, its resources, a time 
   for (const lesson of curriculum.lessons.filter((item) => item.resources)) assert.ok(lesson.id in films, lesson.id);
 });
 
-test("progress counts every lesson, and saved ids survive reordering", () => {
+test("progress counts every lesson by its number, and saved ids survive reordering", () => {
   const lessons = curriculum.lessons;
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
   // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
-  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: lessons.length,
-    numbers: lessons.filter(item => !item.parent).length,
+  // Message History is one part of Messages, which counts once System Prompt is done too; minutes count every part.
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 2, total: lessons.filter(item => !item.parent).length,
     minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
+  assert.equal(pathProgress(lessons, { completed: [...progress.completed, "system"] }).completed, 3);
   assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
   const completed = lessons.map((item) => item.id);
@@ -170,21 +172,21 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, curriculum.lessons.length + 1);
-  // A unit's parts share its number, so the count is larger than the last lesson's number, which the book shows too.
-  const { numbers, total } = pathProgress(pages, fresh);
-  assert.equal(String(numbers).padStart(2, "0"), lessonNumber(pages, pages.at(-1)).slice(0, 2));
-  assert.equal(total - numbers, pages.filter(page => page.parent).length);
+  // A lesson counts by its number, so the total is the last lesson's number, the one the book shows.
+  const { total } = pathProgress(pages, fresh);
+  assert.equal(String(total).padStart(2, "0"), lessonNumber(pages, pages.at(-1)).slice(0, 2));
+  assert.equal(total, numberedLessons(pages).length);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
   assert.equal(pathProgress(pages, sent).completed, 1);
   assert.equal(resumeLesson(pages, sent).id, "messages");
   // The introduction is done by sending, never by an id among the completions.
+  // Message History alone leaves Messages open, so the introduction and Saved Facts are the two.
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
-  assert.equal(pathProgress(pages, saved).completed, 3);
+  assert.equal(pathProgress(pages, saved).completed, 2);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, pages.length);
+  assert.equal(pathProgress(pages, allDone).completed, total);
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
