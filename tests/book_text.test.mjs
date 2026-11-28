@@ -106,7 +106,7 @@ test("the design notes and the reference name the lessons with resources by the 
   const { lessonNumber } = await import("../book/learn/learning-path.mjs");
   const pages = [course.introduction, ...course.lessons];
   const numbers = course.lessons.filter((lesson) => lesson.resources?.length).map((lesson) => Number(lessonNumber(pages, lesson)));
-  // Runs of three or more as a range: 06, 10, 13, 20, 22–33, 38–42 and 45–48.
+  // Runs of three or more as a range: 06, 10, 13, 20, 22–33, 39–43 and 45–48.
   const runs = [];
   for (const n of numbers) {
     const last = runs.at(-1);

@@ -20,7 +20,7 @@ from agent import Agent, Client
 from agent.ext.evaluation.budget import TokenLedger
 from agent.ext.scheduling.children import ChildDefinition, ChildJournal
 from agent.ext.recovery.requests import RequestJournal
-from agent.ext.evaluation.tracing import TraceHook, TraceJournal
+from agent.ext.long_running.tracing import TraceHook, TraceJournal
 from examples._offline import request_evidence_replies
 
 
