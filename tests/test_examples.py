@@ -778,7 +778,7 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
     import_module('examples.52_handoffs').main()
     policy = 'read_policy, transfer_to_triage, transfer_to_writer'
     writer = 'read_draft, add_to_draft, transfer_to_policy'
-    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
+    answer = ('It was rejected under the expense policy: hotel refunds need an itemised receipt, '
               'and a card statement is not one.')
     assert capsys.readouterr().out.splitlines() == [
         'you: Why was my hotel refund rejected?',

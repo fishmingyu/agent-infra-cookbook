@@ -25,7 +25,7 @@ you: Why was my hotel refund rejected?
   request 2  policy  4 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
              calls read_policy
   request 3  policy  6 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
-answer: It was rejected under the expense policy: hotel refunds need an itemized receipt, and a card statement is not one.
+answer: It was rejected under the expense policy: hotel refunds need an itemised receipt, and a card statement is not one.
 active role: policy
 you: Add it to the July report
   request 4  policy  8 messages  tools: read_policy, transfer_to_triage, transfer_to_writer
@@ -35,7 +35,7 @@ you: Add it to the July report
   request 6  writer  12 messages  tools: read_draft, add_to_draft, transfer_to_policy
 answer: Added it to the July report.
 active role: writer
-July report: It was rejected under the expense policy: hotel refunds need an itemized receipt, and a card statement is not one.
+July report: It was rejected under the expense policy: hotel refunds need an itemised receipt, and a card statement is not one.
 ```
 
 Scripted replies stand in for the model: each reads its role from the end of

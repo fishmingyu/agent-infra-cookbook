@@ -157,7 +157,7 @@ export const HANDOFF_ROLES = [
   ["writer", "You are writer. Change the July report with the draft tools, then say what changed.",
     ["read_draft", "add_to_draft", "transfer_to_policy"]],
 ];
-export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemized receipt, "
+export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemised receipt, "
   + "and a card statement is not one.", "Added it to the July report."];
 // A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
 // state, the next request and the reply's batch, one at a time.
@@ -685,7 +685,7 @@ export const lessonDiagrams = {
           request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
         }),
         frame("Policy calls **read_policy**, which only it has.", {
-          "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
+          "call-2": state("Saved", "ok", "→ hotel refunds need an itemised receipt, and a card statement is not one"),
         }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
         frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
           request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
