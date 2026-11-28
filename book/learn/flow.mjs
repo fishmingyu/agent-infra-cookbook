@@ -874,26 +874,28 @@ const sessions = {
 // One conversation, forked. The messages stand in storage as a tree; a session is an id that points at the last
 // message it holds. A fork is a new id at an earlier message: what it adds hangs from there, and the first
 // session's messages are untouched. A rewind moves an id back along its own line and removes nothing.
-// A message is a card 200 wide; a line runs from one card's edge to the next.
-const NODE = { x: [140, 390, 640, 890], first: 126, second: 216 };
-const EDGE = 100;
+// A message is a card `card` wide on a row at `rows`; a line runs from one card's edge to the next, starting `under`
+// the first row's centre where it goes down to the fork, and a session's id stands over the first row, between the
+// rows or under the second (`ids`). On a phone the tree is drawn narrower (the `phone` layout): its cards 136 wide,
+// each role over its words, 40 apart, so the first two messages, which both sessions share, stand whole together in
+// a phone's view, where two cards 200 wide could not (R10C-02).
 const pointer = (id) => `<span class="flow-pill is-pointer">${id}</span>`;
-const branches = {
+const branchScene = ({ x, card, rows: [first, second], under, ids: [above, between, below], size, box }) => ({
   title: "One Conversation, Two Sessions",
   timeline: true,
   frameMs: 1700,
-  size: [1030, 300],
+  size,
   parts: [],
-  focus: [{ id: "storage", label: "Storage", box: [20, 20, 990, 260], labelAt: 44, family: "data" }],
+  focus: [{ id: "storage", label: "Storage", box, labelAt: 44, family: "data" }],
   gates: [],
   lanes: [
-    { label: "", y: NODE.first, from: NODE.x[0] + EDGE, to: NODE.x[1] - EDGE },
-    { label: "", y: NODE.first, from: NODE.x[1] + EDGE, to: NODE.x[2] - EDGE, of: "later" },
-    { label: "", y: NODE.first, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "later" },
-    { label: "", x: NODE.x[1], from: NODE.first + 18, to: NODE.second, of: "fork", plain: true },
-    { label: "", y: NODE.second, from: NODE.x[1], to: NODE.x[2] - EDGE, of: "fork" },
+    { label: "", y: first, from: x[0] + card / 2, to: x[1] - card / 2 },
+    { label: "", y: first, from: x[1] + card / 2, to: x[2] - card / 2, of: "later" },
+    { label: "", y: first, from: x[2] + card / 2, to: x[3] - card / 2, of: "later" },
+    { label: "", x: x[1], from: first + under, to: second, of: "fork", plain: true },
+    { label: "", y: second, from: x[1], to: x[2] - card / 2, of: "fork" },
     // The line to the fork's reply is drawn with the reply, never before it, toward an empty place.
-    { label: "", y: NODE.second, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "forkReply" },
+    { label: "", y: second, from: x[2] + card / 2, to: x[3] - card / 2, of: "forkReply" },
   ],
   things: {
     u1: messages(said("user", "Write a toast")),
@@ -913,29 +915,35 @@ const branches = {
       hide: ["fork", "forkReply"],
       frames: [
         { caption: "Session 1 points at the last of four messages.", about: ["a2", "first"],
-          u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
-          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
-          u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
-          first: { at: [NODE.x[3], 86], show: true }, second: hidden(NODE.x[1], 86) },
-        { caption: "A fork starts session 2 at the first draft.", second: { at: [NODE.x[1], 166], show: true } },
-        { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
+          u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
+          u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
+          u3: hidden(x[1], second), a3: hidden(x[2], second),
+          first: { at: [x[3], above], show: true }, second: hidden(x[1], above) },
+        { caption: "A fork starts session 2 at the first draft.", second: { at: [x[1], between], show: true } },
+        { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [x[2], second], show: true }, second: { at: [x[2], below] } },
         { caption: "The model answers with a short draft; session 1 still ends at the formal one.", hide: [],
-          a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
+          a3: { at: [x[3], second], show: true }, second: { at: [x[3], below] } },
       ],
     },
     {
       name: "Rewind",
       frames: [
         { caption: "Both sessions share the first two messages.", about: ["u1", "a1"],
-          u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
-          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
-          u3: { at: [NODE.x[2], NODE.second], show: true }, a3: { at: [NODE.x[3], NODE.second], show: true },
-          first: { at: [NODE.x[3], 86], show: true }, second: { at: [NODE.x[3], 256], show: true } },
-        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [NODE.x[1], 86] } },
+          u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
+          u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
+          u3: { at: [x[2], second], show: true }, a3: { at: [x[3], second], show: true },
+          first: { at: [x[3], above], show: true }, second: { at: [x[3], below], show: true } },
+        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [x[1], above] } },
         { caption: "The messages after it stay in storage.", off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
   ],
+});
+const branches = {
+  ...branchScene({ x: [140, 390, 640, 890], card: 200, rows: [126, 216], under: 18, ids: [86, 166, 256],
+    size: [1030, 300], box: [20, 20, 990, 260] }),
+  layouts: { phone: branchScene({ x: [108, 284, 460, 636], card: 136, rows: [135, 237], under: 29,
+    ids: [84, 186, 288], size: [744, 316], box: [20, 20, 704, 296] }) },
 };
 
 // The compaction figure draws messages to scale: a unit of a request is PX wide, and a message too short to see is
@@ -3424,9 +3432,16 @@ const geometry = (scene) => ({
 
 export const hasFlow = (id) => id in FLOWS;
 
+// The scene a figure draws in a layout: one of its own `layouts`, as Branches' phone, or Sessions' overview or
+// expanded comparison (session-layouts.mjs); with none, the scene as it stands.
+const sceneOf = (id, layout) => !layout ? FLOWS[id] : FLOWS[id].layouts?.[layout] ?? sessionLayout(FLOWS[id], layout);
+// The layout a figure is drawn in where none is asked for: Sessions' overview, and a figure's phone layout on a phone.
+export const flowLayout = (id) => id === "sessions" ? "overview"
+  : FLOWS[id]?.layouts?.phone && globalThis.matchMedia?.(PHONE_QUERY).matches ? "phone" : undefined;
+
 // How every thing stands after frame `to` of stage `stage`: the frames before it, applied in order.
-export function flowState(id, stage, to, { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  return stateFor(layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id], stage, to);
+export function flowState(id, stage, to, { layout = flowLayout(id) } = {}) {
+  return stateFor(sceneOf(id, layout), stage, to);
 }
 
 // A metric's value is its text, or [text, tone] with a tone of "ok", "warn" or "bad".
@@ -3497,8 +3512,8 @@ export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[
 
 // When each change moves as the figure goes from frame `from` to frame `to`, counted along its timeline: `play` for
 // Play and the next-frame button, `jump` for a seek, `settle` for reduced motion (flow-motion.mjs).
-export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+export function flowMotionPlan(id, from, to, mode = "play", { layout = flowLayout(id) } = {}) {
+  const scene = sceneOf(id, layout);
   const plan = flowTimeline(id);
   const [a, b] = [timelineFrame(plan, from), timelineFrame(plan, to)];
   return planFlowMotion(stateFor(scene, a.stage, a.frame), stateFor(scene, b.stage, b.frame),
@@ -3508,9 +3523,9 @@ export function flowMotionPlan(id, from, to, mode = "play", { layout = id === "s
 // What the figure keeps in view as it goes from frame `from` to frame `to`, where its stage scrolls inside the card
 // (flow-motion.mjs `flowFocus`): a span of the stage's x, with `widths` giving each thing's width. With a `from` of
 // null, what frame `to` is about, as the figure opens on it (`flowSubject`).
-export function flowFocusAt(id, from, to, widths = {}, { layout = id === "sessions" ? "overview" : undefined,
+export function flowFocusAt(id, from, to, widths = {}, { layout = flowLayout(id),
   view = null } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+  const scene = sceneOf(id, layout);
   const plan = flowTimeline(id);
   const b = timelineFrame(plan, to);
   const after = stateFor(scene, b.stage, b.frame);
@@ -3533,8 +3548,8 @@ const partLabel = (label, kind, as) => kind === "pane"
 // the place's own steps. Nothing leads from one place to the next.
 const placeControls = (frames) => transportMarkup({ end: frames - 1, step: "step" });
 
-export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+export function flowMarkup(id, { layout = flowLayout(id) } = {}) {
+  const scene = sceneOf(id, layout);
   const viewId = layout ? `${id}-${layout}` : id;
   // The stage ends at its lowest box, so the sentence under the figure stands as far under it in every figure.
   const [width, size] = scene.size;
@@ -3640,10 +3655,33 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
 }
 
-export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
+// Mounts the figure `flowMarkup` drew in `root`, in the layout it was drawn in (its `data-layout`) unless `layout`
+// names one. A figure with a phone layout, as Branches, is drawn again, at the stage it stands at, where the screen
+// crosses a phone's width. Returns a function that stops it.
+export function mountFlow(root, id, { layout } = {}) {
   const el = root.querySelector(".flow");
   if (!el) return;
-  const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
+  if (layout !== undefined || !FLOWS[id].layouts?.phone) return mountScene(el, id, layout ?? el.dataset.layout);
+  const phone = matchMedia(PHONE_QUERY);
+  let figure = el, release = mountScene(el, id, el.dataset.layout);
+  const redraw = () => {
+    release();
+    const outer = figure.closest(".figure-block") ?? figure;
+    outer.insertAdjacentHTML("afterend", flowMarkup(id));
+    const next = outer.nextElementSibling;
+    outer.remove();
+    figure = next.matches(".flow") ? next : next.querySelector(".flow");
+    release = mountScene(figure, id, figure.dataset.layout);
+  };
+  phone.addEventListener("change", redraw);
+  return () => {
+    phone.removeEventListener("change", redraw);
+    release();
+  };
+}
+
+function mountScene(el, id, layout) {
+  const scene = sceneOf(id, layout);
   const viewId = layout ? `${id}-${layout}` : id;
   const stages = flowStages(id);
   const last = stages.length - 1;

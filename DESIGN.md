@@ -561,7 +561,9 @@ in the configuration column. Status uses text as well as semantic colour.
   no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
   them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
   so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
-  could not, the layout changes, not the follow. The glide stops wherever the reader scrolls. A film's change
+  could not, the layout changes, not the follow, as Branches draws its tree narrower on a phone, its messages' roles
+  over their words, so the two messages both sessions share stand whole in one view. The glide stops wherever the
+  reader scrolls. A film's change
   is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
   in the held foot over the transport on a phone, as a lesson diagram's sentence does, and its panes as tall as what
   they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each

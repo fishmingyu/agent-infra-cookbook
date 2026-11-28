@@ -375,6 +375,49 @@ test("on a phone what is wider than the view keeps its start in view, and the na
   assert.ok(shows(followLeft(onPhone(refused), { ...PHONE, left: 115 }) ?? 115, 20, 245));
 });
 
+test("on a phone Branches draws its tree narrower, so the two messages both sessions share show whole together", () => {
+  // Frame 5 says both sessions share the first two messages. At 0.8 a phone's view, 346px with a 28px fade at its
+  // right, held only the first of two cards 200 wide, 250 apart: "assistant F…" stood under the fade (R10C-02).
+  const desktop = flowState("branches", 1, 0), phone = flowState("branches", 1, 0, { layout: "phone" });
+  assert.equal(phone.caption, "Both sessions share the first two messages.");
+  assert.deepEqual(phone.about, ["u1", "a1"]);
+  const [u1, a1] = [desktop.things.u1.at[0], desktop.things.a1.at[0]];
+  assert.ok((a1 - u1 + 200) * 0.8 > 346 - 28);
+  // The phone's layout is the same tree, frame by frame, drawn narrower: cards 136 wide, 40 apart, each role over its
+  // words, the lines from one card's edge to the next.
+  const plan = flowTimeline("branches");
+  for (let to = 0; to <= plan.end; to++) {
+    const stage = plan.offsets.findLastIndex((offset) => offset <= to), frame = to - plan.offsets[stage];
+    const [wide, narrow] = [flowState("branches", stage, frame), flowState("branches", stage, frame, { layout: "phone" })];
+    assert.deepEqual([narrow.caption, narrow.hide, narrow.off, narrow.about], [wide.caption, wide.hide, wide.off, wide.about]);
+    for (const [key, thing] of Object.entries(wide.things))
+      assert.deepEqual([narrow.things[key].show, narrow.things[key].is], [thing.show, thing.is], `${to} ${key}`);
+  }
+  const css = read("tools-walkthrough.css");
+  assert.match(css, /\.flow\[data-flow="branches"\]\[data-layout="phone"\] \.flow-card\.is-message \{ width: 136px; \}/);
+  assert.match(css, /\[data-layout="phone"\] \.flow-card\.is-message \.flow-row \{\n {2}flex-direction: column;/);
+  const [p1, p2] = [phone.things.u1.at[0], phone.things.a1.at[0]];
+  assert.equal(p2 - p1, 136 + 40);
+  // However the reader reaches frame 5, by a step, Play or a seek from any frame, and wherever the view stood, it
+  // shows both cards whole, clear of the fade: the stage is 744 wide, at 0.8 after 20px of padding.
+  const widths = { u1: 136, a1: 136, u2: 136, a2: 136, u3: 136, a3: 136, first: 92, second: 92 };
+  const view = { width: 346, max: 744 * 0.8 + 40 - 346 };
+  const screen = (x) => 20 + x * 0.8;
+  const onScreen = (focus) => ({ ...focus, span: focus.span.map(screen), whole: (focus.whole ?? focus.span).map(screen),
+    last: focus.last.map(screen), head: screen(focus.head), move: focus.move && { ...focus.move, source: focus.move.source.map(screen) } });
+  for (let from = 0; from <= plan.end; from++) {
+    if (from === 4) continue;
+    for (const left of [0, view.max / 2, view.max]) {
+      const at = followLeft(onScreen(flowFocusAt("branches", from, 4, widths, { layout: "phone" })), { ...view, left }) ?? left;
+      assert.ok(screen(p1 - 68) >= at && screen(p2 + 68) <= at + 346 - 28, `from ${from}, left ${left}: ${at}`);
+    }
+  }
+  // A phone draws it so from the start, and the figure is drawn again where the screen crosses a phone's width.
+  const flow = read("flow.mjs");
+  assert.match(flow, /FLOWS\[id\]\?\.layouts\?\.phone && globalThis\.matchMedia\?\.\(PHONE_QUERY\)\.matches \? "phone" : undefined/);
+  assert.match(flow, /phone\.addEventListener\("change", redraw\);/);
+});
+
 test("on a phone a flow figure opens on what its first frame is about, and a frame that moves nothing keeps its subject", () => {
   // Each figure whose first frame names a part or a thing past a phone's view opens on it (R3-C8, R3-S5, N-E12): the
   // user's task in Workspace Tools' Context, the harness, the parent run, the system prompt.
