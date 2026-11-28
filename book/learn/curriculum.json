@@ -6,7 +6,7 @@
       "label": "Basic Agent",
       "description": "Follow a request from the model’s proposal to a checked tool result.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
-      "checkpoint": "Trace one proposed expense lookup through decoding, execution and the next request."
+      "checkpoint": "Trace one proposed expense lookup through parsing, execution and the next request."
     },
     {
       "id": "context",
@@ -26,8 +26,8 @@
       "id": "safety",
       "label": "Safety and Permissions",
       "description": "Constrain what a run can do with approval, permissions and a sandbox, even when a page it reads gives orders.",
-      "milestone": "The assistant writes a report file only after approval, and only to a destination its user may write.",
-      "checkpoint": "For the command that writes the report, say what approval asks the user, what the run’s permissions allow and what the sandbox keeps the command from reaching."
+      "milestone": "The assistant writes a report file only with a program its user may run, asks first wherever no sandbox bounds the command, and its sandbox keeps the write inside the project.",
+      "checkpoint": "For the command that writes the report, say whether approval asks the user, what the run’s permissions allow and what the sandbox keeps the command from reaching."
     },
     {
       "id": "tools-at-scale",
@@ -40,14 +40,14 @@
       "id": "multi-agent",
       "label": "Multi-Agent",
       "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, and coordinate a team over shared results.",
-      "milestone": "Workers draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
-      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why a worker that read an old revision cannot overwrite a newer report."
+      "milestone": "Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
+      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why an agent that read an old revision cannot overwrite a newer report."
     },
     {
       "id": "long-running",
       "label": "Long-Running Work",
       "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across worker processes.",
-      "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating a saved effect or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
+      "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
       "checkpoint": "For one report job, name the steps that need verified prerequisites, what the journal must hold so a restart repeats no effect, when a note you type reaches the model, what wakes the agent when no one is there, and which trace a restarted worker joins."
     },
     {
@@ -62,7 +62,7 @@
       "label": "Evaluation and Cost",
       "description": "Grade repeated trials by checking the state each run leaves behind. Reserve tokens from a shared budget before each model request.",
       "milestone": "The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance.",
-      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, check that the task’s tests fail without a fix and pass with the gold one, and say what the shared ledger does with a request whose cost is unknown."
+      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, check that the task’s FAIL_TO_PASS tests fail without a fix and pass with the gold one, and say what the shared ledger does with a request whose cost is unknown."
     },
     {
       "id": "self-improvement",
@@ -163,7 +163,7 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of every request**, so it holds across turns without being part of the conversation.",
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation.",
       "concepts": [],
       "source": "agent/loop.py",
       "code": [
@@ -291,7 +291,7 @@
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded. The code calls each request a turn; elsewhere a turn is one message of yours and the run that answers it."
         }
       ],
       "source": "agent/loop.py",
@@ -762,9 +762,9 @@
       "group": "context",
       "title": "Context Compaction",
       "short": "Context Compaction",
-      "summary": "Send a summary in place of old turns once the conversation no longer fits.",
+      "summary": "Send a summary in place of old turns before the conversation outgrows the window.",
       "minutes": 6,
-      "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
+      "takeaway": "Before a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
       "source": "agent/context/compaction.py",
       "code": [
@@ -1235,6 +1235,7 @@
         "agent/context/compaction.py::prefix_summary_request",
         "examples/55_prompt_cache.py::cached_prefix"
       ],
+      "codeAbout": "`prefix_summary_request` is the runtime’s. `cached_prefix` is the example’s stand-in for a provider’s cache: it counts the tokens of the longest start a request shares with an earlier one, which a real provider does on its side.",
       "codeSteps": {
         "First request": [
           "return best if best >= MINIMUM else 0"
@@ -1716,7 +1717,7 @@
       "concepts": [
         {
           "title": "One of four layers",
-          "text": "Anthropic stacks transcripts, notes, linked pages and **a small context every session loads**. This list is that top layer, so it stays short."
+          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. This list is that top layer, so it stays short."
         }
       ],
       "source": "agent/ext/memory/memory.py",
@@ -1909,8 +1910,8 @@
       "takeaway": "A server’s tools join a request with **no code written for them**: the MCP Client adapts each tool the server lists, and the model calls it **by name**, as it calls a local tool.",
       "concepts": [
         {
-          "title": "Approval still applies",
-          "text": "The application chooses which of a server’s tools to offer. A call still asks first, unless the application trusts the server and the tool says it only reads."
+          "title": "A call can ask first",
+          "text": "The application chooses which of a server’s tools to offer. A call asks first, as [Approval](#/lesson/safety/0) shows, unless the application trusts the server and the tool says it only reads."
         }
       ],
       "source": "agent/mcp/server.py",
@@ -1979,7 +1980,7 @@
           "text": "A tool’s `needs_approval` is true, false or a function of the call’s arguments, so one tool can ask about some calls and let the rest run."
         },
         {
-          "title": "A refusal is an answer",
+          "title": "A rejection is an answer",
           "text": "The model is told the call was rejected, and goes on from there."
         }
       ],
@@ -1989,7 +1990,7 @@
         "agent/tools/registry.py::ToolRegistry._run"
       ],
       "codeSteps": {
-        "Refuse": [
+        "Reject": [
           [
             "if isinstance(self.needs_approval, bool):",
             "return bool(self.needs_approval(arguments))"
@@ -2053,10 +2054,10 @@
         },
         {
           "title": "Each call is checked before it runs",
-          "text": "The rule looks at the call’s actual arguments. An unknown user or a failing rule denies."
+          "text": "The rule looks at the call’s actual arguments, in a before_tool hook the application adds. An unknown user or a failing rule denies."
         },
         {
-          "title": "Allowed calls still need approval",
+          "title": "Allowed calls go on to approval",
           "text": "A call the permissions allow still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
@@ -2108,7 +2109,7 @@
         "safety",
         "hooks"
       ],
-      "project": "Allow the report to be written only where its user may write.",
+      "project": "Let the report command start only the programs its user may run.",
       "referenceLabel": "Injection and authority"
     },
     {
@@ -2535,7 +2536,7 @@
             ],
             [
               "What limits it",
-              "**The language.** Checked whole before it runs; steps, calls and bytes are counted.",
+              "**The language.** Checked whole before it runs; instructions, calls and bytes are counted.",
               "**A sandbox.** Cloudflare’s isolate has no Internet, and its bindings hold the keys.",
               "**A sandbox.** The container has no Internet, and your app runs each call."
             ],
@@ -2581,7 +2582,7 @@
       "concepts": [
         {
           "title": "What a program may contain",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is refused unless the program can ask."
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is rejected unless the program can ask."
         },
         {
           "title": "Call limit",
@@ -2710,7 +2711,7 @@
             ],
             [
               "Together, one group",
-              "**After the slowest read.** The reads overlap."
+              "**After the whole group.** This runtime’s loop runs its calls one after another."
             ],
             [
               "In the background",
@@ -3014,7 +3015,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "A child gets **the task its parent sends** and works in a separate Session. Its answer goes back to the parent.",
+      "takeaway": "A child gets **the task its parent sends** and works in a separate Session, kept in memory. Its answer goes back to the parent.",
       "concepts": [
         {
           "title": "Starting a child",
@@ -3577,7 +3578,7 @@
               "What it sees",
               "**Its task.** Only messages the parent sends are added to it.",
               "**The whole conversation**",
-              "**Its own Session.** It is kept between tasks."
+              "**Its own Session.** It is kept in memory between runs."
             ],
             [
               "Work comes back",
@@ -3603,7 +3604,7 @@
         },
         {
           "title": "The cache restarts",
-          "text": "The role’s section sits in the **system prompt**, so at each handoff the cached prefix **ends there**, and the history after it is read again."
+          "text": "The role’s section sits in the **system prompt**, and its tools change with it. Tool definitions come first in a request, so the first request after a handoff reads **nothing** from the cache."
         }
       ],
       "source": "agent/ext/agents/handoffs.py",
@@ -3681,20 +3682,20 @@
             [
               "Appendix merged with the **introduction**",
               "**Revision 2.** It holds both sections.",
-              "**Completed.** The Board marks it with the write, in one operation."
+              "**Completed.** The Board marks it with the write, in one transaction."
             ]
           ]
         }
       ],
       "minutes": 10,
-      "takeaway": "The Board updates the shared report and marks the task complete **in one operation**, and it **refuses a write made over a newer report**.",
+      "takeaway": "The Board updates the shared report and marks the task complete **in one transaction**, and it **refuses a write made over a newer report**.",
       "concepts": [
         {
           "title": "Ownership",
-          "text": "The app **binds each worker’s identity** to its tools. Only the current owner can publish a claimed task."
+          "text": "The app **binds each agent’s identity** to its tools. Only the current owner can publish a claimed task."
         },
         {
-          "title": "Worker messages",
+          "title": "Messages between agents",
           "text": "A message stays in the recipient’s mailbox until they **acknowledge it**, even if they read it twice."
         }
       ],
@@ -3749,7 +3750,7 @@
         "subagents",
         "sessions"
       ],
-      "project": "Publish a worker’s report section against the current artifact revision.",
+      "project": "Publish an agent’s report section against the current revision of the shared report.",
       "referenceLabel": "Agent coordination"
     },
     {
@@ -3764,7 +3765,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "Teammates **keep their Sessions** between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. Each run that ends reaches the lead as an **idle notice** with its answer, and wakes the lead the same way.",
+      "takeaway": "Teammates **keep their Sessions** in memory between runs. A message waits in the recipient’s mailbox: an idle teammate **starts its next run** with it, and a busy one reads it before its next request. Each run that ends reaches the lead as an **idle notice** with its answer, and wakes the lead the same way.",
       "concepts": [
         {
           "title": "Who sent it",
@@ -3903,7 +3904,7 @@
         },
         {
           "title": "Earlier effects",
-          "text": "A revision **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
+          "text": "Revising a step **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
         }
       ],
       "source": "agent/ext/long_running/planning.py",
@@ -4026,12 +4027,12 @@
       "takeaway": "An **attempt** recorded with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
-          "title": "Retry permission",
+          "title": "Repeats allowed",
           "text": "The runtime retries within its limit only if the tool allowed repeats **before and after the restart**."
         },
         {
           "title": "Two different IDs",
-          "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognise the same write."
+          "text": "A **request ID** names one user submission, so a duplicate is not run twice. An **operation ID** lets the order system recognise the same write."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -4208,7 +4209,7 @@
         "durable",
         "safety"
       ],
-      "project": "Bind tomorrow’s approval to the original report send operation.",
+      "project": "Bind tomorrow’s approval to the original call that sends the report.",
       "referenceLabel": "Durable approvals"
     },
     {
@@ -4529,7 +4530,7 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "An always-on agent keeps **one session** and runs **one turn at a time**. A tick, an event or a finished child wakes it; what arrives during a turn **waits for the next one**.",
+      "takeaway": "An always-on agent keeps **one session** and runs **one turn at a time**, a turn being one run from a wake to its answer. A tick, an event or a finished child wakes it; what arrives during a turn **waits for the next one**.",
       "concepts": [
         {
           "title": "What a wake stores",
@@ -4692,8 +4693,8 @@
           8
         ],
         [
-          "if path.exists():",
-          9
+          "if admitted is not None and admitted['status'] == 'completed':",
+          4
         ],
         [
           "member = children.get(child)",
@@ -4797,7 +4798,7 @@
         ],
         [
           "if len(matches) == MAX_MATCHES or size + _size(entry) > MAX_READ:",
-          5
+          3
         ],
         [
           "if not matches:",
@@ -5482,7 +5483,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "The **file check** settles whether the report exists. The tool record explains the attempt.",
+      "takeaway": "The **outcome check** settles whether the report exists. The tool record explains the attempt.",
       "concepts": [
         {
           "title": "If the check breaks",
@@ -5871,8 +5872,8 @@
               "**τ²-bench [2.0.0](https://raw.githubusercontent.com/sierra-research/tau2-bench/main/CHANGELOG.md).** An LLM judges some checks; not comparable with 1.x."
             ],
             [
-              "**Which harness?**",
-              "**Pin the harness.** Scaffold, turn cap, effort, retries and network move the score.",
+              "**Which agent harness?**",
+              "**Pin the agent harness.** Scaffold, turn cap, effort, retries and network move the score.",
               "**Up to 29.9 points.** Terminal-Bench accuracy, with only the harness changed ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
             ],
             [
@@ -5897,14 +5898,14 @@
             ],
             [
               "**Who ran it?**",
-              "**Setups differ.** A vendor’s score uses its own harness and effort setting.",
+              "**Setups differ.** A vendor’s score uses its own agent harness and effort setting.",
               "**81.8% on OSWorld 2.1.** Partial credit, in Anthropic’s [Opus 5.5 post](https://www.anthropic.com/news/claude-opus-5-5); [Epoch](https://epoch.ai/benchmarks/osworld-2-1/review) rates 2.1 Flawed."
             ]
           ]
         }
       ],
       "minutes": 8,
-      "takeaway": "Grade **the state a run leaves**, with a checker that works out what it should be from the harness’s own parameters. Try the checker on **a null agent** and **a shortcut** before trusting a score.",
+      "takeaway": "Grade **the state a run leaves**, with an evaluator that works out what it should be from the harness’s own parameters. Try the evaluator on **a null agent** and **a shortcut** before trusting a score.",
       "concepts": [
         {
           "title": "Parameters per trial",
@@ -5925,6 +5926,7 @@
         "examples/65_final_state.py::July.observe",
         "examples/65_final_state.py::checkpoints"
       ],
+      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` reads the state the run leaves, and `checkpoints` grades it. The runtime’s `run_eval` calls the first two around each run.",
       "codeSteps": {
         "Draw": [
           "self.amounts = draw(trial)",
@@ -6093,7 +6095,7 @@
       "group": "self-improvement",
       "title": "Optimize the Prompt",
       "short": "Optimize the Prompt",
-      "summary": "The agent rewrites its system prompt; a held-out split decides what is kept.",
+      "summary": "The agent rewrites its prompt, kept only if its tasks improve and held-out ones hold.",
       "resources": [
         {
           "kind": "terms",
@@ -6326,7 +6328,7 @@
       "concepts": [
         {
           "title": "Self-written skills do not help",
-          "text": "In [SkillsBench](https://arxiv.org/abs/2602.12670) (v4), curated skills raised the average pass rate by **16.6 points**; skills the models wrote for themselves lowered it on every configuration tried, by **8.1 to 11.5**."
+          "text": "In [SkillsBench](https://arxiv.org/abs/2602.12670v4) (v4), curated skills raised the average pass rate by **16.6 points**; skills the models wrote for themselves lowered it on every configuration tried, by **8.1 to 11.5**."
         },
         {
           "title": "Verify, then add",
@@ -6403,7 +6405,7 @@
       "group": "self-improvement",
       "title": "Evolve a Program",
       "short": "Evolve a Program",
-      "summary": "A model proposes diffs; a grader it cannot reach keeps the best program of each kind.",
+      "summary": "A model proposes diffs to a program; a grader out of its reach decides what is kept.",
       "resources": [
         {
           "kind": "specimen",
@@ -6601,7 +6603,7 @@
             ],
             [
               "No grid: the open archive",
-              "**15.** It keeps every route and draws by score."
+              "**15.** It keeps every route and draws by score over one plus children."
             ]
           ],
           "footer": [
@@ -7454,7 +7456,7 @@
         },
         {
           "title": "Score over children",
-          "text": "A parent is drawn with weight **score / (1 + children)**, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule, so a weaker branch still gets turns: c6, at 7 of 10, led to c8 at 10."
+          "text": "A parent is drawn with weight **score / (1 + children)**, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule, so a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",

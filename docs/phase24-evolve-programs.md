@@ -88,9 +88,11 @@ sandbox, and graded by code that never trusts what the child says about itself.
    makes it less so, so one good line does not take every turn. DGM's rule
    (appendix C.2 of [its paper](https://arxiv.org/abs/2505.22954)) passes the
    score through a sigmoid, counts only the children that can still edit code,
-   leaves out an agent whose score is already perfect and draws with replacement;
-   this one takes the score as it is, counts every child, can draw any version
-   it kept and draws distinct parents.
+   leaves out an agent whose score is already perfect and draws with replacement,
+   so every agent it can draw keeps some chance. This one takes the score itself,
+   floored at zero, so a version that scores 0 is drawn only when every version
+   does; it counts every child, leaves no version out for a perfect score and
+   draws distinct parents.
 2. `prompt(parents)` builds the request. The evolution prompt in example 62
    shows two parents, their scores and the uploads each instance used, as
    AlphaEvolve shows results; `parents=0` sends the seed alone every time,

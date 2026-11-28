@@ -380,7 +380,7 @@ const LEAD = {
       {
         title: "Context and Session",
         sub: "Where a conversation is while the app is open, and after it closes",
-        text: "**Context** holds the messages of a run while the app is open. **Session** stores them, so they are still there after it closes.",
+        text: "**Context** holds the messages of a conversation while the app is open. **Session** stores them, so they are still there after it closes.",
         // The home map's lines: the Loop saves each batch to Session, Context loads from Session, and the Loop
         // uses Context for the next request.
         figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
@@ -442,7 +442,7 @@ const LEAD = {
       {
         title: "Knowledge",
         sub: "Text the runtime keeps outside a conversation",
-        text: "Each document is cut into **passages** and saved in **Knowledge**. The model **searches** them with a tool.",
+        text: "Each document is cut into **passages** and saved in **Knowledge**, a store in the runtime’s Memory part. The model **searches** them with a tool.",
       },
     ],
     after: [
@@ -464,7 +464,7 @@ const LEAD = {
       {
         title: "Search index",
         sub: "What a search reads before any question",
-        text: "A **search index** holds a document’s **chunks**, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
+        text: "A **search index** holds a document’s **chunks**, the passages [Retrieval](#/lesson/retrieval/0) saves, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
         figure: sides(
           ["The document, each answer marked", doc("handbook.md", "# Travel", "Book trains in standard class.",
             ["Taxis are covered when no train runs.", "listed"],
@@ -488,7 +488,7 @@ const LEAD = {
         title: "Memory",
         sub: "What outlives a conversation",
         // Retrieval's passages are in Knowledge, a store apart: one clause tells the two apart.
-        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**. The passages of [Retrieval](#/lesson/retrieval/0) are in another store, Knowledge, searched instead of listed.",
+        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**. The passages of [Retrieval](#/lesson/retrieval/0) are the part’s other store, Knowledge, searched instead of listed.",
         figure: table(["", "Session", "Memory"],
           ["Holds", "every message of one conversation", "a few facts someone chose to keep"],
           ["Lasts", "as long as that conversation", "until a fact is removed"],
@@ -659,7 +659,7 @@ const LEAD = {
       {
         title: "Sandbox",
         sub: "A boundary around the running command",
-        text: "Approval and permissions read the call. A **sandbox** is a boundary the operating system puts around the command while it runs.",
+        text: "Approval and permissions read the call. A **sandbox** is a boundary around the command while it runs, here one the operating system keeps.",
       },
     ],
     after: [
@@ -749,6 +749,8 @@ const LEAD = {
         sub: "A trial passes when every checkpoint is met",
         text: "The **evaluator** sets the JSON against the folder the drawn amounts call for, one **checkpoint** at a "
           + "time: what moved, what stayed, the report, nothing else.",
+        note: "A checkpoint here is a graded condition, not a saved copy as in [Checkpoints](#/lesson/checkpoints/0). The "
+          + "film calls the evaluator the checker.",
       },
     ],
   },
@@ -795,7 +797,7 @@ const LEAD = {
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
         // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills a worker.
-        note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks its spans interrupted.",
+        note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks the spans it left open interrupted.",
       },
     ],
   },
@@ -932,7 +934,7 @@ const LEAD = {
             row("assistant", "Travel came to 1,416.40 EUR over 9 receipts."))}
           ${arrow("summarised")}
           ${rows("What the next request carries instead", entry("goal", "Kim’s July expense report"),
-            entry("found", "Travel: 1,416.40 EUR over 9 receipts"), entry("next", "Meals, then hotels"))}
+            entry("found", "Travel: 1,416.40 EUR over 9 receipts"), entry("next", "the other categories"))}
         </div>`,
         note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
       },

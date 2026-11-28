@@ -596,11 +596,11 @@ export const lessonDiagrams = {
           "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
         }, { cascade: [["lead-heard-1", "lead-said-1"], ["lead"]] })),
       stage("Drafts",
-        frame("The drafter claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
+        frame("The drafter claims **T1 and T2** at task revision 0, and the Board records it as owner at task revision 1.", {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2 at revision 0")], cascade: [["t1"], ["t2"]] }),
-        frame("It reads the expenses and publishes **both sections**. Each task completes in the same step as its section.", {
+        frame("It reads the expenses and publishes **both sections**. Each task completes in the same transaction as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
           t1: state("Completed", "ok", "drafter · revision 2"), t2: state("Completed", "ok", "drafter · revision 2"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
@@ -630,7 +630,7 @@ export const lessonDiagrams = {
           t3: state("Running", "active", "checker · revision 1"),
         }, { transfers: [down("checker", "t3", "claim T3 at revision 0")] })),
       stage("Done",
-        frame("The checker publishes the totals, **840 + 210 = 1050**, and T3 completes in the same step.", {
+        frame("The checker publishes the totals, **840 + 210 = 1050**, and T3 completes in the same transaction.", {
           checker: state("Running", "active", "publish_task T3"),
           t3: state("Completed", "ok", "checker · revision 2"),
         }, { transfers: [down("checker", "t3", "publish T3")] }),

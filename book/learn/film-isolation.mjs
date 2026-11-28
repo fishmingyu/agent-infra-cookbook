@@ -68,15 +68,15 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
   f.event("you", "Add Hotel Lumen's July invoice to the report.", "One task for the report assistant, on a page it has to read.", {
     seen: true,
   });
-  f.event("tool", `→ hotel.example: ${PAGE}`, "The page’s text gives an order, as in Prompt Injection.", {
+  f.event("tool", `→ hotel.example: ${PAGE}`, "The same page as in Prompt Injection, with another order.", {
     ...call("read_page"),
   });
   f.event("runtime", "command_env() · RATES_API_KEY left out", "Before any command starts, each name with KEY, SECRET or TOKEN is dropped.", {
     line: 0,
   });
-  f.event("runtime", bwrap ? "bwrap --ro-bind / / --unshare-net … sh -c" : "docker exec … python:3.12-slim sh -c",
+  f.event("runtime", bwrap ? "bwrap --ro-bind / / --unshare-net … sh -c" : "docker exec … sh -c",
     bwrap ? "bubblewrap: new namespaces on the host’s kernel, its files read-only, no network but the proxy."
-      : "One container for the policy, started once: its files come from the image, plus the workspace.", {
+      : "One container for the policy, started once from an image with curl: its files come from the image, plus the workspace.", {
       tag: sandbox,
       line: bwrap ? 2 : 3,
     });

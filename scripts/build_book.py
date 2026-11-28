@@ -173,7 +173,10 @@ def with_code(course: dict) -> dict:
             path = ROOT / (module.replace(".", "/") + ".py")
             if path.is_file():
                 about = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
-                lesson["exampleAbout"] = curly(about.split("\n\n")[0].replace("\n", " "))
+                first = about.split("\n\n")[0].replace("\n", " ")
+                # The book names chapters by title, so a docstring's leading phase number is left out.
+                first = re.sub(r"^Phase [\d.+ ]+[,:] ?(\w)", lambda match: match[1].upper(), first)
+                lesson["exampleAbout"] = curly(first)
     if failures:
         raise ValueError("\n".join(failures))
     return course

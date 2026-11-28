@@ -91,9 +91,13 @@ test("a lesson whose code is the example's own scaffolding says so over its code
 });
 
 test("the copied Markdown lists a note's rows under it, each with its tag", () => {
-  const rows = [{ actor: "you", tag: "user", text: "Written by you." }, { actor: "model", tag: "assistant", text: "By the model." }];
+  const rows = [{ actor: "you", tag: "user", text: "Written by you." },
+    { actor: "model", tag: "assistant", text: "By the model." },
+    { actor: "runtime", tag: "app", aside: true, text: "Not a role. The grey rows show what the app does." }];
   const text = lessonMarkdown({ ...lesson, concepts: [{ title: "Roles", text: "Who wrote it.", rows }] });
   assert.match(text, /\*\*Roles\.\*\* Who wrote it\.\n- user: Written by you\.\n- assistant: By the model\./);
+  // An aside speaks of the card's grey rows, which pasted text does not have.
+  assert.doesNotMatch(text, /grey rows/);
 });
 
 test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {
@@ -324,4 +328,25 @@ test("no line of a code card carries two fold controls, whatever its lesson fold
     }
   }
   assert.ok(lines > 1000, lines);
+  // A snippet its lesson folds gets no stage gaps of its own, so its folds alone must bring each stage's marked lines
+  // within the code's box: the lines that still show from a stage's first mark to its last fit CODE_ROOM.
+  let checked = 0;
+  for (const item of [built.introduction, ...built.lessons].filter((entry) => entry.folds?.length && entry.steps)) {
+    item.snippets.forEach((snippet, index) => {
+      if (!item.folds.some(([at]) => at === index)) return;
+      const shut = snippetFolds(snippet, item.folds, index);
+      const hidden = (at) => shut.some(([first, last]) => at > first && at <= last);
+      for (const [stage, ranges] of Object.entries(item.steps)) {
+        const mine = ranges.filter(([at]) => at === index);
+        if (!mine.length) continue;
+        const from = Math.min(...mine.map(([, first]) => first)) - snippet.line;
+        const to = Math.max(...mine.map(([, , last]) => last)) - snippet.line;
+        let shown = 0;
+        for (let at = from; at <= to; at++) if (!hidden(at)) shown++;
+        assert.ok(shown <= CODE_ROOM, `${item.id}, ${stage}: ${shown} lines show between its marks`);
+        checked++;
+      }
+    });
+  }
+  assert.ok(checked >= 10, checked);
 });

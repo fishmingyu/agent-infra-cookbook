@@ -398,7 +398,7 @@ export const STAGE_CHANGES = {
     changes: [["interface", "trials, graders and a score"],
       ["client", "each request reserved in an allowance shared by every run"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
-    changes: [["interface", "a held-out eval decides which proposed change is kept"],
+    changes: [["interface", "a fixed eval out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
       ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
 };
@@ -687,7 +687,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           [mid.R, row.a + H + 28],
           [mid.R, row.a + H + 2],
         ],
-        "save each step",
+        "save each batch",
         { x: mid.M, y: row.a + H + 21, anchor: "middle" },
       )] : []),
       ...(has("context", "loop") ? [wire(

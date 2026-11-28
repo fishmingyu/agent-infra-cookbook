@@ -1,4 +1,4 @@
-"""Phase 11, offline: a newer save replaces a fact, and one that expires or is deleted brings no older one back.
+"""Phase 11, offline: a newer save replaces an entry, and one that expires or is deleted brings no older one back.
 
 A week of saves under two keys, as the Updates & Expiry lesson draws it. Each key is saved twice: the user
 prefers Python examples on Monday and Rust on Wednesday, until Friday; the report is due Friday on Tuesday and

@@ -19,7 +19,7 @@ from agent.tools.registry import Tool, run_context
 
 
 class Knowledge:
-    """SQLite facts searchable in the current trusted scope; changes append revisions instead of replacing history.
+    """SQLite entries searchable in the current trusted scope; changes append revisions instead of replacing history.
 
     now supplies seconds for deterministic expiry tests. Tools can share this instance between threads; an
     instance lock serializes its connection. Separate writers use SQLite's transaction serialization. The
@@ -77,7 +77,7 @@ class Knowledge:
         """Rank the current, unexpired, undeleted revision of each key in this scope against `query`, by BM25.
 
         Returns up to `limit` (1 to 20) {id, key, revision, text, source, expires_at, score, trust} records,
-        best first, then newest; facts sharing no word with the query are left out.
+        best first, then newest; entries sharing no word with the query are left out.
         """
         if not isinstance(query, str) or not query.strip() or len(query) > 1000:
             raise ValueError('query must contain 1–1000 characters')

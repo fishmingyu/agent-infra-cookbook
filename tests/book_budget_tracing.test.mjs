@@ -192,9 +192,10 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   // The note says the figure's stages are the figure's, and who does what in the test: it kills the worker, and the
   // host marks the spans interrupted, as test_tracing.py's journal.recover does.
   assert.match(lead.note, /^The example plays the figure’s first two stages, /);
-  assert.match(lead.note, /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans interrupted\.$/);
+  assert.match(lead.note, /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it left open interrupted\.$/);
   assert.match(read("tests/test_tracing.py"), /worker\.kill\(\)[\s\S]*journal\.recover\(span\['id'\], span\['revision'\], actor='host'/);
-  assert.match(read("examples/36_tracing.py"), /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans\s+interrupted\./);
+  assert.match(read("examples/36_tracing.py"),
+    /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it\s+left open interrupted\./);
 });
 
 // The restart the tracing figure draws, run for real and offline with the example's reader: worker A dies with its
