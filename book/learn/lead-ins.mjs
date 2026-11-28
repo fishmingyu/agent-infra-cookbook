@@ -440,9 +440,9 @@ const LEAD = {
             ["needed", "text the question needs"], ["unrelated", "unrelated text"])}`,
       },
       {
-        title: "Memory",
+        title: "Knowledge",
         sub: "Text the runtime keeps outside a conversation",
-        text: "Each document is cut into **passages** and saved in **Memory**. The model **searches** them with a tool.",
+        text: "Each document is cut into **passages** and saved in **Knowledge**. The model **searches** them with a tool.",
       },
     ],
     after: [
@@ -487,8 +487,8 @@ const LEAD = {
       {
         title: "Memory",
         sub: "What outlives a conversation",
-        // Retrieval saved its passages in Memory too: one clause says they are another store of it, searched.
-        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**. The passages of [Retrieval](#/lesson/retrieval/0) are another store of Memory, searched instead of listed.",
+        // Retrieval's passages are in Knowledge, a store apart: one clause tells the two apart.
+        text: "**Memory** is a short list of facts the runtime keeps **outside every conversation**. The passages of [Retrieval](#/lesson/retrieval/0) are in another store, Knowledge, searched instead of listed.",
         figure: table(["", "Session", "Memory"],
           ["Holds", "every message of one conversation", "a few facts someone chose to keep"],
           ["Lasts", "as long as that conversation", "until a fact is removed"],
@@ -506,22 +506,21 @@ const LEAD = {
   revisions: {
     before: [
       {
-        title: "Facts go stale",
-        sub: "Why a saved fact needs a way out",
-        text: "A model that still finds an old fact will **follow it**.",
+        title: "Entries go stale",
+        sub: "Why a saved entry needs a way out",
+        text: "A model that still finds an old entry will **follow it**.",
         figure: `<div class="sf-compare is-rows">
-          ${held("memory", "Memory", rows("Saved last month", entry("language", "Use Python examples.")))}
+          ${held("memory", "Knowledge", rows("Saved last month", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
           ${rows("Today", row("user", "From now on, show Rust."), mark("assistant", "Here is a Python example…", "bad"))}
         </div>`,
       },
       {
-        // The store of Retrieval, which agent/ext/memory/retrieval.py keeps; the facts of Saved Facts are another store,
-        // listed and never searched.
-        title: "Memory, searched",
-        sub: "The store Retrieval searches, not the list of Saved Facts",
-        text: "Each fact is saved under a **key** and **searched**, as a passage is. Every save is kept, and a save may carry a time after which it no longer counts.",
-        figure: held("memory", "Memory", rows("", entry("language", "Use Python examples."),
+        // Knowledge, the store of Retrieval, which agent/ext/memory/retrieval.py keeps.
+        title: "Knowledge, by key",
+        sub: "The store Retrieval searches",
+        text: "Each entry is saved under a **key** and **searched**, as a passage is. Every save is kept, and a save may carry a time after which it no longer counts.",
+        figure: held("memory", "Knowledge", rows("", entry("language", "Use Python examples."),
           entry("deadline", "Report due Friday."))),
       },
     ],
@@ -905,7 +904,7 @@ const LEAD = {
         figure: `${bars(["Early in a task", turns(2)], ["Later", turns(5)], ["Later still", turns(8), { note: "refused" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["assistant", "assistant"],
             ["tool", "tool result"], ["window", "context window"])}`,
-        note: "Windows differ by model: 128,000 tokens for GPT-4o, 400,000 for GPT-5 and about a million for Gemini 2.5 Pro.",
+        note: "Windows differ by model, from about a hundred thousand tokens to a million or more, and grow with new models: check the one you use.",
       },
       {
         title: "Compaction",

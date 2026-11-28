@@ -12,7 +12,7 @@ Catalog reconstructs activation from successful discovery receipts in the curren
 
 ### Skill loading is text access
 
-The standard-library reader supports a documented subset of frontmatter and bounded resource reads. Traversal and escaping symlinks are rejected; scripts are never executed.
+The standard-library reader supports a documented subset of frontmatter and bounded resource reads. Traversal and escaping symlinks are rejected. Loading a skill runs none of its scripts; the model runs one only through a tool, as it runs any other command.
 
 ### Discovery cannot grant permission
 

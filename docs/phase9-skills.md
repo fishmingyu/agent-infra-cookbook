@@ -39,7 +39,7 @@ mechanism handles local functions and MCP-adapted tools; see
 
 ### Skill loading is text access
 
-The standard-library reader supports a documented subset of the frontmatter that the [Agent Skills specification](https://agentskills.io/specification) defines, and bounded resource reads. Traversal and escaping symlinks are rejected; scripts are never executed.
+The standard-library reader supports a documented subset of the frontmatter that the [Agent Skills specification](https://agentskills.io/specification) defines, and bounded resource reads. Traversal and escaping symlinks are rejected. Loading a skill runs none of its scripts; the model runs one only through a tool, as it runs any other command.
 
 ### Discovery cannot grant permission
 

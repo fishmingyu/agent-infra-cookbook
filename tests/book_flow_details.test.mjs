@@ -59,7 +59,7 @@ test("the retrieval figure cuts a document into passages, scores them in the sea
   assert.deepEqual(flowStages("retrieval").map((stage) => stage.name), ["Cut and save", "Search", "Answer"]);
   // Four places side by side and nothing else: no overview of the runtime, no line, no arrow. The search has a
   // place of its own, between what is saved and what is sent.
-  const places = ["handbook.md", "Memory", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
+  const places = ["handbook.md", "Knowledge", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
   assert.ok(places.every((at) => at > 0) && places.every((at, index) => !index || at > places[index - 1]));
   assert.ok(!figure.includes("data-edge") && !figure.includes(">Loop<") && !figure.includes("flow-wire-name"));
   // The document is shown as its lines and never as its words: a passage is named by the file and the lines it

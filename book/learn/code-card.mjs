@@ -187,6 +187,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
     <div class="code-panels">
       ${snippets.length ? `<div class="code-panel" role="tabpanel" id="code-panel-code-${id}"
         aria-labelledby="code-tab-code-${id}" data-code-panel="code">${
+        lesson.codeAbout ? `<p class="code-about">${aboutMarkup(lesson.codeAbout)}</p>` : ""}${
         snippets.map((item, index) => snippetMarkup(item, lesson.steps, index, lesson.folds)).join("")}</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
@@ -340,16 +341,17 @@ export function mountCodeCard(root) {
   tabList(card.querySelector(".code-tabs"), (tab) => select(tab.dataset.codeTab));
 }
 
-// The lesson as Markdown, to paste into an assistant and ask about it: its question, idea, notes, code, example and
+// The lesson as Markdown, to paste into an assistant and ask about it: its summary, idea, notes, code, example and
 // links, all from the course data. Bold stays as Markdown's own **.
 export function lessonMarkdown(lesson) {
-  // A summary is a statement, which ends here with a full stop, or a question, which keeps its question mark.
-  const summary = plain(lesson.summary).replace(/\.$/, "");
-  const lines = [`# ${lesson.title}`, "", summary.endsWith("?") ? summary : summary + "."];
+  const lines = [`# ${lesson.title}`, "", plain(lesson.summary)];
   const idea = lesson.takeaway ? [lesson.takeaway] : lesson.takeaways ?? [];
   if (idea.length)
     lines.push("", "## The idea to keep", "", ...idea.map((point) => (idea.length > 1 ? `- ${point}` : point)));
-  for (const concept of lesson.concepts ?? []) lines.push("", `**${concept.title}.** ${concept.text}`);
+  // A note's rows follow it as a list, each under the tag its chip shows.
+  for (const concept of lesson.concepts ?? [])
+    lines.push("", `**${concept.title}.** ${concept.text}`, ...(concept.rows ?? []).map((row) => `- ${row.tag}: ${row.text}`));
+  if (lesson.codeAbout && lesson.snippets?.length) lines.push("", lesson.codeAbout);
   for (const { file, name, line, text } of lesson.snippets ?? [])
     lines.push("", `## Code: \`${name}\` in ${file}, from line ${line}`, "", "```python", text, "```");
   if (lesson.example) lines.push("", "## Run the example", "", "```bash", lesson.example, "```");

@@ -83,9 +83,14 @@ sandbox, and graded by code that never trusts what the child says about itself.
 [`Search.step`](../agent/ext/improve/evolve.py) is one child:
 
 1. The [`Archive`](../agent/ext/improve/evolve.py) draws parents, each with weight
-   score / (1 + children), as the Darwin Gödel Machine draws them: a high score
-   makes a version likely, and each child already proposed from it makes it less
-   so, so one good line does not take every turn.
+   score / (1 + children), a simpler form of the Darwin Gödel Machine's rule: a
+   high score makes a version likely, and each child already proposed from it
+   makes it less so, so one good line does not take every turn. DGM's rule
+   (appendix C.2 of [its paper](https://arxiv.org/abs/2505.22954)) passes the
+   score through a sigmoid, counts only the children that can still edit code,
+   leaves out an agent whose score is already perfect and draws with replacement;
+   this one takes the score as it is, counts every child, can draw any version
+   it kept and draws distinct parents.
 2. `prompt(parents)` builds the request. The evolution prompt in example 62
    shows two parents, their scores and the uploads each instance used, as
    AlphaEvolve shows results; `parents=0` sends the seed alone every time,
@@ -190,8 +195,8 @@ The four parts of AlphaEvolve's loop are each a piece of `Search`: the prompt
 sampler is `prompt(parents)`, the model answers through `propose`, the
 evaluators are the `Evaluator` and its stages, and the program database is the
 archive the parents come from. The `Archive` keeps every child the grader kept
-and draws a parent by score over one plus its children, as the Darwin Gödel
-Machine does. [AlphaEvolve's](https://arxiv.org/abs/2506.13131) program database
+and draws a parent by score over one plus its children, a simpler form of the
+Darwin Gödel Machine's rule. [AlphaEvolve's](https://arxiv.org/abs/2506.13131) program database
 is instead "inspired by a combination of the MAP elites algorithm and
 island-based population models", and [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve)
 keeps a MAP-Elites grid on each of its islands.

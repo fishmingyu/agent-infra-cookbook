@@ -1074,11 +1074,11 @@ const compaction = {
 
 // What a panel with nothing in it says, where its first row will stand.
 const EMPTY = (text) => `<div class="flow-line is-empty">${text}</div>`;
-// A passage as Memory holds it: where it came from, then its text.
+// A passage as Knowledge holds it: where it came from, then its text.
 const passage = (source, text) =>
   `<div class="flow-line is-passage"><span class="flow-source">${escape(source)}</span><span>${escape(text)}</span></div>`;
 
-// Retrieval, as examples/49_documents.py does it, drawn as four places side by side: the document, Memory, the
+// Retrieval, as examples/49_documents.py does it, drawn as four places side by side: the document, Knowledge, the
 // search and Context. The document is the example's handbook, which the figure shows only as its lines. It is cut
 // at its blank lines; a heading is left out, and every other piece becomes a passage named by the file and the
 // lines it came from, which is saved. A search scores every saved passage against the question, its name and its
@@ -1189,7 +1189,7 @@ const retrieval = {
   size: [1012, 420],
   parts: [
     { id: "doc", label: "handbook.md", box: PLACE.doc, kind: "record" },
-    { id: "memory", label: "Memory", box: PLACE.memory, kind: "record", as: "memory" },
+    { id: "memory", label: "Knowledge", box: PLACE.memory, kind: "record", as: "memory" },
     { id: "search", label: "Search", box: PLACE.search, kind: "record", as: "tools" },
     { id: "context", label: "Context", box: PLACE.context, kind: "record", as: "context" },
   ],
@@ -1199,7 +1199,7 @@ const retrieval = {
   things: {
     ...Object.fromEntries(HEADINGS.map((heading, index) => [`h${index + 1}`, paragraph(heading)])),
     ...each("d", (index) => paragraph(DOC[index])),
-    // A passage as Memory keeps it, the copy the search scores, and the copy of each of the best two that
+    // A passage as Knowledge keeps it, the copy the search scores, and the copy of each of the best two that
     // enters the context, inside the tool's result.
     ...each("p", (index) => passageCard(DOC[index])),
     ...each("s", (index) => passageCard(DOC[index], SCORES[index])),
@@ -1234,7 +1234,7 @@ const retrieval = {
           noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
         { caption: "It is cut at its blank lines, and the headings are left out.",
           ...each("d", () => ({ is: "is-cut" })) },
-        { caption: "Each piece is saved in Memory, named by the file and its lines.", active: ["memory"],
+        { caption: "Each piece is saved in Knowledge, named by the file and its lines.", active: ["memory"],
           nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },
       ],
     },
@@ -1247,7 +1247,7 @@ const retrieval = {
           call: { show: true, is: "is-new" } },
         { caption: "The search is given the question.", active: ["search"], call: { is: "" }, noSearch: { show: false },
           query: { at: [COLUMN.query, FIRST + 24], show: true, is: "is-new" } },
-        { caption: "It reads every passage in Memory.", active: ["search", "memory"], query: { is: "" },
+        { caption: "It reads every passage in Knowledge.", active: ["search", "memory"], query: { is: "" },
           ...each("s", (index) => inSearch(index)) },
         { caption: "It looks for the question’s words in each one.", active: ["search"],
           query: { is: "is-matched" }, ...each("s", () => ({ is: "is-matched" })) },
@@ -2663,7 +2663,8 @@ const workspace = {
 
 // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
 // is its evidence. It names the total, so the model searches for def total and reads two lines from there. Its first
-// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone.
+// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone. Those
+// two edits are Workspace Tools' lesson, so this figure passes them quickly.
 // The tests run again and pass. When to answer is the model's choice: this one answers once the last run's exit code
 // is 0. The calls are the example's six, in its order. A call rests in the part it goes to, the workspace's calls
 // below the file's lines.
@@ -2751,15 +2752,14 @@ const testloop = {
       ],
     },
     {
+      // Workspace Tools draws these two edits a step at a time; here they pass in three frames, and the time goes to
+      // the tests.
       name: "Change one line",
       frames: [
-        { caption: "It asks to replace expenses[1:] with expenses.", edit1: { show: true } },
-        { edit1: { at: inFiles }, active: ["edit"] },
-        { caption: "That text is on line 5 and on line 15, so nothing is written.", edit1: { is: "is-stopped" },
-          l15: { is: "is-breach" }, active: [] },
-        { caption: "It names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
-          edit2: { show: true } },
-        { edit2: { at: inFiles }, active: ["edit"] },
+        { caption: "As in Workspace Tools, its first edit is refused: two lines hold it.",
+          edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" }, active: ["edit"] },
+        { caption: "The second names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
+          edit2: { show: true, at: inFiles }, active: ["edit"] },
         { caption: "Line 5 changes, and no other line does.", edit2: { show: false }, l5: { show: false },
           l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
       ],
@@ -2770,7 +2770,7 @@ const testloop = {
       frames: [
         { caption: "It runs the tests again.", run2: { show: true }, l4: { is: "" }, l5new: { is: "" } },
         { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
-        { caption: "They pass: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
+        { caption: "The test that failed now passes: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
           active: [], metrics: { runs: "2", exit: ["0", "ok"] } },
         { pass: { at: atLoop }, active: ["out"] },
         { caption: "Once a run passes, the model answers.", pass: { show: false }, answer: { show: true },
