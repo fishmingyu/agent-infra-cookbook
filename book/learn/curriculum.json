@@ -5001,12 +5001,12 @@
             [
               "A copy-on-write file system: btrfs snapshots, reflink copies",
               "**The whole tree.** It is copied at once, sharing what has not changed.",
-              "**Only some file systems.** It needs a file system that supports it."
+              "**Only some file systems.** btrfs, XFS and APFS can share blocks; ext4 cannot."
             ],
             [
               "Files in the agent’s state: LangChain Deep Agents",
               "**The agent’s own files.** They never reach the disk.",
-              "**Invisible to commands.** No shell command sees them."
+              "**Invisible to commands.** A shell reads the disk, and these files live only in the agent’s state."
             ],
             [
               "A machine snapshot: Firecracker, E2B, Modal",
@@ -5135,7 +5135,7 @@
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**, in **9 requests**"
+                "**2 passed** out of **3 scored**, in **9 requests**."
               ],
               "rowTones": [
                 "ok",
@@ -5519,7 +5519,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "Check **the task** before any agent: its tests must fail without a fix and pass, run after run, with the gold patch. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
+      "takeaway": "Check **the task** before any agent: without a fix its FAIL_TO_PASS tests must fail and its PASS_TO_PASS tests pass, and with the gold patch all of them pass, run after run. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
       "concepts": [
         {
           "title": "A broken task is no failure",
@@ -5696,7 +5696,7 @@
             [
               "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
               "**The device’s state.** Success-check code reads it; each task’s parameters are random.",
-              "**Saturated.** The grader itself is sound."
+              "**None reported.** Random parameters keep a memorised answer from passing."
             ]
           ]
         },

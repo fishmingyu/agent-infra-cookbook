@@ -54,7 +54,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const table = resource("eval", "Trial results");
   assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
     [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
-  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests`);
+  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests.`);
   const scores = resource("eval", "What the scores tell you");
   assert.match(term(scores, "Single try · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
   assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
