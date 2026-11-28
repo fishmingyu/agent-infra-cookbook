@@ -324,7 +324,7 @@ function home() {
         <p class="hero-description">The runtime around a model, built up from one request</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
-            ? "Start with Talk to an LLM"
+            ? "Start Lesson 01: Talk to an LLM"
             : !resume
             ? "Review the course"
             : completed || resume.id === progress.last
