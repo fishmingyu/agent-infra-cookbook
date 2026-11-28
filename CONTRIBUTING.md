@@ -1,0 +1,82 @@
+# Contributing
+
+Every contribution is welcome, from a typo to a new phase. New content is the most welcome of all: a mechanism
+from another agent worth teaching, a lesson that makes an idea click, an example that shows a failure, a reading
+that explains something better than we do. Keep to the constraints below and we will review it and help it land.
+
+What you contribute is released under the repository's [MIT License](LICENSE).
+
+If you are unsure where something belongs, ask on [Discord](https://discord.com/invite/AtrukE7Jpx) or open an issue
+first.
+
+## What you can send
+
+| You have | Start with |
+| --- | --- |
+| A capability the runtime lacks, or a new phase | A [New capability](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=capability.yml) issue, so the owning layer and the contract are agreed before the code |
+| A lesson, a figure or a reading for the book | A pull request, or an issue if the lesson needs a new mechanism first |
+| A doc or a lesson that says what the code does not do | A [Docs or lesson error](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=docs.yml) issue, or the fix |
+| A bug in the runtime, a tool, the CLI or an example | A [Bug report](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=bug_report.yml) |
+| A question about how or why | A [Question](https://github.com/fishmingyu/agent-infra-cookbook/issues/new?template=question.yml), or Discord |
+
+## Set up
+
+```bash
+git clone https://github.com/fishmingyu/agent-infra-cookbook.git
+cd agent-infra-cookbook
+uv sync
+python3 .agents/skills/verify/scripts/verify.py   # tests, examples, CLI, doc links
+```
+
+Node.js 18 or later is optional; with it, the test suite also runs the book's tests. To work on the book, build and
+serve it with `uv run python scripts/build_book.py serve` and open `http://127.0.0.1:3000/`.
+
+## The constraints
+
+[AGENTS.md](AGENTS.md) holds the full rules; they apply to people and coding agents alike. In short:
+
+- **Standard library only** in `agent/`. Tests use pytest.
+- **Layers.** A module imports only from the layers listed before its own; `tests/test_layers.py` checks it.
+  [docs/design.md](docs/design.md) says what each layer owns.
+- **Checks at boundaries.** Check a value once, where it enters from the model, a file, a process or the network.
+  Arguments from Python code inside those boundaries are not type-checked again.
+- **Offline.** Every test runs with a `ScriptedClient` or a local server. Every example runs offline, except
+  `01_chat` and `02_stream`.
+- **Contracts.** Each tool batch is recorded whole before the next request, synchronous and streaming runs agree,
+  and a run's record lives on its `Run`. The list is in [docs/design.md](docs/design.md).
+- **Readable first.** People learn from this code: keep the main path short and the hardening at the boundaries. A
+  docstring states the contract; history and provider quirks go in `docs/reference/`.
+- **Docs in the same pull request.** A change to behavior updates its phase doc, `docs/reference/`, `docs/design.md`
+  for a layer or contract, and the README's table or layout.
+- **The book** follows [DESIGN.md](DESIGN.md), and its tests (`tests/book_*.test.mjs`) hold its writing rules: a
+  section's length, a table's leads, curly apostrophes.
+
+## Adding new content
+
+**A capability or a phase.** Follow [add-capability](.agents/skills/add-capability/SKILL.md): pick the owning layer,
+write the contract down, check only at boundaries, then add the code, an offline example `examples/NN_name.py` with a
+test that pins its output, tests through the public interface, and the docs, including the phase table in the README
+and [ROADMAP.md](ROADMAP.md).
+
+**A lesson.** Read the [teaching design](docs/learning-design.md) and the
+[book reference](docs/reference/learning-book.md) first. A lesson lives in `book/learn/curriculum.json`, its figure
+plays what its example runs, and it links the code and the phase doc behind it.
+
+**A reading.** A lesson's "In other agents" names a few pages from other agents: whose page it is, its point in a
+title, and the link. A new site goes into the list in `tests/book_learning.test.mjs`, with a line on why.
+
+## Pull requests
+
+- Branch from `main`, and keep one change in one pull request.
+- Commit subject: `[area] what changed, in one lowercase sentence`, where the area is such as `book`, `docs`, `mcp`
+  or `phase5`. Pull request title: `[area] Title: summary`.
+- Fill in the [template](.github/pull_request_template.md): a paragraph on what and why, then What changes, Test
+  plan and Checklist. Run `verify.py` before you open it; CI runs the same checks.
+- No agent attribution: no `Co-Authored-By` trailer naming an agent or a model, and no "Generated with" line.
+- Never commit `.env`, `sessions.db` or anything in `.venv`.
+
+## Working with a coding agent
+
+The repository is set up for one. Claude Code and Codex both read [AGENTS.md](AGENTS.md). The `verify` skill runs
+every check a pull request needs, `add-capability` plans new work, and the `reviewer` subagent reviews a change
+against the checklist in AGENTS.md.

@@ -158,3 +158,11 @@ Run the tests with `uv run python -m pytest`. They use scripted models and local
 Ask a question, share what you built on the runtime, or tell us which lesson lost you on
 [Discord](https://discord.com/invite/AtrukE7Jpx). Bugs and doc fixes go in
 [issues](https://github.com/fishmingyu/agent-infra-cookbook/issues).
+
+Contributions are welcome, and new lessons, phases and examples most of all. [CONTRIBUTING.md](CONTRIBUTING.md) says
+how to set up and which constraints a pull request keeps.
+
+## License
+
+[MIT](LICENSE). The book's fonts and icons keep their own licences:
+[the fonts' OFL](book/learn/lab-fonts-OFL.txt) and [Lucide's](book/learn/lucide-LICENSE.txt).
