@@ -45,6 +45,8 @@ hook; it does not merge every child's usage into its parent's Run.
 | --- | --- |
 | `run_eval(..., prepare=None, observe=None, grade=None)` | `prepare(task, trial)` before each trial; `observe()` after it, as JSON in `Trial.environment`; `grade(record)` returns more failed checks. A grader that raises turns a pass into `error` and keeps any other outcome. |
 | `Trial.audit` | The run's `Run.audit`. Each tool call adds `{"kind": "tool_execution", "call_id", "tool", "failed", "ran"}`. |
+| `failure_cause(trial) -> str \| None` | None for a pass; else the first that holds: `unscored`, `out of turns`, `out of tokens`, `stopped`, `no action`, `tool error: <type>` (the first failed execution in `Trial.audit`, typed from its result), `wrong result`. `format_report` counts them. |
+| `EvalReport.standard_error()` | The standard error of pass@1 with trials clustered by task, `sqrt(Σ (p_t − p̄)² / (T(T − 1)))`; None under two tasks. See [Phase 5](../phase5-evaluation.md#standard-error). |
 | `Trace()` | Adds `{"kind": "request_preparation", "model", "prefix_sha256", "tools", "estimated_input"}` per model request. |
 | `Budget(max_tokens, reserve_output=256, choose=None, windows=None)` | Adds `{"kind": "budget", "model", "reported_spent", "estimated_input", "reserved_output"}`. Raises `TokenBudgetExceeded` (evaluation: `budget_exceeded`) or `ConfigError` (evaluation: `error`). |
 | `TokenLedger(path, scope, max_tokens).observer(label)` | Persistent shared admission through `Client(on_attempt=...)`; see the [shared allowance reference](shared-budget.md). |
@@ -52,6 +54,14 @@ hook; it does not merge every child's usage into its parent's Run.
 For durable parent/child/retry relationships, compose [TraceJournal and TraceHook](tracing.md).
 The existing `Trace()` remains the request-preparation fingerprint hook; a matching
 fingerprint neither identifies a distributed trace nor measures provider cache hits.
+
+## Prompt optimization
+
+[optimize.py](../../agent/ext/optimize.py) runs `run_eval` with the same `prepare`, `observe` and `grade` to score
+a system prompt on a search split and a held-out split. `optimize(agent, search, held_out, lineage=...)` asks the
+model for a new prompt from the failed search trials only, keeps it only if every task is scored, the search pass
+rate rises and the held-out pass rate does not fall, and appends every candidate to a JSONL lineage that
+`read_lineage(path)` reads back as `Candidate` records. See [Phase 23](../phase23-prompts-and-skills.md).
 
 ## Failure and lifetime
 

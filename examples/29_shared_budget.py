@@ -1,14 +1,17 @@
-"""Shared model allowance, offline: parent and real child loops reserve one persistent scope.
+"""A parent and two child runs share one 800-token allowance, offline: child b is refused while child a's tokens
+are held, and a stream that loses its connection stops every request until the host settles its cost.
 
-The token counts are authored teaching fixtures. No provider billing or live
-model quality is measured. Gate events make the concurrent admission reproducible.
+Each request reserves about 20 tokens of input and its output cap. The token
+counts are authored teaching fixtures; no provider billing or live model
+quality is measured. Gate events hold child a's request in flight, so child b
+is refused on every run.
 """
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import threading
 
-from agent import Agent, ScriptedClient, iter_sse_data
+from agent import Agent, ScriptedClient
 from agent.errors import APIConnectionError, ConfigError
 from agent.ext.budget import TokenLedger
 from agent.ext.subagents import Subagent, Subagents
@@ -19,10 +22,10 @@ with TemporaryDirectory() as directory:
     ledger = TokenLedger(Path(directory) / 'tokens.db', 'one-job', 800)
     started, release = threading.Event(), threading.Event()
 
-    def client(label, respond):
-        return ScriptedClient(respond, on_attempt=ledger.observer(label, estimate=lambda body: 0))
+    def client(label, respond, stream=None):
+        return ScriptedClient(respond, stream=stream, on_attempt=ledger.observer(label, estimate=lambda body: 20))
 
-    parent = Agent(model='offline', client=client('parent', budget_chat(20, 'Ready.')))
+    parent = Agent(model='offline', client=client('parent', budget_chat(20, 'Ready.'), stream=budget_stream))
     parent.run('Prepare the task.', max_tokens=100)
     a = Agent(model='offline', client=client('child a', budget_chat(80, 'Source A.', gate=(started, release))))
     b = Agent(model='offline', client=client('child b', budget_chat(220, 'Source B.')))
@@ -42,11 +45,12 @@ with TemporaryDirectory() as directory:
     team.spawn('b', 'Read source B.')
     print('new child b attempt:', team.wait('agent-3', timeout=5)['status'])
 
-    interrupted = ScriptedClient(budget_stream, on_attempt=ledger.observer('stream', estimate=lambda body: 0))
+    # The parent's next request streams, and the connection drops after the stream reports 30 tokens.
     try:
-        list(iter_sse_data(interrupted.chat_stream([], 'offline', max_tokens=100)))
+        for event in parent.run_stream('Summarise the sources.', max_tokens=100):
+            pass
     except APIConnectionError:
-        print('stream usage:', ledger.attempts()[-1]['state'])
+        print('stream usage:', ledger.attempts()[-1]['state'] + ',', ledger.attempts()[-1]['reported'], 'known')
     try:
         parent.run('Continue.', max_tokens=100)
     except ConfigError:
@@ -55,3 +59,5 @@ with TemporaryDirectory() as directory:
     ledger.resolve(row['id'], row['revision'], 40, actor='host', reason='authored provider accounting receipt')
     state = ledger.snapshot()
     print('after reconciliation:', state['spent'], 'spent;', state['available'], 'available')
+    for row in ledger.attempts():
+        print(f"ledger: {row['label']} reserved {row['reserved']}, {row['state']} at {row['reported']}")

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
+  COOKBOOK_RUN, toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
   FORMAT_ANSWERS, answerChecks, candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup,
@@ -169,6 +171,13 @@ test("a bad input is marked, rejected and returned as a matching tool result bef
   assert.ok(toolCallMarkup(rejected).includes('class="so-verdict is-no"'));
   assert.ok(toolCallMarkup(accepted).includes('class="so-verdict is-yes"'));
   for (const frame of [send, call, inspect, retry]) assert.ok(toolCallMarkup(frame).includes('class="so-verdict"'));
+  // What Tools found keeps to the figure's right edge, where Tools stands in every layout, so it never passes it.
+  for (const width of [824, 755, 600, 340]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.spot.tools[0] + layout.part, layout.width, `${width}`);
+    assert.match(toolCallMarkup(rejected, layout),
+      new RegExp(`data-tool-verdict style="left:${layout.width}px;top:\\d+px;--so-verdict-x:-100%"`));
+  }
   assert.ok(!/Harness|data-tool-check|so-tool-result/.test(toolCallMarkup(rejected)));
 });
 
@@ -245,10 +254,13 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
-  assert.equal((markup.match(/data-output-play/g) || []).length, 2);
+  // Each plays on the transport every figure has: back, Play and next, the clock, and a plain track.
+  assert.equal((markup.match(/data-tw="play"/g) || []).length, 2);
   // Each can be stepped by hand, one step back or one step on.
-  assert.equal((markup.match(/data-output-step-to="-1"/g) || []).length, 2);
-  assert.equal((markup.match(/data-output-step-to="1"/g) || []).length, 2);
+  assert.equal((markup.match(/data-tw="frame-back"/g) || []).length, 2);
+  assert.equal((markup.match(/data-tw="frame-next"/g) || []).length, 2);
+  assert.equal((markup.match(/data-timecode/g) || []).length, 2);
+  assert.equal((markup.match(/class="tw-controls flow-timeline is-plain"/g) || []).length, 2);
   assert.ok(!/role="tab|data-tw-stage|\$\{|one model reply|vocabulary excerpt|alternative/i.test(markup));
   assert.ok(!/tokenization simplified|Illustrative|More tokens|<table|See the full request/.test(markup));
   assert.ok(markup.includes('class="so-request-focus"'));
@@ -276,4 +288,111 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
     "message.content", "before sampling", "outside the runtime", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
+});
+
+test("the Schema section stands its answer under its request where narrow, and its JSON wraps under each line's start", () => {
+  const markup = structuredOutputMarkup();
+  const contract = markup.slice(markup.indexOf('class="so-contract"'), markup.indexOf('id="so-formats-title"'));
+  const hangs = [...contract.matchAll(/class="code-hang" style="--hang:(\d+)"/g)].map(match => Number(match[1]));
+  const text = [...Object.values(requestParts()).join("\n").split("\n"), ...JSON.stringify(REPORT, null, 2).split("\n")];
+  assert.deepEqual(hangs, text.map(line => line.match(/^ */)[0].length));
+  // Side by side the answer keeps its lines whole and the request takes the rest; under 720px the answer stands
+  // under the request, the arrow turned down.
+  const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  assert.match(css, /\.so-intro \{ container: so-schema \/ inline-size; \}/);
+  assert.match(css, /grid-template-columns: minmax\(0, 2fr\) 24px minmax\(max-content, 1fr\);/);
+  assert.match(css, /@container so-schema \(max-width: 720px\) \{\n {2}\.so-contract \{ grid-template-columns: minmax\(0, 1fr\); gap: 12px; \}\n {2}\.so-contract > \.so-arrow \{ justify-self: center; transform: rotate\(90deg\); \}/);
+  // A section's line beside its heading drops under it where the two do not fit on one line.
+  assert.match(css, /\.so-intro-heading \{ display: flex; align-items: baseline; flex-wrap: wrap;/);
+});
+
+test("code in the page's running text, its notes and the run's result takes the tint of every lesson's running text", () => {
+  const css = readFileSync(new URL("../book/learn/structured-output.css", import.meta.url), "utf8");
+  const shared = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  const declarations = selector => css.match(new RegExp(`\\n${selector.replace(/[.>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1].trim();
+  const keep = shared.match(/\.keep-notes code \{([^}]*)\}/)[1].trim();
+  assert.equal(declarations(".so-section > p code"), keep);
+  // No rule of the page's own takes the ink or the size back from a note's code.
+  assert.doesNotMatch(css, /\.so-note code/);
+  // The code is in the section's own paragraphs: its text, a note, the footnote and the run's result.
+  const paragraphs = [...structuredOutputMarkup().matchAll(/<p(?: class="so-(?:note|footnote|run-result)")?>([\s\S]*?)<\/p>/g)]
+    .map(([, text]) => text);
+  for (const name of ["StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
+    "response_format", "parse_output", "result.output"])
+    assert.ok(paragraphs.some(text => [name, name.replace(/"/g, "&quot;")].some(form => text.includes(`<code>${form}</code>`))), name);
+});
+
+test("the lesson ends on its idea: a schema asks for a shape, and the runtime checks every answer", () => {
+  const lesson = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"))
+    .lessons.find(item => item.id === "output");
+  assert.match(lesson.takeaway, /\*\*checks every answer\*\* with `parse_output`/);
+  assert.match(lesson.takeaway, /\*\*sends a wrong one back\*\* as a notice/);
+  assert.deepEqual(lesson.concepts, []);
+});
+
+test("the tool figure's parts fit the figure's width, and a box rests only on a line longer than itself", () => {
+  // The widest box, "prompt + schema", is 130px wide; a line between two parts runs from 8px past one to 8px short
+  // of the next.
+  const lines = (layout) => [["loop", "tools"], ["client", "model"], ["interface", "loop"], ["loop", "client"]]
+    .map(([a, b]) => [layout.spot[a], layout.spot[b]])
+    .map(([[ax, ay], [bx, by]]) => ay === by ? bx - ax - layout.part - 16 : by - ay - 44 - 12);
+  assert.equal(toolLayout(824).name, "wide");
+  assert.equal(toolLayout(824).width, 824);
+  for (const width of [1009, 824, 755, 740]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "wide", width);
+    assert.ok(layout.width <= Math.max(width, 824) && layout.width <= 824, width);
+    assert.ok(lines(layout).slice(0, 2).every((length) => length >= 130), width);
+  }
+  for (const width of [720, 560, 415]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "narrow", width);
+    assert.ok(layout.width <= width, width);
+    assert.ok(lines(layout).slice(0, 2).every((length) => length >= 130), width);
+    // In three rows a box on a line between rows is under 30px tall, so it fits there too.
+    assert.ok(lines(layout).slice(2).every((length) => length >= 30), width);
+  }
+  // On a phone the line is shorter than the box, so the box travels as a dot, and the parts still fit.
+  for (const width of [314, 306]) {
+    const layout = toolLayout(width);
+    assert.equal(layout.name, "dot", width);
+    assert.ok(layout.width <= width, width);
+    assert.ok(toolCallMarkup(TOOL_FRAMES[0], layout).includes('class="so-map is-dot"'));
+  }
+  // No two parts overlap at any width.
+  for (const width of [1009, 755, 600, 415, 306]) {
+    const { spot, part } = toolLayout(width);
+    const boxes = Object.values(spot);
+    for (const [i, [ax, ay]] of boxes.entries())
+      for (const [bx, by] of boxes.slice(i + 1)) assert.ok(Math.abs(ax - bx) >= part + 16 || Math.abs(ay - by) >= 44 + 40, width);
+  }
+});
+
+// The page's last section shows the cookbook's own way, as examples/13_output.py runs it: what it prints, row for row.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",
+      timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+const printed = python(["-m", "examples.13_output"]);
+test("In this cookbook shows the messages example 13 prints", { skip: printed === null && "python3 is missing" }, () => {
+  const rows = [], lines = printed.trimEnd().split("\n");
+  for (const line of lines) {
+    const match = line.match(/^(assistant|notice): (.*)$/);
+    if (match) rows.push([match[1], match[2]]);
+    else if (rows.length && !/^(asked for|output|model turns):/.test(line)) rows.at(-1)[1] += "\n" + line;
+  }
+  assert.deepEqual(rows, COOKBOOK_RUN.messages);
+  assert.ok(lines.includes(`output: ${COOKBOOK_RUN.output}`));
+  assert.ok(lines.includes(`model turns: ${COOKBOOK_RUN.turns}`));
+  const source = execFileSync("cat", ["examples/13_output.py"], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
+  assert.ok(source.includes(`agent.run(${JSON.stringify(COOKBOOK_RUN.task)}`));
+  // A notice is a role of its own, which the runtime adds; the page draws it in the runtime's colour.
+  const markup = structuredOutputMarkup();
+  assert.equal((markup.match(/<span class="player-chip actor-runtime">notice<\/span>/g) || []).length, 2);
+  assert.equal((markup.match(/<span class="player-chip actor-model">assistant<\/span>/g) || []).length, 3);
 });

@@ -23,7 +23,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, capabilities, budgets]
+    CLI[cli: python -m agent] --> Ext[ext: subagents, swarms, handoffs, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -52,7 +52,7 @@ and a session's `checkpoint`), and the runtime learns about subagents only throu
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -219,6 +219,23 @@ The Board alone verifies and releases dependencies. Cancellation/expiry do not
 free slots; started work needs explicit recovery after its owner stops. Replay
 intersects enclosing task, frozen dispatch and original/current child consent.
 
+The [agent team](reference/agent-team.md) composes the same Board with one
+thread and one in-memory Session per teammate. The host binds every sender and
+owner; mail reaches a member through the loop's `inbox` before its next request,
+or starts an idle member's next run with `Agent.resume`, and is acknowledged only
+when the recipient's Session holds its typed `notice` record. A message is never
+an approval: teammates' calls are asked from the lead's thread. The team adds
+tools through a request hook and `registry.with_tools()`, and the loop and
+runtime are unchanged. Its threads and Sessions do not survive a restart; the
+child journal and child tree are the durable path.
+
+An [always-on runner](phase22-always-on.md) wakes one agent the way a message
+wakes an idle teammate: a schedule tick, an event code puts on it, or a
+finished child through `Subagents(on_finish=...)` stores a `notice` with a
+`wake` record and resumes the agent on its session, one run at a time. The loop
+and runtime are unchanged; the runner owns its queue and clock, and the session
+owns everything that survives.
+
 ## Three views of one run
 
 The [decision-result journal](reference/decision-results.md) owns immutable
@@ -330,10 +347,17 @@ transaction, and neither replays a failed audit write automatically.
 | Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
 | Read and change a project's files | `file_tools(workspace, before_write=..., hidden=...)` | Resolve every path inside the workspace and refuse protected and hidden ones; bound each read and search; replace only text that occurs once |
 | Undo the file tools' changes | `Checkpoints(workspace, store)`, its `save` as `before_write`, `mark()` and `restore()` | Copy each file before its first change in a checkpoint, outside the workspace; changes made by commands are not saved |
+| Keep the file tools' changes apart until a commit | `Overlay(workspace, store)` as `file_tools(..., layer=...)`, then `diff()`, `commit()` or `discard()` | Check paths against the workspace as before, then read through the layer and write to its upper copy outside the workspace; a delete is a whiteout; commit checks every file the workspace changed since the layer touched it before writing any; commands still write the workspace itself |
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
+| Improve the system prompt from failed trials | `optimize(agent, search, held_out, lineage=...)` and `read_lineage()` | Keep the splits apart and their checks out of the reflection's reach; keep a candidate only if every task is scored, search rises and held-out does not fall; write every candidate to the lineage |
+| Keep a skill learned from a run | `draft_skill(trial, staging, grade=...)`, `admit(skill, root, build, held_out, approve=...)` and `Catalog(tools, installed(root))` | Draft only from a trial the environment grader confirms; replay held-out tasks with and without it and refuse a regression before asking; show the person the skill's text; never point a Catalog at staging |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
-| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
+| Pass the conversation between roles | `Role` entries in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active role in extension state, changed only by its transfer tool and visible after the whole batch is stored; the role's section and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
+| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; a message to a running child goes through its loop's `inputs`, before its next request; `on_finish` tells code outside the loop that a child stopped; `close()` when done |
+| Keep an agent running with no one at the keyboard | [`AlwaysOn(agent, session, task, every=...)`](phase22-always-on.md), `put()` from webhooks, watchers or `Subagents(on_finish=...)`, and `serve()` or `wait()`/`step()` | One run at a time; an event during a run waits for the next and joins it with the others waiting; store each wake as a `notice` with its `wake` record, and the inbox, before `Agent.resume`; nothing to store runs nothing; nothing is kept on disk, so durability comes from the session |
+| Run one task over a list of items | [`Swarm(subagents)`](reference/agent-swarm.md), its `tools()` beside the subagent tools, with `inbox=subagents.finished` | Check the template and items before any child starts; share `max_running` with every other child; collect each child with `wait()` so no notice repeats it; return one bounded row per item, in item order; cancel the rest on a timeout or a cancelled run |
+| Run a lead with named teammates | `Team(board, [Subagent(...)])`, `team.tools()` in the lead's tools and `team.run(lead, prompt, session=...)` | Name members from the Board's workers; deliver mail through each member's inbox before a request and acknowledge it once its Session holds it; ask teammates' approvals from the lead's thread; `close()` when done; nothing survives a restart |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
@@ -346,8 +370,9 @@ transaction, and neither replays a failed audit write automatically.
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
-| Dispatch verified dependent work | `Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
+| Dispatch verified dependent work | `swarm_dispatch.Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
+| Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive`, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files in `hidden`; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |
 
 The current transport speaks Chat Completions. Supporting another native protocol
 needs a `ModelClient` that translates requests, responses, streams and errors to
@@ -380,7 +405,10 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, immutable dependencies, journaled claims and optional leases; persisted verification requirement, explicit uncertain-effect reconciliation and atomic artifact/task/attempt settlement |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Workspace checkpoints | A copy of each file before its first change through the file tools, outside the workspace and written before the write; restore plans every step first, checking each name and copy as a write is checked against the state the earlier steps leave, follows no link, then applies newest first; one process, any threads, one lock per store, kept where commands cannot write; command writes are not saved; [checkpoints.py](../agent/ext/checkpoints.py) |
-| Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+| Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates; a standard error that counts each task once, and each failed trial named by its record |
+| Benchmark tasks | Each task validated before any trial (FAIL_TO_PASS fails and PASS_TO_PASS passes on the snapshot, the gold patch passes on every run, an empty patch does not resolve) and a rejected one never scored; the patch is the workspace against the snapshot, applied without its test files to a fresh copy outside the workspace with the hidden tests added, and run by the grader's own runner in the sandbox; an audit of the diff for what tests cannot see; [resolve.py](../agent/ext/resolve.py) |
+| Prompt optimization | The model proposes, `run_eval` on a fixed search and held-out split decides: kept only if search rises and held-out does not fall; the reflection reads search failures alone; every candidate appended to a JSONL lineage; the agent's prompt restored; [optimize.py](../agent/ext/optimize.py) |
+| Skills from experience | Drafts only from passed trials the environment grader confirms, into a staging root no Catalog reads; admission replays held-out tasks without and with the draft, refuses any regression before asking, then asks, with the skill's text, through the registry's approval rule; a Catalog reads only the admitted root; [experience.py](../agent/ext/experience.py) |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 | Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/responses.py) |

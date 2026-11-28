@@ -2,6 +2,17 @@
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
+// A figure's stage fits the card it stands in: a card narrower than the stage scales it to the card's width. Where
+// that would leave its words too small to read, it stops and scrolls inside the card instead: on a phone at `least`,
+// and above a phone at `above`, LEAST_ZOOM by default, at which a stage's smallest words, set at 13px (`--text-xs`),
+// stand at 11px on the screen.
+export const PHONE_QUERY = "(max-width: 600px)";
+export const LEAST_ZOOM = 11 / 13;
+export function stageZoom(room, width, phone, least = 0.8, above = LEAST_ZOOM) {
+  const fit = width > 0 ? Math.min(1, room / width) : 1;
+  return Math.max(phone ? least : above, fit);
+}
+
 export function timelinePlan(stages, { frameMs = 900 } = {}) {
   const offsets = stages.map((_, index) => stages.slice(0, index).reduce((sum, stage) => sum + stage.frames, 0));
   return { stages, offsets, end: offsets.at(-1) + stages.at(-1).frames - 1, frameMs };
@@ -32,69 +43,127 @@ export function timelineSeek(plan, value) {
   return plan.offsets[stage] + Math.min(frames - 1, Math.round((progress - stage) * intervals));
 }
 
-const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+export const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 
-export function timelineMarkup(plan, currentStage = 0) {
-  return `<footer class="tw-controls flow-timeline">
-    <div class="flow-transport">
-      <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous frame"
-        title="Previous frame">${stepIcon(false)}</button>
-      <button type="button" class="button primary" data-tw="play">Play</button>
-      <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next frame"
-        title="Next frame">${stepIcon(true)}</button>
-    </div>
+// The frame the figure stands on, and the last, as a clock reads: two digits each, so the readout keeps its width.
+const frameCount = (at, end) => `${String(at + 1).padStart(2, "0")}<span>/${String(end + 1).padStart(2, "0")}</span>`;
+export function timecode(root, at, end) {
+  const output = root.querySelector("[data-timecode]");
+  if (output) output.innerHTML = frameCount(at, end);
+}
+
+/** What a figure's slider says of where it stands: the stage, the sentence the frame shows and the frame, counted
+ *  along the whole figure, as "Refuse: The model proposes a command. 1 of 14". */
+export const positionText = (stage, sentence, at, end) => `${stage}: ${sentence} ${at + 1} of ${end + 1}`;
+
+// Play's three words stand in one cell, the two not said unseen, so the button is as wide as the widest and the
+// clock and the track beside it never move when Play turns into Pause or Replay. `playState` says which it is.
+export const PLAY_WORDS = { play: "Play", pause: "Pause", replay: "Replay" };
+export const playButton = (state = "play", extra = "") =>
+  `<button type="button" class="button primary tw-play" data-tw="play" data-state="${state}"${extra}>${
+    Object.entries(PLAY_WORDS).map(([key, word]) => `<span data-play="${key}">${word}</span>`).join("")}</button>`;
+/** Shows `state`, one of play, pause and replay, on a Play button drawn by `playButton`. */
+export function playState(button, state) {
+  if (button && button.dataset.state !== state) button.dataset.state = state;
+}
+
+/** Every figure's transport: back, Play and next, then the clock, the frame shown and the last. `step` names what
+ *  the circles step by, a frame or an event; `counter: false` leaves the clock out, as a place's controls do. */
+export function transportMarkup({ end = 0, step = "frame", counter = true } = {}) {
+  return `<div class="flow-transport">
+      <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous ${step}"
+        title="Previous ${step}">${stepIcon(false)}</button>
+      ${playButton()}
+      <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next ${step}"
+        title="Next ${step}">${stepIcon(true)}</button>${counter ? `
+      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, end)}</output>` : ""}
+    </div>`;
+}
+
+/** The transport beside the track. Each stage of the plan is marked on the track, its number and name under it;
+ *  `marks: false` leaves the track plain, as a film's is, whose events are not stages. */
+export function timelineMarkup(plan, currentStage = 0, { marks = true, step = "frame",
+  label = "Playback position", end = plan.end ?? 0, max = plan.stages.length * 100, classes = "", after = "" } = {}) {
+  const stages = marks ? plan.stages : [];
+  return `<footer class="tw-controls flow-timeline${marks ? "" : " is-plain"}${classes ? ` ${classes}` : ""}">
+    ${transportMarkup({ end, step })}
     <div class="flow-scrubber">
-      <svg class="flow-timeline-guides" aria-hidden="true">${plan.stages.map((_, index) =>
-        `<path data-time-guide="${index}"/>`).join("")}</svg>
-      <div class="flow-track"><input type="range" min="0" max="${plan.stages.length * 100}" value="0" step="any"
-        aria-label="Playback position"/>
-        <div class="flow-marker-rail" aria-hidden="true">${plan.stages.map((_, index) =>
-          `<span class="flow-time-mark" data-time-mark="${index}" style="--at:${index / plan.stages.length * 100}%"></span>`).join("")}</div>
+      ${marks ? `<svg class="flow-timeline-guides" aria-hidden="true">${stages.map((_, index) =>
+        `<path data-time-guide="${index}"/>`).join("")}</svg>` : ""}
+      <div class="flow-track"><input type="range" min="0" max="${max}" value="0" step="${marks ? "any" : 1}"
+        aria-label="${escape(label)}"/>
+        ${marks ? `<div class="flow-marker-rail" aria-hidden="true">${stages.map((_, index) =>
+          `<span class="flow-time-mark" data-time-mark="${index}" style="--at:${index / stages.length * 100}%"></span>`).join("")}</div>` : ""}
       </div>
-      <div class="flow-checkpoints" style="--tw-count:${plan.stages.length}">${plan.stages.map((stage, index) =>
+      ${marks ? `<div class="flow-checkpoints" style="--tw-count:${stages.length}">${stages.map((stage, index) =>
         `<button type="button" data-tw-stage="${index}" aria-current="${index === currentStage ? "step" : "false"}"
-          style="--point:${index / plan.stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
-        </button>`).join("")}<p class="flow-stage-now" aria-hidden="true">${escape(plan.stages[currentStage]?.name ?? "")}</p></div>
-    </div>
+          style="--point:${index / stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
+        </button>`).join("")}<p class="flow-stage-now" aria-hidden="true">${escape(stages[currentStage]?.name ?? "")}</p></div>` : ""}
+    </div>${after}
   </footer>`;
 }
+
+// The least room between two stage names that stand under their numbers: closer than this, two names read as one
+// phrase ("Cut and save Search"), so the numbers stand alone instead.
+export const NAME_GAP = 12;
+
+// Where a figure's stage names stand, from what its track measures. Each number and its name stand on one line while
+// every button ends 4px before the next one starts and the last ends inside the track: `buttons` are their [left,
+// right] so drawn, and `end` is the track's right edge.
+export const namesCrowd = (buttons, end) => buttons.some(([left], index) => index > 0 && buttons[index - 1][1] + 4 > left)
+  || buttons.at(-1)[1] > end + 1;
+// Stood under their numbers, the names are each on one line: one is cut where it is wider than its button's room, so
+// would wrap or run past its button, or stands within NAME_GAP of the next. `names` are { left, right, room } so drawn,
+// on one line however long. A cut name sends every name off, and the numbers stand alone.
+export const namesCut = (names) => names.some(({ left, right, room }, index) => right - left > room + 1
+  || (index > 0 && names[index - 1].right + NAME_GAP > left));
 
 // Stage labels sit directly below their marks; guides connect the dot to its numbered label.
 export function mountTimelineGuides(root) {
   const panel = root.querySelector(".flow-scrubber");
-  const svg = panel.querySelector(".flow-timeline-guides");
+  const svg = panel?.querySelector(".flow-timeline-guides");
+  if (!svg) return () => {};
   const marks = [...panel.querySelectorAll("[data-time-mark]")];
   const numbers = [...panel.querySelectorAll("[data-tw-stage] > b")];
   const track = panel.querySelector(".flow-checkpoints");
   const stages = [...track.querySelectorAll("[data-tw-stage]")];
   const now = track.querySelector(".flow-stage-now");
   // A stage's number and name stand on one line while every name ends before the next number; where one would not,
-  // every name stands under its number, in two lines at most. Where a name would still be cut, or a word of it be
-  // wider than its button, the numbers stand alone and the current stage's name stands whole under them: a name is
-  // shown whole or not at all. Each button keeps its name for a screen reader, and on hover once it is not shown.
+  // every name stands under its number, on one line. Where a name would then be wider than its button or stand closer
+  // than 12px to the next, the numbers stand alone and the current stage's name stands whole under its own number: a
+  // name is whole on one line or not shown, so none wraps in any figure. Each button keeps its name for a screen
+  // reader, and on hover once it is not shown.
   function fit() {
     track.classList.remove("is-stacked", "is-numbered");
-    const crowded = stages.some((stage, index) => index > 0 &&
-      stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
+    const box = (node) => node.getBoundingClientRect();
+    const crowded = namesCrowd(stages.map((stage) => [box(stage).left, box(stage).right]), box(track).right);
     track.classList.toggle("is-stacked", crowded);
-    const cut = crowded && stages.some((stage) => {
-      const name = stage.querySelector("strong");
-      return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1;
-    });
+    const cut = crowded && namesCut(stages.map((stage) => {
+      const name = stage.querySelector("strong"), style = getComputedStyle(stage);
+      const room = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const { left, width } = box(name);
+      return { left, right: left + Math.max(width, name.scrollWidth), room };
+    }));
     track.classList.toggle("is-numbered", cut);
     for (const stage of stages) {
       if (cut) stage.title = stage.querySelector("strong").textContent;
       else stage.removeAttribute("title");
     }
   }
+  // The current stage's name starts under its own number, as the first stage's does when names stack, and stays
+  // inside the track: a later one ends at the track's end, and one wider than the track reaches left from there.
   function name() {
     const current = stages.find((stage) => stage.getAttribute("aria-current") === "step");
     now.textContent = current ? current.querySelector("strong").textContent : "";
+    if (!current || !track.classList.contains("is-numbered")) return;
+    const at = current.querySelector("b").getBoundingClientRect().left - track.getBoundingClientRect().left;
+    now.style.left = `${Math.min(Math.max(at, 0), track.clientWidth - now.offsetWidth)}px`;
   }
   function draw() {
     fit();
+    name();
     const bounds = panel.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
     marks.forEach((mark, index) => {
@@ -106,7 +175,6 @@ export function mountTimelineGuides(root) {
     });
   }
   draw();
-  name();
   const resize = new ResizeObserver(draw);
   resize.observe(panel);
   const watch = new MutationObserver(name);
@@ -115,4 +183,160 @@ export function mountTimelineGuides(root) {
     resize.disconnect();
     watch.disconnect();
   };
+}
+
+// A figure taller than the screen, as a lesson diagram of places is on a phone, keeps its foot, the sentence over the
+// controls (`.figure-foot`; the controls alone, or a figure's caption over them), at the screen's foot while any of
+// it shows (`is-tall`, tools-walkthrough.css), so Pause and what is happening stay in view wherever the reader has
+// scrolled to. The two stand as one, so the controls never cover the sentence. On a phone the held foot is the
+// sentence and the transport's one row: what stands under that row, the track and the stages' names, hangs past the
+// screen's foot (`--foot-hung`, `footHung`) and comes into view with the figure's own foot, so the foot covers as
+// little of the figure as it can (`--foot-held` is how tall it stands). Returns a function that stops watching.
+export const isTall = (height, screen, header) => height > screen - header;
+// How much of a foot that ends at `bottom` hangs past the screen's foot, where its transport's row ends at `row`: all
+// of it but the `gap` under the row, as the band's own room over the row.
+export const footHung = (bottom, row, gap = 12) => Math.max(0, Math.round(bottom - row - gap));
+// How far the page goes so that a figure, `top` to `bottom` on the screen, stands in view as the keyboard's focus
+// comes into it: whole, `margin` under the `header` or `margin` over the `screen`'s foot, whichever moves it less;
+// or, taller than that room, its top `margin` under the header, so its stage stands over its held foot. Null where it
+// already stands so.
+export function figureInView({ top, bottom }, { header, screen, margin = 8 }) {
+  const [low, high] = [header + margin, screen - margin];
+  const by = bottom - top > high - low ? top - low : Math.min(top - low, Math.max(bottom - high, 0));
+  return Math.abs(by) < 1 ? null : Math.round(by);
+}
+const headerHeight = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+// The keyboard's focus brings its figure into view (`figureInView`): a figure that fits the screen stands whole while
+// the focus is in it, and a taller one shows its top as the focus comes into it from outside (`enters`). The browser
+// centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top under the header
+// for the whole of its play (R10-01).
+function showFigure(el, enters) {
+  const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();
+  const room = { header: headerHeight(), screen: innerHeight };
+  const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
+  if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
+}
+// A figure that holds no foot, as Agent Swarm's slots and Updates & Expiry's week, comes into view as the keyboard's
+// focus moves in it all the same. Returns a function that stops it.
+export function focusShows(el) {
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const enters = entering;
+      entering = false;
+      if (target.matches(":focus-visible")) showFigure(el, enters);
+    });
+  };
+  el.addEventListener("focusin", focused);
+  return () => {
+    cancelAnimationFrame(frame);
+    el.removeEventListener("focusin", focused);
+  };
+}
+export function holdFoot(el) {
+  const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
+  if (!foot) return focusShows(el);
+  const phone = matchMedia(PHONE_QUERY);
+  const measure = () => {
+    const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
+    el.classList.toggle("is-tall", tall);
+    const row = foot.querySelector(".flow-transport");
+    const hung = tall && phone.matches && row
+      ? footHung(foot.getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
+    el.style.setProperty("--foot-hung", `${hung}px`);
+    el.style.setProperty("--foot-held", `${foot.offsetHeight - hung}px`);
+  };
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(el);
+  sizes.observe(foot);
+  addEventListener("resize", measure);
+  phone.addEventListener("change", measure);
+  // The keyboard's focus on what the held foot or the header covers, as a film's row or a card on a stage, brings it
+  // into the room the foot leaves (roomFor), once the browser has scrolled it into the screen, so a focused control
+  // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
+  // A stop taller than that room, as a flow's stage is on a small phone, lets the foot go while it has the focus
+  // (`is-foot-free`), so the stop's ring stands whole on the screen; the foot holds again as the focus leaves it.
+  // Before all that, the keyboard's focus brings the figure into view (showFigure).
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      el.classList.remove("is-foot-free");
+      const enters = entering;
+      entering = false;
+      if (!target.matches(":focus-visible")) return;
+      showFigure(el, enters);
+      if (target === el || foot.contains(target)) return;
+      const box = target.getBoundingClientRect();
+      const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+      el.classList.toggle("is-foot-free", el.classList.contains("is-tall")
+        && box.height > innerHeight - headerHeight() - held - FOOT_FADE - 24);
+      const to = roomFor(el, [box]);
+      if (to !== null) scrollTo({ top: to, behavior: "instant" });
+    });
+  };
+  const left = ({ relatedTarget }) => { if (!el.contains(relatedTarget)) el.classList.remove("is-foot-free"); };
+  el.addEventListener("focusin", focused);
+  el.addEventListener("focusout", left);
+  measure();
+  return () => {
+    sizes.disconnect();
+    cancelAnimationFrame(frame);
+    el.removeEventListener("focusin", focused);
+    el.removeEventListener("focusout", left);
+    removeEventListener("resize", measure);
+    phone.removeEventListener("change", measure);
+  };
+}
+
+// Where the page goes so that what a frame changes, `span`, its top and bottom on the screen, stands in the room a
+// held foot leaves: from `above`, the header's foot, to `below`, the top of the held foot and its fade, `margin` in
+// from each. Null where it already does; else how far the page scrolls, as little as it must. Where the span is
+// taller than the room, the frame's effect (`end`: where its pills land, what its cascade changes last) stands in it,
+// with as much of the rest as the room holds, as a stage that scrolls sideways ends on it; with no effect, or one
+// taller than the room, the span's top stands at the room's top, so what a frame starts with shows.
+export function rowsFocus({ span: [top, bottom], end = null }, { above, below, margin = 12 }) {
+  const [low, high] = [above + margin, below - margin];
+  const into = ([from, to]) => (from >= low && to <= high ? null : from < low ? Math.round(from - low) : Math.round(to - high));
+  if (bottom - top <= high - low) return into([top, bottom]);
+  if (end && end[1] - end[0] <= high - low) return into(end);
+  return top >= low && top <= low + 1 ? null : Math.round(top - low);
+}
+
+// A figure taller than the screen that holds its foot (`is-tall`) keeps what a frame changes in the room the foot
+// leaves, as a stage that scrolls inside its card keeps it between its edges: `boxes` are the screen's boxes of what
+// the frame changes, `ends` those of its effect. Returns where the page goes (rowsFocus), or null where it stays: the
+// figure is not tall, stands off the screen, or already shows them. A foot the keyboard's focus has raised holds its
+// whole height. `from` is where the page stands when it goes, as a frame's moves that follow one another are shown
+// in turn: the boxes, measured where the page stands now, are taken as they will stand there.
+const extent = boxes => [Math.min(...boxes.map(box => box.top)), Math.max(...boxes.map(box => box.bottom))];
+export function roomFor(el, boxes, ends = [], from = scrollY) {
+  if (!el.classList.contains("is-tall") || !boxes.length) return null;
+  const figure = el.getBoundingClientRect();
+  if (figure.bottom <= 0 || figure.top >= innerHeight) return null;
+  const raised = el.querySelector(":scope > :is(.figure-foot, .tw-controls):has(:focus-visible)");
+  const held = raised ? raised.offsetHeight : parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
+  const there = list => extent(list.map(box => ({ top: box.top - from + scrollY,
+    bottom: box.bottom - from + scrollY })));
+  // A foot let go (`is-foot-free`, holdFoot) leaves the whole screen under the header.
+  const below = el.classList.contains("is-foot-free") ? innerHeight : innerHeight - held - FOOT_FADE;
+  const by = rowsFocus({ span: there(boxes), end: ends.length ? there(ends) : null },
+    { above: headerHeight(), below });
+  if (by === null) return null;
+  const to = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, from + by));
+  return Math.abs(to - from) < 1 ? null : to;
+}
+// The fade over a held foot's top (tools-walkthrough.css).
+export const FOOT_FADE = 16;
+
+// A figure says which of its stages it shows, by name, so that the code card under it can mark the lines that stage
+// runs. It says so again only when the stage changes; `data-figure-stage` keeps the latest for a card mounted later.
+export function announceStage(el, name) {
+  if (!name || el.dataset.figureStage === name) return;
+  el.dataset.figureStage = name;
+  el.dispatchEvent(new CustomEvent("figure-stage", { bubbles: true, detail: { name } }));
 }

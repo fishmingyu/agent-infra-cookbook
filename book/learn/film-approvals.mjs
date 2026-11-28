@@ -1,4 +1,4 @@
-import { recorder } from "./film-kit.mjs";
+import { approval, call, recorder } from "./film-kit.mjs";
 
 // The player draws the code once, so it is the same under every setting.
 const APPROVALS_CODE = [
@@ -38,7 +38,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   };
 
   f.phase("Record the intent", "Both calls are journaled before either runs. claim() counts an attempt before guards and approval see a call.");
-  f.event("you", 'submit("job-7", "Record orders #41 and #99.")', "The input is admitted once under job-7. record_order is marked needs_approval=True.", {
+  f.event("you", 'submit("job-41", "Record orders #41 and #99.")', "The input is admitted once under job-41. record_order is marked needs_approval=True.", {
     seen: true,
   });
   f.event("model", "tool_calls · record_order ×2 · order-41, order-99", "Two calls in one response. The model proposes them; nothing runs without a decision.");
@@ -67,43 +67,44 @@ function approvalsFilm({ decision = "approved" } = {}) {
     line: 6,
   });
   f.event("runtime", "pending_approvals → [a1 · record_order order-41]", "The host shows Kim what can be decided. Only call_1 has a request: the run stopped there.", {
+    ...approval("waiting"),
     tag: "host",
     seen: true,
   });
   worker = "no process";
-  f.event("runtime", "worker process exits", "The process is gone. The pending request is a row in work.sqlite, not a frame on a stack.", { tag: "worker" });
+  f.event("runtime", "worker process exits", "The process is gone. The pending request is a row in approval.sqlite, not a frame on a stack.", { tag: "worker" });
 
   f.phase(
     "The next day",
-    decision === "pending"
-      ? "A new process finds the same request. No one has decided yet, and the model has no tool to decide for them."
-      : "A new process finds the same request. Only the trusted host resolves it; the model has no tool for that.",
+    "A new process resumes before anyone has decided. It pauses again before charging an attempt, so waiting cannot use up max_attempts.",
   );
   worker = "running";
-  f.event("runtime", 'DurableSession("work.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
+  f.event("runtime", 'DurableSession("approval.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
   if (decision === "pending") {
     f.event("you", "resolve(a1, …) · not called yet", "Kim has not answered. Nothing else can resolve a1: it is not an agent tool.", {
+      ...approval("waiting"),
       tag: "review",
       line: 7,
       skipped: true,
     });
-    f.phase("Resume while waiting", "A reopened process pauses again before charging an attempt. Restarting while waiting cannot use up max_attempts.");
-    f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused, and its first call is claimed again.");
-    f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the open request before it counts an attempt.", { tag: "journal", line: 1 });
-    worker = "Paused";
-    f.event("error", "raise Paused · attempts still 0", "The run stops at the same place. However many restarts, call_1 has spent no attempt.", {
-      seen: true,
-      line: 1,
-    });
-    return { id: "approvals", code: APPROVALS_CODE, phases: f.phases };
   }
+  f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused, and its first call is claimed again.");
+  f.event("session", 'claim(call_1) · decision "pending"', "claim() finds the open request before it counts an attempt.", { tag: "journal", line: 1 });
+  worker = "Paused";
+  f.event("error", "raise Paused · attempts still 0", "The run stops at the same place and asks nobody again. However many restarts, call_1 has spent no attempt.", {
+    seen: true,
+    line: 1,
+  });
+  if (decision === "pending") return { id: "approvals", code: APPROVALS_CODE, phases: f.phases };
 
   const approved = decision === "approved";
   delete a1.pending;
   a1.state = approved ? "approved" : "rejected";
   a1.label = `a1 · order-41 · ${a1.state} by kim`;
   if (!approved) a1.actor = "error";
-  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim's identity is kept, and a conflicting second decision would raise.", {
+  f.phase("Kim decides", "Only the trusted host resolves a1; the model has no tool for that. The app then resumes the paused run.");
+  f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim’s identity is kept, and a conflicting second decision would raise.", {
+    ...approval(a1.state),
     tag: "review",
     seen: true,
     line: 7,
@@ -115,7 +116,8 @@ function approvalsFilm({ decision = "approved" } = {}) {
       ? "The attempt is charged only now. The stored decision matches batch b1, call_1 and its arguments, so the handler runs once."
       : "The journal enforces the rejection: call_1 gets Rejected without an attempt, and nothing reaches the backend.",
   );
-  f.event("loop", "resume · recovery finishes batch b1", "No model request: the stored response is reused. Current guards and approval still apply to its calls.");
+  worker = "running";
+  f.event("loop", "resume · recovery finishes batch b1", "The app resumes the run. No model request: the stored response is reused, and current guards and approval still apply.");
   if (approved) {
     first = claim("call_1");
     f.event("session", "claim(call_1) · approved · attempts 0 → 1", "The decision is no longer pending, so the attempt is charged now, just before the call is checked.", {
@@ -128,23 +130,28 @@ function approvalsFilm({ decision = "approved" } = {}) {
     delete first.pending;
     first.label = "call_1 · ran";
     orders = 1;
-    f.event("tool", 'record_order("order-41") · committed', "The handler runs once, after the decision that names it.", { tag: "backend", line: 5, size: "+1 order" });
+    f.event("tool", 'record_order("order-41") · committed', "The handler runs once, after the decision that names it.", {
+      ...call("record_order"),
+      tag: "backend",
+      line: 5,
+      size: "+1 order",
+    });
     f.event("session", 'record(call_1, {"recorded": true})', "The result is saved before call_2 starts, so a later resume reuses it instead of running it again.", {
       tag: "journal",
     });
   } else {
     f.event("session", 'claim(call_1) · decision "rejected"', "claim() reads the decision before it charges an attempt.", { tag: "journal", line: 2 });
-    f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1's result. The handler never runs, whatever an approver would say now.", { line: 2 });
+    f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1’s result. The handler never runs, whatever an approver would say now.", { line: 2 });
     f.event("tool", 'record_order("order-41") · never runs', "No attempt, no effect. The rejection lives in the journal, not in the worker.", {
+      ...call("record_order", { skipped: true }),
       line: 2,
-      skipped: true,
     });
   }
 
   f.phase("A new call, a new decision", "a1 named call_1 and its arguments. order-99 is another call, so it waits for a decision of its own.");
   const second = claim("call_2");
   f.event("session", "claim(call_2) · attempts 0 → 1", "The next call in the batch is claimed like the first.", { tag: "journal", line: 3 });
-  f.event("loop", "approve(call_2) → no decision for b1/call_2", `Same tool, same batch, other arguments. Kim's ${approved ? "approval" : "rejection"} of order-41 does not reach order-99.`, {
+  f.event("loop", "approve(call_2) → no decision for b1/call_2", `Same tool, same batch, other arguments. Kim’s ${approved ? "approval" : "rejection"} of order-41 does not reach order-99.`, {
     line: 5,
   });
   request("a2", "order-99");
@@ -159,10 +166,10 @@ function approvalsFilm({ decision = "approved" } = {}) {
 }
 
 export const film = {
-  title: "An order awaiting review",
+  title: "An Order Awaiting Review",
   source: "agent/ext/durable.py",
   bars: [
-    { key: "approvals", label: "durable_approvals · in work.sqlite", capacity: 2, unit: "request" },
+    { key: "approvals", label: "durable_approvals · in approval.sqlite", capacity: 2, unit: "request" },
     { key: "attempts", label: "Attempts charged · durable_calls", capacity: 2, unit: "attempt" },
   ],
   controls: [

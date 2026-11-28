@@ -100,6 +100,82 @@ to make room and runs the hooks again on the smaller view. What a hook adds is
 then kept free when the summary's budget is planned. A hook's changes to
 `max_tokens` or `max_completion_tokens` are included in the check and reserve.
 
+## Keep the prefix stable
+
+A provider that has just read a request keeps it for some minutes. When a later
+request to the same model starts the same way, the provider reads that start,
+its prefix, from its cache, for less money and sooner. The match runs from the
+first token, so it ends where the request first differs, and everything after
+that is read again, even text the provider has seen before. A request is read
+in this order: the tool definitions, the system prompt, then the messages.
+
+The runtime only appends to a conversation: each batch is recorded after the
+last one, so each request starts with the whole of the one before. What cuts
+the prefix short is a change near the start:
+
+- anything that changes in the system prompt, such as the time, including what a
+  `before_request` hook writes there, since hooks run for every request;
+- tool definitions added, removed or listed in another order, since they come first;
+- another model, since each model has a cache of its own;
+- a compaction, which puts a summary where the old turns were: from the summary
+  on, the request is new to the cache.
+
+The offline example simulates a provider with a prefix cache and asks the same
+three July questions in three conversations:
+
+```bash
+uv run python -m examples.55_prompt_cache
+```
+
+```text
+A stable system prompt
+  request 1  1,185 tokens      0 cached
+  request 2  1,576 tokens  1,185 cached
+  request 3  1,621 tokens  1,576 cached
+  ...
+The time at the top of the system prompt
+  request 1  1,199 tokens      0 cached
+  request 2  1,590 tokens  1,046 cached
+  request 3  1,635 tokens  1,046 cached
+  ...
+A conversation that compacts
+  ...
+  request 4  2,112 tokens  1,621 cached
+  summary    1,788 tokens  1,606 cached
+  request 5  1,845 tokens  1,163 cached
+  request 6  2,038 tokens  1,845 cached
+```
+
+With a stable system prompt, each request reads the one before it from the
+cache. With the time at the top of the system prompt, only the 1,046 tokens of
+tool definitions before it are cached, in every request. After a compaction the
+cache covers the tools and the system prompt, and the summary and the turn it
+keeps are read again once. The summary request itself comes mostly from the
+cache: with `summarize_with_prefix=True` the runtime builds it with
+[`prefix_summary_request`](../agent/context/compaction.py): it resends the
+last request as it went out, up to the first message the summary keeps, adds what
+was stored since, and puts the instruction after it. That is why the summary
+request (1,788 tokens) is shorter than the request before it (2,112): it stops
+where the kept turn begins.
+
+Put what changes at the end. [Claude Code](https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized)
+keeps its stable layers first and sends what changed as text in the next
+message instead of changing its system prompt. [Codex](https://openai.com/index/unrolling-the-codex-agent-loop/#performance-considerations)
+appends a message rather than editing an earlier one, and once lost the cache
+by listing MCP tools in an order that changed. A run keeps each response's usage
+in `run.usage` and each summary request's in `run.compaction_usage`; a provider
+that caches reports the cached part as `prompt_tokens_details.cached_tokens`,
+which [the example](../examples/55_prompt_cache.py) reads.
+
+The simulation counts whole parts, and like OpenAI caches nothing under 1,024
+tokens. Providers cache in blocks of tokens. OpenAI caches a prompt of 1,024
+tokens or more without being asked, in steps of 128 tokens. Claude caches only
+up to a `cache_control` breakpoint the request sets, and a change to the tools
+[invalidates](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache)
+the cached system prompt and messages too, as a change to the system prompt does
+the messages. This runtime's client speaks Chat Completions and sends no
+`cache_control`, so the cache it benefits from is the provider's automatic one.
+
 ## Guard and rewrite tool calls
 
 `before_tool(name, arguments, request)` sees each call that would run, with its

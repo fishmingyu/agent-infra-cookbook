@@ -1,7 +1,8 @@
 # Phase 5: Evaluation
 
 Run versioned tasks against an agent several times, check each final answer,
-and report outcomes, pass rates and the usage every run cost.
+and report outcomes, pass rates with their standard error, what kept each
+failed trial from passing, and the usage every run cost.
 
 ## Run it
 
@@ -41,6 +42,8 @@ multiply v1  max_turns 5
   trial 3: error: APIConnectionError: simulated connection failure
 
 mean over tasks: pass@1 0.22  pass@3 0.50 (2 of 3 tasks)  pass^3 0.00 (2 of 3 tasks)
+standard error of pass@1, clustered by task: 0.22
+not passed, by trace: wrong result 3, out of turns 3, unscored 1
 ```
 
 The report names its source. A fixture run checks the task file, the checks and
@@ -71,6 +74,12 @@ applies to the final answer, and all must hold:
 | `equals` | the answer is exactly `value` |
 | `contains` | `value` appears in the answer |
 | `regex` | `re.search(value, answer)` finds a match |
+
+A file may also carry a `canary` beside its tasks, as the files in
+[evals/](../evals/) do: a string asking that the file stay out of training
+corpora, as Terminal-Bench marks its task files. It is checked as a nonempty
+string and never sent to the model. It asks a crawler; it cannot stop a model
+that reads the file, or a corpus that ignores it.
 
 Add `"ignore_case": true` to any check. `EvalTask` rejects invalid fields,
 empty check values and invalid regular expressions; `load_tasks()` also rejects
@@ -129,6 +138,55 @@ passed 2 of 3 trials: some attempt succeeds (pass@3 = 1.00), but three attempts
 in a row do not (pass^3 = 0.00). A task with fewer than k scored trials has no
 estimate (`-`); the means over tasks say how many tasks they cover.
 
+## Standard error
+
+Trials of one task share its difficulty, so they are not independent: three
+trials of one task say less than one trial each of three tasks. The report's
+standard error of pass@1 therefore takes the task as its unit. With `T` tasks
+that have a scored trial, `p_t` the share of task `t`'s scored trials that
+passed and `p̄` their mean, the report's pass@1:
+
+```text
+SE = sqrt( Σ (p_t − p̄)² / (T (T − 1)) )
+```
+
+This is the cluster-robust (Liang-Zeger) variance of `p̄`, with clusters the
+tasks, times the small-sample factor `T / (T − 1)`; that factor is what turns
+the divisor `T²` into `T (T − 1)`. In the example the rates are 2/3, 0 and 0
+around 2/9, so the squares sum to 24/81 and `SE = sqrt(24/81 / 6) = 2/9 ≈ 0.22`.
+Counting the 8 scored trials as independent would give
+`sqrt(0.25 · 0.75 / 8) ≈ 0.15`, as if three trials of a task were three
+tasks. With one trial per task it is `sqrt(p̄(1 − p̄) / (T − 1))`. A single
+task gives `-`: there is nothing to cluster over, however many trials it has.
+`EvalReport.standard_error()` returns the number.
+
+[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) reports the same choice
+for 8 tasks of 3 rollouts each: a mean of 0.46 with a standard error of about
+0.11 "when rollouts are clustered by task".
+
+## Failures by trace
+
+A score counts the trials that did not pass and says nothing of why.
+`failure_cause(trial)` reads one trial's record and names the first of these
+that holds, and the report's last line counts them:
+
+| Cause | The record shows |
+| --- | --- |
+| `unscored` | the outcome is `error`: the run never got a score |
+| `out of turns`, `out of tokens` | a budget stopped the run; `run_trial` records `turns` only for the turn budget |
+| `stopped` | an `AgentError`, such as a refusal, ended the run without an answer |
+| `no action` | the run answered without calling any tool |
+| `tool error: <type>` | the first call whose execution failed, by the type of its error, such as `ModuleNotFoundError` |
+| `wrong result` | the run acted, its tools worked, and a check failed |
+
+A tool error is read from `Trial.audit`, where each call's execution says
+whether it failed, and its type from that call's result; a result cut to its
+size limit leaves `tool error` without a type. In the example, `add-nested`
+trial 2 and both `multiply` failures added and answered wrongly, the tight
+task ran out of turns three times, and the lost connection is unscored.
+[Phase 16](phase16-trajectory.md#which-failure-was-it) tells four failures of
+one task apart that way.
+
 ## Usage
 
 `requests` counts every response received, including one that was billed and
@@ -184,8 +242,11 @@ Running again adds new lines, and the report covers only the current run.
   model receives `Rejected`.
 - Records hold whole conversations, including tool results such as fetched
   pages or command output; keep them where that content may be stored.
-- Live results depend on the model, its temperature and the provider;
-  three trials make a coarse estimate.
+- Live results depend on the model, its temperature, the harness and the
+  provider; three trials make a coarse estimate, and the standard error says
+  how coarse only across tasks, never across trials of one task.
+- `failure_cause` names the first cause it finds; a trial can have more, and
+  only its messages show them all.
 - Usage covers the agent's requests, summary requests made before a model
   request, and the requests of its [subagents](phase5-subagents.md#usage-and-records);
   no summary is requested after the final answer.
@@ -207,6 +268,13 @@ These projects were read on 2026-10-14 at the commits shown:
   attaches run data, including usage, to its own exceptions; this cookbook
   attaches the whole run, as `error.run`, to both API and agent errors.
 
+Read on 2026-11-26: [Hugging Face, "How to build and maintain an agentic
+evaluation"](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) clusters rollouts by task for
+its standard error, linking Miller's [arXiv 2411.00640](https://arxiv.org/abs/2411.00640);
+it gives no formula, so the one above is the textbook cluster-robust estimate,
+not theirs. It also reads traces to group failures by cause, which
+`failure_cause` does for the records this harness keeps.
+
 Read [evals.py](../agent/ext/evals.py) for the runner and
 [09_eval.py](../examples/09_eval.py) for the example. Further extensions are
 listed in the [roadmap](../ROADMAP.md).
@@ -216,3 +284,7 @@ listed in the [roadmap](../ROADMAP.md).
 `prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
 after cleanup; grading errors stay outside the scored denominator. Trace metadata
 is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.
+
+[Phase 25](phase25-benchmarks.md) builds on those callbacks: a coding task is validated before
+its trials and its patch graded on a fresh copy, as SWE-bench does, and a run is graded by the
+folder it leaves, as OSWorld and τ-bench grade a final state.

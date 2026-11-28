@@ -123,6 +123,47 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Workspace checkpoints](docs/reference/workspace.md#checkpoints): a copy of each file before its first change, kept outside the workspace, and restore
 - [ ] Saving what commands change, and checkpoints shared by several processes
 
+## [Phase 19: Agent swarm](docs/phase19-agent-swarm.md)
+
+- [x] [Template fan-out](docs/reference/agent-swarm.md): one task over a list of items through `Subagents`, within their one `max_running` bound, joined into one bounded table in item order
+- [ ] Retrying the items that failed, and a swarm that survives a process restart
+
+## [Phase 20: Handoffs](docs/phase20-handoffs.md)
+
+- [x] [Role handoffs](docs/reference/handoffs.md): one conversation passed between roles by `transfer_to_<name>` tools, the active role kept in extension state from the next request, through resume and compaction
+- [ ] A handoff that also hands over a filtered or summarized history, as the Agents SDK's input filters do
+
+## [Phase 21: Agent teams](docs/phase21-agent-teams.md)
+
+- [x] A lead and named teammates over one Board: teammate Sessions kept between runs, host-bound senders and a flat team
+- [x] Mail delivered as notices before a member's next request, or as the input of an idle member's next run, and acknowledged once its Session holds it
+- [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
+- [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
+
+## [Phase 22: Always-on agents](docs/phase22-always-on.md)
+
+- [x] `AlwaysOn`: one conversation woken by a schedule, an event put on it or a finished child, one run at a time, events that arrive during a run taken by the next one
+- [x] A parent that need not wait: `check_agent`, `send_agent` and `list_agents` beside `spawn_agent` and `wait_agent`
+- [ ] Wakes that survive a restart, and interrupting a child rather than queueing a message to it
+
+## [Phase 23: Prompts and skills from experience](docs/phase23-prompts-and-skills.md)
+
+- [x] `optimize()`: a system prompt proposed from failed search trials, kept only when the search split rises and the held-out split does not fall, with every candidate in a lineage
+- [x] `draft_skill()` and `admit()`: a skill drafted only from a graded success, admitted after a held-out replay with no regression and an approval
+- [ ] A playbook updated by itemized edits, and memory that records where each fact came from
+
+## [Phase 24: Evolve programs and tools](docs/phase24-evolve-programs.md)
+
+- [x] `Search`, `Archive` and `Evaluator`: diffs to a marked block, graded in stages in a sandbox with the grader out of reach, compared with independent sampling at the same token budget
+- [x] A copy of the agent's own tool evolved the same way; a fake test log or an edit to the grader is refused
+- [ ] Islands and novelty in the archive, and evaluation spread over several processes
+
+## [Phase 25: Benchmarks](docs/phase25-benchmarks.md)
+
+- [x] `ResolveTask` and `Resolver`: a SWE-bench-shaped task validated before its trials, a patch graded on a fresh copy with the test files reset, and an optional audit of the diff
+- [x] A run graded by the final state it leaves, with an infeasible task, null baselines and parameters drawn per trial (example 65)
+- [ ] A web task graded by its server's database, and a held-out task set that is refreshed
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,

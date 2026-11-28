@@ -1,6 +1,10 @@
-import { highlightJSON } from "./highlight.mjs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens } from "./request-model.mjs";
+import { fieldBreaks, hangingLines, highlightJSON } from "./highlight.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens, clipped, problemShown }
+  from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
+import { watchEdges } from "./edges.mjs";
+import { mountHints } from "./hints.mjs";
+import { chooseTab, tabList } from "./tablist.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
   const $ = id => root.querySelector(`#${id}`);
@@ -18,31 +22,8 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   window.addEventListener("resize", fitWorkbench, { signal: lifetime.signal });
   fitWorkbench();
 
-  const hints = [...root.querySelectorAll(".rq-hint")];
-  function closeHints(except) {
-    for (const hint of hints) if (hint !== except) hint.removeAttribute("data-open");
-  }
-  function showHint(hint) {
-    closeHints(hint);
-    const tip = hint.querySelector(".rq-tooltip"), box = hint.getBoundingClientRect();
-    hint.dataset.open = "";
-    const width = tip.offsetWidth, height = tip.offsetHeight;
-    tip.style.left = `${Math.max(12, Math.min(box.left, innerWidth - width - 12))}px`;
-    tip.style.top = `${box.bottom + height + 8 < innerHeight ? box.bottom + 6 : box.top - height - 6}px`;
-  }
-  for (const hint of hints) {
-    const trigger = hint.querySelector("button");
-    hint.addEventListener("mouseenter", () => showHint(hint));
-    hint.addEventListener("mouseleave", () => hint.removeAttribute("data-open"));
-    trigger.addEventListener("focus", () => showHint(hint));
-    trigger.addEventListener("blur", () => hint.removeAttribute("data-open"));
-    trigger.addEventListener("click", () => showHint(hint));
-    trigger.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeHints(); }
-    });
-  }
-  window.addEventListener("scroll", () => closeHints(), { capture: true, signal: lifetime.signal });
-  window.addEventListener("resize", () => closeHints(), { signal: lifetime.signal });
+  // The form's options and the measurements under the reply each explain themselves with a help button.
+  const hints = mountHints(root);
 
   const fields = { message: "message", stream: "stream", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
@@ -65,17 +46,19 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     let error = null;
     try { requestBody(state); } catch (problem) { error = problem; }
     const body = showingSent && lastSent ? lastSent.body : requestDraft(state);
-    $("request-body").innerHTML = highlightJSON(JSON.stringify(body, null, 2));
+    // A line of the JSON or the headers that wraps hangs under its own start, as every raw line of the response does.
+    $("request-body").innerHTML = hangingLines(JSON.stringify(body, null, 2));
     $("request-url").textContent = showingSent && lastSent ? lastSent.url : "/chat/completions";
     $("request-url").title = $("request-url").textContent;
-    $("request-headers").textContent = JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2);
+    $("request-headers").innerHTML = hangingLines(JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2), escape);
     $("request-kind").textContent = showingSent ? "Sent" : error ? "Invalid draft" : "Preview";
     $("request-kind").classList.toggle("is-sent", showingSent);
     $("request-kind").classList.toggle("is-invalid", !showingSent && Boolean(error));
     $("field-count").textContent = `${Object.keys(body).length} body fields · ${body.messages.length} message${body.messages.length === 1 ? "" : "s"}`;
-    $("form-error").textContent = error?.message || "";
-    $("json-warning").hidden = !error?.message.startsWith("JSON mode");
-    $("json-warning").textContent = $("json-warning").hidden ? "" : error.message;
+    const problem = problemShown(error);
+    $("form-error").textContent = problem.form;
+    $("json-warning").hidden = !problem.json;
+    $("json-warning").textContent = problem.json;
     $("send").disabled = busy || Boolean(error);
     $("show-sent").hidden = !lastSent;
     $("show-sent").textContent = showingSent ? "Show preview" : "Show last sent";
@@ -88,7 +71,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("answer-result").hidden = false;
     $("answer").textContent = result.content;
     $("calls-section").hidden = !result.calls.length;
-    $("calls").innerHTML = highlightJSON(JSON.stringify(result.calls, null, 2));
+    $("calls").innerHTML = hangingLines(JSON.stringify(result.calls, null, 2));
     $("finish").textContent = [result.model, result.finish && `finish_reason: ${result.finish}`].filter(Boolean).join(" · ");
     metrics();
   }
@@ -97,7 +80,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
-    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? highlightJSON(row.detail) : escape(row.detail)}</span></li>`).join("");
+    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? fieldBreaks(highlightJSON(row.detail)) : escape(row.detail)}</span></li>`).join("");
   }
   function consume(event) {
     if (event.type === "request") {
@@ -107,16 +90,16 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
-        if (data) { project(data); renderResult(); addEvent("SSE", JSON.stringify(data).slice(0, 160)); }
+        if (data) { project(data); renderResult(); addEvent("SSE", clipped(JSON.stringify(data))); }
         else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
         sse = "";
       } else sse += event.text + "\n";
       // Only the new line is marked and added, so a long stream costs one line per event.
       if (raw === event.text + "\n") $("raw").textContent = "";
-      $("raw").insertAdjacentHTML("beforeend", highlightJSON(event.text) + "\n");
+      $("raw").insertAdjacentHTML("beforeend", hangingLines(event.text, (line) => fieldBreaks(highlightJSON(line))));
     } else if (event.type === "raw") {
       raw = event.text;
-      try { const data = JSON.parse(raw); $("raw").innerHTML = highlightJSON(JSON.stringify(data, null, 2)); project(data); renderResult(); }
+      try { const data = JSON.parse(raw); $("raw").innerHTML = hangingLines(JSON.stringify(data, null, 2)); project(data); renderResult(); }
       catch (error) { $("raw").textContent = raw; if (error instanceof SyntaxError) return; throw error; }
       addEvent("body", `${raw.length} characters received`);
     } else if (event.type === "http") {
@@ -132,13 +115,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   // Two sets of views: the request, set with the form or read as JSON, and the response.
   const groups = [["settings", "request"], ["answer", "raw", "events"]];
   const groupOf = view => groups.find(group => group.includes(view));
-  function chooseTab(view, focus = false) {
-    for (const name of groupOf(view)) {
-      $(`tab-${name}`).setAttribute("aria-selected", String(name === view));
-      $(`tab-${name}`).tabIndex = name === view ? 0 : -1;
-      $(`panel-${name}`).hidden = name !== view;
-    }
-    if (focus) $(`tab-${view}`).focus();
+  function showView(view) {
+    chooseTab(groupOf(view).map((name) => $(`tab-${name}`)), $(`tab-${view}`));
+    for (const name of groupOf(view)) $(`panel-${name}`).hidden = name !== view;
   }
   for (const [key, id] of Object.entries(fields)) $(id).addEventListener("input", () => {
     state[key] = typeof initial[key] === "boolean" ? $(id).checked : numeric.has(key) ?
@@ -152,18 +131,10 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     catch { $("copy").textContent = "Select JSON to copy"; }
     setTimeout(() => { $("copy").textContent = "Copy JSON"; }, 1800);
   });
-  for (const tab of root.querySelectorAll("[data-view]")) {
-    tab.addEventListener("click", () => chooseTab(tab.dataset.view));
-    tab.addEventListener("keydown", event => {
-      const views = groupOf(tab.dataset.view), index = views.indexOf(tab.dataset.view);
-      if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
-        event.preventDefault();
-        const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 :
-          (index + (event.key === "ArrowRight" ? 1 : views.length - 1)) % views.length;
-        chooseTab(views[next], true);
-      }
-    });
-  }
+  for (const tab of root.querySelectorAll("[data-view]"))
+    tab.addEventListener("click", () => showView(tab.dataset.view));
+  const releaseTabs = [...root.querySelectorAll('[role="tablist"]')].map((list) =>
+    tabList(list, (tab) => showView(tab.dataset.view)));
   function themeLabel() { if (!$("theme")) return; $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"; }
   $("theme")?.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -173,8 +144,8 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   });
   $("request-form").addEventListener("submit", async event => {
     event.preventDefault(); if (busy) return;
-    closeHints();
-    let body; try { body = requestBody(state); } catch (error) { $("form-error").textContent = error.message; return; }
+    hints.close();
+    let body; try { body = requestBody(state); } catch { preview(); return; }
     busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; started = performance.now();
     $("response-error").hidden = true; $("empty").hidden = true; $("answer-result").hidden = false;
     $("answer").textContent = "Waiting for the model…"; $("raw").textContent = "Waiting for response data…";
@@ -208,11 +179,14 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       busy = false; controls.forEach(control => { control.disabled = false; }); syncForm(); preview();
     }
   });
-  root.addEventListener("pointerdown", event => {
-    if (!event.target.closest(".rq-hint")) closeHints();
-  }, { signal: lifetime.signal });
   syncForm(); themeLabel(); preview();
-  return () => { active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort(); };
+  // Side by side, each column's view scrolls under its tabs on its own, and fades the edge it holds more past.
+  const releaseEdges = [...root.querySelectorAll(".rq-workbench [role=tabpanel]")].map((panel) => watchEdges(panel));
+  return () => {
+    active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort(); hints.release();
+    releaseTabs.forEach((release) => release());
+    releaseEdges.forEach((release) => release());
+  };
 }
 
 // Preserve old links while making the course route the only visible page.

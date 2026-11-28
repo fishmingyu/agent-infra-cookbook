@@ -291,7 +291,9 @@ class ExtensionPipeline:
 
 
 class Hook:
-    """Change what a run sends and runs, but not what it records. Override the methods you need.
+    """Change what a run sends and runs. Override the methods you need.
+
+    A changed request is sent and not stored; a changed tool message is what the run records.
 
         before_request(request)               the request to send: another system prompt, extra
                                               messages, fewer tools, another model or more params

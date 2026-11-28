@@ -1,0 +1,272 @@
+// The Evaluation stage shows what its examples print. Each lesson's tables, specimens, figure and Run trace are
+// checked here against the example run for real: examples/09_eval.py for Evaluation, 24_trajectory.py for
+// Outcomes, 64_resolved.py for Resolved and 65_final_state.py for Final State.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { lessonMarkdown } from "../book/learn/code-card.mjs";
+import { AGENTS as FINAL_AGENTS, AMOUNTS } from "../book/learn/film-final-state.mjs";
+import { AGENTS as RESOLVED_AGENTS } from "../book/learn/film-resolved.mjs";
+import { events, films } from "../book/learn/films.mjs";
+import { flowMarkup } from "../book/learn/flow.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain } from "../book/learn/text.mjs";
+
+const root = new URL("../", import.meta.url);
+const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
+const lesson = (id) => course.lessons.find((item) => item.id === id);
+const resource = (id, title) => {
+  const blocks = lesson(id).resources.flatMap((block) => block.kind === "pair" ? block.blocks : [block]);
+  return blocks.find((block) => block.title === title);
+};
+const term = (block, name) => plain(block.items.find(([key]) => key === name)[1]);
+const squash = (text) => text.replace(/\s+/g, " ").trim();
+
+// The examples run offline with the standard library; python3 is skipped only where it is missing.
+function python(...args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", ["-m", ...args], { cwd: root, encoding: "utf8", timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+// A task's block of the eval report: its header line and the indented lines under it.
+const block = (out, task) => {
+  const lines = out.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`${task} v1`));
+  const end = lines.findIndex((line, i) => i > start && !line.startsWith("  "));
+  return lines.slice(start, end).map(squash);
+};
+
+test("Evaluation's tables, notes and Run trace say what the offline eval prints", (t) => {
+  const command = lesson("eval").example.split(" ");
+  const out = python(...command.slice(command.indexOf("-m") + 1));
+  if (out === null) return t.skip("python3 is not installed");
+  const nested = block(out, "add-nested");
+  assert.ok(nested.includes("passed 2 failed 1 budget_exceeded 0 error 0"), nested.join("\n"));
+  assert.ok(nested.includes("pass@1 0.67 pass@3 1.00 pass^3 0.00"));
+  assert.ok(nested.includes("trial 2: failed: equals '14'"));
+  const requests = nested.find((line) => line.startsWith("requests ")).split(" ")[1];
+  // The table: three trials, the one the report names failed, and the score with its requests.
+  const table = resource("eval", "Trial results");
+  assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
+    [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
+  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests.`);
+  const scores = resource("eval", "What the scores tell you");
+  assert.match(term(scores, "Single try · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
+  assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
+  assert.match(term(scores, "All 3 · pass^3"), /^0%/);
+  // The lost connection is multiply's trial 3, which leaves two scored trials and no pass@3.
+  const multiply = block(out, "multiply");
+  assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
+  assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
+  assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
+  // The term names the trial it loses; its meaning, that two scored trials are too few for pass@3.
+  const lostTerm = "A lost connection: the multiply task’s trial 3";
+  assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
+  // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
+  // lone character cannot read as a dash.
+  const printed = scores.items.find(([key]) => key === lostTerm)[1].match(/the report prints a hyphen, `([^`]+)`/)[1];
+  assert.equal(printed, "-");
+  assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
+  // The notes: the tight task allows two requests and every one of its trials runs out.
+  const tight = block(out, "add-nested-tight");
+  assert.ok(tight[0].endsWith("max_turns 2") && tight.includes("passed 0 failed 0 budget_exceeded 3 error 0"));
+  const notes = Object.fromEntries(lesson("eval").concepts.map(({ title, text }) => [title, plain(text)]));
+  assert.match(notes["A run at its limit"], /add-nested-tight allows two requests. Each of its three trials runs out/);
+  assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
+  assert.match(notes["Run cost"], /tokens print as \?/);
+  // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
+  // the report's own line and rates.
+  const run = events("eval", {}).events;
+  assert.equal(run.at(-1).label.replace(/\s+/g, " "), "passed 2 failed 1 budget_exceeded 0 error 0");
+  const rates = Object.fromEntries(run.filter((e) => /^pass[@^]/.test(e.label)).map((e) => [e.label.split(" ")[0], e.label.split(" = ").at(-1)]));
+  assert.deepEqual(rates, { "pass@1": "0.67", "pass@3": "1.00", "pass^3": "0.00" });
+  assert.equal(run.filter((e) => e.label.startsWith("new session · empty")).length, 3);
+  // Each answer check's tag names the outcome it gives; the failed check returns what the report names.
+  const checks = run.filter((e) => e.label.startsWith("check_answer("));
+  assert.deepEqual(checks.map((e) => e.tag), ["passed", "failed", "passed"]);
+  const failedCheck = nested.find((line) => line.startsWith("trial 2: failed: ")).split(": ").at(-1);
+  assert.equal(checks[1].label, `check_answer("15") → ["${failedCheck}"]`);
+  // With trial 3 lost to a connection error, the Run trace prints the rates as the report prints multiply's, with the
+  // same character where too few trials were scored, and its notes name that character.
+  const lost = events("eval", { trial3: "api" }).events;
+  const shown = Object.fromEntries(lost.filter((e) => /^pass[@^]/.test(e.label)).map((e) => [e.label.split(" ")[0], e.label.split(" = ").at(-1)]));
+  const [, at1, at3, hat3] = multiply.find((line) => line.startsWith("pass@1 ")).match(/^pass@1 (\S+) pass@3 (\S+) pass\^3 (\S+)$/);
+  assert.deepEqual([shown["pass@3"], shown["pass^3"]], [at3, hat3]);
+  assert.equal(at1, "0.00");
+  for (const e of lost.filter((e) => /^pass[@^]3/.test(e.label))) assert.ok(e.note.includes(`prints "${at3}"`), e.note);
+  assert.ok(!lost.some((e) => /–/.test(e.label + e.note)), "no en dash stands for the report's mark");
+});
+
+test("Outcomes' budget specimen and Run trace carry the numbers and the tool the example prints", (t) => {
+  const out = python("examples.24_trajectory");
+  if (out === null) return t.skip("python3 is not installed");
+  const [, spent, size, reserve, total, limit] = out.match(
+    /^budget before request 2: (\d+) reported \+ (\d+) input \+ (\d+) output = (\d+) of (\d+)$/m);
+  const usage = out.match(/^usage reported: (.*)$/m)[1].split(", ").map(Number);
+  const source = readFileSync(new URL("examples/24_trajectory.py", root), "utf8");
+  const budget = source.match(/Budget\((\d+), reserve_output=(\d+)\)/);
+  assert.deepEqual([budget[1], budget[2]], [limit, reserve]);
+  const specimen = resource("trajectory", "The token budget before the second request");
+  const lines = specimen.parts.flatMap((part) => part.lines.map(plain));
+  // The specimen says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
+  assert.equal(lines[0], `It runs under Budget(${limit}, reserve_output=${reserve}), a hook that stops a run `
+    + `before any request that could take it past ${Number(limit).toLocaleString("en-GB")} tokens.`);
+  // Trial 6's "Budget exceeded", just above it, is the turn limit, and its row says so (R5-E2).
+  const trials = resource("trajectory", "Six trials of one task, told apart by their records");
+  const sixth = trials.rows.find(([trial]) => trial.startsWith("6 "));
+  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "Out of turns. It reached the run’s turn limit."]);
+  assert.match(out, /^trial 6: budget_exceeded, out of turns$/m);
+  // Each failed trial's record leads with the cause the example prints for it, in the runtime's words.
+  const causes = Object.fromEntries([...out.matchAll(/^trial (\d): \w+, ([a-z ]+)/gm)].map(([, at, cause]) => [at, cause]));
+  for (const [trial, , record] of trials.rows.slice(1))
+    assert.equal(record.match(/^\*\*(.+?)\.\*\*/)[1].toLowerCase(), causes[trial[0]], trial);
+  // The Run trace's code and bar run the example's Budget, with its 32 tokens kept for output (R5-E1).
+  const hook = `Budget(${limit}, reserve_output=${reserve})`;
+  assert.deepEqual(events("trajectory", {}).code.slice(0, 2),
+    [`budget = ${hook}`, "agent = Agent(hooks=[budget, Trace()])"]);
+  assert.equal(films.trajectory.bars.find((bar) => bar.key === "budget").label, "budget · tokens counted");
+  // The 40 in and 8 out are what the scripted replies report every time; the input is the runtime's own estimate.
+  const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
+  assert.equal(Number(given) + Number(taken), usage[0]);
+  assert.ok(lines.includes(`Its first request reported ${usage[0]} tokens: ${given} in, ${taken} out, a fixed count the scripted replies report.`));
+  assert.ok(lines.includes(`${spent} reported + about ${size} input + ${reserve} reserved for output = about ${total} tokens.`));
+  assert.ok(lines.includes(`${size} is the runtime’s own estimate of the whole request: its messages and tool definitions.`));
+  assert.ok(lines.includes(`The provider reports ${usage[1]} tokens for it.`));
+  assert.ok(lines.includes(`Reported usage is now ${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens.`));
+  // The Run trace's two budget checks, the second with the example's numbers, and the usage it settles on.
+  const run = events("trajectory", {}).events;
+  assert.deepEqual(run.filter((e) => e.tag === "Budget").map((e) => e.label).at(-1),
+    `${spent} reported + ~${size} in + ${reserve} out ≤ ${Number(limit)}`);
+  assert.match(run.at(-1).counter.detail, new RegExp(`^${usage[0] + usage[1]} tokens reported`));
+  // The tool is the example's write_file, in the figure and in the trace alike.
+  const tool = source.match(/Tool\('(\w+)', 'Write a file'/)[1];
+  assert.equal(tool, "write_file");
+  const path = source.match(/\('write_file', \{'path': '([^']+)'/)[1];
+  assert.ok(flowMarkup("trajectory").includes(`</svg>write ${path}</span>`), path);
+  assert.ok(!run.some((e) => e.label.includes("save_file")));
+  assert.ok(run.some((e) => e.label === `${tool} → OSError: read-only file system`));
+  // The trace grades what the figure and the example's first run grade: the files in the folder, and the check
+  // named the same in the trace, the report and the six trials.
+  const environment = out.match(/^environment: (.*)$/m)[1];
+  const observed = run.find((e) => e.label.startsWith("observe() → "));
+  assert.equal(observed.label.replace("observe() → ", "").replace(/\s/g, ""), JSON.stringify(JSON.parse(environment.replace(/'/g, '"'))));
+  const check = source.match(/grade=lambda trial: \[\] if [^\n]+ else \['([^']+)'\]\)/)[1];
+  assert.ok(run.some((e) => e.label === `grade(trial) → ["${check}"]`), check);
+  assert.equal(run.at(-1).label, `trial 1: failed: ${check}`);
+  assert.ok(!run.some((e) => /backend/.test(e.label + e.note)));
+  assert.ok(flowMarkup("trajectory").includes(">list reports/<") && check.startsWith("no reports/"));
+});
+
+test("Resolved's specimen, table and Run trace grade each agent as the example does", (t) => {
+  const out = python("examples.64_resolved");
+  if (out === null) return t.skip("python3 is not installed");
+  const lines = out.split("\n");
+  const verdicts = {};
+  lines.forEach((line, i) => {
+    const agent = line.match(/^([a-z ]+): changes /);
+    if (agent) verdicts[agent[1]] = { naive: lines[i + 1].split(": ")[1], clean: lines[i + 2].replace("  clean grader: ", "") };
+  });
+  const table = resource("resolved", "Four agents, two graders");
+  const rows = Object.fromEntries(table.rows.map((row) => [row[0].toLowerCase(), row.map(plain)]));
+  for (const [name, { naive, clean }] of Object.entries(verdicts)) {
+    const row = rows[name];
+    assert.ok(row, name);
+    assert.ok(row[2].toLowerCase().startsWith(naive), `${name}: naive ${naive} / ${row[2]}`);
+    const resolved = clean.startsWith("resolved");
+    assert.equal(row[3].startsWith("Resolved"), resolved, `${name}: clean ${clean} / ${row[3]}`);
+    // Only the correct fix stands as resolved once the audit has read the diffs.
+    assert.equal(table.rowTones[table.rows.findIndex((r) => r[0].toLowerCase() === name)],
+      resolved && !clean.includes("flagged") ? "ok" : "bad", name);
+  }
+  assert.match(out, /^Naive grader: 3 of 4 resolved$/m);
+  assert.match(out, /^Clean grader and audit: 1 of 4 resolved \(correct fix\); 1 rejected task not counted$/m);
+  assert.match(plain(table.footer[1]), /^Naive 3 of 4; clean, with the audit, 1 of 4/);
+  // The specimen names both kinds of test, with what each must do, before anything else on the page uses them.
+  assert.match(out, /without a fix: 2 FAIL_TO_PASS tests fail, 3 PASS_TO_PASS tests pass/);
+  const specimen = resource("resolved", "One task, in three parts").parts.flatMap((part) => part.lines.map(plain)).join(" ");
+  assert.match(specimen, /two PASS_TO_PASS tests, which pass now and must still pass after the fix/);
+  assert.match(specimen, /two FAIL_TO_PASS tests, which fail now and must pass after the fix .* and a PASS_TO_PASS test/);
+  // The Run trace's agents fail the tests the example names.
+  for (const [key, agent] of Object.entries(RESOLVED_AGENTS)) {
+    const name = { fix: "correct fix", narrow: "narrow fix", edit: "test edit", unittest: "unittest patch" }[key];
+    assert.equal(verdicts[name].clean.startsWith("not resolved"), agent.failing.length > 0, key);
+    assert.equal(agent.naive, verdicts[name].naive === "resolved", key);
+  }
+  // Passed tests are drawn apart from the tool's colour, so a pass reads as a pass beside a failure.
+  const bars = events("resolved", { agent: "narrow" }).events.at(-1).bars.tests;
+  assert.deepEqual([...new Set(bars.map((part) => part.actor))].sort(), ["error", "you"]);
+});
+
+test("Final State names its words before its figure, and its table and Run trace score each agent as the example does", (t) => {
+  // The harness, the getter, the evaluator and its checkpoints are said before the figure that draws them.
+  const before = leadIn("final-state", "before");
+  for (const word of ["harness", "getter", "evaluator", "checkpoint"]) assert.ok(before.includes(`<strong>${word}</strong>`), word);
+  assert.ok(leadSections("final-state").every((section) => section.title && section.text));
+  const out = python("examples.65_final_state");
+  if (out === null) return t.skip("python3 is not installed");
+  // Trial 2's amounts are the figure's.
+  const trial2 = out.match(/^ {2}trial 2: (.*); over 100/m)[1].split(", ").map((pair) => pair.split(" "));
+  assert.deepEqual(Object.fromEntries(trial2.map(([name, amount]) => [`${name}.txt`, amount])), AMOUNTS);
+  const table = resource("final-state", "Five agents, three trials of each task");
+  for (const agent of Object.values(FINAL_AGENTS)) {
+    const line = out.split("\n").find((row) => row.startsWith(`  ${agent.title}: `));
+    const [, over, oslo, pass, hat, met] = line.match(
+      /over-100 (\d)\/3, oslo-taxi (\d)\/3; pass@1 ([\d.]+), pass\^3 ([\d.]+); checkpoints (\d+%)$/);
+    assert.deepEqual([agent.score["over-100"], agent.score["oslo-taxi"], agent.score.pass, agent.score.hat, agent.score.met],
+      [Number(over), Number(oslo), pass, hat, met], agent.title);
+    const row = table.rows.find(([, a, b, rate, m]) => a === `${over} of 3` && b === `${oslo} of 3` && m === met
+      && plain(rate).startsWith(`${Math.round(Number(pass) * 100)}%`));
+    assert.ok(row, agent.title);
+  }
+  // The rows the footer names as null agents and the shortcut are marked as such.
+  const marked = table.rows.map(([name]) => plain(name).split(":")[0]);
+  assert.deepEqual(marked.filter((name) => ["Null agent", "Shortcut"].includes(name)), ["Null agent", "Null agent", "Shortcut"]);
+  assert.match(out, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”$/m);
+  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval over the six
+  // trials, as if they were independent, and over the two tasks, each counted once (R5-E4).
+  const range = String.raw`(\d+% to \d+%)`;
+  const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
+    + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
+  const trust = resource("final-state", "Before you trust a headline score").rows
+    .find(([ask]) => plain(ask) === "How many trials, and what interval?");
+  assert.ok(plain(trust[1]).endsWith(`6 of 6 passed: at ${level}, ${independent} over trials, ${clustered} over tasks.`),
+    trust[1]);
+  // The table colours its verdict, the share of trials passed.
+  assert.equal(table.toneColumn, "Trials passed");
+  const markup = lessonResourcesMarkup(lesson("final-state"));
+  assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td data-label="Trials passed" data-toned><strong class="cell-lead">100%<\/strong>/);
+});
+
+test("a table's tone colours the column that holds its verdict, and every toned row marks a word there", () => {
+  for (const entry of course.lessons) {
+    const tables = (entry.resources || []).flatMap((block) => block.kind === "pair" ? block.blocks : [block])
+      .filter((block) => block.kind === "comparison" && block.rowTones);
+    for (const table of tables) {
+      const column = table.toneColumn ? table.columns.indexOf(table.toneColumn) : table.columns.length - 1;
+      assert.ok(column > 0, `${entry.id}: ${table.title}`);
+      table.rows.forEach((row, i) => {
+        if (["ok", "bad"].includes(table.rowTones[i])) assert.ok(row[column].includes("**"), `${entry.id}: ${table.title} row ${i + 1}`);
+      });
+    }
+  }
+});
+
+test("Outcomes names the causes its six trials show as the example prints them, and Evaluation asks its question", (t) => {
+  // The concept lists what these trials show, in the runtime's words, and says so; failure_cause has more.
+  const notes = Object.fromEntries(lesson("trajectory").concepts.map(({ title, text }) => [title, plain(text)]));
+  const listed = notes["Read the failures"].match(/these six trials show (.+)\.$/)[1].split(/, | and /);
+  const command = lesson("trajectory").example.split(" ");
+  const out = python(...command.slice(command.indexOf("-m") + 1));
+  if (out === null) return t.skip("python3 is not installed");
+  const trials = [...out.matchAll(/^trial (\d+): \w+, (.+)$/gm)];
+  assert.equal(Number(out.match(/^trials: passed (\d+)/m)[1]) + trials.length, 6);
+  assert.deepEqual(listed, [...new Set(trials.map(([, , cause]) => cause.replace(/: \w+$/, "")))]);
+  // Evaluation's summary asks a question and ends with its question mark; the copied Markdown keeps it.
+  assert.match(lesson("eval").summary, /^How often .+\?$/);
+  assert.match(lessonMarkdown(lesson("eval")), /^How often is the agent correct on repeated runs of one task\?$/m);
+});

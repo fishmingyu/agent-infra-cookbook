@@ -3,15 +3,31 @@ import { ACTORS } from "./film-kit.mjs";
 import { film as messagesFilm } from "./film-messages.mjs";
 import { film as systemFilm } from "./film-system.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
+import { film as retriesFilm } from "./film-retries.mjs";
 import { film as planningFilm } from "./film-planning.mjs";
+import { film as cachingFilm } from "./film-caching.mjs";
+import { film as indexesFilm } from "./film-indexes.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
 import { film as approvalsFilm } from "./film-approvals.mjs";
+import { film as steeringFilm } from "./film-steering.mjs";
+import { film as alwaysOnFilm } from "./film-always-on.mjs";
 import { film as subagentsFilm } from "./film-subagents.mjs";
+import { film as swarmFilm } from "./film-swarm.mjs";
+import { film as handoffsFilm } from "./film-handoffs.mjs";
 import { film as coordinationFilm } from "./film-coordination.mjs";
+import { film as teamsFilm } from "./film-teams.mjs";
 import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
+import { film as resolvedFilm } from "./film-resolved.mjs";
+import { film as finalStateFilm } from "./film-final-state.mjs";
+import { film as isolationFilm } from "./film-isolation.mjs";
+import { film as layersFilm } from "./film-layers.mjs";
+import { film as optimizeFilm } from "./film-optimize.mjs";
+import { film as experienceFilm } from "./film-experience.mjs";
+import { film as evolveFilm } from "./film-evolve.mjs";
+import { film as selfEditFilm } from "./film-self-edit.mjs";
 
 export { ACTORS };
 
@@ -20,15 +36,31 @@ export const films = Object.fromEntries(
     messages: messagesFilm,
     system: systemFilm,
     loop: loopFilm,
+    retries: retriesFilm,
     planning: planningFilm,
+    caching: cachingFilm,
+    indexes: indexesFilm,
     program: programFilm,
     async: asyncFilm,
     durable: durableFilm,
     approvals: approvalsFilm,
+    steering: steeringFilm,
+    "always-on": alwaysOnFilm,
     subagents: subagentsFilm,
+    swarm: swarmFilm,
+    handoffs: handoffsFilm,
     coordination: coordinationFilm,
+    teams: teamsFilm,
     eval: evalFilm,
     trajectory: trajectoryFilm,
+    resolved: resolvedFilm,
+    "final-state": finalStateFilm,
+    isolation: isolationFilm,
+    layers: layersFilm,
+    optimize: optimizeFilm,
+    experience: experienceFilm,
+    evolve: evolveFilm,
+    "self-edit": selfEditFilm,
   }).filter(([, spec]) => spec),
 );
 

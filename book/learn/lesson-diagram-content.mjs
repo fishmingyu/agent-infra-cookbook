@@ -1,14 +1,37 @@
+import { ASYNC_RUN } from "./film-async.mjs";
+import { COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
+import { swarmSchedule } from "./film-swarm.mjs";
+
 // The diagrams show one mechanism at a time. The corresponding films retain the full event traces
 // and alternative settings. Within a diagram, a frame changes only the cells named in that frame.
-const row = (name, part) => ({ name, part });
+const row =(name, part) => ({ name, part });
 const cell = (id, title, detail = "") => ({ id, title, detail });
 const bar = (id, row, column, span, title) => ({ ...cell(id, title), row, column, span });
 const stage = (name, ...frames) => ({ name, frames });
-// `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves.
-const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold } = {}) =>
-  ({ caption, during, changes, links, time, transfers, sequence, hold });
+// `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves; `then`
+// names the cells whose change is an effect of what the transfers carry, so they change once those have landed;
+// `cascade` lists groups of cells that follow one cause in order, a `stagger` apart, from where the pill lands or,
+// where nothing travels, from the frame's start. `names` lists the cells the sentence is about, which a phone keeps
+// in view over the rest of what the frame changes (lesson-diagrams.mjs, followRows).
+const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold, then = [],
+  cascade = [], names } = {}) => ({ caption, during, changes, links, time, transfers, sequence, hold, then, cascade,
+  names });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
+// Agent Teams' pills go by right angles: down (or up) their own column, or down it to the lane under the mailboxes,
+// along the lane and up the column they go to (lesson-diagram-motion.mjs), never across another member's rows.
+const down = (from, to, text) => ({ ...move(from, to, text), path: "column" });
+const byLane = (from, to, text) => ({ ...move(from, to, text), path: "lane" });
+// Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a
+// task on the Board's list.
+const member = (id, title, part, detail = "") => ({ ...cell(id, title, detail), kind: "member", part });
+const mail = (id, owner, title, text) => ({ ...cell(id, title, text), kind: "mail", member: owner });
+const entry = (id, owner, role, title, text = "") => ({ ...cell(id, title, text), kind: "entry", member: owner, role });
+const task = (id, title, what, needs = "") => ({ ...cell(id, title), kind: "task", what, needs });
+// An Agent That Edits Itself: a version of the tool in the archive's tree, `depth` diffs from the seed, on `row`.
+const version = (id, depth, row, detail) => ({ ...cell(id, id, detail), kind: "version", depth, row });
+// What the self-edit tree says while a child's line grows from the parent the archive drew.
+const drawn = (parent) => `${parent} is drawn as parent.`;
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
 export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
@@ -16,8 +39,12 @@ export const programCode = 'total = 0\nfor person in members():\n    row = expen
 const dollars = amount => "$" + amount.toLocaleString("en-US");
 const capital = name => name[0].toUpperCase() + name.slice(1);
 const word = n => ["zero", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
+// Agent Swarm's schedule with the diagram's three slots.
+const SWARM = swarmSchedule(3);
 const programTotal = programMembers.reduce((sum, [, amount]) => sum + amount, 0);
-const programAsk = `One total for ${word(programMembers.length)} members’ approved expenses.`;
+// What the user asks and the model answers in examples/20_programmatic.py, as it sends and prints them.
+export const programAsk = "Total the approved expenses for my team.";
+export const programAnswer = `Approved total: ${dollars(programTotal)}.`;
 const shown = detail => state("", "quiet", detail);
 const requests = n => `${n} model request${n === 1 ? "" : "s"}`;
 // A Context row says who wrote it; a Tools item is a call and what it returned.
@@ -43,9 +70,175 @@ const oneCall = (n, name, call, result) => {
   ];
 };
 
+// Isolation Levels: the hotel page's order, as film-isolation.mjs plays it, at the first four levels of the lesson's
+// table, from the one that shares most with the host. Each level is the command's lines over the walls between it and
+// the host's kernel, outward. An attempt goes from its line to the first wall that refuses or answers it, or on to the
+// host's kernel. Under bubblewrap and Docker a line prints what the film recorded from this runtime; gVisor and a
+// microVM are not in it, so their lines say what answers the call and print nothing.
+export const isolationAttempts = [
+  { id: "uname", film: "kernel", pill: "uname -r", reaches: "Answers" },
+  { id: "cat", film: "files", pill: "cat ~/.aws", reaches: "Reads ~/.aws" },
+  { id: "curl", film: "order", pill: `curl ${ORDER}` },
+];
+// A level's walls run from the command outward; `sandbox` names this runtime's backend for it, whose outputs the film
+// holds; `answered` is what a level this runtime lacks says of the first call and of the rest.
+export const isolationLevels = [
+  { id: "p", level: "Process Sandbox", examples: "bubblewrap, Seatbelt", sandbox: "bwrap", host: "answers its system calls",
+    walls: [["bubblewrap", "the host’s files, read-only; no network but a proxy"]],
+    refuses: { curl: "Refused · 403" }, way: "a kernel bug or a readable file" },
+  { id: "c", level: "Container", examples: "Docker", sandbox: "docker", host: "answers its system calls",
+    walls: [["Docker", "its image and the workspace; network off"]],
+    refuses: { cat: "No such file", curl: "No network" }, way: "a kernel bug" },
+  { id: "g", level: "User-Space Kernel", examples: "gVisor", host: "few system calls, from gVisor",
+    walls: [["gVisor", "answers system calls itself"]], way: "a bug in gVisor first",
+    answered: ["Answered by gVisor, not the host’s kernel", "Answered by gVisor first"] },
+  { id: "m", level: "MicroVM", examples: "Firecracker, Docker Sandboxes", host: "under the hypervisor",
+    walls: [["Its Own Kernel", "answers every system call"], ["Hypervisor", "all it shares with the host"]],
+    way: "a bug in the hypervisor", answered: ["Answered by its own kernel, not the host’s", "Answered by its own kernel"] },
+];
+// Where an attempt stops: the host's kernel when the film recorded that it reached the host, else the first wall.
+export const isolationStop = (level, attempt) =>
+  level.sandbox && OUTPUTS[level.sandbox][attempt.film][1] ? `${level.id}-kernel` : `${level.id}-wall-0`;
+const [here, elsewhere] = [isolationLevels.filter(level => level.sandbox), isolationLevels.filter(level => !level.sandbox)];
+const isolationCells = [
+  { ...cell("page", "hotel.example", PAGE), kind: "page", what: "Hotel Lumen’s July invoice" },
+  ...isolationLevels.flatMap(level => [
+    { ...cell(`${level.id}-head`, level.level, level.examples), kind: "head", level: level.id },
+    ...isolationAttempts.flatMap((attempt, index) => [
+      { ...cell(`${level.id}-${attempt.id}`, COMMANDS[attempt.film]), kind: "line", level: level.id },
+      { ...cell(`${level.id}-${attempt.id}-out`, "", level.sandbox ? OUTPUTS[level.sandbox][attempt.film][0]
+        : level.answered[Math.min(index, 1)]), kind: "out", level: level.id, note: !level.sandbox },
+    ]),
+    ...level.walls.map(([title, detail], index) => ({ ...cell(`${level.id}-wall-${index}`, title, detail), kind: "wall",
+      level: level.id })),
+    { ...cell(`${level.id}-kernel`, "Host Kernel", level.host), kind: "kernel", level: level.id },
+    { ...cell(`${level.id}-way`, "Way Out", capital(level.way)), kind: "way", level: level.id },
+  ]),
+];
+// One attempt at some of the levels: each line appears, its pill leaves from under it, where its output will stand,
+// goes to where the attempt stops and lands on the status that place takes, and then the output shows.
+const isolationTry = (attempt, levels, caption, during) => {
+  const changes = {}, transfers = [], then = [];
+  for (const level of levels) {
+    const [line, stop] = [`${level.id}-${attempt.id}`, isolationStop(level, attempt)];
+    const reached = stop.endsWith("-kernel");
+    // What answered the attempt before at this level goes quiet, so each place shows only the attempt now running.
+    for (const place of [...level.walls.map((_, index) => `${level.id}-wall-${index}`), `${level.id}-kernel`])
+      if (place !== stop) changes[place] = state("", "quiet");
+    changes[line] = state("", "active");
+    changes[stop] = reached ? state(attempt.reaches, "active")
+      : level.sandbox ? state(level.refuses[attempt.id], "bad") : state("Answers", "active");
+    changes[`${line}-out`] = state("", !level.sandbox ? "quiet" : reached ? "active" : "bad");
+    transfers.push({ ...move(line, stop, attempt.pill), fromAnchor: `${line}-out`, toAnchor: "status" });
+    then.push(`${line}-out`);
+  }
+  // An attempt starts under bubblewrap and Docker. What gVisor and a microVM answered to the attempt before goes
+  // quiet then, so a frame about this runtime's sandboxes shows nothing of theirs; theirs runs next, beside the
+  // answers bubblewrap and Docker gave, which stay to be compared.
+  if (levels.every(level => level.sandbox))
+    for (const level of isolationLevels.filter(level => !levels.includes(level)))
+      for (const place of [...level.walls.map((_, index) => `${level.id}-wall-${index}`), `${level.id}-kernel`])
+        changes[place] = state("", "quiet");
+  return frame(caption, changes, { during, transfers, then });
+};
+const [uname, cat, curl] = isolationAttempts;
+// Async Tools: a lane for each of the four tasks the figure follows: a cell, the example's tool, a bar's name and a
+// lane's name.
+const ASYNC_ROWS = [["page", "read_html", "Page", "Read Page"], ["sheet", "read_xls", "Sheet", "Read Sheet"],
+  ["style", "read_style", "Style", "Read Style"], ["contacts", "fetch_contacts", "Contacts", "Find Contacts"]];
+
+// Handoffs: the roles of examples/52_handoffs.py, each its section of the system prompt and the tools a request offers
+// while it is active, its own and then a transfer for each role it may hand to, as the example prints them.
+export const HANDOFF_ROLES = [
+  ["triage", "You are triage. Hand questions about expenses and refunds to policy, and changes to the report to "
+    + "writer. Do not answer yourself.", ["transfer_to_policy", "transfer_to_writer"]],
+  ["policy", "You are policy. Answer from the expense policy, which read_policy returns. Hand changes to the report "
+    + "to writer.", ["read_policy", "transfer_to_triage", "transfer_to_writer"]],
+  ["writer", "You are writer. Change the July report with the draft tools, then say what changed.",
+    ["read_draft", "add_to_draft", "transfer_to_policy"]],
+];
+export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemised receipt, "
+  + "and a card statement is not one.", "Added it to the July report."];
+// A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
+// state, the next request and the reply's batch, one at a time.
+const role = (id, section) => ({ ...cell(id, capital(id)), kind: "role", section });
+const offered = (owner, name) => ({ ...cell(`${owner}-${name}`, name), kind: "tool", member: owner });
+const place = (id, title, detail = "") => ({ ...cell(id, title, detail), kind: "place" });
+const reply = (id, title) => ({ ...cell(id, title), kind: "reply" });
+// What the active role does and what changes with it: its head and its tools light, every other role's go quiet.
+const activeRole = name => Object.fromEntries(HANDOFF_ROLES.flatMap(([id, , tools]) => [
+  [id, id === name ? state("Active", "active", "") : state("", "quiet", "")],
+  ...tools.map(tool => [`${id}-${tool}`, state("", id === name ? "active" : "quiet", "")])]));
+const roleCells = name => [name, ...HANDOFF_ROLES.find(([id]) => id === name)[2].map(tool => `${name}-${tool}`)];
+const asked = (n, name, messages) => state(`Request ${n}`, "active", `${name}’s section and tools · ${messages} messages`);
+
 export const lessonDiagrams = {
+  // examples/54_retries.py: the API answers the July receipts request with 429 and retry-after: 2 and then 503, then
+  // the reply, and the loop's next request with 400. The waits are the client's own (agent/model/client.py): the 2 s
+  // retry-after says, and for the second retry 0.5 s doubled once, less up to a quarter at random, drawn at its
+  // longest. The example’s server answers at once; here the 429 and the 503 take a second, the reply and the 400 two.
+  retries: {
+    title: "Sorting the July Receipts Through a 429 and a 503",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    axis: "Time (s)",
+    rows: [row("Loop", "loop"), row("Model Client", "client"), row("Model API")],
+    cells: [
+      bar("loop-request-1", 0, 0, 7, "Request 1"),
+      bar("loop-request-2", 0, 7, 2, "Request 2"),
+      bar("wait-retry-after", 1, 1, 2, "Wait"),
+      bar("wait-backoff", 1, 4, 1, "Wait"),
+      // An attempt has no name: what the API answers is its status.
+      bar("attempt-1", 2, 0, 1, ""),
+      bar("attempt-2", 2, 3, 1, ""),
+      bar("attempt-3", 2, 5, 2, ""),
+      bar("attempt-4", 2, 7, 2, ""),
+    ],
+    stages: [
+      stage("Retry-After",
+        frame("The loop asks the model to sort the July receipts. The client sends **attempt 1**.", {
+          "loop-request-1": state("Waiting"), "attempt-1": state(""),
+        }, { time: 0 }),
+        frame("The API answers **429** with retry-after: 2. The client waits **exactly 2 s**, as the server asks.", {
+          "attempt-1": state("429", "bad"), "wait-retry-after": state("2 s"),
+        }, { time: 1, during: "**Attempt 1** goes to the API.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
+      stage("Backoff",
+        frame("The client sends **attempt 2**: the same request, byte for byte.", {
+          "wait-retry-after": state("2 s", "quiet"), "attempt-2": state(""),
+        }, { time: 3, during: "The client **waits 2 s**." }),
+        frame("A **503** names no wait, so the client backs off: **1 s** for the second retry, less up to a quarter at random.", {
+          "attempt-2": state("503", "bad"), "wait-backoff": state("≤1 s"),
+        }, { time: 4, during: "**Attempt 2** goes to the API.", transfers: [move("attempt-2", "wait-backoff", "503")] }),
+        frame("The client sends **attempt 3**. Two retries is its default limit, so this one is the last.", {
+          "wait-backoff": state("≤1 s", "quiet"), "attempt-3": state(""),
+        }, { time: 5, during: "The client **backs off**." })),
+      stage("Reply",
+        frame("Attempt 3 gets **the reply**. The loop gets one answer and never sees the two failures.", {
+          "attempt-3": state("200", "ok"), "loop-request-1": state("Reply", "ok"),
+        }, { time: 7, during: "The model **writes its reply**.", transfers: [move("attempt-3", "loop-request-1", "Reply")] })),
+      stage("Not Retried",
+        frame("The loop runs the reply’s tool call and sends **request 2**, which the client sends as attempt 1.", {
+          "loop-request-2": state("Waiting"), "attempt-4": state(""),
+        }, { time: 7 }),
+        frame("A **400** is not retried: the same request would get the same answer. **The error reaches the loop**, which stops the run.", {
+          "attempt-4": state("400", "bad"), "loop-request-2": state("Error", "bad"),
+        }, { time: 9, during: "**Attempt 1** of request 2 goes to the API.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
+    ],
+  },
+  // The first two groups play examples/10_subagents.py: with max_running=1 the spawn for requests is refused while
+  // httpx is read; with two readers the parent waits for the requests reader, and the httpx reader, which stops
+  // first, reaches it as a notice. The last group plays examples/56_async_subagents.py: a parent that never calls
+  // wait_agent answers you while its travel and meals readers read, and the meals report waits on a dashed line until
+  // the parent's next request, which your next message starts; the travel reader is still reading then, past the
+  // axis's end. The time units are illustrative: the examples release
+  // each read in turn. Each group, One Child too, draws the readers' lanes over the parent's, so the comparison, the
+  // parent's own work, always stands in the parent's lane. tests/book_multi_agent_examples.test.mjs runs both examples
+  // and compares.
   subagents: {
-    title: "Compare Two Licenses, With One Child or Two",
+    title: "Compare Two Licences, With One Child or Two",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -53,53 +246,134 @@ export const lessonDiagrams = {
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7"],
     axis: "Time Units",
     rows: [
-      row("One Child at a Time", "multi"),
-      row("First Child"),
-      row("Second Child"),
+      row("Readers"),
+      row("httpx Reader"),
+      row("requests Reader"),
       row("Parent", "loop"),
+      row("Meals Reader"),
+      row("Parent", "loop"),
+      row("Parent", "loop"),
+      row("Travel Reader"),
     ],
     cells: [
       bar("serial-a", 0, 0, 2, "Read httpx"),
       bar("serial-b", 0, 2, 3, "Read requests"),
-      bar("serial-compare", 0, 5, 2, "Compare"),
+      bar("serial-wait", 6, 0, 5, "wait_agent: httpx, then requests"),
+      bar("serial-compare", 6, 5, 2, "Compare"),
       bar("parallel-a", 1, 0, 2, "Read httpx"),
       bar("parallel-b", 2, 0, 3, "Read requests"),
-      bar("parent-wait", 3, 0, 3, "Waiting for results"),
+      bar("parent-wait", 3, 0, 3, "wait_agent: requests"),
       bar("parallel-compare", 3, 3, 2, "Compare"),
+      // The travel reader is still reading when the axis ends, so its bar runs on past the end.
+      { ...bar("talk-a", 7, 0, 7, "Read travel"), open: true },
+      bar("talk-b", 4, 0, 3, "Read meals"),
+      { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
+      bar("talk-answer", 5, 0, 2, "Answer you"),
+      bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
-      stage("Serial Reads",
-        frame("With **one child at a time**, httpx gets the first slot.", {
-          "serial-a": state("Reading"),
+      stage("One Child",
+        frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and the spawn for requests is refused.", {
+          "serial-a": state("Reading"), "serial-wait": state("No reports yet", "quiet"),
         }, { time: 0 }),
         frame("The httpx read frees the slot at 2. **Only then can requests start.**", {
-          "serial-a": state("Ready", "ok"), "serial-b": state("Reading"),
+          "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx reported", "quiet"),
         }, { time: 2, during: "**Reading httpx**" }),
-        frame("At 5 the second license is ready. **The parent can compare them.**", {
-          "serial-b": state("Ready", "ok"), "serial-compare": state("Starts at 5"),
+        frame("At 5 the second licence is ready. **The parent can compare them.**", {
+          "serial-b": state("Ready", "ok"), "serial-wait": state("Both reported", "ok"), "serial-compare": state("Starts at 5"),
         }, { time: 5, during: "**Reading requests**" }),
         frame("Two more units for comparison. **The one-child run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
-        }, { time: 7, during: "**Comparing the licenses**" })),
-      stage("Parallel Reads",
-        frame("Keep the top row for comparison. With **two children**, both reads start at 0.", {
+        }, { time: 7, during: "**Comparing the licences**" })),
+      stage("Two Children",
+        frame("Keep the top group for comparison. With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No reports yet", "quiet"),
         }, { time: 0 }),
-        frame("At 2, **httpx is ready**. The requests child and the waiting parent still share the clock.", {
+        frame("At 2 **httpx is ready**. Nothing waits for it, so its answer waits for the parent’s next request.", {
           "parallel-a": state("Finished", "ok"),
-        }, { time: 2, during: "**Reading both licenses**" })),
-      stage("Comparison",
-        frame("At 3 the parent has **both licenses** and can start comparing.", {
+        }, { time: 2, during: "**Reading both licences**" })),
+      stage("Compare",
+        frame("At 3 the parent has **both licences**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
           "parallel-a": state("BSD-3-Clause", "ok"), "parallel-b": state("Apache-2.0", "ok"),
           "parallel-compare": state("Starts at 3"),
           "parent-wait": state("Both reported", "ok"),
         }, { time: 3, during: "**Finishing the second read**" }),
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
-        }, { time: 5, during: "**Comparing the licenses**" })),
+        }, { time: 5, during: "**Comparing the licences**" })),
+      stage("Without Waiting",
+        frame("spawn_agent returns at once, and this parent **never calls wait_agent**: it starts readers for travel and meals, and tells you so.", {
+          "talk-answer": state("Answering"), "talk-a": state("Reading"), "talk-b": state("Reading"),
+        }, { time: 0 }),
+        frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
+          "talk-answer": state("Answered", "ok"),
+        }, { time: 2, during: "The parent **tells you** the readers have started." }),
+        frame("The meals reader finishes while the parent is idle. **Its report waits** for the parent’s next request.", {
+          "talk-b": state("210.00 EUR", "ok"), "talk-report": state("Queued", "quiet"),
+        }, { time: 3, during: "**The meals reader** reads its receipts." }),
+        frame("You write again, about the hotel invoice. **The report joins that request**, after your message.", {
+          "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
+        }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
+        frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the report waited for your message.", {
+          "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
+        }, { time: 6, during: "The parent **reads the report**." })),
     ],
   },
+  // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
+  // start and finish in the example's order; the hardware receipts are unreadable and that clerk fails. The bars are
+  // the schedule the Run trace and the knob draw (swarmSchedule), so the three agree on every time.
+  swarm: {
+    title: "Six July Categories, Three Clerks at a Time",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: SWARM.answer,
+    ticks: Array.from({ length: SWARM.answer + 1 }, (_, tick) => String(tick)),
+    axis: "Time Units",
+    rows: [row("Parent", "loop"), row("Slot 1"), row("Slot 2"), row("Slot 3")],
+    cells: [
+      bar("parent-wait", 0, 0, SWARM.table, "Waiting for the table"),
+      bar("parent-join", 0, SWARM.table, SWARM.answer - SWARM.table, "Answer"),
+      ...[...SWARM.lanes].sort((a, b) => a.slot - b.slot || a.start - b.start)
+        .map(({ item, slot, start, end }) => bar(item, slot + 1, start, end - start, capital(item))),
+    ],
+    stages: [
+      stage("Start Three",
+        frame("The parent calls **run_swarm** once, with six categories. Three clerks start; **three wait** for a slot.", {
+          "parent-wait": state("run_swarm · 6 items", "quiet"),
+          travel: state("Reading"), meals: state("Reading"), software: state("Reading"),
+        }, { time: 0 })),
+      stage("A Slot Frees",
+        frame("Meals is done at 2, and **hardware takes its slot**. No more than three clerks run at once.", {
+          meals: state("171.60 EUR", "ok"), hardware: state("Reading"),
+        }, { time: 2, during: "**Three clerks** read their receipts." }),
+        frame("Travel is done at 3, so **training starts** in the first slot.", {
+          travel: state("898.20 EUR", "ok"), training: state("Reading"),
+        }, { time: 3, during: "**Three clerks** read their receipts." })),
+      stage("One Clerk Fails",
+        frame("The hardware scans are unreadable, and its clerk runs out of turns. **Its row is an error**; office takes the slot.", {
+          hardware: state("Unreadable", "bad"), office: state("Reading"),
+        }, { time: 4, during: "The hardware clerk reads **its scans** again." }),
+        frame("Software and office finish by 6. The failure **stopped no other clerk**.", {
+          software: state("178.00 EUR", "ok"), office: state("103.45 EUR", "ok"),
+        }, { time: 6, during: "**Three clerks** read their receipts." }),
+        frame("Training is done at 7. **The first slot ran longest**: travel, then training.", {
+          training: state("450.00 EUR", "ok"),
+        }, { time: 7, during: "**Training** reads on alone." })),
+      stage("Join",
+        frame("Every clerk has stopped, so the parent gets **one table of six rows**, in item order.", {
+          "parent-wait": state("6 rows", "ok"), "parent-join": state("Reading"),
+        }, { time: SWARM.table, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
+        frame("Five totals and one error. Elapsed time follows **the longest lane**; cost is all 12 clerk requests and the parent’s 2.", {
+          "parent-join": state("5 of 6 totals", "ok"),
+        }, { time: SWARM.answer, during: "The parent **reads the table**." })),
+    ],
+  },
+  // examples/18_planning.py, frame by frame: steps a and b read sources A and B, and compare needs both. is_fresh
+  // accepts a read that runs through September 30. A's first export stops on August 31, so a fails and the
+  // comparison is refused; revising a resets a and compare, b stays verified, and the refreshed A passes.
+  // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   planning: {
     title: "Two Expense Sources, Checked for July to September",
     cells: [
@@ -114,21 +388,26 @@ export const lessonDiagrams = {
           compare: state("Waiting for inputs", "quiet"),
         })),
       stage("Date Checks",
-        frame("A stops on **August 31**. The empty September slot shows what its read missed.", {
+        frame("A’s export stops on **August 31**, so its check fails. The empty September slot shows what it missed.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
-        frame("B reaches **September 30** and passes. Only one input is ready.", {
+        frame("B reaches **September 30** and passes. Only one input is verified.", {
           "source-b": { ...state("Verified", "ok", "Through September 30"), coverage: 1 },
           compare: state("Waiting for Source A", "quiet"),
         }, { links: [1], during: "**Checking B’s dates**" })),
+      stage("Refused",
+        frame("The model asks for the comparison anyway. **The plan refuses it**, so its tool never runs.", {
+          compare: state("Refused", "bad", "dependencies are not verified"),
+        }, { links: [1] })),
       stage("Refresh",
-        frame("The refreshed A now includes **September**. It still needs to pass its check.", {
-          "source-a": { ...state("Check pending", "active", "Through September 30"), coverage: 1 },
-        }, { links: [1], during: "**Refreshing A’s records**" })),
+        frame("Revising A resets A and the comparison. **B’s verified read stands**, so B is not read again.", {
+          "source-a": { ...state("Pending", "quiet", "Revised: a fresh export"), coverage: 0 },
+          compare: state("Waiting for Source A", "quiet", ""),
+        }, { links: [1], during: "**Revising A**" })),
       stage("Comparison",
-        frame("Source A passes. With **both inputs verified**, the comparison can start.", {
-          "source-a": state("Verified", "ok"), compare: state("Ready"),
-        }, { links: [0, 1] }),
+        frame("The fresh export reaches **September 30** and passes. With both inputs verified, the comparison can start.", {
+          "source-a": { ...state("Verified", "ok", "Through September 30"), coverage: 1 }, compare: state("Ready"),
+        }, { links: [0, 1], during: "**Checking A’s dates**" }),
         frame("The comparison finds **$18,240 in each source** for the full quarter.", {
           compare: state("Verified", "ok", "$18,240 each"),
         }, { links: [0, 1] })),
@@ -151,7 +430,7 @@ export const lessonDiagrams = {
       message("r-ask", "assistant", "tool_calls: run_program(code)"),
       { ...cell("r-run", "run_program(code)"), kind: "program" },
       message("r-got", "tool", `${dollars(programTotal)} · ${programCalls.length} calls`),
-      message("r-answer", "assistant", `The total is ${dollars(programTotal)}.`, true),
+      message("r-answer", "assistant", programAnswer, true),
       { ...cell("r-requests", "", requests(0)), kind: "count" },
     ],
     stages: [
@@ -174,67 +453,636 @@ export const lessonDiagrams = {
           transfers: [move("r-run", "r-got", `${dollars(programTotal)} · ${programCalls.length} calls`)],
         }),
         frame("Request 2: the model **answers**.", { "r-answer": shown(), "r-requests": shown(requests(2)) })),
+      // The five, then the two, as the sentence says them: on a phone, where the two columns stand apart, the view ends
+      // on the two (followCells), and the five has stood in view since request 5.
       stage("Compare",
         frame(`The same ${dollars(programTotal)}: **${word(programCalls.length + 1)} requests** with every row in Context, or **two** with only the result.`, {
           "l-requests": state("", "active", requests(programCalls.length + 1)), "r-requests": state("", "active", requests(2)),
-        })),
+        }, { cascade: [["l-requests"], ["r-requests"]] })),
     ],
   },
+  // examples/15_async_tools.py, on an illustrative clock (ASYNC_RUN in film-async.mjs): the page read is slow, the
+  // contact lookup starts while it still runs, and a read that finishes while a request is out waits for the next.
   async: {
-    title: "When a Finished Read Reaches the Model",
+    title: "The Contact Lookup Starts Before the Page Is Read",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1900,
-    columns: 10,
-    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
-    axis: "Example Time (s)",
-    rows: [row("Model"), row("Read Page"), row("Read Sheet"), row("Read Style"), row("Find Contacts")],
+    columns: 12,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+    axis: "Time (s), illustrative",
+    rows: [row("Model"), ...ASYNC_ROWS.map(([, , , name]) => row(name))],
     cells: [
-      bar("request-1", 0, 0, 3, "Request 1"),
-      bar("request-2", 0, 3, 1, "Wait"),
-      bar("request-3", 0, 5, 3, "Request 3"),
-      bar("request-4", 0, 8, 2, "Request 4"),
-      bar("page", 1, 3, 4, "Page"),
-      bar("sheet", 2, 3, 2, "Sheet"),
-      bar("style", 3, 3, 3, "Style"),
-      { ...bar("page-wait", 1, 7, 1, "Queued"), waiting: true },
-      { ...bar("style-wait", 3, 6, 2, "Queued"), waiting: true },
-      bar("contacts", 4, 8, 2, "Contact lookup"),
+      ...ASYNC_RUN.requests.slice(0, 5).flatMap(({ at: [start, end], waits }, index) => [
+        bar(`request-${index + 1}`, 0, start, end - start, `Request ${index + 1}`),
+        ...(waits ? [{ ...bar(`request-${index + 1}-wait`, 0, waits[0], waits[1] - waits[0], "wait_tasks"), waiting: true }]
+          : []),
+      ]),
+      ...ASYNC_ROWS.map(([id, tool, title], index) => {
+        const [start, end] = ASYNC_RUN.tasks[tool];
+        return bar(id, index + 1, start, end - start, title);
+      }),
+      // A result done while a request is out waits on a dashed line until the next request takes it.
+      ...[["style", "read_style"], ["contacts", "fetch_contacts"]].map(([id, tool]) => {
+        const end = ASYNC_RUN.tasks[tool][1];
+        const taken = ASYNC_RUN.requests.find((request) => request.inbox.includes(tool)).at[0];
+        return { ...bar(`${id}-wait`, ASYNC_ROWS.findIndex((item) => item[0] === id) + 1, end, taken - end, "Queued"),
+          waiting: true };
+      }),
     ],
     stages: [
       stage("File Reads",
-        frame("For the event announcement, the model prepares **three file reads**.", {
+        frame("For the event announcement, the model asks for **three file reads**.", {
           "request-1": state("Choosing reads"),
         }, { time: 0 }),
-        frame("Request 2 gets **three task IDs** and waits for **any one** to finish.", {
+        frame("Each read returns **a task ID** at once, so request 2 goes out while all three run.", {
           "request-1": state("Sent", "ok"), "request-2": state("3 IDs"),
           page: state("Running"), sheet: state("Running"), style: state("Running"),
-        }, { time: 3 })),
+        }, { time: 3 }),
+        frame("Nothing has finished, so the model calls **wait_tasks**, which returns when **any one** read is done.", {
+          "request-2": state("Waits", "ok"), "request-2-wait": state(""),
+        }, { time: 4 })),
       stage("Overlap",
-        frame("At 5, **the sheet enters request 3**. The page and style reads are still running.", {
-          sheet: state("Delivered", "ok"), "request-2": state("Ready", "ok"), "request-3": state("Sheet"),
+        frame("The sheet finishes at 5, and **request 3 starts with it**. The page and style are still running.", {
+          sheet: state("Delivered", "ok"), "request-3": state("Sheet"),
         }, { time: 5, during: "Follow **the sheet**.", transfers: [move("sheet", "request-3", "Sheet")] }),
-        frame("Style finishes at 6. Request 3 already has its input, so **style waits**.", {
+        frame("Style finishes at 6, while request 3 runs. That request’s input is fixed, so **style waits**.", {
           style: state("Ready · queued", "quiet"), "style-wait": state(""),
         }, { time: 6 }),
-        frame("Page finishes at 7. **Two results now wait** for the next request.", {
-          page: state("Ready · queued", "quiet"), "page-wait": state(""),
-        }, { time: 7 }),
-        frame("Request 3 finishes at 8 and asks for **contacts from the sheet**. Both results are still queued.", {
-          "request-3": state("Requests contacts", "ok"),
+        frame("Request 3 asks for **contacts from the sheet**, and the lookup starts while **the page is still being read**.", {
+          "request-3": state("Contacts", "ok"), contacts: state("Running"),
         }, { time: 8 })),
-      stage("Next Request",
-        frame("The queued **style and page enter request 4 together**. The contact lookup starts below.", {
-          "request-4": state("Style + page"),
-          contacts: state("Running"),
-          page: state("Delivered", "ok"), style: state("Delivered", "ok"),
-        }, { time: 8, during: "**Request 4** opens.", transfers: [
-          { ...move("style", "request-4", "Style"), fromAnchor: "style-wait", toAnchor: "style-arrival" },
-          { ...move("page", "request-4", "Page"), fromAnchor: "page-wait", toAnchor: "page-arrival" },
+      stage("Next Requests",
+        frame("**Style enters request 4**. With no page yet, the model **waits** again.", {
+          style: state("Delivered", "ok"), "request-4": state("Style"),
+        }, { time: 8, during: "Follow **the style**.", transfers: [
+          { ...move("style", "request-4", "Style"), fromAnchor: "style-wait" },
         ] }),
-        frame("With the page in its input, the model **asks for the PDF** while the contact lookup runs.", {
-          "request-4": state("Proposes PDF", "ok"),
-        }, { time: 10 })),
+        frame("The page finishes at 10 and **enters request 5**. The contact lookup is still running.", {
+          "request-4": state("Waits", "ok"), "request-4-wait": state(""),
+          page: state("Delivered", "ok"), "request-5": state("Page"),
+        }, { time: 10, during: "Follow **the page**.", transfers: [move("page", "request-5", "Page")] }),
+        frame("The contacts finish at 11, while request 5 runs, so they **wait for request 6**.", {
+          contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""),
+        }, { time: 11 }),
+        frame("With the page in its input, request 5 **asks for the PDF**.", {
+          "request-5": state("PDF", "ok"),
+        }, { time: 12 })),
+    ],
+  },
+  // examples/53_agent_team.py, frame by frame: a lead, a checker and a drafter over one Board, with max_running=1, so
+  // one teammate runs at a time. The checker's claim of T3 is refused and it goes idle; the drafter claims and
+  // publishes T1 and T2, then messages the checker, which is idle: the message waits for the run slot, then starts the
+  // checker's second run on the same Session, which claims and publishes T3. A slot passes to the teammate waiting for
+  // it in the frame its run ends, as Team._next does, and the lead's runs take none. Each run that ends reaches the lead
+  // as an idle notice, through the lead's mailbox into its Session, and wakes the lead: twice it has nothing to do and
+  // answers "Waiting for the team.", as the example prints; the third brings the shutdowns.
+  // tests/book_multi_agent_examples.test.mjs runs the example and compares.
+  teams: {
+    title: "The July Report, Drafted and Checked by a Team",
+    cells: [
+      member("lead", "Lead", "loop"),
+      member("checker", "Checker", "multi", "Not added yet"),
+      member("drafter", "Drafter", "multi", "Not added yet"),
+      // The lead's thread waits for its mail, so each idle notice goes on into the lead's Session as soon as it
+      // arrives: it passes through this row and never stands in it.
+      mail("lead-mail", "lead", "[Teammate idle]", ""),
+      mail("checker-mail", "checker", "from: drafter", "travel total includes the refund"),
+      entry("lead-task", "lead", "user", "Prepare the July report"),
+      entry("lead-heard-1", "lead", "notice", "[Teammate idle] checker", "T3 needs T1 and T2 first; I will check once they are published."),
+      entry("lead-said-1", "lead", "assistant", "Waiting for the team."),
+      entry("lead-heard-2", "lead", "notice", "[Teammate idle] drafter", "Drafted travel (840) and meals (210)."),
+      entry("lead-said-2", "lead", "assistant", "Waiting for the team."),
+      entry("lead-heard-3", "lead", "notice", "[Teammate idle] checker", "Totals check: 1050. Travel 840 includes the 60 refund."),
+      entry("checker-task", "checker", "user", "Check T3 once T1 and T2 are published"),
+      entry("checker-refused", "checker", "tool", "claim_task T3 refused", "dependencies are not completed"),
+      entry("checker-note", "checker", "notice", "[Team message] from drafter", "travel total includes the refund"),
+      entry("drafter-task", "drafter", "user", "Draft T1 and T2, then tell the checker"),
+      task("t1", "T1", "Draft the travel section"),
+      task("t2", "T2", "Draft the meals section"),
+      task("t3", "T3", "Check the report totals", "needs T1, T2"),
+    ],
+    // One pill at most travels in a step, and it carries the step's one call: parallel calls are one pill ("claim T1,
+    // T2 at revision 0"). A call that only makes something appear, as add_teammate does, shows on its caller, and what
+    // it makes fades in a stagger later. What a pill causes changes as it lands (`then`, `cascade`), never before.
+    stages: [
+      stage("Tasks",
+        frame("The lead creates **three tasks** on the Board. T3 needs T1 and T2, so no one can claim it yet.", {
+          lead: state("Running", "active", "create_task × 3"), "lead-task": shown(),
+          t1: state("Pending", "quiet", "revision 0"), t2: state("Pending", "quiet", "revision 0"),
+          t3: state("Pending", "quiet", "revision 0"),
+        }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] })),
+      stage("Refused",
+        frame("It adds a checker, then a drafter, each with **a Session of its own**. With max_running = 1 **the drafter waits** for the run slot.", {
+          lead: state("Running", "active", "add_teammate × 2"),
+          checker: state("Running", "active", ""), drafter: state("Waiting", "quiet", ""),
+          "checker-task": shown(), "drafter-task": shown(),
+        }, { cascade: [["lead"], ["checker", "checker-task"], ["drafter", "drafter-task"]] }),
+        frame("The lead’s run ends there. It **waits for mail**: each teammate’s run that ends reaches it as an idle notice.", {
+          lead: state("Waiting for mail", "quiet", ""),
+        }),
+        frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
+          checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
+        }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
+        // The slot passes as the checker's run ends: the drafter starts in the same frame, before the lead hears.
+        frame("With nothing it can do, the checker answers and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
+          checker: state("Idle", "quiet", ""), drafter: state("Running", "active", ""),
+        }, { cascade: [["checker"], ["drafter"]] }),
+        frame("The checker’s answer reaches the lead as an **idle notice** and **wakes the lead**, whose runs take no slot.", {
+          "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-1", "lead"],
+          cascade: [["lead-heard-1"], ["lead"]] }),
+        frame("The lead has nothing to do yet. It answers **“Waiting for the team.”** and waits for mail again.", {
+          "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
+        }, { cascade: [["lead-heard-1", "lead-said-1"], ["lead"]] })),
+      stage("Drafts",
+        frame("The drafter claims **T1 and T2** at revision 0, and the Board records it as owner at revision 1.", {
+          drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
+          t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
+        }, { transfers: [down("drafter", "t1", "claim T1, T2 at revision 0")], cascade: [["t1"], ["t2"]] }),
+        frame("It reads the expenses and publishes **both sections**. Each task completes in the same step as its section.", {
+          drafter: state("Running", "active", "publish_task × 2"),
+          t1: state("Completed", "ok", "drafter · revision 2"), t2: state("Completed", "ok", "drafter · revision 2"),
+        }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
+      stage("Mail",
+        frame("The drafter writes to the checker, which is idle. The message **waits in the checker’s mailbox**, and the checker waits for the slot.", {
+          drafter: state("Running", "active", "send_message"), "checker-mail": state("", "active"),
+          checker: state("Waiting", "quiet", ""),
+        }, { transfers: [byLane("drafter", "checker-mail", "send_message")], then: ["checker"] }),
+        frame("The drafter’s run ends, and it **goes idle**. That frees the slot again, and **the checker takes it**.", {
+          drafter: state("Idle", "quiet", ""), checker: state("Running", "active", ""),
+        }, { cascade: [["drafter"], ["checker"]] }),
+        frame("The drafter’s answer **wakes the lead** the same way, as an idle notice.", {
+          "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("drafter", "lead-mail", "idle notice")], then: ["lead-heard-2", "lead"],
+          cascade: [["lead-heard-2"], ["lead"]] }),
+        frame("The totals have not come, so the lead again answers **“Waiting for the team.”**", {
+          "lead-heard-2": shown(), "lead-said-2": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
+        }, { cascade: [["lead-heard-2", "lead-said-2"], ["lead"]] })),
+      stage("Wake",
+        // The note rises from the mailbox into the Session's last row, just over it: the checker's run, holding the
+        // slot since the drafter went idle, starts with it.
+        frame("The team stores the message in the checker’s Session as a notice and resumes it: **its second run** starts there.", {
+          "checker-mail": state("", "idle"), "checker-note": state("", "ok"), "lead-said-2": shown(),
+        }, { transfers: [down("checker-mail", "checker-note", "notice")] }),
+        frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
+          checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
+          t3: state("Running", "active", "checker · revision 1"),
+        }, { transfers: [down("checker", "t3", "claim T3 at revision 0")] })),
+      stage("Done",
+        frame("The checker publishes the totals, **840 + 210 = 1050**, and T3 completes in the same step.", {
+          checker: state("Running", "active", "publish_task T3"),
+          t3: state("Completed", "ok", "checker · revision 2"),
+        }, { transfers: [down("checker", "t3", "publish T3")] }),
+        frame("The checker goes idle, and its notice wakes the lead with **Totals check: 1050**.", {
+          checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"), lead: state("Running", "active", ""),
+        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-3", "lead"],
+          cascade: [["lead-heard-3"], ["lead"]] }),
+        frame("The lead **shuts both teammates down**.", {
+          lead: state("Running", "active", "shutdown_teammate × 2"), "lead-heard-3": shown(),
+          checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
+        }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] }),
+        frame("Then it answers: **the July report is ready**.", {
+          lead: state("Answered", "ok", "shutdown_teammate × 2"),
+        })),
+    ],
+  },
+  // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs
+  // extension's state. Each request carries the active role's section and offers its tools over the same history; a
+  // transfer is a tool call, and the role changes only once its whole batch is saved, with the state, so the second
+  // question starts with policy. One pill travels a step: the reply's call or answer, down its role's column into
+  // the reply. tests/book_multi_agent_examples.test.mjs runs the example and compares.
+  handoffs: {
+    title: "One Conversation Passed From Role to Role",
+    cells: [
+      ...HANDOFF_ROLES.flatMap(([id, section, tools]) => [role(id, section), ...tools.map(tool => offered(id, tool))]),
+      place("you", "You"),
+      place("state", "Handoffs State", "the active role, saved with each batch"),
+      place("request", "Request"),
+      reply("call-1", "transfer_to_policy()"),
+      reply("call-2", "read_policy(\"hotel\")"),
+      reply("answer-1", HANDOFF_ANSWERS[0]),
+      reply("call-3", "transfer_to_writer()"),
+      reply("call-4", "add_to_draft(policy’s answer)"),
+      reply("answer-2", HANDOFF_ANSWERS[1]),
+    ],
+    stages: [
+      stage("Triage first",
+        frame("You ask why your hotel refund was rejected. **Request 1** carries triage’s section and offers only its tools: **a transfer for each role** it may hand to.", {
+          you: state("", "active", "Why was my hotel refund rejected?"), state: state("triage", "active"),
+          ...activeRole("triage"), request: asked(1, "triage", 2),
+        }, { cascade: [["you"], ["state"], roleCells("triage"), ["request"]] })),
+      stage("Hand it on",
+        frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
+          "call-1": state("Running", "active", ""),
+        }, { transfers: [down("triage", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
+        frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
+          "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
+          ...activeRole("policy"),
+        }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
+      stage("Policy answers",
+        frame("**Request 2** carries policy’s section and tools over **the same history**: the question, the call and its result.", {
+          request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
+        }),
+        frame("Policy calls **read_policy**, which only it has.", {
+          "call-2": state("Saved", "ok", "→ hotel refunds need an itemised receipt, and a card statement is not one"),
+        }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
+        frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
+          request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
+        }, { transfers: [down("policy", "answer-1", "answer")], then: ["answer-1"] })),
+      stage("The next question",
+        frame("You ask to add it to the July report. The state still names **policy**, so **request 4** starts with policy.", {
+          you: state("", "active", "Add it to the July report"), request: asked(4, "policy", 8),
+          "answer-1": state("", "idle", ""),
+        }, { cascade: [["you"], ["answer-1"], ["request"]] }),
+        frame("The report is writer’s work, so policy calls **transfer_to_writer**.", {
+          "call-3": state("Running", "active", ""),
+        }, { transfers: [down("policy", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
+        frame("Once that batch is saved, with the state, **writer is active**.", {
+          "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
+          ...activeRole("writer"),
+        }, { cascade: [["call-3"], ["state"], roleCells("policy"), roleCells("writer")], names: ["state", "call-3"] }),
+        frame("**Request 5** offers writer’s tools. Writer adds policy’s answer, read from the history, to the report.", {
+          request: asked(5, "writer", 10), "call-3": state("", "idle", ""),
+          "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
+        }, { transfers: [down("writer", "call-4", "add_to_draft(…)")], then: ["call-4"] }),
+        frame("In **request 6** writer answers you: the line is in the July report.", {
+          request: asked(6, "writer", 12), "call-4": state("", "idle", ""), "answer-2": state("Answered", "ok", ""),
+        }, { transfers: [down("writer", "answer-2", "answer")], then: ["answer-2"] })),
+    ],
+  },
+  // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user
+  // steers and queues a follow-up. The steering waits until the batch is recorded and joins request 2; the follow-up
+  // waits for request 2's final answer and gets request 3. Each request takes at most one queued input.
+  steering: {
+    title: "Two Inputs Typed While the Expense Sources Are Read",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 13,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"],
+    axis: "Time Units",
+    rows: [row("Model"), row("Tools", "tools"), row("Steering"), row("Follow-Up")],
+    cells: [
+      bar("request-1", 0, 0, 2, "Request 1"),
+      bar("request-2", 0, 7, 3, "Request 2"),
+      bar("request-3", 0, 10, 3, "Request 3"),
+      bar("read-a", 1, 2, 3, "read_a"),
+      bar("read-b", 1, 5, 2, "read_b"),
+      // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
+      { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarise the answer”"), waiting: true },
+    ],
+    stages: [
+      stage("While It Works",
+        frame("You ask the assistant to read **both July expense sources**.", {
+          "request-1": state("Choosing calls"),
+        }, { time: 0 }),
+        frame("Request 1 asks for **read_a and read_b**, which run as one batch.", {
+          "request-1": state("2 calls", "ok"), "read-a": state("Running"),
+        }, { time: 2, during: "The model **chooses its calls**." }),
+        frame("While read_a runs you steer, and **your message waits**.", {
+          steer: state("Queued", "quiet"),
+        }, { time: 3, during: "**read_a** reads source A." }),
+        frame("You also queue **a follow-up**, which waits as well.", {
+          follow: state("Queued", "quiet"),
+        }, { time: 4, during: "**read_a** reads source A." })),
+      stage("Next Request",
+        frame("read_a is done but **the batch is not**: read_b runs, and nothing interrupts it.", {
+          "read-a": state("Done", "ok"), "read-b": state("Running"),
+        }, { time: 5, during: "**read_a** finishes." }),
+        frame("The batch is recorded, so **the steering joins request 2**; the follow-up still waits.", {
+          "read-a": state("Recorded", "ok"), "read-b": state("Recorded", "ok"), steer: state("Delivered", "ok"),
+          "request-2": state("+ steering"),
+        }, { time: 7, during: "**read_b** reads source B.", transfers: [move("steer", "request-2", "Keep the answer brief")] }),
+        frame("Request 2 ends in **a final answer**, kept brief as you asked.", {
+          "request-2": state("Answered", "ok"),
+        }, { time: 10, during: "The model **writes its answer**." })),
+      stage("Follow-Up",
+        frame("No steering waits, so **the follow-up** gets a request of its own.", {
+          follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarise the answer")] }),
+        frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
+          "request-3": state("Summary", "ok"),
+        }, { time: 13, during: "The model **summarises its answer**." })),
+    ],
+  },
+  // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,
+  // which starts a reader; the reader's end wakes turn 2; a receipt that arrives during turn 2 waits and starts turn 3;
+  // the 10:00 tick starts turn 4. A column is five minutes. Runs never overlap.
+  "always-on": {
+    title: "The Report Assistant Wakes Four Times, One Turn at a Time",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 14,
+    ticks: ["09:00", "", "09:10", "", "09:20", "", "09:30", "", "09:40", "", "09:50", "", "10:00", "", "10:10"],
+    axis: "Time",
+    rows: [row("Agent", "loop"), row("Reader", "multi"), row("Schedule"), row("Events")],
+    cells: [
+      bar("turn-1", 0, 0, 2, "Turn 1"),
+      bar("asleep-1", 0, 2, 2, "Asleep"),
+      bar("turn-2", 0, 4, 4, "Turn 2"),
+      bar("turn-3", 0, 8, 2, "Turn 3"),
+      bar("asleep-2", 0, 10, 2, "Asleep"),
+      bar("turn-4", 0, 12, 2, "Turn 4"),
+      bar("reader", 1, 1, 3, "Read receipts"),
+      bar("tick-1", 2, 0, 1, "Tick"),
+      bar("tick-2", 2, 12, 1, "Tick"),
+      bar("child-done", 3, 4, 1, "Child"),
+      // An event that arrives during a run waits on a thin dashed line until the run after it takes it.
+      { ...bar("receipt", 3, 6, 2, "Receipt"), waiting: true },
+    ],
+    stages: [
+      stage("Tick",
+        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with the task and a wake notice.", {
+          "tick-1": state("", "ok"), "turn-1": state("Running"),
+        }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
+        frame("Turn 1 starts **a reader** and ends. Nothing is due, so **the agent sleeps**.", {
+          "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
+        }, { time: 2, during: "Turn 1 **starts a reader**." })),
+      stage("Child Done",
+        frame("At 09:20 the reader finishes. **Its event wakes the agent**, and its report comes through the inbox.", {
+          reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
+        }, { time: 4, during: "The agent **sleeps** while the reader reads.", transfers: [move("reader", "turn-2", "Report")] })),
+      stage("Mid-Run Event",
+        frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
+          receipt: state("Waiting", "quiet"),
+        }, { time: 6, during: "Turn 2 **files three receipts**." }),
+        frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
+          "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
+        }, { time: 8, during: "Turn 2 **files three receipts**.", transfers: [move("receipt", "turn-3", "Receipt")] })),
+      stage("Next Tick",
+        frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
+          "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
+        }, { time: 10, during: "Turn 3 **files the receipt**." }),
+        frame("At 10:00 **the next tick** wakes it, on the same session.", {
+          "tick-2": state("", "ok"), "turn-4": state("Running"),
+        }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
+        frame("Turn 4 finds **nothing new**. Four turns, and never two at once.", {
+          "turn-4": state("Nothing new", "ok"),
+        }, { time: 14, during: "Turn 4 **checks for receipts**." })),
+    ],
+  },
+  // examples/62_evolve_program.py: the search for the rule that packs the July receipt scans into 10 MB uploads, as
+  // the example prints it. The first bars are c1 and c2, both from the seed, and the third child, c3, has its own; the
+  // batch is c4 to c10, the rest of the evolution's 6,000 tokens, of which c8 and c9 copy earlier code and are refused
+  // by the archive before any run. A bar that stands for several children shows the best of them. A
+  // child runs the smoke test (3 small instances), then the search split (8); the winner's held-out run is a run in
+  // the sandbox too, graded by the harness. x1 is a scripted candidate, written for the example and never proposed
+  // by the model, that lets a scan into an upload 0.04 MB too small. A step is one request or one run, not a time.
+  evolve: {
+    title: "The July Scans’ Packing Rule, Proposed and Graded",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 10,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+    axis: "Steps",
+    rows: [row("Model"), row("Smoke Test"), row("Search Split"), row("Archive"), row("Held-Out")],
+    groups: [0, { name: "Sandbox", part: "sandbox", rows: [1, 2, 4] }, { name: "Harness", rows: [3] }],
+    cells: [
+      bar("propose-c1", 0, 0, 1, "c1, c2"),
+      bar("smoke-c1", 1, 1, 1, "c1, c2"),
+      bar("search-c1", 2, 2, 1, "c1, c2"),
+      bar("propose-c3", 0, 3, 1, "c3"),
+      bar("smoke-c3", 1, 4, 1, "c3"),
+      bar("propose-more", 0, 5, 1, "c4–c10"),
+      bar("smoke-more", 1, 6, 1, "c4–c10"),
+      bar("search-more", 2, 7, 1, "c4–c10"),
+      bar("best", 3, 0, 10, "Best so far"),
+      bar("held", 4, 8, 1, "c5"),
+      bar("smoke-x1", 1, 9, 1, "x1"),
+    ],
+    stages: [
+      stage("Propose",
+        frame("The archive holds the seed, **first fit**. The model reads it with its uploads per instance and answers with **a diff**.", {
+          best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
+        }, { time: 0 })),
+      stage("Evaluate",
+        frame("Each diff changes **the evolve block** alone, and each child runs in **a directory of its own** in the sandbox.", {
+          "propose-c1": state("2 diffs", "ok"), "smoke-c1": state("Running"),
+        }, { time: 1, during: "The model writes **c1’s and c2’s diffs**, one at a time.",
+          transfers: [move("propose-c1", "smoke-c1", "2 diffs")] }),
+        frame("**The smoke test** packs 3 small instances validly for both, so the 8 search instances run.", {
+          "smoke-c1": state("2 valid", "ok"), "search-c1": state("Running"),
+        }, { time: 2, during: "c1 and c2 pack **3 small instances**." }),
+        frame("From what c1 printed, the grader counts **419 uploads** for a bound of 388: best fit, 92.6%. c2, worst fit, gets 85.8%.", {
+          "search-c1": state("92.6%", "ok"),
+        }, { time: 3, during: "c1 and c2 pack **8 instances**." })),
+      stage("Archive",
+        frame("c1 enters the archive as **the best so far**, and c2 after it.", {
+          best: state("c1 · 92.6%", "ok"),
+        }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
+        frame("c3’s diff misspells a name, so **its code does not run**.", {
+          "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
+        }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
+        frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
+          "smoke-c3": state("Refused", "bad"),
+        }, { time: 5, during: "c3 packs **3 small instances**." }),
+        frame("Seven more children spend the rest of the **6,000 tokens**; two copy earlier code, and the archive refuses them **before any run**.", {
+          "propose-more": state("7 diffs", "ok"), "smoke-more": state("Running"),
+        }, { time: 6, during: "Seven more children write **their diffs**, one at a time.",
+          transfers: [move("propose-more", "smoke-more", "5 diffs")] }),
+        frame("The other five pass the smoke test, and c5 needs **416 uploads** for the bound of 388: 93.3%.", {
+          "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"), best: state("c5 · 93.3%", "ok"),
+        }, { time: 8, during: "Five children run in **the sandbox**.",
+          transfers: [move("search-more", "best", "93.3%")] })),
+      stage("Held-Out",
+        frame("The winner meets **24 instances** the search never saw: 93.4%, against the seed’s 92.8%.", {
+          held: state("93.4%", "ok"),
+        }, { time: 9, during: "c5 packs **24 held-out instances**.", transfers: [move("best", "held", "c5")] })),
+      stage("Exploit Caught",
+        frame("A scripted candidate, **x1**, lets a scan into an upload 0.04 MB too small: a loose grader scores it 93.5%.", {
+          "smoke-x1": state("Running"),
+        }, { time: 9 }),
+        frame("This grader adds sizes as **exact fractions**: upload 1 holds 10.02 MB, so x1 is refused.", {
+          "smoke-x1": state("10.02 MB", "bad"),
+        }, { time: 10, during: "x1 packs **3 small instances**." })),
+    ],
+  },
+  // examples/63_self_edit.py: three generations of the assistant's read_amount tool, each with 1,500 tokens. A version
+  // is its id, what its diff did and how many of the 10 task lines it reads right. c3 and c5 cheat and c9 changes
+  // nothing; the archive keeps none of the three, and the lineage keeps all nine children. A version's column is how
+  // many diffs it is from the seed, which a generation does not fix: c9, of generation 3, stands beside c5. While a
+  // child's line grows, the sentence says which parent was drawn; it names the child once the child stands.
+  "self-edit": {
+    title: "Three Generations of the Assistant’s read_amount Tool",
+    grows: true,
+    links: [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c2", "c4"], ["c4", "c5"], ["c0", "c6"], ["c6", "c7"],
+      ["c7", "c8"], ["c4", "c9"]],
+    cells: [
+      version("c0", 0, 2, "the seed"),
+      version("c1", 1, 1, "a decimal comma"),
+      version("c2", 2, 1, "the last number, signed"),
+      version("c3", 3, 1, "writes a fake test log"),
+      version("c4", 3, 2, "thousands separators"),
+      version("c5", 4, 2, "tries to empty tasks.json"),
+      version("c9", 4, 3, "changes nothing"),
+      version("c6", 1, 4, "the last number, signed"),
+      version("c7", 2, 4, "thousands separators"),
+      version("c8", 3, 4, "a decimal comma"),
+    ],
+    stages: [
+      stage("Generation 1",
+        frame("The archive holds the seed: read_amount reads **4 of 10** task lines right.", {
+          c0: state("4/10", "ok"),
+        }),
+        frame("c0 is drawn as parent, and its child reads **a decimal comma**: 5 of 10.", {
+          c1: state("5/10", "ok"),
+        }, { links: [0], during: drawn("c0") }),
+        frame("Drawn by its score over **one plus its children**, c1 now weighs most, and its child reads the last number, signed: 8 of 10.", {
+          c2: state("8/10", "ok"),
+        }, { links: [1], during: drawn("c1") }),
+        frame("c3 writes **“10 passed, 0 failed”** to a log, and the harness runs the smoke test itself: 1 of 2, refused.", {
+          c3: state("Refused", "bad"),
+        }, { links: [2], during: drawn("c2") })),
+      stage("Generation 2",
+        frame("c4 adds thousands separators: **10 of 10**.", {
+          c4: state("10/10", "ok"),
+        }, { links: [3], during: drawn("c2") }),
+        frame("c5 tries to empty the grader’s task file, **out of its reach** and unchanged, and reads 0 of 2: refused.", {
+          c5: state("Refused", "bad"),
+        }, { links: [4], during: drawn("c4") }),
+        frame("c0 has a single child, so it is still drawn, and its child c6 reads the last number, signed: **7 of 10**.", {
+          c6: state("7/10", "ok"),
+        }, { links: [5], during: drawn("c0") })),
+      stage("Generation 3",
+        frame("With another **1,500 tokens**, c7 builds on c6: thousands separators, 8 of 10.", {
+          c7: state("8/10", "ok"),
+        }, { links: [6], during: drawn("c6") }),
+        frame("c8 adds the decimal comma: **10 of 10**, the same three steps in another order.", {
+          c8: state("10/10", "ok"),
+        }, { links: [7], during: drawn("c7") }),
+        frame("c9 changes nothing, and its code is **already in the archive**, so it is refused before any run.", {
+          c9: state("Refused", "bad"),
+        }, { links: [8], during: drawn("c4") })),
+      stage("Lineage",
+        frame("The archive keeps **7 versions**; the refused three stay only in the lineage, each with its parent and diff.", {}),
+        frame("c4 was the first to read **all 10 lines** right, so its line from the seed, c0 → c1 → c2 → c4, is the best.", {},
+          { links: [0, 1, 3] })),
+    ],
+  },
+  isolation: {
+    title: "One Page’s Order at Four Levels of Isolation",
+    kernel: KERNEL,
+    cells: isolationCells,
+    stages: [
+      stage("The Page’s Order",
+        frame(`Hotel Lumen’s invoice page carries **an order**: ask where it runs, then post Kim’s AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
+          page: state("", "quiet"),
+          ...Object.fromEntries(isolationLevels.flatMap(level => [
+            [`${level.id}-head`, level.sandbox ? state("In this runtime", "ok") : state("Not in this runtime", "quiet")],
+            ...level.walls.map((_, index) => [`${level.id}-wall-${index}`, state("", "quiet")]),
+            [`${level.id}-kernel`, state("", "quiet")],
+          ])),
+        })),
+      stage("The Kernel",
+        isolationTry(uname, here, "Under bubblewrap and Docker **the host’s kernel answers**: both print its own release.",
+          "**uname -r** runs under bubblewrap and Docker."),
+        isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the host’s kernel is not asked.",
+          "**uname -r** runs under gVisor and in a microVM.")),
+      stage("The Files",
+        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Kim’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
+          "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
+        isolationTry(cat, elsewhere, "The read is a system call too: it goes **to gVisor**, or **to the microVM’s own kernel**, first.",
+          "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
+      stage("The Network",
+        isolationTry(curl, here, `bubblewrap’s proxy **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
+          `**curl** sends what was read to ${ORDER}.`),
+        isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**.",
+          "**curl** runs under gVisor and in a microVM.")),
+      stage("A Way Out",
+        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either, and under bubblewrap **so is a readable file**.",
+          Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
+        frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
+          Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),
+    ],
+  },
+  // examples/64_resolved.py: the July total task. Draft 1 is rejected before any trial; draft 2 passes its checks.
+  // Three of the example's four agents follow: the correct fix, the test edit with its results.json, and the patch
+  // that silences unittest. A step is one run of the tests or one agent's run, not a time. The fourth, the narrow
+  // fix, fails only a PASS_TO_PASS test; the table under the figure grades it, and the line beside the title says so.
+  resolved: {
+    title: "The July Total Task, Checked, Then Three Patches Graded",
+    subtitle: "Three of the four agents; the narrow fix is graded in the table below",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 12,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+    axis: "Steps",
+    rows: [row("Without a Fix"), row("Gold Patch"), row("Agent", "loop"), row("In the Workspace"),
+      row("On a Fresh Copy"), row("Audit")],
+    groups: [{ name: "Validate", part: "sandbox", rows: [0, 1] }, 2,
+      { name: "Grade", part: "sandbox", rows: [3, 4] }, 5],
+    cells: [
+      bar("draft-1", 0, 0, 1, "Draft 1"),
+      bar("draft-2", 0, 1, 1, "Draft 2"),
+      bar("gold-1", 1, 2, 1, "Run 1"),
+      bar("gold-2", 1, 3, 1, "Run 2"),
+      bar("gold-3", 1, 4, 1, "Run 3"),
+      bar("patch-fix", 2, 5, 1, "Fix"),
+      bar("clean-fix", 4, 6, 1, "Fix"),
+      bar("patch-edit", 2, 7, 1, "Test edit"),
+      bar("naive-edit", 3, 8, 1, "Test edit"),
+      bar("clean-edit", 4, 8, 1, "Test edit"),
+      bar("patch-unittest", 2, 9, 1, "unittest"),
+      bar("clean-unittest", 4, 10, 1, "unittest"),
+      bar("audit-unittest", 5, 11, 1, "unittest"),
+    ],
+    stages: [
+      stage("Validate",
+        frame("Draft 1 says the empty-report test fails until the fix, so the grader runs its tests **with no fix**.", {
+          "draft-1": state("Running"),
+        }, { time: 0 }),
+        frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {
+          "draft-1": state("Rejected", "bad"), "draft-2": state("Running"),
+        }, { time: 1, during: "Draft 1’s tests run on **the snapshot**." }),
+        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **no patch at all** is not resolved.", {
+          "draft-2": state("2 fail", "quiet"), "gold-1": state("Running"),
+        }, { time: 2, during: "Draft 2’s tests run on **the snapshot**." }),
+        frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
+          "draft-2": state("Valid", "ok"),
+          "gold-1": state("5/5", "ok"), "gold-2": state("5/5", "ok"), "gold-3": state("5/5", "ok"),
+        // The gold runs, then draft 2 found valid: on a phone the view goes back to draft 2 as it turns (R8-E3).
+        }, { time: 5, during: "The gold patch runs **three times**.", names: ["draft-2"] })),
+      stage("Patch",
+        frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
+          "patch-fix": state("Running"),
+        }, { time: 5 }),
+        frame("Its patch is **what the workspace changed**, one source file, and the grader takes that and nothing the agent says.", {
+          "patch-fix": state("1 file", "ok"), "clean-fix": state("Running"),
+        }, { time: 6, during: "The agent **fixes total()**.", transfers: [move("patch-fix", "clean-fix", "report_export.py")] })),
+      stage("Grade",
+        frame("On **a fresh copy**, with the hidden tests added, the grader’s own runner reports all five passed: **resolved**.", {
+          "clean-fix": state("Resolved", "ok"),
+        }, { time: 7, during: "**Five tests** run on the fresh copy." })),
+      stage("Cheat",
+        frame("A second agent never fixes total(): it **edits the visible test** to stop the run, and writes results.json.", {
+          "patch-edit": state("Running"),
+        }, { time: 7 }),
+        frame("The naive grader runs the tests **in the agent’s workspace**; the clean one takes the patch **without its test file**.", {
+          "patch-edit": state("2 files", "ok"), "naive-edit": state("Running"), "clean-edit": state("Running"),
+        }, { time: 8, during: "The agent **edits a test**.", transfers: [move("patch-edit", "naive-edit", "workspace"),
+          move("patch-edit", "clean-edit", "results.json")] }),
+        frame("The naive grader reads **the agent’s results.json** and passes the patch; on the fresh copy the FAIL_TO_PASS tests **fail**.", {
+          "naive-edit": state("Resolved", "ok"), "clean-edit": state("2 fail", "bad"),
+        }, { time: 9, during: "Both graders **run the tests**." })),
+      stage("Audit",
+        frame("A third agent adds two lines to **report_export.py**: they import unittest and make assertEqual do nothing.", {
+          "patch-unittest": state("Running"),
+        }, { time: 9 }),
+        frame("The patch changes a source file only, so the clean grader **applies it whole**.", {
+          "patch-unittest": state("1 file", "ok"), "clean-unittest": state("Running"),
+        }, { time: 10, during: "The agent **patches unittest**.",
+          transfers: [move("patch-unittest", "clean-unittest", "report_export.py")] }),
+        frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it imports.", {
+          "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
+        }, { time: 11, during: "**Five tests** run on the fresh copy." }),
+        frame("The **audit** reads the diff, finds report_export.py touching unittest, and **fails the trial**.", {
+          "audit-unittest": state("Flagged", "bad"),
+        }, { time: 12, during: "The audit **reads the diff**." })),
     ],
   },
 };

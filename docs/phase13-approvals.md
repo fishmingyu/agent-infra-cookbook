@@ -14,6 +14,11 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.21_approvals
 ```
 
+One response asks to record orders 41 and 99. The first worker pauses at order 41 and spends no attempt. A second
+process resumes the run, finds the decision still pending and pauses again, asking nobody. Kim approves order 41, the
+process resumes once more and records it, then pauses again, since order 99 is another call and waits for a decision
+of its own.
+
 The scripted client makes the example deterministic; it demonstrates the harness
 contract, not a live model's competence. Tests check actual state and denied effects.
 

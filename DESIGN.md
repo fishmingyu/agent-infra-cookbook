@@ -130,7 +130,7 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used in films, and on the home map, where a colour says what a part does in a run. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`; a `system` message is the runtime's grey wherever it is drawn, in a chip, a film's bar or a lead-in's bar, since the app writes it and the Session does not hold it (`actorOf` in `film-kit.mjs`). Used in films, and on the home map, where a colour says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
@@ -160,6 +160,11 @@ mixes 16% to 22% for the fill and 56% to 64% for the outline, each hue its own s
 apart, and 28% where a part is in use (18% in light). The line round a group of parts, such as a process or the
 runtime, is `line-strong` in light and three parts `wire` to one part `surface` in dark, where `line-strong` is lost.
 
+A role chip (`user`, `assistant`, `tool`, `app`) is a 13% tint of its actor's colour, which lets the row under it
+show through, and its word is the actor's colour mixed four parts to one with `ink`: a step darker in light and
+lighter in dark. The word so keeps 4.5:1 on every row a chip stands on, in both themes: `surface`, `paper`,
+`sunken`, `stage`, a selected row's `accent-pale`, the states' pale fills and the app's grey rows.
+
 Code is coloured by one rule wherever the book shows it: a film's code panel, a walkthrough's panes, and a request or
 response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
 
@@ -176,6 +181,8 @@ A figure or a film is set in two weights and, under its `--text-lg` title, two s
 part, a panel's label, the event being explained. Everything that is read is 400. `--text-xs` is for rows, labels and
 data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
+Code in a lesson's running text, its lead-ins, resources, notes and the idea to keep, is `mono` at `--text-xs` in `ink`
+on the muted `--stage` tint, the same in all of them, so a lone character in it, as a `-`, reads as code.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The
@@ -192,15 +199,19 @@ sentence only where the figure ends in bare text; elsewhere the stage ends at it
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
-where a name would reach the next number, every name stands under its number, in two lines at most, breaking only
-between words. Where a name would still be cut, the numbers stand alone and the current stage's name stands whole on
-one line under them: a name is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+where a name would reach the next number, every name stands under its number, on one line. Where a name would then
+be wider than its number's room, and so wrap, or would stand within 12px of the next, close enough that the two read
+as one phrase, the numbers stand alone and the current stage's name stands whole on one line, starting under its own
+number and held inside the track: a name is whole on one line or not shown, in every figure. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
 ## Layout
 
-A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
+A fixed header and sidebar, then one column. Under 1340px the sidebar narrows to 222px and the column's gutters to
+34px; under 1280px, on a tablet as on a phone, the sidebar stands aside as a drawer the menu button opens, so from
+1024px up the column holds the widest figure with its words at 11px.
+The header holds the name, search and the theme switch, and on a
 lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
 tabs: the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the
 text of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full
@@ -210,22 +221,38 @@ The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
 options; Input and its User message label share one line above the list of preset
 messages. Each configuration entry has a help control showing its short explanation on
-hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
-and view tabs have hover descriptions. The response leads the inspector, with
+hover, keyboard focus or tap, connected with `aria-describedby`, its focus ring hugging the round button so it
+stands clear of the label; one opened by focus, from Tab or a tap, stays while the button has it and follows the
+button as the page scrolls it into view. Elapsed and
+Tokens say how they are counted with the same control; the other metrics and the view tabs have hover
+descriptions. The Output limit's code name, `max_tokens`, gives way only where the form's own column is under 410px
+wide, whatever the window. The response leads the inspector, with
 Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
 switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
-sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply uses a scoped 16px Georgia/serif
-font for model output, while the surrounding interface keeps Lab Sans. A single
+sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply
+is set in the sans at `body` size, as every answer in the book is; JSON, raw lines and events stay in `mono`, and
+a line of them that wraps hangs two places in from its own start, breaking at a space or between fields, never
+inside a name. A single
 compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
-and Tokens as "9 in · 44 out". What the workbench is not (a scripted model; nothing leaves the page) is one line
+and Tokens as "9 in · 44 out", its words and values in the sans with tabular figures. On a phone Send takes a row of
+its own over the response's tabs; it comes before them in the page, so focus meets it where it is drawn.
+What the workbench is not (a scripted model; nothing leaves the page) is one line
 under the card. The wider inspector gives
-reply text more room. The two columns stretch to the same height inside one shared scroll area.
-On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
+reply text more room. The two columns stretch to the same height.
+The form and the response stand side by side where the workbench is 900px wide or more, whatever the window (a
+container query), so from 1024px, under the drawer, as beside the sidebar at 1280px; under that the form stands over
+the response, and each response pane keeps one height, 420px, and scrolls inside with its edges fading, so a long
+raw response never grows the page. A pane that scrolls, in either workbench, is its view's one stop for the keyboard,
+whatever it holds, named by its tab and ringed just inside its edge, where the card cannot cut the ring and the
+pane's own padding keeps it off the lines; the workbench, which never scrolls, is no stop. A tab, as tall as its row,
+rings 2px inside its top and bottom and 6px out at its sides. Where the response's column is too narrow for the four
+metrics on one line, they stand two by two.
+Side by side it is as tall as its form needs, 600, or the window under the top bar where that is less; each
 column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
 as a tab that is not one; Reset is a plain button. The measurement
-row stays pinned to its bottom edge. The active output fills the right column,
-and longer content scrolls both columns together.
-Both column headers and the view tabs stay visible while scrolling. Reasoning
+row stays at its bottom edge. The active output fills the right column. Each column's view scrolls on its own under
+its tabs, so opening More options scrolls the form and leaves the reply where it is, and a long list of events
+scrolls the events and leaves the form; the edge a view holds more past fades, as every scroller's does. Reasoning
 remains available in Raw response.
 A scripted model answers, and a line under the measurements says so.
 The request and response inspector remains beside the form on wide screens and
@@ -243,28 +270,156 @@ follows it on narrow screens.
   stages.
 - Only `.is-new` rows animate, because a re-render otherwise replays every entrance.
 
+**A figure fits its card at every width.** Nothing in a figure, a still picture, a table or a Run trace stands past
+its card's edge, and nothing is cut where the reader cannot scroll to it. `tests/book_layout.test.mjs` pins these
+rules:
+
+- A flow figure's stage and a lesson diagram's scene scale to their card wherever the card is narrower than they are
+  (`stageZoom` in `timeline.mjs`). A flow figure stops shrinking where its smallest words, set at 13px, would stand
+  under 11px on the screen (a zoom of 11/13), and below that scrolls inside the card; on a phone (600px and under) it
+  stops at 0.8. From 1024px up no figure comes to that: the widest stage, 1052px, stands at 0.86 in a 1024px window's
+  column, and a schedule's 1040px at 0.9, so every figure fits its card at rest, nothing cut, its words 11px or more.
+  A lesson diagram scales with no least zoom above a phone, where a schedule keeps its lanes' names beside its axis,
+  and on a phone keeps its own size and scrolls. A card is as wide as its column, never as wide as what it holds.
+  A line's name, the smallest words on a stage, is scaled back up so it never stands under 11px on
+  the screen. Every box that scrolls fades the edge past which there is more of it, over about a line, so what it has
+  scrolled past is never cut through its letters (`edges.mjs`): a figure's stage, a film's log, panel and code, the
+  Code and Run card, whose code fades on both axes where it scrolls sideways past a long line, the workbenches' views
+  and panes, a time axis, the home map where a phone scrolls it, the sidebar's lessons and search's results; the
+  Run tab's command wraps instead. One
+  whose left edge holds names pinned over what scrolls (a schedule, Agent Swarm's slots, Updates & Expiry's week, a
+  flow figure whose rows name themselves)
+  fades only its right edge, and each pinned name fades into what passes under it over 16px, once there is something
+  under it. A schedule's names, which stand over their bars on a phone, keep 12px from the card's edge, their ground
+  reaching to it; once the axis has scrolled, a bar or a time passing under that edge fades out over 24px under them,
+  so no word shows cut there. A code box scrolls to what it marks so that the marks stand clear of its fades, on a
+  line's top above or below the target, or, where they fit the box but not between its fades, in its middle. A figure
+  that scrolls keeps what a step does
+  in view: a flow figure, as a frame begins, scrolls to centre what the frame acts on (where the things that move or
+  appear end up, the end of a line it draws and the part it lands in, the part whose gate acts) where that stands
+  past either edge of what shows, 48px in, or, where it is wider than the view, what the frame finishes with, at once
+  under reduced motion; a frame that names its subject keeps that in view. A figure's first frame stands where the
+  figure opens, on its subject or at the stage's left edge where it names none, however the reader comes back to it:
+  its stage, Home or Replay. Where what a frame sends sets off far from
+  where the view stands, the view glides there over `travel` on its easing, and the frame's motion, its pill and its
+  sentence, wait for it; then the view goes with the pill. A row that lands in a detail panel as the line into the
+  part it magnifies lands is what the frame finishes with, so the view stands on the panel's left edge. A line is
+  seen to come from the part it leaves: where that part and the line's end do not show together, the view starts on
+  the part and goes along the line; of two lines drawn at once, the one whose part stands farther out of view. A
+  frame that sends nothing and changes only what stands out of view glides there first, and its change and its
+  sentence wait for the view. Moves that stand in columns a phone cannot show at once, as two sandboxes' pills
+  or a cascade from the lead to each member, play one after another, the view going to each as it starts and holding
+  there while it shows; the cells a frame changes in one column no wider than the view stand whole. Context
+  compaction's rows keep their names pinned at the card's left edge while the bars scroll under them, and each frame
+  keeps the stretch of the bars it changes, the mark or the window it reaches, in view right of them. A figure of
+  places, as Agent Teams is on a phone, glides to the member a step changes or where its pill lands. Agent Teams
+  keeps its three members side by side on a phone and scrolls, each as wide as the view between its faded edges, so
+  its rows wrap no more than they must and its sentence and Play stand on the screen with the members' heads; its
+  Board stands pinned at the card's left edge, as wide as the card, so whichever member is in view every task shows
+  its id, name and status. The Board stands over the members there, the lane under their mailboxes: each column
+  keeps the lead's six rows of room, so under them the Board would stand a screen below a member's head; over them,
+  the task a member claims stands just above its head, with its Session in the room too. Handoffs keeps its three
+  roles so, its places pinned over them in the same way and each role's tools under its head, over its section, so a
+  change of role, its tools, the state and the reply's call stand in the room together.
+- A time axis on a phone (a schedule, Updates & Expiry's days) keeps a least width for each unit of its time,
+  measured so that every bar holds its name and widest status whole and every time on the axis stands clear of the
+  next, and scrolls inside its card; the axis's first time starts at its edge and its last ends at its other, so
+  neither runs past the scene. A row's name stays at the card's left edge as the axis scrolls under it, and
+  the axis scrolls to keep the clock, or the day picked, in view, and with the clock the bars the frame changes,
+  their names and statuses whole: the earliest of them starts at the left edge where the clock still shows with it,
+  else the clock stands two thirds of the way in. A bar wider than the view, as Evolve's archive is, keeps its name
+  and status just inside the view's left edge as the axis scrolls under them, so what it holds shows wherever the
+  clock stands, and a pill sent to it or from it goes straight across the rows from the other end; once the axis
+  has scrolled on a phone, any bar that starts under the left fade keeps its name and status so too, while what shows
+  of it holds them; a bar that shows less lets them go under the fade with it, so no word is cut there. A schedule's
+  frame that names a bar the clock has passed goes back to it as it changes. A tree keeps
+  its newest version in view with the parent its line comes from, the same under Next and Previous, the pair standing
+  from the parent's left edge where it is only a little narrower than the view; one that
+  names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
+  slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
+  it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
+  left to the bar's title. On a phone,
+  where a bar holds its name alone and no title can be read, the table run_swarm returns stands under the chart in
+  words, each row's pill under or beside its name, and the parent's answer. A number or a name is never cut to make
+  room.
+- A still picture's rows wrap their words; the chip column is one width, as wide as `assistant`, so every row's text
+  starts at one edge. Under 600px, columns and two pictures set against each other stand one under another, the
+  arrow between them pointing down with its name beside it. A block of parts wider than it is tall is drawn turned
+  on a phone, its columns as rows, and a picture of fixed size wider than its column is scaled to it. On a phone a
+  small picture's card is as wide as the cards under it, the picture centred in it. A row of parts a stream runs
+  along, as Model Context Protocol's opener, stands in a column on a phone, the stream running down it, so its words
+  keep their size.
+- Under 600px a table of three or more columns stands as one block per row, 18 under its rule and 20 over the next:
+  the first column's name on a small line of its own, the row's name under it as the block's title (`body`, 600)
+  with its detail under that, then each value under the name of its column (`xs`, `muted`), its lead and detail kept;
+  where every value is a few words, two stand side by side. A heading is never run into the row's name, where the two
+  would read as one phrase. In a pair, or on a phone, a table's row names take half as much again of its width, never
+  more than two fifths, so its values keep the larger part.
+- Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
+  rows over the stage.
+- Text in a box with a ground of its own never runs past it. Structured Output's generated JSON keeps 12px at its
+  box's sides on a phone, so it stands on one line at 390px; narrower, it breaks only after the comma between its
+  fields, and its box keeps room for both lines from the first frame, so nothing under it moves. Its checks are as
+  tall as the candidates they replace, so the last frame moves nothing either. A figure that holds a table keeps 4px
+  round it, the table where it stood, so a link at its edge keeps its whole ring in the figure that scrolls it.
+- A name is shown whole or not at all, in a figure's stages, a bar's legend, a setting's options and a pill. A legend
+  wraps to more lines, a name longer than the whole line at its spaces under its own start, and keeps, through every
+  run its settings play, the height of the most any event gives it, so changing a setting moves nothing; a setting's
+  options wrap on a phone.
+
 ## Elevation & Depth
 
-Two levels. A still figure stands on the page with no frame. A card is raised: a figure that is played or operated
-(a control in it, or a round trip, a stream or a flow line that keeps playing), a film, a workbench, a table, a list of
-terms, a block of words, and a specimen that depicts a thing (a slip, a handoff, a program). Every card is raised the
-same way: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its left edge lines up with the
-text's, and a soft shadow that falls to the right and below only, deeper in dark. Nothing in a card is a second card:
+Two levels. Words and still figures stand on the page with no frame: a request to scale,
+a table, a list of terms, the notes of the idea to keep. A card is what the reader operates or what a figure depicts as
+an object: a figure that is played or operated (a control in it, or a round trip, a stream or a flow line that keeps
+playing), a film, a workbench, the Code and Run card, and a specimen that depicts a thing (a slip, a handoff, a
+program). Every card has the same edge: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its
+left edge lines up with the text's, and `--shadow-card` under it: a contact line and a long soft fall, pulled in at
+the sides, that lifts the card off the page without a halo. A card the reader plays or operates, and the Code and Run
+card, is a **stage**, drawn as a window, after Docker's product cards: the scene on `surface` with a 1px
+`--stage-edge` border; its title (`body`, 600) and any setting beside it in a `--band` a shade over the surface with a
+`line` hairline under it, as a window's title bar; and its transport in a `--band` of the same shade under a hairline.
+The Code and Run card's tabs stand in its title band. The transport has round 36px step buttons, one Play pill in the
+accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px track on `--stage` fills in the
+accent to the frame under a white thumb ringed in the accent. Every played figure has this one transport
+(`timeline.mjs`): a lesson diagram, a flow figure, the Tools walkthrough, a film and the Structured Output figures.
+Play, Pause and Replay stand in one cell, the words not said unseen, so the counter and the track beside it never
+move. A figure whose stages follow one another marks them on its track; a film's track, whose events are not
+stages, and the output figures' are plain, and a figure of places counts the steps of the place shown. Readouts and the film's inspector are `--stage` cells, a
+step over the surface in either theme. What runs now is ringed in the accent and nothing glows; a planned bar is
+opaque, so the time grid does not run through it. No texture lies under a scene. Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
 dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
 ## Shapes
 
-`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-card` (12px) for
-cards and the home map's ground, `--radius-pill` for the toggle
-track and the learning path's numbers. Circles only for step numbers and the completion mark.
+Controls are pills and circles, after bencho.dev: a button with words, a track of tabs or settings and the tab raised
+on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a button with only an icon, a step of the
+transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
+fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
+`line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
+stop for the keyboard named for what it holds, and takes a button's 2px accent ring, outside its edge, where nothing
+it holds can paint over it, or inside the edge of a box as wide as the card that clips it (a workbench's pane), with
+no edge faded while it has the focus. A figure's stage is as wide as its card, and its cards and pinned names reach
+its edge: it stands in a frame that does not scroll, which draws the ring just inside the stage's edge and over all
+the stage holds, so the ring stands whole however far the arrow keys scroll the stage; a stage at its card's top
+rounds the ring with the card's corners, and a tall figure's held foot drops its fade while a box in the figure that
+scrolls has the focus, so the fade never lies on the ring. A box that clips without scrolling holds nothing a reader
+can reach, and is no stop and fades no edge. A ring stands whole
+wherever its control stands: a control in a box that scrolls comes into view with room for it, Tab's own scroll
+leaves every stop 8px over the screen's foot and a lesson diagram, a stop for its arrow keys, 8px under the header
+where it fits the screen, a film's row, as wide as its log, rings inside itself, and a button filled with the accent, as every figure's Play is, rings outside
+itself, since a ring inside would be drawn in its own fill. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
+and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
+`--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
+is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step numbers and the completion mark.
 
 ## Components
 
 The Request workbench uses a configuration column and a wider inspection column
 inside one outlined surface. Request preview, last-sent snapshot and response
-remain distinct. On wide screens, both columns share a bounded scroll area with
-pinned headers and metrics; input edits do not clear the last response. Optional fields expand
+remain distinct. Where its two columns stand side by side the workbench keeps one height, with its tabs and metrics
+in view and each column's view scrolling on its own; input edits do not clear the last response. Optional fields expand
 in the configuration column. Status uses text as well as semantic colour.
 
 - **The mark:** an open ring with a dot in its opening, and in it one stroke that goes round once, crosses itself at
@@ -273,37 +428,106 @@ in the configuration column. Status uses text as well as semantic colour.
   painted in `ink` through the drawing, so it changes with the theme as the name beside it does. The colours inside
   the two files are for the browser tab, which follows the system's light or dark setting and not the book's theme.
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
+- **Tab lists:** the request's and the stream's views, Code and Run, and a figure's places are each one tab list
+  (`tablist.mjs`): the chosen tab is the list's one stop for Tab, and the arrow keys, Home and End move the choice
+  along it, choosing the tab the focus reaches.
+- **Search:** a dialog whose top stays 12% down the window while its results filter, so the field never moves under
+  the caret. The field takes the soft accent ring. The arrow keys move through the results, the one they stand on on
+  an `accent-pale` fill, and Enter opens it, or the first.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
+  Under 1280px, on a tablet as on a phone, it is a drawer over the page: closed, it is inert, so Tab never walks
+  the links it holds off the screen;
+  opened from the menu button, the focus goes to the current lesson, and closed, back to the button. The mark that
+  stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
-  done. An asterisk after the name marks a deep dive, as in the sidebar.
+  done. An asterisk after the name marks a deep dive, as in the sidebar. A lesson's summary is a line without a
+  closing stop wherever it stands: under the title, in the path and in search.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge
-  is the `--raise` shadow, with a transparent outline that forced colours draw in its place.
+  is the `--raise` hairline, with a transparent outline that forced colours draw in its place.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **AI elements:** the shapes a reader would build in an app, after shadcn/ui's AI Elements, drawn in the book's
+  tokens; `ai-elements.html` shows each in its states, and the lessons draw the same pieces from `elements.css` and
+  `elements.mjs`. A **status pill** is a 6px dot and the word, `xs`, on the pale fill of its tone (`accent-pale` for
+  running, `ok-pale`, `warn-pale`, `danger-pale`) in the tone's ink, or outlined in `line-strong` with `muted` words
+  when it has no tone, so it reads on the surface and on the stage's chrome alike; the words always say it. A **Tool
+  line** is the tool's Lucide icon, named by the tool (a file to read or write, a search, a terminal, code, the web,
+  mail, records, a clock, a child run, and the wrench for any other), the call in `mono` and its status. A
+  **Confirmation** is a shield, alert, check or cross, in the colour of where it stands; a **Subagent** line is the
+  Multi-Agent mark. The **Context readout** is the Context mark, used / capacity in `mono`, as wide as its widest
+  value, and the share; it turns `warn` at nine tenths and `danger` past the window. Running's dot pulses only on the
+  demo page and only where motion is allowed: a figure's statuses are what happened, not what is live.
+- **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
+  underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
+  its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
+  longer snippet scrolls inside its box, stopping on a line's top and fading the edge it holds more past, so no line
+  is cut through its letters. Each line carries its number, drawn so that copying the code never takes
+  the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
+  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
+  lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
+  and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
+  in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
+  Run shows the example's docstring, a `uv` or `python3` switch and the
+  command with Copy. The command wraps between its words, a module path after a dot, and a name wider than its line
+  only after an underscore between its words, never inside one. Each panel takes its own height, at every width, so the Run tab's few lines leave no empty band
+  under them; the tabs stay where they are, and only what is under the card moves.
+- **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
+  `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
+  nothing. On a phone the part and the buttons take a row under the title.
+- **A schedule at rest:** a bar the clock has not reached stands as the plan, a `line-strong` hairline and its name
+  in `faint`, so a time figure shows its whole schedule before Play; the bar takes its fill when the clock reaches it,
+  and the plan stays under the part the clock has not reached. A bar is opaque, and the clock's cursor stands under
+  the bars and over the grid, so it never crosses a bar's words; a wait's dashed line keeps its words on the surface.
+  A lesson diagram's status is a status pill of its cell's tone, so a schedule reads as a queue of tasks: running in
+  `accent`, ready or done in `ok`, failed in `danger`, and queued or waiting outlined. The pill is as tall as the line
+  of text it replaced, so a bar keeps its height. A bar's name and status never leave it: a name the bar cannot hold
+  whole is left out, a pill too wide gives up its dot and then its words, keeping the dot alone, and the bar's title
+  says both. Where one bar gives up its dot, every pill of that schedule does, so the dot never comes and goes with
+  the length of a word. A schedule keeps the width it has in a desktop's card (1040px), so a narrower card scales the whole scene
+  and every word shrinks together instead of a bar giving its words up.
+  On a phone neither is cut: the schedule keeps a least width for each unit of time and scrolls inside its card
+  (see "A figure fits its card").
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
-  Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
+  Tools walkthrough shows two panes per stage, and its four stages are marks on the shared timeline under them; each
+  stage tells the code card which lines it runs. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
   the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
   a Python mark and a name under the card it is registered as, beside the definition of one. A card and a function
   are buttons, under the hint "Pick one to see its definition": picking one shows that tool's definition, laid over
   the others unseen in one cell, so the pane keeps the longest one's height and nothing moves. A stage with no line
-  over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
+  over or under its panes gives that room to the panes, so the controls stay where they are. On a phone, where the
+  panes stand one over the other and the walkthrough is taller than the screen, a stage's title stands in the foot
+  it holds, over the transport, every stage's laid unseen in one cell, and the first stage says there that Tools
+  holds a definition for each function; above a phone the foot holds the transport alone. Each pane is tall enough
+  for all a stage puts in it, so it is no stop and fades no edge. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
   marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
-  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
+  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. The places are a tab
+  list over the stage, its panel. A figure's slider says the stage, the sentence and the frame, as "Refuse: The model
+  proposes a command. 1 of 14", in a lesson diagram as in a flow figure. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
-  a message is its role chip and a bar, a tool call is a pill. A part of the runtime has its mark and the colour
+  a message is its role chip and a bar, a tool call is a pill with its tool's icon before the call, as a Tool line
+  has it (a shell command, a card with the terminal's icon on its first row); a call that is stopped shows the stop
+  mark in the icon's place, so it keeps its width. A part of the runtime has its mark and the colour
   of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
-  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
+  system outside the runtime is `sunken` in light and, in dark, a step over the card's surface (`--stage`), where
+  `sunken` would read as a hole (`--fig-outside-fill` in `scenes.css`). The lesson's part has its class's full colour for its outline and a
   deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
   part: a line stops at one edge and goes on from the other, and the part carries no numbers. The part is wide
-  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands on the
-  line, above its left end, never inside a part; a gap a thing waits in is wide enough for the name and the thing
-  side by side. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
-  came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
+  enough to hold the thing it handles, which stops inside it and never over its name: a part a thing rests in names
+  itself at its top, 6 under its edge, and the thing stands in the room under the name (`restIn` in `flow.mjs`; a
+  part that holds a pill is 72 tall). A line's name stands at its
+  left end, never inside a part, clear of the line by more than half a pill: above it, or below the lower line of a
+  pair, so a thing resting on a line never covers a name. A thing on its way rests in the part it goes to, never on a
+  line shorter than itself, and never over another thing: a hold gives way as the settlement that replaces it
+  arrives. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
+  came by. What a part sends leaves from inside it, as a read leaves the record it reads and a reply the system that
+  gives it, travels along the line it lights and lands in the part it goes to, so it never stands across an outline;
+  where no line runs between two parts, as from a store to a worker the app starts, it goes by a part that does join
+  them (Agent Coordination's App), never across a third part. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
   stays, as in Retrieval and Tool search. A figure of places has no box around a place: a row or a column holds
@@ -322,8 +546,42 @@ in the configuration column. Status uses text as well as semantic colour.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
-  Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
-  removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
+  Play is the figure's primary action, and moves nothing but the figure, except as a tall figure keeps a frame's
+  change in view (below). A figure taller than the screen, as several are on a phone, films and Structured Output's
+  figures among them, keeps its sentence and its controls at the screen's foot
+  while any of it shows, the two as one, the scene passing under them and fading into the sentence's ground, so
+  Pause and what is happening stay in view wherever the reader scrolls; coming into view from below, the figure
+  shows them first, and its title and scene open above them as the reader scrolls on. On a phone the foot it holds is
+  the sentence and the transport's one row, about 140px: the track and the stages' names under that row hang past
+  the screen's foot and come into view with the figure's own foot. A film, which has no sentence, holds its transport.
+  What a frame changes stands in the room the held foot leaves: where it stands under the foot or the header, the
+  page glides there over `travel`, as a view in its card does, as little as it must, and under Play or a step the
+  frame's motion waits for it; where the change is taller than the room, its effect stands in it (where its last pill
+  lands, what appears as it lands, what its cascade changes last), else its top; where the cause and the effect do
+  not fit the room together, the page shows the cause as the pill sets off and goes with it to the effect, and a
+  cascade plays its groups in turn, the page going to each. A pill that lands in a cell the frame leaves as it was is
+  no effect, so the cell may go under the foot; a frame whose sentence names the cells it is about (`names`) ends on
+  them; a pill that goes by a lane is seen along it, so the lane counts with the cells. A figure lays out its places
+  so that what a frame changes and the place it names fit that room together at 360x780, about 540px: where they
+  could not, the layout changes, not the follow, as Branches draws its tree narrower on a phone, its messages' roles
+  over their words, so the two messages both sessions share stand whole in one view. The glide stops wherever the
+  reader scrolls. A film's change
+  is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
+  in the held foot over the transport on a phone, as a lesson diagram's sentence does, and its panes as tall as what
+  they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each
+  step writes or checks, and its tool figure ends every step on the map and the call's pane: on a phone the
+  definition and the call take turns in one place under the map, each as tall as what it holds, the call checked
+  against the definition's line over it, so the page goes there once and stays for the run. The keyboard's focus
+  brings its figure into view, wherever in the figure it lands, Play at the foot included: a figure that fits the
+  screen stands whole while the focus is in it, 8px under the header or 8px over the screen's foot, whichever moves
+  it less, and a taller one stands its top 8px under the header as the focus comes into it. The keyboard's focus is
+  never under the held foot: focus in the foot raises it whole, a control focused elsewhere in the figure comes into
+  the room, and a stop taller than the room, as a flow's stage on a small
+  phone, lets the foot go while it has the focus, so its ring stands whole. Figures refit
+  when their
+  available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
+  settled. Messages hidden in a frame are also
+  hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
   subject, named as the figure names its parts.
 - **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
@@ -333,8 +591,32 @@ in the configuration column. Status uses text as well as semantic colour.
   with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A table is a card under its heading, with its column names at 600
-  and no band behind them, in every lesson; so is a list of terms. A picture of a few parts is a small figure, as wide
+  as text, a table that sets things side by side. A table stands on the page under its heading, in `sm` with a leading
+  of 1.55: its column names at 600 over a `line-strong` rule and no band behind them, a hairline between rows and one
+  under the last, 14 over and under a row's words and 24 between columns, in every lesson. Its columns are set, not
+  drawn from its words: the row names' column takes what its longest name needs to stand on one line from 1024 up,
+  at most about a quarter beside columns of sentences and up to two fifths beside values of a few words or a single
+  column, and the value columns share the rest equally, so alternatives set side by side always compare at one width.
+  A verdict is no alternative to its grounds: a column of short answers, a few words each, beside a column of
+  sentences that gives their grounds ("Holds?" beside "Evidence"), the column whose verdicts the table colours or one
+  whose every cell is a lead alone, takes only what its longest line needs, never more than an even share, and the
+  other value columns share the rest equally. Beside a verdict and one column of sentences the names take up to two
+  fifths where those sentences keep the room their longest line needs. A table whose values are all a few words has
+  no verdict column: its values stay even. Code and a long word wrap inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
+  outside a link or code: the name on a line of its own and the detail under it, `xs` and `muted` ("A shadow git
+  repository: Cline"); a name with no ": " stands as it is. A cell that opens with a bold span answers first: the span
+  is its lead, a line of its own in `ink` at 600 (`**Yes.** Nothing came back…`), in its row's tone where the table
+  colours a verdict, and the rest stands under it as the detail, a step softer and still 4.5:1. A span is a lead only
+  where a stop, comma or colon parts it from the rest, or it fills the cell; one that runs on into its sentence
+  ("**Its task** alone") leaves the cell one line of text. Bold later in a cell is 500, so the leads carry the scan; a
+  cell with no lead is plain text. What parted a name from its detail,
+  or a lead from its, is read by a screen reader and copied, never seen. A footer of a label and a sentence is the
+  table's conclusion ("Choose", "Limit"): under the last rule it stands as a block of its own, its label `xs` at 600
+  over its text in `body`, on a quiet tinted panel with rounded corners, and stays the table's last row for a screen
+  reader. A footer labelled "Source" is the citation the rows come from, a line in `xs` and `muted` under the last
+  rule. A footer with a value in each column is a total, over a `line-strong` rule. A list of terms stands between
+  two rules with a table's rhythm, its terms and meanings parted as a table's names and cells are. Nothing in a table
+  moves or changes size on any state. A picture of a few parts is a small figure, as wide
   as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline
   parts the two. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
@@ -370,10 +652,12 @@ in the configuration column. Status uses text as well as semantic colour.
   it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
-  ends it, and under it what a search finds on that day and why. It has no Play.
+  ends it, and under it what a search finds on that day and why. It has no Play. Where a day is too narrow for a
+  save's words and its ending side by side, the ending stands under the words; on a phone the days scroll inside
+  the card, the keys' names stay at its left edge and the day picked is kept in view.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
-  rows of two columns on a card: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
-  between rows and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
+  rows of two columns on the page: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
+  over each row and under the last, and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
   A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
   under the figure: Hooks does, since nothing before its figure says what a hook is. A lesson in the newer form has
@@ -381,15 +665,18 @@ in the configuration column. Status uses text as well as semantic colour.
   lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
   restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
 - **Go deeper:** two lists, "In the repository" and "In other agents". An entry is a linked title (`body`, 600) and one
-  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
-  The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
+  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour,
+  which hangs before the title so a second line starts under its first word; the link's icon rides on the title's
+  last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
   it opens the trace under both lists, and the chevron turns.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
   26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
-  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. The axis ends on a node for
+  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. After the name, in `xs`
+  `faint` with tabular figures, stands how many of the stage's lessons the reader has completed ("2/6"), in `ok` at
+  600 once all are; "All" counts the whole course. The axis ends on a node for
   the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
   shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
   `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
@@ -400,7 +687,9 @@ in the configuration column. Status uses text as well as semantic colour.
   without fades out in 160ms, then what it brings fades in over 400ms, 35ms apart; what stays is not drawn again.
   With reduced motion both change at once. Under the map, starting where its key starts, one sentence in `ink` says
   what the stage shown is about, after the stage's number in an `accent` circle of 22, as the axis shows it; the
-  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under it.
+  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under its key,
+  and the item shown keeps its `accent-pale` block, on its own button. The map starts at the column's left edge at
+  every width.
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
@@ -408,9 +697,16 @@ in the configuration column. Status uses text as well as semantic colour.
   application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
   soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
   before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
-  lesson's tab on one row and the four colours on the next, with no rule above. Every key is a short noun in
-  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
-  keys stand on five equal columns, so the second row lines up under the first.
+  lesson's tab on one row, the four colours and "completed" on the next, and on a third what a chosen stage marks:
+  "new part", outlined in `accent`, and "changed part", the mark a stage puts at the corner of a part it changes. A
+  lesson the reader has completed fills its tab in `accent` with its number in `on-accent`, and once one is, the key
+  shows that filled tab as "completed"; a tab shared by a unit's parts fills only when every part is done. An entry
+  the map does not draw now keeps its cell unseen, so the key is as tall at every stage. Every key is a short noun in
+  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code,
+  completed; new part, changed part), and the keys stand on five equal columns, so each row lines up under the
+  first. The key stands outside the map's own box: on a phone, where the map scrolls sideways, it wraps on two
+  columns under it. The change mark is drawn, Lucide's pencil on a `warn-pale` disc, and its title, which shows on
+  hover, and its name for a screen reader say what the stage changes there.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 
@@ -421,22 +717,52 @@ under a question's title, and a lesson that has one is a single page: the film, 
 takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
-  never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
-  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height.
+  never moves the page. The log scrolls inside it. Where the film is taller than the screen, as every one is on a
+  phone, its transport stands held at the screen's foot, its track hanging past it there. Under 1024px, where a phone
+  or the sidebar leaves the player too
+  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height, a Run trace's
+  panel a little taller for its longer notes. The note and the key point always stand whole in the panel: the code
+  gives up height to them, down to four lines, and its own box scrolls to the line that ran, as the Code and Run
+  card scrolls to its marks, clear of its faded edges, and again whenever the box gives up height. A log or a panel
+  that still holds more scrolls, and fades the edge past which there is
+  more, as a figure that scrolls does, so a row it has scrolled past is never cut through its text.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
-  of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
-  steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
-  group under short phase titles.
+  of the real program would see it; the legend beside the track reads "shown to the user". No row is numbered: the
+  transport's clock counts the events shown, as every figure's does. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+  group under short phase titles. A Run trace's title sums up what its phase did, so it is said whole with the
+  phase's last event. From the phase's first event its row says, faint, the words before the title's colon ("Run 1"
+  of "Run 1: a wrong fix"), or a title with none, so no row is left blank and none gives the phase away; the two lie
+  in one cell, so no row already shown moves down.
+- **Rows in the form of what they are.** A message keeps its role chip, `user` or `assistant`, and so does a step the
+  app or the runtime takes. A tool call is a Tool line: in the chip's column the tool's icon and who ran it, in the
+  actor's colour with no fill, so it reads apart from a message, and at the row's end a status pill, Completed,
+  Error, Running or Not run. An approval is a Confirmation, a shield and Waiting, Approved or Rejected; a child run is
+  a Subagent line, Running or Completed. The film says which an event is (`kind` in `film-kit.mjs`); nothing is read
+  from a label. A row's form never changes after it appears, so no row grows or shrinks; where the log is narrow,
+  as on a phone or beside a Run trace's panel at 1100px, a call's status stands under its text, so the text keeps
+  the room its code needs. The panel names the event as its row does and repeats its status.
+- **The window's readout.** A bar that is the next request against its window reads out what it fills, as the
+  Context element does: at the bar's right in a lean film, in place of the total otherwise, and on a phone on the
+  line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
-  or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
-  window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
-  swatch of its colour; the line keeps its height when empty.
+  or a request filling its window. Something not yet recorded is hatched in its actor's colour, the stripes thinned
+  in dark so the name over them keeps 4.5:1. What a provider read
+  from its cache keeps its full colour, so a colour always says whose a part is and never whether it was cached; a
+  bracket in `accent` under the bar spans the cached run from the bar's start, in films and in requests drawn to scale
+  alike. A bar drawn past its
+  window marks the excess in `danger`. A part too narrow for its name is named on the line under its bar, with a
+  swatch of its colour, and the names wrap to another line where they do not fit on one, so each is whole; the
+  legend keeps the height of the most lines any event of the run gives it, and keeps it when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
   then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
-  and messages, and distinguishes the next request preview from a sent request.
+  and messages, and distinguishes the next request preview from a sent request. Under the code, a link names the
+  file that holds it: with the lines it stands on where the code is the file's own, and "in outline", in the sans,
+  where it is a sketch of the file. A film's Request bar holds only a request the app has sent.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
-  1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
+  1356px window. The code keeps one size: on a narrower window a long line wraps under its own start, after an
+  opening bracket, at a dot between names or after a slash between a path's names, as a row's label does, and never
+  inside a name.
 - **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
   It shows no count and no hint, and each of its bars carries its name at the left, at reading
   size, with no total. A film takes this form with `lean`. Every Run trace takes it too, with a wider column for the
@@ -449,24 +775,36 @@ takes the film's place.
 
 - **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
   stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
-  puts each on its own line. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
+  puts each on its own line. A label wraps after an opening bracket, at a dot between names, after a slash between a
+  path's names or after a comma with no space; a longer call keeps its last word with the brackets that close it, and
+  where the log is as narrow as a small phone leaves it every row's size stands under its text; a short call stays
+  whole with the brackets and the comma or colon
+  after it, so no line starts with them, and
+  a hyphenated name, a command's flag (`--unshare-net`, `-c`) and a file's name (`handbook.md`) are each one word, in
+  a row and in the film's code. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar has a
-`capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing.
+`capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing;
+a bar with `context` is the next request against its window and reads out what it fills.
 
 A completion card retains status and navigation without repeating the idea to keep above it.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
-matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
+matching tool names and call ids share a highlight. The walkthrough plays example 03's run with scripted data. A
+stage that changes cross-fades over `fade`, the old one laid over the new where it stood, and the arrow keys step
+from stage to stage, on its slider too.
 
 Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the assembled
 response on the left, the raw response, the raw request and the stream events on the right. Its Try It heading
 carries the switch and Send on its row, outside the card, so the card holds only what comes back; the state of a
-send stands in the status row, as in the first lesson. The switch turns the stream off, and the same response then arrives
-whole. It sends nothing, and says so in one line under the card.
+send stands in the status row, as in the first lesson, with the tool call's: arriving while its arguments stream,
+ready to run once the response has finished. The switch turns the stream off, and the same response then arrives
+whole. It sends nothing, and says so in one line under the card. Its two sides stand side by side by the same rule
+as the first lesson's workbench, where the card is 900px wide or more, and one over the other under that; Elapsed
+and Tokens have the same help buttons.
 
 A film's code is coloured by the book's one rule for code, described under
 "Colors". Source links use secondary colour, and the
@@ -485,6 +823,8 @@ SVG fallbacks, instead of its former Inter/system stack.
 ## Do's and Don'ts
 
 - Do let a heading state the point in sentence case. A figure's title is the exception: it is set in title case.
+- Do call each page a lesson wherever the interface names one: search, completion, the footer and the links on.
+  A link to a lesson names it as its title does, in title case, with the drawn arrow.
 - Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.
 - Don't number sections unless the order is information the reader needs.
 - Don't use a serif display face, italic accent words, gradient text, glass or blur, or a cream ground.
@@ -503,6 +843,8 @@ on the left, and Context and Session on the right. Dashed magnification lines co
 the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
 module. A process outline named "App" holds Model Client, Loop, Tools and the overview's Context; Session and File
 System stand outside it, so closing the app takes only what is inside. Neither half has a heading of its own.
+Its lines are the home map's, named in lower case: the Loop saves each batch to Session ("save", leaving the
+outline under the Loop), Context loads from Session ("load"), and the Loop uses Context for each request ("use").
 Opposing paths have equal spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
 thicker. Do not use dashed highlights or moving dashes for data flow. Center the Session cylinder's label
 inside its body. File System is a compact gray resource region with a plain heading and a document row that appears only
@@ -512,17 +854,19 @@ During playback, each active data lane draws a solid blue line progressively ove
 One arrowhead stays attached to the growing line's leading tip; the rail's endpoint marker is removed
 while active. A shared progress value drives line length and tip position, following Motion's path-drawing
 pattern (https://motion.dev/examples/react-motion-path), with no animation dependency. The draw runs once
-per activation at the lesson's frame interval and holds at its destination. Pausing, leaving the viewport
-or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
+per activation, over `travel` and with whatever travels the lane, and holds at its destination. Pausing, leaving
+the viewport or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
 arrow at its end.
 
 The right view has equal Context and Session panels with 32px rows on a 36px
 pitch. Model Client and Tools messages appear in labeled source rows above Context.
-The completed call/result pair moves into Context first and settles before any
-copy is created. Saving copies those exact Context rows to Session; the copy's
-initial coordinates equal its source coordinates. Final replies follow the same
-source, Context, Session sequence. Resume copies Session into Context before the
-next request. New additions use the success fill, reads use the accent fill,
+The Loop saves the completed call/result pair: the source rows fade where they
+stand and the pair appears in Session, where it settles before any copy is
+created. Context then loads those exact Session rows; the copy's initial
+coordinates equal its Session row, and it rises into Context. Final replies follow
+the same source, Session, Context sequence. Resume loads Session into Context
+before the next request. A row moves only while it shows between Session and
+Context; any other change of place happens while it is unseen. New additions use the success fill, reads use the accent fill,
 and neither uses a row outline. One timeline drives matching highlights in both
 views, with uninterrupted playback, pause and seeking. Reduced motion preserves
 the step sequence without spatial transitions.
@@ -551,28 +895,89 @@ recognizable example on first use. Keep the material in reading order, visible w
 A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
 module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
-the value without color.
+the value without color. A row's tone colours the verdict, its cell's lead, in the one column its table names
+(`toneColumn`, its last by default), so the same verdict has the same colour in every lesson.
 
-Lessons 17–23, 28 and 29 use these resources before or after playback, wherever the reader needs them. Where a lesson is
+Lessons 06, 10, 13, 20, 22–33, 38–42 and 45–48 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
-side, with no window when the window is not the subject. A diagram reserves
+side, with no window when the window is not the subject. Its messages are the ones its example sends, in their
+roles (a notice in a paler grey than the system prompt); where the example prints no sizes, a note under the
+requests says the sizes are illustrative. A diagram reserves
 space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
 grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
-frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled
-state. The optional run trace under **Go deeper** exposes the individual events and alternative conditions.
+frames for reading. Pause freezes both motion and reading time. Reduced motion shows the settled state. The optional
+run trace under **Go deeper** exposes the individual events and alternative conditions.
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
 evidence can be seen, and count its reading time from that point. Keep a finished comparison on screen while the
 second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
 subtotal, show the updated value as that item lands.
 
+**Motion of a figure.** Every lesson diagram and every flow figure moves through `figure-motion.mjs`, with one set
+of tokens, so the book has one motion and not two: a lesson diagram plans its frames in `lesson-diagram-motion.mjs`
+and a flow figure in `flow-motion.mjs`, and both play them with the same runner. A stylesheet that moves something
+itself reads the same tokens as `--motion-*` in `tokens.css`.
+
+A picture that moves by itself, with no Play to stop it (Talk to an LLM's round trip, Streaming's pieces, the MCP
+Client's two streams), moves only while it is on the screen, holding where it is while it is off it, and after three
+of its cycles there rests as it stands without motion; choosing what it shows plays it again. A round control in its
+card's top right corner, with the transport's pause and play icons, pauses it where it stands and plays it on, or
+plays it again once it rests, so nothing moves for longer than a reader can stop it (WCAG 2.2.2); a picture with a
+control in it is a group, not an image, so its controls stay in reach.
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; a changed look recolours; changed words, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. A lesson diagram's status, whose words stand on one spot, fades apart: the old words out over the first half, the new in over the second, so two words never share it. |
+| `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
+| `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A transfer: the pill fades in at its source, travels, and fades out as what it carries appears; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it. Things leaving one place together set off 120ms (`stagger`) apart. |
+| `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor, the bars and a flow figure's things glide to the frame reached, and a measure (a plan's coverage, a request's segments, a score) fills. |
+
+Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
+source shows its change, then its pill leaves; the target changes when the pill lands; a cell named in the frame's
+`then` changes once every pill has landed. A bar the clock reaches starts as the cursor reaches it, and one that
+ends in the frame changes as it ends. The sentence waits until all of that has moved, saying meanwhile the frame's
+cue, if it has one, or still the last frame's sentence. Play, the next-frame button and a step of one frame by the
+slider or the arrow keys play a frame this way, its sentence included; a seek backwards or across frames settles
+everything at once, its sentence too, with no pill, since the moves between are not the last frame's. A seek that
+interrupts a motion starts from where the cursor and the bars stand, so nothing jumps. Nothing in a diagram changes
+`display` or size while it moves: rows keep their room unseen, and a placeholder such as "Empty" gives way as the
+first row arrives, gone before the row shows: where the row would come sooner, the frame waits a `fade` for it, and
+the sentence with it. In a figure that grows, as a tree of versions does, the line to a new version draws from its
+parent over `grow`, and the version fades in as the line's tip reaches it; on a phone, where such a figure scrolls
+inside its card, it scrolls to the version a frame shows anew.
+
+A step is read as one cause and its effects, so at most one pill travels in it: calls made together are one pill
+("claim T1, T2 at revision 0"), and a call that only makes something appear sends none; it shows on its caller, and
+what it makes fades in where it stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's
+places stand in columns, as Agent Teams' members do, a pill goes by right angles and keeps to its own column: down
+or up it, or down to the lane under the members' mailboxes, along the lane and up into the column it goes to, never
+across another member's rows; a trip by the lane takes half again the `travel`, so its speed stays near a straight
+trip's.
+
+A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
+of its own comes out of there, fading in as it sets off, and one taken out of sight somewhere else travels there and
+fades as it arrives, except at a stage's first frame, which lets go of what the stage before left where it stands. A
+thing that appears fades in where it will stand, and one that leaves fades out where it stood. A thing whose look
+changes recolours; where its words change or move, as a secret masked or a mark added, it cross-fades through a
+ghost of its old self. Cause comes before effect here too: a part that sends shows its change first, and what it
+sends sets off a `fade` later; a part changes as what travels lands in it, as a gate lights when the call reaches
+it; a thing that travels takes its new look as it lands; a thing where something lands appears, changes or gives way
+as it arrives; a thing on a line a step starts to use appears as the line's tip reaches it; a row in a detail panel
+appears as the line into the part the panel magnifies lands there, a line that turns a corner drawing as a straight
+one does; and a metric changes as the last thing lands. The sentence says what is happening now, so it cross-fades as its frame begins. A frame lasts
+its interval, and never ends before its motion has. Previous, a seek and a place's tab settle at once: what changed
+place glides there over `grow`, everything else fades, nothing travels and no line draws. Pause, leaving the
+viewport and hiding the tab hold the motion where it stands, and Play goes on from there. The stylesheet moves only what grows in place, on the tokens: a request's segments, a score, a
+line a hook adds opening between the messages it joins, and the rules between rows. Reduced motion shows each frame
+settled.
+
 Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
 message rows, matching the message width. Draw dividers in the same stage coordinate system as the
 messages, outside the panel's border box, and center the stroke itself so scaled border rounding cannot
 change the clearance above and below. New entries settle before their
-green fill appears. The following settled frame clears that fill over 220ms; only then do neighboring
-dividers fade in together over 180ms. Retain divider nodes across frames so repainting does not restart
+green fill appears. The following settled frame clears that fill over `fade`; only then do neighboring
+dividers fade in together over `fade`. Retain divider nodes across frames so repainting does not restart
 their appearance. Copies at the source are not highlighted as new arrivals; only the destination is.
 Pending source messages and duplicate copies at the same row create no extra dividers. Empty future
 rows remain unruled. Reduced motion shows these states without transitions.

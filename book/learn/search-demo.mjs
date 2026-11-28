@@ -1,0 +1,334 @@
+// Search Indexes' demo: the reader asks the July expense handbook a question, one of the five the example asks or
+// one of their own, and picks an index. Every chunk shows the score that index gives it, its rank, and what in it the
+// index matched: the question's words for BM25, the question's concepts for the vectors, both for the fused indexes,
+// and for the contextual one the context a model wrote, indexed in front of the chunk. Nothing plays; the reader
+// changes the question or the index and reads the scores. The data and the arithmetic are examples/58_search_index.py
+// and agent/ext/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
+import { announceStage } from "./timeline.mjs";
+import { emphasis } from "./text.mjs";
+
+// examples/58_search_index.py: the handbook, the toy embedder's concepts, the contexts and the five questions.
+export const HANDBOOK = `# Travel
+Book trains in standard class.
+Taxis are covered when no train runs.
+Travel over 500 EUR needs approval before booking.
+
+# Meals
+Meals on a trip are covered up to 40 EUR a day.
+Client dinners go under category code 6420.
+Team lunches and drinks go under category code 6410.
+
+# Training
+Conference fees for staff abroad go under category code 7120.
+Courses need approval from your manager.
+
+# Mileage
+Claim mileage for a private car at 0.30 EUR per kilometre.
+It must be filed within 30 days.
+
+# Receipts
+Every expense needs an itemised receipt.
+A card statement is not a receipt.`;
+
+export const CONCEPTS = {
+  taxi: ["taxi", "taxis", "cab", "cabs"],
+  train: ["train", "trains", "rail"],
+  flight: ["flight", "flights", "airport", "plane"],
+  meal: ["meal", "meals", "dinner", "dinners", "lunch", "lunches"],
+  drink: ["drink", "drinks", "wine", "alcohol"],
+  code: ["code", "category"],
+  training: ["course", "courses", "training"],
+  approval: ["approval", "approve", "permission"],
+  mileage: ["mileage", "private car", "kilometre"],
+  deadline: ["how long", "deadline", "due"],
+  receipt: ["receipt", "receipts", "proof"],
+  payment: ["card", "statement", "bank"],
+};
+
+export const CONTEXTS = {
+  "Book trains in standard class.": "The Travel section of the July expense handbook: the class of a train ticket.",
+  "Taxis are covered when no train runs.": "The Travel section of the July expense handbook: when a taxi is refunded.",
+  "Travel over 500 EUR needs approval before booking.":
+    "The Travel section of the July expense handbook: approval for an expensive trip.",
+  "Meals on a trip are covered up to 40 EUR a day.":
+    "The Meals section of the July expense handbook: the daily limit for meals.",
+  "Client dinners go under category code 6420.":
+    "The Meals section of the July expense handbook: the category code for client dinners.",
+  "Team lunches and drinks go under category code 6410.":
+    "The Meals section of the July expense handbook: the category code for team lunches.",
+  "Conference fees for staff abroad go under category code 7120.":
+    "The Training section of the July expense handbook: the category code for conference fees.",
+  "Courses need approval from your manager.": "The Training section of the July expense handbook: approval for a course.",
+  "Claim mileage for a private car at 0.30 EUR per kilometre.":
+    "The Mileage section of the July expense handbook: the rate for a private car.",
+  "It must be filed within 30 days.": "The Mileage section of the July expense handbook: the deadline for a mileage claim.",
+  "Every expense needs an itemised receipt.":
+    "The Receipts section of the July expense handbook: the receipt every claim needs.",
+  "A card statement is not a receipt.": "The Receipts section of the July expense handbook: what is not a receipt.",
+};
+
+export const QUESTIONS = [
+  ["Is a cab to the airport covered?", "Taxis are covered when no train runs."],
+  ["What goes under code 6420?", "Client dinners go under category code 6420."],
+  ["How long do I have to file a mileage claim?", "It must be filed within 30 days."],
+  ["Do I need approval before booking travel?", "Travel over 500 EUR needs approval before booking."],
+  ["Is a card statement enough?", "A card statement is not a receipt."],
+];
+
+// The four indexes, as the example names them, and the stage each is to the code card under the lesson.
+export const INDEXES = [["bm25", "BM25"], ["vectors", "Vectors"], ["hybrid", "Hybrid"], ["contextual", "Contextual"]];
+export const SEARCH_STAGES = INDEXES.map(([, name]) => name);
+const RRF_K = 60;
+
+// The handbook's chunks: each sentence, named by its line, under its section; headings are left out.
+export const CHUNKS = (() => {
+  let section = "";
+  return HANDBOOK.split("\n").flatMap((line, index) => {
+    if (line.startsWith("#")) section = line.replace(/^#+\s*/, "");
+    return line && !line.startsWith("#")
+      ? [{ id: `handbook.md:${index + 1}`, section, text: line, context: CONTEXTS[line] }] : [];
+  });
+})();
+
+// The words of a text in lower case, as BM25 counts them: Python's \w+ over casefolded text.
+const WORD = /[\p{L}\p{N}_]+/gu;
+export const words = (text) => text.toLowerCase().match(WORD) ?? [];
+
+// BM25 over texts, as agent/ext/indexes.py's BM25Index scores them: k1 1.2, b 0.75, idf log(1 + (N - n + .5)/(n + .5)).
+function bm25(texts) {
+  const postings = new Map();
+  const lengths = texts.map((text, index) => {
+    const found = words(text);
+    for (const word of found) {
+      const counts = postings.get(word) ?? new Map();
+      counts.set(index, (counts.get(index) ?? 0) + 1);
+      postings.set(word, counts);
+    }
+    return found.length;
+  });
+  const average = lengths.reduce((sum, length) => sum + length, 0) / Math.max(1, lengths.length) || 1;
+  return (query) => {
+    const scores = texts.map(() => 0);
+    for (const word of new Set(words(query))) {
+      const holding = postings.get(word) ?? new Map();
+      const idf = Math.log(1 + (texts.length - holding.size + 0.5) / (holding.size + 0.5));
+      for (const [index, frequency] of holding) {
+        scores[index] += idf * frequency * 2.2 / (frequency + 1.2 * (0.25 + 0.75 * lengths[index] / average));
+      }
+    }
+    return scores;
+  };
+}
+
+// The toy embedder: one dimension per concept, counting its phrases as whole words, as ToyEmbedder does.
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const PATTERNS = Object.values(CONCEPTS).map((phrases) => `\\b(?:${phrases.map(escapeRe).join("|")})\\b`);
+export const embed = (text) => PATTERNS.map((pattern) => (text.match(new RegExp(pattern, "gi")) ?? []).length);
+export const cosine = (a, b) => {
+  const norm = Math.hypot(...a) * Math.hypot(...b);
+  return norm ? a.reduce((sum, x, i) => sum + x * b[i], 0) / norm : 0;
+};
+
+// The chunks that score above 0, best first; a tie keeps the chunks' order.
+const ranked = (scores) => scores.map((score, index) => [score, index]).filter(([score]) => score > 0)
+  .sort((a, b) => b[0] - a[0]).map(([, index]) => index);
+
+const indexedText = (chunk, withContext) => (withContext ? `${chunk.context}\n${chunk.text}` : chunk.text);
+const engines = Object.fromEntries([false, true].map((withContext) => {
+  const texts = CHUNKS.map((chunk) => indexedText(chunk, withContext));
+  const vectors = texts.map(embed);
+  return [withContext ? "context" : "plain", { bm25: bm25(texts), vectors: (query) => vectors.map((v) => cosine(embed(query), v)) }];
+}));
+
+// Every chunk's score, rank (from 1, or null) and, for a fused index, where each ranking put it; `order` is the
+// ranking itself. Hybrid fuses BM25 and vectors by 1 / (60 + rank); Contextual does so over chunks with contexts.
+export function search(index, question) {
+  const engine = engines[index === "contextual" ? "context" : "plain"];
+  if (index === "bm25" || index === "vectors") {
+    const scores = engine[index](question);
+    const order = ranked(scores);
+    return { scores, order, ranks: CHUNKS.map((_, i) => (order.includes(i) ? order.indexOf(i) + 1 : null)) };
+  }
+  const rankings = { bm25: ranked(engine.bm25(question)), vectors: ranked(engine.vectors(question)) };
+  const fused = new Map();
+  for (let rank = 1; rank <= Math.max(...Object.values(rankings).map((order) => order.length), 0); rank += 1) {
+    for (const [name, order] of Object.entries(rankings)) {
+      if (rank > order.length) continue;
+      const entry = fused.get(order[rank - 1]) ?? { score: 0, ranks: {} };
+      entry.score += 1 / (RRF_K + rank);
+      entry.ranks[name] = rank;
+      fused.set(order[rank - 1], entry);
+    }
+  }
+  // Each chunk's ranks in the rankings' order, BM25 first, as fuse() keeps them.
+  for (const entry of fused.values()) entry.ranks = Object.fromEntries(
+    Object.keys(rankings).filter((name) => name in entry.ranks).map((name) => [name, entry.ranks[name]]));
+  const order = [...fused.entries()].sort((a, b) => b[1].score - a[1].score).map(([i]) => i);
+  return {
+    scores: CHUNKS.map((_, i) => fused.get(i)?.score ?? 0), order,
+    ranks: CHUNKS.map((_, i) => (order.includes(i) ? order.indexOf(i) + 1 : null)),
+    parts: CHUNKS.map((_, i) => fused.get(i)?.ranks ?? {}),
+  };
+}
+
+// The concepts a text means, by name, with their counts.
+export const meaning = (text) => embed(text).flatMap((count, i) => (count ? [[Object.keys(CONCEPTS)[i], count]] : []));
+const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+const quoted = (items) => list(items.map((item) => `**${item}**`));
+const shared = (question, text) => [...new Set(words(question))].filter((word) => words(text).includes(word));
+const concepts = (text) => meaning(text).map(([name]) => name);
+const score = (index, value) => value.toFixed(index === "bm25" || index === "vectors" ? 2 : 4);
+
+// The sentence under the demo: where the index puts the answer to a question of the lesson, and why; for a question
+// of the reader's own, which chunk it puts first and why.
+const named = (index) => INDEXES.find(([key]) => key === index)[1];
+export function explain(index, question) {
+  const result = search(index, question);
+  const preset = QUESTIONS.find(([asked]) => asked === question.trim());
+  if (!preset && !result.order.length) {
+    return index === "vectors" ? "No chunk scores above 0: no chunk **means** what the question means, as the table knows it."
+      : index === "bm25" ? "No chunk scores above 0: no chunk holds **a word** of the question."
+        : "Neither ranking has a chunk for it: no chunk shares **a word or a meaning** with the question.";
+  }
+  const target = preset ? CHUNKS.findIndex((chunk) => chunk.text === preset[1]) : result.order[0];
+  const chunk = CHUNKS[target], rank = result.ranks[target];
+  if (!rank) {
+    return index === "vectors"
+      ? `Vectors **cannot find** the answer: the question means ${quoted(concepts(question)) || "nothing the table knows"
+        }, and ${chunk.id} means ${quoted(concepts(chunk.text)) || "nothing the table knows"}.`
+      : index === "bm25" ? `BM25 **cannot find** the answer: ${chunk.id} shares no word with the question.`
+        : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and means ${
+          quoted(concepts(chunk.text)) || "nothing the table knows"} where the question means ${
+          quoted(concepts(question)) || "nothing it knows"}.`;
+  }
+  const lead = `${named(index)} ranks ${preset ? `the answer, ${chunk.id},` : chunk.id} **${ordinal(rank)}**`;
+  const top = result.order[0];
+  if (index === "bm25") {
+    return `${lead}: it shares ${quoted(shared(question, chunk.text))} with the question${rank > 1
+      ? `, while ${CHUNKS[top].id} shares ${quoted(shared(question, CHUNKS[top].text))}, for ${score(index, result.scores[top])
+      } against ${score(index, result.scores[target])}` : ""}.`;
+  }
+  if (index === "vectors") {
+    return `${lead}: the question means ${quoted(concepts(question))}, the chunk ${quoted(concepts(chunk.text))
+      }, a cosine of **${score(index, result.scores[target])}**${rank > 1
+      ? `; ${CHUNKS[top].id} points closer, at ${score(index, result.scores[top])}` : ""}.`;
+  }
+  const parts = Object.entries(result.parts[target]);
+  const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
+  const from = parts.map(([name, r]) => `${name === "bm25" ? "BM25" : "vectors"} ${ordinal(r)}`).join(", ");
+  const gained = index === "contextual"
+    ? shared(question, chunk.context).filter((word) => !words(chunk.text).includes(word)) : [];
+  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${gained.length
+    ? ` Its context gives it ${quoted(gained)}, which the chunk alone lacks.` : ""}`;
+}
+
+const escape = (value) => String(value).replace(/[&<>"']/g,
+  (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+// A line of text with each word in a span that knows where it stands, so a match can be marked in place.
+const tokens = (text) => text.split(/([\p{L}\p{N}_]+)/u).map((piece, i, all) => {
+  if (i % 2 === 0) return escape(piece);
+  const at = all.slice(0, i).join("").length;
+  return `<span class="sd-w" data-w="${escape(piece.toLowerCase())}" data-at="${at}" data-to="${at + piece.length}">${
+    escape(piece)}</span>`;
+}).join("");
+
+export function searchDemoMarkup() {
+  const [first] = QUESTIONS[0];
+  let section = "";
+  const rows = CHUNKS.map((chunk, i) => {
+    const head = chunk.section !== section ? `<li class="sd-section" aria-hidden="true">${escape(chunk.section)}</li>` : "";
+    section = chunk.section;
+    return `${head}<li class="sd-chunk" data-chunk="${i}">
+      <span class="sd-rank" data-rank></span>
+      <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-context"
+        title="The context a model wrote for this chunk">${tokens(chunk.context)}</span></div>
+        <span class="sd-line">${tokens(chunk.text)}</span></div>
+      <div class="sd-score"><span class="sd-track"><i data-bar></i></span><b data-score></b><small data-parts></small>
+        <span class="sd-answer" aria-hidden="true">answer</span></div></li>`;
+  }).join("");
+  return `<section class="walkthrough search-demo" data-search-demo aria-labelledby="search-demo-title">
+    <header class="tw-head is-ruled"><h2 id="search-demo-title">Ask the July Handbook</h2>
+      <div class="player-segmented" role="radiogroup" aria-label="Index">${INDEXES.map(([key, name], i) =>
+        `<button type="button" role="radio" data-index="${key}" aria-checked="${i === 0}">${name}</button>`).join("")}
+      </div></header>
+    <div class="sd-ask">
+      <label for="search-demo-question">Question</label>
+      <input id="search-demo-question" class="sd-input" type="text" value="${escape(first)}" autocomplete="off"
+        spellcheck="false" maxlength="120" data-question>
+      <div class="sd-presets" aria-label="The lesson’s questions">${QUESTIONS.map(([asked]) =>
+        `<button type="button" data-preset="${escape(asked)}" aria-pressed="${asked === first}">${escape(asked)}</button>`).join("")}</div>
+    </div>
+    <ol class="sd-chunks" data-chunks>${rows}</ol>
+    <div class="flow-foot is-ruled"><p class="sd-line-said" aria-live="polite" data-search-line></p></div>
+  </section>`;
+}
+
+// Marks a chunk's words: the question's words where the index reads words, and the phrases of the question's
+// concepts where it reads meaning; the context only where the index reads it.
+function mark(row, index, question) {
+  const readsWords = index !== "vectors", readsMeaning = index !== "bm25", readsContext = index === "contextual";
+  const asked = new Set(words(question));
+  const wanted = meaning(question).map(([name]) => Object.keys(CONCEPTS).indexOf(name));
+  for (const part of row.querySelectorAll(".sd-context, .sd-line")) {
+    const on = part.classList.contains("sd-line") || readsContext;
+    part.classList.toggle("is-read", on);
+    const text = part.textContent;
+    const spans = wanted.flatMap((i) => [...text.matchAll(new RegExp(PATTERNS[i], "gi"))].map((m) => [m.index, m.index + m[0].length]));
+    for (const word of part.querySelectorAll(".sd-w")) {
+      const at = Number(word.dataset.at), to = Number(word.dataset.to);
+      word.classList.toggle("is-word", on && readsWords && asked.has(word.dataset.w));
+      word.classList.toggle("is-concept", on && readsMeaning && spans.some(([from, end]) => at >= from && to <= end));
+    }
+  }
+}
+
+export function mountSearchDemo(root) {
+  const el = root.querySelector("[data-search-demo]");
+  if (!el) return;
+  const input = el.querySelector("[data-question]");
+  let index = "bm25";
+  const show = () => {
+    const question = input.value;
+    const result = search(index, question);
+    const top = Math.max(...result.scores, 0);
+    const preset = QUESTIONS.find(([asked]) => asked === question.trim());
+    for (const button of el.querySelectorAll("[data-index]")) {
+      const on = button.dataset.index === index;
+      button.setAttribute("aria-checked", String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    for (const button of el.querySelectorAll("[data-preset]")) button.setAttribute("aria-pressed", String(button.dataset.preset === question.trim()));
+    for (const row of el.querySelectorAll("[data-chunk]")) {
+      const i = Number(row.dataset.chunk), rank = result.ranks[i], value = result.scores[i];
+      row.classList.toggle("is-top", rank !== null && rank <= 3);
+      row.classList.toggle("is-answer", Boolean(preset) && CHUNKS[i].text === preset[1]);
+      row.querySelector("[data-rank]").textContent = rank ?? "–";
+      row.querySelector("[data-bar]").style.width = `${top ? (value / top) * 100 : 0}%`;
+      row.querySelector("[data-score]").textContent = value ? score(index, value) : "0";
+      row.querySelector("[data-parts]").textContent = result.parts
+        ? Object.entries(result.parts[i]).map(([name, r]) => `${name === "bm25" ? "BM25" : "vec"} ${r}`).join(" · ") : "";
+      mark(row, index, question);
+    }
+    el.querySelector("[data-search-line]").innerHTML = emphasis(explain(index, question));
+    announceStage(el, INDEXES.find(([key]) => key === index)[1]);
+  };
+  el.addEventListener("click", (event) => {
+    const choice = event.target.closest("[data-index]");
+    const preset = event.target.closest("[data-preset]");
+    if (choice) index = choice.dataset.index;
+    if (preset) input.value = preset.dataset.preset;
+    if (choice || preset) show();
+  });
+  input.addEventListener("input", show);
+  el.querySelector('[role="radiogroup"]').addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const keys = INDEXES.map(([key]) => key);
+    const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
+    index = keys[(keys.indexOf(index) + step + keys.length) % keys.length];
+    show();
+    el.querySelector(`[data-index="${index}"]`).focus();
+  });
+  show();
+}

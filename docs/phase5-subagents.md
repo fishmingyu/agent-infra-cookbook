@@ -11,20 +11,34 @@ After the [setup](../README.md#quickstart), run the offline example:
 uv run python -m examples.10_subagents
 ```
 
-Scripted replies stand in for the models. The parent starts two word counters
-in one batch and waits for the first; the second stops earlier, so its result
-arrives as a notice before the parent's next request:
+Scripted replies stand in for the models. You ask the parent to compare the
+licences of httpx and requests. It starts a reader for each in one batch and
+waits for the requests reader; the httpx reader stops first, while nothing
+waits for it, so its answer arrives as a notice before the parent's next
+request. Last, with `max_running=1`, a second reader is refused while the first
+runs:
 
 ```text
-(agent-2 completed: Text B has 3 words.)
-(agent-1 completed: Text A has 4 words.)
-notice: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
-agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
-agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
+you: Compare the licences of httpx and requests.
+  (agent-1 completed: httpx: BSD-3-Clause)
+  (agent-2 completed: requests: Apache-2.0)
+  spawn_agent({"agent": "reader", "task": "Read the httpx licence and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the requests licence and return its name."})
+  wait_agent({"id": "agent-2", "timeout": 10})
+  notice before the next request: [Subagent finished] {"id": "agent-1", "agent": "reader", "status": "completed", "answer": "httpx: BSD-3-Clause"}
+assistant: httpx: BSD-3-Clause. requests: Apache-2.0.
+agent-1: 'Read the httpx licence and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
+agent-2: 'Read the requests licence and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
+parent's history: user, assistant, tool, tool, assistant, tool, notice, assistant
+licence text in the parent's history: False
+with max_running=1: {'id': 'agent-1', 'status': 'running'}
+  the second spawn is refused: 1 subagents are already running; wait for or cancel one first
+  once agent-1 stops: httpx: BSD-3-Clause
 ```
 
-The task summary at the end counts the parent's three requests and the
-children's two.
+Each read stays in its reader's history, as its `tool` message; the parent's
+history holds the two answers, one as `wait_agent`'s result and one as a
+`notice`, and none of the licence text.
 
 ## Set up subagents
 
@@ -36,7 +50,7 @@ researcher = Agent.from_files(system_prompt="Read the pages you need; report fac
 subagents = Subagents([Subagent("researcher", "reads web pages and reports facts", researcher)])
 agent = Agent(tools=subagents.tools(), inbox=subagents.finished)
 try:
-    print(agent.run("Compare the licenses of httpx and requests.").content)
+    print(agent.run("Compare the licences of httpx and requests.").content)
 finally:
     subagents.close()
 ```
@@ -58,21 +72,29 @@ for each, or until each stops when `None`, and returns the records of children
 that stopped without being reported; a child still running stays unreported, so
 its record can be collected later. Call it when the parent is done. One
 `Subagents` serves one parent agent: a report goes to whichever asks first.
+`specs()` returns the `Subagent` entries in the order given. To run one task
+over a list of items through these children, a few at a time, and get one table
+back, add a [swarm](phase19-agent-swarm.md).
 
 ## What the parent model gets
 
-`subagents.tools()` are three tools:
+`subagents.tools()` are six tools:
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `spawn_agent` | `agent`, `task` | `{"id": "agent-1", "status": "running"}` at once |
 | `wait_agent` | `id`, `timeout` (default 60, at most 600 seconds) | the child's status, with its `answer` or `error` once it has stopped |
+| `check_agent` | `id` | the child's status now, without waiting, with its `answer` or `error` once it has stopped |
+| `send_agent` | `id`, `message` | `{"id": "agent-1", "status": "running", "queued": 1}`; the message joins the child's history before its next request |
+| `list_agents` | none | every child started, in order: `id`, `agent`, `status` and the first 120 characters of its `task` |
 | `cancel_agent` | `id` | the child's status after up to a second |
 
-A status is `running`, `cancelling` (asked to stop, not stopped yet), `completed`,
-`failed` or `cancelled`. An unknown name or
-id, or a spawn while `max_running` children run, returns a tool error the
-model can read.
+A status is `running`, `waiting` (a call of the child waits for approval),
+`cancelling` (asked to stop, not stopped yet), `completed`, `failed` or
+`cancelled`. An unknown name or id, a spawn while `max_running` children run,
+or a message to a child that takes no more, returns a tool error the model can
+read. The next section says how the three tools in the middle let the parent go
+on without waiting.
 
 A child that stops without being waited for is reported before the parent's
 next model request: a notice,
@@ -88,6 +110,83 @@ the next run's first request carries it, after the new request. A notice is
 not a request, and its role says so: a new request after one is not taken as
 unanswered, and compaction keeps it inside the turn it arrived in, repeating
 that turn's request after the summary as usual.
+
+## Keep working while a child runs
+
+`wait_agent` holds the parent's batch until the child stops, so while it waits
+the parent cannot answer anyone. Nothing requires it: `spawn_agent` returns at
+once, and a child that stops unwaited is reported before the parent's next
+request. A parent that never calls `wait_agent` can answer the user, start
+other work or end its run while its children read. Run the offline example:
+
+```bash
+uv run python -m examples.56_async_subagents
+```
+
+The July report assistant starts a travel reader and a meals reader and answers
+at once. The meals reader finishes while the assistant is idle, so its report
+joins the next request, after the user's next message. That message corrects
+the hotel invoice, and the assistant passes it to the travel reader, which is
+still reading:
+
+```text
+you: The hotel invoice was corrected to 250.00 EUR.
+  report before the request: agent-2 completed: Meals: 210.00 EUR in 2 receipts.
+  list_agents() -> agent-1 running, agent-2 completed
+  send_agent('The hotel invoice was corrected to 250.00 EUR; use that.') -> agent-1 running, 1 queued
+assistant: Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.
+  (agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel invoice.)
+```
+
+Three tools let the parent look and steer without blocking:
+
+- `check_agent(id)` reads a child's status now. It asks no one, so a child
+  whose call waits for approval shows as `waiting` until the parent's thread
+  asks, as `wait_agent` and the inbox do. A stopped child checked here counts as
+  reported, as one collected by `wait_agent` does, and no notice repeats it.
+- `send_agent(id, message)` queues a message for a running child. It reaches
+  the child through the loop's own [`inputs`](reference/interactive-inputs.md)
+  hook, the one steering uses: before the child's next request, after the tool
+  batch in progress is recorded whole, at most one message per request, stored
+  as an `input` entry with mode `steering`. A message sent while the child's
+  last request is in flight is taken once that request has answered, so the
+  child answers it in a request of its own. A child that has answered with no
+  message waiting, was asked to stop or has stopped takes no more: the tool
+  returns an error, and the parent starts a new child with the whole task. A
+  message the child's run ends without reading, because it reached `max_turns`
+  or failed first, is in its report as `unread`. Messages share the child's
+  `max_turns`.
+- `list_agents()` lists every child with its status, so the parent can see
+  what is still running after a long conversation.
+
+There is no interrupt. LangChain's async subagents restart a child with the
+new instruction by default (`"interrupt"`), or hold it until the run ends
+(`"enqueue"`). Here the loop takes input only at a request boundary, and a
+request in progress cannot be stopped, so an interrupt would land where
+`send_agent` already does; to drop a child's work, `cancel_agent` it and start
+another. Unfinished children are not listed in the parent's system prompt
+either: that would change the prompt with every status and lose what a provider
+has [cached](phase6-context-engineering.md#keep-the-prefix-stable); `list_agents` reads them on demand.
+
+The inbox brings a child's report only when the parent makes a request. An
+idle parent, one whose run has ended, hears nothing until something starts its
+next run. `Subagents(on_finish=...)` is the hook for that: it is called from the
+child's thread as the child stops, with its record, so code outside the loop
+can wake the parent. An [always-on runner](phase22-always-on.md) does that,
+running a turn of the parent as soon as a child finishes.
+
+The design follows two accounts. LangChain's
+[Agents Are Going Async](https://www.langchain.com/blog/agents-are-going-async)
+(2026-11-05) gives the orchestrator five tools, to start, check, update, cancel
+and list tasks, checks them before each model call while it is busy, and lets
+a finished task wake it with a new run when it is idle. Anthropic's
+[multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)
+(2025-06-13) runs its subagents synchronously: the lead waits for each set to
+complete, cannot steer a subagent while it works, and one slow subagent holds
+up the rest. The article names what asynchronous execution would cost: result
+coordination, state consistency and error propagation. Here a report is stored
+once, by `wait_agent`, `check_agent` or the inbox; a child's history stays its
+own; and a failed child is a report with its `error`, like any other.
 
 ## What a child sees and may do
 
@@ -118,8 +217,9 @@ finishes first, which can take up to the client's timeout, 120 seconds by
 default; until the child stops, its status reads `cancelling`, and an answer
 that request brings still counts, as `completed`. The CLI's exit waits five
 seconds for each child and then leaves it: its thread ends with the process.
-`cancel_all()` leaves the children to be reported as usual, so the parent learns
-they were cancelled; `running()` lists those still running, and `unreported()`
+`stop(id)` asks one child to stop without waiting for it, and `cancel_all()`
+every running child; both leave the children to be reported as usual, so the
+parent learns they were cancelled; `running()` lists those still running, and `unreported()`
 those not yet reported, running or stopped.
 
 Ctrl+C reaches only the main thread: it stops the parent's current request, and
@@ -208,8 +308,10 @@ all without leaving the chat, and exiting cancels them too.
   history is not.
 - When the CLI waits at its prompt, a finished child's result reaches the agent
   with the next message, and a child's question is asked after the next line;
-  nothing starts a turn on its own.
-- A child cannot be sent further messages, the parent cannot hand the
+  nothing starts a turn on its own there. An [always-on runner](phase22-always-on.md)
+  starts one when a child finishes.
+- A message sent with `send_agent` waits for the child's next request; it never
+  stops a tool call or a request in progress. The parent cannot hand the
   conversation over, and a child never sees the parent's history.
 
 ## Which parts of a child should survive a process restart?
@@ -263,5 +365,6 @@ These projects were read on 2026-10-19 at the commits shown:
   runs each child as a separate process without a session and reports each
   child's usage.
 
-Read [subagents.py](../agent/ext/subagents.py) for the implementation and
-[10_subagents.py](../examples/10_subagents.py) for the example.
+Read [subagents.py](../agent/ext/subagents.py) for the implementation, and
+[10_subagents.py](../examples/10_subagents.py) and
+[56_async_subagents.py](../examples/56_async_subagents.py) for the examples.

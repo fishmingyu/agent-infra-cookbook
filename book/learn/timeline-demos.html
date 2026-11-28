@@ -52,7 +52,7 @@
   </main>
   <script type="module">
     import { flowTimeline } from './flow.mjs';
-    import { timelinePlan, timelineFrame, timelineMarkup, mountTimelineGuides } from './timeline.mjs';
+    import { timelinePlan, timelineFrame, timelineMarkup, mountTimelineGuides, playState } from './timeline.mjs';
 
     const source = flowTimeline('sessions');
     const labels = ['Save results', 'App closes', 'Resume'];
@@ -105,7 +105,7 @@
         range.setAttribute('aria-valuetext', `${source.stages[stage].name}, frame ${position + 1} of ${plan.end + 1}`);
         root.querySelector('[data-caption]').textContent = source.stages[stage].name;
         root.querySelector('[data-count]').textContent = `Frame ${position + 1} / ${plan.end + 1}`;
-        play.textContent = playing ? 'Pause' : position === plan.end ? 'Replay' : 'Play';
+        playState(play, playing ? 'pause' : position === plan.end ? 'replay' : 'play');
         back.disabled = position === 0;
         next.disabled = position === plan.end;
         stages.forEach((button, i) => button.setAttribute('aria-current', i === stage ? 'step' : 'false'));

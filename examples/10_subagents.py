@@ -1,36 +1,112 @@
-"""Phase 5, offline: start two subagents in the background, wait for one and hear from the other.
+"""Phase 5, offline: two subagents read one licence each; the parent waits for one and hears from the other.
 
-Scripted replies stand in for the models. The parent starts two word counters at
-once and waits for the first; the second stops earlier, so its result arrives as
-a notice before the parent's next request.
+You ask the parent to compare the licences of httpx and requests. It starts a reader for each in one batch and
+waits for the requests reader. The httpx reader stops first, while nothing waits for it, so its answer reaches the
+parent as a notice before the parent's next request. Each read stays in its reader's own Session: the parent's
+history holds the two answers and none of the licence text. Last, with max_running=1, a second reader is refused
+while the first runs. Scripted replies stand in for the models; the example releases each read in turn, so the
+output is the same on every run.
 """
 
-from agent import Agent, ScriptedClient
-from agent.ext.subagents import Subagent, Subagents
-from examples._common import print_agent_result
-from examples._offline import subagent_chats
+import json
+import threading
 
-parent_chat, child_chat, offline_hook = subagent_chats()
+from agent import Agent, ScriptedClient, Tool
+from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+
+# The opening of each project's licence file.
+LICENCES = {
+    "httpx": "Copyright © 2019, Encode OSS Ltd. All rights reserved. Redistribution and use in source and binary "
+             "forms, with or without modification, are permitted provided that the following conditions are met: ...",
+    "requests": "Apache License, Version 2.0, January 2004. TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND "
+                "DISTRIBUTION ...",
+}
+TASKS = [f"Read the {package} licence and return its name." for package in LICENCES]
 
 
-def on_finish(record: dict) -> None:
-    print(f"({record['id']} {record['status']}: {record['answer']})")  # from the child's thread
-    offline_hook(record)
+def reply(content=None, calls=()) -> str:
+    message = {"role": "assistant", "content": content}
+    if calls:
+        message["tool_calls"] = [{"id": f"{name}-{i}", "type": "function", "function": {
+            "name": name, "arguments": json.dumps(arguments)}} for i, (name, arguments) in enumerate(calls)]
+    return json.dumps({"model": "offline", "choices": [{"message": message,
+                       "finish_reason": "tool_calls" if calls else "stop"}]})
 
 
-counter = Agent(model="offline", client=ScriptedClient(child_chat), compact_at=None,
-                system_prompt="Count the words of the text you are given.")
-subagents = Subagents([Subagent("counter", "counts the words of one text", counter)], on_finish=on_finish)
-# The parent gets the subagent tools, and hears from finished children through its inbox.
-agent = Agent(model="offline", client=ScriptedClient(parent_chat), tools=subagents.tools(),
-              inbox=subagents.finished, compact_at=None)
-try:
-    result = agent.run("How many words do texts A and B have together?")
-finally:
-    subagents.close()
-for message in result.messages:
-    if message["role"] == "notice":
-        print("notice:", message["content"])
-for record in subagents.delivered:
-    print(f"{record['id']}: {record['task']!r} -> {record['answer']!r}, {len(record['usage'])} request(s)")
-print_agent_result(result, subagents.delivered)
+def reader(messages, **kwargs):
+    """A reader: read its package's licence, then name it."""
+    package = next(name for name in LICENCES if name in messages[1]["content"])
+    results = [message for message in messages if message["role"] == "tool"]
+    if not results:
+        return reply(calls=[("read_licence", {"package": package})])
+    name = "Apache-2.0" if "Apache License, Version 2.0" in results[-1]["content"] else "BSD-3-Clause"
+    return reply(f"{package}: {name}")
+
+
+def main():
+    gates = {package: threading.Event() for package in LICENCES}  # each read waits until the example releases it
+
+    def read_licence(package: str) -> str:
+        gates[package].wait(10)
+        return LICENCES[package]
+
+    def on_finish(record: dict) -> None:
+        print(f"  ({record['id']} {record['status']}: {record['answer']})")  # from the child's thread
+        gates["requests"].set()  # the httpx reader has stopped: let the requests read return
+
+    def parent(messages, **kwargs):
+        """The parent: start both readers, wait for the requests reader, then compare the two answers it holds."""
+        called = [call["function"]["name"] for m in messages for call in m.get("tool_calls") or ()]
+        if "spawn_agent" not in called:
+            return reply(calls=[("spawn_agent", {"agent": "reader", "task": task}) for task in TASKS])
+        if "wait_agent" not in called:
+            gates["httpx"].set()  # the httpx read returns while the parent waits for the other
+            return reply(calls=[("wait_agent", {"id": "agent-2", "timeout": 10})])
+        reports = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
+        reports += [json.loads(m["content"].removeprefix(NOTIFICATION)) for m in messages
+                    if m["role"] == "user" and m["content"].startswith(NOTIFICATION)]
+        return reply(". ".join(sorted(report["answer"] for report in reports if "answer" in report)) + ".")
+
+    read = Tool("read_licence", "Read a Python package's licence file", {
+        "type": "object", "properties": {"package": {"type": "string"}}, "required": ["package"]}, read_licence)
+    readers = Agent(model="offline", client=ScriptedClient(reader), compact_at=None, tools=[read],
+                    system_prompt="Read the licence you are asked about and name it.")
+    kinds = [Subagent("reader", "reads one package's licence and names it", readers)]
+    subagents = Subagents(kinds, max_running=2, on_finish=on_finish)
+    agent = Agent(model="offline", client=ScriptedClient(parent), tools=subagents.tools(),
+                  inbox=subagents.finished, compact_at=None)
+    print("you: Compare the licences of httpx and requests.")
+    try:
+        result = agent.run("Compare the licences of httpx and requests.")
+    finally:
+        subagents.close()
+    for message in result.messages:
+        for call in message.get("tool_calls") or ():
+            print(f"  {call['function']['name']}({call['function']['arguments']})")
+        if message["role"] == "notice":
+            print("  notice before the next request:", message["content"])
+    print("assistant:", result.content)
+    for record in sorted(subagents.delivered, key=lambda record: record["id"]):
+        roles = ", ".join(m["role"] for m in record["messages"])
+        print(f"{record['id']}: {record['task']!r} -> {record['answer']!r}; its history: {roles}")
+    print("parent's history:", ", ".join(m["role"] for m in result.messages))
+    print("licence text in the parent's history:",
+          any(text[:40] in (m.get("content") or "") for text in LICENCES.values() for m in result.messages))
+
+    # One reader at a time: a second spawn is refused, as a tool error the model would read, while the first runs.
+    gates["httpx"].clear()
+    one = Subagents(kinds, max_running=1)
+    try:
+        print("with max_running=1:", one.spawn("reader", TASKS[0]))
+        try:
+            one.spawn("reader", TASKS[1])
+        except ValueError as error:
+            print("  the second spawn is refused:", error)
+        gates["httpx"].set()
+        print("  once agent-1 stops:", one.wait("agent-1", timeout=10)["answer"])
+    finally:
+        one.close()
+
+
+if __name__ == "__main__":
+    main()

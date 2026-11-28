@@ -33,14 +33,18 @@ for (const layout of ["overview", "expanded"]) test(`${layout} preserves commit 
   const frames = stage => Array.from({ length: stages[stage].frames }, (_, frame) =>
     flowState("sessions", stage, frame, { layout }));
   const first = frames(0);
+  // The Loop saves the exchange to Session; then a copy of each row rises from Session into Context.
   const written = first.findIndex(state => state.things.effect.show);
-  const added = first.findIndex(state => inside(state.things.call, context));
-  const copied = first.findIndex(state => state.things.keptCall.show);
   const stored = first.findIndex(state => inside(state.things.keptCall, session));
-  assert.ok(written < added && added < copied && copied < stored);
+  const copied = first.findIndex((state, at) => at > stored && state.things.call.show);
+  const added = first.findIndex(state => inside(state.things.call, context));
+  assert.ok(written < stored && stored < copied && copied < added);
   assert.ok(inside(first[written].things.effect, filesystem));
-  assert.deepEqual(first[copied].things.keptCall.at, first[copied].things.call.at);
-  assert.deepEqual(first[copied].things.keptResult.at, first[copied].things.result.at);
+  assert.deepEqual(first[copied].things.call.at, first[copied].things.keptCall.at);
+  assert.deepEqual(first[copied].things.result.at, first[copied].things.keptResult.at);
+  // The line the save travels leaves the Loop and reaches the Session the layout draws.
+  const save = markup.match(/data-edge="save"\s+d="M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)"/);
+  assert.ok(save && Number(save[1]) === loop.x + loop.w / 2 && Number(save[2]) === loop.y + loop.h);
   assert.ok(first.find(state => state.things.call.show).things.call.at[1] < context.y);
   assert.ok(first.find(state => state.things.result.show).things.result.at[1] < context.y);
   for (const state of [0, 1, 2].flatMap(frames)) for (const item of Object.values(state.things))

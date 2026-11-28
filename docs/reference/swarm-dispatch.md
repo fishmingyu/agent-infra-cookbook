@@ -77,7 +77,7 @@ join. Its host verifier owns publication; the model sees frozen task/evidence
 data and never receives a publish tool.
 
 ```python
-from agent.ext.swarm import Swarm
+from agent.ext.swarm_dispatch import Swarm
 
 swarm = Swarm("swarm.sqlite", board, children,
               {"ada": "reader", "bo": "reader"}, capacity=2)

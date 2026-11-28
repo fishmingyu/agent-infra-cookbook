@@ -4,7 +4,7 @@ Grade actual outcomes, retain trajectory evidence and keep resource measurements
 
 ## The question
 
-An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.
+An agent returns the exact expected answer “Saved.”, but the reports folder has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.
 
 ## Run it offline
 
@@ -15,7 +15,10 @@ uv run python -m examples.24_trajectory
 ```
 
 In it the folder refuses the write, the answer still says "Saved.", and the grader
-fails the trial on what the folder holds. The scripted client makes the example
+fails the trial on what the folder holds. The run is under `Budget(1000, reserve_output=32)`, and the example
+prints the budget's check before the second request, `48 reported + 164 input + 32 output = 244 of 1000`, and
+the 48 tokens each response reported. Six more trials of the same task then
+end in six ways, and each failed one is named by its record. The scripted client makes the example
 deterministic; it demonstrates the harness contract, not a live model's competence. Tests check actual state and denied effects.
 
 ## How it works
@@ -23,6 +26,36 @@ deterministic; it demonstrates the harness contract, not a live model's competen
 ### Extend the evaluation harness
 
 run_eval accepts per-trial prepare, observe and grade callbacks. The application resets the world, captures JSON state after execution/cleanup, and adds checks beyond final text. Grading errors remain errors.
+
+### Which failure was it?
+
+The second part of the example runs the save task six times, each trial
+scripted to end another way, and prints its outcomes and then, for each trial
+that did not pass, what `failure_cause` reads in its record:
+
+```text
+trials: passed 1, failed 4, budget_exceeded 1, error 0
+trial 2: failed, no action
+trial 3: failed, tool error: OSError
+trial 4: failed, tool error: ModuleNotFoundError
+trial 5: failed, wrong result
+trial 6: budget_exceeded, out of turns
+```
+
+Trial 2 answers "Saved." at once; trial 3's write is refused; trial 4 calls
+`export_pdf`, which needs a package the environment lacks; trial 5 writes
+`q3.md` outside `reports/`; trial 6 writes a draft each turn until its four
+turns run out. The score counts four failures alike. The records hold what
+tells them apart: whether the model called a tool, which call's execution
+failed in `Trial.audit` and with what error type, and whether a budget stopped
+the run. [Phase 5](phase5-evaluation.md#failures-by-trace) lists the causes in
+the order they are tried.
+
+[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) did this by
+reading its traces: in 19 of 24 rollouts the model called `mark_task_complete` in its first
+response, several failures began with a missing NumPy or SciPy, and only two of
+13 failed the fit check. "The score alone could not tell these failures from an
+incorrect fit. The traces could."
 
 ### Keep metadata on the Run
 
@@ -48,8 +81,9 @@ not a hard billing ceiling.
 
 ### Can two workers spend the same tokens?
 
-Both read 800 remaining tokens. Each proposes a request estimated at 500.
-Checking each request against its own run permits both to dispatch. A shared
+Both read 800 remaining tokens. Each proposes a request that reserves 520: about
+20 tokens of input and an output cap of 500. Checking each request against its
+own run permits both to dispatch. A shared
 reservation must decide which request owns those tokens before either can
 consume the same balance.
 
@@ -69,7 +103,11 @@ cost. Actual usage can exceed the reservation and is recorded without clipping.
 uv run python -m examples.29_shared_budget
 ```
 
-This offline example runs real child agents against authored usage fixtures.
+This offline example runs real child agents against authored usage fixtures:
+the parent spends 20, child b is refused while child a holds 520, and the
+parent's stream drops after reporting 30 tokens, so nothing is admitted until
+the host settles it at 40. It prints each request's reservation and what it
+spent, which the lesson's figure plays.
 The [reference](reference/shared-budget.md) covers the receipt states, storage
 failures, explicit host recovery and the limits of estimated admission control.
 
@@ -124,7 +162,12 @@ Run `uv run python -m examples.36_tracing`. The [trace journal](reference/tracin
 saves a bounded parent carrier before new child admission and restores it during
 cold activation. Distinct physical attempts share a series and join request and
 budget evidence by receipt identity. `TraceHook` copies current ids into the
-run's audit; it adds nothing to the conversation or provider headers.
+run's audit; it adds nothing to the conversation or provider headers. The example
+ends by printing the parent's trace, each span under its parent with the state
+it ended in: `parent.run`, then `child.activation` under it, then two
+`model.attempt` spans that ended `error` and `response`. The new process stands
+for a worker that starts again after a crash; the crash itself, and marking the
+old span interrupted, are in [the tracing tests](../tests/test_tracing.py).
 
 Two callers waiting on one shared operation are links to a new root. Giving the
 operation two parents would conflate separate execution trees. Trace recovery

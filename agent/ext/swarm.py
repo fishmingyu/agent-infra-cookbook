@@ -1,464 +1,157 @@
-"""A persistent bridge from verified Board readiness to bounded ChildJournal activation.
+"""Swarm: one task template and a list of items start one subagent per item, a few at a time.
 
-One coordinating host owns recovery. Slot reservations and dispatch identities survive process loss;
-Board claim/publication receipts and idempotent child admission bridge separate transactions. Reads never
-dispatch. A started activation requires explicit recovery after its old owner stops. Expiry/cancellation
-do not free a slot. Only verified Board publication releases dependencies; unknown effects remain blocked.
+The parent model gets one tool, `run_swarm(agent, task, items)`. Each item takes the place of `{item}` in
+`task`, and the task that makes starts a child through the parent's `Subagents`, whose `max_running` bounds
+these children and the parent's own together; the other items wait, in order, for a slot. The call blocks
+until every child has stopped or `timeout` passes, then returns one table: a row per item, in item order,
+with the child's answer or its error. A failed child is one row, not a failed call. The swarm collects each
+child with `wait()`, so no notice reports it again. See docs/phase19-agent-swarm.md.
 """
 
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from contextlib import contextmanager
-import contextvars
-import json
-from pathlib import Path
-import sqlite3
-import threading
-import uuid
+import math
+import time
 
+from agent.ext.subagents import MAX_WAIT, POLL, Subagents
+from agent.messages import truncate_middle
+from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, cancel_requested
 
-def _json(value):
-    return json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
-
-
-def _read(text):
-    def invalid(value):
-        raise ValueError(f'invalid dispatch JSON number: {value}')
-    return json.loads(text, parse_constant=invalid)
-
-
-class _Cancellation:
-    def __init__(self, local, external):
-        self.local, self.external = local, external
-
-    def is_set(self):
-        return self.local.is_set() or (self.external is not None and self.external.is_set())
+PLACEHOLDER = "{item}"  # where each item goes in the task
+MAX_ITEM = 200  # characters in one item
+MAX_ITEMS = 100  # the largest max_items: each row then keeps its number and item within its share of the table
+RESULT_BYTES = DEFAULT_MAX_RESULT_BYTES  # bytes of UTF-8 the whole table takes at most
+MARKER = 64  # bytes of a row's share kept for truncate_middle's "[... N bytes omitted ...]"
+STOPPED = ("completed", "failed", "cancelled")
 
 
 class Swarm:
-    """Persist one Board/ChildJournal binding and a fixed mapping of worker names to child definitions.
+    """Runs one task over a list of items, one child per item, through the children of a parent's `Subagents`.
 
-    capacity bounds all unreconciled dispatches, including work lost with a process. Worker/task uniqueness
-    is enforced by SQLite. Definitions, credentials and run options are reinstalled by the host. A definition
-    version mismatch blocks activation. Reopening cannot silently change capacity, identities or child limits.
-    Storage errors propagate; stop orchestration and inspect the persisted revision before recovering.
+    Connect its tool to the parent beside, or instead of, the subagent tools; the inbox stays the same:
+
+        Agent(tools=[*tools, *swarm.tools()], inbox=subagents.finished)
+
+    `max_items`, at most MAX_ITEMS, bounds the items of one call, and `timeout` how many seconds one call
+    waits for its children. Children cannot start children: a subagent whose agent has `run_swarm` is
+    refused here, as `Subagents` refuses one with `spawn_agent`. Approval of the children's calls is asked
+    in the parent's thread while the swarm waits, as `wait_agent` asks it.
     """
 
-    def __init__(self, path, board, children, workers, *, capacity=2):
-        if type(capacity) is not int or capacity < 1 or capacity > len(workers):
-            raise ValueError('capacity must be positive and no greater than the worker count')
-        if not workers or not set(workers) <= board.workers or any(not name for name in workers.values()):
-            raise ValueError('dispatch workers must name Board workers and child definitions')
-        self.path = Path(path).resolve()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.board, self.children, self.workers, self.capacity = board, children, dict(workers), capacity
-        self._lock, self._active = threading.RLock(), {}
-        configuration = _json({'board': board.journal_id, 'children': children.journal_id, 'workers': self.workers,
-                               'capacity': capacity, 'max_attempts': children.max_attempts,
-                               'max_turns': children.max_turns})
-        with self._connection(True) as db:
-            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1):
-                raise ValueError('unsupported dispatch journal version')
-            db.execute('CREATE TABLE IF NOT EXISTS swarm_owner (configuration TEXT NOT NULL)')
-            db.execute('''CREATE TABLE IF NOT EXISTS swarm_tasks (
-                task TEXT PRIMARY KEY, definition TEXT NOT NULL, version INTEGER NOT NULL,
-                replay_safe INTEGER NOT NULL, artifact TEXT NOT NULL)''')
-            db.execute('''CREATE TABLE IF NOT EXISTS swarm_dispatches (
-                id TEXT PRIMARY KEY, task TEXT NOT NULL, worker TEXT NOT NULL, intent TEXT NOT NULL,
-                revision INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'prepared',
-                child TEXT, input_id INTEGER, result TEXT, error TEXT, cancelled INTEGER NOT NULL DEFAULT 0)''')
-            for field in ('task', 'worker'):
-                db.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS swarm_live_{field} "
-                           f"ON swarm_dispatches({field}) WHERE status != 'released'")
-            db.execute('''CREATE TABLE IF NOT EXISTS swarm_events (
-                dispatch TEXT, revision INTEGER, action TEXT, actor TEXT, reason TEXT,
-                PRIMARY KEY(dispatch, revision))''')
-            row = db.execute('SELECT configuration FROM swarm_owner').fetchone()
-            if row is None:
-                db.execute('INSERT INTO swarm_owner VALUES (?)', (configuration,))
-            elif row[0] != configuration:
-                raise ValueError('dispatch journal configuration differs from its original owner or limits')
-            db.execute('PRAGMA user_version = 1')
+    def __init__(self, subagents: Subagents, *, max_items: int = 24, timeout: float = MAX_WAIT):
+        for spec in subagents.specs():
+            if "run_swarm" in {tool.name for tool in getattr(spec.agent, "tools", ())}:
+                raise ValueError(f"subagent {spec.name} cannot start swarms of its own")
+        if not 1 <= max_items <= MAX_ITEMS:
+            raise ValueError(f"max_items must be an integer in [1, {MAX_ITEMS}]")
+        if not (math.isfinite(timeout) and timeout > 0):
+            raise ValueError("timeout must be a positive, finite number of seconds")
+        self.subagents, self.max_items, self.timeout = subagents, max_items, timeout
 
-    @contextmanager
-    def _connection(self, write=False):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
+    def tools(self) -> list[Tool]:
+        """run_swarm, for the parent's registry."""
+        specs = self.subagents.specs()
+        listed = "; ".join(f"{spec.name}: {spec.description}" for spec in specs)
+        return [Tool("run_swarm", (
+            f"Run one subagent per item, all on the same task, and wait for them all, up to {self.timeout:g} "
+            f"seconds. Write {PLACEHOLDER} in the task where the item goes; each subagent sees only its own "
+            f"task. At most {self.subagents.max_running} subagents run at a time, counting any you started, so "
+            f"the other items wait for a slot. Returns one row per item, in item order: '[i] item: answer', or "
+            f"'[i] item: error: ...' for a subagent that failed or was stopped; the others still finish. "
+            + ("A call of a subagent that needs approval waits until the user answers, which they can while the "
+               "swarm runs. " if self.subagents.approve is not None else
+               "A subagent cannot ask for approval, so its calls that need it are rejected. ")
+            + f"Subagents: {listed}"),
+            {"type": "object", "properties": {
+                "agent": {"type": "string", "enum": [spec.name for spec in specs]},
+                "task": {"type": "string", "description": f"The complete task for each subagent, with "
+                                                          f"{PLACEHOLDER} exactly once"},
+                "items": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": MAX_ITEM},
+                          "minItems": 1, "maxItems": self.max_items, "uniqueItems": True},
+            }, "required": ["agent", "task", "items"], "additionalProperties": False}, self.run)]
+
+    def run(self, agent: str, task: str, items: list) -> str:
+        """Start a child of `agent` for each of `items`, on `task` with the item in place of `{item}`, and
+        return the table of their answers.
+
+        The arguments come from the model and are checked here: a ValueError, which the model reads, starts
+        no child. The call returns once every child has stopped, `timeout` seconds have passed, or the
+        parent's run has been cancelled. When it stops early it cancels the children still running, waiting
+        up to a second for each as `cancel()` does, and starts none of the items still waiting. Each row is
+        `[i] item: answer`, or `[i] item: error: ...` with the child's error, `timed out` or `cancelled`; a
+        child that completed or failed while it was being cancelled keeps its result. Each row is cut from its
+        middle to an equal share of RESULT_BYTES. A child is reported here, so `finished()` does not report
+        it again; one still running a second after its cancel is reported later by a notice, as any child is.
+        Ctrl+C, or an exception from `approve`, asks the children still running to stop and propagates; no
+        child is reported here then, so `finished()` brings each one's answer to the parent as a notice.
+        """
+        self._check(agent, task, items)
+        results: list[str | None] = [None] * len(items)
+        waiting, started = list(range(len(items))), {}  # items not started yet; item index -> its child's id
+        deadline, stop = time.monotonic() + self.timeout, None
         try:
-            db.execute('PRAGMA journal_mode = WAL')
-            db.execute('PRAGMA synchronous = FULL')
-            with db:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-                yield db
-        finally:
-            db.close()
-
-    def register(self, task, definition, *, artifact=None):
-        """Bind an existing task and its already registered dependencies to one versioned child definition.
-
-        Registration starts nothing and is idempotent only for identical configuration. An independent Board
-        verifier is required. Dependency artifact snapshots enter the admitted prompt as data, not authority.
-        """
-        if self.board.verify is None:
-            raise ValueError('swarm publication requires an independent Board verifier')
-        row = next((row for row in self.board.schedule() if row['id'] == task), None)
-        if row is None or definition not in self.workers.values():
-            raise ValueError('register an existing task with a configured worker definition')
-        spec = self.children.definitions[definition]
-        artifact = task if artifact is None else artifact
-        if not isinstance(artifact, str) or not artifact.strip():
-            raise ValueError('artifact must be nonempty text')
-        with self._connection(True) as db:
-            if any(not db.execute('SELECT 1 FROM swarm_tasks WHERE task = ?', (need,)).fetchone()
-                   for need in row['needs']):
-                raise ValueError('register dependencies before their dependent task')
-            values = (task, definition, spec.version, int(spec.replay_safe), artifact)
-            previous = db.execute('SELECT * FROM swarm_tasks WHERE task = ?', (task,)).fetchone()
-            if previous is not None and tuple(previous) != values:
-                raise ValueError('task is already registered with different dispatch configuration')
-            if previous is None:
-                db.execute('INSERT INTO swarm_tasks VALUES (?, ?, ?, ?, ?)', values)
-
-    @staticmethod
-    def _row(row):
-        item = dict(row)
-        if (item['status'] not in ('prepared', 'claimed', 'admitted', 'active', 'returned', 'blocked', 'released')
-                or type(item['revision']) is not int or item['revision'] < 0 or item['cancelled'] not in (0, 1)):
-            raise ValueError('invalid stored dispatch state')
-        item['intent'] = _read(item['intent'])
-        item['result'] = _read(item['result']) if item['result'] is not None else None
-        return item
-
-    def get(self, dispatch):
-        """Read one dispatch, including its immutable intent and retained outcome; never start it."""
-        with self._connection() as db:
-            row = db.execute('SELECT * FROM swarm_dispatches WHERE id = ?', (dispatch,)).fetchone()
-            if row is None:
-                raise ValueError('unknown dispatch')
-            return self._row(row)
-
-    def dispatches(self):
-        """Every admitted dispatch in order, including released slots and blocked attempts."""
-        with self._connection() as db:
-            return [self._row(row) for row in db.execute('SELECT * FROM swarm_dispatches ORDER BY rowid')]
-
-    def events(self, dispatch):
-        """Committed transitions and explicit host recovery decisions in revision order."""
-        with self._connection() as db:
-            return [dict(row) for row in db.execute('SELECT * FROM swarm_events WHERE dispatch = ? '
-                                                   'ORDER BY revision', (dispatch,))]
-
-    def _change(self, item, status, action, *, actor=None, reason=None, **values):
-        if 'result' in values:
-            values['result'] = _json(values['result']) if values['result'] is not None else None
-        with self._connection(True) as db:
-            assignments = ', '.join(f'{key} = ?' for key in values)
-            suffix = ', ' + assignments if assignments else ''
-            changed = db.execute('UPDATE swarm_dispatches SET status = ?, revision = revision + 1' + suffix +
-                                 ' WHERE id = ? AND revision = ?',
-                                 (status, *values.values(), item['id'], item['revision'])).rowcount
-            if not changed:
-                raise ValueError('stale dispatch revision')
-            db.execute('INSERT INTO swarm_events VALUES (?, ?, ?, ?, ?)',
-                       (item['id'], item['revision'] + 1, action, actor, reason))
-        return self.get(item['id'])
-
-    def prepare(self):
-        """Reserve free worker slots for ready registered tasks; claim/child/model execution happens later.
-
-        Readiness is advisory here. The Board atomically rechecks it when the reserved dispatch claims work.
-        Previously attempted tasks need both the original and current definition's activation replay consent.
-        """
-        tasks = self.board.schedule()
-        by_id = {task['id']: task for task in tasks}
-        admitted = []
-        with self._connection(True) as db:
-            registrations = {row['task']: dict(row) for row in db.execute('SELECT * FROM swarm_tasks')}
-            held = list(db.execute("SELECT task, worker FROM swarm_dispatches WHERE status != 'released'"))
-            used_tasks, used_workers = {row['task'] for row in held}, {row['worker'] for row in held}
-            for task in tasks:
-                if len(held) + len(admitted) >= self.capacity:
+            while True:
+                self.subagents.ask_pending()  # the children's questions are asked from this thread
+                if not waiting and not set(self.subagents.running()) & set(started.values()):
                     break
-                spec = registrations.get(task['id'])
-                current = self.children.definitions.get(spec['definition']) if spec else None
-                if (not task['ready'] or task['id'] in used_tasks or spec is None or current is None
-                        or current.version != spec['version'] or task['attempts'] >= self.children.max_attempts
-                        or (task['attempts'] and not
-                        (task['replay_safe'] and spec['replay_safe'] and current.replay_safe))):
-                    continue
-                worker = next((worker for worker, name in self.workers.items()
-                               if worker not in used_workers and name == spec['definition']), None)
-                if worker is None:
-                    continue
-                dependencies = []
-                for need in task['needs']:
-                    receipt = self.board.publication(need, by_id[need]['revision'] - 1)
-                    if receipt is None or receipt['name'] != registrations[need]['artifact']:
-                        raise ValueError('dependency needs the registered artifact publication receipt')
-                    dependencies.append({'task': need,
-                                         **{key: receipt[key] for key in ('name', 'revision', 'content')}})
-                intent = {**spec, 'expected_revision': task['revision'],
-                          'base_revision': self.board.artifact(spec['artifact'])['revision'],
-                          'prompt': _json({'task': task['id'], 'description': task['description'],
-                                           'dependencies': dependencies})}
-                dispatch = uuid.uuid4().hex
-                db.execute('INSERT INTO swarm_dispatches(id, task, worker, intent) VALUES (?, ?, ?, ?)',
-                           (dispatch, task['id'], worker, _json(intent)))
-                db.execute("INSERT INTO swarm_events VALUES (?, 0, 'reserved', NULL, NULL)", (dispatch,))
-                admitted.append(dispatch)
-                used_tasks.add(task['id'])
-                used_workers.add(worker)
-        return [self.get(dispatch) for dispatch in admitted]
-
-    def _check(self, item):
-        if item['cancelled']:
-            raise ValueError('dispatch admission is cancelled')
-        if self.board.verify is None:
-            raise ValueError('install the independent Board verifier before dispatch')
-        return self.board.check_claim(item['worker'], item['task'], item['intent']['expected_revision'] + 1)
-
-    def _input(self, item):
-        if item['child'] is None:
-            return None
-        return next(row for row in self.children.inputs(item['child']) if row['id'] == item['input_id'])
-
-    def _admit(self, item):
-        if item['cancelled']:
-            return item
-        intent = item['intent']
-        if item['status'] == 'prepared':
-            try:
-                self.board.claim(item['worker'], item['task'], intent['expected_revision'], request_id=item['id'])
-            except ValueError as error:
-                if self.board.claim_receipt(item['id']) is not None:
-                    raise
-                current = next(row for row in self.board.tasks() if row['id'] == item['task'])
-                if (current['status'], current['revision']) == ('pending', intent['expected_revision']):
-                    raise
-                return self._change(item, 'released', 'claim_conflict', error=str(error))
-            item = self._change(item, 'claimed', 'claimed')
-        if item['status'] == 'claimed':
-            self._check(item)
-            spec = self.children.definitions.get(intent['definition'])
-            if spec is None or spec.version != intent['version']:
-                raise ValueError('install the original child definition before dispatch')
-            child = self.children.admit('swarm:' + item['id'], intent['definition'], intent['prompt'])
-            original = next(row for row in self.children.inputs(child['id']) if row['request'] == 'swarm:' + item['id'])
-            item = self._change(item, 'admitted', 'child_admitted', child=child['id'], input_id=original['id'])
-        return item
-
-    def activate(self, dispatch, **options):
-        """Synchronously claim, admit and activate this exact child input once, retaining its outcome.
-
-        Prepared/claimed/admitted intents may continue idempotently. Active work never auto-resumes. A saved
-        completed original input is collected without running a queued follow-up. The caller joins this method
-        before settling or retiring a slot. A stale write or storage error propagates with the slot held.
-        """
-        with self._lock:
-            if dispatch in self._active:
-                raise ValueError('dispatch is already running in this host')
-            local = threading.Event()
-            self._active[dispatch] = local
-        try:
-            item = self._admit(self.get(dispatch))
-            if item['status'] != 'admitted' or item['cancelled']:
-                return item
-            self._check(item)
-            item = self._change(item, 'active', 'started')
-            original = self._input(item)
-            if original['status'] == 'queued':
-                self.children.activate(item['child'], expected_input=item['input_id'],
-                                       cancel=_Cancellation(local, options.pop('cancel', None)), **options)
-            original = self._input(item)
-            return self._change(item, 'returned' if original['record'] is not None else 'blocked', 'returned',
-                                result=original['record'], error=None if original['record'] else original['status'])
-        except ValueError:
-            current = self.get(dispatch)
-            if current['cancelled']:
-                return current
+                stop = "cancelled" if cancel_requested() else "timed out" if time.monotonic() >= deadline else None
+                if stop is not None:
+                    break
+                while waiting and len(self.subagents.running()) < self.subagents.max_running:
+                    index = waiting.pop(0)
+                    started[index] = self.subagents.spawn(agent, task.replace(PLACEHOLDER, items[index]))["id"]
+                time.sleep(POLL)
+        except BaseException:
+            for id in started.values():  # reported later by finished(), so no answer is lost
+                self.subagents.stop(id)
             raise
-        finally:
-            with self._lock:
-                self._active.pop(dispatch, None)
+        # Only now is each child reported, once, in its row: a stopped one as it ended, a running one cancelled.
+        for index, id in started.items():
+            report = (self.subagents.cancel(id) if id in self.subagents.running()
+                      else self.subagents.wait(id, timeout=0))
+            results[index] = _result(report, stop or "cancelled")
+        share = RESULT_BYTES // len(items) - 1  # one row's bytes; the rest are the newlines between rows
+        return "\n".join(_row(number, item, result if result is not None else f"error: {stop}", share)
+                         for number, (item, result) in enumerate(zip(items, results), 1))
 
-    def settle(self, dispatch):
-        """After activation returns, publish only its verified answer, or retain a blocked candidate.
+    def _check(self, agent, task, items) -> None:
+        """Refuse arguments the model can correct, before any child starts."""
+        names = [spec.name for spec in self.subagents.specs()]
+        if agent not in names:
+            raise ValueError(f"unknown subagent: {agent}; choose one of {', '.join(names)}")
+        if not isinstance(task, str) or task.count(PLACEHOLDER) != 1:
+            found = task.count(PLACEHOLDER) if isinstance(task, str) else 0
+            raise ValueError(f"task must be a string with {PLACEHOLDER} exactly once, where each item goes; "
+                             f"it has {found}")
+        if not isinstance(items, list) or not 1 <= len(items) <= self.max_items:
+            raise ValueError(f"items must be a list of 1 to {self.max_items} strings")
+        for number, item in enumerate(items, 1):
+            if not isinstance(item, str) or not item.strip() or len(item) > MAX_ITEM:
+                raise ValueError(f"item {number} must be a nonempty string of at most {MAX_ITEM} characters")
+        repeated = [item for number, item in enumerate(items) if item in items[:number]]
+        if repeated:
+            raise ValueError(f"items must be distinct; {repeated[0]!r} appears more than once")
 
-        A Board publication receipt recovers a publish-before-return crash. It must exactly match the admitted
-        artifact/base/content. Subsequent artifact updates do not erase that receipt. A rejected verifier,
-        stale lease, approval pause or failed activation releases neither dependencies nor the worker slot.
-        """
-        with self._lock:
-            if dispatch in self._active:
-                raise ValueError('join the active dispatch before settling')
-            item = self.get(dispatch)
-            if item['status'] != 'returned' or item['cancelled']:
-                return item
-        result, intent = item['result'], item['intent']
-        if result is None or result['status'] != 'completed' or not isinstance(result['answer'], str):
-            return self._change(item, 'blocked', 'outcome_blocked')
-        expected = {'name': intent['artifact'], 'base_revision': intent['base_revision'],
-                    'revision': intent['base_revision'] + 1, 'content': result['answer']}
-        receipt = self.board.publication(item['task'], intent['expected_revision'] + 1)
-        if receipt is None:
-            try:
-                self.board.publish(item['worker'], item['task'], intent['expected_revision'] + 1,
-                                   intent['artifact'], intent['base_revision'], result['answer'])
-            except ValueError as error:
-                receipt = self.board.publication(item['task'], intent['expected_revision'] + 1)
-                if receipt != expected:
-                    current = self.get(dispatch)
-                    if current['cancelled']:
-                        return current
-                    return self._change(item, 'blocked', 'publication_blocked', error=str(error))
-            receipt = self.board.publication(item['task'], intent['expected_revision'] + 1)
-        if receipt != expected:
-            return self._change(item, 'blocked', 'publication_mismatch', error='claim published another candidate')
-        current = self.get(dispatch)
-        if current['cancelled']:
-            return current
-        return self._change(item, 'released', 'published', error=None)
 
-    def _quiescent(self, dispatch, revision, actor, reason):
-        if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
-            raise ValueError('host recovery needs an actor and reason')
-        if dispatch in self._active:
-            raise ValueError('stop and join the old dispatch before recovery')
-        item = self.get(dispatch)
-        if item['revision'] != revision or item['status'] == 'released':
-            raise ValueError('recovery requires the current unreleased dispatch revision')
-        return item
+def _result(report: dict, stopped: str) -> str:
+    """What a row says of a child's report: its answer, its error, or `stopped` when it did not finish."""
+    if report["status"] == "completed":
+        return report.get("answer") or ""
+    if report["status"] == "failed":
+        return f"error: {report['error']}"
+    return f"error: {stopped}"
 
-    def recover(self, dispatch, revision, *, actor, reason):
-        """After stopping the old owner, recover a saved answer or the child's bounded safe replay state.
 
-        Recovery never dispatches. Expired/stale Board ownership keeps the candidate blocked. It does not
-        clear cancellation, reconcile shared-token receipts or claim that an external effect did not happen.
-        """
-        with self._lock:
-            item = self._quiescent(dispatch, revision, actor, reason)
-            if item['status'] not in ('active', 'blocked'):
-                raise ValueError('recover a started or blocked dispatch')
-            original = self._input(item)
-            if original is not None and original['status'] in ('active', 'uncertain'):
-                task = next(row for row in self.board.schedule() if row['id'] == item['task'])
-                allow_replay = task['replay_safe'] and bool(item['intent']['replay_safe'])
-                self.children.recover(item['child'], original['revision'], actor=actor, reason=reason,
-                                      allow_replay=allow_replay)
-                original = self._input(item)
-            status = 'returned' if original and original['record'] is not None else (
-                'admitted' if original and original['status'] == 'queued' else 'blocked')
-            error = None
-            try:
-                self._check(item)
-            except ValueError as failure:
-                status, error = 'blocked', str(failure)
-            return self._change(item, status, 'host_recovered', actor=actor, reason=reason,
-                                result=original['record'] if original else item['result'], error=error)
+def _row(number: int, item: str, result: str, share: int) -> str:
+    """`[number] item: result` in at most `share` bytes of UTF-8, with `result` cut from its middle to fit.
 
-    def retry(self, dispatch, revision, *, actor, reason):
-        """After host reconciliation/approval, retry this input within its original attempt limit.
+    Lone surrogates, which no UTF-8 text can hold, are replaced with U+FFFD; the child's record keeps them.
+    """
+    head, result = _valid(f"[{number}] {item}: "), _valid(result)
+    room = share - len(head.encode())
+    if len(result.encode()) > room:
+        result = truncate_middle(result, max(room - MARKER, 0))
+    return head + result
 
-        A completed answer is only resubmitted to verification; the model is not rerun. Child tool replay
-        still requires independent consent. Cancellation and stale Board ownership cannot be reopened here.
-        """
-        with self._lock:
-            item = self._quiescent(dispatch, revision, actor, reason)
-            if item['status'] != 'blocked':
-                raise ValueError('retry requires a blocked dispatch')
-            self._check(item)
-            original = self._input(item)
-            if original is None:
-                raise ValueError('dispatch has no admitted child input')
-            if original['status'] != 'completed':
-                self.children.retry(item['child'], original['revision'], actor=actor, reason=reason)
-            status = 'returned' if original['status'] == 'completed' else 'admitted'
-            return self._change(item, status, 'host_retry', actor=actor, reason=reason, error=None)
 
-    def cancel(self, dispatch, *, actor, reason):
-        """Fence admission/publication and signal local cancellation; retain the slot until its owner stops."""
-        with self._lock:
-            item = self.get(dispatch)
-            if item['status'] == 'released':
-                return item
-            if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
-                raise ValueError('cancellation needs an actor and reason')
-            if not item['cancelled']:
-                item = self._change(item, 'blocked', 'cancel_requested', actor=actor, reason=reason, cancelled=1)
-            local = self._active.get(dispatch)
-            if local is not None:
-                local.set()
-            current = next(row for row in self.board.tasks() if row['id'] == item['task'])
-            expected = item['intent']['expected_revision'] + 1
-            if (current['status'], current['owner'], current['revision']) == ('running', item['worker'], expected):
-                self.board.cancel(item['task'], expected)
-            elif (current['status'], current['revision']) == ('pending', expected - 1):
-                self.board.cancel(item['task'], expected - 1)
-            child = next((child for child in self.children.children() if child['request'] == 'swarm:' + dispatch), None)
-            if child is not None:
-                self.children.cancel(child['id'], actor=actor, reason=reason)
-            return self.get(dispatch)
-
-    def retire(self, dispatch, revision, *, actor, reason):
-        """After stopping/joining the old owner, close unfinished work and release its reserved slot.
-
-        Cancellation is rechecked even after a crash midway through its separate journal writes. The caller
-        supplies the host's reconciliation evidence; retirement is not proof of exactly-once external effects.
-        """
-        with self._lock:
-            item = self._quiescent(dispatch, revision, actor, reason)
-            item = self.cancel(dispatch, actor=actor, reason=reason)
-            return self._change(item, 'released', 'host_retired', actor=actor, reason=reason)
-
-    def run_ready(self, **options):
-        """Explicitly pump ready tasks with bounded local threads, including newly verified dependents.
-
-        Prepared admissions continue; active/blocked dispatches require explicit recovery. Completion is
-        joined before publication/slot release. Exceptions stop new admissions and join outstanding workers;
-        their slots remain visible. Cooperative cancellation never establishes remote-effect quiescence.
-        """
-        futures = {}
-        external = options.get('cancel')
-        with ThreadPoolExecutor(max_workers=self.capacity) as pool:
-            try:
-                while True:
-                    cancelled = external is not None and external.is_set()
-                    if not cancelled:
-                        for item in self.dispatches():
-                            if item['status'] == 'returned' and item['id'] not in futures.values():
-                                self.settle(item['id'])
-                        self.prepare()
-                        for item in self.dispatches():
-                            if item['status'] in ('prepared', 'claimed', 'admitted') and not item['cancelled']:
-                                if item['id'] not in futures.values():
-                                    future = pool.submit(contextvars.copy_context().run, self.activate,
-                                                         item['id'], **options)
-                                    futures[future] = item['id']
-                    else:
-                        for item in self.dispatches():
-                            if item['status'] != 'released' and not item['cancelled']:
-                                self.cancel(item['id'], actor='host', reason='run cancellation requested')
-                    if not futures:
-                        break
-                    done, _ = wait(futures, timeout=0.05, return_when=FIRST_COMPLETED)
-                    for future in done:
-                        dispatch = futures.pop(future)
-                        future.result()
-                        self.settle(dispatch)
-                    if self.board.lease_seconds is not None:
-                        for dispatch in futures.values():
-                            item = self.get(dispatch)
-                            if item['status'] == 'active' and not item['cancelled']:
-                                try:
-                                    revision = item['intent']['expected_revision'] + 1
-                                    self.board.renew(item['worker'], item['task'], revision)
-                                except ValueError:
-                                    with self._lock:
-                                        if dispatch in self._active:
-                                            self._active[dispatch].set()
-            except BaseException:
-                for dispatch in futures.values():
-                    with self._lock:
-                        if dispatch in self._active:
-                            self._active[dispatch].set()
-                raise
-        return self.dispatches()
+def _valid(text: str) -> str:
+    """`text` with each lone surrogate replaced by U+FFFD; a surrogate pair becomes its character."""
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")

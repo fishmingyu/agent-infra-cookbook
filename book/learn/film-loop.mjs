@@ -1,51 +1,47 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
+// Loop.run in agent/loop.py, in outline: the turns it allows, the request, the one check, and the batch it records.
 const LOOP_CODE = [
-  "while True:",
+  "for turn in range(max_turns):",
   "    response = ask_model(messages)",
   "    if not response.tool_calls:",
   "        return response.content",
   "    messages.extend(run_calls(response))",
 ];
 
-// One task per option. The same five lines and the same two tools run each of them; only the replies differ.
-const TASKS = {
+// One task per option. The same five lines run each of them; only the replies differ. A call is its tool, what the
+// model wrote and what the tool returned. The sum is examples/04_agent_loop.py --offline, call for call: two sums
+// that need nothing else in one reply, then the sum of their results, then the answer.
+export const TASKS = {
   hello: {
     ask: "Say hello.",
     turns: [{ calls: [], answer: "Hello!", note: "No tool is needed, so the first reply is already the answer." }],
   },
-  files: {
-    ask: "What do a.txt and b.txt say?",
+  sum: {
+    ask: "Compute (2 + 3) + (4 + 5).",
     turns: [
       {
         calls: [
-          ['read_file("a.txt")', '"milk"'],
-          ['read_file("b.txt")', '"eggs"'],
+          ["add", "add(2, 3)", "5"],
+          ["add", "add(4, 5)", "9"],
         ],
-        note: "Neither read needs the other, so one reply asks for both. Nothing has run yet.",
-      },
-      { calls: [], answer: "milk and eggs", note: "The model read both files in the request and has nothing left to ask for." },
-    ],
-  },
-  copy: {
-    ask: "Copy notes.txt to copy.txt.",
-    turns: [
-      {
-        say: "OK.",
-        calls: [['read_file("notes.txt")', '"hi Ada"']],
-        note: "The model cannot ask for the write yet: it has not seen the text.",
+        note: "Neither sum needs the other, so one reply asks for both. Nothing has run yet.",
       },
       {
-        calls: [['write_file("copy.txt", "hi Ada")', '"saved"']],
-        note: "The model read the file in the request. Only now does it know what to write.",
+        calls: [["add", "add(5, 9)", "14"]],
+        note: "The model read both results in the request. Only now can it ask to add them.",
       },
-      { calls: [], answer: "Copied.", note: "The model read the result of the write in the request and has nothing left to ask for." },
+      {
+        calls: [],
+        answer: "(2 + 3) + (4 + 5) = 14.",
+        note: "The model read the last result in the request and has nothing left to ask for.",
+      },
     ],
   },
 };
 
-function loopFilm({ task = "copy" } = {}) {
-  const { ask, turns } = TASKS[task];
+function loopFilm({ task = "sum" } = {}) {
+  const { ask, turns } = TASKS[task] ?? TASKS.sum;
   let requests = 0;
   let ran = 0;
   const history = [];
@@ -63,15 +59,17 @@ function loopFilm({ task = "copy" } = {}) {
   for (const [index, turn] of turns.entries()) {
     const n = index + 1;
     const done = !turn.calls.length;
+    // A request is named by what its reply brings, so the code card under the film marks the lines it runs.
     f.phase(
-      `Request ${n}`,
+      `Request ${n} · ${done ? "the answer" : "tool calls"}`,
       done
-        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}, and the code never said how many.`
+        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}: max_turns only caps the count, `
+          + "and the replies decide it."
         : "The reply asks for tools, so it is not the answer. The loop runs them and asks again.",
     );
     requests = n;
     f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
-      ? "The request sends your message and the two tools on offer: read_file and write_file."
+      ? "The request sends your message and the tools on offer, add among them."
       : "The same line of code as before. This time the request also carries the earlier replies and their results.", {
       line: 1,
     });
@@ -82,7 +80,7 @@ function loopFilm({ task = "copy" } = {}) {
       // One line for each part of the reply: its text, then its tool calls.
       done
         ? `content: "${turn.answer}"\nno tool calls`
-        : `${turn.say ? `content: "${turn.say}"\n` : ""}tool_calls: ${turn.calls.map(([call]) => call).join(", ")}`,
+        : `tool_calls: ${turn.calls.map(([, asked]) => asked).join(", ")}`,
       turn.note,
       { line: 1, ...(done ? { size: "+1 msg" } : {}) },
     );
@@ -100,10 +98,11 @@ function loopFilm({ task = "copy" } = {}) {
       });
       break;
     }
-    for (const [call, result] of turn.calls) {
+    for (const [tool, asked, result] of turn.calls) {
       ran += 1;
       history.push(f.segment("tool", String(result), 1, { pending: true }));
-      f.event("tool", `${call} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+      f.event("tool", `${asked} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+        ...call(tool),
         line: 4,
       });
     }
@@ -120,20 +119,21 @@ function loopFilm({ task = "copy" } = {}) {
 export const film = {
   title: "One Run of the Agent Loop",
   source: "agent/loop.py",
-  // As the two films before it: one line of head, the setting at its right, the bar named at its left.
+  // As the two films before it: one line of head, the setting at its right, the bar named at its left. The bar is
+  // the list of messages the run holds, which the next request carries; it has no window, since the loop stops on an
+  // answer and never for want of room.
   lean: true,
-  bars: [{ key: "history", label: "Next request", capacity: 6, unit: "message" }],
+  bars: [{ key: "history", label: "Messages", capacity: 7, unit: "message" }],
   controls: [
     {
       key: "task",
       label: "Task",
       options: [
         { value: "hello", label: "Say hello" },
-        { value: "files", label: "Read two files" },
-        { value: "copy", label: "Read, then write" },
+        { value: "sum", label: "Compute a sum" },
       ],
     },
   ],
-  defaults: { task: "copy" },
+  defaults: { task: "sum" },
   build: loopFilm,
 };

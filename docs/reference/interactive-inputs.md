@@ -102,6 +102,34 @@ the run already failed, its original exception and `error.run` remain primary;
 the cleanup error is chained. If final cleanup alone fails, that error carries
 the completed Run. Unknown usage is never converted to zero.
 
+## What other agents call it
+
+The words differ between products, so compare where an input is delivered, not
+what it is called. Here [`InputJournal._select`](../../agent/ext/inputs.py)
+takes at most one input at a boundary: steering only before a request, steering
+first and then the oldest follow-up after a final answer.
+[`Loop._inputs`](../../agent/loop.py) records it in history before the request
+that carries it.
+
+In [Claude Code](https://code.claude.com/docs/en/interactive-mode#when-claude-code-sends-what-you-queued),
+a message sent with Enter while Claude works is queued. If Claude is running
+tool calls, the message is passed on as soon as those calls finish, within the
+same turn: that is steering here. A message still queued when the turn ends
+goes out then, which is a follow-up here. Esc interrupts the turn instead, and
+Claude Code then sends what was queued.
+
+In [Codex](https://learn.chatgpt.com/docs/prompting#steering-and-queuing),
+"queue" means the other thing. Tab queues a message for the next turn, which is
+a follow-up here; Enter while Codex works steers the current turn. Its
+documentation does not say at which point of the turn a steering message
+arrives, so this page makes no claim about that point.
+
+[Pi's agent core](https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/agent/README.md#steering-and-follow-up)
+uses both words as this runtime does: steering is injected once the current
+assistant message's tool calls have finished, and follow-ups only when there are
+no more tool calls and no steering. By default each queue delivers one message
+at a time. All three pages were read on 2026-11-26.
+
 ## Evidence and scope
 
 Run `uv run python -m examples.38_interactive_inputs`. The always-offline

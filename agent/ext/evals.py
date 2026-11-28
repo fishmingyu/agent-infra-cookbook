@@ -1,4 +1,4 @@
-"""Run versioned tasks against an agent and report outcomes, pass rates and usage.
+"""Run versioned tasks against an agent and report outcomes, pass rates, their standard error and usage.
 
 See docs/phase5-evaluation.md for task files, scoring rules and examples.
 """
@@ -120,14 +120,66 @@ class EvalReport:
     def pass_hat(self, k: int) -> float | None:
         return _mean(task.pass_hat(k) for task in self.tasks)
 
+    def standard_error(self) -> float | None:
+        """The standard error of pass@1 with each task's trials clustered together; None under two tasks.
+
+        Trials of one task share its difficulty, so they are not independent draws: the task is the unit. With T
+        tasks that have a scored trial, p_t the share of task t's scored trials that passed and p̄ their mean
+        (pass@1), SE = sqrt(Σ (p_t - p̄)² / (T(T - 1))). That is the cluster-robust (Liang-Zeger) variance of p̄
+        with the small-sample factor T / (T - 1).
+        """
+        rates = [rate for rate in (task.pass_at(1) for task in self.tasks) if rate is not None]
+        if len(rates) < 2:
+            return None
+        mean = sum(rates) / len(rates)
+        return math.sqrt(sum((rate - mean) ** 2 for rate in rates) / (len(rates) * (len(rates) - 1)))
+
+
+def failure_cause(trial: Trial) -> str | None:
+    """What a trial's own record says kept it from passing, beside its score; None for a pass.
+
+    The first that holds: "unscored" (an error, such as a lost connection, left no score), "out of turns" and
+    "out of tokens" (a budget stopped the run; run_trial records turns only for the turn budget), "stopped" (an
+    agent error such as a refusal ended the run without an answer), "no action" (the run answered without
+    calling a tool), "tool error: <type>" (the first call whose execution failed, by its error's type, such as
+    ModuleNotFoundError), and "wrong result" (the run acted, its tools worked, and a check failed).
+    """
+    if trial.outcome == "passed":
+        return None
+    if trial.outcome == "error":
+        return "unscored"
+    if trial.outcome == "budget_exceeded":
+        return "out of turns" if trial.turns is not None else "out of tokens"
+    if trial.answer is None:
+        return "stopped"
+    if not any(message.get("tool_calls") for message in trial.messages if message.get("role") == "assistant"):
+        return "no action"
+    failed = next((entry["call_id"] for entry in trial.audit
+                   if entry.get("kind") == "tool_execution" and entry.get("failed")), None)
+    if failed is not None:
+        content = next((message.get("content") for message in trial.messages
+                        if message.get("role") == "tool" and message.get("tool_call_id") == failed), None)
+        try:
+            kind = json.loads(content)["error"]["type"]
+        except (TypeError, ValueError, KeyError):  # a result cut to its size limit keeps no readable type
+            return "tool error"
+        return f"tool error: {kind}"
+    return "wrong result"
+
 
 def load_tasks(path: str | Path) -> list[EvalTask]:
-    """Read and validate a task file; invalid content raises ValueError."""
+    """Read and validate a task file; invalid content raises ValueError.
+
+    A file may carry a `canary` string beside its tasks, which asks that the file stay out of training corpora;
+    it is checked and never sent to the model.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("tasks"), list) or not data["tasks"]:
         raise ValueError("a task file needs a nonempty `tasks` list")
-    if set(data) != {"tasks"}:
-        raise ValueError(f"unknown task file fields: {', '.join(sorted(set(data) - {'tasks'}))}")
+    if set(data) - {"tasks", "canary"}:
+        raise ValueError(f"unknown task file fields: {', '.join(sorted(set(data) - {'tasks', 'canary'}))}")
+    if "canary" in data and (not isinstance(data["canary"], str) or not data["canary"]):
+        raise ValueError("a task file's canary must be a nonempty string")
     tasks, seen = [], set()
     for spec in data["tasks"]:
         task = _task(spec)
@@ -304,7 +356,8 @@ def usage_totals(trials: Iterable[Trial]) -> dict:
 
 
 def format_report(report: EvalReport) -> str:
-    """A plain-text report: one block per task, then the mean pass rates over tasks."""
+    """A plain-text report: one block per task, then the mean pass rates over tasks, the standard error of pass@1
+    clustered by task, and the trials that did not pass counted by their failure_cause()."""
     n = report.trials
     rates = [("pass@1", "pass_at", 1)]
     if n > 1:  # pass^1 equals pass@1
@@ -347,7 +400,16 @@ def format_report(report: EvalReport) -> str:
             if trial.outcome != "passed":
                 detail = ", ".join(trial.failed_checks) or trial.error
                 lines.append(f"  trial {trial.trial}: {trial.outcome}: {detail}")
-    lines += ["", f"mean over tasks: {mean_rates()}"]
+    covered = sum(task.pass_at(1) is not None for task in report.tasks)
+    lines += ["", f"mean over tasks: {mean_rates()}",
+              f"standard error of pass@1, clustered by task: {rate(report.standard_error())}"
+              + ("" if covered == len(report.tasks) else f" ({covered} of {len(report.tasks)} tasks)")]
+    causes: dict[str, int] = {}
+    for trial in (trial for task in report.tasks for trial in task.trials):
+        if (cause := failure_cause(trial)) is not None:
+            causes[cause] = causes.get(cause, 0) + 1
+    if causes:
+        lines.append("not passed, by trace: " + ", ".join(f"{cause} {count}" for cause, count in causes.items()))
     return "\n".join(lines)
 
 

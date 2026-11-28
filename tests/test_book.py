@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import threading
 
 import pytest
 
@@ -12,7 +13,47 @@ from scripts import build_book
 
 ROOT = Path(__file__).resolve().parents[1]
 LEARN = ROOT / "book" / "learn"
-SHEETS = ("styles.css", "scenes.css", "player.css")
+SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
+
+
+def test_the_run_tab_says_an_example_in_the_book_apostrophe():
+    assert build_book.curly("a run's events and the chunks' text, not `x['a']`") == (
+        "a run\u2019s events and the chunks\u2019 text, not `x['a']`")
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    for lesson in course["lessons"]:
+        prose = re.sub(r"`[^`]*`", "", lesson.get("exampleAbout", ""))
+        assert not re.search(r"[A-Za-z0-9]'[a-z]", prose), (lesson["id"], prose)
+
+
+def test_the_run_tab_sets_every_command_and_flag_as_code():
+    # A flag or a shell command outside backticks is set as prose, and a phone breaks it after its dashes.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    shown = 0
+    for lesson in course["lessons"]:
+        about = lesson.get("exampleAbout", "")
+        prose = re.sub(r"`[^`]*`", "", about)
+        assert not re.search(r"(?<![\w-])--\w", prose), (lesson["id"], prose)
+        assert not re.search(r"\b(?:curl|sh|cat) (?:[\w~/.-]+\.\w+|>|-\w)", prose), (lesson["id"], prose)
+        # A flag the command passes, other than --offline, is the run the tab describes, so the tab names it.
+        for flag in re.findall(r"--(?!offline)[\w-]+", lesson.get("example", "")):
+            if "--backend" not in flag:
+                assert f"`{flag}" in about, (lesson["id"], flag)
+                shown += 1
+    assert shown >= 3
+    # Sandbox's command adds --sandbox to example 08, whose docstring opens with the run without it: the lesson says
+    # its own run.
+    sandbox = next(lesson for lesson in course["lessons"] if lesson["id"] == "sandbox")
+    assert sandbox["exampleAbout"].startswith("With `--sandbox auto`")
+
+
+def test_every_object_in_the_curriculum_names_each_key_once():
+    # JSON keeps the last of two equal keys without a word, so a merge that joins two edits can hide one of them.
+    def once(pairs):
+        keys = [key for key, _ in pairs]
+        assert len(keys) == len(set(keys)), sorted({key for key in keys if keys.count(key) > 1})
+        return dict(pairs)
+
+    json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"), object_pairs_hook=once)
 
 
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
@@ -32,7 +73,12 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     # The book is the course: no reference chapters, source pages or search index of its own.
     assert not any((out / name).exists() for name in ("reference.html", "docs", "source", "search-index.json"))
     assert sorted(path.name for path in (out / "learn").glob("*.html")) == \
-        ["request.html", "session-layout-demos.html", "timeline-demos.html"]
+        ["ai-elements.html", "request.html", "session-layout-demos.html", "timeline-demos.html"]
+    # Each question carries the code it shows, read from this checkout, and an index for language models lists them.
+    built = json.loads((out / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    assert all(lesson["snippets"] for lesson in [built["introduction"], *built["lessons"]])
+    index = (out / "llms.txt").read_text(encoding="utf-8")
+    assert all(f"[{lesson['title']}](" in index for lesson in [built["introduction"], *built["lessons"]])
 
 
 def test_the_check_reports_missing_pages_and_anchors(tmp_path):
@@ -53,6 +99,78 @@ def test_learning_questions_link_to_an_existing_chapter_and_implementation():
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert lesson["doc"].endswith(".md") and (ROOT / lesson["doc"]).is_file(), lesson["doc"]
+
+
+def test_each_question_shows_code_that_this_checkout_defines():
+    course = json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    for lesson in [course["introduction"], *course["lessons"]]:
+        assert lesson["code"], lesson["id"]
+        for reference in lesson["code"]:
+            shown = build_book.snippet(reference)
+            name = reference.rpartition(".")[2] if "." in reference.partition("::")[2] else reference.partition("::")[2]
+            # A definition, or a name the file's own statement assigns, as examples/50_workspace.py's STEPS.
+            assert re.match(rf"(@.*\n)*((async def|def|class) {name}\b|{name}(: [^=]+)? = )", shown["text"]), reference
+            source = (ROOT / shown["file"]).read_text(encoding="utf-8").splitlines()
+            assert source[shown["line"] - 1].strip() == shown["text"].splitlines()[0].strip(), reference
+
+
+def test_a_code_reference_the_file_does_not_define_fails_the_build():
+    with pytest.raises(ValueError, match="agent/loop.py defines no Loop.nowhere"):
+        build_book.snippet("agent/loop.py::Loop.nowhere")
+    # A name the file assigns is shown whole, from its first line to its last.
+    steps = build_book.snippet("examples/50_workspace.py::STEPS")
+    assert steps["text"].startswith("STEPS = [\n") and steps["text"].endswith("\n]")
+    source = (ROOT / "examples/50_workspace.py").read_text(encoding="utf-8").splitlines()
+    assert source[steps["line"] - 1] == "STEPS = ["
+    # A name used, but never assigned, is not one the file defines.
+    with pytest.raises(ValueError, match="examples/50_workspace.py defines no TEST_RESULT"):
+        build_book.snippet("examples/50_workspace.py::TEST_RESULT")
+    with pytest.raises(ValueError, match="learning question x: agent/loop.py defines no gone"):
+        build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
+
+
+def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_the_build():
+    snippets = [{"line": 10, "text": "def total(items):\n    for each_item in items:\n        yield each_item in items\n    return None"},
+                {"line": 11, "text": "def other_function():\n    return the_other_thing"}]
+    # A range names its snippet, so the two snippets' overlapping line numbers never share a mark.
+    assert build_book.code_steps({"Loop": [["for each_item", "yield each_item"]], "End": ["def other_function"],
+                                  "Rest": [["for each_item", 3]]}, snippets) == {
+        "Loop": [[0, 11, 12]], "End": [[1, 11, 11]], "Rest": [[0, 11, 13]]}
+    with pytest.raises(ValueError, match="2 lines hold 'each_item in items'"):
+        build_book.code_steps({"Loop": ["each_item in items"]}, snippets)
+    with pytest.raises(ValueError, match="0 lines hold 'nowhere at all'"):
+        build_book.code_steps({"Loop": ["nowhere at all"]}, snippets)
+    with pytest.raises(ValueError, match="'return' is too short"):
+        build_book.code_steps({"End": ["return"]}, snippets)
+    with pytest.raises(ValueError, match="in different snippets"):
+        build_book.code_steps({"Both": [["for each_item", "return the_other_thing"]]}, snippets)
+    with pytest.raises(ValueError, match="'for each_item' comes before 'yield each_item'"):
+        build_book.code_steps({"Loop": [["yield each_item", "for each_item"]]}, snippets)
+    with pytest.raises(ValueError, match="run past its snippet"):
+        build_book.code_steps({"Loop": [["for each_item", 4]]}, snippets)
+    # Pieces joined by a newline name lines one after another, where no one of them names one line alone.
+    assert build_book.code_steps({"Body": ["for each_item in items:\nyield each_item in items"]}, snippets) == {
+        "Body": [[0, 11, 12]]}
+    # A fold keeps its first line in view and hides the rest, so it may not hide a line a stage marks.
+    assert build_book.code_folds([["for each_item", 2]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 12]]
+    with pytest.raises(ValueError, match="Yield: a fold from line 11 hides line 12, which it marks"):
+        build_book.code_folds([["for each_item", 2]], snippets, {"Yield": [[0, 12, 12]]})
+    # Every lesson's anchors hold in this checkout.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
+               for lesson in course["lessons"] if "codeSteps" in lesson)
+    loop = next(lesson for lesson in course["lessons"] if lesson["id"] == "loop")
+    assert len(loop["folds"]) == len(loop["codeFolds"])
+
+
+def test_the_tools_lessons_list_their_code_in_the_order_their_figures_mark_it():
+    # Skills lists Catalog.listing before Skill.read: its figure lists the skills before it reads one.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    ids = {"hooks", "skills", "mcp", "safety", "capabilities", "sandbox", "injection", "discovery", "program", "async"}
+    for lesson in course["lessons"]:
+        if lesson["id"] in ids and "steps" in lesson:
+            firsts = [min(snippet for snippet, _, _ in ranges) for ranges in lesson["steps"].values()]
+            assert firsts[0] == 0 and firsts == sorted(firsts), lesson["id"]
 
 
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:
@@ -168,3 +286,48 @@ def test_the_fonts_every_page_needs_are_in_the_course():
         assert (LEARN / font).read_bytes()[:4] == b"wOF2"
     assert "font-display: optional" in tokens and "font-display: swap" not in tokens
     assert "SIL Open Font License" in (LEARN / "lab-fonts-OFL.txt").read_text(encoding="utf-8")
+
+
+def test_the_swarm_lesson_compares_what_the_runtime_does():
+    # "Subagents or a swarm": each column names its own tools, and past max_running a spawn is refused
+    # while a swarm's items wait their turn.
+    from agent import Agent, Tool
+    from agent.ext.subagents import Subagent, Subagents
+    from agent.ext.swarm import Swarm
+    from agent.model.client import ScriptedClient
+
+    course = json.loads((LEARN / "curriculum.json").read_text(encoding="utf-8"))
+    swarm = next(lesson for lesson in course["lessons"] if lesson["id"] == "swarm")
+    table = next(item for item in swarm["resources"] if item.get("title") == "Subagents or a swarm")
+    assert table["columns"] == ["", "Subagents", "Swarm"]
+    release = threading.Event()
+
+    def respond(messages, **kwargs):
+        if messages[-1]["role"] == "user" and messages[-1]["content"] == "hold":
+            call = {"id": "c1", "type": "function", "function": {"name": "hold", "arguments": "{}"}}
+            message, finish = {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
+        else:
+            message, finish = {"role": "assistant", "content": "done"}, "stop"
+        return json.dumps({"choices": [{"message": message, "finish_reason": finish}]})
+
+    child = Agent(model="child", tools=[Tool("hold", "Hold", {}, lambda: release.wait(5) and "ok")], compact_at=None)
+    subagents = Subagents([Subagent("worker", "Works", child)], client=ScriptedClient(respond), max_running=1)
+    names = {"Subagents": {tool.name for tool in subagents.tools()},
+             "Swarm": {tool.name for tool in Swarm(subagents).tools()}}
+    # A cell opens with its lead in bold; a tool it names there or after is the tool of its column.
+    lead = {column: [re.match(r"\*\*(.+?)\*\*", row[i]).group(1) for row in table["rows"]]
+            for i, column in enumerate(table["columns"]) if column}
+    for row in table["rows"]:
+        for column, cell in zip(table["columns"][1:], row[1:]):
+            for name in re.findall(r"\b[a-z]+_(?:agent|swarm)\b", cell):
+                assert name in names[column], (column, name)
+    assert lead["Subagents"][0].startswith("spawn_agent ") and lead["Swarm"][0].startswith("run_swarm ")
+    past = [row[0] for row in table["rows"]].index("Past max_running")
+    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Waits its turn."
+    subagents.spawn("worker", "hold")
+    with pytest.raises(ValueError, match="already running"):
+        subagents.spawn("worker", "another")
+    release.set()
+    subagents.close(wait=5)
+    assert Swarm(subagents).run("worker", "Do {item}", ["a", "b", "c"]).splitlines() == [
+        "[1] a: done", "[2] b: done", "[3] c: done"]

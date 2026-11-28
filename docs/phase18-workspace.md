@@ -21,14 +21,16 @@ uv run python -m examples.50_workspace
 ```text
 you: The report total leaves out the first expense. Fix report_export.py and run the tests.
 checkpoint 1 opened
+[tool] run_command {"command": "python3 -B -m unittest -q"}
+  -> exit code 1
 [tool] search_files {"pattern": "def total", "include": "*.py"}
   -> report_export.py:4: def total(expenses):
 [tool] read_file {"path": "report_export.py", "offset": 4, "limit": 2}
   -> 4	def total(expenses):
      5	    return sum(expense["amount"] for expense in expenses[1:])
      [the file goes on: read from offset=6]
-[tool] run_command {"command": "python3 -B -m unittest -q"}
-  -> exit code 1
+[tool] edit_file {"path": "report_export.py", "old_text": "expenses[1:]", "new_text": "expenses"}
+  -> {"error": {"type": "ValueError", "message": "old_text occurs 2 times in report_export.py; add lines around it so it occurs once"}}
 [tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", "new_text": "for expense in expenses)"}
   -> Edited report_export.py: from line 5, 1 line replaced by 1 line.
 [tool] run_command {"command": "python3 -B -m unittest -q"}
@@ -40,8 +42,12 @@ line 5 again: return sum(expense["amount"] for expense in expenses[1:])
 ```
 
 Scripted replies stand in for the model, so the run shows the harness, not a
-model's skill. The tests are real: `run_command` runs them in the temporary
-workspace, they fail before the edit and pass after it. Without a sandbox the
+model's skill. The tests run before anything changes, and their failure names
+the total, which the search then finds. The first edit names `expenses[1:]`,
+which `total()` and `reminders()` both hold, so it is refused and nothing is
+written; the second names more of line 5. The tests are real: `run_command`
+runs them in the temporary workspace, they fail before the edit and pass after
+it. Without a sandbox the
 approve callback allows only the test command; `--sandbox auto` runs it in
 bubblewrap or Seatbelt without asking.
 
@@ -180,15 +186,153 @@ run, but a command cannot change the workspace, so every change goes through a
 file tool and is saved first. A command with a writable workspace can change
 files that no checkpoint saw.
 
+### What a command gets, and what comes back
+
+`run_command` bounds each command, as [the safety reference](reference/safety.md#shell-commands)
+describes. [68_commands.py](../examples/68_commands.py) runs five real commands
+in a temporary workspace:
+
+```bash
+uv run python -m examples.68_commands
+```
+
+```text
+you: Run the report's tests and its export, and tell me what fails.
+[tool] run_command {"command": "python3 -B -m unittest -q test_report_export"}
+  -> exit code 1, timed out: no
+     stdout: nothing
+     stderr: 677 bytes, all of it; it ends: Ran 1 test in 0.001s · FAILED (failures=1)
+[tool] run_command {"command": "python3 -B export_log.py"}
+  -> exit code 1, timed out: no
+     stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted ...]
+     it ends: total 275, not 585.
+     stderr: nothing
+[tool] run_command {"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}
+  -> exit code none, timed out: yes
+     stdout: nothing
+     stderr: nothing
+[tool] run_command {"command": "python3 -B -m unittest -q test_slow_export", "timeout": 5}
+  -> exit code 0, timed out: no
+     stdout: nothing
+     stderr: 96 bytes, all of it; it ends: Ran 1 test in 2.000s · OK
+[tool] run_command {"command": "echo year=$REPORT_YEAR token=${REPORT_API_TOKEN:-unset}"}
+  -> exit code 0, timed out: no
+     stdout: 22 bytes, all of it; it ends: year=2026 token=unset
+     stderr: nothing
+answer: The total test fails: 275, not 585. The slow test passes with 5 seconds, and the token is not visible to commands.
+```
+
+A failure's output comes back whole. The export's 2,000,000 bytes of log come
+back as their first and last 8,000, with the count of what was left out between
+them, so the wrong total it prints last is still there. The slow test needs 2
+seconds: under a limit of 1 its process group is killed, and the model gets
+`{"exit_code": null, "stdout": "", "stderr": "", "timed_out": true}`; asking
+for 5 lets it pass. The host set `REPORT_YEAR` and `REPORT_API_TOKEN`; the
+command sees the year and not the token. The sizes of the test output and the
+times vary from machine to machine.
+
+### Keep changes in a layer
+
+A checkpoint lets the tools change the workspace and keeps what they replaced.
+An [Overlay](../agent/ext/overlay.py) keeps the workspace as it is: the file
+tools write copies into an upper layer, a directory outside the workspace, and
+read through it, so the agent sees its own changes and the workspace does not
+until a commit.
+
+```bash
+uv run python -m examples.59_workspace_layers
+```
+
+```text
+run 1
+you: The July total looks wrong. Make the report add up.
+...
+[tool] edit_file {"path": "july_report.csv", "old_text": "Ada,travel,310\n", "new_text": ""}
+  -> Edited july_report.csv: from line 2, 1 line replaced by 0 lines.
+answer: The rows now add up to the total, 695.
+in the workspace: total,,695
+diff: july_report.csv modified
+  -Ada,travel,310
+discarded: july_report.csv
+in the workspace: total,,695
+run 2
+...
+diff: july_report.csv modified
+  -total,,695
+  +total,,1005
+committed: july_report.csv
+in the workspace: total,,1005
+```
+
+```python
+from agent.ext.overlay import Overlay
+
+overlay = Overlay(workspace, store)          # store: outside the workspace, out of commands' reach
+agent = Agent(tools=file_tools(workspace, layer=overlay))
+agent.run("Correct the July total")
+overlay.diff()                                # [{"path": "july_report.csv", "change": "modified"}]
+overlay.commit()                              # or overlay.discard()
+```
+
+The tools check every path against the workspace as before. Then they read a
+file where `layer.source(file)` says, hand its new bytes to
+`layer.write(file, data)` in place of writing it, and a search also reads
+`layer.files(start)`. The overlay answers as overlayfs
+does: the upper layer's copy when it has one, else the workspace's file; every
+write goes to the upper layer, so the first one copies the file up; and
+`delete(path)` leaves a whiteout, after which reads find nothing there. The first
+write of a file records the digest the workspace's file had, and `commit()`
+refuses the whole commit when that file has changed since, so a change made
+under the layer, by a command or by the person, is not overwritten unseen.
+
+A layer covers the file tools only. `run_command` runs in the workspace itself:
+the tests it runs see the workspace's files, not the fix in the layer, and what
+it writes lands at once, in no diff, where no discard undoes it. To cover
+commands, the sandbox would have to mount the merged view, as overlayfs can
+inside bubblewrap from release 0.11 (`--overlay-src WORKSPACE --overlay UPPER
+WORK WORKSPACE`), with whiteouts in the kernel's form. This runtime does not.
+
+Other agents keep changes apart in other ways, each covering more or less
+than the file tools. [Cline](https://docs.cline.bot/features/checkpoints)
+commits the files after each tool use to a shadow git repository;
+[Aider](https://aider.chat/docs/git.html) commits each edit to the project's
+own history; [Claude Code](https://code.claude.com/docs/en/worktrees),
+[Codex](https://learn.chatgpt.com/docs/environments/git-worktrees) and
+[Cursor](https://cursor.com/docs/configuration/worktrees) give a session a git
+worktree, a whole checkout of its own, which commands use too. Below the agent,
+[overlayfs](https://docs.kernel.org/filesystems/overlayfs.html) and
+[container image layers](https://docs.docker.com/engine/storage/drivers/) keep
+the same upper and lower layers; [AgentFS](https://turso.tech/blog/agentfs-overlay)
+keeps the upper layer and its whiteouts in SQLite; a
+[btrfs snapshot](https://btrfs.readthedocs.io/en/latest/Subvolumes.html) or
+[`cp --reflink`](https://man7.org/linux/man-pages/man1/cp.1.html) copies a whole
+tree at once by sharing unchanged blocks. [LangChain Deep Agents' default
+backend](https://docs.langchain.com/oss/python/deepagents/backends) keeps files
+in the agent's state, off the disk. A whole machine can be saved and resumed:
+[Firecracker snapshots](https://github.com/firecracker-microvm/firecracker/blob/main/docs/snapshotting/snapshot-support.md),
+[E2B](https://docs.e2b.dev/sandbox/persistence) and
+[Modal](https://modal.com/docs/guide/sandbox-snapshots) keep its memory and
+disk. [Codex cloud](https://learn.chatgpt.com/docs/cloud) runs a task in a
+workspace of its own and hands back changed files to commit or open a pull
+request with.
+
 ## Connect it
 
 ```python
-file_tools(workspace, *, writable=True, before_write=None, hidden=()) -> list[Tool]
+file_tools(workspace, *, writable=True, before_write=None, hidden=(), layer=None) -> list[Tool]
 Checkpoints(workspace, store)
     .mark(label="") -> int            # open the next checkpoint
     .save(file)                        # pass as before_write
     .history() -> list[dict]           # number, label, files
     .restore(number) -> list[str]      # the paths put back
+Overlay(workspace, store)              # pass as layer
+    .source(file) -> Path | None       # where a tool reads file; None once deleted
+    .write(file, data)                 # what a tool writes, as file's copy
+    .files(start) -> list[Path]        # the files the layer holds, for a search
+    .delete(path)                      # a whiteout
+    .diff() -> list[dict]              # path, change: added, modified or deleted
+    .commit() -> list[str]             # the paths written down
+    .discard() -> list[str]            # the paths dropped
 ```
 
 `writable=False` offers only `read_file` and `search_files`. None of the tools
@@ -198,8 +342,8 @@ tools, `read`, `search`, `edit` and `write` in
 [files.py](../agent/tools/files.py), take the workspace as their first argument.
 
 Read the [contract reference](reference/workspace.md). The file tools belong to
-`agent/tools/`; `Checkpoints` belongs to `agent/ext/` and adds nothing to the
-loop or the runtime.
+`agent/tools/`; `Checkpoints` and `Overlay` belong to `agent/ext/` and add
+nothing to the loop or the runtime.
 
 ## Reference and adaptation
 
@@ -216,8 +360,9 @@ systems is claimed for it.
 
 ## Boundaries
 
-- A checkpoint saves only what the file tools change. A file a command writes,
-  or the user edits, is not saved, and a restore leaves it as it is. Directories
+- A checkpoint saves only what the file tools change. A file that only a
+  command or the user changed is not saved, and a restore leaves it as it is; a
+  file the tools saved is put back, whatever changed it since. Directories
   `write_file` created stay after a restore deletes their files.
 - A restore keeps the permission bits of the file it replaces; a file it
   creates again gets the default mode. Times are not kept. A write replaces the
@@ -240,3 +385,7 @@ systems is claimed for it.
   whether another process creates it or a command of the same run does: a
   `run_command` started in the background through `AsyncTools`, with a writable
   workspace, can race an edit's check and its write.
+- A layer covers the file tools only: a command reads the workspace, not the
+  layer, and writes it directly. One process owns a layer's store, and the
+  store, like a checkpoint store, must sit where commands cannot write, since a
+  commit writes what it finds there into the workspace.

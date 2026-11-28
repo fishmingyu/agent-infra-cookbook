@@ -1,4 +1,7 @@
-"""Always-offline independent exploration branches and one paid handoff adopted onto a later target."""
+"""Phase 4, offline: fork a conversation at its first draft and rewind it. The first four lines are the Branches
+lesson's: what each session sends next, and that the formal draft stays stored. The rest go further, into
+exploration branches and one paid summary handed from one branch to another (docs/reference/branches.md).
+"""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,9 +12,29 @@ from agent.ext.budget import TokenLedger
 from examples._offline import budget_chat, sequence_chat
 
 
+def toast(path):
+    """One conversation, two sessions: a fork at the first draft, then a rewind of the first session to it."""
+    tree = BranchJournal(path / 'toast.sqlite', scope='toast')
+    sends = lambda session: ' | '.join(item['content'] for item in session.get_items())
+    first = tree.fork('session 1')
+    replies = ScriptedClient(sequence_chat(['First draft', 'Formal draft', 'Short draft']))
+    Agent(client=replies, compact_at=None).run('Write a toast', session=first)
+    first_draft = first.head  # the point both sessions share
+    Agent(client=replies, compact_at=None).run('More formal', session=first)
+    second = tree.fork('session 2', first_draft)
+    Agent(client=replies, compact_at=None).run('Shorter', session=second)
+    print('session 1 sends:', sends(first))
+    print('session 2 sends:', sends(second))
+    formal = first.head
+    first.rewind(first_draft)
+    print('session 1 after the rewind sends:', sends(first))
+    print('formal draft still stored:', tree.history(formal)[-1]['content'] == 'Formal draft')
+
+
 def main():
     with TemporaryDirectory() as directory:
         path = Path(directory)
+        toast(path)
         tree = BranchJournal(path / 'branches.sqlite', scope='reads-investigation')
         main_branch = tree.fork('main')
         Agent(client=ScriptedClient(sequence_chat(['Baseline recorded.'])), compact_at=None).run(
