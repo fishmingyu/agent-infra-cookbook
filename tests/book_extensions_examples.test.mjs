@@ -490,10 +490,15 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   // say whose it is and what it holds, as Go deeper's titles do.
   const SOURCES = ["https://blog.cloudflare.com/code-mode/", "https://www.anthropic.com/research/code-execution-with-mcp",
     "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling",
-    "https://blog.cloudflare.com/code-mode-mcp/", "https://arxiv.org/abs/2608.06370"];
+    "https://www.anthropic.com/research/advanced-tool-use", "https://blog.cloudflare.com/code-mode-mcp/",
+    "https://arxiv.org/abs/2608.06370"];
   const link = /^\[([^\]]+)\]\((https:\/\/[^)]+)\)/;
   assert.deepEqual(terms.items.map(([source]) => source.match(link)[2]), SOURCES);
   for (const [source] of terms.items) assert.match(source.match(link)[1], /^[A-Z][\w. ]+: \S+( \S+){2,5}$/, source);
+  // Each source's numbers are the ones the chapter reports from it.
+  const sources = read(program.doc).split("### Sources")[1];
+  for (const [, meaning] of terms.items) for (const number of plain(meaning).match(/\d[\d,.]*\d|\d/g) ?? [])
+    assert.ok(sources.includes(number), `${number}: ${meaning}`);
   // The table sets the three side by side on what a learner compares, and says what each fits.
   // Code Mode is the idea; each column names whose form of it the row describes, as the chapter's table does.
   assert.deepEqual(table.columns, ["", "This runtime", "Code Mode over MCP", "Code Mode in the Claude API"]);

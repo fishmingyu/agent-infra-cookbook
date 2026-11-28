@@ -240,7 +240,7 @@ test("code in a lesson's words is set alike everywhere: in its notes, its resour
   assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code"), inline);
   // Evaluation's lost connection names the report's mark as code, which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
-  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints as a hyphen, <code>-<\/code>/);
+  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints a hyphen, <code>-<\/code>/);
 });
 
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {

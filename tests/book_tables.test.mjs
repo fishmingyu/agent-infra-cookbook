@@ -48,7 +48,7 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.equal(cellText("Files the **file tools** change"), "Files the <strong>file tools</strong> change");
   // A meaning in a list of terms answers first the same way.
   const evaluation = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "eval"));
-  assert.match(evaluation, /<dt>A lost connection<\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">The example’s/);
+  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">the multiply task’s trial 3<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
   // Every table in the course reads the same with its marks taken out: a split adds a line break and nothing else, so a
   // screen reader and a copy keep every word and stop.
   const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")

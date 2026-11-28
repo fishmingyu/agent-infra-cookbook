@@ -125,9 +125,10 @@ Each was read on 27 November 2026; a claim above goes no further than its source
 - Cloudflare, [Code Mode: give agents an entire API in 1,000 tokens](https://blog.cloudflare.com/code-mode-mcp/),
   20 February 2026. One MCP server for the Cloudflare API, over 2,500 endpoints, with two
   tools, `search()` and `execute()`, each taking JavaScript run in a Dynamic Worker isolate
-  with outbound fetches off by default; about 1,000 tokens against 1.17 million for the same
-  server without Code Mode. The only limit the post describes on what the code may do is the
-  OAuth scope the user grants when connecting.
+  with outbound fetches off by default: the model's code searches the OpenAPI spec, then calls
+  the API. About 1,000 tokens against 1.17 million for the same server without Code Mode.
+  The only limit the post describes on what the code may do is the OAuth scope the user
+  grants when connecting.
 - Cloudflare, [Code Mode API reference](https://developers.cloudflare.com/agents/tools/codemode/api-reference/),
   updated 22 July 2026; Cloudflare's [Code Mode page](https://developers.cloudflare.com/agents/tools/codemode/)
   marks the SDK experimental. Tool declarations are generated;

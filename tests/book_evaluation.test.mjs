@@ -56,7 +56,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
     [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
   assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests`);
   const scores = resource("eval", "What the scores tell you");
-  assert.match(term(scores, "Single try · pass@1"), /^2 of 3 scored trials pass \(about 67%\)/);
+  assert.match(term(scores, "Single try · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
   assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
   assert.match(term(scores, "All 3 · pass^3"), /^0%/);
   // The lost connection is multiply's trial 3, which leaves two scored trials and no pass@3.
@@ -64,10 +64,12 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  assert.match(term(scores, "A lost connection"), /multiply task loses trial 3 .* two scored trials, too few for pass@3, which the report prints as a hyphen/);
+  // The term names the trial it loses; its meaning, that two scored trials are too few for pass@3.
+  const lostTerm = "A lost connection: the multiply task’s trial 3";
+  assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
-  const printed = scores.items.find(([key]) => key === "A lost connection")[1].match(/the report prints as a hyphen, `([^`]+)`/)[1];
+  const printed = scores.items.find(([key]) => key === lostTerm)[1].match(/the report prints a hyphen, `([^`]+)`/)[1];
   assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
   // The notes: the tight task allows two requests and every one of its trials runs out.
@@ -117,8 +119,12 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   // Trial 6's "Budget exceeded", just above it, is the turn limit, and its row says so (R5-E2).
   const trials = resource("trajectory", "Six trials of one task, told apart by their records");
   const sixth = trials.rows.find(([trial]) => trial.startsWith("6 "));
-  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "out of turns: it reached the run’s turn limit"]);
+  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "Out of turns. It reached the run’s turn limit."]);
   assert.match(out, /^trial 6: budget_exceeded, out of turns$/m);
+  // Each failed trial's record leads with the cause the example prints for it, in the runtime's words.
+  const causes = Object.fromEntries([...out.matchAll(/^trial (\d): \w+, ([a-z ]+)/gm)].map(([, at, cause]) => [at, cause]));
+  for (const [trial, , record] of trials.rows.slice(1))
+    assert.equal(record.match(/^\*\*(.+?)\.\*\*/)[1].toLowerCase(), causes[trial[0]], trial);
   // The Run trace's code and bar run the example's Budget, with its 32 tokens kept for output (R5-E1).
   const hook = `Budget(${limit}, reserve_output=${reserve})`;
   assert.deepEqual(events("trajectory", {}).code.slice(0, 2),

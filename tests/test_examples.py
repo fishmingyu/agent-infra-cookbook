@@ -454,8 +454,9 @@ def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_i
             continue
         said, named = printed[number].split(', ', 1)
         assert said == outcome, number
-        assert cause.replace('*', '').split(':')[0] == named.split(':')[0], number
-        assert named.split(': ')[-1] in cause, number
+        assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
+        if ': ' in named:  # the error the tool raised, as its detail names it
+            assert named.split(': ')[-1] in cause, number
     assert 'agent/ext/evals.py::failure_cause' in lesson['code']
 
 

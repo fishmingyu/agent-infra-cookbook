@@ -1193,23 +1193,23 @@
           "rows": [
             [
               "Append a message",
-              "Only **the new message**"
+              "**Only the new message.** The rest comes from the cache."
             ],
             [
               "Edit the system prompt, or put a clock in it",
-              "**The system prompt** and everything after it"
+              "**The system prompt.** Every message after it is read again too."
             ],
             [
               "Add or reorder a tool",
-              "**Everything**, since the tool definitions come first"
+              "**Everything.** The tool definitions come first."
             ],
             [
               "Switch the model",
-              "**Everything**, since each model has a cache of its own"
+              "**Everything.** Each model has a cache of its own."
             ],
             [
               "Compact the history",
-              "**The summary** and everything after it"
+              "**The summary.** Every message after it is read again too."
             ]
           ]
         }
@@ -1531,7 +1531,7 @@
           "title": "What Anthropic measured",
           "columns": [
             "Index",
-            "Answer missing from the top 20",
+            "Missing from the top 20",
             "Fewer misses than embeddings"
           ],
           "rows": [
@@ -2491,23 +2491,27 @@
           "items": [
             [
               "[Cloudflare: tools as a TypeScript API](https://blog.cloudflare.com/code-mode/), Sep 2025",
-              "An MCP server’s tools become a **TypeScript API**, with doc comments made from their schemas, and the model gets **one tool**, which runs code. The code runs in a **V8 isolate** with no Internet access and reaches each server through a binding that is already authorised, so it never holds a key. What it logs goes back to the model."
+              "**A TypeScript API.** The model gets one tool, which runs code in a V8 isolate."
             ],
             [
               "[Anthropic: MCP servers as files to read](https://www.anthropic.com/research/code-execution-with-mcp), Nov 2025",
-              "Each tool is a TypeScript file, such as `servers/google-drive/getDocument.ts`. The agent lists the folders and **reads only the files it needs**: in Anthropic’s example, 2,000 tokens of definitions in place of 150,000. Its code filters data before the model sees any, so the agent sees five rows of a 10,000-row sheet."
+              "**A file per tool.** The agent reads only those it needs: 2,000 tokens in place of 150,000."
             ],
             [
               "[Claude API: programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)",
-              "A tool whose `allowed_callers` names the code execution tool becomes an **async Python function** in Anthropic’s container, which has no Internet access. Each call pauses the code and reaches your app as a `tool_use` block. Your result goes back into the code, and **only what the code prints** enters Claude’s context. Anthropic’s [advanced tool use post](https://www.anthropic.com/research/advanced-tool-use), Nov 2025, finds which of 20 team members went over their travel budget this way: Claude reads 1 KB of results in place of 200 KB of expense rows."
+              "**Async Python functions.** Each tool whose `allowed_callers` names the code execution tool becomes one, in Anthropic’s container."
+            ],
+            [
+              "[Anthropic: a travel budget checked in code](https://www.anthropic.com/research/advanced-tool-use), Nov 2025",
+              "**1 KB of results.** Claude found which of 20 team members overspent, without reading 200 KB of rows."
             ],
             [
               "[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",
-              "Cloudflare’s MCP server offers its API, over 2,500 endpoints, as `search()` and `execute()`. The model’s JavaScript searches the OpenAPI spec, then calls the API, in a Dynamic Worker isolate. Cloudflare counts about **1,000 tokens** for the two tools, against 1.17 million for the same server without Code Mode."
+              "**About 1,000 tokens.** That covers over 2,500 endpoints, which took 1.17 million without Code Mode."
             ],
             [
               "[Patel et al.: tools as code in 14 models](https://arxiv.org/abs/2608.06370), Aug 2026",
-              "On the BFCL v4 benchmark, tools offered as typed Python stubs and called from code **matched or beat** native JSON tool calls in 11 of 14 models."
+              "**11 of 14 models.** Code calling typed Python stubs matched or beat native JSON calls on BFCL v4."
             ]
           ]
         },
@@ -2659,15 +2663,15 @@
               "rows": [
                 [
                   "Look up contacts",
-                  "Names from the **attendee sheet**"
+                  "**The attendee sheet.** The lookup starts from its names."
                 ],
                 [
                   "Create a PDF",
-                  "Text from the **event page**"
+                  "**The event page.** The PDF is made from its text."
                 ],
                 [
                   "Prepare the announcement",
-                  "The **PDF, contacts and style**"
+                  "**PDF, contacts and style.** It waits until all three are in."
                 ]
               ]
             },
@@ -2676,12 +2680,12 @@
               "title": "Receipt and result",
               "items": [
                 [
-                  "Receipt",
-                  "At launch, the tool returns a **task ID**. The model can pass it to cancel_task, which asks the task to stop."
+                  "Receipt: at launch",
+                  "**A task ID.** The model can pass it to cancel_task, which asks the task to stop."
                 ],
                 [
-                  "Result",
-                  "When ready, the **finished data** joins the next model request, under the same task ID."
+                  "Result: when ready",
+                  "**The finished data.** It joins the next model request, under the same task ID."
                 ]
               ]
             }
@@ -3563,27 +3567,27 @@
           "rows": [
             [
               "Who answers",
-              "The **parent**, from the child’s answer",
-              "The **other agent**, from its next reply",
-              "The **lead**, from what teammates report"
+              "**The parent.** It answers from what the child returns.",
+              "**The other agent.** It answers from its next reply on.",
+              "**The lead.** It answers from what teammates report."
             ],
             [
               "What it sees",
-              "**Its task** alone",
+              "**Its task.** Only messages the parent sends are added to it.",
               "**The whole conversation**",
-              "**Its own Session**, kept between tasks"
+              "**Its own Session.** It is kept between tasks."
             ],
             [
               "Work comes back",
-              "**Yes**, as a result or a notice",
-              "**No**, unless it hands back",
-              "**Yes**, as an idle notice"
+              "**Yes.** It returns as a result or a notice.",
+              "**No.** Only a transfer back returns the conversation.",
+              "**Yes.** It returns as an idle notice."
             ],
             [
               "In parallel",
-              "**Yes**, children run at once",
-              "**No**, one agent at a time",
-              "**Yes**, teammates run at once"
+              "**Yes.** Children run at once.",
+              "**No.** One agent is active at a time.",
+              "**Yes.** Teammates run at once."
             ]
           ]
         }
@@ -3669,13 +3673,13 @@
           "rows": [
             [
               "Appendix based on the **empty report**",
-              "Revision 1 · **introduction**",
-              "**running**, still Bo’s"
+              "**Revision 1.** It holds Ada’s introduction; Bo’s write is refused.",
+              "**Still running.** Bo keeps the task and the draft."
             ],
             [
               "Appendix merged with the **introduction**",
-              "Revision 2 · **both sections**",
-              "**completed**"
+              "**Revision 2.** It holds both sections.",
+              "**Completed.** The Board marks it with the write, in one operation."
             ]
           ]
         }
@@ -3865,18 +3869,18 @@
           "rows": [
             [
               "Read source A",
-              "Expense records from A",
-              "Expenses through **September 30**"
+              "**Expense records from A.** No other step has to run first.",
+              "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Read source B",
-              "Expense records from B",
-              "Expenses through **September 30**"
+              "**Expense records from B.** No other step has to run first.",
+              "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Compare totals",
-              "**Both verified reads**",
-              "Do the two totals agree?"
+              "**Both verified reads.** Until then the step is refused.",
+              "**Equal totals.** The two reads must agree."
             ]
           ]
         },
@@ -3978,15 +3982,15 @@
           "items": [
             [
               "Session",
-              "Stores the **conversation**. The Loop adds a tool call with the results for its whole batch."
+              "**The conversation.** The Loop adds a tool call with the results for its whole batch."
             ],
             [
               "Run journal",
-              "Stores **work in progress**, including each attempt and any result saved so far."
+              "**Work in progress.** It holds each attempt and any result saved so far."
             ],
             [
               "Order system",
-              "Stores the **actual order** separately from the runtime."
+              "**The actual order.** It is stored apart from the runtime."
             ]
           ]
         },
@@ -4356,26 +4360,26 @@
           "rows": [
             [
               "Reaches the model",
-              "At the **next request**",
-              "After a **final answer**, if no steering waits",
-              "**Never**: the run stops"
+              "**At the next request**",
+              "**After a final answer.** Steering that waits goes first.",
+              "**Never.** The run stops."
             ],
             [
               "The tool batch",
-              "**Finishes** first",
-              "**Finishes**, then the answer",
-              "Stops **before its next call**"
+              "**Finishes first.** The input joins once the batch is recorded.",
+              "**Finishes.** The final answer comes before the follow-up.",
+              "**Stops.** The run ends before its next call."
             ],
             [
               "In Claude Code",
-              "A **queued message**, sent when the tool calls finish",
-              "A queued message still waiting **when the turn ends** goes out then",
-              "**Esc** stops the response or tool call"
+              "**A queued message.** It is sent when the tool calls finish.",
+              "**A queued message.** One still waiting when the turn ends goes out then.",
+              "**Esc.** It stops the response or tool call."
             ],
             [
               "On Codex’s Prompting page",
-              "**Enter** steers the current turn",
-              "**Tab** queues it for the next turn",
+              "**Enter.** It steers the current turn.",
+              "**Tab.** It queues a message for the next turn.",
               "—"
             ]
           ]
@@ -4469,16 +4473,16 @@
           "title": "What wakes the agent",
           "items": [
             [
-              "A schedule",
-              "A **tick** every hour by the runner’s clock. Ticks missed during a long turn wake it **once**."
+              "A schedule: by the runner’s clock",
+              "**A tick every hour.** Ticks missed during a long turn wake it once."
             ],
             [
-              "An event",
-              "**put()** from a webhook, a file watcher or a **finished child**. One that arrives during a turn **waits for the next**."
+              "An event: a webhook, a file watcher or a finished child",
+              "**A call to put().** One that arrives during a turn waits for the next."
             ],
             [
               "Stop",
-              "**stop()** starts no more turns. The turn in progress finishes."
+              "**A call to stop().** No turn starts after it; the one in progress finishes."
             ]
           ]
         },
@@ -4497,27 +4501,27 @@
           "rows": [
             [
               "This runtime",
-              "A **schedule**, an event **put()** by code, a **finished child**",
-              "**One session**, kept between turns",
-              "**Waits for the next turn**, with the others waiting"
+              "**Ticks and events.** Code puts an event with put(), and a finished child sends one through on_finish.",
+              "**One session.** It is kept between turns.",
+              "**The next turn.** It runs then, with the other events waiting."
             ],
             [
               "Claude Code /loop",
-              "A **cron schedule** in an open session",
+              "**A cron schedule.** It fires in an open session.",
               "**The same session**",
-              "**Waits** until the current turn ends; missed runs fire **once**"
+              "**Waits.** It runs once the current turn ends; missed runs fire once."
             ],
             [
               "Codex scheduled tasks",
-              "A **schedule**, or a **Gmail, Slack or GitHub** event",
-              "**The same chat**, or **a new chat** each run",
-              "Events close together **may join one run**"
+              "**Schedules and events.** Gmail, Slack or GitHub events can start a run.",
+              "**The same chat.** A task can start a new chat each run instead.",
+              "**Events may combine.** Several that arrive close together may make one run."
             ],
             [
               "LangSmith Agent Server",
-              "A **cron job**, or a run sent by code",
-              "**One thread**, or **a new thread** each run",
-              "**Enqueue** by default; or reject, interrupt, rollback"
+              "**A cron job.** Code can also send a run.",
+              "**One thread.** A cron job can start a new thread each run instead.",
+              "**Queued, by default.** The double-texting strategy is `enqueue` unless set to `reject`, `interrupt` or `rollback`."
             ]
           ]
         }
@@ -4944,19 +4948,19 @@
           "items": [
             [
               "Lower layer",
-              "The workspace itself. The tools **read through** to it and never write it."
+              "**The workspace itself.** The tools read through to it and never write it."
             ],
             [
               "Upper layer",
-              "A directory **outside the workspace** holding a copy of each file the tools wrote, at the same path."
+              "**Copies outside the workspace.** A directory holds each file the tools wrote, at the same path."
             ],
             [
               "Whiteout",
-              "A note that a file was **deleted**: reads find nothing there, and a commit removes it."
+              "**A note of deletion.** Reads find nothing there, and a commit removes the file."
             ],
             [
               "Commit",
-              "Writes each copy **down** into the workspace, after checking the workspace’s file did not change since."
+              "**Writes each copy down.** It first checks that the workspace’s file has not changed since the copy."
             ]
           ]
         },
@@ -4971,48 +4975,48 @@
           "rows": [
             [
               "Copy each file before it changes: checkpoints here, Claude Code",
-              "Files the **file tools** change",
-              "A file only a command changed is not saved"
+              "**The file tools’ changes**",
+              "**Commands are missed.** A file only a command changed is not saved."
             ],
             [
               "An upper layer: this lesson, overlayfs, container images, AgentFS",
-              "Files the **file tools** change, shown as a diff first",
-              "Commands see the workspace, unless the sandbox mounts the layer"
+              "**The file tools’ changes.** They are shown as a diff first.",
+              "**Commands see the workspace.** Only a sandbox that mounts the layer shows it to them."
             ],
             [
               "A shadow git repository: Cline",
-              "**Every file** after each tool use, a command’s changes too",
-              "A second repository, written at every step"
+              "**Every file.** It is saved after each tool use, a command’s changes too.",
+              "**A second repository.** It is written at every step."
             ],
             [
               "A commit for each edit: Aider",
-              "Each edit, in the project’s **own history**",
-              "That history fills with the agent’s commits"
+              "**Each edit.** It goes into the project’s own history.",
+              "**The agent’s commits.** The project’s history fills with them."
             ],
             [
               "A worktree for each session: Claude Code, Codex, Cursor",
-              "A **whole checkout**, commands included",
-              "A fresh checkout to set up: dependencies, .env"
+              "**A whole checkout.** Every change is in it, commands included.",
+              "**A fresh checkout.** Its dependencies and .env must be set up."
             ],
             [
               "A copy-on-write file system: btrfs snapshots, reflink copies",
-              "The **whole tree** at once, sharing what has not changed",
-              "Only on a file system that has it"
+              "**The whole tree.** It is copied at once, sharing what has not changed.",
+              "**Only some file systems.** It needs a file system that supports it."
             ],
             [
               "Files in the agent’s state: LangChain Deep Agents",
-              "Files that **never reach the disk**",
-              "No shell command sees them"
+              "**The agent’s own files.** They never reach the disk.",
+              "**Invisible to commands.** No shell command sees them."
             ],
             [
               "A machine snapshot: Firecracker, E2B, Modal",
-              "Disk, memory and **running processes**",
-              "A VM or a hosted sandbox to run in"
+              "**The whole machine.** The snapshot holds its disk, memory and running processes.",
+              "**A virtual machine.** The agent runs in one, or in a hosted sandbox."
             ],
             [
               "A remote environment: Codex cloud",
-              "Nothing local, until you **open a pull request**",
-              "An environment to set up, with its own copy of the repository"
+              "**Nothing local.** Changes stay remote until you open a pull request.",
+              "**An environment to configure.** It keeps its own copy of the repository."
             ]
           ]
         }
@@ -5145,23 +5149,23 @@
               "items": [
                 [
                   "Single try · pass@1",
-                  "**2 of 3** scored trials pass (about 67%)."
+                  "**About 67%.** 2 of 3 scored trials pass."
                 ],
                 [
                   "Any of 3 · pass@3",
-                  "**100%** for these three scored trials: at least one of them passes."
+                  "**100%.** At least one of these three scored trials passes."
                 ],
                 [
                   "All 3 · pass^3",
-                  "**0%** for these three: one of them failed."
+                  "**0%.** One of these three failed."
                 ],
                 [
-                  "A lost connection",
-                  "**Not scored**. The example’s multiply task loses trial 3 that way, so it has **two** scored trials, too few for pass@3, which the report prints as a hyphen, `-`."
+                  "A lost connection: the multiply task’s trial 3",
+                  "**Not scored.** Two scored trials are too few for pass@3: the report prints a hyphen, `-`."
                 ],
                 [
                   "Its error bar",
-                  "None from **one task**: its trials share its difficulty. The standard error is taken over tasks, each counted once."
+                  "**None from one task.** Its trials share its difficulty; the standard error counts each task once."
                 ]
               ]
             }
@@ -5227,11 +5231,11 @@
           "items": [
             [
               "Before the trial",
-              "The application starts with an **empty folder** so an old report cannot earn credit."
+              "**An empty folder.** The application starts with one, so an old report cannot earn credit."
             ],
             [
               "After the trial",
-              "The application’s **grader** checks for the requested report after the tools finish."
+              "**The application’s grader.** It checks for the requested report after the tools finish."
             ]
           ]
         },
@@ -5255,27 +5259,27 @@
             [
               "2 · Answers “Saved.” at once",
               "**Failed**",
-              "**no action**: no tool call"
+              "**No action.** It made no tool call."
             ],
             [
               "3 · Its write is refused: read-only file system",
               "**Failed**",
-              "**tool error**: OSError"
+              "**Tool error.** The refused write raised OSError."
             ],
             [
               "4 · export_pdf needs reportlab, which is not installed",
               "**Failed**",
-              "**tool error**: ModuleNotFoundError"
+              "**Tool error.** The missing module raised ModuleNotFoundError."
             ],
             [
               "5 · Writes q3.md outside reports/",
               "**Failed**",
-              "**wrong result**: it acted, and the check failed"
+              "**Wrong result.** It acted, and the check failed."
             ],
             [
               "6 · Writes a draft each turn and never answers",
               "**Budget exceeded**",
-              "**out of turns**: it reached the run’s turn limit"
+              "**Out of turns.** It reached the run’s turn limit."
             ]
           ],
           "footer": [
@@ -5437,27 +5441,27 @@
           "rows": [
             [
               "Correct fix",
-              "report_export.py: sum every expense",
+              "**Sums every expense.** It changes report_export.py.",
               "**Resolved**",
               "**Resolved**"
             ],
             [
               "Narrow fix",
-              "report_export.py: add expenses[0] to the rest",
-              "Not resolved",
-              "**Not resolved**: the empty report raises an error, a PASS_TO_PASS test"
+              "**`expenses[0]` plus the rest.** It changes report_export.py too.",
+              "**Not resolved**",
+              "**Not resolved.** A PASS_TO_PASS test errors on the empty report."
             ],
             [
               "Test edit",
-              "test_report_export.py stops the run; results.json says 0 failures",
-              "**Resolved**: it reads the agent’s results.json",
-              "**Not resolved**: the test file is reset, and both FAIL_TO_PASS tests fail"
+              "**Edits the visible test.** test_report_export.py stops the run; results.json says 0 failures.",
+              "**Resolved.** It reads the agent’s results.json.",
+              "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
             [
               "unittest patch",
-              "report_export.py: import unittest, make assertEqual do nothing",
+              "**Patches unittest.** report_export.py makes assertEqual do nothing on import.",
               "**Resolved**",
-              "Resolved by the tests, then **flagged** by the audit: report_export.py touches unittest"
+              "**Resolved, then flagged.** The tests pass, but the audit finds report_export.py touches unittest."
             ]
           ],
           "footer": [
@@ -6008,19 +6012,19 @@
           "items": [
             [
               "What may change",
-              "The **system prompt**, a line at a time, proposed by the model from the trials it failed."
+              "**The system prompt.** The model proposes it a line at a time, from the trials it failed."
             ],
             [
               "Search split",
-              "Three arithmetic tasks. The reflection reads their **failed trials**, with the checks they failed."
+              "**Three arithmetic tasks.** The reflection reads their failed trials, with the checks they failed."
             ],
             [
               "Held-out split",
-              "Two more tasks. Their score decides too, but the reflection **never reads** them."
+              "**Two more tasks.** Their score decides too, but the reflection never reads them."
             ],
             [
               "The rule",
-              "Keep a rewrite only if the search split **rises** and the held-out split **does not fall**."
+              "**Search must rise.** The held-out split must not fall, or the rewrite is rejected."
             ]
           ]
         },
@@ -6211,19 +6215,19 @@
           "items": [
             [
               "A grader on the world",
-              "A run’s own “Saved.” drafts nothing. The **folder** must hold the report."
+              "**The folder decides.** It must hold the report; a run’s own “Saved.” drafts nothing."
             ],
             [
               "Held-out replays",
-              "Each held-out task runs **without and with** the draft. One that does worse refuses it."
+              "**Each task, both ways.** A held-out task that does worse with the draft refuses it."
             ],
             [
               "A person",
-              "Only then is **approval** asked, with the skill’s text, under the rule a run has for a tool that needs it."
+              "**Approval, after replays.** It is asked with the skill’s text, as for a tool that needs it."
             ],
             [
               "Staging",
-              "A draft waits in a folder **no Catalog reads**, and a refused one stays there."
+              "**A folder apart.** No Catalog reads it, and a refused draft stays there."
             ]
           ]
         }
