@@ -121,7 +121,7 @@ Each phase links to its doc. For a first read, the [learning path](docs/learning
 | [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates with mail and a shared task list | [`53`](examples/53_agent_team.py) |
 | [22. Always-on agents](docs/phase22-always-on.md) | Wake on a schedule, an event or a finished child | [`57`](examples/57_always_on.py) |
 | [23. Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Learn prompts and skills from past runs; keep what a held-out check confirms | [`60`](examples/60_optimize_prompt.py) [`61`](examples/61_skills_from_experience.py) |
-| [24. Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve code, even the agent's own tool, against a grader it cannot reach | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) |
+| [24. Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve code, even the agent's own tool, against a grader it cannot reach; keep one of each kind in a MAP-Elites grid | [`62`](examples/62_evolve_program.py) [`63`](examples/63_self_edit.py) [`71`](examples/71_map_elites.py) |
 | [25. Benchmarks](docs/phase25-benchmarks.md) | Grade a patch, or the final state a run leaves | [`64`](examples/64_resolved.py) [`65`](examples/65_final_state.py) |
 
 Run an example by its file name, such as `uv run python -m examples.04_agent_loop`. All of them run offline except

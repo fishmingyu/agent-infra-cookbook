@@ -4,7 +4,8 @@ FunSearch, AlphaEvolve and the Darwin Gödel Machine in miniature. A model reads
 scores and answers with a diff; the child it makes is written to a directory of its own and run there under a
 sandbox: no network, a timeout, writes only to that directory, and the grader's files hidden where the sandbox
 can hide paths. A grader in this process reads what the run printed and scores it, stage by stage, or refuses
-it. Only a child every stage scores enters the archive; every child, kept or refused, is one line of the lineage.
+it. Only a child every stage scores can enter the program database, an `Archive` of everything kept or a MAP-Elites
+grid, `Elites`, of the best of each kind; every child, kept or refused, is one line of the lineage.
 
     evaluator = Evaluator(runs, sandbox, "program.py", "{python} -I program.py", hidden=(grader_dir,))
     seed = evaluator.evaluate(Candidate("c0", code), stages)
@@ -25,7 +26,7 @@ import shutil
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Hashable
 
 from agent.errors import TokenBudgetExceeded
 from agent.ext.budget import TokenLedger, usage_tokens
@@ -61,7 +62,7 @@ class Candidate:
     scores: dict[str, float] = field(default_factory=dict)  # stage name -> score, in the order the stages ran
     feedback: dict[str, object] = field(default_factory=dict)  # stage name -> what its grader said beside the score
     status: str = "proposed"  # then "kept" or "refused"
-    stage: str = ""     # the stage that refused it, or "diff" or "archive" when it never ran
+    stage: str = ""     # the stage that refused it; "diff" or "archive" if it never ran; "elite" if it lost its cell
     reason: str = ""
 
     @property
@@ -126,6 +127,7 @@ class Archive:
         self.children: dict[str, int] = {}  # candidate id -> children proposed from it
 
     def add(self, candidate: Candidate) -> None:
+        """Keep `candidate`, a kept one with a score; None, since every kept candidate enters (`size` may drop it)."""
         if candidate.score is None:
             raise ValueError(f"only a kept candidate with a score enters the archive, not {candidate.id}")
         self.candidates.append(candidate)
@@ -154,6 +156,54 @@ class Archive:
 
     def __iter__(self):
         return iter(self.candidates)
+
+
+class Elites:
+    """A MAP-Elites grid: the best candidate of each kind, and parents drawn evenly from the kinds.
+
+    `cell(candidate)` says which kind a kept candidate is, from what it did rather than how well: where a route
+    ends, how full a packing leaves its uploads, read from its feedback. Any hashable value names a cell. A
+    candidate takes an empty cell, or the cell of an elite it scores higher than, and stays out otherwise. Parents
+    are drawn from the occupied cells with equal weight, so a kind that scores low gets as many turns as the best
+    one: a stepping stone toward a better kind is kept and used, where a pool ranked by score loses it. This is
+    Mouret and Clune's MAP-Elites; AlphaEvolve's program database is inspired by it and by FunSearch's islands.
+    """
+
+    def __init__(self, cell: Callable[[Candidate], Hashable]):
+        self.cell = cell
+        self.cells: dict[Hashable, Candidate] = {}  # cell -> its elite, in the order the cells were first filled
+        self.children: dict[str, int] = {}  # candidate id -> children proposed from it, as Search counts them
+        self.graded: dict[str, str] = {}  # code -> the first candidate offered with it, kept or not
+
+    def add(self, candidate: Candidate) -> str | None:
+        """Make `candidate` its cell's elite; None when it is, or why it stays out: the elite that scores as high."""
+        if candidate.score is None:
+            raise ValueError(f"only a kept candidate with a score enters the grid, not {candidate.id}")
+        self.graded.setdefault(candidate.code, candidate.id)
+        where = self.cell(candidate)
+        elite = self.cells.get(where)
+        if elite is not None and elite.score >= candidate.score:
+            return f"cell {where} holds {elite.id}, which scores {elite.score:g}"
+        self.cells[where] = candidate
+        return None
+
+    def best(self) -> Candidate:
+        return max(self.cells.values(), key=lambda elite: elite.score)  # the first filled cell wins a tie
+
+    def copy_of(self, code: str) -> str | None:
+        """The first candidate offered with exactly this code, an elite or not: a child with it need not run again."""
+        return self.graded.get(code)
+
+    def choose(self, rng: random.Random, k: int = 1) -> list[Candidate]:
+        """Up to `k` elites of distinct cells, every occupied cell as likely as any other, whatever its score."""
+        elites = list(self.cells.values())
+        return rng.sample(elites, min(k, len(elites)))
+
+    def __len__(self) -> int:
+        return len(self.cells)
+
+    def __iter__(self):
+        return iter(sorted(self.cells.values(), key=lambda elite: -elite.score))
 
 
 @dataclass(frozen=True)
@@ -313,14 +363,16 @@ def write_lineage(path: Path, candidate: Candidate) -> None:
 class Search:
     """An evolutionary search: each step chooses parents, asks the model for a diff and grades the child.
 
-    `seed` is a candidate the evaluator kept; it starts the archive. `prompt(parents)` builds a request's
-    messages, and the diff in the answer applies to parents[0], the others being there to read. `parents` is how
-    many the archive chooses each step; 0 asks every time from the seed alone, which is independent sampling.
+    `seed` is a candidate the evaluator kept; it starts the archive, an `Archive` unless an `Elites` grid is
+    given. `prompt(parents)` builds a request's messages, and the diff in the answer applies to parents[0], the
+    others being there to read. `parents` is how many the archive chooses each step; 0 asks every time from the
+    seed alone, which is independent sampling.
     Steps are numbered from `first`, so two searches over one seed name their children apart.
     """
 
     def __init__(self, client, model: str, seed: Candidate, evaluator: Evaluator, stages: list[Stage],
-                 prompt: Callable[[list[Candidate]], list[dict]], *, parents: int = 2, archive: Archive | None = None,
+                 prompt: Callable[[list[Candidate]], list[dict]], *, parents: int = 2,
+                 archive: Archive | Elites | None = None,
                  lineage: Path | None = None, rng: int = 0, max_tokens: int = 512, prefix: str = "c", first: int = 1,
                  block: tuple[str, str] | None = EVOLVE_BLOCK):
         if parents < 0:
@@ -339,7 +391,8 @@ class Search:
     def step(self, client=None) -> Candidate:
         """Propose one child from the chosen parents, grade it, keep it if every stage scored it, and record it.
 
-        A diff that does not apply, or a child whose code the archive already holds, is refused before any run.
+        A diff that does not apply, or a child whose code the archive already holds, is refused before any run; a
+        child the grader kept is refused at `elite` when its cell in an `Elites` grid holds one that scores as high.
         """
         parents = self.archive.choose(self.rng, self.parents) if self.parents else [self.seed]
         text, tokens = propose(client or self.client, self.model, self.prompt(parents), max_tokens=self.max_tokens)
@@ -359,7 +412,9 @@ class Search:
             else:
                 self.evaluator.evaluate(child, self.stages)
         if child.status == "kept":
-            self.archive.add(child)
+            beaten = self.archive.add(child)
+            if beaten is not None:
+                child.status, child.stage, child.reason = "refused", "elite", beaten
         if self.lineage is not None:
             write_lineage(self.lineage, child)
         self.children.append(child)

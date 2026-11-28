@@ -95,8 +95,8 @@ sandbox, and graded by code that never trusts what the child says about itself.
    exactly once and lie between `# EVOLVE-BLOCK-START` and `# EVOLVE-BLOCK-END`,
    so the code around the block stays as the harness wrote it. A diff that does
    not apply is refused at `diff`.
-4. A child whose code the archive already holds is refused at `archive`,
-   before any run: there is nothing new to learn from it.
+4. A child whose code the archive already holds, or a grid has graded, is
+   refused at `archive`, before any run: there is nothing new to learn from it.
 5. The [`Evaluator`](../agent/ext/evolve.py) runs the child stage by stage, and
    the child is kept only if every stage scores it.
 6. A kept child enters the archive; every child, kept or refused, is appended
@@ -184,6 +184,81 @@ sampling makes 19 proposals and reaches 92.8%. Oved et al.
 was 5% or less on 12 of 15 task–method pairs once tokens were matched and scorer
 exploits removed. Report a search's tokens, not only its proposals.
 
+## One of each kind: MAP-Elites
+
+The four parts of AlphaEvolve's loop are each a piece of `Search`: the prompt
+sampler is `prompt(parents)`, the model answers through `propose`, the
+evaluators are the `Evaluator` and its stages, and the program database is the
+archive the parents come from. The `Archive` keeps every child the grader kept
+and draws a parent by score over one plus its children, as the Darwin Gödel
+Machine does. [AlphaEvolve's](https://arxiv.org/abs/2506.13131) program database
+is instead "inspired by a combination of the MAP elites algorithm and
+island-based population models", and [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve)
+keeps a MAP-Elites grid on each of its islands.
+
+[MAP-Elites](https://arxiv.org/abs/1504.04909) sorts what is kept by what it did,
+not by how well: the caller names the cell a candidate falls in, and the grid
+keeps the best candidate of each cell. A candidate takes an empty cell, or the
+cell of an elite it scores higher than, and stays out otherwise. A parent is
+drawn from the occupied cells with equal weight, so a kind that scores low gets
+as many turns as the best one. That is the point: on a problem where the way to
+the best answer first scores worse, a pool ranked by score keeps choosing the
+same trap, and a grid keeps the stepping stone that leads out of it.
+
+```python
+from agent.ext.evolve import Elites
+
+grid = Elites(lambda candidate: tuple(x // 2 for x in candidate.feedback["floor"]["end"]))
+search = Search(client, model, seed, evaluator, stages, prompt, parents=1, archive=grid)
+```
+
+A child the grader kept but whose cell holds an elite that scores as high is
+refused at `elite`, with the elite named, and stays in the lineage. The grid
+remembers every code it has graded, so a child that repeats a displaced or
+refused one is refused at `archive` before any run, as a copy is in an `Archive`.
+
+```bash
+uv run python -m examples.71_map_elites
+```
+
+The example evolves the route that carries the printed July report from the
+printer to the mail room, past a wall. The closest a route gets without going
+round the wall is right under the mail room, and every route round it starts by
+moving away. Both searches get 8,500 tokens, 38 proposals each, from the same
+scripted model, which extends a route toward the mail room when an open
+direction gets closer:
+
+```text
+Open archive: 38 proposals, 8,390 tokens, 30 routes kept
+  M.....
+  ####..
+  +11114
+  7.....
+  best a1: 1 U, ends at (0, 2), score 0.79
+  reached the mail room: no
+Grid: 38 proposals, 8,412 tokens, 6 routes kept
+  1.1.1.
+  ####..
+  1..11.
+  S.....
+  best g17: 1 U, 4 R, 1 U, 2 U, 5 L, ends at (0, 0), score 0.95
+  reached the mail room: g17, 1 U, 4 R, 1 U, 2 U, 5 L
+  its line: g17 ends at (0, 0) <- g12 ends at (4, 0) <- g11 ends at (4, 1) <- g9 ends at (4, 2) <- g1 ends at (0, 2)
+The same two searches on 100 more seeds, 8,500 tokens each, graded in this process
+  open archive: reached the mail room on 15 of 100
+  grid: reached the mail room on 67 of 100
+```
+
+A number is how many kept routes end on that square, `+` ten or more. The open
+archive's routes pile up under the wall. The grid's winner came from g9, at the
+wall's far end, which scored half what g1 did; in the grid it only had to beat
+g7 in its own block, while a pool ranked by score keeps drawing g1 and its kin. Each child of the two traced searches runs in the sandbox; the sweep
+grades the route itself in this process, the same walk the stage's grader does.
+The scripted model stands in for an LLM, so this measures the program database,
+not a model. On the bin-packing rule of example 62 a grid finds nothing a pool
+does not: there the best rule is a small change to best fit, and no kind that
+scores lower leads anywhere better.
+
 ## An agent that edits itself
 
 Example 63 evolves [`examples/amount_tool.py`](../examples/amount_tool.py),
@@ -226,6 +301,8 @@ every system that reports recursive self-improvement today:
   after the run; it cannot stop a child from reading one.
 - The archive refuses exact copies only; two rules that pack the same way in
   different words are both run.
+- A grid is only as good as its cells. The caller chooses what a kind is; cells
+  that do not separate the traps from the ways out keep nothing a pool would not.
 - A held-out split guards against tuning to the search split, not against an
   exploit: x1 would have passed a held-out check under the loose grader.
 - The lineage records every child, but nothing here reviews it. DGM's authors
@@ -238,9 +315,10 @@ every system that reports recursive self-improvement today:
 | `Candidate(id, code, parent, generation, inspirations, tokens, diff, scores, feedback, status, stage, reason)` | One version; `score` is the last stage's score of a kept one |
 | `apply_diff(code, diff, *, block=EVOLVE_BLOCK) -> str` | Apply SEARCH/REPLACE blocks; `DiffError` when one does not apply |
 | `Archive(size=None)` | `add`, `best`, `choose(rng, k)`, `copy_of(code)`; `children` counts each parent's children |
+| `Elites(cell)` | A MAP-Elites grid with the same methods; `add` returns why a candidate stays out, or None; `cells` maps each cell to its elite |
 | `Stage(name, files, grade, minimum)` | One stage of the cascade |
 | `Evaluator(root, sandbox, filename, command, *, hidden=(), timeout=10.0)` | `evaluate(candidate, stages)` and `run(candidate, stage)`; `hides` says whether `hidden` is out of reach |
-| `Search(client, model, seed, evaluator, stages, prompt, *, parents=2, ...)` | `step()` and `run(*, ledger=None, steps=None)`; `children` lists every child it proposed |
+| `Search(client, model, seed, evaluator, stages, prompt, *, parents=2, archive=None, ...)` | `step()` and `run(*, ledger=None, steps=None)`; `children` lists every child it proposed |
 | `propose(client, model, messages, *, max_tokens) -> (text, tokens)` | One request |
 | `write_lineage(path, candidate)` | Append one JSON line |
 
