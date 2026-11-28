@@ -161,3 +161,8 @@ Ask a question, share what you built on the runtime, or tell us which lesson los
 
 Contributions are welcome, and new lessons, phases and examples most of all. [CONTRIBUTING.md](CONTRIBUTING.md) says
 how to set up and which constraints a pull request keeps.
+
+## License
+
+[MIT](LICENSE). The book's fonts and icons keep their own licences:
+[the fonts' OFL](book/learn/lab-fonts-OFL.txt) and [Lucide's](book/learn/lucide-LICENSE.txt).

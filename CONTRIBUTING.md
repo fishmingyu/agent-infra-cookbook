@@ -4,6 +4,8 @@ Every contribution is welcome, from a typo to a new phase. New content is the mo
 from another agent worth teaching, a lesson that makes an idea click, an example that shows a failure, a reading
 that explains something better than we do. Keep to the constraints below and we will review it and help it land.
 
+What you contribute is released under the repository's [MIT License](LICENSE).
+
 If you are unsure where something belongs, ask on [Discord](https://discord.com/invite/AtrukE7Jpx) or open an issue
 first.
 
