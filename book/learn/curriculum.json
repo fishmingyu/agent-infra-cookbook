@@ -46,7 +46,7 @@
     {
       "id": "long-running",
       "label": "Long-Running Work",
-      "description": "Make dependencies explicit, check each step, recover the work and its approvals after a restart, and trace what each run did across processes.",
+      "description": "Verify each plan step before dependent steps run. Recover pending work and approvals after a restart, and trace a run across worker processes.",
       "milestone": "The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval.",
       "checkpoint": "Identify which report steps need verified prerequisites, and what the journal must hold so a restart repeats no effect."
     },
@@ -60,7 +60,7 @@
     {
       "id": "evaluation",
       "label": "Evaluation and Cost",
-      "description": "Check the environment and repeated outcomes, and hold the tokens runs spend to an allowance that every run shares.",
+      "description": "Grade repeated trials by checking the state each run leaves behind. Reserve tokens from a shared budget before each model request.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
     },
@@ -4636,15 +4636,15 @@
           "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
         }
       ],
-      "source": "agent/ext/evaluation/tracing.py",
+      "source": "agent/ext/long_running/tracing.py",
       "code": [
-        "agent/ext/evaluation/tracing.py::TraceJournal.span",
-        "agent/ext/evaluation/tracing.py::TraceJournal.admit_child",
+        "agent/ext/long_running/tracing.py::TraceJournal.span",
+        "agent/ext/long_running/tracing.py::TraceJournal.admit_child",
         "agent/ext/scheduling/children.py::ChildJournal.recover",
-        "agent/ext/evaluation/tracing.py::TraceJournal.activate_child",
-        "agent/ext/evaluation/tracing.py::TraceObserver.__call__",
-        "agent/ext/evaluation/tracing.py::TraceReceipt.outcome",
-        "agent/ext/evaluation/tracing.py::TraceJournal.recover"
+        "agent/ext/long_running/tracing.py::TraceJournal.activate_child",
+        "agent/ext/long_running/tracing.py::TraceObserver.__call__",
+        "agent/ext/long_running/tracing.py::TraceReceipt.outcome",
+        "agent/ext/long_running/tracing.py::TraceJournal.recover"
       ],
       "codeSteps": {
         "Save first": [

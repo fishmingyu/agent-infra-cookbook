@@ -1,1 +1,1 @@
-"""Evaluation and evidence: tasks and trials, coding benchmarks, budgets, traces and routing."""
+"""Evaluation and cost: tasks and trials, coding benchmarks, budgets and routing."""

@@ -143,9 +143,9 @@ agent/
     safety/         capabilities, and provenance for untrusted data
     scale/          skills and tool discovery, programs, asynchronous tools
     agents/         subagents, swarms, handoffs, teams, coordination
-    long_running/   durable tools and approvals, steering, plans, always-on agents
+    long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
-    evaluation/     tasks and trials, coding benchmarks, budgets, tracing, routing
+    evaluation/     tasks and trials, coding benchmarks, budgets, routing
     improve/        prompts, skills and programs kept against a grader
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs

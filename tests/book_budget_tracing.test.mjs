@@ -1,6 +1,3 @@
-// Shared Budget and Tracing show what examples/29_shared_budget.py and examples/36_tracing.py print. The figures'
-// ledger, spans and numbers are checked here against the examples run for real, and against the runtime's own words:
-// the states agent/ext/evaluation/tracing.py gives a span, and the refusals agent/ext/evaluation/budget.py raises.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -173,8 +170,7 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   for (const [key, n] of Object.entries(depth)) assert.equal(left[key] - left.runDone, n * (left.act1 - left.runDone), key);
   assert.ok(left.act1 > left.runDone);
   assert.ok(flowMarkup("tracing").match(/data-thing="act1">\s*<span class="flow-pill is-tree/), "a span is a row of a tree");
-  // Every state a span is drawn in is one agent/ext/evaluation/tracing.py gives a span, or open.
-  const states = new Set(read("agent/ext/evaluation/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
+  const states = new Set(read("agent/ext/long_running/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
     .map((word) => word.slice(1, -1)));
   for (const key of ["run", "runDone", "act1", "act1Done", "try1", "try1Done", "try2", "act2", "act2Done", "rerun",
     "rerunDone"]) {
@@ -209,7 +205,7 @@ import json, subprocess, sys, tempfile
 from pathlib import Path
 from agent import Agent, ScriptedClient
 from agent.ext.scheduling.children import ChildDefinition, ChildJournal
-from agent.ext.evaluation.tracing import TraceHook, TraceJournal
+from agent.ext.long_running.tracing import TraceHook, TraceJournal
 from examples._offline import budget_chat
 
 def journal(root, respond):
@@ -295,7 +291,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import import_module
 from pathlib import Path
 from threading import Thread
-from agent.ext.evaluation.tracing import TraceJournal
+from agent.ext.long_running.tracing import TraceJournal
 from examples._offline import budget_chat, request_evidence_replies
 
 configuration = import_module('examples.36_tracing').configuration

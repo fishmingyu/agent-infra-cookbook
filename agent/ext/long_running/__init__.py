@@ -1,1 +1,1 @@
-"""Long-running work: durable tool journals and approvals, steering, plans and always-on agents."""
+"""Long-running work: durable tool journals and approvals, steering, plans, always-on agents and traces."""
