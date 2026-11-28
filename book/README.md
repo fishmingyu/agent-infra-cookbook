@@ -71,5 +71,6 @@ node --test tests/book_*.test.mjs
 Read the [teaching design](../docs/learning-design.md) and
 [maintenance reference](../docs/reference/learning-book.md) before adding a question.
 
-This setup performs no deployment. Every link in the output is relative, so
-`book/html` can be served from any path, such as a project Pages site.
+Every link in the output is relative, so `book/html` can be served from any path.
+The `pages` workflow ([pages.yml](../.github/workflows/pages.yml)) builds it from `main` after
+each merge and publishes it on the repository's GitHub Pages site, under its project path.
