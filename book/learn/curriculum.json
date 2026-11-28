@@ -1188,7 +1188,7 @@
           "title": "What a change costs",
           "columns": [
             "A change",
-            "What the provider reads again"
+            "What is read again"
           ],
           "rows": [
             [

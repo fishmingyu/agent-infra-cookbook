@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, rowName, tableShares,
+import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, NARROW_MOST, rowName, tableShares,
   verdictColumn, verdictShare } from "../book/learn/lesson-resources.mjs";
 import { plain } from "../book/learn/text.mjs";
 
@@ -164,6 +164,18 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
     assert.ok(narrow <= Math.round(name * 1.5), key);
     assert.ok((100 - narrow - verdict) / (block.columns.length - 2) >= narrow / 2, key);
   }
+  // Every table's names, where it is narrow, take half as much again and never more than two fifths, so the values
+  // keep more of the table than the names: Caching's took 51% of a phone's table at 34% × 1.5, which broke "Only the
+  // new message" and its heading over two lines at 360 (R10C-03).
+  for (const [key, block] of Object.entries(tables)) {
+    const narrow = Number(tableShares(block).match(/--name-narrow: (\d+)%/)?.[1]);
+    assert.ok(narrow <= NARROW_MOST && narrow <= Math.round(nameShare(block) * 1.5), `${key}: ${narrow}`);
+    if (!verdictShare(block)) assert.equal(narrow, Math.min(Math.round(nameShare(block) * 1.5), NARROW_MOST), key);
+  }
+  assert.equal(NARROW_MOST, 40);
+  const cachingTable = Object.entries(tables).find(([key]) => key.startsWith("caching: "))[1];
+  assert.ok(nameShare(cachingTable) * 1.5 > 40);
+  assert.match(tableShares(cachingTable), /--name-narrow: 40%$/);
   // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
   // the model frozen." needs. Trajectory's "Outcome" takes what "Budget exceeded" needs, and its trials, beside one
   // column of records, stand on one line (R9-C3).

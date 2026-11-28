@@ -353,7 +353,8 @@ rules:
   the first column's name on a small line of its own, the row's name under it as the block's title (`body`, 600)
   with its detail under that, then each value under the name of its column (`xs`, `muted`), its lead and detail kept;
   where every value is a few words, two stand side by side. A heading is never run into the row's name, where the two
-  would read as one phrase. In a pair, or on a phone, a table's row names take half as much again of its width.
+  would read as one phrase. In a pair, or on a phone, a table's row names take half as much again of its width, never
+  more than two fifths, so its values keep the larger part.
 - Under 600px a flow figure's metrics stand two to a row, an odd last one across the row, so three or four take two
   rows over the stage.
 - Text in a box with a ground of its own never runs past it. Structured Output's generated JSON keeps 12px at its

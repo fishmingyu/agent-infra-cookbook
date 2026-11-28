@@ -120,13 +120,15 @@ export function verdictShare(block) {
 }
 
 // A table's shares, as its style. Where the table is narrow, in a pair or a narrow column (lead-ins.css), its names
-// take half as much again, and beside a verdict at most half of what the verdict leaves (`--name-narrow`), so the
-// verdict's grounds keep as much room as the names.
+// take half as much again, never more than two fifths (`--name-narrow`), so the values keep more of the table than
+// the names, and beside a verdict at most half of what the verdict leaves, so its grounds keep as much as the names.
+// Caching's names took 51% of a phone's table at 34% × 1.5, its leads broken over two lines (R10C-03).
+export const NARROW_MOST = 40;
 export function tableShares(block) {
   const name = nameShare(block), verdict = verdictShare(block);
-  if (!verdict) return `--name-share: ${name}%`;
-  const narrow = Math.min(Math.round(name * 1.5), Math.floor((100 - verdict) / 2));
-  return `--name-share: ${name}%; --verdict-share: ${verdict}%; --name-narrow: ${narrow}%`;
+  const narrow = Math.min(Math.round(name * 1.5), NARROW_MOST, verdict ? Math.floor((100 - verdict) / 2) : 100);
+  return verdict ? `--name-share: ${name}%; --verdict-share: ${verdict}%; --name-narrow: ${narrow}%`
+    : `--name-share: ${name}%; --name-narrow: ${narrow}%`;
 }
 
 // Every value of a table, and of its total, is a few words, so on a phone two stand side by side.
