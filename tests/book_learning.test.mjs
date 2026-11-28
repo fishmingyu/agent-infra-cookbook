@@ -64,12 +64,15 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("handoffs")).id, "coordination");
   assert.equal(nextLesson(lessons, lesson("coordination")).id, "teams");
   assert.equal(nextLesson(lessons, lesson("teams")).id, "planning");
-  // Long-running work's deep dives follow Planning; Coding Agents comes before Evaluation: its two core lessons,
-  // then its deep dives.
+  // Long-running work's deep dives follow Planning and end on Tracing, which needs Durable Execution; Coding Agents
+  // comes before Evaluation and Cost: its two core lessons, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
   assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
   assert.equal(nextLesson(lessons, lesson("steering")).id, "always-on");
-  assert.equal(nextLesson(lessons, lesson("always-on")).id, "workspace");
+  assert.equal(nextLesson(lessons, lesson("always-on")).id, "tracing");
+  assert.equal(nextLesson(lessons, lesson("tracing")).id, "workspace");
+  assert.equal(lesson("tracing").group, "long-running");
+  assert.equal(nextLesson(lessons, lesson("budget")).id, "optimize");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");
   assert.equal(nextLesson(lessons, lesson("layers")).id, "eval");
@@ -296,8 +299,8 @@ test("the runtime map links every question", () => {
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "injection", "discovery", "coordination", "durable", "approvals", "workspace", "testloop",
-     "commands", "checkpoints", "trajectory", "final-state", "budget", "tracing", "optimize", "experience"]);
+     "capabilities", "sandbox", "injection", "discovery", "coordination", "durable", "approvals", "tracing", "workspace",
+     "testloop", "commands", "checkpoints", "trajectory", "final-state", "budget", "optimize", "experience"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);

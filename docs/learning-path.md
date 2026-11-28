@@ -20,8 +20,8 @@ two kinds of lesson:
   to its own prompt and code that a fixed evaluator must accept.
 - **Optional deep dives:** 28 lessons, marked with an asterisk, on
   streaming, retries, structured output, prompt caching, branches, search indexes, memory, isolation levels, tool
-  search, tool programs, async tools, handoffs, coordination, agent teams, recovery, steering, always-on agents,
-  commands, checkpoints, workspace layers, grading by final state, a shared token budget, tracing, skills from experience and an agent that
+  search, tool programs, async tools, handoffs, coordination, agent teams, recovery, steering, always-on agents, tracing,
+  commands, checkpoints, workspace layers, grading by final state, a shared token budget, skills from experience and an agent that
   edits its own tool. A reader may skip any of them.
 
 The course starts with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
@@ -45,7 +45,7 @@ project or live model.
 | 6. Multi-agent | Workers draft report sections in parallel, a policy question reaches the agent that can answer it, and one revision controls the published report. |
 | 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
 | 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
-| 9. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
+| 9. Evaluation and cost | The assistant’s success is checked against the saved report and its execution evidence. |
 | 10. Self-improvement | The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on. |
 
 Every stage but Tools at Scale has at least one core question, and a stage's deep dives come after its core
@@ -118,17 +118,17 @@ owning guide.
 | 31. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
 | 32. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
 | 33. Always-On Agents | Deep dive | [Phase 22 · Always-on agents](phase22-always-on.md) |
-| 34. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 35. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 36. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
-| 37. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
-| 38. Workspace Layers | Deep dive | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 39. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 40. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 41. Resolved | Core | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
-| 42. Final State | Deep dive | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
-| 43. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 44. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 34. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 35. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 36. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 37. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 38. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 39. Workspace Layers | Deep dive | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 40. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 41. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 42. Resolved | Core | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
+| 43. Final State | Deep dive | [Phase 25 · Benchmarks](phase25-benchmarks.md) |
+| 44. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
 | 45. Optimize the Prompt | Core | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
 | 46. Skills From Experience | Deep dive | [Phase 23 · Prompts and skills from experience](phase23-prompts-and-skills.md) |
 | 47. Evolve a Program | Core | [Phase 24 · Evolve programs and tools](phase24-evolve-programs.md) |

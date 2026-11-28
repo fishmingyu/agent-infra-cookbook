@@ -46,7 +46,7 @@
     {
       "id": "long-running",
       "label": "Long-Running Work",
-      "description": "Make dependencies explicit, check each step, and recover the work and its approvals after a restart.",
+      "description": "Make dependencies explicit, check each step, recover the work and its approvals after a restart, and trace what each run did across processes.",
       "milestone": "The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval.",
       "checkpoint": "Identify which report steps need verified prerequisites, and what the journal must hold so a restart repeats no effect."
     },
@@ -59,8 +59,8 @@
     },
     {
       "id": "evaluation",
-      "label": "Evaluation",
-      "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
+      "label": "Evaluation and Cost",
+      "description": "Check the environment and repeated outcomes, and hold the tokens runs spend to an allowance that every run shares.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
     },
@@ -4619,6 +4619,103 @@
       "referenceLabel": "Phase 22 · Always-on agents"
     },
     {
+      "id": "tracing",
+      "group": "long-running",
+      "title": "Tracing",
+      "short": "Tracing",
+      "summary": "Record what each run did as spans that outlive a restart.",
+      "minutes": 6,
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
+      "concepts": [
+        {
+          "title": "A retry is a span of its own",
+          "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
+        },
+        {
+          "title": "Two ids and nothing more",
+          "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
+        }
+      ],
+      "source": "agent/ext/evaluation/tracing.py",
+      "code": [
+        "agent/ext/evaluation/tracing.py::TraceJournal.span",
+        "agent/ext/evaluation/tracing.py::TraceJournal.admit_child",
+        "agent/ext/scheduling/children.py::ChildJournal.recover",
+        "agent/ext/evaluation/tracing.py::TraceJournal.activate_child",
+        "agent/ext/evaluation/tracing.py::TraceObserver.__call__",
+        "agent/ext/evaluation/tracing.py::TraceReceipt.outcome",
+        "agent/ext/evaluation/tracing.py::TraceJournal.recover"
+      ],
+      "codeSteps": {
+        "Save first": [
+          [
+            "span = self.start(name, **options)",
+            "token = _CURRENT.set(span.context)"
+          ],
+          "before_admit=lambda: self.remember(self._child_key(children, request_id)))",
+          "span.finish('ok')"
+        ],
+        "Attempts": [
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
+          [
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
+          ]
+        ],
+        "Start again": [
+          "status = 'completed' if record else ('queued' if safe else 'uncertain')",
+          "parent = self.parent(key)",
+          "with self.span('child.activation', parent=parent,",
+          "span.finish(state, {'child_status': status",
+          [
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
+          ]
+        ],
+        "Close": [
+          "self._finish(id, revision, 'interrupted'"
+        ]
+      },
+      "doc": "docs/reference/tracing.md",
+      "example": "uv run python -m examples.36_tracing",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a subprocess joins the trace",
+          "note": "Monitoring",
+          "href": "https://code.claude.com/docs/en/monitoring-usage"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: a span stays open until ended",
+          "note": "Chord telemetry",
+          "href": "https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/src/telemetry.ts"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: every step of a run, traced",
+          "note": "LangSmith Observability",
+          "href": "https://docs.langchain.com/oss/python/langgraph/observability"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "subagents",
+        "durable"
+      ],
+      "project": "Find, after a crash, which report worker was doing what and for whom.",
+      "referenceLabel": "API reference · Cross-process traces"
+    },
+    {
       "id": "workspace",
       "group": "coding",
       "title": "Workspace Tools",
@@ -5936,103 +6033,6 @@
       ],
       "project": "Give the report job one allowance that the assistant and its workers all draw on.",
       "referenceLabel": "API reference · Shared model budget"
-    },
-    {
-      "id": "tracing",
-      "group": "evaluation",
-      "title": "Tracing",
-      "short": "Tracing",
-      "summary": "Record what each run did as spans that outlive a restart.",
-      "minutes": 6,
-      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
-      "concepts": [
-        {
-          "title": "A retry is a span of its own",
-          "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
-        },
-        {
-          "title": "Two ids and nothing more",
-          "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
-        }
-      ],
-      "source": "agent/ext/evaluation/tracing.py",
-      "code": [
-        "agent/ext/evaluation/tracing.py::TraceJournal.span",
-        "agent/ext/evaluation/tracing.py::TraceJournal.admit_child",
-        "agent/ext/scheduling/children.py::ChildJournal.recover",
-        "agent/ext/evaluation/tracing.py::TraceJournal.activate_child",
-        "agent/ext/evaluation/tracing.py::TraceObserver.__call__",
-        "agent/ext/evaluation/tracing.py::TraceReceipt.outcome",
-        "agent/ext/evaluation/tracing.py::TraceJournal.recover"
-      ],
-      "codeSteps": {
-        "Save first": [
-          [
-            "span = self.start(name, **options)",
-            "token = _CURRENT.set(span.context)"
-          ],
-          "before_admit=lambda: self.remember(self._child_key(children, request_id)))",
-          "span.finish('ok')"
-        ],
-        "Attempts": [
-          "parent = self.parent(key)",
-          "with self.span('child.activation', parent=parent,",
-          [
-            "span = self.journal.start(self.label, parent=self.parent,",
-            2
-          ],
-          [
-            "state = 'response' if kind in ('response', 'stream_complete')",
-            "local=lambda: self.span.finish(state"
-          ]
-        ],
-        "Start again": [
-          "status = 'completed' if record else ('queued' if safe else 'uncertain')",
-          "parent = self.parent(key)",
-          "with self.span('child.activation', parent=parent,",
-          "span.finish(state, {'child_status': status",
-          [
-            "span = self.journal.start(self.label, parent=self.parent,",
-            2
-          ],
-          [
-            "state = 'response' if kind in ('response', 'stream_complete')",
-            "local=lambda: self.span.finish(state"
-          ]
-        ],
-        "Close": [
-          "self._finish(id, revision, 'interrupted'"
-        ]
-      },
-      "doc": "docs/reference/tracing.md",
-      "example": "uv run python -m examples.36_tracing",
-      "reading": [
-        {
-          "source": "Claude Code",
-          "title": "Claude Code: a subprocess joins the trace",
-          "note": "Monitoring",
-          "href": "https://code.claude.com/docs/en/monitoring-usage"
-        },
-        {
-          "source": "Pi",
-          "title": "Pi: a span stays open until ended",
-          "note": "Chord telemetry",
-          "href": "https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/src/telemetry.ts"
-        },
-        {
-          "source": "LangGraph",
-          "title": "LangGraph: every step of a run, traced",
-          "note": "LangSmith Observability",
-          "href": "https://docs.langchain.com/oss/python/langgraph/observability"
-        }
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "subagents",
-        "durable"
-      ],
-      "project": "Find, after a crash, which report worker was doing what and for whom.",
-      "referenceLabel": "API reference · Cross-process traces"
     },
     {
       "id": "optimize",
