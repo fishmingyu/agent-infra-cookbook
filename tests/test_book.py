@@ -195,6 +195,13 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     numbers = lesson_numbers(pages)
     assert [numbers[page['id']] for page in pages[:4]] == ['01', '02-a', '02-b', '03']
     assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
+    # The counts the guide states are the course's own: a lesson added or moved fails here until the guide follows.
+    core = [page for page in pages if page['path'] != 'deep-dive']
+    minutes = round(sum(page['minutes'] for page in core), -1)
+    assert f"one course of {len(pages)} lessons in ten stages" in guide
+    assert f"They are numbered 01 to {numbers[pages[-1]['id']][:2]}:" in guide
+    assert f"**Core lessons:** {len(core)} lessons, the introduction and {len(core) - 1} more, about {minutes}" in guide
+    assert f"**Optional deep dives:** {len(pages) - len(core)} lessons" in guide
     for position, lesson in enumerate(pages):
         assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide
         if 'parent' in lesson:

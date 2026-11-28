@@ -2,7 +2,7 @@
 // licence, and a count's noun takes its plural. What a person or a model says, a task and a line a program prints
 // are quoted as they are: such a line in a film's label is listed in SAID below and left as written.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
 import { flowStages, hasFlow } from "../book/learn/flow.mjs";
@@ -102,22 +102,20 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
   assert.deepEqual(wrong, []);
 });
 
-test("the design notes and the reference name the lessons with resources by the numbers the book shows", async () => {
-  const { lessonNumber } = await import("../book/learn/learning-path.mjs");
-  const pages = [course.introduction, ...course.lessons];
-  const numbers = course.lessons.filter((lesson) => lesson.resources?.length).map((lesson) => Number(lessonNumber(pages, lesson)));
-  // Use a range for three or more consecutive lessons.
-  const runs = [];
-  for (const n of numbers) {
-    const last = runs.at(-1);
-    if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
-  }
-  const pad = (n) => String(n).padStart(2, "0");
-  const named = runs.flatMap(([a, b]) => b - a >= 2 ? [`${pad(a)}–${pad(b)}`] : b > a ? [pad(a), pad(b)] : [pad(a)]);
-  const list = `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
-  for (const doc of ["DESIGN.md", "docs/learning-design.md", "docs/reference/learning-book.md"]) {
+// How many lessons there are, and which number each has, move whenever a lesson is added or split, so a document names
+// lessons by title and the book works the counts out from the curriculum. The learning path guide states its counts,
+// and tests/test_book.py checks them against the curriculum.
+test("no document writes down a lesson count or a run of lesson numbers", () => {
+  const COUNT = /\b(?:\d+|(?:twenty|thirty|forty|fifty|sixty)(?:-\w+)?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\s+(?:lessons|questions)\b/i;
+  // "Lessons 06, 10 and 13", "lessons 1–17", "(06, 10, …)"; a single "lesson 02-b" names one lesson and stays.
+  const RUN = /\blessons?\s+\d{1,2}(?:-[a-h])?(?:(?:, |,? and |–| to )\d{1,2}(?:-[a-h])?)+|\(\d{2}(?:–\d{2})?, \d{2}/i;
+  const docs = ["README.md", "CONTRIBUTING.md", "DESIGN.md", "book/README.md",
+    ...readdirSync(new URL("../docs", import.meta.url), { recursive: true }).filter((name) => name.endsWith(".md"))
+      .map((name) => `docs/${name}`)];
+  for (const doc of docs) {
     const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8").replace(/\s+/g, " ");
-    assert.ok(text.includes(list), `${doc} names the lessons with resources as ${list}`);
+    if (doc !== "docs/learning-path.md") assert.doesNotMatch(text, COUNT, doc);
+    assert.doesNotMatch(text, RUN, doc);
   }
 });
 

@@ -31,11 +31,13 @@ function isComplete(lesson, progress) {
   return lesson.path === "introduction" ? Boolean(progress.introDone) : progress.completed.includes(lesson.id);
 }
 
-// The course is one line: every lesson in order, the optional deep dives counted as the core lessons are.
+// The course is one line: every lesson in order, the optional deep dives counted as the core lessons are. The parts
+// of a unit share its number, so `numbers`, the last lesson's number, is smaller than `total` when the course has one.
 export function pathProgress(lessons, progress) {
   return {
     completed: lessons.filter((lesson) => isComplete(lesson, progress)).length,
     total: lessons.length,
+    numbers: lessons.filter((lesson) => !lesson.parent).length,
     minutes: lessons.reduce((total, lesson) => total + lesson.minutes, 0),
   };
 }

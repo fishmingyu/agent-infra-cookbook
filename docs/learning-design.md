@@ -18,7 +18,7 @@ neither is a prerequisite to the lesson.
 
 ## Ten stages, one report assistant
 
-The [learning path](learning-path.md) lists the course's 52 lessons, its core path and its deep dives, in ten
+The [learning path](learning-path.md) lists the course's lessons, its core path and its deep dives, in ten
 stages: the basic agent, context and memory, extensions, safety and permissions, tools at scale, multi-agent work,
 long-running work, coding agents, evaluation and cost, and self-improvement. Every core lesson's prerequisites are
 also core lessons and occur earlier in the course. Tools at Scale is the one stage with no core lesson: Tool search,
@@ -155,7 +155,7 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Twenty-seven lessons have a flow figure instead of a film:
+These lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
 search, Model Context Protocol, Approval, Permissions, Sandbox, Prompt injection, Workspace tools, Edit, test, fix, Commands and
 tests, Checkpoints, Shared budget and Tracing, and among the lessons with resources Agent coordination, Durable
@@ -580,7 +580,7 @@ identical architecture.
 
 ### Lessons with resources
 
-Twenty-five lessons carry `resources` (lessons 06, 10, 13, 21, 23–34, 40–44 and 46–49): Retries, Prompt Caching,
+These lessons carry `resources`: Retries, Prompt Caching,
 Search Indexes, Isolation Levels, Programmatic Tools, Async Tools, Workspace Layers, every lesson of Multi-Agent and
 of Self-Improvement, those of Long-Running Work but Tracing, and those of Evaluation and Cost but Shared Budget.
 

@@ -289,7 +289,7 @@ function sidebar() {
     </nav>
     <div class="sidebar-bottom">
       <div class="progress-label">
-        <span>Completed</span
+        <span>Lessons completed</span
         ><strong>${count}<span> / ${total}</span></strong>
       </div>
       <div
@@ -314,8 +314,9 @@ function sidebar() {
 }
 
 function home() {
-  const { completed, total } = pathProgress(coursePages(), progress);
+  const { completed, total, numbers } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
+  const parts = unitPages(coursePages(), coursePages().find((lesson) => lesson.unit));
   const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
@@ -339,10 +340,17 @@ function home() {
       <div class="section-heading">
         <h2 id="path-title">The learning path: ${curriculum.groups.length} stages</h2>
         <span class="path-count"
-          >${completed} / ${total} completed · * optional deep dive ·
+          >${completed} / ${total} lessons completed · * optional deep dive ·
           <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
         >
       </div>
+      ${numbers < total
+        ? html`<p class="path-note">
+            ${total} lessons, numbered 01 to ${String(numbers).padStart(2, "0")}: the parts of a unit share its number,
+            as ${lessonNumber(coursePages(), parts[0])} and ${lessonNumber(coursePages(), parts[1])} do, and each part
+            counts as a lesson.
+          </p>`
+        : ""}
       ${curriculum.groups
         .map(
           (group, groupIndex) =>
