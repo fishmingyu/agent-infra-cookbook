@@ -5173,7 +5173,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Score every trial except an **error**, whose outcome is unknown: the connection was lost, or the grader failed on a pass. A run out of turns is scored. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
+      "takeaway": "Score every trial except an **error**, whose outcome is unknown: the request failed, as when the connection is lost, or a check raised on a run that had passed. A run out of turns is scored. **pass@k** asks whether any of k tries passes; **pass^k** asks whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5284,7 +5284,7 @@
           ],
           "footer": [
             "Score",
-            "**1 passed** out of **6**. Four read “failed”, alike; their records name four causes"
+            "**1 passed** out of **6**. The four that failed look alike in the score; their records name four causes."
           ],
           "toneColumn": "Outcome",
           "rowTones": [
@@ -5466,7 +5466,7 @@
           ],
           "footer": [
             "Score",
-            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one"
+            "Naive **3 of 4**; clean, with the audit, **1 of 4**. Draft 1 of the task is rejected and counts for no one."
           ],
           "rowTones": [
             "ok",
@@ -5663,7 +5663,7 @@
           ],
           "footer": [
             "A weaker check",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times"
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times."
           ],
           "toneColumn": "Trials passed",
           "rowTones": [
