@@ -3,7 +3,7 @@
 Steering changes the current work at the next request boundary. A follow-up
 waits until the assistant has produced a valid final answer and no steering is
 waiting. Neither mode interrupts a tool batch or injects tokens into a response.
-Both are actual user inputs, distinct from background notices and branch notes.
+Both are user inputs, distinct from background notices and branch notes.
 
 Compare the queue, the two gates and the stored conversation:
 
@@ -134,7 +134,7 @@ at a time. All three pages were read on 2026-11-26.
 
 Run `uv run python -m examples.38_interactive_inputs`. The always-offline
 [example](../../examples/38_interactive_inputs.py) pauses after initial history
-delivery, reopens the conversation and runs actual fixture tools. It records
+delivery, reopens the conversation and runs fixture tools. It records
 one root receipt, one steering receipt, then one follow-up receipt.
 
 [Tests](../../tests/test_inputs.py) cover sync/stream equivalence, schema rejection,

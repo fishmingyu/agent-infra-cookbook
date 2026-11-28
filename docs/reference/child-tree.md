@@ -28,7 +28,7 @@ Opening, listing, resolving names and reading outcomes never dispatch or repair
 work. Definitions, versions, hooks, current identity, clients, approval and replay
 consent remain host configuration and are reinstalled after restart.
 
-A model-facing caller is bound to its actual member and activation revision.
+A model-facing caller is bound to its member and activation revision.
 Names resolve to ids before checking authority. A stale activation cannot keep
 using cached delegation tools; replacing an agent with the same member id does
 not inherit the old invocation's authority. Root callers are bound to explicit
@@ -44,7 +44,7 @@ the tree copies them into a deduplicated destination outbox. The same durable
 recipient Session confirms delivery through typed notice metadata. A failed save
 does not acknowledge a result; a save-before-ack restart does not append it twice.
 An inherited receipt in another branch cannot acknowledge the original target.
-The model-facing report includes the original request id, actual requester,
+The model-facing report includes the original request id, requester,
 member path and current admission-closed flag. A known answer delivered after
 closure retains that closure context; its completion status grants no new authority.
 
@@ -86,7 +86,7 @@ tools in each descendant request through a hook. Definition hooks run afterward
 and can narrow tools or deny calls. `ToolRegistry.with_tools` retains the source
 executor, result limits and restricted visibility; composition cannot bypass a
 custom host execution policy. Child inboxes compose the definition's existing
-inbox with tree delivery, using the actual owned DurableSession.
+inbox with tree delivery, using the owned DurableSession.
 
 Definitions and their clients must support the concurrency the host selects.
 Pass current `context`, client and model options again for each activation.
@@ -104,10 +104,10 @@ resolve only within this tree. Canonical ids take precedence if a reference is
 also a path. Resolution grants no cancellation authority. Peer sends preserve
 the real requester and remain queued until explicit host dispatch.
 
-The root binding persists the actual BranchJournal path and journal id. A
+The root binding persists the BranchJournal path and journal id. A
 copied SQLite file retains ids but cannot acknowledge the owned destination.
 A root inbox acknowledges only matching tree/target notice metadata already
-saved in that actual recipient. An inherited marker in another branch cannot
+saved in that recipient. An inherited marker in another branch cannot
 acknowledge A's delivery. Unsaved reads are never acknowledgment evidence.
 
 ## Interrupted ownership and stopped capacity
@@ -130,8 +130,8 @@ outcome is stored, so storage that blocks cannot extend it. Normal
 completion releases its slot; an exception holds capacity and advances the slot
 revision. Even a failure to store that hold cannot renew cached tools: their
 process-local invocation Event is already cleared. The original failure and its
-actual `error.run` remain primary when available, with cleanup errors chained.
-An outcome storage error after a completed Agent run carries that actual Run.
+`error.run` remain primary when available, with cleanup errors chained.
+An outcome storage error after a completed Agent run carries that Run.
 
 After stopping/joining the old owner, inspect `slots()` and call
 `recover(slot_id, revision, actor=..., reason=...)`. The exact nonnegative
@@ -154,7 +154,7 @@ retention policy. Use one coordinating host, without cross-host lease claims.
 ## Source scope and evidence
 
 Run `uv run python -m examples.39_child_tree`. The
-[example](../../examples/39_child_tree.py) runs actual local fixture tools and
+[example](../../examples/39_child_tree.py) runs local fixture tools and
 records five scripted model requests, one sample read and a measured activation
 peak of one. The reviewer becomes idle before its checker runs. A later request
 from B consumes the checker's saved evidence without repeating its tool effect.

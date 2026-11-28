@@ -1,11 +1,11 @@
 # Benchmarks
 
 What the agent benchmarks are, how each grades a task, what went wrong with them
-and what fixed it, as of 2026-11-26. [Phase 25](../phase25-benchmarks.md) builds
+and what fixed it, as of 2026-11-27. [Phase 25](../phase25-benchmarks.md) builds
 the two graders they use, for a coding task and for the state a run leaves, and
 the lessons Resolved and Final State in the book teach them.
 
-Every linked page was opened on 2026-11-26. A score is the source's claim, not a
+Every linked page was opened on 2026-11-26 or 2026-11-27. A score is the source's claim, not a
 measurement of this repository; a vendor's score uses its own harness and effort
 setting. A date is the source's own. Where a page has no date, the entry says so.
 
@@ -15,7 +15,7 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 | --- | --- | --- | --- | --- | --- | --- |
 | SWE-bench | Jimenez, Yang et al., Oct 2023 | issue + Python repo at base commit → patch | FAIL_TO_PASS and PASS_TO_PASS tests in Docker | 2,294 (Lite 300) | none | superseded |
 | SWE-bench Verified | OpenAI, Aug 2024 | the same, human-screened | the same | 500 | none | dropped by OpenAI (Feb 2026); Epoch: Flawed |
-| Multimodal / Multilingual / Multi-SWE-bench | Oct 2024 / 2025 / Apr 2025 | JS visual issues / 9 languages / 7 languages | tests | 617 / 300 / 1,632 | none | niche |
+| Multimodal / Multilingual / Multi-SWE-bench | Oct 2024 / undated / Apr 2025 | JS visual issues / 9 languages / 7 languages | tests | 617 / 300 / 1,632 | none | niche |
 | SWE-bench-Live, SWE-rebench | Microsoft, Nebius, May 2025 | issues mined continuously | tests, validated by repeated runs | 1,319+; rolling windows | issue dated after the model | the fresh-task forms |
 | SWE-Lancer | OpenAI, Feb 2025 | Upwork jobs; manager decisions | end-to-end browser tests; the manager's real choice | 1,488 ($1M) | private holdout | little used |
 | SWE-bench Pro | Scale AI, Sep 2025 | rewritten issue + requirements, 4 languages | F2P/P2P in Docker | 1,865 (731 public) | copyleft repos, 1,134 private | Epoch: Flawed |

@@ -24,7 +24,7 @@ loop's `inbox` hook, a request hook that adds tools through
 | `max_turns` | Each teammate run's model requests. A positive integer. |
 | `approve(name, call)` | Decides a teammate's call that needs approval, from the thread that runs the lead. Only `True` approves. Without it, such calls are rejected. |
 | `on_deliver(record)` | Called from the recipient's thread once per delivered message, after its Session holds it. An exception from it is ignored. |
-| `params` | Join every teammate run, such as `client` or `context`. `session`, `cancel`, `inbox`, `hooks` and `approve` raise `ValueError`: the team sets them. |
+| `params` | Join every teammate run, such as `client`. A `context` here replaces the lead's run context in every teammate run. `session`, `cancel`, `inbox`, `hooks` and `approve` raise `ValueError`: the team sets them. |
 
 A kind's `Agent` is shared by every teammate of that kind, from several
 threads; its tools must be safe to call concurrently.
@@ -44,8 +44,9 @@ it can read.
 | `shutdown_teammate(name)` | `shutdown` | `{"name", "status"}`: `stopped` for an idle or waiting teammate, `stopping` for a running one, including one whose first run `add` gave a slot and that has not started yet | an unknown or already stopped teammate |
 
 `add` starts the teammate's thread. Its first run is `agent.run(task)` on a new
-`JSONSession`, with the lead's `run_context()` at the time of the call as its
-`context` and a copy of that call's context variables in its thread.
+`JSONSession`. Every run of that teammate gets as its `context` the lead's
+`run_context()` at the time of the `add` call, unless `params` holds a `context`,
+which replaces it. The thread runs in a copy of that call's context variables.
 
 ## A teammate's tools
 

@@ -6,7 +6,7 @@ loading 100 ordinary Python function tools has the same definition overhead as
 loading 100 equivalent MCP-adapted tools. MCP provides discovery and invocation;
 it does not require an eager model prompt.
 
-## Three separate inventories
+## Four inventories
 
 | Inventory | What it contains | Owner |
 | --- | --- | --- |
@@ -40,15 +40,23 @@ small list/read controls; their bodies are not automatically added to context.
 The same extension works with ordinary function tools:
 
 ```python
+class Refresh(Hook):
+    def __init__(self, servers):
+        self.servers = servers
+
+    def before_request(self, request):
+        return replace(request, tools=self.servers.update(request.tools))
+
 catalog = Catalog(servers.tools, always=["mcp__expenses__read_policy"])
 agent = Agent(
     tools=[*servers.tools(), catalog.search_tool()],
-    hooks=[RefreshMcp(servers), policy, catalog.hook()],
+    hooks=[Refresh(servers), catalog.hook()],
 )
-# RefreshMcp.before_request returns
-# replace(request, tools=servers.update(request.tools)).
+# A policy hook goes between Refresh(servers) and catalog.hook().
 # A normal function catalog can pass an iterable instead of servers.tools.
 ```
+
+[25_mcp_discovery.py](../../examples/25_mcp_discovery.py) defines this `Refresh` hook; the CLI refreshes through its own hook in [cli.py](../../agent/cli.py).
 
 [69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `bash` resident and
 twelve groups: the run the book's Tool Search figure draws.
@@ -82,7 +90,7 @@ selection, avoiding a summary request caused only by the full host catalog.
 Later checks use the last selected schema estimate. Manual compaction still
 reserves the configured registry because it has no model request to filter.
 If compaction changes discovery receipts, the rebuilt request is checked again
-and its actual selected schemas become the next estimate's baseline.
+and its selected schemas become the next estimate's baseline.
 
 The offline example connects to 100 local demonstration MCP tools. Every request
 has the same three schemas: `find_tools`, resident `word_count` and `call_tool`.

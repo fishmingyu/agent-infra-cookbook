@@ -114,7 +114,7 @@ observation is offered to both receipts even if one write fails. Known transport
 outcome is then offered independently, and the first callback failure propagates.
 An accounting disk failure therefore cannot suppress a healthy request journal's
 known HTTP response or stream ending. A request-evidence failure cannot suppress
-an otherwise healthy ledger's actual usage.
+the usage an otherwise healthy ledger records.
 
 Observer failures never trigger an automatic HTTP retry, even when they raise
 `APIConnectionError` or `APIStatusError`. Only the physical dispatch/open sits

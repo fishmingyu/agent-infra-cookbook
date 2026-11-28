@@ -105,7 +105,7 @@ components:
     rounded: "{rounded.md}"
 ---
 
-# Design
+# Book visual design
 
 The values here are mirrored from [`book/learn/tokens.css`](book/learn/tokens.css), which is what the pages read. Change
 both together. Dark values live in `tokens.css`, and the figure tints mixed from them in `scenes.css`.

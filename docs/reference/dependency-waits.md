@@ -16,13 +16,13 @@ independent child/model spend.
 ## Which layer owns the wait?
 
 The phase journal owns immutable task-parent edges, parked checkpoints,
-dependency receipts and held terminal outcomes. The phase scheduler owns actual
+dependency receipts and held terminal outcomes. The phase scheduler owns
 invocations and capacity. Child/model journals own their accepted inputs and
 paid output. A workflow phase can bridge those real child inputs into owned
 phase tasks; the wait cannot replace their independent recovery or accounting.
 
 No callable, client, credential or Python stack enters a wait record. The host
-reinstalls the workflow and the actual child/model services. The first version
+reinstalls the workflow and the child/model services. The first version
 operates inside one phase journal on one coordinating host; it must not claim
 restoration of the entire mixed-journal ownership graph or cross-host execution.
 Those remain required follow-on work in the wider harness comparison.
@@ -57,7 +57,7 @@ cannot erase the started-attempt limit or grant a new paid model attempt.
 Resolution records exact dependency admissions, revisions, terminal statuses
 and JSON results with the parent transition. A cold parent consumes that known
 selection; a newer follow-up, matching text or another journal is not the same
-dependency. Cancelling a waiting parent propagates intent through its actual
+dependency. Cancelling a waiting parent propagates intent through its
 owned subtree; it does not cancel unrelated dependencies. Reading readiness
 starts no handler or recovery operation.
 
@@ -77,7 +77,7 @@ successful dependency result.
 
 `invocation_end(task, claim)` passively reads the checked end receipt. If a
 cancelled worker finishes but that write fails, the scheduler can still retain
-its actual error and finished reservation. `wake().recovery` lists that exact
+its error and finished reservation. `wake().recovery` lists that exact
 reservation until explicit stopped-owner reconciliation records the missing
 join. Inspection neither invents an end receipt nor starts a retry.
 
@@ -96,7 +96,7 @@ shared spent: 14
 answers: 42 samples; 42 samples
 ```
 
-The [example](../../examples/46_dependency_waits.py) uses actual `ChildJournal`,
+The [example](../../examples/46_dependency_waits.py) uses real `ChildJournal`,
 `ModelJournal(runtime_control=True)`, response and token journals, with scripted
 offline replies. The parent phase admits each child before returning
 `Wait('collect', {}, ('left', 'right'))`. Its next invocation reads the committed
@@ -113,7 +113,7 @@ selection from `wait_record('parent')['receipt']`.
 | `ChildTask.admit/run` | Bind and check the original accepted child input and current component identities; collect its known result without activating later follow-ups |
 
 `ChildTask` is a host-installed bridge in the extension layer. Its configuration
-binds the actual child, model and response journals, paths, target and policy
+binds the child, model and response journals, paths, target and policy
 version. A partial archive, replaced service or missing promised input is
 refused before paid dispatch. Phase replay does not recover an active child
 input: explicitly stop/join and reconcile the child/model journals first.
@@ -148,7 +148,7 @@ cold continuation. A DAG edge is not an activation or a publication receipt.
 
 ## What has been verified?
 
-[Process tests](../../tests/test_dependency_process.py) use eight actual
+[Process tests](../../tests/test_dependency_process.py) use eight
 `os._exit` boundaries: before/after the wait checkpoint, after paid child output,
 after child settlement, after parent selection, after parent completion, after
 holding a result and after its finalization. Fresh processes reinstall services,

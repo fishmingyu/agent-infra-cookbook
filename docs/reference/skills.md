@@ -53,11 +53,7 @@ does not implement Anthropic's native `defer_loading` and measures no cache hits
 [tool discovery](tool-discovery.md) for the provider-specific distinction,
 MCP integration and the 100-tool [offline example](../../examples/25_mcp_discovery.py).
 
-Normal tool errors are model feedback. An error that stops the run carries `error.run`;
-run-local audit metadata stays on `Run.audit`, outside model context. Each example uses
-explicit resource ownership and cleanup. No generic external rollback is promised.
-
-## Verification
+## Source
 
 See [the implementation](../../agent/ext/scale/skills.py),
 and the [offline example](../../examples/17_skills.py).

@@ -157,8 +157,8 @@ The scheduler's receipt and this journal's phase checkpoint have separate
 transactions. Explicit stopped-owner reconciliation handles the gap without
 resetting attempts or replaying known completed phases. Example 43 composes the
 scheduler with ChildJournal, ModelJournal and TokenLedger to retain a paid answer
-across a failed phase checkpoint. Automatic durable background compaction still
-needs a frozen source job and its publication contract.
+across a failed phase checkpoint. [Durable summary jobs](compaction-jobs.md) run
+background compaction on these workers.
 
 ## Scope and evidence
 
@@ -175,7 +175,11 @@ phase checkpoint, verify reuse with a client that refuses any new request, and
 cover clocks, replay revocation, retry limits, version mismatch, two-connection
 claim contention, stale callbacks and atomic checkpoint/event rollback.
 
-This is a single-host phase runner. It has no worker leases, durable child
-admission, follow-up queue, ownership graph, automatic dispatch, cross-database
-atomicity or model-attempt journal. SQLite uses WAL and `synchronous=FULL`;
+This is a single-host phase runner, and it runs nothing by itself. Other
+journals compose with it: the [phase scheduler](phase-scheduler.md) dispatches
+phases, [ChildJournal](children.md) admits children and their follow-ups,
+[ModelJournal](model-steps.md) records model attempts, and `submit(owner=...)`
+records the parent edges of [owned dependency waits](dependency-waits.md).
+Worker leases belong to the [Board](swarm-scheduling.md). No transaction spans
+these databases. SQLite uses WAL and `synchronous=FULL`;
 filesystem durability remains an operating-system/storage responsibility.

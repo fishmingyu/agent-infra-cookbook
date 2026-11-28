@@ -45,7 +45,7 @@ starts a user turn, changes current tool authority or replays source tool calls.
 - Summary publication and the target cursor update share one transaction. A
   changed target rejects default publication while preserving the paid artifact.
   A trusted actor can explicitly adopt it onto a later descendant of the same
-  target; the original preparation and actual publication points remain recorded.
+  target; the original preparation point and the publication point remain recorded.
 - Cancellation fences unpublished summary output, without interrupting a blocked
   socket or erasing late evidence. A published history entry cannot be revoked
   by cancelling its completed job. Fork or rewind the cursor to choose a different
@@ -92,7 +92,7 @@ uv run python -m examples.37_branches
 If the target advanced, first inspect the new current request and the artifact.
 `publish_summary(..., allow_advanced=True, actor="host", reason=...)` can adopt
 onto a descendant of the original point on the same target branch. It records
-both the prepared target and actual publication point. It cannot silently
+both the prepared target and the publication point. It cannot silently
 redirect output to another branch or an unrelated rewind. A default rejection
 keeps the captured artifact; it does not send another request.
 

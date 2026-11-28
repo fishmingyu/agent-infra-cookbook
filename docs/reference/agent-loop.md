@@ -1,13 +1,5 @@
 # Agent loop reference
 
-`inputs(phase)` is an optional run callback for admitted user work. `request`
-polls before an ordinary request, after pending tool recovery; `idle` polls after
-a valid final answer commits. Supply at most one input, steering first and
-follow-up only at idle. A selected input is stored before dispatch and yields
-an `input` progress event. It shares the same `max_turns`; no idle poll runs
-after the last allowed response. See the [durable input journal](interactive-inputs.md)
-for selection, history acknowledgment, cancellation and restart contracts.
-
 For the walkthrough, start with [Phase 3: Agent Loop](../phase3-agent-loop.md).
 
 ## Loop
@@ -20,7 +12,7 @@ and `respond()` in [model/response.py](../../agent/model/response.py) turns each
 request into a `Response`. On each turn it extracts choice 0
 with `extract_response`, preserves the full assistant message (including opaque
 reasoning metadata), validates all calls, executes tools sequentially and
-appends one result per call ID. Actual tool calls drive execution: both `stop`
+appends one result per call ID. The tool calls drive execution: both `stop`
 and `tool_calls` finish reasons are accepted when calls are present.
 
 A final answer requires `stop`, no calls and nonempty text content. Text parts
@@ -100,12 +92,16 @@ one that also has `limits(model)` reports a model's input and output limits as
 well, as a `ModelLimits` (see [Model limits](sessions.md#model-limits)).
 
 `Loop(limits=...)` is how the loop learns what each model allows: a function
-from a model id to `ModelLimits`, which each `Request` carries as `limits` so a
-hook can check the model it routes to. Without it, the loop
-asks the client, and an API error reads as nothing known. Session runs pass
-context control's lookup, which adds a window a refusal stated.
+from a model id to `ModelLimits`. Each `Request` carries the selected model's
+`ModelLimits` as `limits`, so a hook can check the model it routes to. Without
+the function, the loop asks the client, and an API error reads as nothing known.
+Session runs pass context control's lookup, which adds a window a refusal stated.
 
-A runtime plugs into the loop through five hooks:
+### Runtime hooks
+
+A runtime plugs into the loop through these `Loop` arguments, all optional. This
+is the full list; [design.md](../design.md) and [AGENTS.md](../../AGENTS.md)
+refer to it.
 
 - `on_messages(batch)` receives each completed batch for storage; exceptions from
   that callback propagate. The batch is already in `error.run.messages` then, so
@@ -121,13 +117,13 @@ A runtime plugs into the loop through five hooks:
   the request from again, or None to send it. Session runs use it to compact
   when what the hooks added takes the request past `compact_at`. Rebuilt requests
   run through the hooks and recheck again until it returns None, so the size
-  baseline records the actual schema selection after compaction. Runtime
+  baseline records the schemas selected after compaction. Runtime
   compaction stops retrying a window when it cannot reduce the request enough.
 - `overflow(run, error)` is a generator called when the API refuses a request
   with `ContextLimitExceeded`: it may yield events and returns smaller messages
   to send that request once more, through the hooks, or None to raise the error.
   The rebuilt request goes through hooks and `recheck` before that retry, so its
-  actual selected schemas become the next turn's budget baseline. A request
+  selected schemas become the next turn's budget baseline. A request
   refused again raises. Session runs use it to compact first, at the
   window the error reports when it states one, and keep within it for the rest of the run;
   otherwise at the smaller of the refused request's model's window and the last answering model's.
@@ -136,6 +132,31 @@ A runtime plugs into the loop through five hooks:
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
   under its own role and sent as a user message, so compaction does not take it
   for a request.
+- `inputs(phase)` supplies admitted user work. The loop polls it with `"request"`
+  before an ordinary request, after pending tool recovery, and with `"idle"` after
+  a valid final answer commits. It returns at most one input, steering first and
+  follow-up only at idle. A selected input is stored before dispatch and yields
+  an `input` event. It shares the same `max_turns`; no idle poll runs after the
+  last allowed response. See the [durable input journal](interactive-inputs.md)
+  for selection, history acknowledgment, cancellation and restart.
+- `continuing(run)` returns True to finish a request prepared before a restart:
+  that turn skips input selection, the inbox and the route decision.
+- `on_response(run)` is called after each response arrives, and after a failed
+  request has recorded its partial usage, before the response's checks or any
+  tool runs. A runtime stores usage and model metadata there.
+- `on_history(run)` is called after every batch is stored and `run.messages`
+  holds it. Its errors stop the run.
+- `checkpoint` is a `ToolCheckpoint`; see [Tool checkpoints](#tool-checkpoints).
+- `limits(model)` gives a model's `ModelLimits`, as described above.
+- `route(view)` picks the model for each request from a `RouteView`, or returns
+  None for the default; `on_model(model, run)` is told the choice before the
+  request is prepared. `extensions` are the ordered `Extension`s; `history()`
+  returns the stored conversation their views read in place of `run.messages`.
+  `on_assembly(request)` receives the request the extensions assembled, before
+  preparation; `request_size(request)` returns the final input estimate the
+  extension checks share; `on_request(request, sections)` sees the final request
+  and its prompt sections just before dispatch. Session runs record the
+  request's configuration there. See the [request pipeline](request-pipeline.md).
 
 ### Structured output
 
@@ -165,8 +186,8 @@ run's `hooks` replace the agent's. `context=` on a run is handed to them and to
 the tools. Before each request, after `inbox` and `prepare`, the loop builds a
 `Request` from the messages to send: a leading system message whose content is
 a string becomes `system`, the rest `messages`, with the run's `tools`, `model`,
-`params`, the `Run`, the `context` and `limits`, the loop's lookup of what a
-model allows. Each hook's `before_request(request)`
+`params`, the `Run`, the `context` and `limits`, the selected model's
+`ModelLimits`. Each hook's `before_request(request)`
 returns the request the next hook gets; the last is sent, with
 `request.tools.definitions()` as the request's `tools` when there are any. A
 system message whose content no hook changed is sent as it was given, with any
@@ -214,7 +235,7 @@ for event in stream_agent(messages, model, tools):
     elif event["type"] == "tool_result":            # the tool message it produced
         ...
     elif event["type"] == "done":                   # last on success
-        result = event["result"]                    # the AgentResult run_agent() returns
+        result = event["result"]                    # the Run that run_agent() returns
 ```
 
 Each streamed response is assembled by `StreamAccumulator` into the
@@ -260,6 +281,8 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
+| `output_rejected` | `message` | The final answer failed the output schema; `message` is the stored `[Output check]` notice, and the text shown before it was not the answer |
+| `input` | `message` | A user input from `inputs(phase)` has been stored and joins the next request |
 | `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request, after one refused as too large, or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 

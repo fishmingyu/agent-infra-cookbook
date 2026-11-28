@@ -1,14 +1,14 @@
 # Session reference
 
 An Agent run may supply `inbox=...` to replace its configured inbox for that run.
-Bind acknowledgment to the same actual durable Session that stores the run;
+Bind acknowledgment to the same durable Session that stores the run;
 copied or unsaved history is insufficient delivery evidence. Owned descendants
 use an inbox factory on their ChildJournal activation; see [child-tree ownership](child-tree.md).
 
 An admitted user request can use the stored `input` role, with explicit queue,
 request and mode identity. It starts a user turn and projects as an ordinary
 provider user message, stripping admission fields. Unlike `notice` and
-`branch_summary`, it is actual user work. See [interactive input admission](interactive-inputs.md).
+`branch_summary`, it is user work. See [interactive input admission](interactive-inputs.md).
 Session validation permits it at the start and rejects it inside an unfinished
 tool batch, including during a partial undo.
 
@@ -212,7 +212,7 @@ before model requests.
   If the sum passes the threshold, older history is summarized with that much
   kept free, and the request is built again from the new view; the hooks run
   again on it. The rebuilt request is checked again: compaction can remove
-  discovery receipts and change its selected schemas. That actual selection
+  discovery receipts and change its selected schemas. That selection
   becomes the next request's schema estimate. A window where summarization
   cannot help is not retried during this run.
 - After the run, the size is the last request's reported prompt plus completion
@@ -250,10 +250,10 @@ input and output together, `input` for the input alone, and `output` for the
 largest `max_tokens`, each `None` when unknown. The context checks use the
 smaller of the window and the input limit, since compaction can only shrink the
 input. The runtime asks once per model and run, and each `Request` carries the
-lookup as `limits`, so the check after the hooks uses the window of the model
-the request goes to, even when the agent's own model has none listed. The
+`ModelLimits` of the model it goes to as `limits`, so the check after the hooks
+uses that model's window, even when the agent's own model has none listed. The
 output limit only caps our own summary requests, also those of a durable job,
-which freezes it with its plan. `Budget` checks only the
+which freezes it with its plan. `Budget` checks only the deprecated
 `windows` it is given: it runs among the hooks, before context control could
 compact a request that it would find too large.
 

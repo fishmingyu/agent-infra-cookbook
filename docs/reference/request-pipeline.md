@@ -32,7 +32,7 @@ the selected model's fixed `ModelLimits`, not a lookup function.
 new default. It compacts when needed; if the remaining view cannot fit, it raises
 `ContextLimitExceeded` and retains the previous default. Without `session`, the
 check waits until the next session request. `compact_on_switch=True` attempts a
-summary on every actual default change. Routing affects one request; it does not
+summary whenever `set_model` changes the default to another model. Routing affects one request; it does not
 change the default. A run restores settings into its own agent copy, so another
 session sharing the configured `Agent` keeps its settings.
 
@@ -43,7 +43,7 @@ generation budget. Durable jobs freeze both windows for cold revalidation. The C
 exposes `--summary-model`. A cached-prefix
 summary retains the **original request's model**, tool definitions and prefix,
 and uses that model's limits. Its transcript fallback uses `summary_model`.
-Compaction markers record the actual summary model and the context snapshot.
+Compaction markers record the summary model used and the context snapshot.
 
 Summary accounting is `AgentResult.compaction_usage`; `compactions` remains a
 reading alias for older callers. New evaluation/child records write

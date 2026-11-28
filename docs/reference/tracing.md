@@ -67,7 +67,7 @@ record = reopened.activate_child(children, child["id"])
 
 Use the wrappers for new admissions and follow-ups; direct `ChildJournal` calls
 remain valid but have no stored trace parent. `activate_child` observes exactly
-one invocation and returns the actual child record. A blocked invocation is
+one invocation and returns the child record. A blocked invocation is
 recorded as blocked, not successful execution. Cancelled, paused and failed
 outcomes keep their distinct categories. Credentials, current capabilities,
 approval and child recovery remain host configuration.
@@ -87,7 +87,7 @@ Without a request journal, the optional nested receipt may identify only a budge
 reservation or be absent. Native `DecisionJournal` receipt/series links survive
 this wrapper. A cached decision result sends no new request and creates no
 physical-attempt span. Streaming exhaustion, incomplete streams and consumer
-closure retain their actual transport outcome; response completion does not
+closure retain their transport outcome; response completion does not
 assert valid usage. Trace events keep a completeness flag, never raw usage.
 
 Install `TraceHook()` in the agent to copy the current host trace/span ids into
@@ -132,7 +132,7 @@ and exception categories omit prompt, argument and exception-message content;
 application-supplied attributes can still expose data. Protect the database.
 
 The [tests](../../tests/test_tracing.py) terminate a real parent process before
-cold child activation, correlate actual HTTP retries and native results, exercise
+cold child activation, correlate HTTP retries and native results, exercise
 concurrent shared clients and trace-storage failures, and fence late writes after
 recovery. A saved trace is evidence about observed relationships, not a complete
 transcript of everything that happened before a hard process loss.

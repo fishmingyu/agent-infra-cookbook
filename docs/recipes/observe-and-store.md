@@ -44,8 +44,8 @@ The example then requests a scripted summary through `Agent.compact()`. Its
 agent has an 800-token window, so this short conversation is larger than the kept
 budget, a quarter of the window. Seven original messages plus one marker remain
 stored. `model_view()` produces one summary message; the runtime will prepend
-its current system prompt when making the next request. The summary fixture uses
-the actual answer, but does not evaluate a real model's summarization quality.
+its current system prompt when making the next request. The summary fixture repeats
+the run's answer and does not evaluate a real model's summarization quality.
 
 ## Where to change behavior
 
