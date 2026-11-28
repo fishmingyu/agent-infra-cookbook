@@ -119,7 +119,7 @@ test("a parent that does not wait answers you while its child reads, and the rep
   const loop = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8");
   const turn = loop.slice(loop.indexOf("for turn in range(1, self.max_turns + 1):"));
   assert.ok(turn.indexOf("self._commit(run, self.inbox())") < turn.indexOf("response = yield from self._respond(run, request)"));
-  const subagents = readFileSync(new URL("../agent/ext/subagents.py", import.meta.url), "utf8");
+  const subagents = readFileSync(new URL("../agent/ext/agents/subagents.py", import.meta.url), "utf8");
   const spawn = subagents.slice(subagents.indexOf("    def spawn("), subagents.indexOf("    def wait("));
   assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
   // The lesson's code card marks the lines that stage runs.

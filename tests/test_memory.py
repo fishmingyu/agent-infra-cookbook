@@ -5,7 +5,7 @@ import json
 import pytest
 
 from agent import Agent, ConfigError, JSONSession
-from agent.ext.memory import HEADING, Memory
+from agent.ext.memory.memory import HEADING, Memory
 from agent.loop import Request, Run
 from agent.model.client import ScriptedClient
 from agent.tools.registry import ToolRegistry
@@ -186,7 +186,7 @@ def test_a_save_that_fails_changes_nothing_and_leaves_no_file_behind(tmp_path, m
     memory = Memory(tmp_path / "memory.json")
     def broken(*args, **kwargs):
         raise OSError("disk full")
-    monkeypatch.setattr("agent.ext.memory.os.replace", broken)
+    monkeypatch.setattr("agent.ext.memory.memory.os.replace", broken)
     run = agent(memory, scripted(reply(calls=[("remember", {"text": "A"})]), reply("ok"))).run("Remember A.")
     assert "disk full" in [m["content"] for m in run.messages if m["role"] == "tool"][0]
     assert memory.facts() == [] and list(tmp_path.iterdir()) == []

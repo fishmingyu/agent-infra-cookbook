@@ -13,8 +13,8 @@ import json,os,sqlite3,sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
-from agent.ext.tasks import DurableTasks,Workflow,Complete,Continue
-from agent.ext.scheduler import PhaseScheduler
+from agent.ext.scheduling.tasks import DurableTasks,Workflow,Complete,Continue
+from agent.ext.scheduling.scheduler import PhaseScheduler
 path=Path(sys.argv[1]);point=sys.argv[2];safe=sys.argv[3]=='safe';now=float(sys.argv[4])
 backend=path/'backend.sqlite'
 with sqlite3.connect(backend) as db:db.execute('CREATE TABLE IF NOT EXISTS calls (phase TEXT)')

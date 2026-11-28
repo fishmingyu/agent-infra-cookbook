@@ -2,8 +2,8 @@ import json
 import pytest
 from agent import Agent, ScriptedClient, Tool
 from agent.errors import ConfigError, TokenBudgetExceeded
-from agent.ext.evals import EvalTask, run_eval
-from agent.ext.observability import Budget, Trace
+from agent.ext.evaluation.evals import EvalTask, run_eval
+from agent.ext.evaluation.observability import Budget, Trace
 from examples._offline import sequence_chat
 
 
@@ -136,7 +136,7 @@ def test_loop_keeps_the_public_registry_execution_boundary_for_subclasses():
 
 def test_restricted_views_preserve_prior_exact_execute_overrides_and_deny_hidden_tools():
     from agent import ToolRegistry
-    from agent.ext.capabilities import Capabilities
+    from agent.ext.safety.capabilities import Capabilities
     effects = []
     class Legacy(ToolRegistry):
         def execute(self, call, approve=None, cancel=None, *, check=None, context=None):

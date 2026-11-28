@@ -12,7 +12,7 @@ from agent import Agent, Hook, JSONSession, SQLiteSession, Tool
 from agent.context.compaction import (SUMMARY_PROMPT, estimate_tokens, kept_lengths, plan_compaction,
                                       shortened_parts)
 from agent.errors import TokenBudgetExceeded, status_error
-from agent.ext.observability import Budget
+from agent.ext.evaluation.observability import Budget
 from agent.model.client import ScriptedClient
 
 BYTES_PER_TOKEN = 4  # what the scripted provider counts; the runtime's own estimate assumes 3

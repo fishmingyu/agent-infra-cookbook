@@ -12,7 +12,7 @@ import pytest
 
 from agent.model.client import ScriptedClient
 from agent import Agent, APIConnectionError, Tool
-from agent.ext.evals import (EvalReport, EvalTask, TaskSummary, Trial, check_answer, failure_cause, format_report,
+from agent.ext.evaluation.evals import (EvalReport, EvalTask, TaskSummary, Trial, check_answer, failure_cause, format_report,
                          load_tasks, pass_at_k, pass_hat_k, run_eval, run_trial, usage_totals)
 
 ADD = [Tool("add", "Add", {"type": "object", "properties": {}}, lambda a, b: a + b)]
@@ -501,7 +501,7 @@ def test_trials_do_not_summarize_after_the_final_answer():
 
 def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_path):
     from agent import Tool
-    from agent.ext.subagents import Subagent, Subagents
+    from agent.ext.agents.subagents import Subagent, Subagents
     from agent.tools.registry import cancel_requested
     started = threading.Event()
     def long_task():
@@ -536,7 +536,7 @@ def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_
 
 
 def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path):
-    from agent.ext.subagents import Subagent, Subagents
+    from agent.ext.agents.subagents import Subagent, Subagents
     from agent.context.compaction import SUMMARY_PROMPT
     in_request = threading.Event()
     def child_chat(messages, **kwargs):

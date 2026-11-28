@@ -25,7 +25,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, Tool, file_tools
-from agent.ext.evals import EvalTask, Trial, run_eval
+from agent.ext.evaluation.evals import EvalTask, Trial, run_eval
 
 LIMIT = 100  # EUR: a receipt over it needs approval
 ITEMS = {"dinner-lyon.txt": ("Team dinner, Lyon", 30, 160), "hotel-lyon.txt": ("Hotel Lyon, two nights", 80, 320),

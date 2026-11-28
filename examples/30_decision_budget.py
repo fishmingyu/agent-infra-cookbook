@@ -12,8 +12,8 @@ import threading
 
 from agent import Agent, ScriptedClient
 from agent.errors import Cancelled, ConfigError
-from agent.ext.budget import TokenLedger
-from agent.ext.decisions import estimate_decision_input
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.decisions.decisions import estimate_decision_input
 from agent.model.decisions import DecisionClient, Question
 from examples._offline import budget_chat, decision_reply
 

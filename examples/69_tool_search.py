@@ -7,7 +7,7 @@ finds are never sent. Scripted replies stand in for the model, and each tool ans
 import json
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.skills import Catalog
+from agent.ext.scale.skills import Catalog
 from examples._offline import sequence_chat
 
 EVENTS = [{'id': 'evt-41', 'title': 'Design review', 'day': 'Thursday'}]

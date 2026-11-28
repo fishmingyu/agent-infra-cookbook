@@ -16,9 +16,9 @@ from uuid import uuid4
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Extension, Hook, JSONSession,
                    Session,
                    SQLiteSession, ToolRegistry, load_env)
-from agent.ext.memory import Memory
-from agent.ext.skills import Catalog
-from agent.ext.subagents import Subagent, Subagents
+from agent.ext.memory.memory import Memory
+from agent.ext.scale.skills import Catalog
+from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
 from agent.runtime import load_system_prompt
 from agent.tools import DEFAULT_TOOLS_PATH

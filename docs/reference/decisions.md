@@ -2,7 +2,7 @@
 
 Native typed-decision clients live in [agent/model/decisions.py](../../agent/model/decisions.py).
 Host policy and offline probability evaluation live in
-[agent/ext/decisions.py](../../agent/ext/decisions.py).
+[agent/ext/decisions/decisions.py](../../agent/ext/decisions/decisions.py).
 Read [Phase 17](../phase17-decisions.md) for the teaching path and executable example.
 
 ## Python API
@@ -121,8 +121,8 @@ with explicit partial usage; a parseable prefix cannot release the reservation.
 ## Share native decision admission with chat
 
 ```python
-from agent.ext.budget import TokenLedger
-from agent.ext.decisions import estimate_decision_input
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.decisions.decisions import estimate_decision_input
 from agent.model.decisions import DecisionClient
 
 ledger = TokenLedger('tokens.db', 'support-job', 50_000)

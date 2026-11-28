@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient
-from agent.ext.retrieval import Knowledge
+from agent.ext.memory.retrieval import Knowledge
 from examples._offline import sequence_chat
 
 DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']

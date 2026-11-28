@@ -304,7 +304,7 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   assert.ok(source.includes(`POLICY = {"hotel": "${returned("call-2")}"}`), returned("call-2"));
   assert.match(source, /return \{"month": "July", "lines": len\(DRAFT\)\}/);
   assert.equal(returned("call-4"), '{"month": "July", "lines": 1}');
-  assert.match(readFileSync(new URL("agent/ext/handoffs.py", root), "utf8"), /return \{"from": active, "to": target\}/);
+  assert.match(readFileSync(new URL("agent/ext/agents/handoffs.py", root), "utf8"), /return \{"from": active, "to": target\}/);
   assert.equal(returned("call-1"), '{"from": "triage", "to": "policy"}');
   const answers = printed.filter(line => line.startsWith("answer: ")).map(line => line.slice("answer: ".length));
   assert.deepEqual(answers, HANDOFF_ANSWERS);

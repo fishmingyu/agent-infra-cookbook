@@ -8,7 +8,7 @@ or schema set. A digest identifies a payload only when the payload is also kept.
 
 [Open the full-size SVG](../assets/request-evidence.svg).
 
-`RequestJournal` in [requests.py](../../agent/ext/requests.py) stores the final
+`RequestJournal` in [requests.py](../../agent/ext/recovery/requests.py) stores the final
 JSON body at the client's `on_attempt` seam, after hooks and client defaults.
 It preserves all JSON values, object/list order, schemas, parameters and opaque
 replay fields. It stores its own encoding and digest; these are **not HTTP wire
@@ -19,8 +19,8 @@ without executing, recovering or resending anything.
 
 ```python
 from agent import Agent, Client
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
 
 journal = RequestJournal('requests.sqlite')
 ledger = TokenLedger('tokens.sqlite', 'job-42', 50_000)

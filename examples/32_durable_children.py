@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, SQLiteSession, Tool
-from agent.ext.children import ChildDefinition, ChildJournal
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
 from examples._offline import sequence_chat, session_chat
 
 

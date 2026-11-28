@@ -72,7 +72,7 @@ an interrupt. Our extension instead lets the current response complete.
 
 ```python
 from agent import Agent
-from agent.ext.async_tools import AsyncTools
+from agent.ext.scale.async_tools import AsyncTools
 
 with AsyncTools([read_html, read_xls, fetch_contacts], max_running=4) as background:
     agent = Agent(tools=background.tools(), inbox=background.finished)

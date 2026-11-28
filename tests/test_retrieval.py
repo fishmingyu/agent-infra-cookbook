@@ -1,7 +1,7 @@
 import json
 import pytest
 from agent import ToolRegistry
-from agent.ext.retrieval import Knowledge
+from agent.ext.memory.retrieval import Knowledge
 
 
 def call(name, **arguments):

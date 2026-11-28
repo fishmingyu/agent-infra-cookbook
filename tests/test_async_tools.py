@@ -8,7 +8,7 @@ import pytest
 
 from agent import Agent, JSONSession, ScriptedClient, Tool, ToolRegistry
 from agent.errors import Cancelled
-from agent.ext.async_tools import AsyncTools
+from agent.ext.scale.async_tools import AsyncTools
 from agent.tools.registry import cancel_requested, run_context
 
 
@@ -256,9 +256,9 @@ def test_parent_cancellation_is_reported_even_when_a_handler_ignores_it():
 
 @pytest.mark.parametrize('executor', ['program', 'plan'])
 def test_background_nested_calls_never_run_parent_hooks_or_mutate_a_completed_run(executor):
-    from agent.ext.capabilities import Capabilities
-    from agent.ext.planning import Plan, Step
-    from agent.ext.program import ProgramTools
+    from agent.ext.safety.capabilities import Capabilities
+    from agent.ext.long_running.planning import Plan, Step
+    from agent.ext.scale.program import ProgramTools
     from examples._offline import sequence_chat
     release = threading.Event()
     effects, checked = [], []
@@ -286,8 +286,8 @@ def test_background_nested_calls_never_run_parent_hooks_or_mutate_a_completed_ru
 
 
 def test_background_child_run_owns_its_nested_guards_and_audit():
-    from agent.ext.capabilities import Capabilities
-    from agent.ext.program import ProgramTools
+    from agent.ext.safety.capabilities import Capabilities
+    from agent.ext.scale.program import ProgramTools
     from examples._offline import sequence_chat
     release = threading.Event()
     children = []

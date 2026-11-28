@@ -6,8 +6,8 @@ import threading
 
 import pytest
 
-from agent.ext import overlay as overlay_module
-from agent.ext.overlay import Overlay
+from agent.ext.workspace import overlay as overlay_module
+from agent.ext.workspace.overlay import Overlay
 from agent.tools.files import file_tools
 from agent.tools.registry import ToolRegistry
 from agent.tools.shell.command import AVAILABLE, run

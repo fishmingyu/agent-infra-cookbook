@@ -50,7 +50,7 @@ session.resume(agent, approve=session.approve)
 
 DurableSession.approve is a run approval callback that persists exact-call requests and raises Paused. pending_approvals lists only still-actionable requests. resolve(id, approved, actor) is trusted host input, not a model tool. Resume reconstructs current policy and the original checkpoint.
 
-Read the [implementation](../agent/ext/durable.py) and
+Read the [implementation](../agent/ext/long_running/durable.py) and
 [contract reference](reference/approvals.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

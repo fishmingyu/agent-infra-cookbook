@@ -19,9 +19,9 @@ const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.jso
 const lesson = {
   id: "subagents", title: "Subagents", summary: "A **subagent** takes part of a task into a Session of its own",
   takeaway: "A child gets **the task its parent sends**.", concepts: [{ title: "Starting a child", text: "An **ID**." }],
-  doc: "docs/phase5-subagents.md", source: "agent/ext/subagents.py", reading: [],
+  doc: "docs/phase5-subagents.md", source: "agent/ext/agents/subagents.py", reading: [],
   example: "uv run python -m examples.10_subagents", exampleAbout: "Start two subagents.",
-  snippets: [{ file: "agent/ext/subagents.py", name: "Subagents.spawn", line: 155, text: "def spawn(self):\n    return 1" }],
+  snippets: [{ file: "agent/ext/agents/subagents.py", name: "Subagents.spawn", line: 155, text: "def spawn(self):\n    return 1" }],
 };
 
 test("every question names the code it shows, as a file of this repository and a name defined in it", () => {
@@ -36,7 +36,7 @@ test("the card shows the code with its own line numbers and links to those lines
   assert.match(markup, /aria-selected="true"[^>]*data-code-tab="code">Code/);
   assert.match(markup, /data-code-tab="run">Run/);
   assert.match(markup, /<span class="code-line" data-line="155">.*def.*<\/span><span class="code-line" data-line="156">/s);
-  assert.match(markup, /blob\/main\/agent\/ext\/subagents\.py#L155-L156/);
+  assert.match(markup, /blob\/main\/agent\/ext\/agents\/subagents\.py#L155-L156/);
   assert.match(markup, /data-code-panel="run" aria-hidden="true" inert/);
   // The command's words stand whole, so on a phone it wraps between them and never after a flag's dashes.
   assert.match(markup, /><span class="cmd-word">uv<\/span> <span class="cmd-word">run<\/span> <span class="cmd-word">python<\/span> <span class="cmd-word">-m<\/span> <span class="cmd-word">examples\.<wbr><span class="cmd-name">10_<wbr>subagents<\/span><\/span><\/code>/);
@@ -102,7 +102,7 @@ test("a lesson copies as Markdown: its question, idea, notes, code, example and 
   assert.ok(text.startsWith("# Subagents\n\nA subagent takes part of a task into a Session of its own.\n"));
   assert.match(text, /## The idea to keep\n\nA child gets \*\*the task its parent sends\*\*\./);
   assert.match(text, /\*\*Starting a child\.\*\* An \*\*ID\*\*\./);
-  assert.match(text, /## Code: `Subagents\.spawn` in agent\/ext\/subagents\.py, from line 155\n\n```python\ndef spawn/);
+  assert.match(text, /## Code: `Subagents\.spawn` in agent\/ext\/agents\/subagents\.py, from line 155\n\n```python\ndef spawn/);
   assert.match(text, /```bash\nuv run python -m examples\.10_subagents\n```/);
   assert.match(text, /- Chapter: https:\/\/github\.com\/.+\/docs\/phase5-subagents\.md/);
 });

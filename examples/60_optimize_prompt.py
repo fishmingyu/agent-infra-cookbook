@@ -13,8 +13,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient
-from agent.ext.evals import load_tasks
-from agent.ext.optimize import optimize, read_lineage
+from agent.ext.evaluation.evals import load_tasks
+from agent.ext.improve.optimize import optimize, read_lineage
 from examples._offline import product_rules_fixture, prompt_proposer_chat
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"

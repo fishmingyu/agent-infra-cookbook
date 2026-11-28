@@ -13,8 +13,8 @@ import re
 import threading
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.subagents import Subagent, Subagents
-from agent.ext.swarm import Swarm
+from agent.ext.agents.subagents import Subagent, Subagents
+from agent.ext.agents.swarm import Swarm
 
 CATEGORIES = ["travel", "meals", "software", "hardware", "training", "office"]
 RECEIPTS = {"travel": [41280, 38900, 9640], "meals": [3850, 6120, 2790, 4400], "software": [4900, 12900],

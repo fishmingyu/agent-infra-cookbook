@@ -8,11 +8,11 @@ import pytest
 from agent import Agent, Extension, Hook, JSONSession, ScriptedClient, Tool
 from agent.context.configuration import latest
 from agent.errors import ConfigError, ContextLimitExceeded
-from agent.ext.capabilities import Capabilities
-from agent.ext.durable import DurableSession
-from agent.ext.evals import Trial
-from agent.ext.observability import Budget, Trace
-from agent.ext.skills import Catalog
+from agent.ext.safety.capabilities import Capabilities
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.evaluation.evals import Trial
+from agent.ext.evaluation.observability import Budget, Trace
+from agent.ext.scale.skills import Catalog
 from agent.tools.registry import ToolRegistry, run_context
 
 
@@ -330,8 +330,8 @@ def test_first_compaction_reserves_extension_prompt_before_request_growth_is_che
 
 def test_durable_summary_freezes_its_own_window_separately_from_generation(tmp_path):
     from agent import SQLiteSession
-    from agent.ext.background import DurableSummaries
-    from agent.ext.compaction_jobs import CompactionJobs
+    from agent.ext.recovery.background import DurableSummaries
+    from agent.ext.recovery.compaction_jobs import CompactionJobs
     from agent.model.client import ModelLimits
     summaries = []
     def client_for(spec, stage):

@@ -57,7 +57,7 @@ fingerprint neither identifies a distributed trace nor measures provider cache h
 
 ## Prompt optimization
 
-[optimize.py](../../agent/ext/optimize.py) runs `run_eval` with the same `prepare`, `observe` and `grade` to score
+[optimize.py](../../agent/ext/improve/optimize.py) runs `run_eval` with the same `prepare`, `observe` and `grade` to score
 a system prompt on a search split and a held-out split. `optimize(agent, search, held_out, lineage=...)` asks the
 model for a new prompt from the failed search trials only, keeps it only if every task is scored, the search pass
 rate rises and the held-out pass rate does not fall, and appends every candidate to a JSONL lineage that
@@ -75,6 +75,6 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See the implementation in [evals.py](../../agent/ext/evals.py) and
-[observability.py](../../agent/ext/observability.py), and the
+See the implementation in [evals.py](../../agent/ext/evaluation/evals.py) and
+[observability.py](../../agent/ext/evaluation/observability.py), and the
 [offline example](../../examples/24_trajectory.py).

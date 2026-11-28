@@ -104,7 +104,7 @@ exception it raises stops the write and becomes the tool's error.
 
 ## Checkpoints
 
-`Checkpoints(workspace, store)` in [checkpoints.py](../../agent/ext/checkpoints.py)
+`Checkpoints(workspace, store)` in [checkpoints.py](../../agent/ext/workspace/checkpoints.py)
 keeps numbered checkpoints in `store`, which must be outside the workspace and
 must not contain it. One process owns a store. Its threads, and any number of
 `Checkpoints` objects on the same store, may call the methods at once: they take
@@ -198,7 +198,7 @@ layer decides only where the bytes are:
 A search reads the workspace's files through `source`, leaves out those it
 returns `None` for, then reads the files only the layer holds, in name order.
 
-`Overlay(workspace, store)` in [overlay.py](../../agent/ext/overlay.py) is the
+`Overlay(workspace, store)` in [overlay.py](../../agent/ext/workspace/overlay.py) is the
 layer this runtime has. `store` must be outside the workspace and must not
 contain it. One process owns a store; its threads, and any number of `Overlay`
 objects on that store, may call the methods at once: they take turns on one lock

@@ -11,9 +11,9 @@ import pytest
 from agent import SQLiteSession, ScriptedClient
 from agent.context.compaction import plan_compaction
 from agent.errors import APIConnectionError, Cancelled, ConfigError
-from agent.ext.background import DurableSummaries, SummaryRecoveryRequired
-from agent.ext.budget import TokenLedger
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.recovery.background import DurableSummaries, SummaryRecoveryRequired
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 from agent.messages import notice
 from examples._offline import response_record_chat
 

@@ -8,8 +8,8 @@ uses it on the next request and restores its activation after reopening a sessio
 
 ```python
 from agent import Agent
-from agent.ext.observability import Budget, Trace
-from agent.ext.skills import Catalog
+from agent.ext.evaluation.observability import Budget, Trace
+from agent.ext.scale.skills import Catalog
 
 agent = Agent(
     model="small",

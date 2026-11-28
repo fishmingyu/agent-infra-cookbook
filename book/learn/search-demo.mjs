@@ -3,7 +3,7 @@
 // index matched: the question's words for BM25, the question's concepts for the vectors, both for the fused indexes,
 // and for the contextual one the context a model wrote, indexed in front of the chunk. Nothing plays; the reader
 // changes the question or the index and reads the scores. The data and the arithmetic are examples/58_search_index.py
-// and agent/ext/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
+// and agent/ext/memory/indexes.py again, and tests/book_search_demo.test.mjs checks both against the example run for real.
 import { announceStage } from "./timeline.mjs";
 import { emphasis } from "./text.mjs";
 
@@ -94,7 +94,7 @@ export const CHUNKS = (() => {
 const WORD = /[\p{L}\p{N}_]+/gu;
 export const words = (text) => text.toLowerCase().match(WORD) ?? [];
 
-// BM25 over texts, as agent/ext/indexes.py's BM25Index scores them: k1 1.2, b 0.75, idf log(1 + (N - n + .5)/(n + .5)).
+// BM25 over texts, as agent/ext/memory/indexes.py's BM25Index scores them: k1 1.2, b 0.75, idf log(1 + (N - n + .5)/(n + .5)).
 function bm25(texts) {
   const postings = new Map();
   const lengths = texts.map((text, index) => {

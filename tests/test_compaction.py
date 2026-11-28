@@ -1114,7 +1114,7 @@ def test_overflow_retries_update_the_actual_schema_budget_before_the_next_turn()
     assert all(size <= 1000 for size, _ in requests[1:])
 
 def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(answered):
-    from agent.ext.skills import Catalog
+    from agent.ext.scale.skills import Catalog
     from examples._offline import sequence_chat
     catalog = Catalog([Tool(f'read_{i}', f'Read {i}. ' + 'metadata ' * 200, {}, lambda: 'ok')
                        for i in range(100)], limit=1)

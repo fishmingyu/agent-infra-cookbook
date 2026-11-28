@@ -87,5 +87,5 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See [the implementation](../../agent/ext/coordination.py),
+See [the implementation](../../agent/ext/agents/coordination.py),
 and the [offline example](../../examples/22_coordination.py).

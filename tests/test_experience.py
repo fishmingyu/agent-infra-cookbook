@@ -5,9 +5,9 @@ import json
 import pytest
 
 from agent import Agent, APIConnectionError, ScriptedClient
-from agent.ext.evals import EvalTask, Trial
-from agent.ext.experience import admit, draft_skill, installed
-from agent.ext.skills import Catalog, Skill
+from agent.ext.evaluation.evals import EvalTask, Trial
+from agent.ext.improve.experience import admit, draft_skill, installed
+from agent.ext.scale.skills import Catalog, Skill
 
 
 def reply(content=None, calls=()):

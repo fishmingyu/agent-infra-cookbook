@@ -10,7 +10,7 @@ import pytest
 from agent import Agent, ConfigError, ContextLimitExceeded, Hook, JSONSession, ModelLimits
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens
 from agent.errors import APIError, APIStatusError, status_error
-from agent.ext.observability import Budget
+from agent.ext.evaluation.observability import Budget
 from agent.model.client import Client, ScriptedClient, client_limits, model_limits, read_limits
 from agent.model.extract import raise_error
 from agent.model.response import context_limit_error

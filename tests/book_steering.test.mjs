@@ -1,4 +1,4 @@
-// The Steering lesson keeps the contract of agent/loop.py and agent/ext/inputs.py: a steering input joins the
+// The Steering lesson keeps the contract of agent/loop.py and agent/ext/long_running/inputs.py: a steering input joins the
 // history after the tool batch in progress is recorded and before the next request; a follow-up waits for a final
 // answer; each boundary takes at most one input. Its figure, its requests to scale and its film are checked here
 // against the runtime's code and against example 38 run for real.
@@ -42,7 +42,7 @@ test("the runtime selects steering only before a request, and steering then one 
   const answered = turn.slice(turn.indexOf("if not calls:"), turn.indexOf("for call in calls:"));
   assert.ok(answered.indexOf("self._commit(run, [response.message])") < answered.indexOf('self._inputs(run, "idle")'));
   assert.ok(answered.includes('self._inputs(run, "idle")') && !turn.slice(turn.indexOf("for call in calls:")).includes("_inputs("));
-  const inputs = read("agent/ext/inputs.py");
+  const inputs = read("agent/ext/long_running/inputs.py");
   const select = inputs.slice(inputs.indexOf("    def _select("), inputs.indexOf("    def _claim("));
   assert.match(select, /AND \(\? = 'idle' OR mode = 'steering'\)/);
   assert.match(select, /ORDER BY CASE mode WHEN 'steering' THEN 0 ELSE 1 END, id LIMIT 1/);
@@ -138,7 +138,7 @@ import json, sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.inputs import InputJournal
+from agent.ext.long_running.inputs import InputJournal
 from examples._offline import interactive_chat
 with TemporaryDirectory() as directory:
     queue = InputJournal(Path(directory) / 'inputs.sqlite', scope='lesson')

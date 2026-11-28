@@ -62,8 +62,8 @@ only once a slot is free.
 
 ```python
 from agent import Agent
-from agent.ext.subagents import Subagent, Subagents
-from agent.ext.swarm import Swarm
+from agent.ext.agents.subagents import Subagent, Subagents
+from agent.ext.agents.swarm import Swarm
 
 clerk = Agent.from_files(system_prompt="You total one category of expense receipts.")
 subagents = Subagents([Subagent("clerk", "totals one category of expense receipts", clerk)], max_running=3)
@@ -264,6 +264,6 @@ The name means something else elsewhere. OpenAI's
 now replaced by its Agents SDK, is built on agents and handoffs: an agent passes
 the conversation to another, which is [phase 20](phase20-handoffs.md) here.
 
-Read [swarm.py](../agent/ext/swarm.py) for the implementation,
+Read [swarm.py](../agent/ext/agents/swarm.py) for the implementation,
 [51_agent_swarm.py](../examples/51_agent_swarm.py) for the example and the
 [reference](reference/agent-swarm.md) for the exact contract.

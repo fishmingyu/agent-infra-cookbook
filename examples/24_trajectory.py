@@ -5,8 +5,8 @@ trial's record tells them apart: an answer with no call, a refused write, a miss
 place, and a run out of turns.
 """
 from agent import Agent, Tool
-from agent.ext.evals import OUTCOMES, EvalTask, failure_cause, run_eval
-from agent.ext.observability import Budget, Trace
+from agent.ext.evaluation.evals import OUTCOMES, EvalTask, failure_cause, run_eval
+from agent.ext.evaluation.observability import Budget, Trace
 from examples._offline import sequence_chat
 
 world = {'files': []}  # the reports folder, which the refused write never reaches

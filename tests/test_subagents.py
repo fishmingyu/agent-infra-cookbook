@@ -7,7 +7,7 @@ import time
 import pytest
 
 from agent import Agent, JSONSession, Tool
-from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 from agent.tools.registry import cancel_requested, run_context
 from agent.model.client import ScriptedClient
 
@@ -436,7 +436,7 @@ def test_a_childs_question_is_asked_before_the_parents_next_request():
 
 
 def test_an_unanswered_question_counts_as_rejected(monkeypatch):
-    monkeypatch.setattr("agent.ext.subagents.APPROVAL_WAIT", 0.2)
+    monkeypatch.setattr("agent.ext.agents.subagents.APPROVAL_WAIT", 0.2)
     subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
                      approve=lambda id, call: True)
     subagents.spawn("general", "Delete it.")

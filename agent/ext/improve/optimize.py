@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from agent.ext.evals import EvalReport, EvalTask, run_eval
+from agent.ext.evaluation.evals import EvalReport, EvalTask, run_eval
 from agent.runtime import Agent
 
 REFLECT = """You improve the system prompt of an agent from the tasks it failed.

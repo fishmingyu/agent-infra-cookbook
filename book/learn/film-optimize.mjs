@@ -104,7 +104,7 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
 
 export const film = {
   title: "Two Rewrites of a System Prompt",
-  source: "agent/ext/optimize.py",
+  source: "agent/ext/improve/optimize.py",
   bars: [
     { key: "search", label: "search split · tasks passed", capacity: 3, unit: "task" },
     { key: "held", label: "held-out split · tasks passed", capacity: 2, unit: "task" },

@@ -4,8 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.durable import DurableSession
-from agent.ext.tasks import Complete, Continue, DurableTasks, Workflow
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 from examples._offline import session_chat
 
 

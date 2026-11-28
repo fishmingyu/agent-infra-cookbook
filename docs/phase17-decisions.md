@@ -84,7 +84,7 @@ flowchart LR
 ```
 
 The parser sits in [the model layer](../agent/model/decisions.py); policy and
-evaluation sit in [the extension layer](../agent/ext/decisions.py). The generic
+evaluation sit in [the extension layer](../agent/ext/decisions/decisions.py). The generic
 loop neither imports a vendor's decision protocol nor treats a high probability
 as permission. The native client is separate from `ModelClient`: it does not
 pretend a decision response is a Chat Completions assistant message.
@@ -118,7 +118,7 @@ version evidence when the provider supplies it, and mark it unknown otherwise.
 
 ```python
 from agent.model.decisions import DecisionClient, Question
-from agent.ext.decisions import ChoicePolicy
+from agent.ext.decisions.decisions import ChoicePolicy
 
 questions = [Question(
     'route', 'choice', 'Which support queue should handle this ticket?',
@@ -174,7 +174,7 @@ threshold selection and final held-out evaluation. Include ambiguous cases,
 unsupported categories, languages, long inputs and adversarial instructions.
 Record question text, model identity, traffic slice and label provenance.
 
-The [evaluation helper](../agent/ext/decisions.py) reports:
+The [evaluation helper](../agent/ext/decisions/decisions.py) reports:
 
 - **Coverage:** accepted predictions divided by all examples, including refusals.
 - **Selective error:** wrong accepted predictions divided by accepted predictions;

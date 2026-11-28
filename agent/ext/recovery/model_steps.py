@@ -18,8 +18,8 @@ from threading import Event, Lock
 from uuid import uuid4
 
 from agent.errors import AgentError, APIStatusError, Cancelled, ConfigError
-from agent.ext.model_control import ModelControls, ModelControlOwner
-from agent.ext.responses import ResponseJournal
+from agent.ext.recovery.model_control import ModelControls, ModelControlOwner
+from agent.ext.recovery.responses import ResponseJournal
 from agent.model.client import ModelOrigin, chat_body, client_limits
 
 

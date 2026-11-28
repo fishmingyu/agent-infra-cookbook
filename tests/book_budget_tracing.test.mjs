@@ -1,6 +1,6 @@
 // Shared Budget and Tracing show what examples/29_shared_budget.py and examples/36_tracing.py print. The figures'
 // ledger, spans and numbers are checked here against the examples run for real, and against the runtime's own words:
-// the states agent/ext/tracing.py gives a span, and the refusals agent/ext/budget.py raises.
+// the states agent/ext/evaluation/tracing.py gives a span, and the refusals agent/ext/evaluation/budget.py raises.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -71,11 +71,11 @@ test("the budget figure plays the example's ledger: its allowance, each request'
       allowance, state.caption);
   }
   // Child b is refused while child a's reservation is held: what is free is less than it asks for, and the
-  // refusal names it as agent/ext/budget.py does ("cannot reserve <tokens> of <allowance> tokens").
+  // refusal names it as agent/ext/evaluation/budget.py does ("cannot reserve <tokens> of <allowance> tokens").
   const refused = run.find((state) => state.things.refused.show);
   assert.ok(Number(metric(refused, "free")) < rows[2].reserved);
   assert.equal(thing("refused"), `cannot reserve ${rows[2].reserved}`);
-  assert.match(read("agent/ext/budget.py"), /f"cannot reserve \{tokens\} of \{self\.max_tokens\} tokens"/);
+  assert.match(read("agent/ext/evaluation/budget.py"), /f"cannot reserve \{tokens\} of \{self\.max_tokens\} tokens"/);
   assert.ok(!refused.things.bHeld.show && !refused.things.bRequest.show, "a refused child sends nothing");
   // Once child a's usage is recorded, the ledger reads as the example prints it, and child b is started again.
   const settled = run.find((state) => state.things.aSpent.show);
@@ -86,7 +86,7 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   assert.equal(metric(frozen, "admit"), "stopped");
   assert.ok(Number(metric(frozen, "free")) >= number(thing("again")));
   assert.equal(thing("frozen"), "unresolved usage");
-  assert.match(read("agent/ext/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
+  assert.match(read("agent/ext/evaluation/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
   // The host's settlement leaves the totals the example prints.
   const end = atEnd("budget", "Settle by hand");
   assert.deepEqual([Number(metric(end, "spent")), Number(metric(end, "free")), Number(metric(end, "held"))],
@@ -101,8 +101,8 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
   const concept = course.lessons.find((item) => item.id === "budget").concepts
     .find((item) => item.title === "An estimate, then the real count").text;
   assert.match(concept, /recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused\.$/);
-  assert.match(read("agent/ext/budget.py"), /'overrun': max\(0, spent \+ held - self\.max_tokens\)/);
-  assert.match(read("agent/ext/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
+  assert.match(read("agent/ext/evaluation/budget.py"), /'overrun': max\(0, spent \+ held - self\.max_tokens\)/);
+  assert.match(read("agent/ext/evaluation/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
   // A label short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
   // share, so two in a row stand level under names of one line or two.
   assert.ok(flowMarkup("budget").includes("<span>Held in flight</span>"));
@@ -145,8 +145,8 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   for (const [key, n] of Object.entries(depth)) assert.equal(left[key] - left.runDone, n * (left.act1 - left.runDone), key);
   assert.ok(left.act1 > left.runDone);
   assert.ok(flowMarkup("tracing").match(/data-thing="act1">\s*<span class="flow-pill is-tree/), "a span is a row of a tree");
-  // Every state a span is drawn in is one agent/ext/tracing.py gives a span, or open.
-  const states = new Set(read("agent/ext/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
+  // Every state a span is drawn in is one agent/ext/evaluation/tracing.py gives a span, or open.
+  const states = new Set(read("agent/ext/evaluation/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
     .map((word) => word.slice(1, -1)));
   for (const key of ["run", "runDone", "act1", "act1Done", "try1", "try1Done", "try2", "act2", "act2Done", "rerun",
     "rerunDone"]) {
@@ -180,8 +180,8 @@ const RESTART = String.raw`
 import json, subprocess, sys, tempfile
 from pathlib import Path
 from agent import Agent, ScriptedClient
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.tracing import TraceHook, TraceJournal
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.evaluation.tracing import TraceHook, TraceJournal
 from examples._offline import budget_chat
 
 def journal(root, respond):
@@ -250,9 +250,9 @@ test("a worker that starts again runs the reader only once the host recovers its
     states.at(-1).things.try1Done.at[0] - states.at(-1).things.act1Done.at[0]);
   // The code card marks the line of ChildJournal.recover that queues the input again.
   const lesson = JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing");
-  assert.ok(lesson.code.includes("agent/ext/children.py::ChildJournal.recover"));
+  assert.ok(lesson.code.includes("agent/ext/scheduling/children.py::ChildJournal.recover"));
   assert.ok(lesson.codeSteps["Start again"].includes("status = 'completed' if record else ('queued' if safe else 'uncertain')"));
-  assert.match(read("agent/ext/children.py"), /if item is None or item\['status'\] != 'queued':\n\s+return \{'id': child, 'status': 'blocked' if item else 'completed'\}/);
+  assert.match(read("agent/ext/scheduling/children.py"), /if item is None or item\['status'\] != 'queued':\n\s+return \{'id': child, 'status': 'blocked' if item else 'completed'\}/);
 });
 
 // The restart the tracing figure draws, run for real in the figure's order with examples/36_tracing.py's own
@@ -267,7 +267,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import import_module
 from pathlib import Path
 from threading import Thread
-from agent.ext.tracing import TraceJournal
+from agent.ext.evaluation.tracing import TraceJournal
 from examples._offline import budget_chat, request_evidence_replies
 
 configuration = import_module('examples.36_tracing').configuration

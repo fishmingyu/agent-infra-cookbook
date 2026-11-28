@@ -14,7 +14,7 @@ This is a normal-runtime snapshot. Dashed routes show queued eligibility;
 solid routes connect claims and saved receipts.
 The figure does not measure a live model.
 
-[`InputJournal`](../../agent/ext/inputs.py) owns admission, selection and delivery
+[`InputJournal`](../../agent/ext/long_running/inputs.py) owns admission, selection and delivery
 receipts. Its dedicated SQLite conversation uses the public `DurableSession`
 interface for tool checkpoints. Each accepted request id has immutable text and
 mode. Duplicate admission reuses it; conflicting content fails before dispatch.
@@ -55,7 +55,7 @@ restored, and a fresh activation never grants new authority from input prose.
 ## Run and reopen
 
 ```python
-from agent.ext.inputs import InputJournal
+from agent.ext.long_running.inputs import InputJournal
 
 queue = InputJournal("user-inputs.sqlite", scope="project-41", replay_safe=["read_file"])
 queue.enqueue("initial-41", "Investigate the slow query")
@@ -105,7 +105,7 @@ the completed Run. Unknown usage is never converted to zero.
 ## What other agents call it
 
 The words differ between products, so compare where an input is delivered, not
-what it is called. Here [`InputJournal._select`](../../agent/ext/inputs.py)
+what it is called. Here [`InputJournal._select`](../../agent/ext/long_running/inputs.py)
 takes at most one input at a boundary: steering only before a request, steering
 first and then the oldest follow-up after a final answer.
 [`Loop._inputs`](../../agent/loop.py) records it in history before the request

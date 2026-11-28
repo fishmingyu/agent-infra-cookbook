@@ -56,8 +56,8 @@ keeps a report.
 ```python
 import threading
 from agent import Agent, JSONSession
-from agent.ext.always_on import AlwaysOn
-from agent.ext.subagents import Subagent, Subagents
+from agent.ext.long_running.always_on import AlwaysOn
+from agent.ext.agents.subagents import Subagent, Subagents
 
 subagents = Subagents([Subagent("reader", "reads the receipts that came in", reader)])
 agent = Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)
@@ -229,6 +229,6 @@ joining the events that waited into one turn.
   during the run. It does not watch anything itself: a file watcher, a webhook
   or a child's `on_finish` must call `put()`.
 
-Read [always_on.py](../agent/ext/always_on.py) for the implementation,
+Read [always_on.py](../agent/ext/long_running/always_on.py) for the implementation,
 [57_always_on.py](../examples/57_always_on.py) for the example and
 [test_always_on.py](../tests/test_always_on.py) for the contract.

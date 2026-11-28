@@ -13,8 +13,8 @@ import pytest
 
 from agent import Agent, JSONSession, ScriptedClient
 from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError, TokenBudgetExceeded
-from agent.ext.budget import Reservation, TokenLedger
-from agent.ext.subagents import Subagent, Subagents
+from agent.ext.evaluation.budget import Reservation, TokenLedger
+from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model.client import Client
 from agent.model.stream import iter_sse_data
 
@@ -379,7 +379,7 @@ def test_real_subagent_loops_share_the_parent_client_scope(ledger):
 def test_process_crash_preserves_admission_and_host_recovery_fences_old_receipts(ledger, started):
     program = '''
 import json, os, sys
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 ledger = TokenLedger(sys.argv[1], 'job', 800)
 receipt = ledger.reserve(500, label='crashed worker')
 if sys.argv[2] == 'started':
@@ -441,7 +441,7 @@ def test_two_processes_cannot_admit_the_same_remaining_tokens(ledger):
     program = '''
 import sys
 from agent.errors import TokenBudgetExceeded
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 ledger = TokenLedger(sys.argv[1], 'job', 800)
 sys.stdin.readline()
 try:
@@ -473,7 +473,7 @@ def test_a_live_old_process_cannot_overwrite_host_reconciliation(ledger):
     program = '''
 import json, sys
 from agent.errors import ConfigError
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 ledger = TokenLedger(sys.argv[1], 'job', 800)
 receipt = ledger.reserve(500, label='old worker')
 receipt.start()

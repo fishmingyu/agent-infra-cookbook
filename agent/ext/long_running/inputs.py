@@ -15,7 +15,7 @@ import sqlite3
 import uuid
 
 from agent.errors import Cancelled
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from agent.loop import finish, with_done
 
 

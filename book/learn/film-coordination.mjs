@@ -166,7 +166,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
 
 export const film = {
   title: "Two Workers, One Report",
-  source: "agent/ext/coordination.py",
+  source: "agent/ext/agents/coordination.py",
   bars: [
     { key: "report", label: 'artifact "report" in SQLite', capacity: 2, unit: "section" },
     { key: "board", label: "tasks · running, then completed", capacity: 2, unit: "task" },

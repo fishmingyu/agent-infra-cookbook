@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 from agent.loop import Hook
 from examples._offline import sequence_chat
 

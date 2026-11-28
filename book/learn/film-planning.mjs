@@ -1,6 +1,6 @@
 import { call, plural, recorder } from "./film-kit.mjs";
 
-// Plan.execute(id) in agent/ext/planning.py, as the model drives it through run_step and revise_step. The is_fresh
+// Plan.execute(id) in agent/ext/long_running/planning.py, as the model drives it through run_step and revise_step. The is_fresh
 // setting plays examples/18_planning.py: its steps, exports and answer.
 // The player draws the code once, so it names the setting instead of changing with it.
 const CODE = [
@@ -167,7 +167,7 @@ function planningFilm({ verify = "check" } = {}) {
 
 export const film = {
   title: "A Plan for Quarterly Expenses",
-  source: "agent/ext/planning.py",
+  source: "agent/ext/long_running/planning.py",
   bars: [
     { key: "steps", label: "Step status now", capacity: 3, unit: "step" },
     { key: "history", label: "plan.history, every attempt", capacity: 5, unit: "record" },

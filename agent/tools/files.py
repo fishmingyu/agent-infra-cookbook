@@ -9,7 +9,7 @@ string, so the model sends only the lines it changes; text that occurs nowhere, 
 refused with the number of matches. A write replaces the file whole or not at all. Every result is bounded:
 a read or a search returns at most `MAX_READ` bytes, below the registry's own limit, and says where to go on.
 
-A `layer`, such as an `Overlay` from agent/ext/overlay.py, stands between the tools and the workspace's bytes.
+A `layer`, such as an `Overlay` from agent/ext/workspace/overlay.py, stands between the tools and the workspace's bytes.
 Every path is still checked against the workspace; then a file is read where `layer.source(file)` says (None
 when the layer deleted it), its new bytes go to `layer.write(file, data)` in place of the file, and a search also
 reads `layer.files(start)`, the files the layer holds under `start`.

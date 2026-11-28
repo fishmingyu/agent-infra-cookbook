@@ -470,7 +470,7 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   // Every scroller a lesson has carries its name: the code card's snippets, a film's code, the Tools walkthrough's
   // panes, a lesson diagram's scene, a flow's stage that is no place's panel, Structured Output's map, Agent Swarm's
   // slots and Updates & Expiry's week; a lesson diagram's scene and a flow's stage say what they hold through markEdges.
-  assert.match(codeCardMarkup({ id: "durable", snippets: [{ file: "agent/ext/durable.py", name: "DurableSession.claim",
+  assert.match(codeCardMarkup({ id: "durable", snippets: [{ file: "agent/ext/long_running/durable.py", name: "DurableSession.claim",
     line: 298, text: "def claim(self, call: dict) -> dict:\n    return call" }] }),
   /<pre class="code-block" data-scroll-name="DurableSession\.claim, code">/);
   assert.match(playerMarkup("loop"), /<pre data-scroll-name="agent\/loop\.py, [^"]+"><code>/);

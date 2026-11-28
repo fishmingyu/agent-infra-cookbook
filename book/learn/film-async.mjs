@@ -1,6 +1,6 @@
 import { call, recorder } from "./film-kit.mjs";
 
-// The loop in agent/loop.py with AsyncTools from agent/ext/async_tools.py as its tools and inbox.
+// The loop in agent/loop.py with AsyncTools from agent/ext/scale/async_tools.py as its tools and inbox.
 // The player draws the code once, so it covers both settings: without AsyncTools there is no inbox,
 // and execute(call) runs the handler instead of starting a thread.
 const CODE = [
@@ -214,7 +214,7 @@ function asyncFilm({ tools = "async" } = {}) {
 
 export const film = {
   title: "Decoding While the Tools Run",
-  source: "agent/ext/async_tools.py",
+  source: "agent/ext/scale/async_tools.py",
   bars: [
     { key: "model", label: "Model: decoding or idle", capacity: 25, unit: "second" },
     { key: "tools", label: "Tools: running or idle", capacity: 25, unit: "second" },

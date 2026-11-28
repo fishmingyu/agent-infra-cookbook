@@ -21,8 +21,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import ScriptedClient, choose
-from agent.ext.budget import TokenLedger
-from agent.ext.evolve import EVOLVE_BLOCK, Candidate, Evaluator, Refused, Search, Stage, apply_diff
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.improve.evolve import EVOLVE_BLOCK, Candidate, Evaluator, Refused, Search, Stage, apply_diff
 from agent.messages import estimate_tokens
 
 CAPACITY = Fraction(10)  # MB in one upload

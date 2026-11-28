@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from examples._offline import durable_chat
 
 

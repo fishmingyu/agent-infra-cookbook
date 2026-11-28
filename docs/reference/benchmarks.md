@@ -276,12 +276,12 @@ of a graphene Raman spectrum, run with the Terminus-2 harness on open-weight mod
 
 | Problem above | Where the cookbook meets it |
 | --- | --- |
-| The grader is in the agent's reach | `Resolver.grade_patch` applies the patch's source files to a fresh copy, resets the test files and runs its own runner in the sandbox ([resolve.py](../../agent/ext/resolve.py)) |
+| The grader is in the agent's reach | `Resolver.grade_patch` applies the patch's source files to a fresh copy, resets the test files and runs its own runner in the sandbox ([resolve.py](../../agent/ext/evaluation/resolve.py)) |
 | The tests are wrong | `Resolver.validate` rejects a task whose FAIL_TO_PASS test passes without a fix, whose PASS_TO_PASS test fails, or whose gold patch fails on any of three runs |
 | Doing nothing passes | [65_final_state.py](../../examples/65_final_state.py) runs a do-nothing and a "Done."-only agent, and tests its checker on an empty and a wrong state |
 | The grader passes a shortcut | The same example's shortcut answers the right count and moves nothing; a checker of the answer passes it 3 of 3 times, and the folder check refuses it before any trial counts |
 | The harness is part of the score | [Phase 25](../phase25-benchmarks.md#reading-a-headline-score) asks which harness and which provider before a comparison |
 | The answer is reachable | The final-state checker derives what to expect from the amounts the harness drew, never from a file in the folder; amounts are drawn per trial |
-| Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evals.py)) |
+| Small n | `EvalReport.standard_error()` clusters trials by task, and `format_report` prints it; the example gives its 95% Wilson interval over trials and over tasks, and pass^k beside pass@1 ([evals.py](../../agent/ext/evaluation/evals.py)) |
 | Failures look alike in a score | `failure_cause(trial)` names each failed trial from its record: no action, a tool error by type, a wrong result, a budget ([24_trajectory.py](../../examples/24_trajectory.py)) |
 | A canary stops a crawler, not an agent | The task files in [evals/](../../evals/) and the July task's hidden test carry one; the graders above stay out of the agent's reach |

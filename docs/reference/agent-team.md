@@ -1,6 +1,6 @@
 # Agent team reference
 
-The contract of [team.py](../../agent/ext/team.py). The
+The contract of [team.py](../../agent/ext/agents/team.py). The
 [phase guide](../phase21-agent-teams.md) develops the question and compares the
 design with Claude Code and Codex; [53_agent_team.py](../../examples/53_agent_team.py)
 runs it offline.

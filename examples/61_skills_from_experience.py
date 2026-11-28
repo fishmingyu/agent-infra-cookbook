@@ -11,9 +11,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.evals import EvalTask, run_eval
-from agent.ext.experience import admit, draft_skill, installed
-from agent.ext.skills import Catalog
+from agent.ext.evaluation.evals import EvalTask, run_eval
+from agent.ext.improve.experience import admit, draft_skill, installed
+from agent.ext.scale.skills import Catalog
 from examples._offline import RECEIPTS, report_skill_fixture, skill_drafter_chat
 
 SAVED = ({"type": "equals", "value": "Saved."},)

@@ -15,9 +15,9 @@ import pytest
 from agent import JSONSession, SQLiteSession, ScriptedClient
 from agent.context.compaction import plan_compaction
 from agent.errors import APIConnectionError, ConfigError
-from agent.ext.compaction_jobs import CompactionJobs
-from agent.ext.budget import TokenLedger
-from agent.ext.tasks import Complete, DurableTasks, Workflow
+from agent.ext.recovery.compaction_jobs import CompactionJobs
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.tasks import Complete, DurableTasks, Workflow
 from agent.messages import notice
 
 
@@ -589,8 +589,8 @@ CRASH = r'''
 import json, os, sqlite3, sys
 from pathlib import Path
 from agent import SQLiteSession, ScriptedClient
-from agent.ext.compaction_jobs import CompactionJobs
-from agent.ext.responses import ResponseObserver, ResponseReceipt
+from agent.ext.recovery.compaction_jobs import CompactionJobs
+from agent.ext.recovery.responses import ResponseObserver, ResponseReceipt
 path, point = Path(sys.argv[1]), sys.argv[2]
 history = [{'role':'user','content':'Inspect the old experiment'},
            {'role':'assistant','content':'Measured evidence. '*200},

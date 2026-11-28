@@ -117,12 +117,12 @@ full disk, leaves the file as it was.
 
 ### Save a file before its first change
 
-A [Checkpoints](../agent/ext/checkpoints.py) object keeps numbered checkpoints
+A [Checkpoints](../agent/ext/workspace/checkpoints.py) object keeps numbered checkpoints
 in a store, a directory outside the workspace:
 
 ```python
 from agent import Agent, Policy, command_tool, file_tools
-from agent.ext.checkpoints import Checkpoints
+from agent.ext.workspace.checkpoints import Checkpoints
 
 checkpoints = Checkpoints(workspace, store)
 policy = Policy(workspace, deny_read=(store,))   # a sandbox's commands cannot reach the store
@@ -234,7 +234,7 @@ times vary from machine to machine.
 ### Keep changes in a layer
 
 A checkpoint lets the tools change the workspace and keeps what they replaced.
-An [Overlay](../agent/ext/overlay.py) keeps the workspace as it is: the file
+An [Overlay](../agent/ext/workspace/overlay.py) keeps the workspace as it is: the file
 tools write copies into an upper layer, a directory outside the workspace, and
 read through it, so the agent sees its own changes and the workspace does not
 until a commit.
@@ -265,7 +265,7 @@ in the workspace: total,,1005
 ```
 
 ```python
-from agent.ext.overlay import Overlay
+from agent.ext.workspace.overlay import Overlay
 
 overlay = Overlay(workspace, store)          # store: outside the workspace, out of commands' reach
 agent = Agent(tools=file_tools(workspace, layer=overlay))

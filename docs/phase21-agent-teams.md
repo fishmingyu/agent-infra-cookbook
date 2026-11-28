@@ -180,9 +180,9 @@ teammate to start it.
 
 ```python
 from agent import Agent, JSONSession
-from agent.ext.coordination import Board
-from agent.ext.subagents import Subagent
-from agent.ext.team import Team
+from agent.ext.agents.coordination import Board
+from agent.ext.agents.subagents import Subagent
+from agent.ext.agents.team import Team
 
 with Board("board.sqlite", "drafts", ["lead", "drafter", "checker"]) as board:
     kinds = [Subagent("writer", "Drafts report sections", writer),
@@ -281,7 +281,7 @@ those durable children.
 - The example's replies are scripted. Whether a live lead splits work well, or
   a team beats one agent with the same budget, needs its own evaluation.
 
-Read [team.py](../agent/ext/team.py) for the implementation,
+Read [team.py](../agent/ext/agents/team.py) for the implementation,
 [53_agent_team.py](../examples/53_agent_team.py) for the example and the
 [contract reference](reference/agent-team.md). See [runtime design](design.md)
 for the layer, run-record and whole-batch contracts that remain in effect.

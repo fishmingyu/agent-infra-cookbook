@@ -35,7 +35,7 @@ A request hook only narrows the registry it receives. Removing a capability in a
 ## Skills drafted from runs
 
 A `Catalog` reads trusted skill metadata, so a skill a model writes reaches one only through
-[experience.py](../../agent/ext/experience.py). `draft_skill(trial, staging, grade=..., model=..., client=...)`
+[experience.py](../../agent/ext/improve/experience.py). `draft_skill(trial, staging, grade=..., model=..., client=...)`
 drafts from a trial that passed, whose environment was observed and that the application's grader passes, and
 writes the reply, checked as `Skill.load` checks a skill, to `staging/<name>/SKILL.md`.
 `admit(skill, root, build, held_out, approve=...)` replays the held-out tasks with the skills in `root` and then
@@ -59,5 +59,5 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 
 ## Verification
 
-See [the implementation](../../agent/ext/skills.py),
+See [the implementation](../../agent/ext/scale/skills.py),
 and the [offline example](../../examples/17_skills.py).

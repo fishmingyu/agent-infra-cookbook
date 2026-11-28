@@ -13,8 +13,8 @@ import re
 import shutil
 from typing import Callable, Iterable
 
-from agent.ext.evals import EvalTask, Trial, run_eval
-from agent.ext.skills import MAX_FILE, NAME, Skill
+from agent.ext.evaluation.evals import EvalTask, Trial, run_eval
+from agent.ext.scale.skills import MAX_FILE, NAME, Skill
 from agent.runtime import Agent
 from agent.tools.registry import Tool, ToolRegistry
 

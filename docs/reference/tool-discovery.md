@@ -53,7 +53,7 @@ agent = Agent(
 [69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `bash` resident and
 twelve groups: the run the book's Tool Search figure draws.
 
-`Catalog` lives in [the extension layer](../../agent/ext/skills.py), with no
+`Catalog` lives in [the extension layer](../../agent/ext/scale/skills.py), with no
 MCP protocol dependency. Its callable source reads current cached registrations;
 the preceding refresh hook handles external discovery. `always` keeps chosen
 candidates resident, subject to current policy. `groups` names the groups of the

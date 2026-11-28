@@ -15,7 +15,7 @@ the attempts to execute it, and the outcome sent back to its parent.
 
 [Open the full-size SVG](../assets/durable-children.svg).
 
-The [journal](../../agent/ext/children.py) lives in the extension layer. It uses
+The [journal](../../agent/ext/scheduling/children.py) lives in the extension layer. It uses
 [DurableSession](durable.md) for each child's conversation and tool checkpoints.
 The host owns its bounded executor, cancellation events and current run options;
 the journal owns admission, input order, revisioned outcomes and parent delivery.
@@ -57,7 +57,7 @@ start another input of the same child while it is active.
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
-from agent.ext.children import ChildDefinition, ChildJournal
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
 
 # reader and current_context are application-owned runtime configuration.
 journal = ChildJournal("children.sqlite", [

@@ -11,7 +11,7 @@ import { plain } from "../book/learn/text.mjs";
 // approval, and a call inside the rule still goes to approval and runs in the sandbox.
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "injection");
-const source = readFileSync(new URL("../agent/ext/capabilities.py", import.meta.url), "utf8");
+const source = readFileSync(new URL("../agent/ext/safety/capabilities.py", import.meta.url), "utf8");
 
 const boxes = (id) => {
   const figure = flowMarkup(id).replace(/\s+/g, " ");
@@ -152,8 +152,8 @@ test("the lesson is the next core lesson of Safety, on Context, and says its wor
   // It hangs on Context, where the page's text lands and the model reads it; Tools has no room for another tab.
   assert.equal(lessonPart(lesson), "context");
   // Every stage the code card marks is a stage the figure plays, and the code is what labels and refuses.
-  assert.deepEqual(lesson.code, ["agent/ext/capabilities.py::Capabilities.after_tool",
-    "agent/ext/capabilities.py::Capabilities.before_tool"]);
+  assert.deepEqual(lesson.code, ["agent/ext/safety/capabilities.py::Capabilities.after_tool",
+    "agent/ext/safety/capabilities.py::Capabilities.before_tool"]);
   for (const stage of Object.keys(lesson.codeSteps)) assert.ok(stages.some((item) => item.name === stage), stage);
   // The still sections: a heading, a line beside it, and at most two sentences with the new word marked. Prompt
   // injection and the label are named before the figure uses them.

@@ -16,7 +16,7 @@ import sqlite3
 from threading import Event
 import uuid
 
-from agent.ext.children import ChildJournal
+from agent.ext.scheduling.children import ChildJournal
 from agent.loop import Hook
 from agent.messages import notice, truncate_middle
 from agent.tools.registry import Tool

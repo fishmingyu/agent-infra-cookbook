@@ -274,7 +274,7 @@ A session keeps one conversation. What should outlast it, such as a person's
 preferences, a decision or a name, goes in long-term memory:
 
 ```python
-from agent.ext.memory import Memory
+from agent.ext.memory.memory import Memory
 
 memory = Memory("memory.json")
 agent = Agent.from_files(tools=[*TOOLS, *memory.tools()], hooks=[memory.hook()])
@@ -410,7 +410,7 @@ See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
 Read [loop.py](../agent/loop.py) for `Request` and `Hook`,
 [registry.py](../agent/tools/registry.py) for `only()`, the tool check and
 `run_context()`, [output.py](../agent/model/output.py) for the schema check and
-[memory.py](../agent/ext/memory.py) for long-term memory. The [roadmap](../ROADMAP.md) lists what comes next.
+[memory.py](../agent/ext/memory/memory.py) for long-term memory. The [roadmap](../ROADMAP.md) lists what comes next.
 
 
 For [background tools](phase7-async-tools.md), `after_tool` processes the dispatch

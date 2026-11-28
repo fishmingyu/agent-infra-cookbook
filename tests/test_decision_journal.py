@@ -12,10 +12,10 @@ import pytest
 
 from agent import Cancelled
 from agent.errors import APIStatusError, ExtractionError, TokenBudgetExceeded
-from agent.ext.budget import TokenLedger
-from agent.ext.decision_journal import DecisionDefinition, DecisionJournal
-from agent.ext.decisions import ChoicePolicy
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.decisions.decision_journal import DecisionDefinition, DecisionJournal
+from agent.ext.decisions.decisions import ChoicePolicy
+from agent.ext.recovery.requests import RequestJournal
 from agent.model.decisions import DecisionClient, Question
 from test_decisions import QUESTIONS, decision_server, reply
 
@@ -247,7 +247,7 @@ def test_input_and_declaration_hashes_are_checked_before_dispatch_or_evidence_re
 WORKER = r'''
 import os,sys
 from pathlib import Path
-from agent.ext.decision_journal import DecisionDefinition, DecisionJournal
+from agent.ext.decisions.decision_journal import DecisionDefinition, DecisionJournal
 from agent.model.decisions import DecisionClient, Question
 root,endpoint,provider,boundary,safe=Path(sys.argv[1]),sys.argv[2],sys.argv[3],sys.argv[4],sys.argv[5]=='yes'
 questions=(Question('duplicate','predicate','Was the customer charged twice?'),
@@ -274,7 +274,7 @@ elif boundary=='active':
   os._exit(23)
  client.on_attempt=exit_after_admission
 if boundary=='workflow':
- from agent.ext.tasks import DurableTasks,Workflow
+ from agent.ext.scheduling.tasks import DurableTasks,Workflow
  def classify(task):
   saved.run(task['state']['decision_job'])
   os._exit(23)
@@ -598,7 +598,7 @@ def test_concurrent_jobs_share_a_client_without_replacing_its_observer_or_crossi
 
 
 def test_task_phase_recovery_reuses_a_committed_decision_before_its_own_checkpoint(decision_server, tmp_path):
-    from agent.ext.tasks import Complete, DurableTasks, Workflow
+    from agent.ext.scheduling.tasks import Complete, DurableTasks, Workflow
     endpoint, server = decision_server
     worker = subprocess.run([sys.executable, '-c', WORKER, str(tmp_path), endpoint, 'openai', 'workflow', 'no'],
                             capture_output=True, text=True, timeout=15)

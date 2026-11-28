@@ -20,11 +20,11 @@ from agent.context.compaction import (CompactionPlan, capped_plan, estimate_toke
                                       plan_compaction, summary_output_limit)
 from agent.context.session import RATIO_LIMITS, validate_history
 from agent.errors import APIError, ConfigError
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.model_steps import ModelJournal, ModelRecoveryRequired
-from agent.ext.responses import ResponseJournal
-from agent.ext.scheduler import PhaseScheduler
-from agent.ext.tasks import Complete, Continue, DurableTasks, Workflow
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.model_steps import ModelJournal, ModelRecoveryRequired
+from agent.ext.recovery.responses import ResponseJournal
+from agent.ext.scheduling.scheduler import PhaseScheduler
+from agent.ext.scheduling.tasks import Complete, Continue, DurableTasks, Workflow
 from agent.loop import Hook
 from agent.model.client import chat_body
 from agent.model.extract import extract_response

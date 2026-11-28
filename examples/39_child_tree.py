@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 
 from agent import Agent, Hook, ScriptedClient, Tool
 from agent.context.branches import BranchJournal
-from agent.ext.children import ChildDefinition
-from agent.ext.child_tree import ChildTree
+from agent.ext.scheduling.children import ChildDefinition
+from agent.ext.scheduling.child_tree import ChildTree
 from examples._offline import child_tree_chat
 
 

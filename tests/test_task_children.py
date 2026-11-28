@@ -7,12 +7,12 @@ import pytest
 
 from agent import Agent, ScriptedClient
 from agent.errors import ConfigError
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.model_steps import ModelJournal, ModelRecoveryRequired
-from agent.ext.responses import ResponseJournal
-from agent.ext.task_children import ChildTask
-from agent.ext.tasks import Complete, DurableTasks, Workflow
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.model_steps import ModelJournal, ModelRecoveryRequired
+from agent.ext.recovery.responses import ResponseJournal
+from agent.ext.scheduling.task_children import ChildTask
+from agent.ext.scheduling.tasks import Complete, DurableTasks, Workflow
 from examples._offline import response_record_chat
 
 

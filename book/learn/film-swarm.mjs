@@ -157,7 +157,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
 
 export const film = {
   title: "Six Categories, One Table",
-  source: "agent/ext/swarm.py",
+  source: "agent/ext/agents/swarm.py",
   bars: [
     { key: "table", label: "table · one row per item", capacity: 6, unit: "row" },
     { key: "slots", label: "slots · clerks at work", capacity: 6, unit: "slot" },

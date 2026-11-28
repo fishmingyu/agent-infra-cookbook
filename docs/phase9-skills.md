@@ -63,7 +63,7 @@ agent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])
 
 Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps the same tool list in every request and derives the found names from successful, correlated tool results; the model calls a found tool through `call_tool`, which runs it under its own name. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
 
-Read the [implementation](../agent/ext/skills.py) and
+Read the [implementation](../agent/ext/scale/skills.py) and
 [contract reference](reference/skills.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

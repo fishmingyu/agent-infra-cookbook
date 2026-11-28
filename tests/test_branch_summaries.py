@@ -13,8 +13,8 @@ from agent import Agent, Cancelled, Client, Hook, ScriptedClient, Tool
 from agent.context.branches import BranchJournal
 from agent.context.compaction import estimate_tokens, model_view, plan_compaction
 from agent.errors import ExtractionError
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
 from examples._offline import budget_chat, sequence_chat
 from test_branches import journal, tool_batch
 from test_request_journal import response, server
@@ -323,8 +323,8 @@ import os, sqlite3, sys
 from pathlib import Path
 import agent.context.branches as branches
 from agent import Client
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
 root, endpoint, id, mode = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 tree = branches.BranchJournal(root / 'branches.sqlite', scope='investigation')
 evidence = RequestJournal(root / 'requests.sqlite')

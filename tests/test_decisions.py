@@ -11,8 +11,8 @@ import pytest
 from agent import Agent, ScriptedClient
 from agent.errors import (APIStatusError, AuthenticationError, Cancelled, ConfigError, ExtractionError, RateLimitError,
                           TokenBudgetExceeded)
-from agent.ext.budget import TokenLedger
-from agent.ext.decisions import ChoicePolicy, estimate_decision_input, evaluate_choices
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.decisions.decisions import ChoicePolicy, estimate_decision_input, evaluate_choices
 from agent.model.decisions import DecisionClient, Question, decision_request, parse_decision
 
 
@@ -426,7 +426,7 @@ def test_native_process_crash_keeps_the_admitted_attempt_uncertain(decision_serv
     ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 1000)
     program = '''
 import sys
-from agent.ext.budget import TokenLedger
+from agent.ext.evaluation.budget import TokenLedger
 from agent.model.decisions import DecisionClient, Question
 ledger = TokenLedger(sys.argv[1], 'job', 1000)
 client = DecisionClient('openai', 'm', endpoint=sys.argv[2], api_key='fixture',

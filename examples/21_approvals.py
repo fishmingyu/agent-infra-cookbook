@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from agent import Agent, ScriptedClient, Tool
 from agent.errors import Paused
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 
 ORDERS = ['order-41', 'order-99']
 DECIDED = {'approve': 'approved', 'reject': 'rejected'}

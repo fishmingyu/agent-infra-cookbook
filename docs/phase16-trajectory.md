@@ -137,8 +137,8 @@ report = run_eval(agent, tasks, prepare=reset_world,
 
 run_eval optionally calls prepare(task,trial), observe() and grade(record). Trial stores audit and JSON environment evidence. Trace appends request fingerprints; Budget checks each model request against reported usage, the estimated input and the output limit, and can route to configured model windows.
 
-Read the implementation in [evals.py](../agent/ext/evals.py) and
-[observability.py](../agent/ext/observability.py), and the
+Read the implementation in [evals.py](../agent/ext/evaluation/evals.py) and
+[observability.py](../agent/ext/evaluation/observability.py), and the
 [contract reference](reference/trajectory.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

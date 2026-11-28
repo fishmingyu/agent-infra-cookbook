@@ -13,7 +13,7 @@ original and current host policy permit bounded replay.
 
 The journal lives in `agent/ext/`; the native model client only exposes response
 capture and per-call observation hooks. It imports no storage or workflow code.
-Read [the journal](../../agent/ext/decision_journal.py),
+Read [the journal](../../agent/ext/decisions/decision_journal.py),
 [native client](../../agent/model/decisions.py) and
 [capture/observation seam](../../agent/model/attempts.py) beside the example.
 The client remains text-only Jev, pplx or OpenAI and sends no unsupported
@@ -54,7 +54,7 @@ not serving-build attestation. Missing usage remains unknown.
 ## Definitions and recovery
 
 ```python
-from agent.ext.decision_journal import DecisionDefinition, DecisionJournal
+from agent.ext.decisions.decision_journal import DecisionDefinition, DecisionJournal
 
 # client is a configured DecisionClient; questions contains host-owned Question objects.
 definition = DecisionDefinition("support", client, tuple(questions), version=1)

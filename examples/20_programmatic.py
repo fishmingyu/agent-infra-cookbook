@@ -3,7 +3,7 @@ its result, the total and the count of calls, enters the conversation, and no ex
 do what five would.
 """
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.program import ProgramTools
+from agent.ext.scale.program import ProgramTools
 from examples._offline import sequence_chat
 
 amounts = {'ada': 310, 'bo': 275, 'cy': 420}

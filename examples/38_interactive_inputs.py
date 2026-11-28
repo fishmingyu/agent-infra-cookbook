@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.inputs import InputJournal
+from agent.ext.long_running.inputs import InputJournal
 from examples._offline import interactive_chat
 
 

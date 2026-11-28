@@ -1,7 +1,7 @@
 import { call, recorder } from "./film-kit.mjs";
 
 // examples/59_workspace_layers.py: the July report's total leaves out Ada's 310. The file tools write to an Overlay
-// (agent/ext/overlay.py); the first run's fix deletes Ada's row and is discarded, the second corrects the total line
+// (agent/ext/workspace/overlay.py); the first run's fix deletes Ada's row and is discarded, the second corrects the total line
 // and is committed. With the setting at run_command, the second fix is a command, which writes the workspace itself.
 const CODE = [
   "tools = file_tools(workspace, layer=overlay)",

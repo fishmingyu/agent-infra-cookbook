@@ -61,7 +61,7 @@ agent = Agent(tools=plan.tools())
 
 Plan(steps, tools, verify=..., max_revisions=3) validates a fixed DAG. execute(id) runs an eligible pending step through the registry and releases successors only on an exact True from the verifier. revise(id, arguments) spends a revision and invalidates descendants. snapshot() returns independent state.
 
-Read the [implementation](../agent/ext/planning.py) and
+Read the [implementation](../agent/ext/long_running/planning.py) and
 [contract reference](reference/planning.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 

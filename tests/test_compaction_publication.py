@@ -9,7 +9,7 @@ import pytest
 from agent import SQLiteSession
 from agent.context.branches import BranchJournal
 from agent.context.compaction import model_view
-from agent.ext.durable import DurableSession
+from agent.ext.long_running.durable import DurableSession
 from agent.messages import notice
 
 JOURNAL = 'a' * 32

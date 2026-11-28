@@ -20,8 +20,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, Policy, choose, file_tools
-from agent.ext.evals import run_eval
-from agent.ext.resolve import ResolveTask, Resolver
+from agent.ext.evaluation.evals import run_eval
+from agent.ext.evaluation.resolve import ResolveTask, Resolver
 from agent.tools.shell.command import run as run_command
 from examples._offline import sequence_chat
 

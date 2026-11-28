@@ -12,8 +12,8 @@ import json
 import threading
 
 from agent import Agent, JSONSession, ScriptedClient, Tool
-from agent.ext.always_on import AlwaysOn
-from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
+from agent.ext.long_running.always_on import AlwaysOn
+from agent.ext.agents.subagents import NOTIFICATION, Subagent, Subagents
 
 TASK = "Keep the July expense report up to date: file every new receipt under its category."
 OVERNIGHT = [("Hotel Lumen", "travel", 412.00), ("Taxi Rapide", "travel", 23.00), ("Bistro Lyon", "meals", 38.50)]

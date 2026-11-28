@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from threading import Event
 
 from agent import Agent, SQLiteSession, ScriptedClient, Tool
-from agent.ext.background import DurableSummaries
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 from examples._offline import automatic_summary_chat
 
 

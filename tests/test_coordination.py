@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import pytest
 from agent import ToolRegistry
-from agent.ext.coordination import Board
+from agent.ext.agents.coordination import Board
 
 
 def test_claim_has_one_winner_and_stale_publish_cannot_change_artifact_or_finish_task(tmp_path):

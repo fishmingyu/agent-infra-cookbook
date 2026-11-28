@@ -5,13 +5,13 @@ from tempfile import TemporaryDirectory
 from threading import Event
 
 from agent import Agent, ScriptedClient
-from agent.ext.budget import TokenLedger
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.model_steps import ModelJournal
-from agent.ext.responses import ResponseJournal
-from agent.ext.scheduler import PhaseScheduler
-from agent.ext.task_children import ChildTask
-from agent.ext.tasks import Complete, DurableTasks, Wait, Workflow
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.recovery.responses import ResponseJournal
+from agent.ext.scheduling.scheduler import PhaseScheduler
+from agent.ext.scheduling.task_children import ChildTask
+from agent.ext.scheduling.tasks import Complete, DurableTasks, Wait, Workflow
 from examples._offline import response_record_chat
 
 

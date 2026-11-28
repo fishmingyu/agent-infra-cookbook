@@ -1,4 +1,4 @@
-// Optimize the Prompt keeps the contract of agent/ext/optimize.py, as examples/60_optimize_prompt.py runs it: the
+// Optimize the Prompt keeps the contract of agent/ext/improve/optimize.py, as examples/60_optimize_prompt.py runs it: the
 // reflection reads only failed search trials, a candidate is kept only if the search split rises and the held-out
 // split does not fall, and every candidate, kept or not, is a line of the lineage.
 import assert from "node:assert/strict";

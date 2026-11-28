@@ -10,7 +10,7 @@ receiving an answer. Sending the same request again can spend tokens twice.
 
 ## Capture before parsing or delivery
 
-[`ResponseJournal`](../../agent/ext/responses.py) is an opt-in outermost attempt
+[`ResponseJournal`](../../agent/ext/recovery/responses.py) is an opt-in outermost attempt
 observer for Chat Completions. It commits the request before returning dispatch
 permission, captures the entire decoded JSON body before output parsing, and
 commits each decoded SSE line before handing it to the consumer. Unknown JSON
@@ -45,9 +45,9 @@ still releases the connection and offers both accounting and terminal metadata.
 
 ```python
 from agent import Client
-from agent.ext.budget import TokenLedger
-from agent.ext.requests import RequestJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.evaluation.budget import TokenLedger
+from agent.ext.recovery.requests import RequestJournal
+from agent.ext.recovery.responses import ResponseJournal
 
 responses = ResponseJournal("responses.sqlite", scope="report")
 requests = RequestJournal("requests.sqlite")

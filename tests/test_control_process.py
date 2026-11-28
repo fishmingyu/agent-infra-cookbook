@@ -12,11 +12,11 @@ WORKER = r'''
 import json,os,sqlite3,sys
 from pathlib import Path
 from agent import Agent,ScriptedClient,Tool
-from agent.ext.children import ChildDefinition,ChildJournal
-from agent.ext.durable import DurableSession
-from agent.ext.model_control import ModelControls,ModelControlCheckpoint
-from agent.ext.model_steps import ModelJournal
-from agent.ext.responses import ResponseJournal,ResponseReceipt
+from agent.ext.scheduling.children import ChildDefinition,ChildJournal
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.recovery.model_control import ModelControls,ModelControlCheckpoint
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.recovery.responses import ResponseJournal,ResponseReceipt
 from examples._offline import control_recovery_chat
 
 path=Path(sys.argv[1]);point=sys.argv[2];backend=path/'backend.sqlite'

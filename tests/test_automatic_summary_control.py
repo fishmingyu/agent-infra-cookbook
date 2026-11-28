@@ -11,13 +11,13 @@ from unittest.mock import patch
 import pytest
 
 from agent import Agent, ScriptedClient, Tool
-from agent.ext.background import DurableSummaries
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.compaction_jobs import CompactionJobs
-from agent.ext.durable import DurableSession
-from agent.ext.model_control import ModelControlCheckpoint
-from agent.ext.model_steps import ModelJournal
-from agent.ext.responses import ResponseJournal
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.recovery.compaction_jobs import CompactionJobs
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.recovery.model_control import ModelControlCheckpoint
+from agent.ext.recovery.model_steps import ModelJournal
+from agent.ext.recovery.responses import ResponseJournal
 from examples._offline import control_recovery_chat
 from test_background_compaction import SUMMARY_USAGE, reply
 
@@ -179,9 +179,9 @@ import json, os, sqlite3, sys
 from pathlib import Path
 sys.path.insert(0, 'tests')
 from test_automatic_summary_control import harness, activate
-from agent.ext.background import DurableSummaries
-from agent.ext.durable import DurableSession
-from agent.ext.model_control import ModelControlCheckpoint
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.long_running.durable import DurableSession
+from agent.ext.recovery.model_control import ModelControlCheckpoint
 
 path, point = Path(sys.argv[1]), sys.argv[2]
 backend = path / 'physical.sqlite'

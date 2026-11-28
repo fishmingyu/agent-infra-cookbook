@@ -12,8 +12,8 @@ Future behavior remains.
 
 ```python
 from agent import Agent
-from agent.ext.background import DurableSummaries
-from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.recovery.background import DurableSummaries
+from agent.ext.recovery.compaction_jobs import CompactionJobs
 
 # configure_summary(spec, stage) supplies the host's current observed client.
 with CompactionJobs("summary-jobs", configure_summary, scope="application",

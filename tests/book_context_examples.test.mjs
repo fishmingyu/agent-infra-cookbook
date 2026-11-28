@@ -61,8 +61,8 @@ test("Updates & expiry draws the week examples/19_retrieval.py replays, day by d
   // The revision a search reads is the newest: the second save of each key, once it is made.
   assert.match(days[3], /Use Rust examples\. \(revision 2\).*Report due Monday\. \(revision 2\)/);
   // The code card shows the store that keeps every revision and the search that reads the newest of a key.
-  assert.deepEqual(lesson("revisions").code, ["agent/ext/retrieval.py::Knowledge._write",
-    "agent/ext/retrieval.py::Knowledge.search"]);
+  assert.deepEqual(lesson("revisions").code, ["agent/ext/memory/retrieval.py::Knowledge._write",
+    "agent/ext/memory/retrieval.py::Knowledge.search"]);
 });
 
 const facts = example("14_memory");
@@ -78,11 +78,11 @@ test("Saved facts lists the fact as examples/14_memory.py does: a user message u
     assert.equal(used.match(/answer: (.*)/)[1], text(thing("memory", "answer")).replace(/^assistant /, ""));
     assert.ok(used.includes(`listed: '[1] ${fact}'`));
     // The list is a user message after the system prompt, opening with memory.py's heading and the fact by its id.
-    const heading = read("agent/ext/memory.py").match(/^HEADING = "(.*)"$/m)[1];
+    const heading = read("agent/ext/memory/memory.py").match(/^HEADING = "(.*)"$/m)[1];
     const listed = text(thing("memory", "listed"));
     assert.ok(listed.startsWith(`user ${heading.split(" (")[0]} (…):`), listed);
     assert.ok(listed.endsWith(`[1] ${fact}`), listed);
-    assert.match(read("agent/ext/memory.py"), /return \{"role": "user", "content": f"\{HEADING\}\\n\{listed\}"\}/);
+    assert.match(read("agent/ext/memory/memory.py"), /return \{"role": "user", "content": f"\{HEADING\}\\n\{listed\}"\}/);
     const run = frames("memory");
     const shownAt = run.findIndex((state) => state.things.listed.show);
     const { system2, listed: row, asked } = run[shownAt + 1].things;
@@ -108,7 +108,7 @@ test("Retrieval cuts, scores and answers as examples/49_documents.py does", { sk
   assert.match(documents, /tools \['search_knowledge'\]/);
   const limit = Number(read("examples/49_documents.py").match(/arguments = \{"query": last\["content"\], "limit": (\d+)\}/)[1]);
   assert.deepEqual([limit, found.length], [LIMIT, LIMIT]);
-  assert.match(read("agent/ext/retrieval.py"), /def search\(self, query: str, limit: int = 5\)/);
+  assert.match(read("agent/ext/memory/retrieval.py"), /def search\(self, query: str, limit: int = 5\)/);
   assert.equal(text(thing("retrieval", "call")), `assistant Tool call: search_knowledge, limit ${limit}`);
   const returned = frames("retrieval").find((state) => state.things.c1.show && !state.things.result.show);
   assert.equal(returned.caption, "The call asked for two, so the two with the highest scores are returned.");

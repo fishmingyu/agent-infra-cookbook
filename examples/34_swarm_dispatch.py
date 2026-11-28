@@ -4,9 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from agent import Agent, ScriptedClient
-from agent.ext.children import ChildDefinition, ChildJournal
-from agent.ext.coordination import Board
-from agent.ext.swarm_dispatch import Swarm
+from agent.ext.scheduling.children import ChildDefinition, ChildJournal
+from agent.ext.agents.coordination import Board
+from agent.ext.scheduling.swarm_dispatch import Swarm
 from examples._offline import swarm_dispatch_chat
 
 
