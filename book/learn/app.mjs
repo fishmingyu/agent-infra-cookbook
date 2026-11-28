@@ -641,9 +641,12 @@ function render(focus = true) {
   app.innerHTML =
     header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   setMenu(false, { focus: false });
-  // The first lesson's page comes from its own template; its facts go under its title, as on every lesson's page.
-  if (route.id === "request")
+  // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every
+  // lesson's page, and its last row is drawn again for the reader's progress now.
+  if (route.id === "request") {
     document.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
+    document.querySelector(".lesson-footer").outerHTML = lessonFooter(curriculum.introduction);
+  }
   if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
     onSend() {
       if (progress.introDone) return;
@@ -869,10 +872,6 @@ document.addEventListener("click", (event) => {
     persist();
     const scroll = window.scrollY;
     render(false);
-    // The first lesson's page keeps its workbench through a render, so its row is redrawn here.
-    const footer = document.querySelector(".lesson-footer");
-    const page = coursePages().find((item) => item.id === route.id);
-    if (footer && page) footer.outerHTML = lessonFooter(page);
     window.scrollTo(0, scroll);
     document.querySelector(".lesson-footer .footer-next")?.focus({ preventScroll: true });
   }
