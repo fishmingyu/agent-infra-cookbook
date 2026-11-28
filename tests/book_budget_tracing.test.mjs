@@ -140,7 +140,7 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.equal(thing("act2Done"), `↳ ${activation.name} 2 · ${activation.state}`);
   assert.equal(thing("act1"), `↳ ${activation.name} 1 · open`);
   // A span stands from its left edge, a step in for each span it runs under, so spans of one depth line up.
-  const depth = { runDone: 0, act1: 1, act1Done: 1, act2Done: 1, try1Done: 2, try2: 2 };
+  const depth = { runDone: 0, act1: 1, act1Done: 1, act2Done: 1, try1Done: 2, try2: 2, try3Done: 2 };
   const left = Object.fromEntries(Object.keys(depth).map((key) => [key, end.things[key].at[0]]));
   for (const [key, n] of Object.entries(depth)) assert.equal(left[key] - left.runDone, n * (left.act1 - left.runDone), key);
   assert.ok(left.act1 > left.runDone);
@@ -148,13 +148,15 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   // Every state a span is drawn in is one agent/ext/tracing.py gives a span, or open.
   const states = new Set(read("agent/ext/tracing.py").match(/_STATES = \{([^}]+)\}/)[1].match(/'(\w+)'/g)
     .map((word) => word.slice(1, -1)));
-  for (const key of ["run", "runDone", "act1", "act1Done", "try1", "try1Done", "try2", "act2", "act2Done"]) {
+  for (const key of ["run", "runDone", "act1", "act1Done", "try1", "try1Done", "try2", "act2", "act2Done", "try3",
+    "try3Done"]) {
     const state = thing(key).split(" · ").at(-1);
     assert.ok(state === "open" || states.has(state), `${key}: ${state}`);
   }
-  // At the end every span has ended, and the journal holds the five the figure saved.
-  assert.deepEqual([metric(end, "spans"), metric(end, "open")], ["5", "0"]);
-  assert.equal(["runDone", "act1Done", "try1Done", "try2", "act2Done"].filter((key) => end.things[key].show).length, 5);
+  // At the end every span has ended, and the journal holds the six the figure saved: the rerun's request is one.
+  assert.deepEqual([metric(end, "spans"), metric(end, "open")], ["6", "0"]);
+  assert.equal(["runDone", "act1Done", "try1Done", "try2", "act2Done", "try3Done"]
+    .filter((key) => end.things[key].show).length, 6);
   // The lead-in's table names the spans as the runtime does, and says which stages the example runs: the crash and
   // the span marked interrupted are the test's, as the example's docstring says.
   const [, lead] = leadSections("tracing");
@@ -169,4 +171,88 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   assert.match(lead.note, /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans interrupted\.$/);
   assert.match(read("tests/test_tracing.py"), /worker\.kill\(\)[\s\S]*journal\.recover\(span\['id'\], span\['revision'\], actor='host'/);
   assert.match(read("examples/36_tracing.py"), /tests\/test_tracing\.py kills a worker mid-run, and the host marks its spans\s+interrupted\./);
+});
+
+// The restart the tracing figure draws, run for real and offline with the example's reader: worker A dies with its
+// request in flight (os._exit in its model call, as a kill would), a new worker's activation of the input it left
+// active, the host's recovery of that input, and a new activation after it. Prints one line of JSON.
+const RESTART = String.raw`
+import json, subprocess, sys, tempfile
+from pathlib import Path
+from agent import Agent, ScriptedClient
+from agent.ext.children import ChildDefinition, ChildJournal
+from agent.ext.tracing import TraceHook, TraceJournal
+from examples._offline import budget_chat
+
+def journal(root, respond):
+    return ChildJournal(root / 'children.sqlite', [ChildDefinition('reader', 'Read',
+        Agent(client=ScriptedClient(respond), hooks=[TraceHook()], compact_at=None), replay_safe=True)],
+        parent='supervisor')
+
+if len(sys.argv) > 1:
+    import os
+    def crash(**options):
+        os._exit(9)
+    root = Path(sys.argv[1])
+    children = journal(root, crash)
+    [child] = children.children()
+    TraceJournal(root / 'traces.sqlite', scope='workflow').activate_child(children, child['id'])
+    sys.exit(0)
+
+with tempfile.TemporaryDirectory() as directory:
+    root, seen = Path(directory), []
+    def answer(**options):
+        seen.append(status())
+        return budget_chat(80, 'done')(**options)
+    trace, children = TraceJournal(root / 'traces.sqlite', scope='workflow'), journal(root, answer)
+    with trace.span('parent.run'):
+        trace.admit_child(children, 'accepted-work', 'reader', 'Read one record')
+    [child] = children.children()
+    status = lambda: children.inputs(child['id'])[0]['status']
+    out = {'admitted': status()}
+    worker = subprocess.run([sys.executable, '-c', SOURCE, directory], timeout=30)
+    out['worker A exit'], out['after crash'] = worker.returncode, status()
+    out['activation before recovery'] = trace.activate_child(children, child['id'])['status']
+    children.recover(child['id'], children.inputs(child['id'])[0]['revision'], actor='host', reason='worker A stopped')
+    out['after recovery'] = status()
+    record = trace.activate_child(children, child['id'])
+    out['activation after recovery'] = [record['status'], record['attempt']]
+    out['while it runs'], out['after it runs'] = seen, status()
+    print(json.dumps(out))
+`;
+
+test("a worker that starts again runs the reader only once the host recovers its input, as children.py does", (t) => {
+  // The script runs itself as worker A, which is why it is given its own source.
+  const out = python(["-c", `SOURCE = ${JSON.stringify(RESTART)}\n${RESTART}`]);
+  if (out === null) return t.skip("python3 is not installed");
+  const run = JSON.parse(out.trim().split("\n").at(-1));
+  // A new worker cannot run an input still active: its activation is blocked until the host recovers the input,
+  // which queues it again, since no answer was saved and the reader is replay-safe. The rerun is attempt 2, and it
+  // sends its request anew.
+  assert.deepEqual(run, { admitted: "queued", "worker A exit": 9, "after crash": "active",
+    "activation before recovery": "blocked", "after recovery": "queued", "activation after recovery": ["completed", 2],
+    "while it runs": ["active"], "after it runs": "completed" });
+  // The figure's input takes those statuses in that order, in the runtime's words.
+  const states = frames("tracing");
+  const inputs = states.map((state) => metric(state, "input")).filter((value, i, all) => value !== all[i - 1]);
+  assert.deepEqual(inputs, ["—", run.admitted, run["after crash"], run["after recovery"], ...run["while it runs"],
+    run["after it runs"]]);
+  // Start again opens with the host's recovery, before Worker B's span: no worker runs the input while it is active.
+  const start = states.findIndex((state) => state.stage === "Start again");
+  assert.match(states[start].caption, /^The host recovers the reader’s input and queues it/);
+  assert.equal(metric(states[start], "input"), run["after recovery"]);
+  assert.ok(states.findIndex((state) => state.things.act2.show) > start);
+  // The rerun sends its request anew: a model.attempt span of its own under the new activation, then the request.
+  const thing = said("tracing");
+  const saved = states.findIndex((state) => state.things.try3.show);
+  assert.ok(saved > states.findIndex((state) => state.things.act2.show));
+  assert.ok(states.findIndex((state) => state.things.request2.show) > saved);
+  assert.equal(thing("try3Done"), "↳ model.attempt 3 · response");
+  assert.equal(states.at(-1).things.try3Done.at[0] - states.at(-1).things.act2Done.at[0],
+    states.at(-1).things.try1Done.at[0] - states.at(-1).things.act1Done.at[0]);
+  // The code card marks the line of ChildJournal.recover that queues the input again.
+  const lesson = JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing");
+  assert.ok(lesson.code.includes("agent/ext/children.py::ChildJournal.recover"));
+  assert.ok(lesson.codeSteps["Start again"].includes("status = 'completed' if record else ('queued' if safe else 'uncertain')"));
+  assert.match(read("agent/ext/children.py"), /if item is None or item\['status'\] != 'queued':\n\s+return \{'id': child, 'status': 'blocked' if item else 'completed'\}/);
 });

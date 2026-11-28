@@ -802,7 +802,8 @@ const LEAD = {
         text: "A **span** records a piece of work, the span it runs **under** and how it ended; one task’s spans form a **trace**. Each is saved **before** its work starts, so a crash leaves it open.",
         figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
-          ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"]),
+          ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
+          ["model.attempt 3", "child.activation 2", "response"]),
         // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills a worker.
         note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks its spans interrupted.",
       },

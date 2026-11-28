@@ -5919,7 +5919,7 @@
       "short": "Tracing",
       "summary": "Record what each run did as spans that outlive a restart.",
       "minutes": 6,
-      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Recovery marks an old span **interrupted** and runs nothing again.",
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
       "concepts": [
         {
           "title": "A retry is a span of its own",
@@ -5934,6 +5934,7 @@
       "code": [
         "agent/ext/tracing.py::TraceJournal.span",
         "agent/ext/tracing.py::TraceJournal.admit_child",
+        "agent/ext/children.py::ChildJournal.recover",
         "agent/ext/tracing.py::TraceJournal.activate_child",
         "agent/ext/tracing.py::TraceObserver.__call__",
         "agent/ext/tracing.py::TraceReceipt.outcome",
@@ -5961,9 +5962,18 @@
           ]
         ],
         "Start again": [
+          "status = 'completed' if record else ('queued' if safe else 'uncertain')",
           "parent = self.parent(key)",
           "with self.span('child.activation', parent=parent,",
-          "span.finish(state, {'child_status': status"
+          "span.finish(state, {'child_status': status",
+          [
+            "span = self.journal.start(self.label, parent=self.parent,",
+            2
+          ],
+          [
+            "state = 'response' if kind in ('response', 'stream_complete')",
+            "local=lambda: self.span.finish(state"
+          ]
         ],
         "Close": [
           "self._finish(id, revision, 'interrupted'"

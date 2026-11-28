@@ -2338,11 +2338,16 @@ const budget = {
 // Tracing (agent/ext/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
 // under the span it runs in. The parent saves the reader's parent with the work and ends; a worker reads it from the
 // journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
-// at a request is a span of its own, and the first gets an HTTP 503, as in the example. Recovery marks the old
-// span interrupted; it runs nothing again. The crash is the one step the example does not run: tests/test_tracing.py
-// kills a worker and recovers its spans. Spans carry the runtime's names, child.activation and model.attempt.
-const TRACE = { journal: [20, 20, 360, 276], parent: [450, 20, 260, 104], worker: [450, 144, 260, 152],
-  reader: [474, 176, 212, 104], model: [800, 144, 220, 152] };
+// at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
+// the reader's input active in the child journal, and agent/ext/children.py runs no input that is still active: a new
+// worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
+// queues it again since no answer was saved and the reader is replay-safe; the new worker's activation then runs the
+// reader again, and its request is sent anew, a span of its own. Marking the old span interrupted runs nothing. The
+// crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its spans.
+// Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active and
+// completed.
+const TRACE = { journal: [20, 20, 360, 300], parent: [450, 20, 260, 104], worker: [450, 144, 260, 176],
+  reader: [474, 176, 212, 128], model: [800, 144, 220, 176] };
 // A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
 // (`is-tree` stands a pill from its left edge). The note of the reader's parent, a pill placed by its centre, starts
 // where the top row does.
@@ -2350,17 +2355,18 @@ const spanRow = (n, depth = 0) => [36 + depth * 24, 64 + n * 38];
 const NOTE_ROW = [153, 102];
 const spanPill = (text, tone = "is-entry") => `<span class="flow-pill is-tree ${tone}">${text}</span>`;
 // What the reader holds rests under its name; what the parent and the Model API hold, under theirs.
-const IN_READER = [580, 254], IN_PARENT = [580, 84], IN_MODEL = [910, 240];
+const IN_READER = [580, 266], IN_PARENT = [580, 84], IN_MODEL = [910, 252];
 const tracing = {
   title: "A Trace Across a Restart",
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 340],
   metrics: [
     { id: "spans", label: "Spans saved", start: "0" },
     { id: "open", label: "Spans still open", start: "0" },
     { id: "parent", label: "The reader’s parent", start: "—" },
+    { id: "input", label: "The reader’s input", start: "—" },
   ],
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
@@ -2374,11 +2380,11 @@ const tracing = {
   gates: [],
   lanes: [
     { id: "p-save", label: "save", y: 64, from: 450, to: 380 },
-    { id: "w-save", label: "save", y: 210, from: 474, to: 380 },
-    { id: "w-read", label: "read", y: 240, from: 380, to: 474 },
+    { id: "w-save", label: "save", y: 222, from: 474, to: 380 },
+    { id: "w-read", label: "read", y: 252, from: 380, to: 474 },
     // A line that leaves the worker names itself past the worker's outline.
-    { id: "send", label: "request", y: 214, from: 686, to: 800, nameAt: 720 },
-    { id: "reply", label: "reply", y: 240, from: 800, to: 686, nameAt: 720 },
+    { id: "send", label: "request", y: 226, from: 686, to: 800, nameAt: 720 },
+    { id: "reply", label: "reply", y: 252, from: 800, to: 686, nameAt: 720 },
   ],
   things: {
     run: spanPill("parent.run · open"),
@@ -2399,6 +2405,10 @@ const tracing = {
     read2: `<span class="flow-pill">parent.run</span>`,
     act2: spanPill("↳ child.activation 2 · open"),
     act2Done: spanPill(`${MARK.done}↳ child.activation 2 · ok`),
+    try3: spanPill("↳ model.attempt 3 · open"),
+    try3Done: spanPill("↳ model.attempt 3 · response"),
+    request2: `<span class="flow-pill">request</span>`,
+    replied2: `<span class="flow-pill">response</span>`,
   },
   stages: [
     {
@@ -2409,7 +2419,8 @@ const tracing = {
           ...startHidden({ runDone: spanRow(0), hand: IN_PARENT, binding: NOTE_ROW, read: IN_READER,
             act1: spanRow(2, 1), act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2),
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
-            replied: IN_READER, read2: IN_READER, act2: spanRow(5, 1), act2Done: spanRow(5, 1) }),
+            replied: IN_READER, read2: IN_READER, act2: spanRow(5, 1), act2Done: spanRow(5, 1), try3: spanRow(6, 2),
+            try3Done: spanRow(6, 2), request2: IN_MODEL, replied2: IN_READER }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
         { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
           active: [] },
@@ -2417,7 +2428,7 @@ const tracing = {
         { caption: "That note is not a span: it says where the reader’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
         { caption: "The parent run ends, and the reader’s work waits for a worker.", run: { show: false },
-          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0" } },
+          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
       ],
     },
     {
@@ -2427,7 +2438,7 @@ const tracing = {
         { caption: "Worker A starts the reader, which reads its parent from the journal.", runDone: { is: "" },
           read: { show: true }, active: ["w-read"] },
         { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
-          active: ["w-save"], metrics: { spans: "2", open: "1" } },
+          active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
         { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
           active: ["w-save"], metrics: { spans: "3", open: "2" } },
         { request: { show: true }, active: ["send"] },
@@ -2447,29 +2458,43 @@ const tracing = {
       down: ["worker-a"],
       off: ["reader"],
       frames: [
-        { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
+        { caption: "Worker A stops before the reader saves its answer.", replied: { show: false }, active: [] },
+        // The child journal still holds the input active, for a worker that no longer runs it.
         { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
-          act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
+          act1Open: { show: true }, metrics: { open: ["1", "warn"], input: ["active", "warn"] } },
       ],
     },
     {
       name: "Start again",
       tag: "fix",
       hide: AFTER_CRASH,
+      // An input still active runs nowhere (children.py's activate returns blocked), so the host recovers it first.
       frames: [
+        { caption: "The host recovers the reader’s input and queues it: no answer was saved.",
+          metrics: { input: "queued" }, about: ["reader"] },
         { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
           read2: { show: true }, active: ["w-read"] },
         { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
-          active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"] } },
-        { caption: "The reader finishes, and its span ends.", act2: { show: false },
-          act2Done: { show: true, is: "is-landed" }, active: ["w-save"], metrics: { open: ["1", "warn"] } },
+          active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
+        { caption: "The reader runs again, and its new request is saved as a span first.",
+          try3: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
+        { request2: { show: true }, active: ["send"] },
+        // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
+        // phone goes from the reader to the journal.
+        { caption: "This time it gets a response, and that span ends.", request2: { show: false },
+          replied2: { show: true }, active: ["reply"] },
+        { replied2: { show: false }, try3: { show: false }, try3Done: { show: true }, active: ["w-save"],
+          metrics: { open: ["2", "warn"] } },
+        { caption: "The reader saves its answer and finishes, and its span ends.",
+          act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
+          metrics: { open: ["1", "warn"], input: "completed" } },
       ],
     },
     {
       name: "Close",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The host marks the first activation interrupted, and runs nothing again.",
+        { caption: "The host marks the first activation interrupted; the mark runs nothing.",
           act1Open: { show: false }, act1Done: { show: true }, act2Done: { is: "" }, active: [],
           metrics: { open: "0" } },
       ],
