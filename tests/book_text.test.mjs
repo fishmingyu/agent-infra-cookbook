@@ -19,8 +19,6 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
 const prose = (text) => text.replace(/`[^`]*`/g, "");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
 const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
-// Quoted as written: what a person types, as the examples send it.
-const SAID_IZE = ["Summarize the answer"];
 
 // Every setting a film offers, one at a time, so a line one option alone shows is read too.
 function filmSettings(id) {
@@ -48,9 +46,10 @@ test("the book's prose takes the curly apostrophe and spells the noun licence, i
     // A plural's possessive: the chunks’ own text.
     if (/[a-z]s' [a-z0-9]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
     if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
-    // The book spells these verbs with -ise; a name in code keeps its own spelling, in backticks.
+    // The book spells these verbs with -ise, in what the examples send too; a name in code keeps its own spelling,
+    // in backticks.
     const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);
-    if (ize && !SAID_IZE.some((quote) => text.includes(quote))) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
+    if (ize) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
   }
   assert.deepEqual(wrong, []);
 });

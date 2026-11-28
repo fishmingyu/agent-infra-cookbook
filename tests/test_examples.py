@@ -56,7 +56,7 @@ def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points
     import_module('examples.38_interactive_inputs').main()
     assert capsys.readouterr().out.splitlines() == [
         'first delivery: root', 'requests before reopen: 0',
-        'request order: Read both sources -> Keep the answer brief -> Summarize the answer',
+        'request order: Read both sources -> Keep the answer brief -> Summarise the answer',
         'tool effects: A, B', 'input receipts: root, steer, follow', 'answer: Summary: A + B',
         'idle activation: None']
 

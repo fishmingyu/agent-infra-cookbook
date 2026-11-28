@@ -243,7 +243,7 @@ def interactive_chat(requests):
                 for name in ('read_a', 'read_b')]}
         else:
             assert len(results) == 2
-            prefix = 'Summary' if prompt == 'Summarize the answer' else 'Brief answer'
+            prefix = 'Summary' if prompt == 'Summarise the answer' else 'Brief answer'
             message = {'role': 'assistant', 'content': prefix + ': ' + ' + '.join(results)}
         return json.dumps({'model': 'offline', 'choices': [
             {'message': message, 'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})

@@ -731,7 +731,7 @@ export const lessonDiagrams = {
       bar("read-b", 1, 5, 2, "read_b"),
       // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
       { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
-      { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarise the answer”"), waiting: true },
     ],
     stages: [
       stage("While It Works",
@@ -761,7 +761,7 @@ export const lessonDiagrams = {
       stage("Follow-Up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
-        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarise the answer")] }),
         frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
           "request-3": state("Summary", "ok"),
         }, { time: 13, during: "The model **summarises its answer**." })),
