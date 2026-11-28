@@ -6408,7 +6408,7 @@
         {
           "kind": "floor",
           "title": "One of each kind: a MAP-Elites grid",
-          "text": "**MAP-Elites** sorts what the grader keeps by **what it did**, here the 2 by 2 block where a route ends, keeps **the best route of each block** and draws parents **evenly from the blocks**. Below, two searches with 8,500 tokens each evolve the route that carries the printed July report past a wall to the mail room.",
+          "text": "**MAP-Elites** sorts what the grader keeps by **what it did**, here the 2 by 2 block where a route ends, keeps **the best route of each block** and draws parents **evenly from the blocks**. Below, two searches with 8,500 tokens each evolve the route that carries the printed July report past a wall to the mail room, **scored by how close it ends to M, less 0.01 a leg**.",
           "floor": [
             "M.....",
             "####..",
@@ -6417,8 +6417,8 @@
           ],
           "panels": [
             {
-              "label": "Open archive: 30 routes kept, 15 on the square under M",
-              "description": "15 routes end on the square under the mail room, 7 at the printer, and none reaches the mail room.",
+              "label": "Open archive: 30 kept, 15 just below the wall, under M",
+              "description": "15 routes end just below the wall, under the mail room, 7 at the printer, and none reaches the mail room.",
               "ends": {
                 "0,2": 15,
                 "0,3": 7,
@@ -6428,11 +6428,13 @@
                 "4,2": 1,
                 "5,2": 4
               },
-              "path": null
+              "path": null,
+              "blocks": 2
             },
             {
               "label": "MAP-Elites grid: g17’s route to the mail room",
-              "description": "g17 goes up, right past the wall’s end, up and left to the mail room, turning at four squares.",
+              "description": "g17 goes up, right past the wall’s end, up and left to the mail room: three turns, in five legs.",
+              "blocks": 2,
               "path": [
                 [
                   0,
@@ -6448,10 +6450,6 @@
                 ],
                 [
                   4,
-                  1
-                ],
-                [
-                  4,
                   0
                 ],
                 [
@@ -6461,8 +6459,8 @@
               ]
             }
           ],
-          "legend": "On the open archive’s plan a number is how many kept routes end on that square. The feature map holds the grid’s one route per block, its id and score over the ones it replaced; g17’s line is in blue.",
-          "note": "Both databases keep routes past the wall’s end: the open archive holds five there. They differ in **the draw**. Ranked by score, the open archive took a parent from past the wall’s end for **3 of its 38 proposals**; drawing every block alike, the grid did for **19**, and g17 came of that line. On 100 more seeds the grid reached the mail room 67 times, the open archive 15. AlphaEvolve’s program database is inspired by MAP-Elites and island models.",
+          "legend": "On the open archive’s plan a number is how many kept routes end on that square. Dashed lines bound the 2 by 2 blocks, which the feature map lays out cell by cell: the grid’s one route per block, its id and score over the ones it replaced, g17’s line in blue. g17 ends on M in five legs, so it scores 1 − 5 × 0.01 = 0.95.",
+          "note": "The trap is the score: a route that stops just below the wall scores **0.79**, one at the wall’s far end about **0.38**. Both databases keep routes past the wall’s end; the open archive holds five there. They differ in **the draw**. Weighted by score over one plus children, the open archive took a parent from past the wall’s end for **3 of its 38 proposals**; drawing every block alike, the grid did for **19 of its 38**, and g17 came of that line. On 100 more seeds the grid by block reached the mail room 67 times, the open archive 15; the next table shows the grid on other axes. AlphaEvolve’s program database is inspired by MAP-Elites and island models.",
           "map": {
             "title": "Feature map: the 2 by 2 block where a route ends",
             "description": "Top row g17 0.95, g38 0.75, g12 0.56 over g11 0.47; bottom row g1 0.79, g28 0.48, g9 0.38 over g7 0.28.",

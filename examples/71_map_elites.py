@@ -232,11 +232,18 @@ def floor_map(archive) -> list[str]:
 
 
 def corners(route: list) -> list[list[int]]:
-    """The squares a route turns on, from the printer to its end, as the book draws it."""
+    """The squares a route turns on, from the printer to its end, as the book draws it. Two legs one after the other
+    in one direction make no turn, and a leg a wall stops before it moves makes none either."""
+    def way(a, b):
+        return (b[0] > a[0]) - (b[0] < a[0]), (b[1] > a[1]) - (b[1] < a[1])
     points = [list(START)]
     for leg in range(1, len(route) + 1):
         end = list(walk(route[:leg]))
-        if end != points[-1]:
+        if end == points[-1]:
+            continue
+        if len(points) > 1 and way(points[-2], points[-1]) == way(points[-1], end):
+            points[-1] = end
+        else:
             points.append(end)
     return points
 
