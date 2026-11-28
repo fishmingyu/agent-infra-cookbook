@@ -6,6 +6,7 @@ import {
   nextLesson,
   onGitHub,
   pathProgress,
+  reportPage,
   resumeLesson,
   searchFields,
   searchLessons,
@@ -435,6 +436,8 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
+      <p class="page-report">Anything on this page hard to read or use?
+        <a href="${reportPage(lesson)}" rel="noopener">Tell us${icon("external")}</a></p>
       ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" hidden></div>` : ""}
     </section>`;
 }

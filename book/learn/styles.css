@@ -1242,6 +1242,21 @@ button.lesson-step:hover { background: var(--hover); }
   color: inherit;
   white-space: nowrap;
 }
+/* Under the lists, one muted line asks for what made the page hard to read or use, and links to the form for it. */
+.page-report {
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.page-report a {
+  color: var(--accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.page-report .icon {
+  margin-left: 4px;
+  vertical-align: -2px;
+}
 .more-list .more-end .icon {
   margin-left: 6px;
   vertical-align: 0;
