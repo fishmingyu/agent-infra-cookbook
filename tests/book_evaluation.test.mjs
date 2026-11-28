@@ -265,7 +265,14 @@ test("Outcomes names the causes its six trials show as the example prints them, 
   if (out === null) return t.skip("python3 is not installed");
   const trials = [...out.matchAll(/^trial (\d+): \w+, (.+)$/gm)];
   assert.equal(Number(out.match(/^trials: passed (\d+)/m)[1]) + trials.length, 6);
-  assert.deepEqual(listed, [...new Set(trials.map(([, , cause]) => cause.replace(/: \w+$/, "")))]);
+  const kinds = trials.map(([, , cause]) => cause.replace(/: \w+$/, ""));
+  assert.deepEqual(listed, [...new Set(kinds)]);
+  // The table's footer counts the same: every trial that did not pass, the causes they name, and the one named twice.
+  const footer = plain(lesson("trajectory").resources.find((block) => block.footer?.[0] === "Score").footer[1]);
+  const spelled = ["zero", "one", "two", "three", "four", "five", "six"];
+  const twice = [...new Set(kinds.filter((kind, at) => kinds.indexOf(kind) !== at))];
+  assert.equal(footer, `${6 - trials.length} passed out of 6. The other ${spelled[trials.length]} look alike in the score; `
+    + `their records name ${spelled[new Set(kinds).size]} causes, a ${twice.join(", a ")} twice.`);
   // Evaluation's summary asks a question and ends with its question mark; the copied Markdown keeps it.
   assert.match(lesson("eval").summary, /^How often .+\?$/);
   assert.match(lessonMarkdown(lesson("eval")), /^How often is the agent correct on repeated runs of one task\?$/m);

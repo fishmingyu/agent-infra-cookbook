@@ -147,10 +147,10 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   assert.match(out, /"content": "4"/);
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
   // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
-  // it. The concept says so in its title, which names approval and forbids nothing: a server's tools are listed.
+  // it. The concept says so in its title, which names approval and says what it does: it still applies.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
   const [concept] = lesson("mcp").concepts;
-  assert.equal(concept.title, "Listed is not approved");
+  assert.equal(concept.title, "Approval still applies");
   assert.match(concept.text, /A call still asks first, unless the application trusts the server and the tool says it only reads\./);
 });
 

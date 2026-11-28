@@ -25,9 +25,9 @@
     {
       "id": "safety",
       "label": "Safety and Permissions",
-      "description": "Constrain effects with approval, isolation and trusted authority.",
+      "description": "Constrain what a run can do with approval, permissions and a sandbox, even when a page it reads gives orders.",
       "milestone": "The assistant writes a report file only after approval, and only to a destination its user may write.",
-      "checkpoint": "Separate what approval permits, what isolation constrains and whose authority names the report destination."
+      "checkpoint": "For the command that writes the report, say what approval asks the user, what the run’s permissions allow and what the sandbox keeps the command from reaching."
     },
     {
       "id": "tools-at-scale",
@@ -40,20 +40,20 @@
       "id": "multi-agent",
       "label": "Multi-Agent",
       "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, and coordinate a team over shared results.",
-      "milestone": "Workers draft report sections in parallel, a policy question reaches the agent that can answer it, and one revision controls the published report.",
-      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why a stale worker cannot replace the approved report."
+      "milestone": "Workers draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
+      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why a worker that read an old revision cannot overwrite a newer report."
     },
     {
       "id": "long-running",
       "label": "Long-Running Work",
-      "description": "Verify each plan step before dependent steps run. Recover pending work and approvals after a restart, and trace a run across worker processes.",
-      "milestone": "The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval.",
-      "checkpoint": "Identify which report steps need verified prerequisites, and what the journal must hold so a restart repeats no effect."
+      "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across worker processes.",
+      "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating a saved effect or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
+      "checkpoint": "For one report job, name the steps that need verified prerequisites, what the journal must hold so a restart repeats no effect, when a note you type reaches the model, what wakes the agent when no one is there, and which trace a restarted worker joins."
     },
     {
       "id": "coding",
       "label": "Coding Agents",
-      "description": "Read and change files by exact text, run the tests in a sandbox, and undo a broken change.",
+      "description": "Read and change files by exact text, run the tests with a time limit and bounded output, and undo a broken change.",
       "milestone": "The assistant fixes a bug in its own export code, and its tests show the fix works.",
       "checkpoint": "Name what the model sees of a file, which result tells it a fix worked, and how a bad edit is undone."
     },
@@ -61,8 +61,8 @@
       "id": "evaluation",
       "label": "Evaluation and Cost",
       "description": "Grade repeated trials by checking the state each run leaves behind. Reserve tokens from a shared budget before each model request.",
-      "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
-      "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
+      "milestone": "The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance.",
+      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, check that the task’s tests fail without a fix and pass with the gold one, and say what the shared ledger does with a request whose cost is unknown."
     },
     {
       "id": "self-improvement",
@@ -153,7 +153,7 @@
       "path": "core",
       "prerequisites": [],
       "project": "Choose which expense details the assistant must include in this request.",
-      "referenceLabel": "Phase 1 · Model requests"
+      "referenceLabel": "Model requests"
     },
     {
       "id": "system",
@@ -204,7 +204,7 @@
         "messages"
       ],
       "project": "Write the one rule the report assistant must follow in every request.",
-      "referenceLabel": "Phase 3 · Agent loop"
+      "referenceLabel": "The agent loop"
     },
     {
       "id": "tools",
@@ -274,7 +274,7 @@
         "messages"
       ],
       "project": "Separate proposing an expense lookup from executing that lookup.",
-      "referenceLabel": "Phase 2 · Tool execution"
+      "referenceLabel": "Tools"
     },
     {
       "id": "loop",
@@ -427,7 +427,7 @@
         "tools"
       ],
       "project": "Follow expense results into the assistant’s next request.",
-      "referenceLabel": "Phase 3 · Agent loop"
+      "referenceLabel": "The agent loop"
     },
     {
       "id": "stream",
@@ -566,7 +566,7 @@
       "takeaway": "The client sends a request again only when **another try can succeed**, and at most **twice**. It waits what **retry-after** asks, or backs off from 0.5 s; an error it does not retry **reaches the loop** at once.",
       "concepts": [
         {
-          "title": "A wait it will not take",
+          "title": "A cap on the wait",
           "text": "This client **ignores a retry-after over 120 s** and backs off instead, so it asks again sooner than the server said. OpenAI’s guide treats the header as a minimum, and says to defer the work when the wait is too long."
         },
         {
@@ -574,7 +574,7 @@
           "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code does not re-run a request once a text block or a tool call in it has completed."
         },
         {
-          "title": "A 429 that never passes",
+          "title": "A quota used up",
           "text": "A spend cap or a used-up quota answers **429 every time**. Two retries wait 0.5 and 1 second, less a little jitter, then the error reaches the loop."
         }
       ],
@@ -647,7 +647,7 @@
         "stream"
       ],
       "project": "Let a rate limit on the July report’s requests pass inside the client, and a refused request stop the run.",
-      "referenceLabel": "Phase 1 · Model requests"
+      "referenceLabel": "Model requests"
     },
     {
       "id": "output",
@@ -666,8 +666,8 @@
       "example": "uv run python -m examples.13_output",
       "reading": [
         {
-          "source": "OpenAI API",
-          "title": "OpenAI API: how constrained decoding works",
+          "source": "OpenAI",
+          "title": "OpenAI: how constrained decoding works",
           "note": "Introducing Structured Outputs in the API",
           "href": "https://openai.com/index/introducing-structured-outputs-in-the-api/"
         },
@@ -689,7 +689,7 @@
         "loop"
       ],
       "project": "Define the fields that make the report draft usable by another program.",
-      "referenceLabel": "Phase 6 · Structured output"
+      "referenceLabel": "Context engineering"
     },
     {
       "id": "sessions",
@@ -705,8 +705,8 @@
           "text": "The call and its result are saved together. Resume uses the recorded result instead of repeating the call."
         },
         {
-          "title": "Report and Session",
-          "text": "Saving a report changes the file. Saving the tool result records what happened."
+          "title": "The file and the record",
+          "text": "The report the tool writes is in the file system. Session holds the call and its result, the record that it was written."
         }
       ],
       "source": "agent/context/session.py",
@@ -755,7 +755,7 @@
         "loop"
       ],
       "project": "Reopen yesterday’s report conversation and continue from the saved work.",
-      "referenceLabel": "Phase 4 · Context and sessions"
+      "referenceLabel": "Context and sessions"
     },
     {
       "id": "compaction",
@@ -810,7 +810,7 @@
         "sessions"
       ],
       "project": "Keep a long report conversation usable without erasing its record.",
-      "referenceLabel": "Phase 4 · Context and sessions"
+      "referenceLabel": "Context and sessions"
     },
     {
       "id": "caching",
@@ -1226,7 +1226,7 @@
           "text": "The tool definitions come first, so a list in **another order** misses the whole cache. Codex once did, listing MCP tools in no fixed order."
         },
         {
-          "title": "No breakpoints here",
+          "title": "The automatic cache alone",
           "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s from 1,024 tokens. Claude caches only where a request asks."
         }
       ],
@@ -1265,8 +1265,8 @@
           "href": "https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized"
         },
         {
-          "source": "Codex",
-          "title": "Codex: what causes a cache miss",
+          "source": "OpenAI",
+          "title": "OpenAI: what causes a Codex cache miss",
           "note": "Unrolling the Codex agent loop",
           "href": "https://openai.com/index/unrolling-the-codex-agent-loop/#performance-considerations"
         },
@@ -1283,7 +1283,7 @@
         "compaction"
       ],
       "project": "Keep the report assistant’s instructions and tools the same in every request, so each July question reads the conversation so far from the cache.",
-      "referenceLabel": "Phase 6 · Context engineering"
+      "referenceLabel": "Context engineering"
     },
     {
       "id": "branches",
@@ -1299,7 +1299,7 @@
           "text": "A fork or a rewind lands where a batch is complete, never between a tool call and its result."
         },
         {
-          "title": "Messages never change",
+          "title": "A session moves a pointer",
           "text": "A stored message is not edited or removed. A session only points at the last one it holds."
         }
       ],
@@ -1402,7 +1402,7 @@
         "compaction"
       ],
       "project": "Answer a question about the expense policy from the passages that state it.",
-      "referenceLabel": "Phase 11 · Retrieval memory"
+      "referenceLabel": "Retrieval memory"
     },
     {
       "id": "indexes",
@@ -1666,7 +1666,7 @@
         "retrieval"
       ],
       "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
-      "referenceLabel": "Phase 11 · Retrieval memory"
+      "referenceLabel": "Retrieval memory"
     },
     {
       "id": "memory",
@@ -1729,7 +1729,7 @@
         "sessions"
       ],
       "project": "Decide which reporting preferences should follow the user into another conversation.",
-      "referenceLabel": "Phase 6 · Long-term memory"
+      "referenceLabel": "Context engineering"
     },
     {
       "id": "revisions",
@@ -1768,7 +1768,7 @@
         "retrieval"
       ],
       "project": "Keep the current reporting policy without reviving one it replaced.",
-      "referenceLabel": "Phase 11 · Retrieval memory"
+      "referenceLabel": "Retrieval memory"
     },
     {
       "id": "hooks",
@@ -1831,7 +1831,7 @@
         "loop"
       ],
       "project": "Add today’s date to each report request, and refuse a write outside the report folder.",
-      "referenceLabel": "Phase 6 · Context engineering"
+      "referenceLabel": "Context engineering"
     },
     {
       "id": "skills",
@@ -1900,7 +1900,7 @@
         "hooks"
       ],
       "project": "Find the reporting instructions and tool schemas only when they are relevant.",
-      "referenceLabel": "Phase 9 · Skills and discovery"
+      "referenceLabel": "Skills and discovery"
     },
     {
       "id": "mcp",
@@ -1909,11 +1909,11 @@
       "short": "MCP",
       "summary": "MCP: one protocol for using tools that live in other programs.",
       "minutes": 7,
-      "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
+      "takeaway": "A server’s tools join a request with **no code written for them**: the MCP Client adapts each tool the server lists, and the model calls it **by name**, as it calls a local tool.",
       "concepts": [
         {
-          "title": "Listed is not approved",
-          "text": "A server’s tools are offered only where the application offers them. A call still asks first, unless the application trusts the server and the tool says it only reads."
+          "title": "Approval still applies",
+          "text": "The application chooses which of a server’s tools to offer. A call still asks first, unless the application trusts the server and the tool says it only reads."
         }
       ],
       "source": "agent/mcp/server.py",
@@ -1964,8 +1964,8 @@
         "tools",
         "hooks"
       ],
-      "project": "Connect an expense service and track what this request actually offers.",
-      "referenceLabel": "Phase 5 · MCP client"
+      "project": "Connect an expense service and list what this request offers.",
+      "referenceLabel": "MCP client"
     },
     {
       "id": "safety",
@@ -1975,11 +1975,11 @@
       "short": "Approval",
       "summary": "Ask the user before a tool call runs.",
       "minutes": 7,
-      "takeaway": "**Approval** puts a tool call to the user before it runs. The user sees the call as text, **not what it will do**.",
+      "takeaway": "Approval is only as good as the user’s reading of the call: they see **its tool and arguments**, and must judge from them **what it will do**.",
       "concepts": [
         {
-          "title": "Not every call is asked",
-          "text": "A tool says which of its calls need approval. The rest run without a question."
+          "title": "Asked call by call",
+          "text": "A tool’s `needs_approval` is true, false or a function of the call’s arguments, so one tool can ask about some calls and let the rest run."
         },
         {
           "title": "A refusal is an answer",
@@ -2038,7 +2038,7 @@
         "hooks"
       ],
       "project": "Locate approval before the assistant writes a report file.",
-      "referenceLabel": "Phase 5 · Sandbox and safety"
+      "referenceLabel": "Sandbox and safety"
     },
     {
       "id": "capabilities",
@@ -2048,7 +2048,7 @@
       "short": "Permissions",
       "summary": "Check each tool call against the run’s permissions before it runs.",
       "minutes": 10,
-      "takeaway": "A run may do only what its **permissions** allow, and **nobody is asked**. Text the model reads cannot add to them; a call inside them still goes on to approval.",
+      "takeaway": "A call outside the run’s **permissions** is refused **before anyone is asked**, and since the application sets them, nothing the model reads can widen them.",
       "concepts": [
         {
           "title": "The application names the user",
@@ -2059,8 +2059,8 @@
           "text": "The rule looks at the call’s actual arguments. An unknown user or a failing rule denies."
         },
         {
-          "title": "A call inside them goes on",
-          "text": "It still goes on to approval, and the next lesson bounds what it can reach once it runs."
+          "title": "Then approval",
+          "text": "A call the permissions allow still goes on to approval, and the next lesson bounds what it can reach once it runs."
         }
       ],
       "source": "agent/ext/safety/capabilities.py",
@@ -2112,7 +2112,7 @@
         "hooks"
       ],
       "project": "Allow the report to be written only where its user may write.",
-      "referenceLabel": "Phase 15 · Injection and authority"
+      "referenceLabel": "Injection and authority"
     },
     {
       "id": "sandbox",
@@ -2126,15 +2126,15 @@
         "capabilities"
       ],
       "summary": "Bound what a started command can reach.",
-      "takeaway": "The **sandbox** bounds what a started command can reach. Approval and permissions read the call; the sandbox **acts on what the command does**.",
+      "takeaway": "A call that looks harmless can start a script that writes outside the project. The **sandbox** stops the write itself, since it acts on **what the command does**, which no reader of the call can see.",
       "concepts": [
         {
-          "title": "A hook is not a sandbox",
-          "text": "A hook can refuse a call before it starts. It cannot limit what a started command reaches."
+          "title": "A hook acts before and after",
+          "text": "A hook can refuse a call before it starts, and change its result after. While the command runs, only the sandbox acts."
         },
         {
           "title": "A sandbox stands in for the question",
-          "text": "run_command asks first only without a sandbox, or with the network open. Inside one, what it can reach is bounded, so nobody is asked."
+          "text": "run_command asks first only without a sandbox, or with the network open. In a sandbox with the network closed, or limited to listed domains, it runs without a question."
         }
       ],
       "doc": "docs/phase5-safety.md",
@@ -2161,7 +2161,7 @@
           "args += [\"--bind\" if policy.writable else \"--ro-bind\""
         ]
       },
-      "project": "Bound what the command that writes the report can reach.",
+      "project": "Keep the command that writes the report from writing outside its folder.",
       "reading": [
         {
           "source": "Claude Code",
@@ -2182,7 +2182,7 @@
           "href": "https://learn.chatgpt.com/docs/sandboxing"
         }
       ],
-      "referenceLabel": "Phase 5 · Sandbox and safety"
+      "referenceLabel": "Sandbox and safety"
     },
     {
       "id": "injection",
@@ -2191,7 +2191,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "A tool’s result can carry **instructions**, and the model reads them as it reads any text. The **label** says where the text came from and stops nothing; a call the page asks for is stopped by what **never reads the page**: permissions, approval and the sandbox.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. A call the page asks for is stopped by what **never reads the page**: permissions, approval and the sandbox.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2202,7 +2202,7 @@
           "text": "Claude Code’s auto mode hides **tool results** from the model that judges each action, since hostile text enters there."
         },
         {
-          "title": "Never as instructions",
+          "title": "In user messages",
           "text": "OpenAI advises passing untrusted text in **user messages**, never developer ones, and designing so it never drives behaviour directly."
         }
       ],
@@ -2258,7 +2258,7 @@
         "capabilities"
       ],
       "project": "Label the hotel pages the assistant reads for the July report, and let only Ada’s rules decide where its receipts may go.",
-      "referenceLabel": "Phase 15 · Injection and authority"
+      "referenceLabel": "Injection and authority"
     },
     {
       "id": "isolation",
@@ -2403,7 +2403,7 @@
         "injection"
       ],
       "project": "Run the July report’s commands where Kim’s AWS keys are out of reach, and keep the rates service’s key on the host.",
-      "referenceLabel": "Phase 5 · Sandbox and safety"
+      "referenceLabel": "Sandbox and safety"
     },
     {
       "id": "discovery",
@@ -2416,7 +2416,7 @@
         "skills"
       ],
       "summary": "Offer a few tools, and let a search find the rest.",
-      "takeaway": "Every request offers the same few tools, **one search tool** and **call_tool**, and names the **groups** of the rest. A search returns the definitions it finds, the model calls them through call_tool, and the tools it never finds are **never sent**.",
+      "takeaway": "A tool behind the search costs a request only its **group’s name** until a search **finds it**. Its definition then arrives in the search’s result, the model calls it through **call_tool**, and a tool no search finds is **never sent**.",
       "concepts": [
         {
           "title": "A new conversation searches again",
@@ -2456,7 +2456,7 @@
         ]
       },
       "doc": "docs/phase9-skills.md",
-      "referenceLabel": "Phase 9 · Skills and discovery",
+      "referenceLabel": "Skills and discovery",
       "example": "uv run python -m examples.69_tool_search",
       "reading": [
         {
@@ -2469,7 +2469,7 @@
           "source": "Pi",
           "title": "Pi: deferred tools loaded by search",
           "note": "MCP servers",
-          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/mcp.md#control-tool-exposure"
         }
       ],
       "moreExamples": [
@@ -2584,7 +2584,7 @@
       "concepts": [
         {
           "title": "What a program may contain",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still needs permission."
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is refused unless the program can ask."
         },
         {
           "title": "Call limit",
@@ -2646,7 +2646,7 @@
         "capabilities"
       ],
       "project": "Reduce expense rows locally and decide what the model needs to see.",
-      "referenceLabel": "Phase 12 · Programmatic tools"
+      "referenceLabel": "Programmatic tools"
     },
     {
       "id": "async",
@@ -2777,7 +2777,7 @@
         "loop"
       ],
       "project": "Overlap independent expense reads while respecting report dependencies.",
-      "referenceLabel": "Phase 7 · Asynchronous tools"
+      "referenceLabel": "Asynchronous tools"
     },
     {
       "id": "subagents",
@@ -3028,7 +3028,7 @@
           "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
         },
         {
-          "title": "Not waiting",
+          "title": "Answering meanwhile",
           "text": "The parent can **check**, **message** or **list** its children and answer you meanwhile. A report it has not collected joins **its next request**."
         }
       ],
@@ -3097,7 +3097,7 @@
         "sessions"
       ],
       "project": "Choose report sections that can be drafted independently.",
-      "referenceLabel": "Phase 5 · Subagents",
+      "referenceLabel": "Subagents",
       "moreExamples": [
         {
           "example": "uv run python -m examples.56_async_subagents",
@@ -3420,7 +3420,7 @@
         "subagents"
       ],
       "project": "Total each July expense category in a child of its own and read the totals back as one table.",
-      "referenceLabel": "Phase 19 · Agent swarm"
+      "referenceLabel": "Agent swarm"
     },
     {
       "id": "handoffs",
@@ -3655,7 +3655,7 @@
         "tools"
       ],
       "project": "Pass a refund question to the agent that can read the policy, and a report change to the one that writes it.",
-      "referenceLabel": "Phase 20 · Handoffs"
+      "referenceLabel": "Handoffs"
     },
     {
       "id": "coordination",
@@ -3753,7 +3753,7 @@
         "sessions"
       ],
       "project": "Publish a worker’s report section against the current artifact revision.",
-      "referenceLabel": "Phase 14 · Agent coordination"
+      "referenceLabel": "Agent coordination"
     },
     {
       "id": "teams",
@@ -3778,7 +3778,7 @@
           "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short, so a message never interrupts a request already in flight, as with LangChain’s enqueue."
         },
         {
-          "title": "Not a permission",
+          "title": "Approval still asks",
           "text": "A message **grants nothing**. A teammate’s call that needs approval still waits for the lead’s thread to ask."
         }
       ],
@@ -3854,7 +3854,7 @@
         "coordination"
       ],
       "project": "Split the July report between a drafter and a checker who message each other over one task list.",
-      "referenceLabel": "Phase 21 · Agent teams"
+      "referenceLabel": "Agent teams"
     },
     {
       "id": "planning",
@@ -3906,7 +3906,7 @@
         },
         {
           "title": "Earlier effects",
-          "text": "A revision **leaves earlier tool effects in place**. A file already written still exists."
+          "text": "A revision **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
         }
       ],
       "source": "agent/ext/long_running/planning.py",
@@ -3972,7 +3972,7 @@
         "loop"
       ],
       "project": "Describe the verified prerequisites for comparing expense sources.",
-      "referenceLabel": "Phase 10 · Plans and verification"
+      "referenceLabel": "Plans and verification"
     },
     {
       "id": "durable",
@@ -4091,7 +4091,7 @@
         "capabilities"
       ],
       "project": "Inspect recorded intent and results before repeating an interrupted save.",
-      "referenceLabel": "Phase 8 · Durable execution"
+      "referenceLabel": "Durable execution"
     },
     {
       "id": "approvals",
@@ -4134,11 +4134,11 @@
       "concepts": [
         {
           "title": "Who decides",
-          "text": "The **application** records the reviewer’s decision. The model cannot grant permission."
+          "text": "The **application** records the reviewer’s decision. The model cannot approve a call."
         },
         {
           "title": "On resume",
-          "text": "A **rejection** blocks the tool. An approved call still has to pass the current permission checks."
+          "text": "A **rejection** blocks the tool. An approved call still has to pass the run’s permissions as they stand then."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -4203,7 +4203,7 @@
           "source": "Pi",
           "title": "Pi: an approval bound to its arguments",
           "note": "@earendil-works/pi-durable",
-          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/durable/README.md#gates-before-a-tool-runs"
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/durable/README.md#gates-before-a-tool-runs"
         }
       ],
       "path": "deep-dive",
@@ -4212,7 +4212,7 @@
         "safety"
       ],
       "project": "Bind tomorrow’s approval to the original report send operation.",
-      "referenceLabel": "Phase 13 · Durable approvals"
+      "referenceLabel": "Durable approvals"
     },
     {
       "id": "steering",
@@ -4604,8 +4604,8 @@
           "href": "https://learn.chatgpt.com/docs/automations?surface=app"
         },
         {
-          "source": "LangChain",
-          "title": "LangChain: runs sent to a busy thread",
+          "source": "LangSmith",
+          "title": "LangSmith: runs sent to a busy thread",
           "note": "Double texting",
           "href": "https://docs.langchain.com/langsmith/double-texting"
         }
@@ -4616,7 +4616,7 @@
         "subagents"
       ],
       "project": "Let the report assistant check for receipts every hour and file each one a webhook brings, with no one at the keyboard.",
-      "referenceLabel": "Phase 22 · Always-on agents"
+      "referenceLabel": "Always-on agents"
     },
     {
       "id": "tracing",
@@ -4784,7 +4784,7 @@
         "tools"
       ],
       "project": "Let the assistant find and fix one line of its own export code without reading the whole file.",
-      "referenceLabel": "Phase 18 · Coding workspace"
+      "referenceLabel": "Coding workspace"
     },
     {
       "id": "testloop",
@@ -4862,7 +4862,7 @@
         "loop"
       ],
       "project": "Have the assistant prove its export fix with its own tests before it says the fix is done.",
-      "referenceLabel": "Phase 18 · Coding workspace"
+      "referenceLabel": "Coding workspace"
     },
     {
       "id": "commands",
@@ -4871,15 +4871,15 @@
       "short": "Commands & Tests",
       "summary": "Run one command in the sandbox, with a time limit and bounded output.",
       "minutes": 6,
-      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no key or token variables and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
+      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with everything it started, and only the **start and end** of its output come back.",
       "concepts": [
         {
-          "title": "Nothing outlives it",
+          "title": "When it ends",
           "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too."
         },
         {
           "title": "A limit is a choice",
-          "text": "The model can ask for up to 120 seconds for a slow command. A command that never ends is stopped at any limit."
+          "text": "The model can ask for up to 120 seconds for a slow command; a longer limit is refused."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -4955,7 +4955,7 @@
           "text": "The copies live in a folder the file tools cannot reach, which must also be where commands cannot write. They outlast the process."
         },
         {
-          "title": "Restore is not the model’s",
+          "title": "The person decides when",
           "text": "No tool offers restore to the model. The person or the application decides when to go back."
         }
       ],
@@ -5127,7 +5127,7 @@
       "takeaway": "The file tools write to an **upper layer** outside the workspace and read through it, so the workspace stays as it was. **diff()** shows what would change; **commit()** writes it down and **discard()** drops it.",
       "concepts": [
         {
-          "title": "Commands are not covered",
+          "title": "Commands write the workspace",
           "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could mount the merged view with **overlayfs**; this one does not."
         },
         {
@@ -5174,7 +5174,7 @@
         "checkpoints"
       ],
       "project": "Let Kim read the diff of the assistant’s change to the July report before any of it reaches the report on disk.",
-      "referenceLabel": "Phase 18 · Coding workspace"
+      "referenceLabel": "Coding workspace"
     },
     {
       "id": "eval",
@@ -5318,7 +5318,7 @@
         "sessions"
       ],
       "project": "Measure repeated report outcomes rather than one convincing answer.",
-      "referenceLabel": "Phase 5 · Evaluation"
+      "referenceLabel": "Evaluation"
     },
     {
       "id": "trajectory",
@@ -5386,7 +5386,7 @@
           ],
           "footer": [
             "Score",
-            "**1 passed** out of **6**. The four that failed look alike in the score; their records name four causes."
+            "**1 passed** out of **6**. The other five look alike in the score; their records name four causes, a tool error twice."
           ],
           "toneColumn": "Outcome",
           "rowTones": [
@@ -5493,7 +5493,7 @@
         "compaction"
       ],
       "project": "Check the saved report and execution evidence before calling the task successful.",
-      "referenceLabel": "Phase 16 · Outcomes and resource evidence"
+      "referenceLabel": "Outcomes and resource evidence"
     },
     {
       "id": "resolved",
@@ -5624,15 +5624,15 @@
       "takeaway": "Check **the task** before any agent: without a fix its FAIL_TO_PASS tests must fail and its PASS_TO_PASS tests pass, and with the gold patch all of them pass, run after run. Then grade **only the patch**, on a fresh copy, with the task’s own tests and runner.",
       "concepts": [
         {
-          "title": "A broken task is no failure",
-          "text": "A task its checks reject is **left out of the score**, never counted against an agent."
+          "title": "A task that fails its checks",
+          "text": "It is **left out of the score**, never counted against an agent."
         },
         {
           "title": "The tests are the grader’s",
           "text": "A change to a test file is **dropped**, and nothing the workspace says about its tests is read."
         },
         {
-          "title": "What tests cannot see",
+          "title": "Read the diff too",
           "text": "Code in the patch can **silence the tests** it is graded by. Only reading the diff, by an audit or a person, catches it."
         }
       ],
@@ -5680,8 +5680,8 @@
       "example": "uv run python -m examples.64_resolved",
       "reading": [
         {
-          "source": "OpenAI API",
-          "title": "OpenAI API: tasks screened before scoring",
+          "source": "OpenAI",
+          "title": "OpenAI: tasks screened before scoring",
           "note": "Introducing SWE-bench Verified",
           "href": "https://openai.com/index/introducing-swe-bench-verified/#background-on-swe-bench"
         },
@@ -5704,7 +5704,7 @@
         "testloop"
       ],
       "project": "Grade a fix to the July export by hidden tests on a fresh copy, after checking that the tests show the bug and the gold fix passes them.",
-      "referenceLabel": "Phase 25 · Benchmarks"
+      "referenceLabel": "Benchmarks"
     },
     {
       "id": "final-state",
@@ -5861,7 +5861,7 @@
           "text": "When the task cannot be done, **nothing may change** and the answer must say so. A check of the folder alone passes an agent that does nothing."
         },
         {
-          "title": "What this leaves out",
+          "title": "Real computer use",
           "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the evaluator stay the same."
         }
       ],
@@ -5926,7 +5926,7 @@
         "resolved"
       ],
       "project": "Check the July folder the assistant leaves, against amounts the harness drew for the trial, and run an agent that does nothing and one that takes a shortcut before trusting the score.",
-      "referenceLabel": "Phase 25 · Benchmarks"
+      "referenceLabel": "Benchmarks"
     },
     {
       "id": "budget",
@@ -5935,7 +5935,7 @@
       "short": "Shared Budget",
       "summary": "Hold one token allowance for a run and every run it starts.",
       "minutes": 6,
-      "takeaway": "A **ledger** outside every process holds the allowance. Each request is **reserved** there, **started** just before it is sent, and **settled** from the usage it reports. A request whose cost is **unknown** stops new requests until the host settles it, since what it holds is an estimate, not a ceiling.",
+      "takeaway": "Every run that opens the ledger, in any thread or process, **draws on one allowance**. A request whose cost is **unknown** stops new requests until the host settles it, since its real cost may be more than was reserved.",
       "concepts": [
         {
           "title": "An estimate, then the real count",
@@ -5946,8 +5946,8 @@
           "text": "A reservation is **started** just before its request goes out. Until then it can be released; after that only the usage it reports settles it, since the request may already have reached the provider."
         },
         {
-          "title": "Not a billing limit",
-          "text": "The ledger decides which requests may start. It is not the provider’s bill, and a timeout does not prove a request cost nothing."
+          "title": "The ledger and the bill",
+          "text": "The ledger decides which requests may start; the provider bills for what was used. A timeout does not prove a request cost nothing."
         },
         {
           "title": "One machine",
@@ -6209,7 +6209,7 @@
         "eval"
       ],
       "project": "Let the report assistant rewrite its instructions for totals from the report checks it failed, and keep a rewrite only when held-out report tasks do not get worse.",
-      "referenceLabel": "Phase 23 · Prompts and skills from experience"
+      "referenceLabel": "Prompts and skills from experience"
     },
     {
       "id": "experience",
@@ -6342,7 +6342,7 @@
         "trajectory"
       ],
       "project": "Let the report assistant keep a skill for the monthly report it got right, and keep out one that only fits July.",
-      "referenceLabel": "Phase 23 · Prompts and skills from experience"
+      "referenceLabel": "Prompts and skills from experience"
     },
     {
       "id": "evolve",
@@ -7206,7 +7206,7 @@
         "sandbox"
       ],
       "project": "Let the assistant evolve the rule that packs July’s receipt scans into 10 MB uploads, and keep a rule only when the hidden grader scores it better.",
-      "referenceLabel": "Phase 24 · Evolve programs and tools",
+      "referenceLabel": "Evolve programs and tools",
       "moreExamples": [
         {
           "example": "uv run python -m examples.71_map_elites",
@@ -7399,7 +7399,7 @@
         "budget"
       ],
       "project": "Let the assistant improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
-      "referenceLabel": "Phase 24 · Evolve programs and tools"
+      "referenceLabel": "Evolve programs and tools"
     }
   ],
   "introduction": {
@@ -7415,7 +7415,7 @@
       "agent/model/client.py::chat"
     ],
     "path": "introduction",
-    "referenceLabel": "Phase 1 · Model requests",
+    "referenceLabel": "Model requests",
     "example": "uv run python -m examples.01_chat",
     "readingTitle": "From model providers",
     "reading": [

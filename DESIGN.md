@@ -664,8 +664,8 @@ in the configuration column. Status uses text as well as semantic colour.
   no paragraph and no notes: what a concept teaches stands in the body where the reader first needs it, and a core
   lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
   restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
-- **Go deeper:** two lists, "In the repository" and "In other agents". An entry is a linked title (`body`, 600) and one
-  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour,
+- **Go deeper:** two lists, "In the repository" and "Elsewhere". An entry is a linked title (`body`, 600) and one
+  line under it (`sm`, `muted`). A page from elsewhere starts with its source's mark, drawn in the text colour,
   which hangs before the title so a second line starts under its first word; the link's icon rides on the title's
   last word, so a title that wraps never leaves it alone at the line's end. The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;

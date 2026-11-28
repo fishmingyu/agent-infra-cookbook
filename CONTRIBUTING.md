@@ -67,8 +67,8 @@ and [ROADMAP.md](ROADMAP.md).
 [book reference](docs/reference/learning-book.md) first. A lesson lives in `book/learn/curriculum.json`, its figure
 plays what its example runs, and it links the code and the phase doc behind it.
 
-**A reading.** A lesson's "In other agents" names a few pages from other agents: whose page it is, its point in a
-title, and the link. A new site goes into the list in `tests/book_learning.test.mjs`, with a line on why.
+**A reading.** A lesson's "Elsewhere" names a few pages from other agents and model providers: whose page it is, its
+point in a title, and the link. A new site goes into the list in `tests/book_learning.test.mjs`, with a line on why.
 
 ## Pull requests
 
