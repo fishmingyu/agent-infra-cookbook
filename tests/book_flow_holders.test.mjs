@@ -70,14 +70,16 @@ test("the coding figures say each step in a short sentence, and name no runtime 
   assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
 });
 
-test("a worker and the one that replaces it share a place, so one of them is drawn at every frame", () => {
+test("a worker and the one that replaces it share a place, so one of them is drawn at every frame but the host's", () => {
   for (const id of HOLDERS) {
     const figure = flowMarkup(id);
     if (!figure.includes('data-part="worker-b"')) continue;
     assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"), id);
     frames(id).forEach((state, n) => {
       const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
-      assert.equal(drawn.length, 1, `${id} frame ${n}: ${drawn.join(", ")}`);
+      // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2).
+      const host = id === "tracing" && state.caption.startsWith("The host recovers");
+      assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
     });
   }
 });

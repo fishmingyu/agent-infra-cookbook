@@ -2341,11 +2341,13 @@ const budget = {
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
 // the reader's input active in the child journal, and agent/ext/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
-// queues it again since no answer was saved and the reader is replay-safe; the new worker's activation then runs the
-// reader again, and its request is sent anew, a span of its own. Marking the old span interrupted runs nothing. The
-// crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its spans.
-// Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active and
-// completed.
+// queues it again since no answer was saved and the reader is replay-safe. That step changes the child journal, not
+// the trace, and no worker runs while the host takes it: the input's status, drawn in the reader, goes from active to
+// queued, and Worker B comes in after. Its activation then runs the reader again, and its request is sent anew: a
+// new request, whose attempts count from 1 again (TraceObserver.new_series). Marking the old span interrupted runs
+// nothing. The crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its
+// spans. Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active
+// and completed.
 const TRACE = { journal: [20, 20, 360, 300], parent: [450, 20, 260, 104], worker: [450, 144, 260, 176],
   reader: [474, 176, 212, 128], model: [800, 144, 220, 176] };
 // A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
@@ -2402,11 +2404,15 @@ const tracing = {
     request: `<span class="flow-pill">request</span>`,
     failed: `<span class="flow-pill">${MARK.stop}HTTP 503</span>`,
     replied: `<span class="flow-pill">response</span>`,
+    // The reader's input as the child journal holds it, while no worker runs it.
+    inActive: `<span class="flow-pill is-notice">input · active</span>`,
+    inQueued: `<span class="flow-pill">input · queued</span>`,
     read2: `<span class="flow-pill">parent.run</span>`,
     act2: spanPill("↳ child.activation 2 · open"),
     act2Done: spanPill(`${MARK.done}↳ child.activation 2 · ok`),
-    try3: spanPill("↳ model.attempt 3 · open"),
-    try3Done: spanPill("↳ model.attempt 3 · response"),
+    // A new request, so its attempts count from 1 again.
+    rerun: spanPill("↳ model.attempt 1 · open"),
+    rerunDone: spanPill("↳ model.attempt 1 · response"),
     request2: `<span class="flow-pill">request</span>`,
     replied2: `<span class="flow-pill">response</span>`,
   },
@@ -2419,8 +2425,9 @@ const tracing = {
           ...startHidden({ runDone: spanRow(0), hand: IN_PARENT, binding: NOTE_ROW, read: IN_READER,
             act1: spanRow(2, 1), act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2),
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
-            replied: IN_READER, read2: IN_READER, act2: spanRow(5, 1), act2Done: spanRow(5, 1), try3: spanRow(6, 2),
-            try3Done: spanRow(6, 2), request2: IN_MODEL, replied2: IN_READER }),
+            replied: IN_READER, inActive: IN_READER, inQueued: IN_READER, read2: IN_READER, act2: spanRow(5, 1),
+            act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
+            replied2: IN_READER }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
         { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
           active: [] },
@@ -2458,32 +2465,36 @@ const tracing = {
       down: ["worker-a"],
       off: ["reader"],
       frames: [
-        { caption: "Worker A stops before the reader saves its answer.", replied: { show: false }, active: [] },
-        // The child journal still holds the input active, for a worker that no longer runs it.
+        // The child journal still holds the input active, for a worker that no longer runs it. The sentence takes two
+        // lines on a 390-pixel phone, as the figure's others do, so the figure keeps its height.
+        { caption: "Worker A stops before an answer is saved, and the input stays active.", replied: { show: false },
+          inActive: { show: true }, active: [], metrics: { input: ["active", "warn"] } },
         { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
-          act1Open: { show: true }, metrics: { open: ["1", "warn"], input: ["active", "warn"] } },
+          act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
       ],
     },
     {
       name: "Start again",
       tag: "fix",
-      hide: AFTER_CRASH,
-      // An input still active runs nowhere (children.py's activate returns blocked), so the host recovers it first.
+      // An input still active runs nowhere (children.py's activate returns blocked), so the host recovers it first,
+      // with no worker in the worker's place, and Worker B comes in after.
+      hide: [...AFTER_CRASH, ...BEFORE_CRASH],
+      off: ["reader"],
       frames: [
         { caption: "The host recovers the reader’s input and queues it: no answer was saved.",
-          metrics: { input: "queued" }, about: ["reader"] },
-        { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
-          read2: { show: true }, active: ["w-read"] },
+          inActive: { show: false }, inQueued: { show: true }, metrics: { input: "queued" }, about: ["reader"] },
+        { caption: "Worker B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
+          inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
         { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
           active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
-        { caption: "The reader runs again, and its new request is saved as a span first.",
-          try3: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
+        { caption: "The reader runs again, and its new request counts its attempts from 1.",
+          rerun: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
         { request2: { show: true }, active: ["send"] },
         // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
         // phone goes from the reader to the journal.
         { caption: "This time it gets a response, and that span ends.", request2: { show: false },
           replied2: { show: true }, active: ["reply"] },
-        { replied2: { show: false }, try3: { show: false }, try3Done: { show: true }, active: ["w-save"],
+        { replied2: { show: false }, rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"],
           metrics: { open: ["2", "warn"] } },
         { caption: "The reader saves its answer and finishes, and its span ends.",
           act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
