@@ -192,6 +192,8 @@ test("the interface calls a page a lesson, links on in title case with a drawn a
     assert.ok(app.includes(words), words);
   const request = learn("request.html");
   assert.match(request, /Next: Message History <svg class="icon"/);
+  // In the book that line gives way to the footer every lesson ends on: all lessons, then the next lesson.
+  assert.match(app, /querySelector\("\.rq-footer"\)[\s\S]*?footer\.outerHTML = `<footer class="page-footer"><a href="#\/">All lessons<\/a><a class="footer-next"/);
   assert.ok(!/[→↗]/.test(request) && !/[→↗]/.test(streamReplayMarkup()));
   // A summary goes through one helper, which drops its closing stop, wherever the interface shows it.
   assert.ok(!app.includes("emphasis(lesson.summary)") && (app.match(/summaryOf\(lesson\)/g) ?? []).length >= 3);

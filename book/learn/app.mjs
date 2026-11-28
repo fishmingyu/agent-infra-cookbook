@@ -971,12 +971,12 @@ try {
   for (const link of requestMain.querySelectorAll("a[href]")) {
     link.href = new URL(link.getAttribute("href"), new URL("./request.html", import.meta.url)).href;
   }
-  const nextLink = requestMain.querySelector(".rq-footer a");
-  nextLink.href = "#/lesson/messages/0";
-  // The chapter is the first entry under "Go deeper", which stands above the link to the next lesson.
-  nextLink.nextElementSibling?.remove();
-  nextLink.parentElement.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction)
-    + goDeeper(curriculum.introduction));
+  // The chapter is the first entry under "Go deeper". Under it, the page ends as every lesson does: all lessons,
+  // and the next lesson.
+  const footer = requestMain.querySelector(".rq-footer");
+  footer.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction) + goDeeper(curriculum.introduction));
+  footer.outerHTML = `<footer class="page-footer"><a href="#/">All lessons</a><a class="footer-next" href="#/lesson/messages/0"
+    ><span>Next lesson</span><strong>${escape(lessons.find((lesson) => lesson.id === "messages").title)} ${icon("arrow")}</strong></a></footer>`;
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
   // As on every lesson's page, the title's line ends on the lesson's part; the top bar and render() add where the
   // lesson is and how long it takes.
