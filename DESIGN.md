@@ -789,7 +789,10 @@ contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` o
 `capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing;
 a bar with `context` is the next request against its window and reads out what it fills.
 
-A completion card retains status and navigation without repeating the idea to keep above it.
+A lesson ends on one row under Go deeper: the previous lesson at its left (all lessons on the first), the button that
+marks the lesson complete in its middle, and the next lesson at its right (the course again on the last). Once the
+lesson is complete the button reads "Completed" and the next lesson takes the accent on a pale ground, as the way
+on. The last lesson of a stage, once complete, shows the stage's design checkpoint where the idea to keep ends.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;

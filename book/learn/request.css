@@ -4,6 +4,8 @@
 .request-page * { box-sizing: border-box; }
 .request-page .topbar { position: sticky; top: 0; z-index: 5; }
 .request-page button, .request-page input, .request-page select, .request-page textarea { font: inherit; }
+/* The row the page ends on is the book's, not the workbench's: its button keeps the book's weight. */
+.request-page .lesson-footer .button { font-weight: 600; }
 .request-page button, .request-page a, .request-page input, .request-page select, .request-page textarea { touch-action: manipulation; }
 .request-page button:focus-visible, .request-page a:focus-visible, .request-page input:focus-visible,
 .request-page select:focus-visible, .request-page textarea:focus-visible, .request-page summary:focus-visible,
