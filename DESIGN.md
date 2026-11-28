@@ -570,7 +570,10 @@ in the configuration column. Status uses text as well as semantic colour.
   they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each
   step writes or checks, and its tool figure ends every step on the map and the call's pane: on a phone the
   definition and the call take turns in one place under the map, each as tall as what it holds, the call checked
-  against the definition's line over it, so the page goes there once and stays for the run. The keyboard's focus is
+  against the definition's line over it, so the page goes there once and stays for the run. The keyboard's focus
+  brings its figure into view, wherever in the figure it lands, Play at the foot included: a figure that fits the
+  screen stands whole while the focus is in it, 8px under the header or 8px over the screen's foot, whichever moves
+  it less, and a taller one stands its top 8px under the header as the focus comes into it. The keyboard's focus is
   never under the held foot: focus in the foot raises it whole, a control focused elsewhere in the figure comes into
   the room, and a stop taller than the room, as a flow's stage on a small
   phone, lets the foot go while it has the focus, so its ring stands whole. Figures refit

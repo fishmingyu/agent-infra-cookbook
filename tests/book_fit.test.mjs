@@ -21,7 +21,7 @@ import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_CHECKED_LIN
   from "../book/learn/structured-output.mjs";
 import { toolsStep, toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
-import { FOOT_FADE, footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
+import { figureInView, FOOT_FADE, footHung, isTall, LEAST_ZOOM, rowsFocus, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
 const course = JSON.parse(read("curriculum.json"));
@@ -154,7 +154,34 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   // The keyboard's focus is never under the held foot (R7-02, WCAG 2.4.11): in the foot it raises the whole foot,
   // and elsewhere in the figure it brings what it focuses into the room the foot leaves, which a raised foot shrinks.
   assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\):has\(:focus-visible\) \{ bottom: 0; \}/);
-  assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\) \|\| !target\.matches\(":focus-visible"\)\) return;\n\s+const box = target\.getBoundingClientRect\(\);/);
+  assert.match(timeline, /if \(!target\.matches\(":focus-visible"\)\) return;/);
+  assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\)\) return;\n\s+const box = target\.getBoundingClientRect\(\);/);
+  // Before that, the focus brings the figure into view (R10-01): Chrome centres a stop it focuses in the room the page
+  // keeps for it, 72px under the 64px header to 8px over the screen's foot, so Tab onto a flow's Play, at its foot,
+  // left the figure's top under the header for the whole of its play: Injection's 214px at 1440 by 900. A figure that
+  // fits stands whole, 8px under the header or over the screen's foot, whichever moves it less, while the focus is in
+  // it; a taller one, as the focus comes into it from outside, stands its top 8px under the header.
+  const play = 36, under = 70;
+  for (const [width, screen] of [[1440, 900], [1280, 800], [1024, 768]]) {
+    const header = 64, room = { header, screen };
+    const centre = (header + 72 + screen - 8) / 2;
+    for (const height of [380, 520, 640, screen - header - 16, screen - header + 40, 1300]) {
+      // Play centred: the figure's top stands where its foot puts Play in the middle of that room.
+      const top = centre + play / 2 + under - height, bottom = top + height;
+      const by = figureInView({ top, bottom }, room) ?? 0;
+      const [now, end] = [top - by, bottom - by];
+      if (height <= screen - header - 16) {
+        assert.ok(now >= header + 8 - 0.5 && end <= screen - 8 + 0.5, `${width}x${screen}, ${height}: ${now}..${end}`);
+        // whichever moves it less: one of its edges stands 8px in, where it had to move
+        assert.ok(!by || Math.abs(now - header - 8) < 1 || Math.abs(end - screen + 8) < 1);
+      } else assert.ok(Math.abs(now - header - 8) < 1, `${width}x${screen}, ${height}: ${now}`);
+    }
+  }
+  assert.equal(figureInView({ top: 100, bottom: 600 }, { header: 64, screen: 900 }), null);
+  assert.equal(figureInView({ top: -150, bottom: 500 }, { header: 64, screen: 900 }), -150 - 72);
+  assert.equal(figureInView({ top: 400, bottom: 1000 }, { header: 64, screen: 900 }), 1000 - 892);
+  assert.match(timeline, /entering \|\|= !el\.contains\(relatedTarget\);/);
+  assert.match(timeline, /const by = \(enters \|\| figure\.height <= room\.screen - room\.header - 16\) && figureInView\(figure, room\);\n\s+if \(by\) scrollTo\(\{ top: Math\.max\(0, scrollY \+ by\), behavior: "instant" \}\);/);
   assert.match(timeline, /const to = roomFor\(el, \[box\]\);/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring

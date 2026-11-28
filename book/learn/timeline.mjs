@@ -196,6 +196,15 @@ export const isTall = (height, screen, header) => height > screen - header;
 // How much of a foot that ends at `bottom` hangs past the screen's foot, where its transport's row ends at `row`: all
 // of it but the `gap` under the row, as the band's own room over the row.
 export const footHung = (bottom, row, gap = 12) => Math.max(0, Math.round(bottom - row - gap));
+// How far the page goes so that a figure, `top` to `bottom` on the screen, stands in view as the keyboard's focus
+// comes into it: whole, `margin` under the `header` or `margin` over the `screen`'s foot, whichever moves it less;
+// or, taller than that room, its top `margin` under the header, so its stage stands over its held foot. Null where it
+// already stands so.
+export function figureInView({ top, bottom }, { header, screen, margin = 8 }) {
+  const [low, high] = [header + margin, screen - margin];
+  const by = bottom - top > high - low ? top - low : Math.min(top - low, Math.max(bottom - high, 0));
+  return Math.abs(by) < 1 ? null : Math.round(by);
+}
 const headerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
 export function holdFoot(el) {
@@ -221,12 +230,24 @@ export function holdFoot(el) {
   // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
   // A stop taller than that room, as a flow's stage is on a small phone, lets the foot go while it has the focus
   // (`is-foot-free`), so the stop's ring stands whole on the screen; the foot holds again as the focus leaves it.
-  let frame = 0;
-  const focused = ({ target }) => {
+  // Before all that, the keyboard's focus brings the figure into view (`figureInView`): a figure that fits the screen
+  // stands whole while the focus is in it, and a taller one shows its top as the focus comes into it from outside.
+  // The browser centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top
+  // under the header for the whole of its play (R10-01).
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       el.classList.remove("is-foot-free");
-      if (target === el || foot.contains(target) || !target.matches(":focus-visible")) return;
+      const enters = entering;
+      entering = false;
+      if (!target.matches(":focus-visible")) return;
+      const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();
+      const room = { header: headerHeight(), screen: innerHeight };
+      const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
+      if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
+      if (target === el || foot.contains(target)) return;
       const box = target.getBoundingClientRect();
       const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;
       el.classList.toggle("is-foot-free", el.classList.contains("is-tall")
