@@ -4512,10 +4512,10 @@
               "**Waits.** It runs once the current turn ends; missed runs fire once."
             ],
             [
-              "Codex scheduled tasks",
-              "**Schedules and events.** Gmail, Slack or GitHub events can start a run.",
+              "ChatGPT scheduled tasks",
+              "**A schedule.** On the web and mobile, a Gmail, Slack or GitHub event can start a run too.",
               "**The same chat.** A task can start a new chat each run instead.",
-              "**Events may combine.** Several that arrive close together may make one run."
+              "**Not stated.** Matching events that arrive close together may make one run."
             ],
             [
               "LangSmith Agent Server",
