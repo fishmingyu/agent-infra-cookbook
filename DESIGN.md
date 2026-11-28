@@ -578,18 +578,23 @@ in the configuration column. Status uses text as well as semantic colour.
   as text, a table that sets things side by side. A table stands on the page under its heading, in `sm` with a leading
   of 1.55: its column names at 600 over a `line-strong` rule and no band behind them, a hairline between rows and one
   under the last, 14 over and under a row's words and 24 between columns, in every lesson. Its columns are set, not
-  drawn from its words: the row names' column takes about a quarter, less for short names, and the value columns
-  share the rest equally, so alternatives set side by side always compare at one width; code and a long word wrap
+  drawn from its words: the row names' column takes what its longest name needs to stand on one line from 1024 up,
+  at most about a quarter beside columns of sentences and up to two fifths beside values of a few words or a single
+  column, and the value columns share the rest equally, so alternatives set side by side always compare at one width;
+  code and a long word wrap
   inside their cell. A row's name is a name, in `ink` at 600. Written "Name: detail", it parts at its first ": "
   outside a link or code: the name on a line of its own and the detail under it, `xs` and `muted` ("A shadow git
   repository: Cline"); a name with no ": " stands as it is. A cell that opens with a bold span answers first: the span
   is its lead, a line of its own in `ink` at 600 (`**Yes.** Nothing came back…`), in its row's tone where the table
-  colours a verdict, and the rest stands under it as the detail, a step softer and still 4.5:1. Bold later in a cell
-  is 500, so the leads carry the scan; a cell with no leading bold is plain text. What parted a name from its detail,
+  colours a verdict, and the rest stands under it as the detail, a step softer and still 4.5:1. A span is a lead only
+  where a stop, comma or colon parts it from the rest, or it fills the cell; one that runs on into its sentence
+  ("**Its task** alone") leaves the cell one line of text. Bold later in a cell is 500, so the leads carry the scan; a
+  cell with no lead is plain text. What parted a name from its detail,
   or a lead from its, is read by a screen reader and copied, never seen. A footer of a label and a sentence is the
   table's conclusion ("Choose", "Limit"): under the last rule it stands as a block of its own, its label `xs` at 600
   over its text in `body`, on a quiet tinted panel with rounded corners, and stays the table's last row for a screen
-  reader. A footer with a value in each column is a total, over a `line-strong` rule. A list of terms stands between
+  reader. A footer labelled "Source" is the citation the rows come from, a line in `xs` and `muted` under the last
+  rule. A footer with a value in each column is a total, over a `line-strong` rule. A list of terms stands between
   two rules with a table's rhythm, its terms and meanings parted as a table's names and cells are. Nothing in a table
   moves or changes size on any state. A picture of a few parts is a small figure, as wide
   as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline

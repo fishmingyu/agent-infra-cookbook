@@ -37,14 +37,17 @@ export function nameParts(text) {
 
 // A cell that opens with a bold span answers first: the span is its lead, on a line of its own, and the rest its
 // detail under it ("**Yes.** Nothing came back…"). The stop, comma or colon that parted the two, inside the span or
-// after it, is left to the line break; it stays in the text a screen reader or a copy reads. Gives [lead, detail,
-// mark]; a cell that opens otherwise has no lead: [null, text, ""].
+// after it, is left to the line break; it stays in the text a screen reader or a copy reads. A span that fills its
+// cell is a lead alone. Gives [lead, detail, mark]; a cell that opens otherwise, or whose span runs on into its
+// sentence with no stop, comma or colon ("**Its task** alone"), has no lead: [null, text, ""].
 export function leadParts(text) {
   const open = /^\*\*(.+?)\*\*/.exec(text);
   if (!open) return [null, text, ""];
   const [, lead, inside] = /^(.*?)([.,:;]?)$/.exec(open[1]);
   const [after] = /^[.,:;]?\s*/.exec(text.slice(open[0].length));
-  return [lead, text.slice(open[0].length + after.length), inside + after];
+  const detail = text.slice(open[0].length + after.length);
+  if (detail && !inside && !after.trim()) return [null, text, ""];
+  return [lead, detail, inside + after];
 }
 
 // What parts a name from its detail, or a lead from its: unseen, since a line break does its work on the page.
@@ -65,11 +68,15 @@ export const cellText = (text) => {
 };
 
 // The row names' column takes a share of the table set by its longest name (the part before a detail) and its
-// heading, from 14% for a number to 26% for a phrase, and the value columns share the rest equally
+// heading, from 14% for a number, so that from 1024px up a name stands on one line where it can. Beside two or more
+// columns of sentences a phrase takes at most 26%; beside values that are all a few words (`compactValues`), or one
+// column, which have room to spare, up to 40%, so "Both, then a reranker takes the top 150 to 20" no longer leaves
+// "20" on a line of its own beside columns three-quarters empty (R9C-02). The value columns share the rest equally
 // (`table-layout: fixed`), so alternatives set side by side always compare at one width.
 export function nameShare(block) {
   const names = block.rows.map(([name]) => plain(nameParts(name)[0]).length);
-  return Math.min(26, Math.max(14, Math.round(Math.max(plain(block.columns[0]).length, ...names) * 0.6 + 8)));
+  const most = compactValues(block) || block.columns.length === 2 ? 40 : 26;
+  return Math.min(most, Math.max(14, Math.round(Math.max(plain(block.columns[0]).length, ...names) * 0.6 + 8)));
 }
 
 // Every value of a table, and of its total, is a few words, so on a phone two stand side by side.
@@ -79,7 +86,8 @@ export const compactValues = (block) => [...block.rows, ...(block.footer?.length
 // A table of three or more columns stacks on a phone (lead-ins.css): each row stands as a block under its name,
 // each value under the name of its column, which `data-label` carries; where every value is a few words
 // (`is-compact`), two stand side by side. A footer of two cells is the table's conclusion, its label over its text,
-// in one cell across the table; a footer of more cells is a total, one in each column.
+// in one cell across the table, or, labelled "Source", the citation its rows come from, a small line under it; a
+// footer of more cells is a total, one in each column.
 
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
@@ -94,6 +102,9 @@ function comparison(block) {
   const footer = !block.footer ? "" : block.footer.length > 2
     ? `<tfoot class="is-total"><tr><th scope="row">${emphasis(block.footer[0])}</th>
       ${block.footer.slice(1).map((cell, index) => value(cell, index + 1)).join("")}</tr></tfoot>`
+    : block.footer[0] === "Source"
+    ? `<tfoot class="is-source"><tr><td colspan="${block.columns.length}"><p class="resource-source"><b>Source</b>: ${
+      emphasis(block.footer[1])}</p></td></tr></tfoot>`
     : `<tfoot class="is-conclusion"><tr><td colspan="${block.columns.length}"><div class="resource-conclusion">
       <b>${emphasis(block.footer[0])}</b> <p>${emphasis(block.footer[1])}</p></div></td></tr></tfoot>`;
   return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>

@@ -120,13 +120,18 @@
 .resource-conclusion > p {
   max-width: var(--measure); margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
 }
-/* On a phone, where the rows stack, a total is one more block between the rules, and the conclusion stands under the
-   last rule. */
+/* A source, the citation the rows come from, is no conclusion: a small muted line under the last rule (R9C-02). */
+.resource-table > tfoot.is-source td { padding: 10px 0 0; border: 0; }
+.resource-source { max-width: var(--measure); margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.5 var(--sans); }
+.resource-source > b { font-weight: 600; }
+/* On a phone, where the rows stack, a total is one more block between the rules, and the conclusion or the source
+   stands under the last rule. */
 @media (max-width: 600px) {
   .resource-table.is-stacking > tfoot > tr { border-top: 0; }
   .resource-table.is-stacking:has(> tfoot.is-total) > tbody > tr:last-child { border-bottom-color: var(--line-strong); }
   .resource-table.is-stacking > tfoot.is-total > tr { border-bottom: 1px solid var(--line); }
   .resource-table.is-stacking > tfoot.is-conclusion > tr { padding: 16px 0 0; }
+  .resource-table.is-stacking > tfoot.is-source > tr { padding: 10px 0 0; }
 }
 /* A row's verdict is coloured in the column its table names (lesson-resources.mjs, toneColumn): its lead, and any
    bold of a cell with none. */

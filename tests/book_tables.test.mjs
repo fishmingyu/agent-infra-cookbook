@@ -39,9 +39,30 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.deepEqual(leadParts("**Yes**. Nothing came back."), ["Yes", "Nothing came back.", ". "]);
   assert.deepEqual(leadParts("**Stand.** The program stops"), ["Stand", "The program stops", ". "]);
   assert.deepEqual(leadParts("**Resolved**: it reads results.json"), ["Resolved", "it reads results.json", ": "]);
-  assert.deepEqual(leadParts("**Finishes** first"), ["Finishes", "first", " "]);
   assert.deepEqual(leadParts("**Passed**"), ["Passed", "", ""]);
   assert.deepEqual(leadParts("Files the **file tools** change"), [null, "Files the **file tools** change", ""]);
+  // A span that runs on into its sentence, with no stop, comma or colon after it, is no lead: the cell stays one line
+  // of text. As leads these read "Its task" over "alone" and "put()" over "from a webhook…" (ML9-01 to ML9-03).
+  for (const cell of ["**Its task** alone", "**Finishes** first", "**Esc** stops the response or tool call",
+    "**put()** from a webhook, a file watcher or a **finished child**. One that arrives waits.",
+    "**Waits** until the current turn ends; missed runs fire **once**"])
+    assert.deepEqual(leadParts(cell), [null, cell, ""], cell);
+  assert.equal(cellText("**Its task** alone"), "<strong>Its task</strong> alone");
+  // Every cell of the 14 tables written as a lead and a sentence (WORDED in book_text.test.mjs) still parts there.
+  const worded = ["final-state", "resolved", "program", "evolve", "self-edit", "isolation", "subagents", "async",
+    "optimize", "swarm", "retries", "durable"];
+  const titles = ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score",
+    "Five coding benchmarks, as their sources report them", "This runtime’s program beside Code Mode",
+    "The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust",
+    "What the claims of recursive self-improvement rest on", "What each level shares with the host",
+    "Anthropic’s research lead and this runtime", "Three ways to run the reads", "How others keep a prompt change",
+    "Subagents or a swarm", "What the client sends again", "What the next worker can do"];
+  const found = blocks("comparison").filter(([lesson, block]) => worded.includes(lesson.id) && titles.includes(block.title));
+  assert.equal(found.length, 14);
+  for (const [lesson, block] of found) {
+    for (const cell of block.rows.flatMap((row) => row.slice(1)))
+      assert.notEqual(leadParts(cell)[0], null, `${lesson.id}: ${cell}`);
+  }
   assert.equal(cellText("**Yes**. Nothing came back."),
     '<strong class="cell-lead">Yes</strong><span class="cell-sep">. </span><span class="cell-detail">Nothing came back.</span>');
   assert.equal(cellText("**Passed**"), '<strong class="cell-lead">Passed</strong>');
@@ -94,7 +115,9 @@ test("a table's value columns share its width equally, after the row names' shar
   assert.match(rule(css, ".sf-table :is(th, td):first-child"), /^ padding-left: 0; $/);
   for (const [lesson, block] of blocks("comparison")) {
     const share = nameShare(block);
-    assert.ok(share >= 14 && share <= 26, `${lesson.id}: ${block.title} ${share}`);
+    // Beside values that are all a few words, or one column, a long name takes up to 40% (R9C-02).
+    const most = compactValues(block) || block.columns.length === 2 ? 40 : 26;
+    assert.ok(share >= 14 && share <= most, `${lesson.id}: ${block.title} ${share}`);
     const markup = tableOf(block);
     assert.match(markup, new RegExp(`style="--name-share: ${share}%"`));
     assert.doesNotMatch(markup, /<col|<th scope="col"[^>]*(?:width|style)/, `${lesson.id}: ${block.title}`);
@@ -103,9 +126,20 @@ test("a table's value columns share its width equally, after the row names' shar
   assert.equal(nameShare({ columns: ["Trial", "Result"], rows: [["1", "a"], ["2", "b"]] }), 14);
   assert.equal(nameShare({ columns: ["", "A", "B"], rows: [["Earlier calls, when one fails", "a", "b"]] }), 25);
   assert.equal(nameShare({ columns: ["Way", "A"], rows: [["A shadow git repository: Cline", "a"]] }), 22);
+  // Search Indexes' names stood over two lines in 26%, "…top 150 to / 20", beside columns holding "1st" or "5.7%": at
+  // 34% and 35% they stand on one line from 1024px up (271 and 290px of a 942px table). Beside two columns of
+  // sentences a name keeps 26%.
+  const indexes = Object.fromEntries(blocks("comparison").filter(([lesson]) => lesson.id === "indexes")
+    .map(([, block]) => [block.title, nameShare(block)]));
+  assert.ok(indexes["Where each index ranks the answer"] >= 34 && indexes["What Anthropic measured"] >= 34, JSON.stringify(indexes));
+  const caching = blocks("comparison").find(([lesson]) => lesson.id === "caching")[1];
+  assert.ok(nameShare(caching) >= 29, `caching: ${nameShare(caching)}`);
+  const long = "Both, then a reranker takes the top 150 to 20";
+  assert.equal(nameShare({ columns: ["", "A", "B"], rows: [[long, "1st", "2nd"]] }), 35);
+  assert.equal(nameShare({ columns: ["", "A", "B"], rows: [[long, "A sentence that runs past a few words.", "b"]] }), 26);
 });
 
-test("a table's footer is its conclusion under it, labelled, or a total in each column", () => {
+test("a table's footer is its conclusion under it, labelled, its source in a small line, or a total in each column", () => {
   const rows = [["A", "**x**", "y"]];
   const conclusion = tableOf({ title: "T", columns: ["", "One", "Two"], rows, footer: ["Choose", "**One** when it fits."] });
   // The conclusion is the table's last row group, one cell across every column: its label over its text.
@@ -115,10 +149,16 @@ test("a table's footer is its conclusion under it, labelled, or a total in each 
   const css = read("lesson-resources.css");
   assert.match(rule(css, ".resource-conclusion"), /border-radius: var\(--radius\);\s*background:/);
   assert.match(rule(css, ".resource-conclusion > p"), /font: 400 var\(--text-body\) \/ 1\.55 var\(--sans\);/);
-  // Every footer in the course is one of the two.
+  // A footer labelled "Source" is the citation the rows come from, not what they add up to: a small line under the
+  // table, its label at 600, in the muted text of a row's detail (R9C-02).
+  const source = tableOf({ title: "T", columns: ["Index", "Misses"], rows: [["A", "5.7%"]],
+    footer: ["Source", "Anthropic, [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024"] });
+  assert.match(source, /<\/tbody><tfoot class="is-source"><tr><td colspan="2"><p class="resource-source"><b>Source<\/b>: Anthropic, <a href="https:\/\/www\.anthropic\.com\/news\/contextual-retrieval" rel="noopener">Contextual Retrieval<\/a>, 2024<\/p><\/td><\/tr><\/tfoot><\/table>/);
+  assert.match(rule(css, ".resource-source"), /color: var\(--muted\); font: 400 var\(--text-xs\) \/ 1\.5 var\(--sans\);/);
+  // Every footer in the course is one of the three.
   for (const [lesson, block] of blocks("comparison")) if (block.footer) {
     const markup = tableOf(block);
-    const kind = block.footer.length > 2 ? "is-total" : "is-conclusion";
+    const kind = block.footer.length > 2 ? "is-total" : block.footer[0] === "Source" ? "is-source" : "is-conclusion";
     assert.ok(markup.includes(`<tfoot class="${kind}">`), `${lesson.id}: ${block.title}`);
     if (kind === "is-total") assert.equal(block.footer.length, block.columns.length, `${lesson.id}: ${block.title}`);
   }
