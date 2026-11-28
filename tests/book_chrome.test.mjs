@@ -226,3 +226,23 @@ test("no box round a stop in the header clips, so the crumbs' path keeps its who
   const stage = app.match(/<span class="lesson-stage"[^]*?<\/span\s*><span aria-current/)?.[0] ?? "";
   assert.ok(stage && !stage.includes("<a"), "the stage's crumb holds no link");
 });
+
+test("both headers link to the repository in their top-right corner, by GitHub's mark and a name for it", () => {
+  const app = learn("app.mjs");
+  const request = learn("request.html");
+  const path = app.match(/const GITHUB_MARK = \[\n([\s\S]*?)\]\.join\(" "\);/)[1].match(/"([^"]*)"/g)
+    .map((piece) => piece.slice(1, -1)).join(" ");
+  // The app's header and Talk to an LLM's draw the same mark, filled, in a link named for a screen reader.
+  assert.ok(request.includes(`<path d="${path}"/>`));
+  assert.match(app, /githubLink = \(\) => html`<a class="icon-button github-link" href="\$\{onGitHub\(\)\}"/);
+  assert.match(request, /<a class="icon-button github-link" href="https:\/\/github\.com\/fishmingyu\/agent-infra-cookbook"/);
+  for (const page of [app, request]) {
+    assert.match(page, /aria-label="Agent Infra Cookbook on GitHub"/);
+    assert.match(page, /viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"/);
+  }
+  // It stands among the top actions, after search in the app and after the theme on Talk to an LLM.
+  const actions = app.slice(app.indexOf('<div class="top-actions">'), app.indexOf("</header>"));
+  assert.ok(actions.indexOf('data-action="search"') < actions.indexOf("githubLink()"));
+  assert.ok(actions.indexOf("githubLink()") < actions.indexOf('data-action="theme"'));
+  assert.ok(request.indexOf('class="top-actions"') < request.indexOf("github-link"));
+});
