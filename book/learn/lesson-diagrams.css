@@ -1,6 +1,8 @@
 /* A lesson diagram is a stop for its arrow keys. Where it fits the screen under the header, the browser's focus
    scroll brings it there whole with its ring: 8px under the header, where the page keeps 72px for a stop (styles.css),
-   and 8px over the screen's foot. Retries' schedule at 390 stood with its ring 18px past the foot (R9-03). */
+   and 8px over the screen's foot. Retries' schedule at 390 stood with its ring 18px past the foot (R9-03). A taller
+   one the browser centres, which left Evolve's title under the header on a phone (R10-C3): as every figure does, it
+   stands its top 8px under the header as the focus comes into it (holdFoot, timeline.mjs). */
 .lesson-diagram {
   --scene-padding: 28px;
   scroll-margin-top: calc(8px - 72px);

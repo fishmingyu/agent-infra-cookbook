@@ -207,9 +207,38 @@ export function figureInView({ top, bottom }, { header, screen, margin = 8 }) {
 }
 const headerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+// The keyboard's focus brings its figure into view (`figureInView`): a figure that fits the screen stands whole while
+// the focus is in it, and a taller one shows its top as the focus comes into it from outside (`enters`). The browser
+// centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top under the header
+// for the whole of its play (R10-01).
+function showFigure(el, enters) {
+  const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();
+  const room = { header: headerHeight(), screen: innerHeight };
+  const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
+  if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
+}
+// A figure that holds no foot, as Agent Swarm's slots and Updates & Expiry's week, comes into view as the keyboard's
+// focus moves in it all the same. Returns a function that stops it.
+export function focusShows(el) {
+  let frame = 0, entering = false;
+  const focused = ({ target, relatedTarget }) => {
+    entering ||= !el.contains(relatedTarget);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const enters = entering;
+      entering = false;
+      if (target.matches(":focus-visible")) showFigure(el, enters);
+    });
+  };
+  el.addEventListener("focusin", focused);
+  return () => {
+    cancelAnimationFrame(frame);
+    el.removeEventListener("focusin", focused);
+  };
+}
 export function holdFoot(el) {
   const foot = el.querySelector(":scope > :is(.figure-foot, .tw-controls)");
-  if (!foot) return () => {};
+  if (!foot) return focusShows(el);
   const phone = matchMedia(PHONE_QUERY);
   const measure = () => {
     const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
@@ -230,10 +259,7 @@ export function holdFoot(el) {
   // is never hidden (WCAG 2.4.11). Focus in the foot raises the whole foot instead (tools-walkthrough.css).
   // A stop taller than that room, as a flow's stage is on a small phone, lets the foot go while it has the focus
   // (`is-foot-free`), so the stop's ring stands whole on the screen; the foot holds again as the focus leaves it.
-  // Before all that, the keyboard's focus brings the figure into view (`figureInView`): a figure that fits the screen
-  // stands whole while the focus is in it, and a taller one shows its top as the focus comes into it from outside.
-  // The browser centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top
-  // under the header for the whole of its play (R10-01).
+  // Before all that, the keyboard's focus brings the figure into view (showFigure).
   let frame = 0, entering = false;
   const focused = ({ target, relatedTarget }) => {
     entering ||= !el.contains(relatedTarget);
@@ -243,10 +269,7 @@ export function holdFoot(el) {
       const enters = entering;
       entering = false;
       if (!target.matches(":focus-visible")) return;
-      const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();
-      const room = { header: headerHeight(), screen: innerHeight };
-      const by = (enters || figure.height <= room.screen - room.header - 16) && figureInView(figure, room);
-      if (by) scrollTo({ top: Math.max(0, scrollY + by), behavior: "instant" });
+      showFigure(el, enters);
       if (target === el || foot.contains(target)) return;
       const box = target.getBoundingClientRect();
       const held = parseFloat(el.style.getPropertyValue("--foot-held")) || 0;

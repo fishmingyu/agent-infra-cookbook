@@ -182,6 +182,12 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.equal(figureInView({ top: 400, bottom: 1000 }, { header: 64, screen: 900 }), 1000 - 892);
   assert.match(timeline, /entering \|\|= !el\.contains\(relatedTarget\);/);
   assert.match(timeline, /const by = \(enters \|\| figure\.height <= room\.screen - room\.header - 16\) && figureInView\(figure, room\);\n\s+if \(by\) scrollTo\(\{ top: Math\.max\(0, scrollY \+ by\), behavior: "instant" \}\);/);
+  assert.match(timeline, /if \(!target\.matches\(":focus-visible"\)\) return;\n\s+showFigure\(el, enters\);/);
+  // A figure that holds no foot comes into view all the same: Agent Swarm's slots, whose pick at the top of the card
+  // left its last rows under the screen's foot from 1024 to 1440, and Updates & Expiry's week.
+  assert.match(timeline, /if \(!foot\) return focusShows\(el\);/);
+  assert.match(read("swarm-slots.mjs"), /\n {2}focusShows\(el\);\n/);
+  assert.match(read("time-axis.mjs"), /const releaseFocus = focusShows\(el\);/);
   assert.match(timeline, /const to = roomFor\(el, \[box\]\);/);
   assert.match(timeline, /const held = raised \? raised\.offsetHeight : parseFloat/);
   // A stop taller than that room, as Saved Facts' stage at 360, lets the foot go while it has the focus, so its ring

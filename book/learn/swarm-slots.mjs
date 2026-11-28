@@ -5,7 +5,7 @@
 import { markEdges, watchEdges } from "./edges.mjs";
 import { ANSWER, ITEMS, swarmSchedule } from "./film-swarm.mjs";
 import { emphasis } from "./text.mjs";
-import { PHONE_QUERY } from "./timeline.mjs";
+import { focusShows, PHONE_QUERY } from "./timeline.mjs";
 
 // The schedule is the Run trace's, so the knob, the trace and the diagram keep one clock.
 export { swarmSchedule };
@@ -168,5 +168,8 @@ export function mountSwarmSlots(root) {
   const chart = el.querySelector(".ss-chart");
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { fit(); markEdges(chart, "x"); }).observe(bars);
   if (typeof ResizeObserver === "function") watchEdges(chart, "x", { fade: "right" });
+  // The keyboard's focus brings the figure into view, as it does every figure (timeline.mjs): a Tab onto a pick from
+  // 1024 to 1440 left the slots' last rows under the screen's foot.
+  focusShows(el);
   show(START);
 }
