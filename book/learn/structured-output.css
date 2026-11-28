@@ -328,7 +328,10 @@
 .so-verdict svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .so-tool-json-flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .so-tool-json-pane { min-width: 0; }
+/* The call is written over a copy of its whole text that no one sees, so its pane has that room from the start. */
 .so-lesson .so-tool-json {
+  display: grid;
+  align-content: start;
   height: 340px;
   padding: 12px 0;
   border-radius: var(--radius);
@@ -336,6 +339,10 @@
   font-size: var(--text-sm);
   line-height: 1.45;
 }
+.so-tool-json > code { grid-area: 1 / 1; min-width: 0; }
+.so-tool-json > .so-tool-room { visibility: hidden; }
+/* The definition's line the call is checked against, over the call where the definition is not beside it. */
+.so-lesson .so-tool-against { display: none; }
 .so-tool-json-line {
   display: block;
   min-height: 1.45em;
@@ -404,8 +411,27 @@
   .so-candidate > .so-probability-bar, .so-candidate > .so-token-reason { grid-column: 1 / -1; }
   .so-token-reason { min-height: 0; }
   .so-check > span:last-child { grid-column: 1 / -1; }
+  /* The definition and the call take turns in one place under the map, each as tall as what it holds (R10-01): the
+     definition while the request offers it, then the call, with the definition's line it is checked against over it,
+     lit while the two are compared. The place keeps the definition's height, the taller, so nothing under it moves from
+     step to step, and the map and the call's pane fit the room a held foot leaves at 360x780 together. */
+  .so-map-frame { margin-bottom: 12px; }
   .so-tool-json-flow { grid-template-columns: minmax(0, 1fr); }
-  .so-lesson .so-tool-json { height: 380px; font-size: var(--text-xs); }
+  .so-tool-json-flow > .so-tool-json-pane { grid-area: 1 / 1; transition: opacity 180ms ease-out, visibility 180ms; }
+  .so-tool-json-flow[data-phase="send"] > .so-tool-json-pane:last-child,
+  .so-tool-json-flow:not([data-phase="send"]) > .so-tool-json-pane:first-child { visibility: hidden; opacity: 0; }
+  .so-tool-pane-heading { min-height: 24px; }
+  .so-lesson .so-tool-json { height: auto; padding-block: 8px; font-size: var(--text-xs); }
+  .so-lesson .so-tool-against {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 2px 0 6px;
+    color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans);
+  }
+  .so-tool-against code {
+    padding: 2px 6px; border-radius: var(--radius-sm); background: var(--sunken); color: var(--muted);
+    font: var(--text-xs) / 1.3 var(--mono); white-space: pre;
+    transition: background-color 180ms ease-out, color 180ms ease-out;
+  }
+  .so-tool-against.is-lit code { background: var(--accent-pale); color: var(--accent-ink); }
   .so-generated pre { font-size: var(--text-xs); }
   .so-token-head { justify-content: flex-start; }
   .so-figure .so-caption-stack { min-height: 0; padding: 14px 16px; font-size: var(--text-sm); }

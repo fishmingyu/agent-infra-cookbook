@@ -16,7 +16,8 @@ import { endsOf, holdsWords, lessonDiagramMarkup, lessonDiagramState, newestShow
   from "../book/learn/lesson-diagrams.mjs";
 import { cachedBars, codeMarkup, playerMarkup, rowLabel } from "../book/learn/player.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
-import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_EFFECT, TOOL_FRAMES, toolLayout }
+import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_CHECKED_LINE, TOOL_EFFECT, TOOL_FRAMES,
+  TOOL_PLACES, toolCallMarkup, toolCompares, toolDefinitionText, toolLayout, toolResponseText }
   from "../book/learn/structured-output.mjs";
 import { toolsStep, toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
 import { axisScroll, foundOn } from "../book/learn/time-axis.mjs";
@@ -124,10 +125,9 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(player, /const wait = show\(where\.at \+ 1, \{ animate: true, follow: true \}\);/);
   assert.match(player, /slider\.addEventListener\("change", \(\) => show\(where\.at, \{ follow: true \}\)\);/);
   assert.match(read("player.css"), /\.player-row\.is-new \{\n {2}animation: player-in 260ms ease-out var\(--player-wait, 0ms\) backwards;/);
-  // The walkthrough ends "Receive a call" on the lines that make the call, and Structured Output's tool figure each
-  // step on what it changes: the call as the model writes it, the lines Tools checks, Tools' verdict on the map.
-  // Each with the note under it, which stood under the screen at "Receive a call" and under the held foot at "Return
-  // the result" at 390 and 360 (R8-02).
+  // The walkthrough ends "Receive a call" on the lines that make the call, each with the note under it, which stood
+  // under the screen at "Receive a call" and under the held foot at "Return the result" at 390 and 360 (R8-02).
+  // Structured Output's tool figure ends every step on the map and the call's pane (the next test).
   assert.equal(toolsStep(2).effect, ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note");
   assert.equal(toolsStep(3).effect, ".tw-pane:last-child, .tw-note");
   // On a phone the walkthrough's stage title stands in its held foot, over the transport, as a lesson diagram's
@@ -151,9 +151,6 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.equal(60 + 372 + 63, 495);
   assert.match(css, /\.tw-scene\.has-no-note \.tw-panes \{ height: 435px; border-bottom: 0; \}/);
   assert.match(css, /\.tw-scene\.has-no-note\.has-no-title \.tw-panes \{ height: 495px; \}/);
-  assert.deepEqual(TOOL_FRAMES.map((frame) => TOOL_EFFECT[frame.phase]), [".so-tool-json-pane:first-child .is-active",
-    ".so-tool-json-pane:last-child", ".so-tool-json .is-active", ".so-map-frame", ".so-tool-json-pane:last-child",
-    ".so-map-frame"]);
   // The keyboard's focus is never under the held foot (R7-02, WCAG 2.4.11): in the foot it raises the whole foot,
   // and elsewhere in the figure it brings what it focuses into the room the foot leaves, which a raised foot shrinks.
   assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\):has\(:focus-visible\) \{ bottom: 0; \}/);
@@ -197,6 +194,101 @@ test("on a phone each Tools stage stands together in the room, and the walkthrou
   // The follow stands on what the scene holds, not on the slack under it.
   assert.match(read("tools-walkthrough.mjs"), /const shown = \[\.\.\.scene\.children\]\.filter\(\(node\) => node\.getClientRects\(\)\.length\);\n\s+const to = roomFor\(el, shown\.map\(\(node\) => node\.getBoundingClientRect\(\)\), ends\);/);
   assert.match(toolsStep(1).panes, /<section class="tw-pane" data-scroll-name="tools">/);
+});
+
+test("on a phone the tool figure's map and call hold each step's subject and change, and the page glides once", () => {
+  // At 390x844 the page moved +583, -22, -474, +496 and -496px over the five steps: the definition stood between the
+  // map and a call pane of 416px, so the map was above the screen while Tools checked the call, and the call under the
+  // held foot as it was refused (R10-01). On a phone the definition and the call now take turns in one place under
+  // the map, each as tall as what it holds, and the definition's line the call is checked against stands over it.
+  const phone = block(read("structured-output.css"), "@container (max-width: 600px)", ".so-tool-against");
+  assert.match(phone, /\.so-map-frame \{ margin-bottom: 12px; \}/);
+  assert.match(phone, /\.so-tool-json-flow > \.so-tool-json-pane \{ grid-area: 1 \/ 1;/);
+  assert.match(phone, new RegExp(String.raw`\.so-tool-json-flow\[data-phase="send"\] > \.so-tool-json-pane:last-child,\n\s+`
+    + String.raw`\.so-tool-json-flow:not\(\[data-phase="send"\]\) > \.so-tool-json-pane:first-child \{ visibility: hidden; opacity: 0; \}`));
+  assert.match(phone, /\.so-tool-pane-heading \{ min-height: 24px; \}/);
+  assert.match(phone, /\.so-lesson \.so-tool-json \{ height: auto; padding-block: 8px; font-size: var\(--text-xs\); \}/);
+  assert.match(phone,
+    /\.so-lesson \.so-tool-against \{\n\s+display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 2px 0 6px;/);
+  assert.match(phone, /\.so-tool-against code \{\n\s+padding: 2px 6px;[^}]*background: var\(--sunken\); color: var\(--muted\);/);
+  assert.match(phone, /\.so-tool-against\.is-lit code \{ background: var\(--accent-pale\); color: var\(--accent-ink\); \}/);
+  assert.match(rule(read("structured-output.css"), ".so-lesson .so-tool-against"), /display: none;/);
+  // The line over the call is the definition's own, lit while the call is checked against it, as the steps that
+  // check light it in the definition, and the call's pane keeps the room of its whole text from the first step.
+  assert.equal(TOOL_CHECKED_LINE, '"total": {"type":"number"}');
+  assert.ok(toolDefinitionText().split("\n").some((line) => line.trim() === TOOL_CHECKED_LINE));
+  const lit = (markup, pane) => [...markup.split(`data-tool-${pane}>`)[1].split("</code>")[0]
+    .matchAll(/data-tool-line="(\d+)" class="so-tool-json-line is-active"/g)].map((match) => Number(match[1]));
+  for (const frame of TOOL_FRAMES) {
+    const markup = toolCallMarkup(frame);
+    assert.equal(/class="so-tool-against is-lit"/.test(markup), toolCompares(frame), frame.phase);
+    assert.equal(lit(markup, "definition").length > 0 && frame.phase !== "send", toolCompares(frame), frame.phase);
+    assert.match(markup, new RegExp(`<div class="so-tool-json-flow" data-phase="${frame.phase}">`));
+    const room = markup.match(/class="so-tool-room" aria-hidden="true">([\s\S]*?)<\/code>/)[1];
+    assert.equal((room.match(/class="so-tool-json-line"/g) || []).length, toolResponseText(frame).split("\n").length);
+  }
+  assert.deepEqual(TOOL_FRAMES.filter(toolCompares).map((frame) => frame.phase), ["inspect", "reject", "accept"]);
+
+  // What a phone draws, from the scene's top: its 16px padding, the map, 12px, then the place the two panes share.
+  // A pane is its 24px heading, the call's line over it, 8px, its lines at 13px x 1.45 and 8px; a line wider than the
+  // pane's inside, 12px in at each side, at Lab Mono's 0.6em advance, wraps once more. Measured in the page: the map
+  // [16, 252], the call's pane [264, 559] and the definition's [264, 606] at 360 (R10-01).
+  const LINE = 13 * 1.45, AGAINST = 2 + (13 * 1.3 + 2 * 2) + 6;
+  const rows = (text, pane) => text.split("\n").map((line) => Math.ceil(line.length * 13 * 0.6 / (pane - 24)));
+  const sum = (list) => list.reduce((total, value) => total + value, 0);
+  const PANE = { 360: 284, 390: 314 };
+  for (const [width, height] of [[360, 780], [390, 844]]) {
+    const pane = PANE[width], map = toolLayout(pane).height, slot = 16 + map + 12;
+    const definition = rows(toolDefinitionText(), pane), call = rows(toolResponseText(TOOL_FRAMES[1]), pane);
+    const panes = { definition: 24 + 16 + sum(definition) * LINE, call: 24 + AGAINST + 16 + sum(call) * LINE };
+    // The definition is the taller, so the place, and the figure, keep one height from step to step.
+    assert.ok(panes.definition > panes.call, `${width}: ${panes.definition} over ${panes.call}`);
+    const scene = slot + panes.definition + 16;
+    const line = (pane, list, index) => {
+      const top = slot + 24 + (pane === "response" ? AGAINST : 0) + 8 + sum(list.slice(0, index)) * LINE;
+      return [top, top + list[index] * LINE];
+    };
+    // Each step's subject, the map its box rides and Tools' verdict stands on, and what it changes: the definition's
+    // lit lines as the request offers it, the call as the model writes it, else the line over the call and the
+    // call's lines Tools checks.
+    const boxes = (frame) => {
+      const markup = toolCallMarkup(frame), list = [[16, 16 + map]];
+      if (frame.phase === "send")
+        list.push(...lit(markup, "definition").map((index) => line("definition", definition, index)));
+      else if (!toolCompares(frame)) list.push([slot, slot + panes.call]);
+      else list.push([slot + 24 + 2, slot + 24 + AGAINST - 6],
+        ...lit(markup, "response").map((index) => line("response", call, index)));
+      return [Math.min(...list.map(([top]) => top)), Math.max(...list.map(([, bottom]) => bottom))];
+    };
+    // Every step ends on the map and the call's pane (TOOL_PLACES), which hold each of those at once.
+    const places = [16, slot + panes.call];
+    for (const frame of TOOL_FRAMES) {
+      assert.equal(TOOL_EFFECT[frame.phase], TOOL_PLACES);
+      const [top, bottom] = boxes(frame);
+      assert.ok(top >= places[0] && bottom <= places[1], `${width}, ${frame.phase}: [${top}, ${bottom}]`);
+    }
+    // The room the held foot leaves (roomFor): under the 56px header, over the sentence in two lines and the
+    // transport's row, 132px, and its fade, 12px in. The first sentence took three lines at 360, and left 531px.
+    const room = { above: 56, below: height - 132 - FOOT_FADE };
+    const inside = room.below - 12 - (room.above + 12);
+    assert.ok(places[1] - places[0] <= inside, `${width}: ${places[1] - places[0]}px in a room of ${inside}`);
+    // So the page goes to them once, from wherever the reader stands, and stays for the run, Previous and a drag too.
+    for (const start of [56 + 8 + 75, height - 120, -scene / 2]) {
+      let top = start, glides = 0;
+      for (const frame of [...TOOL_FRAMES, ...TOOL_FRAMES.slice(0, -1).reverse()]) {
+        const by = rowsFocus({ span: [top, top + scene], end: [top + places[0], top + places[1]] }, room);
+        // As roomFor, a move under a pixel is none.
+        if (by !== null && Math.abs(by) >= 1) { top -= by; glides += 1; }
+        const [from, to] = boxes(frame).map((y) => top + y);
+        // rowsFocus moves by whole pixels.
+        assert.ok(from >= room.above + 12 - 0.5 && to <= room.below - 12 + 0.5,
+          `${width} from ${start}, ${frame.phase}: [${from}, ${to}]`);
+      }
+      assert.ok(glides <= 1, `${width} from ${start}: ${glides} glides`);
+    }
+  }
+  assert.match(TOOL_PLACES, /^\.so-map-frame, \.so-tool-json-pane:last-child$/);
+  assert.match(read("structured-output.mjs"), /const effect = scene\.effect\[frame\.phase\];/);
 });
 
 test("a lesson diagram that fits the screen comes whole into it, with its ring, when Tab focuses it", () => {

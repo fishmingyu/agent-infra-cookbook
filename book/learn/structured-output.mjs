@@ -207,7 +207,7 @@ const toolFrame = (phase, caption, carry, path, options = {}) => {
   return { ...frame, duration: Math.round(carryWay(frame).length / TOOL_MOTION.speed * 1000) + TOOL_MOTION.hold };
 };
 export const TOOL_FRAMES = [
-  toolFrame("send", "The request offers `StructuredOutput`, whose `input_schema` is **your output schema**.",
+  toolFrame("send", "The request offers `StructuredOutput`: its `input_schema` is **your output schema**.",
     "prompt + schema", ["interface", "loop", "client", "model"]),
   toolFrame("call", "The model calls `StructuredOutput` with its answer in `input`.",
     "tool call", ["model", "client", "loop"]),
@@ -338,8 +338,17 @@ function toolStage(frame, layout = WIDE) {
       verdict[1]}<span>${escape(verdict[2])}</span></span>
   </div></div>`;
 }
+// The definition's line that Tools checks the call's `total` against. A step that checks the call lights it in both.
+export const TOOL_CHECKED_LINE = toolDefinitionText().split("\n").find(line => line.includes('"total":')).trim();
+export const toolCompares = frame => ["inspect", "reject", "accept"].includes(frame.phase);
+// The two panes stand side by side; on a phone they take turns in one place under the map (structured-output.css):
+// the definition while the request offers it, then the call, with the line it is checked against over it, lit as the
+// definition's is. The call's pane keeps the room of its whole text from the first step, under a copy no one sees, so
+// nothing moves as it is written.
 export function toolCallMarkup(frame, layout = WIDE) {
-  return `${toolStage(frame, layout)}<div class="so-tool-json-flow">
+  const room = toolResponseText({ response: badMessage }).split("\n").map(line =>
+    `<span class="so-tool-json-line"${hangStyle(line)}>${escape(line)}</span>`).join("");
+  return `${toolStage(frame, layout)}<div class="so-tool-json-flow" data-phase="${frame.phase}">
     <section class="so-tool-json-pane"><div class="so-tool-pane-heading"><h3>Tool definition</h3></div>
       <pre class="so-tool-json"><code data-tool-definition>${
         toolJSONLines(toolDefinitionText(), frame, true)}</code></pre>
@@ -347,21 +356,25 @@ export function toolCallMarkup(frame, layout = WIDE) {
     <section class="so-tool-json-pane"><div class="so-tool-pane-heading"><h3>Assistant tool call</h3>
       <span class="so-tool-diff${["retry", "accept"].includes(frame.phase) ? "" : " is-unrevealed"}"
         data-tool-diff><del>"125"</del>${arrow}<strong>125</strong></span></div>
+      <p class="so-tool-against${toolCompares(frame) ? " is-lit" : ""}" data-tool-against><span>Schema</span>
+        <code>${escape(TOOL_CHECKED_LINE)}</code></p>
       <pre class="so-tool-json"><code data-tool-response>${
-        frame.phase === "send" ? "" : toolJSONLines(toolResponseText(frame), frame)}</code></pre>
+        frame.phase === "send" ? "" : toolJSONLines(toolResponseText(frame), frame)}</code><code
+        class="so-tool-room" aria-hidden="true">${room}</code></pre>
     </section>
   </div>`;
 }
 
 // What a step ends on, by its phase, where the figure is taller than the room a phone's held foot leaves
-// (followStep): the stage and the tokens it weighs, the text it writes; the definition the request offers, the call
-// the model writes as it writes it, the lines Tools checks against each other, and Tools' verdict on the map.
+// (followStep): the stage and the tokens it weighs, the text it writes. Every step of the tool figure plays on the
+// map and in the call's pane under it, where the definition stands first on a phone: the box rides the map while the
+// definition is offered, the call is written, checked against the line over it and passed, so each step ends on the
+// two, and the page goes there once and stays for the whole run (R10-01).
 const DECODING_EFFECT = { prefix: ".so-pipeline, .so-generated", append: ".so-pipeline, .so-generated",
   score: ".so-pipeline, .so-candidate-row", filter: ".so-pipeline, .so-candidate-row",
   sample: ".so-pipeline, .so-candidate-row", complete: ".so-generated, .so-candidate-row" };
-const CALL = ".so-tool-json-pane:last-child";
-export const TOOL_EFFECT = { send: ".so-tool-json-pane:first-child .is-active", call: CALL, retry: CALL,
-  inspect: ".so-tool-json .is-active", reject: ".so-map-frame", accept: ".so-map-frame" };
+export const TOOL_PLACES = ".so-map-frame, .so-tool-json-pane:last-child";
+export const TOOL_EFFECT = Object.fromEntries(TOOL_FRAMES.map(({ phase }) => [phase, TOOL_PLACES]));
 const scenes = {
   decoding: { name: "constrained decoding", title: "The Model Writes the Report’s Total, One Token at a Time",
     frames: DECODING_FRAMES, view: decodingView, effect: DECODING_EFFECT },
@@ -543,7 +556,9 @@ function updateTool(host, fresh) {
     });
     while (live.children.length > next.children.length) live.lastElementChild.remove();
   }
-  host.querySelector("[data-tool-diff]").className = fresh.querySelector("[data-tool-diff]").className;
+  host.querySelector(".so-tool-json-flow").dataset.phase = fresh.querySelector(".so-tool-json-flow").dataset.phase;
+  for (const selector of ["[data-tool-diff]", "[data-tool-against]"])
+    host.querySelector(selector).className = fresh.querySelector(selector).className;
   const verdict = host.querySelector("[data-tool-verdict]"), next = fresh.querySelector("[data-tool-verdict]");
   verdict.className = next.className; verdict.innerHTML = next.innerHTML;
   const carry = host.querySelector("[data-tool-carry]"), carried = fresh.querySelector("[data-tool-carry]");

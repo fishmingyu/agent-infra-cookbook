@@ -560,8 +560,11 @@ in the configuration column. Status uses text as well as semantic colour.
   is its row and the panel's note; the Tools walkthrough's, the lines a stage changes and its note, its title standing
   in the held foot over the transport on a phone, as a lesson diagram's sentence does, and its panes as tall as what
   they hold there, so a stage's few lines stand together and the slack under its note; Structured Output's, what each
-  step writes or checks. The keyboard's focus is never under the held foot: focus in the foot raises it whole, a control
-  focused elsewhere in the figure comes into the room, and a stop taller than the room, as a flow's stage on a small
+  step writes or checks, and its tool figure ends every step on the map and the call's pane: on a phone the
+  definition and the call take turns in one place under the map, each as tall as what it holds, the call checked
+  against the definition's line over it, so the page goes there once and stays for the run. The keyboard's focus is
+  never under the held foot: focus in the foot raises it whole, a control focused elsewhere in the figure comes into
+  the room, and a stop taller than the room, as a flow's stage on a small
   phone, lets the foot go while it has the focus, so its ring stands whole. Figures refit
   when their
   available width changes, and move as a lesson diagram does ("Motion of a figure"): reduced motion shows each frame
