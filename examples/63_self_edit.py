@@ -21,7 +21,7 @@ import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent import ScriptedClient, choose
+from agent import Sandbox, ScriptedClient, choose
 from agent.ext.evaluation.budget import TokenLedger
 from agent.ext.improve.evolve import EVOLVE_BLOCK, Archive, Candidate, Evaluator, Refused, Search, Stage, digest
 from agent.messages import estimate_tokens
@@ -201,9 +201,10 @@ def main(backend: str = "auto") -> None:
                     print(f"  {child.id:<3} from {child.parent:<3} {child.tokens:>3} tokens  "
                           f"{intent_of(child)}: {verdict(child, tasks)}")
                     if "json.load(open(" in child.diff and evaluator.hides:
-                        # The same code, run once more in the same sandbox with nothing hidden, shows what the hiding
-                        # refused.
-                        exposed = Evaluator(root / "exposed", sandbox, "amount_tool.py", "{python} -I runner.py")
+                        # The same code, run once more with no sandbox, shows what the hiding refused; under bwrap it
+                        # could not, as each command gets a /tmp of its own, where the grader's folder usually is. The
+                        # code is the scripted model's, known here; a live model's code would never run unconfined so.
+                        exposed = Evaluator(root / "exposed", Sandbox(), "amount_tool.py", "{python} -I runner.py")
                         again = exposed.evaluate(Candidate(child.id, child.code), stages)
                         print("      the sandbox hides tasks.json, so the open fails; with nothing hidden the same "
                               f"tool is {verdict(again, tasks)}")
