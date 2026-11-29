@@ -260,8 +260,9 @@ result.output  # {'country': 'France', 'population': 68000000}
 Every request of the run then carries `response_format` with the schema, unless
 the run passes a `response_format` of its own, such as `{"type": "json_object"}`
 for a model that takes no schema. When every object in the schema is closed with
-`"additionalProperties": false` and requires all its properties, as `FACTS` is,
-the field also sets `"strict": true`, and a provider with strict mode constrains
+`"additionalProperties": false` and requires all its properties, and the schema
+uses only keywords the loop's check reads, as `FACTS` does, the field also sets
+`"strict": true`, and a provider with strict mode constrains
 decoding to the schema. Any other schema goes without it, as a request the model
 may not keep. Not every model or provider keeps to either, so
 the loop checks the final answer where model output enters the program: it must

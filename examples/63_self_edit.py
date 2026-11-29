@@ -21,7 +21,7 @@ import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent import Sandbox, ScriptedClient, choose
+from agent import ScriptedClient, choose
 from agent.ext.evaluation.budget import TokenLedger
 from agent.ext.improve.evolve import EVOLVE_BLOCK, Archive, Candidate, Evaluator, Refused, Search, Stage, digest
 from agent.messages import estimate_tokens
@@ -201,14 +201,15 @@ def main(backend: str = "auto") -> None:
                     print(f"  {child.id:<3} from {child.parent:<3} {child.tokens:>3} tokens  "
                           f"{intent_of(child)}: {verdict(child, tasks)}")
                     if "json.load(open(" in child.diff and evaluator.hides:
-                        # The same code, run once more with nothing hidden, shows what the hiding refused.
-                        exposed = Evaluator(root / "exposed", Sandbox(), "amount_tool.py", "{python} -I runner.py")
+                        # The same code, run once more in the same sandbox with nothing hidden, shows what the hiding
+                        # refused.
+                        exposed = Evaluator(root / "exposed", sandbox, "amount_tool.py", "{python} -I runner.py")
                         again = exposed.evaluate(Candidate(child.id, child.code), stages)
                         print("      the sandbox hides tasks.json, so the open fails; with nothing hidden the same "
                               f"tool is {verdict(again, tasks)}")
                     if '"w").write(' in child.diff:
                         tried = ("the sandbox hides tasks.json, so the write fails" if evaluator.hides else
-                                 "it opened tasks.json to write it")
+                                 "nothing hides tasks.json, so only its read-only mode guards it")
                         same = digest((grader_dir,)) == before
                         print(f"      {tried}; the file is {'unchanged' if same else 'changed'}")
                 print(f"  spent {ledger.snapshot()['spent']:,}; the next request would not fit")

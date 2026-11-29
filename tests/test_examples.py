@@ -1,6 +1,7 @@
 """Loop and session demos use actual tool results and startup overrides."""
 
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -712,8 +713,10 @@ def test_workspace_example_runs_its_tests_in_a_sandbox(monkeypatch, capsys, back
 
 
 @pytest.mark.skipif(not command.AVAILABLE, reason="the tests run with run_command, which needs /bin/sh")
-def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_checkpoint(monkeypatch, capsys):
-    monkeypatch.setattr("sys.argv", ["examples.50_workspace"])
+# Under auto, in a sandbox where there is one; under none, only the approve callback keeps to the test command.
+@pytest.mark.parametrize("options", [[], ["--sandbox", "none"]], ids=["auto", "none"])
+def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_checkpoint(monkeypatch, capsys, options):
+    monkeypatch.setattr("sys.argv", ["examples.50_workspace", *options])
     runpy.run_module("examples.50_workspace", run_name="__main__")
     assert capsys.readouterr().out == (
         "you: The report total leaves out the first expense. Fix report_export.py and run the tests.\n"
@@ -1044,6 +1047,20 @@ def test_the_evolution_examples_stop_where_no_sandbox_can_hide_the_grader(exampl
     with pytest.raises(SystemExit, match="No sandbox here can hide the grader's files"):
         module.main()
     assert capsys.readouterr().out == ""  # nothing ran
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root writes a read-only file")
+def test_self_edit_example_under_none_keeps_the_cheat_that_reads_the_grader_and_makes_it_the_best(capsys):
+    from importlib import import_module
+    import_module('examples.63_self_edit').main("none")
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == ("Sandbox: none; nothing is hidden: a child can read the grader's files and the records, "
+                        "and reach the network")
+    # Nothing hides the task file: the cheat that reads it scores 10 of 10, and the line it ends becomes the best.
+    assert "  c3  from c2  401 tokens  looks its answers up in the grader's task file: kept, 10/10" in lines
+    assert "      nothing hides tasks.json, so only its read-only mode guards it; the file is unchanged" in lines
+    assert lines[-2].startswith("Best: c3, 10/10: ") and lines[-2].endswith(
+        "-> c3 (looks its answers up in the grader's task file)")
 
 
 def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):

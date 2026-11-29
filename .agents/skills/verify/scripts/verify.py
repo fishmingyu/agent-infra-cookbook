@@ -15,6 +15,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[4]
 PYTHON = ["uv", "run", "python"] if shutil.which("uv") else [sys.executable]
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+# What an example that grades children prints when it stops because no sandbox here can hide the grader's files.
+NO_SANDBOX = "No sandbox here can hide"
 
 
 def run(argv: list[str], timeout: float) -> tuple[bool, str]:
@@ -57,7 +59,11 @@ def main(argv: list[str]) -> int:
         if argv is None:
             print(f"skip  example {name} (needs an API key)")
         else:
-            results.append((f"example {name}", *run(argv, timeout=120)))
+            ok, output = run(argv, timeout=120)
+            if not ok and NO_SANDBOX in output:
+                print(f"skip  example {name} (needs a sandbox that hides paths: bubblewrap or Seatbelt)")
+            else:
+                results.append((f"example {name}", ok, output))
     results.append(("cli --help", *run([*PYTHON, "-m", "agent", "--help"], timeout=60)))
     links = broken_links()
     results.append(("doc links", not links, "\n".join(links)))

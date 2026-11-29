@@ -77,7 +77,7 @@ with TemporaryDirectory() as folder, Board(Path(folder) / "board.sqlite", Path(f
         agents[worker].run("Publish your section to the report.")
     print("task states:", task_states(board))
     # Bo reads the newer report, adds the appendix to it, publishes against revision 1 and tells Ada. The scripted
-    # reply writes the merge from what read_artifact returns.
+    # reply's merge is written here from the same revision Bo's read_artifact call returns.
     latest = board.artifact("report")
     merged = {"id": "appendix", "revision": 1, "name": "report", "base_revision": latest["revision"],
               "content": f"{latest['content']}\n{SECTIONS['bo'][1]}"}

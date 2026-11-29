@@ -163,9 +163,11 @@ refer to it.
 `output_schema=` on a run, a JSON schema, adds `response_format` as
 `{"type": "json_schema", "json_schema": {"name": "answer", "strict": ..., "schema": ...}}` to
 every request, unless the run's parameters hold a `response_format` already.
-`strict` is true when the root and every object in the schema, `$defs` included,
-have `"additionalProperties": false` and require all their properties, the
-schemas strict mode accepts; it is false for any other schema. A
+`strict` is true when the root is an object, the schema uses only the keywords
+`parse_output()` checks (below, with `description` and `title`), and every object
+in it, `$defs` included, has `"additionalProperties": false` and requires all its
+properties; it is false for any other schema, so a keyword strict mode might refuse,
+such as `minLength` or `allOf`, is only asked for and never sent as strict. A
 final answer, which passes the checks above first, must then decode as JSON,
 from inside one fenced code block if it is wrapped in one, and match the schema;
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,

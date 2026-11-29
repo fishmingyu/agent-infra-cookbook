@@ -488,7 +488,8 @@ export function structuredOutputMarkup() {
       <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
         <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
       <p><code>output_schema</code> asks for the schema in <code>response_format</code>, with
-        <code>"strict": true</code> when every object in it is closed and requires all its fields. Strict mode is
+        <code>"strict": true</code> when every object in it is closed and requires all its fields, and it uses only
+        keywords the check reads. Strict mode is
         the provider’s, and not every model has it, so <code>parse_output</code> checks each answer; one that fails goes back to the model as a <strong>notice</strong> that says what is wrong.
         Example 13’s scripted model needs three answers:</p>
       ${cookbookRun()}

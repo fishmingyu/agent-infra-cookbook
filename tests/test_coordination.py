@@ -43,6 +43,9 @@ def test_a_worker_refused_for_a_newer_revision_reads_it_with_its_own_tool_and_me
         call('publish_task', id='appendix', revision=1, name='report', base_revision=latest['revision'],
              content=f"{latest['content']}\nAppendix")
         assert board.artifact('report') == {'name': 'report', 'revision': 2, 'content': 'Intro\nAppendix'}
+        # A name that is not one comes back as an error, never as an artifact not yet published.
+        for name in (5, ['report'], ''):
+            assert 'artifact name' in call('read_artifact', name=name)['error']['message']
 
 
 def test_bound_identity_isolation_and_explicit_mail_ack(tmp_path):

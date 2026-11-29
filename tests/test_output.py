@@ -155,6 +155,10 @@ CLOSED = {"type": "object", "properties": {
     ({"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "object"}}},
       "required": ["tags"], "additionalProperties": False}, False),
     ({"type": "array", "items": {"type": "string"}}, False),  # strict mode needs an object at the root
+    # A keyword the check does not read, strict mode may refuse too: a length, an allOf, an anyOf at the root.
+    ({**CLOSED, "properties": {**CLOSED["properties"], "name": {"type": "string", "minLength": 1}}}, False),
+    ({**CLOSED, "properties": {**CLOSED["properties"], "name": {"allOf": [{"type": "object"}]}}}, False),
+    ({"type": "object", "anyOf": [CLOSED]}, False),
 ])
 def test_strict_mode_is_asked_for_only_when_every_object_is_closed_and_requires_all_its_properties(schema, strict):
     assert response_format(schema) == {"type": "json_schema",

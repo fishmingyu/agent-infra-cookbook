@@ -436,6 +436,10 @@ class Board:
         self.workspace(worker)
         def claim_task(id, revision):
             return self.claim(worker, id, revision)
+        def read_artifact(name):
+            if not isinstance(name, str) or not name:
+                raise ValueError('read_artifact needs an artifact name')
+            return self.artifact(name)
         def write_draft(path, content):
             return self.draft(worker, path, content)
         def publish_task(id, revision, name, base_revision, content):
@@ -454,7 +458,7 @@ class Board:
             return self.fail(worker, id, revision, reason)
         string, integer = {'type': 'string'}, {'type': 'integer'}
         specs = [('board_tasks', self.tasks, {}), ('claim_task', claim_task, {'id': string, 'revision': integer}),
-            ('board_schedule', self.schedule, {}), ('read_artifact', self.artifact, {'name': string}),
+            ('board_schedule', self.schedule, {}), ('read_artifact', read_artifact, {'name': string}),
             ('write_draft', write_draft, {'path': string, 'content': string}),
             ('publish_task', publish_task, {'id': string, 'revision': integer, 'name': string,
                                           'base_revision': integer, 'content': string}),

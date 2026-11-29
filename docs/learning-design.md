@@ -343,8 +343,8 @@ the provider would constrain the input as it does an answer.
 
 The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
 for the schema in `response_format`, with `"strict": true` only when every object
-in it is closed and requires all its fields, `parse_output` checks each answer, and one
-that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+in it is closed and requires all its fields and it uses only keywords `parse_output`
+reads, `parse_output` checks each answer, and one that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
 `tests/book_output.test.mjs` compares with the example run for real. The lesson
 is in the newer form, with no idea to keep, as a deep dive.
