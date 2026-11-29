@@ -1,20 +1,22 @@
 """Evolve code against a fixed evaluator: candidates, an archive, SEARCH/REPLACE diffs and a sandboxed grader.
 
-FunSearch, AlphaEvolve and the Darwin Gödel Machine in miniature. A model reads one or more parents with their
-scores and answers with a diff; the child it makes is written to a directory of its own and run there under a
-sandbox: no network, a timeout, writes only to that directory, and the grader's files hidden where the sandbox
-can hide paths. A grader in this process reads what the run printed and scores it, stage by stage, or refuses
-it. Only a child every stage scores can enter the program database, an `Archive` of everything kept or a MAP-Elites
-grid, `Elites`, of the best of each kind; every child, kept or refused, is one line of the lineage.
+The loop of FunSearch, AlphaEvolve and the Darwin Gödel Machine, in miniature. A model reads one or more parents
+with their scores and answers with a diff; the child it makes is written to a directory of its own and run there
+under a sandbox: no network, a timeout, writes only to that directory, and the grader's files and the search's
+records hidden where the sandbox can hide paths. A grader in this process reads what the run printed and scores
+it, stage by stage, or refuses it. Only a child every stage scores can enter the program database, an `Archive` of
+everything kept or a MAP-Elites grid, `Elites`, of the best of each kind; every child, kept or refused, is one line
+of the lineage.
 
-    evaluator = Evaluator(runs, sandbox, "program.py", "{python} -I program.py", hidden=(grader_dir,))
+    evaluator = Evaluator(runs, sandbox, "program.py", "{python} -I program.py", hidden=(grader_dir, records))
     seed = evaluator.evaluate(Candidate("c0", code), stages)
-    search = Search(client, model, seed, evaluator, stages, prompt, parents=2, lineage=root / "lineage.jsonl")
-    search.run(ledger=TokenLedger(db, "evolution", 20_000))   # until the allowance refuses the next request
+    search = Search(client, model, seed, evaluator, stages, prompt, parents=2, lineage=records / "lineage.jsonl")
+    search.run(ledger=TokenLedger(records / "tokens.db", "evolution", 20_000))  # until the allowance refuses one
     search.archive.best()
 
 The grader, its stages and what each refuses belong to the caller: it knows what a right answer is. Run nothing a
-model wrote outside a sandbox you trust; see docs/phase24-evolve-programs.md for what each backend guarantees.
+model wrote outside a sandbox you trust, one whose `isolated` is true, never one `choose("auto")` fell back to;
+see docs/phase24-evolve-programs.md for what each backend guarantees.
 """
 
 import hashlib
@@ -228,10 +230,11 @@ class Evaluator:
     Before a stage the directory is emptied and holds only the candidate's code, as `filename`, and the stage's
     files; `command` runs there, with `{python}` standing for this Python (python3 in a Docker image). The run's
     Policy makes the directory its workspace and the only place it may write, with no network, and hides `hidden`
-    paths, such as the grader's files, where the sandbox can (bwrap, Seatbelt and Docker). The `none` backend
-    confines nothing but the time: there the hidden paths stay readable and writable, and the evaluator can
-    only notice afterwards that one changed, which refuses the candidate. Either way the grader reads nothing the
-    candidate wrote but what its run printed.
+    paths where the sandbox can (bwrap, Seatbelt and Docker): the grader's files, and the lineage and token ledger
+    a search writes, which Seatbelt would otherwise leave writable in the temporary directories. The `none` backend
+    confines nothing but the time: there the hidden paths stay readable and writable, and the evaluator can only
+    notice afterwards that one changed, which refuses the candidate but undoes nothing. Either way the grader reads
+    nothing the candidate wrote but what its run printed.
     """
 
     def __init__(self, root: Path, sandbox: Sandbox, filename: str, command: str, *, hidden: tuple[Path, ...] = (),

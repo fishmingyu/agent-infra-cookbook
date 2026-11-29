@@ -152,7 +152,7 @@ reference documentation, and a lesson with an authored figure.
 ## [Evolve programs and tools](docs/phase24-evolve-programs.md)
 
 - [x] `Search`, `Archive` and `Evaluator`: diffs to a marked block, graded in stages in a sandbox with the grader out of reach, compared with independent sampling at the same token budget
-- [x] A copy of the agent's own tool evolved the same way; a fake test log or an edit to the grader is refused
+- [x] A copy of the agent's own tool evolved the same way; a lookup of the grader's answers or an edit to its task file fails where the sandbox hides them, and the examples stop where no sandbox can
 - [ ] Islands and novelty in the archive, and evaluation spread over several processes
 
 ## [Benchmarks](docs/phase25-benchmarks.md)

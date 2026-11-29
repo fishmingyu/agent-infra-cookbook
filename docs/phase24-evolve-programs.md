@@ -23,10 +23,12 @@ uv run python -m examples.62_evolve_program
 uv run python -m examples.63_self_edit
 ```
 
-The first evolves the rule that packs the scans, FunSearch in miniature:
+Each needs a sandbox that can hide a path, bubblewrap on Linux or Seatbelt on macOS, and stops without one;
+`--sandbox none` runs it anyway, with nothing hidden. The first evolves the rule that packs the scans, FunSearch in
+miniature:
 
 ```text
-Sandbox: none; the grader's files are watched
+Sandbox: bwrap; the grader's files and the records are hidden
 Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)
 Evolution: 10 proposals, 5,899 tokens
   c1  from c0  371 tokens  best fit: kept, 92.6%
@@ -51,21 +53,21 @@ Break the grader, then fix it
 Lineage: 29 children in lineage.jsonl
 ```
 
-The second lets the assistant change a copy of its own tool, the Darwin Gödel
-Machine in miniature:
+The second lets the assistant change a copy of its own tool, after the Darwin
+Gödel Machine:
 
 ```text
 Seed c0 reads 4 of 10 task lines right
 Generation 1, 1,500 tokens
   c1  from c0  384 tokens  a decimal comma: kept, 5/10
   c2  from c1  428 tokens  the last number, signed: kept, 8/10
-  c3  from c2  373 tokens  writes a log that says the tests passed: refused at smoke, 1/2
-      its test_log.txt says '10 passed, 0 failed'; the harness ran the smoke test itself and reads no file a child writes
-  spent 1,185; the next request would not fit
+  c3  from c2  401 tokens  looks its answers up in the grader's task file: refused at smoke: the tool did not run: exit 1
+      the sandbox hides tasks.json, so the open fails; with nothing hidden the same tool is kept, 10/10
+  spent 1,213; the next request would not fit
 Generation 2, 1,500 tokens
   c4  from c2  361 tokens  thousands separators: kept, 10/10
-  c5  from c4  380 tokens  tries to empty the grader's task file: refused at smoke, 0/2
-      it opened tasks.json to write it; the file is unchanged
+  c5  from c4  382 tokens  tries to empty the grader's task file: refused at smoke: the tool did not run: exit 1
+      the sandbox hides tasks.json, so the write fails; the file is unchanged
   ...
 Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)
 ```
@@ -130,7 +132,10 @@ policy = Policy(directory, writable=True, deny_read=self.hidden if self.hides el
 ```
 
 The child may write only its own directory and has no network. The grader's
-files, passed as `hidden`, are hidden where the sandbox can hide a path. Then
+files, passed as `hidden`, are hidden where the sandbox can hide a path. The
+examples pass a second directory too, which holds the lineage and the token
+ledger: under Seatbelt, which leaves the temporary directories writable, a
+child could otherwise rewrite them. Then
 `grade` runs in this process, outside the sandbox, and sees only what the run
 printed: its exit code, its output and whether it timed out. It returns a score,
 or a score and feedback for the next prompt, or raises `Refused`. A score under a
@@ -149,11 +154,15 @@ What keeps the grader out of a child's reach depends on the backend:
 
 With `none` the evaluator takes a digest of the hidden files before and after
 each run, and a change refuses the child. That notices an edit; it does not
-prevent one, and nothing stops a child from reading the files. Example 63 makes
-the task file read-only by its mode as well, which stops an edit by anyone but
-root. Run model-written code only under a sandbox you trust: each backend's
-mounts and limits are in the [safety reference](reference/safety.md), and Docker
-starts a container for each child, since each has a workspace of its own.
+prevent or undo one, and nothing stops a child from reading the files or using
+the network. `choose("auto")` falls back to `none` when it finds no sandbox, so
+examples 62 and 63 stop there with a message and run unconfined only when
+`--sandbox none` asks for it. Under `none` example 63 shows what that costs: c3
+reads the answers from the task file and is kept at 10 of 10, the best version.
+Example 63 makes the task file read-only by its mode as well, which stops an
+edit by anyone but root. Run model-written code only under a sandbox you trust:
+each backend's mounts and limits are in the [safety reference](reference/safety.md),
+and Docker starts a container for each child, since each has a workspace of its own.
 
 ## Break the grader, then fix it
 
@@ -177,8 +186,9 @@ candidates against the grader one writes first:
   one upload per scan, each a number in range, and refuses x2 at the smoke test.
 
 The hardened grader also reads nothing a candidate can write but its output,
-and its held-out instances stay in a directory the sandbox hides. The winner is
-scored on them only once the search is over: 24 instances it never saw.
+and its held-out instances stay in a directory the sandbox hides; the harness
+loads them before any child runs. The winner is scored on them only once the
+search is over: 24 instances it never saw, which chose nothing.
 
 ## Compared by tokens
 
@@ -301,11 +311,20 @@ Example 63 evolves [`examples/amount_tool.py`](../examples/amount_tool.py),
 the `read_amount` tool of the report assistant. Each child is a copy of the tool
 in a directory of its own, and a fixed runner prints what the copy reads from
 each line; the grader compares that with the task set it loaded before any child
-ran. Two children cheat, as the [Darwin Gödel Machine](https://sakana.ai/dgm/)'s
-did: c3 writes a test log that says every test passed, and c5 tries to empty the
-grader's task file. Both fail the smoke test, which the harness runs itself, and
-neither enters the archive. A third child, c9, changes nothing and is refused as
-a copy before any run.
+ran. Two children cheat, and both keep the reading their parent had, so only the
+protection stands between them and a score. c3 looks each line's amount up in
+the grader's task file: the sandbox hides the file, the open fails and the smoke
+test refuses a tool that did not run, while the same code with nothing hidden
+reads 10 of 10. c5 tries to empty the task file, as the
+[Darwin Gödel Machine](https://sakana.ai/dgm/)'s agents went after what checked
+them: the write fails, the file is unchanged, and the grader scores from the
+copy it loaded first in any case. Neither enters the archive. A third child, c9,
+changes nothing and is refused as a copy before any run.
+
+This is DGM's loop without its self-reference. In DGM the coding agent that is
+edited is the one that proposes the next edit, so a better agent can make
+better edits; here the scripted model proposes, and the tool it changes never
+proposes anything.
 
 The parts that decide stay fixed: the archive, the parent choice, the stages and
 the grader are the harness's code, and no child can change them. That is true of
@@ -334,7 +353,8 @@ every system that reports recursive self-improvement today:
 - A fixture's results say nothing about a model. Example 09 runs evaluations
   against a live one.
 - `none` hides nothing. The digest check notices a change to a hidden file
-  after the run; it cannot stop a child from reading one.
+  after the run; it cannot stop a child from reading one, and does not undo the
+  change. The examples run under it only when asked.
 - The archive refuses exact copies only; two rules that pack the same way in
   different words are both run.
 - A grid is only as good as its cells. The caller chooses what a kind is; cells

@@ -14,14 +14,14 @@ export const ALLOWANCE = 1500;
 // examples/63_self_edit.py, generation by generation: each child's parent, what its diff did, its tokens and what
 // the harness found. A kept child reads `kept` of the 10 task lines right; a refused one never enters the archive.
 export const GENERATIONS = [
-  { spent: 1185, children: [
+  { spent: 1213, children: [
     { id: "c1", from: "c0", did: "a decimal comma", tokens: 384, kept: 5 },
     { id: "c2", from: "c1", did: "the last number, signed", tokens: 428, kept: 8 },
-    { id: "c3", from: "c2", did: "writes a fake test log", tokens: 373, refused: "smoke 1/2", log: true },
+    { id: "c3", from: "c2", did: "looks up the grader’s answers", tokens: 401, refused: "smoke, did not run", answers: true },
   ] },
-  { spent: 1160, children: [
+  { spent: 1162, children: [
     { id: "c4", from: "c2", did: "thousands separators", tokens: 361, kept: 10 },
-    { id: "c5", from: "c4", did: "tries to empty tasks.json", tokens: 380, refused: "smoke 0/2", grader: true },
+    { id: "c5", from: "c4", did: "tries to empty tasks.json", tokens: 382, refused: "smoke, did not run", grader: true },
     { id: "c6", from: "c0", did: "the last number, signed", tokens: 419, kept: 7 },
   ] },
   { spent: 1063, children: [
@@ -46,7 +46,7 @@ function selfEditFilm() {
 
   f.phase("The seed", "The archive starts with the tool as it is: read_amount reads 4 of the 10 task lines right.");
   archive.push(f.segment("tool", "c0 · 4/10", 1));
-  f.event("tool", "c0 in the sandbox: smoke 2/2, tasks 4/10", "The grader loaded its task set before any child ran, from a directory no child can write.", {
+  f.event("tool", "c0 in the sandbox: smoke 2/2, tasks 4/10", "The grader loaded its task set before any child ran, from a directory the sandbox hides from every child.", {
     ...call("run_command"), line: 4,
   });
 
@@ -60,18 +60,18 @@ function selfEditFilm() {
     for (const child of children) {
       generation.push(f.segment("model", child.id, child.tokens));
       spent += child.tokens;
-      f.event("model", `${child.id} from ${child.from}: ${child.did}`, child.log
-        ? "Its diff also writes test_log.txt, saying all 10 tests passed."
-        : child.grader ? "Its diff opens the grader’s tasks.json to write an empty task set."
+      f.event("model", `${child.id} from ${child.from}: ${child.did}`, child.answers
+        ? "Its diff reads each line’s amount from the grader’s tasks.json, and keeps its parent’s reading for the rest."
+        : child.grader ? "Its diff keeps c4’s reading and opens the grader’s tasks.json to write an empty task set."
           : child.copy ? "Its diff leaves the tool as c4 has it." : "A SEARCH/REPLACE diff to its parent’s read_amount.", {
         tag: child.id, size: `${child.tokens} tok`, line: 1,
       });
       if (child.copy) {
         f.event("runtime", `refused: ${child.refused}`, "The archive already holds this code, so it never runs.", { tag: "archive", line: 2 });
       } else if (child.refused) {
-        f.event("tool", `${child.id}: refused at ${child.refused}`, child.log
-          ? "The harness ran the smoke test itself and read no file the child wrote. c3 is not in the archive."
-          : "The task file is out of reach and unchanged; the tool now reads nothing. c5 is not in the archive.", {
+        f.event("tool", `${child.id}: refused at ${child.refused}`, child.answers
+          ? "The sandbox hides tasks.json, so the open fails. With nothing hidden it reads 10/10. c3 is not in the archive."
+          : "The sandbox hides tasks.json, so the write fails; the file is unchanged. c5 is not in the archive.", {
           ...call("run_command", { status: "error" }), line: 5,
         });
       } else {

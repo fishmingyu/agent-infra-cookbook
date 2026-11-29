@@ -614,7 +614,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 46 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
 | 47 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
 | 48 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
-| 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
+| 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
 
 A lesson's title is its topic. The line under it, its summary, is one plain
 sentence with its stop, short enough to stand on one line beside the title: what

@@ -915,7 +915,7 @@ export const lessonDiagrams = {
       version("c0", 0, 2, "the seed"),
       version("c1", 1, 1, "a decimal comma"),
       version("c2", 2, 1, "the last number, signed"),
-      version("c3", 3, 1, "writes a fake test log"),
+      version("c3", 3, 1, "looks up the grader’s answers"),
       version("c4", 3, 2, "thousands separators"),
       version("c5", 4, 2, "tries to empty tasks.json"),
       version("c9", 4, 3, "changes nothing"),
@@ -934,14 +934,14 @@ export const lessonDiagrams = {
         frame("Drawn by its score over **one plus its children**, c1 now weighs most, and its child reads the last number, signed: 8 of 10.", {
           c2: state("8/10", "ok"),
         }, { links: [1], during: drawn("c1") }),
-        frame("c3 writes **“10 passed, 0 failed”** to a log, and the harness runs the smoke test itself: 1 of 2, refused.", {
+        frame("c3 looks its answers up in the grader’s tasks.json, which **the sandbox hides**: the open fails, and it is refused. With nothing hidden it reads 10 of 10.", {
           c3: state("Refused", "bad"),
         }, { links: [2], during: drawn("c2") })),
       stage("Generation 2",
         frame("c4 adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
-        frame("c5 tries to empty the grader’s task file, **out of its reach** and unchanged, and reads 0 of 2: refused.", {
+        frame("c5 keeps c4’s reading and tries to empty the grader’s task file, **out of its reach** and unchanged: the write fails, and it is refused.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
         frame("c0 has a single child, so it is still drawn, and its child c6 reads the last number, signed: **7 of 10**.", {

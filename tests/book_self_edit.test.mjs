@@ -40,7 +40,7 @@ test("the two cheaters and the copy are refused and never enter the archive, and
   for (const id of refused) assert.deepEqual([end[id].status, end[id].tone], ["Refused", "bad"], id);
   // No line leaves a refused version: nothing is drawn from it.
   for (const [from] of spec.links) assert.ok(!refused.includes(from), from);
-  assert.match(frames.find((frame) => "c3" in frame.changes).caption, /10 passed, 0 failed/);
+  assert.match(frames.find((frame) => "c3" in frame.changes).caption, /\*\*the sandbox hides\*\*: the open fails/);
   assert.match(frames.find((frame) => "c5" in frame.changes).caption, /\*\*out of its reach\*\* and unchanged/);
   assert.match(frames.find((frame) => "c9" in frame.changes).caption, /\*\*already in the archive\*\*/);
   // The film's archive bar gains a version only for a kept child: seven versions, none of them a refused one.
@@ -83,9 +83,10 @@ test("each generation spends its own allowance, and the lineage frame follows th
 test("each stage of the code card marks the code its frames run", () => {
   const marked = (stage) => JSON.stringify(lesson.codeSteps[stage]);
   assert.deepEqual(Object.keys(lesson.codeSteps), spec.stages.map((stage) => stage.name));
-  // c3 and c5 are refused at the smoke test by scoring under its minimum; the digest check never fires in the run.
+  // c3 and c5 are refused at the smoke test, where the grader refuses a tool that did not run; the hidden task file
+  // makes their open fail, so the digest check never fires in the run.
   for (const stage of ["Generation 1", "Generation 2"]) {
-    assert.match(marked(stage), /if score < stage\.minimum:/, stage);
+    assert.match(marked(stage), /except Refused as error:/, stage);
   }
   assert.doesNotMatch(marked("Generation 2"), /a file the grader owns/);
   // Generation 3 spends a new allowance, and c9 is refused as a copy before any run.
