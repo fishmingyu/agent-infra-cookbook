@@ -17,7 +17,8 @@ identity comes from the application and what a provenance label does and does no
 
 A provenance label is no prompt-injection detector. There is no sanitization guarantee, data-flow taint engine
 or OS isolation. Rule quality, and the policy that handlers and backends enforce on world-facing effects, stay
-with the application.
+with the application. A rule sees a call's arguments: for a shell command, its text, not what a program it allows
+goes on to start, so `sh -c "curl …"` passes a rule that allows `sh`.
 
 ## Source
 

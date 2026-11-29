@@ -122,9 +122,9 @@ token variable the command never sees.
 
 A sandbox only wraps the command's argv. The `none` backend runs it as it is,
 so every command needs approval. With a sandbox, a command runs without
-approval unless it may reach the whole network: every file is readable inside
-the sandbox, so a command with network access could send `.env` or `~/.ssh`
-anywhere. A domain allowlist narrows where it could send them, as in Claude
+approval unless it may reach the whole network: under bubblewrap and Seatbelt
+every file is readable, and under Docker the workspace's, so a command with
+network access could send `.env`, or outside Docker `~/.ssh`, anywhere. A domain allowlist narrows where it could send them, as in Claude
 Code's sandbox; hiding paths keeps them from being read at all. Both are
 described below. On Windows, which has no `/bin/sh`, `run_command` is not
 available.
@@ -185,7 +185,13 @@ How the command reaches the proxy differs:
 
 Allowing a domain trusts it with everything a command can read. A command
 allowed to reach `github.com` or `pastebin.com` can upload files there; package
-indexes and download hosts are the safer kind.
+indexes and download hosts are the safer kind. The proxy decides from the host
+name in `CONNECT` or the request line and never looks inside TLS. Through an
+allowed host that a CDN serves, a request can name another site on the same CDN
+inside the tunnel and reach it, which is
+[domain fronting](https://en.wikipedia.org/wiki/Domain_fronting); Claude Code's
+[sandbox docs](https://code.claude.com/docs/en/sandboxing) warn of the same, and
+only a proxy that ends TLS would see it.
 
 HTTP and HTTPS go through the proxy, and so does git over SSH: as in
 sandbox-runtime, `GIT_SSH_COMMAND` makes ssh reach the server through a
@@ -278,7 +284,9 @@ allowed.
 Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
 deny-by-default profile adapted from Codex: reads are allowed, writes go only
 to the temporary directories and, when writable, the workspace except its
-protected paths, and the network only when allowed. Paths are passed as `-D`
+protected paths, and the network only when allowed. The temporary directories
+are the host's own `$TMPDIR` and `/tmp`, not fresh ones as under bubblewrap, so
+what a command writes there outlives it and other programs can read it. Paths are passed as `-D`
 parameters rather than written into the profile. On macOS, `mktemp -d` and
 pytest create directories inside the temporary directory, so its write rule
 excludes protected paths and a read-only workspace. CI runs only on Linux, so

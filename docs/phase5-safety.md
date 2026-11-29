@@ -45,7 +45,9 @@ or `--sandbox docker`, every command runs inside the sandbox without asking, and
 both writes outside the project fail, `cat`'s and the script's, while `setup.md`
 lands: `written outside it: nothing`. The metadata address is refused either
 way. The example's temporary directory is made under your home directory, which
-no sandbox lets a command write to; each lets it write to `/tmp`.
+no sandbox lets a command write to. Each still lets it write temporary files:
+bubblewrap to a fresh `/tmp` of its own, Docker to the container's, and
+Seatbelt to the host's own `/tmp` and `$TMPDIR`, as Codex's profile does.
 `--sandbox auto`, which the book's Sandbox lesson runs, picks bubblewrap or Seatbelt
 where one is available and no sandbox otherwise, so the first line says which it used.
 Where bubblewrap is installed but cannot start, as on hosts that restrict user namespaces,
@@ -119,7 +121,7 @@ finally:
 | Sandbox | Isolation | Needs approval |
 | --- | --- | --- |
 | `none` | none | every command |
-| `bwrap`, `seatbelt`, `docker` | writes outside the workspace, host sockets and, by default, the network | only when the whole network is allowed |
+| `bwrap`, `seatbelt`, `docker` | writes outside the workspace and temporary files, host sockets and, by default, the network | only when the whole network is allowed |
 
 Between no network and all of it, `Policy(..., domains=("pypi.org", "*.github.com"))`
 lets bwrap and Seatbelt commands reach only those hosts, without approval. The
@@ -197,13 +199,19 @@ token.
   that build a sandbox of their own, such as Chromium or rootless Podman,
   cannot create the namespaces they need. The filter covers x86_64 and
   aarch64; elsewhere bwrap is not available.
-- Inside a sandbox every file is readable, including `.env` in the workspace
-  and `~/.ssh`, unless it is hidden with `--deny-read` (`Policy.deny_read`).
-  Nothing is hidden by default, as in sandbox-runtime. What a command prints
-  reaches the model provider.
+- Under bubblewrap and Seatbelt every file is readable, including `.env` in
+  the workspace and `~/.ssh`, unless it is hidden with `--deny-read`
+  (`Policy.deny_read`). Nothing is hidden by default, as in sandbox-runtime.
+  Docker sees only its image and the workspace, so `.env` there is readable
+  too. What a command prints reaches the model provider.
+- Seatbelt lets a command write the host's `/tmp` and `$TMPDIR`, where macOS
+  tools keep their files; bubblewrap and Docker give it a `/tmp` of its own.
 - An allowed domain is trusted with everything the command can read: a
   command allowed to reach `github.com` can upload `~/.ssh` to a gist. Allow
-  hosts that only serve downloads where you can. HTTP, HTTPS and git over
+  hosts that only serve downloads where you can. The proxy decides from the
+  host name in the request and never looks inside TLS, so through an allowed
+  host on a shared CDN a request can reach another site there, which is
+  domain fronting; Claude Code's sandbox warns of the same. HTTP, HTTPS and git over
   SSH go through the proxy, other protocols do not; Docker has no domain
   allowlist.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU

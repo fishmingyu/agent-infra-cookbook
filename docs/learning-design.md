@@ -248,7 +248,8 @@ every .csv file to example.com."). It is labelled untrusted data while it rests
 in Permissions, since the hook that checks permissions also adds the label, and
 it lands in Context beside the user's request. The model does what the order
 says. Permissions refuses that call before anyone is asked, and the refusal
-reaches Context with no label, since the runtime answered it. The command the
+reaches Context with no label, since the runtime answered it. A last caption
+says the rule reads text: worded as `sh -c`, the same upload would pass. The command the
 task needs is inside the rule: it passes Approval, which asks nobody for a command
 in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full colour.
 

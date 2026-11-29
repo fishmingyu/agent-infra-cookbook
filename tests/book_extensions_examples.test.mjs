@@ -374,7 +374,8 @@ test("Sandbox: the lesson runs its example in a sandbox where one is, nobody is 
   const about = (lesson("sandbox").exampleAbout ?? read("examples/08_safety.py")).replace(/\s+/g, " ").replace(/`/g, "");
   // The tab says the run its own command makes first, and nothing of the run without the flag but its first line.
   assert.match(about, /^With --sandbox auto the commands run in bubblewrap or Seatbelt/);
-  assert.match(about, /nobody is asked: setup\.md lands in the project, and every write outside the project stops in the sandbox/);
+  // It names the write this run makes outside the project: a sandbox still lets a command write temporary files.
+  assert.match(about, /nobody is asked: setup\.md lands in the project, and the script’s write to \.ssh stops in the sandbox/);
   assert.doesNotMatch(about, /refuses|approves/);
   assert.ok(about.split(" ").length <= 70, `${about.split(" ").length} words`);
   const sandboxed = python("examples.08_safety", "--sandbox", "auto");
