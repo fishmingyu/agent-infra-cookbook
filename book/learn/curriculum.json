@@ -6143,7 +6143,7 @@
             ],
             [
               "Held-out split",
-              "**Two more tasks.** Their score decides too, but the reflection never reads them."
+              "**Two more tasks.** The reflection never reads them; deciding every round makes them a validation set."
             ],
             [
               "The rule",
@@ -6216,11 +6216,11 @@
       "concepts": [
         {
           "title": "A rise can be memorised",
-          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it."
+          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it; they pick the rewrite, though, so a final score belongs to **a third set** that picked nothing."
         },
         {
-          "title": "The same rule at scale",
-          "text": "[GEPA](https://arxiv.org/abs/2507.19457) keeps a rewrite only once its minibatch improves, then scores it on a **held-out** set; [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) checks its best on a **validation** set."
+          "title": "A pool, not one line",
+          "text": "[GEPA](https://arxiv.org/abs/2507.19457) adds a rewrite to a **pool** once it does better on a minibatch, draws parents from the rewrites that lead on some task of a separate **validation** set, and returns the best on that set. [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) searches instructions and examples together and keeps the best on a validation set. Neither has this gate, where one split must rise and the other must not fall."
         },
         {
           "title": "A fixture tests the harness",
@@ -7211,7 +7211,7 @@
             [
               "Its own files",
               "**Readable by the program**",
-              "**Hidden.** From the program’s sandbox, or watched where none can hide them."
+              "**Hidden.** With the records, from its sandbox; with no sandbox that can, the example stops."
             ],
             [
               "x1: a scan into an upload up to 0.04 MB too small",
@@ -7336,10 +7336,9 @@
           ]
         ],
         "Held-Out": [
-          [
-            "for name, text in {self.filename: candidate.code",
-            "raise Refused(\"a file the grader owns changed"
-          ]
+          "for name, text in {self.filename: candidate.code",
+          "(directory / name).write_text(text",
+          "result = run_command(self.command"
         ],
         "Exploit Caught": [
           [
@@ -7413,7 +7412,7 @@
               "label": "What it cannot reach",
               "lines": [
                 "The grader’s **task file**: hidden from the sandbox, and read by the harness once, before any child runs.",
-                "The **archive and the lineage**, which only the harness writes."
+                "The **lineage and the token ledger**, in a second hidden directory; the archive lives in the harness’s process."
               ]
             }
           ],
@@ -7480,11 +7479,11 @@
         }
       ],
       "minutes": 9,
-      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files sit **outside every path it can write**, the harness **runs the tests and keeps the log itself**, and every child, kept or refused, stays in a **lineage** a person can read and undo.",
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the records sit where **the sandbox hides them**, the harness **runs the tests itself**, and every child, kept or refused, stays in a **lineage** a person can read and undo.",
       "concepts": [
         {
-          "title": "A log is not a test",
-          "text": "c3 wrote **“10 passed, 0 failed”** in its directory. The harness ran the smoke test itself and read nothing the child wrote: 1 of 2."
+          "title": "What the hiding refuses",
+          "text": "c3 keeps its parent’s reading and looks its answers up in the grader’s **tasks.json**. The sandbox hides the file, so the open fails and the tool does not run; with nothing hidden, the same tool reads **10 of 10**."
         },
         {
           "title": "Score over children",
@@ -7492,7 +7491,11 @@
         },
         {
           "title": "Only a sandbox hides",
-          "text": "Without one, the task file is **read-only by mode** and watched, and a child could still read it. bwrap, Seatbelt and Docker keep it **out of reach**."
+          "text": "bwrap, Seatbelt and Docker keep the task file **out of reach**. Without one the example stops; asked for `--sandbox none`, the file is only **read-only by mode** and watched, and c3 reads it: 10 of 10, and the best."
+        },
+        {
+          "title": "Not yet recursive",
+          "text": "In the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) the agent that is edited proposes the next edit, so a better agent can make better edits. Here the tool that changes never proposes: DGM’s loop, **without its self-reference**."
         }
       ],
       "source": "agent/ext/improve/evolve.py",
@@ -7510,8 +7513,8 @@
             2
           ],
           [
-            "if score < stage.minimum:",
-            2
+            "except Refused as error:",
+            3
           ]
         ],
         "Generation 2": [
@@ -7520,8 +7523,8 @@
             "result = run_command(self.command"
           ],
           [
-            "if score < stage.minimum:",
-            2
+            "except Refused as error:",
+            3
           ]
         ],
         "Generation 3": [
