@@ -140,9 +140,12 @@ slot too, so the swarm and the parent's own children share one bound and never
 run more than `max_running` children at once. A swarm started while every slot
 is busy waits for one to free.
 
-The swarm checks its children every 0.05 seconds. A stopped child's report is
-taken with `wait()`, which marks it reported, and its slot goes to the next
-item.
+The swarm checks its children every 0.05 seconds. A stopped child frees its
+slot, and at the next check the next item waiting takes it; its report is not
+taken yet. Only when the call ends, once every child it started has stopped or at a
+timeout or a cancel, does the swarm take each report, in item order: with
+`wait()` for a child that stopped, with `cancel()` for one still running.
+Taking a report marks the child reported.
 
 ### The answer arrives once
 
