@@ -384,9 +384,10 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
                         "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
                         'ada  publish_task intro from report revision 0: report now at revision 1\n'
-                        'bo   publish_task appendix from report revision 0: refused: artifact conflict: inspect and '
-                        'merge the newer revision\n'
+                        'bo   publish_task appendix from report revision 0: refused: artifact conflict: read the '
+                        'newer revision with read_artifact and merge it\n'
                         'task states: intro completed, appendix running\n'
+                        'bo   read_artifact report: revision 1: Introduction: July spending by category.\n'
                         'bo   publish_task appendix from report revision 1: report now at revision 2\n'
                         'bo   send_mail ada: mail 1 from bo\n'
                         'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'

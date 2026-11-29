@@ -129,7 +129,10 @@ test("Agent Coordination's trace plays examples/22_coordination.py: drafts, publ
   });
   assert.deepEqual(published, [...out.matchAll(/publish_task (\w+ from report revision \d)/g)].map(match => match[1]));
   assert.ok(film.includes("ValueError: artifact conflict"));
-  assert.match(out, /refused: artifact conflict: inspect and merge the newer revision/);
+  assert.match(out, /refused: artifact conflict: read the newer revision with read_artifact and merge it/);
+  // After the refusal Bo reads the newer revision with his own tool, as the example's Bo does.
+  assert.ok(film.includes('read_artifact("report") → revision 1 · intro'));
+  assert.match(out, /^bo {3}read_artifact report: revision 1: Introduction: /m);
   // Bo's mail, sent through his own tool; Ada reads it twice, acknowledges it, and her inbox is empty.
   const [, to, text] = film.find(label => label.startsWith("send_mail(")).match(/^send_mail\("(\w+)", "(.+)"\)$/);
   assert.match(out, new RegExp(`^bo +send_mail ${to}: mail 1 from bo$`, "m"));

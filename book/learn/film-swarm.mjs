@@ -85,6 +85,8 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   };
   const finish = (index) => {
     t = running.get(index);
+    // The items before this one whose clerks are still at work, in item order: their rows stay reserved above its row.
+    const ahead = [...running.keys()].filter((other) => other < index).map((other) => ITEMS[other].item);
     running.delete(index);
     done.add(index);
     const { item, answer, error } = ITEMS[index];
@@ -97,9 +99,13 @@ function swarmFilm({ maxRunning = 3 } = {}) {
         tag: "clerk",
       });
     } else {
-      f.event("tool", `${item} completed at t=${t} · ${answer}`, index === 1
-        ? "Meals started with travel but finished first. Its row waits in second place."
-        : "Its answer takes its item’s place in the table, not the next free one.", { ...child("completed"), tag: "clerk" });
+      const name = `${item[0].toUpperCase()}${item.slice(1)}`;
+      f.event("tool", `${item} completed at t=${t} · ${answer}`, !ahead.length
+        ? `Its answer takes row ${index + 1}, its item’s place in the table.`
+        : ahead.length === 1
+          ? `${name} finished before ${ahead[0]}. Its answer takes row ${index + 1}, and ${ahead[0]}’s row above it stays reserved.`
+          : `${name} finished before ${ahead.slice(0, -1).join(", ")} and ${ahead.at(-1)}. Its answer takes row ${
+            index + 1}, and their rows above it stay reserved.`, { ...child("completed"), tag: "clerk" });
     }
   };
 
