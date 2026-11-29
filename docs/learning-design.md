@@ -28,7 +28,8 @@ Prerequisites set the order of the course; a lesson's page does not list them, a
 
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each lesson explains its
-place in that design. A stage ends with an ungraded design checkpoint. The lessons
+place in that design. A stage's core lessons end with an ungraded design checkpoint, which asks only what they teach,
+so a reader on the core path meets every one. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific figures.

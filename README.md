@@ -80,11 +80,11 @@ every option.
 
 ## The Agent Lab
 
-[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/) is the course built on this code: 52 interactive
+[The Agent Lab](https://fishmingyu.github.io/agent-infra-cookbook/) is the course built on this code: interactive
 lessons in ten stages, from one model request to an agent that improves itself; the
 [learning path](docs/learning-path.md) splits them into a core path and optional deep dives. Each lesson has a figure
-you can play, the code behind it and an example to run, and they all follow one report assistant as it grows. The
-lessons need no API key.
+you can play, the code behind it and an example to run, and each stage ends with a checkpoint that applies its idea
+to one report assistant. The lessons need no API key.
 
 Start with [Talk to an LLM](https://fishmingyu.github.io/agent-infra-cookbook/learn/request.html): compose a request,
 then read its JSON body, the response and the stream of events. To build and serve the book yourself, see

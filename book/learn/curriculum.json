@@ -41,28 +41,28 @@
       "label": "Multi-Agent",
       "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, and coordinate a team over shared results.",
       "milestone": "Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
-      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why an agent that read an old revision cannot overwrite a newer report."
+      "checkpoint": "For one report, say which sections a child can draft from the task its parent sends, what the parent gets back, and how many children a swarm runs at once."
     },
     {
       "id": "long-running",
       "label": "Long-Running Work",
       "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across worker processes.",
       "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
-      "checkpoint": "For one report job, name the steps that need verified prerequisites, what the journal must hold so a restart repeats no effect, when a note you type reaches the model, what wakes the agent when no one is there, and which trace a restarted worker joins."
+      "checkpoint": "For one report job, name the steps that need verified prerequisites, the rule each result is checked against, and which steps wait when a check fails."
     },
     {
       "id": "coding",
       "label": "Coding Agents",
       "description": "Read and change files by exact text, run the tests with a time limit and bounded output, and undo a broken change.",
       "milestone": "The assistant fixes a bug in its own export code, and its tests show the fix works.",
-      "checkpoint": "Name what the model sees of a file, which result tells it a fix worked, and how a bad edit is undone."
+      "checkpoint": "Name what the model sees of a file, how an edit names the text it changes, and which result tells it a fix worked."
     },
     {
       "id": "evaluation",
       "label": "Evaluation and Cost",
       "description": "Grade repeated trials by checking the state each run leaves behind. Reserve tokens from a shared budget before each model request.",
       "milestone": "The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance.",
-      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, check that the task’s FAIL_TO_PASS tests fail without a fix and pass with the gold one, and say what the shared ledger does with a request whose cost is unknown."
+      "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, and check that the task’s FAIL_TO_PASS tests fail without a fix and pass with the gold one."
     },
     {
       "id": "self-improvement",

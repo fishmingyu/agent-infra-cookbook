@@ -4,6 +4,7 @@ import test from "node:test";
 import { engineeringSpec, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
 import {
+  checkpointLesson,
   lessonNumber,
   migrateProgress,
   nextLesson,
@@ -205,6 +206,18 @@ test("the ten stages have earlier prerequisites and every core prerequisite is a
   for (const group of groups) {
     assert.ok(group.label && group.milestone && group.checkpoint);
   }
+  // A stage's checkpoint closes its core path, so a reader who skips the deep dives meets every one: Safety's after
+  // Prompt Injection, with Isolation Levels still to come. A stage of deep dives alone shows it on its last lesson.
+  for (const group of groups) {
+    const stage = lessons.filter((lesson) => lesson.group === group.id);
+    const at = checkpointLesson(lessons, group.id);
+    if (stage.some((lesson) => lesson.path === "core")) {
+      assert.equal(at.path, "core", group.id);
+      assert.ok(stage.slice(stage.indexOf(at) + 1).every((lesson) => lesson.path === "deep-dive"), group.id);
+    } else assert.equal(at, stage.at(-1), group.id);
+  }
+  assert.equal(checkpointLesson(lessons, "safety").id, "injection");
+  assert.equal(checkpointLesson(lessons, "tools-at-scale").id, "async");
   // A chapter's label is its title, which the "full chapter" link shows; a reference's names what it covers after
   // "API reference · ". One chapter has one label, whichever lessons link it.
   const labels = new Map();

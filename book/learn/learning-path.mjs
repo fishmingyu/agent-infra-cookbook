@@ -76,6 +76,13 @@ export function nextLesson(lessons, current) {
   return lessons[lessons.findIndex((lesson) => lesson.id === current.id) + 1];
 }
 
+// The lesson that closes a stage's core path, where its design checkpoint is shown: the stage's last core lesson, or
+// its last lesson when every one is a deep dive. A reader on the core path meets every checkpoint so.
+export function checkpointLesson(lessons, group) {
+  const stage = lessons.filter((lesson) => lesson.group === group);
+  return stage.findLast((lesson) => lesson.path === "core") || stage.at(-1);
+}
+
 // What search reads of a lesson, in three tiers, as plain words: its title and short name; its summary and the name
 // of its stage; then the headings it is read under (each still section's title and the line beside it, each
 // resource's and concept's title) and the idea to keep. `sections` are its still sections, from `leadSections`.
