@@ -340,7 +340,8 @@ Only validated input becomes the answer. This failure example explicitly uses
 the provider would constrain the input as it does an answer.
 
 The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
-for the schema in `response_format`, `parse_output` checks each answer, and one
+for the schema in `response_format`, with `"strict": true` only when every object
+in it is closed and requires all its fields, `parse_output` checks each answer, and one
 that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
 `tests/book_output.test.mjs` compares with the example run for real. The lesson
@@ -351,7 +352,8 @@ read its name on the way, then holds for 0.8 seconds; the six reach acceptance
 after about 24 seconds, independently of
 the token-decoding figure. The accepted frame stays visible. The conclusion
 separates this comparison from cookbook's current implementation: its runtime
-sends `response_format`, validates the returned JSON and retries on mismatch.
+sends `response_format`, strict when the schema allows it, validates the returned
+JSON and retries on mismatch.
 
 The Sessions figure pairs a harness diagram with Context and Session detail.
 Its vocabulary stays at the course's level; backend classes, API methods,

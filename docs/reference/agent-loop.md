@@ -93,7 +93,7 @@ well, as a `ModelLimits` (see [Model limits](sessions.md#model-limits)).
 
 `Loop(limits=...)` is how the loop learns what each model allows: a function
 from a model id to `ModelLimits`. Each `Request` carries the selected model's
-`ModelLimits` as `limits`, so a hook can check the model it routes to. Without
+`ModelLimits` as `limits`, so a hook can check the window of the model `route` chose. Without
 the function, the loop asks the client, and an API error reads as nothing known.
 Session runs pass context control's lookup, which adds a window a refusal stated.
 
@@ -161,8 +161,11 @@ refer to it.
 ### Structured output
 
 `output_schema=` on a run, a JSON schema, adds `response_format` as
-`{"type": "json_schema", "json_schema": {"name": "answer", "schema": ...}}` to
-every request, unless the run's parameters hold a `response_format` already. A
+`{"type": "json_schema", "json_schema": {"name": "answer", "strict": ..., "schema": ...}}` to
+every request, unless the run's parameters hold a `response_format` already.
+`strict` is true when the root and every object in the schema, `$defs` included,
+have `"additionalProperties": false` and require all their properties, the
+schemas strict mode accepts; it is false for any other schema. A
 final answer, which passes the checks above first, must then decode as JSON,
 from inside one fenced code block if it is wrapped in one, and match the schema;
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
