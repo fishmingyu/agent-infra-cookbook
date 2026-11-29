@@ -61,7 +61,8 @@ def main():
             path = Path(directory)
             endpoint = f'http://127.0.0.1:{http.server_port}'
             trace, children, evidence, ledger = configuration(path, endpoint)
-            # The parent saves the reader's parent with the work, and its own span ends before any worker starts.
+            # The parent saves the reader's parent in the trace journal before the child journal admits the work, and
+            # its own span ends before any worker starts.
             with trace.span('parent.run') as caller:
                 trace.admit_child(children, 'accepted-work', 'reader', 'Read one record')
             with trace.span('other.run') as other:

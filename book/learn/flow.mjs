@@ -2371,8 +2371,8 @@ const budget = {
 };
 
 // Tracing (agent/ext/long_running/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
-// under the span it runs in. The parent saves the reader's parent with the work and ends; a worker reads it from the
-// journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
+// under the span it runs in. The parent saves the reader's parent in the trace journal before the work is admitted, and
+// ends; a worker reads it from the journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
 // the reader's input active in the child journal, and agent/ext/scheduling/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
