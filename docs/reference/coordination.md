@@ -44,7 +44,7 @@ Mailbox reads are repeatable until the recipient explicitly acknowledges a messa
 | `resolve(id, revision, retry=..., actor=...)`, `resolutions(id)` | Host-only reconciliation of uncertain effects; record the actor and retry/stop decision atomically, then inspect it after restart. |
 | `cancel(id, revision)` | Host-only cancellation of pending/running task admission and publication; record cancel_requested for active work, not process quiescence. |
 | `send(worker, to, text)`, `mail(worker)`, `ack(worker, id)` | 1–4000 characters; unacknowledged mail as `[{"id", "sender", "text"}]`, oldest first. |
-| `tools(worker)` | `board_tasks`, `board_schedule`, `claim_task`, `renew_claim`, `write_draft`, `publish_task`, `release_task`, `fail_task`, `send_mail`, `read_mail`, `ack_mail`, with worker bound. Recovery, resolution and cancellation are absent. |
+| `tools(worker)` | `board_tasks`, `board_schedule`, `read_artifact`, `claim_task`, `renew_claim`, `write_draft`, `publish_task`, `release_task`, `fail_task`, `send_mail`, `read_mail`, `ack_mail`, with worker bound. `read_artifact(name)` returns `artifact(name)`, so a worker refused for an artifact conflict reads the newer revision and merges it. Recovery, resolution and cancellation are absent. |
 
 ## Failure and lifetime
 

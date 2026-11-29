@@ -59,7 +59,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
   });
   claim("ada", "intro");
   claim("bo", "appendix");
-  f.event("you", 'artifact("report") → revision 0 · empty', "No worker tool reads the artifact. The host reads it and tells both workers to publish against revision 0.", {
+  f.event("you", 'artifact("report") → revision 0 · empty', "The report is empty. The host tells both workers to publish against revision 0.", {
     tag: "host",
   });
   f.event("tool", 'write_draft("report.md") → drafts/ada/report.md', "The draft lands in Ada’s own directory. Drafts are private; only publication is shared.", {
@@ -121,7 +121,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
   }
   f.event("session", "owner bo · r1 ✓ · report at 1 ≠ base 0", "Bo still owns his claim. The artifact moved on after he read it.", { tag: "board", line: 3 });
-  f.event("error", "ValueError: artifact conflict", "Inspect and merge the newer revision, it says. The transaction ends without a write.", {
+  f.event("error", "ValueError: artifact conflict", "Read the newer revision with read_artifact and merge it, it says. The transaction ends without a write.", {
     tag: "board",
     line: 4,
   });
@@ -131,8 +131,9 @@ function coordinationFilm({ publish = "merge" } = {}) {
   if (publish === "refuse") return { id: "coordination", code: COORDINATION_CODE, phases: f.phases };
 
   f.phase("Merge explicitly", "A conflict is not retried blindly. Bo merges against the current revision, and the check passes.");
-  f.event("you", 'artifact("report") → revision 1 · intro', "The host hands Bo the current text and its revision. Merging is new work, not a retry.", {
-    tag: "host",
+  f.event("tool", 'read_artifact("report") → revision 1 · intro', "Bo reads the current text and its revision with his own tool. Merging is new work, not a retry.", {
+    ...call("read_artifact"),
+    tag: "bo",
   });
   f.event("tool", 'publish_task("appendix", 1, "report", 1, …)', "The same claim, revision 1, with a merged text: Ada’s intro and Bo’s appendix.", {
     ...call("publish_task"),

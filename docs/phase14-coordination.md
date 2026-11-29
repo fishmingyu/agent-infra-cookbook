@@ -20,8 +20,9 @@ ada  write_draft report.md: in ada's own folder
 bo   claim_task appendix: at revision 0, now 1
 bo   write_draft report.md: in bo's own folder
 ada  publish_task intro from report revision 0: report now at revision 1
-bo   publish_task appendix from report revision 0: refused: artifact conflict: inspect and merge the newer revision
+bo   publish_task appendix from report revision 0: refused: artifact conflict: read the newer revision with read_artifact and merge it
 task states: intro completed, appendix running
+bo   read_artifact report: revision 1: Introduction: July spending by category.
 bo   publish_task appendix from report revision 1: report now at revision 2
 bo   send_mail ada: mail 1 from bo
 report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.
@@ -34,8 +35,9 @@ ada  read_mail: nothing
 ```
 
 Bo's refused publication changes nothing: the appendix task stays `running`
-and Bo's, and its draft stays in Bo's folder. The host gives Bo revision 1,
-and the merged report is published against it. Bo's mail names him as its
+and Bo's, and its draft stays in Bo's folder. In a new run Bo reads revision 1
+with `read_artifact`, which returns its revision and content, and publishes the
+merged report against it. Bo's mail names him as its
 sender because his tools do, and it stays in Ada's mailbox, read twice, until
 she acknowledges it.
 
@@ -63,7 +65,7 @@ with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
 # A stale write must be inspected and merged explicitly.
 ```
 
-Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
+Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, read a published artifact with its revision, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
 
 Read the [implementation](../agent/ext/agents/coordination.py) and
 [contract reference](reference/coordination.md).

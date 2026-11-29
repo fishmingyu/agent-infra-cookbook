@@ -54,8 +54,8 @@ Each request of a teammate run offers the kind's own tools plus:
 
 - `send_message(to, text)`, with the teammate's name bound as sender;
 - the Board's task tools for that name: `board_tasks`, `board_schedule`,
-  `claim_task`, `write_draft`, `publish_task`, `release_task`, `renew_claim`
-  and `fail_task`.
+  `read_artifact`, `claim_task`, `write_draft`, `publish_task`, `release_task`,
+  `renew_claim` and `fail_task`.
 
 No tool takes a sender or owner; a call with an extra argument fails as a tool
 error. The Board's `send_mail`, `read_mail` and `ack_mail` are not offered, nor
