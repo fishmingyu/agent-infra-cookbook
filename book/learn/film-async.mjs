@@ -197,7 +197,9 @@ function asyncFilm({ tools = "async" } = {}) {
   f.event("model", "tool_calls · wait_tasks(timeout=2)", "send needs the PDF, so the model waits for it.", { line: 2 });
   done("save_pdf", "event.pdf", "The PDF is ready as the wait begins, so wait_tasks returns at once.");
 
-  f.phase("Send and answer", "The same work takes 16 s instead of 25, because the decoder and the tools work at the same time.");
+  f.phase("Send and answer",
+    "16 s instead of 25, mostly because the reads ran at once, 7 s in place of 12; "
+    + "the model also planned while tools ran.");
   delivered(7, ["save_pdf"], "The PDF, the contacts and the style are all in history now.", "+1 msg");
   at(14);
   f.event("model", "tool_calls · send(pdf, contacts, style)", "send is proposed only once all three inputs are visible.", { line: 2 });

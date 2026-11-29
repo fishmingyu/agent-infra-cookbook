@@ -529,8 +529,8 @@ const LEAD = {
     before: [
       {
         title: "Skill",
-        sub: "A folder with one file of instructions",
-        text: "The file opens with the skill’s **name** and **one line** on what it is for. Open each file to see.",
+        sub: "A folder: a file of instructions, and any files it bundles",
+        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; files beside it are read only when it points to them. Open each file to see.",
         figure: `<div class="sf-compare has-tree">
           ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
             [2, "file", "SKILL.md", { pick, label: `Open ${name}/SKILL.md` }]]), [1, "more"])}

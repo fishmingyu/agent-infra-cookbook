@@ -571,7 +571,7 @@
         },
         {
           "title": "A stream that has begun",
-          "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code does not re-run a request once a text block or a tool call in it has completed."
+          "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code goes further: it sends a dropped stream again **even after its text has begun**, until a text block or a tool call in it has completed."
         },
         {
           "title": "A quota used up",
@@ -636,7 +636,7 @@
         },
         {
           "source": "Claude Code",
-          "title": "Claude Code: no retry after a tool call",
+          "title": "Claude Code: a dropped stream, sent again",
           "note": "Error reference",
           "href": "https://code.claude.com/docs/en/errors#automatic-retries"
         }
@@ -1227,7 +1227,7 @@
         },
         {
           "title": "The automatic cache alone",
-          "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s from 1,024 tokens. Claude caches only where a request asks."
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s, from 1,024 tokens on its newer models. Claude caches only where a request asks."
         }
       ],
       "source": "agent/context/compaction.py",
@@ -1572,7 +1572,7 @@
         },
         {
           "title": "Context, once",
-          "text": "A chunk’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
+          "text": "A chunk’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider can read a long one **from its cache**: with Claude’s prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no `cache_control`, and the example’s handbook is **too short for any cache**."
         },
         {
           "title": "Or no index",
@@ -1838,7 +1838,7 @@
       "short": "Skills",
       "summary": "Keep instructions out of the request until the model asks for them.",
       "minutes": 10,
-      "takeaway": "A **skill** is a folder with a file of instructions. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",
+      "takeaway": "A **skill** is a folder: a file of instructions, and any files it bundles. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",
       "concepts": [
         {
           "title": "Tools can load the same way",
@@ -1912,6 +1912,10 @@
         {
           "title": "A call can ask first",
           "text": "The application chooses which of a server’s tools to offer. A call asks first, as [Approval](#/lesson/safety/0) shows, unless the application trusts the server and the tool says it only reads."
+        },
+        {
+          "title": "Resources and prompts",
+          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the person to pick and fill in. Example 11’s server has one of each, and its model reads the style note before it calls a tool."
         }
       ],
       "source": "agent/mcp/server.py",
@@ -2423,6 +2427,10 @@
         {
           "title": "The application names the groups",
           "text": "It says what each group holds. For MCP tools, each server is a group."
+        },
+        {
+          "title": "Called through another tool",
+          "text": "Claude’s native tool search adds a found tool’s definition to the request’s tools, and the model calls it **by its own name**. Here the model calls it through call_tool, whose `arguments` may be any object: the tool’s schema is **only text** in the search result, and a wrong argument fails only when the tool runs."
         }
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
@@ -2524,8 +2532,8 @@
           "columns": [
             "",
             "This runtime",
-            "Code Mode over MCP",
-            "Code Mode in the Claude API"
+            "Code Mode (Cloudflare, Anthropic’s MCP files)",
+            "Programmatic tool calling (Claude API)"
           ],
           "rows": [
             [
@@ -2587,6 +2595,10 @@
         {
           "title": "Call limit",
           "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
+        },
+        {
+          "title": "Calls in parallel",
+          "text": "The figure’s model calls **one tool at a time**. One that calls tools **in parallel** asks for the three expenses in one request: three requests in place of five. Every row still enters Context; only the program keeps them out."
         }
       ],
       "source": "agent/ext/scale/program.py",

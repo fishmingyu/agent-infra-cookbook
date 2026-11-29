@@ -386,8 +386,9 @@ A late answer to a cancelled request is ignored.
   cache hints and lists again only after an announcement.
 - OAuth registers through RFC 7591 or takes a client id; it does not publish a
   Client ID Metadata Document, which needs an HTTPS address of its own. The
-  client does not open a GET stream for messages the server sends outside a
-  request, and does not speak the deprecated HTTP+SSE transport.
+  client opens a GET stream only to hear an older server announce a new tool
+  list, as step 3 says; it opens none for a server that cannot announce, and
+  does not speak the deprecated HTTP+SSE transport.
   The address checks of the web tools do not apply: the URL comes from your
   configuration, not from the model.
 - No resource templates (`resources/templates/list`) or resource subscriptions

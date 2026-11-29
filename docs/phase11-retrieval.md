@@ -146,11 +146,12 @@ and then the text, is what an index reads. A reply that is not a finished text a
 
 The contexts cost one request per chunk, once, when the document is indexed. Every request starts
 with the whole document and only the chunk at its end changes, so a provider with a prefix cache
-reads the document from its cache after the first request, as
-[Keep the prefix stable](phase6-context-engineering.md#keep-the-prefix-stable) describes; with prompt
-caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no
-`cache_control`, so it gets a provider's automatic cache, such as OpenAI's from 1,024 tokens; Claude
-caches only where a request asks.
+can read the document from its cache after the first request, as
+[Keep the prefix stable](phase6-context-engineering.md#keep-the-prefix-stable) describes; with
+Claude's prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime
+sends no `cache_control`, so it gets only a provider's automatic cache, which starts at 1,024 tokens
+on OpenAI's newer models; Claude caches only where a request asks. The example's handbook, about a
+hundred words, is shorter than either caches, so its requests would be read whole each time.
 
 Anthropic measured how often the chunk a question needed was missing from the top 20 retrieved,
 over codebases, fiction and papers:

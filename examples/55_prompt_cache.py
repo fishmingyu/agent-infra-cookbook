@@ -9,9 +9,9 @@ the turn it keeps, comes from the cache, and the request after it is cached only
 The provider is simulated. `PrefixCache` estimates the tokens of each part of a request in the order a provider
 reads them (each tool definition, the system prompt, then each message), finds the longest run of leading parts
 that an earlier request to the same model began with, and reports it as `usage.prompt_tokens_details.cached_tokens`.
-Real providers cache in blocks of tokens: OpenAI caches automatically from 1,024 tokens, in 128-token steps, and
-Claude only up to a `cache_control` breakpoint the request sets. This simulation counts whole parts, and like
-OpenAI caches nothing shorter than 1,024 tokens.
+Real providers cache up to breakpoints: OpenAI places its own, from GPT-5.6 at the end of the latest message, and
+Claude caches only up to a `cache_control` breakpoint the request sets. This simulation counts whole parts, and
+like OpenAI's newer models caches nothing shorter than 1,024 tokens.
 """
 
 from dataclasses import replace
@@ -22,7 +22,7 @@ from agent import Agent, Hook, JSONSession, ScriptedClient, Tool
 from agent.context.compaction import PREFIX_INSTRUCTION, SUMMARY_PROMPT
 from agent.messages import estimate_tokens
 
-MINIMUM = 1024  # OpenAI caches no prompt shorter than this
+MINIMUM = 1024  # OpenAI's newer models cache no prompt shorter than this
 SYSTEM = ("You help Kim prepare the monthly expense report.\n"
           "Read receipts with read_receipts before you state an amount, and never guess one.\n"
           "Check a doubtful expense with read_policy, and add a category to the report with add_to_report.\n"

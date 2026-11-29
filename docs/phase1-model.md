@@ -140,8 +140,10 @@ The limits of this policy:
 
 - A stream is retried only until it opens. Once its lines are handed out, a
   dropped connection is raised, because sending the request again would repeat
-  text the caller may already have shown. Claude Code likewise does not re-run
-  a request once a text block or a tool call in its stream has completed.
+  text the caller may already have shown. [Claude Code](https://code.claude.com/docs/en/errors#automatic-retries)
+  goes further: it sends a request whose connection drops again even after its
+  text has begun to stream, and stops only once a text block or a tool call in
+  it has completed, which it then keeps.
 - A `retry-after` over 120 s is ignored and the backoff is used instead, so the
   client asks again sooner than the server said, and is likely to get another
   429. OpenAI's rate-limit guide treats the header as a minimum and suggests
