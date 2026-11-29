@@ -4623,7 +4623,7 @@
       "short": "Tracing",
       "summary": "Record what each run did as spans that outlive a restart.",
       "minutes": 6,
-      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved in the trace journal **before the work is admitted**, so a worker that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host recovers its input.",
       "concepts": [
         {
           "title": "A retry is a span of its own",
@@ -4632,6 +4632,10 @@
         {
           "title": "Two ids and nothing more",
           "text": "What passes to another process is a trace id and a span id. It carries no prompt, credentials or permission, and never enters the model’s context."
+        },
+        {
+          "title": "Not a traceparent",
+          "text": "The ids have **W3C Trace Context**’s sizes, 32 and 16 hex digits, but they travel as a small JSON object, not the `traceparent` string Claude Code hands its subprocesses. It has no sampling flag and no tracestate, so an OpenTelemetry tool reads it only once it is **rewritten** as `00-<trace id>-<span id>-01`."
         }
       ],
       "source": "agent/ext/long_running/tracing.py",

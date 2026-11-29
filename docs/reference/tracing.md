@@ -48,6 +48,12 @@ storage. Tracing is opt-in and writes no model-visible messages or HTTP headers.
 
 The carrier and SQLite format are cookbook contracts, not an OpenTelemetry/OTLP
 exporter. No metrics, provider cache measurement or cross-host scheduler is implied.
+The ids have the sizes of [W3C Trace Context](https://www.w3.org/TR/trace-context/),
+a 32-digit hexadecimal trace id and a 16-digit span id, neither all zeros, but the
+carrier is versioned JSON, not a `traceparent` string such as the `TRACEPARENT`
+variable Claude Code gives its subprocesses. It has no trace flags and no
+`tracestate`. A process that speaks Trace Context needs it rewritten as
+`00-<trace_id>-<span_id>-01`; this module neither writes nor reads that form.
 
 
 ## Use it across a restart
