@@ -4027,8 +4027,12 @@
       "takeaway": "An **attempt** recorded with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
-          "title": "Repeats allowed",
-          "text": "The runtime retries within its limit only if the tool allowed repeats **before and after the restart**."
+          "title": "At most once, or at least once",
+          "text": "A tool not marked replay-safe runs **at most once**: after a crash its effect happened once or not at all. A replay-safe tool runs **at least once**: the runtime retries it within its limit, and only if the tool allowed repeats **before and after the restart**. **Exactly once** is the order system’s to give, through the operation ID."
+        },
+        {
+          "title": "Not a replay",
+          "text": "Temporal **replays** a workflow’s code from the start against its event history, reusing each recorded result, so that code must be deterministic. Here no code runs again: the conversation and the journal are the saved state, and a restart **continues the loop from them**."
         },
         {
           "title": "Two different IDs",
