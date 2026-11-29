@@ -140,7 +140,8 @@ function indexesFilm({ index = "contextual" } = {}) {
     f.phase("Write contexts",
       "A model writes each chunk’s context once, before any question. The chunks’ own text stays as it was.");
     f.event("loop", `${HANDBOOK.chunks} requests · the handbook, then one chunk`,
-      "Each starts with the whole handbook, so a prefix cache reads it from the cache after the first.", { line: 1 });
+      "Each starts with the whole handbook, too short to cache; a long one is read from the cache after the first.",
+      { line: 1 });
     held.unshift(f.segment("model", "contexts", HANDBOOK.withContexts - HANDBOOK.words));
     f.event("model", "context: the deadline for a mileage claim",
       `Written for search: what ${CONTEXT.id} leaves out of “${CONTEXT.text}”`, { line: 1 });

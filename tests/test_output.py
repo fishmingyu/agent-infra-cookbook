@@ -138,6 +138,29 @@ def test_a_run_with_an_output_schema_asks_for_it_and_decodes_the_answer():
     assert client.requests[0]["response_format"] == response_format(CONTACT)
 
 
+CLOSED = {"type": "object", "properties": {
+    "name": {"type": "string"},
+    "manager": {"anyOf": [{"$ref": "#/$defs/person"}, {"type": "null"}]},
+}, "required": ["name", "manager"], "additionalProperties": False,
+    "$defs": {"person": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"],
+                         "additionalProperties": False}}}
+
+
+@pytest.mark.parametrize("schema, strict", [
+    (CLOSED, True),
+    (CONTACT, False),  # optional fields, and an open object in $defs
+    ({**CLOSED, "required": ["name"]}, False),
+    ({**CLOSED, "$defs": {"person": {"type": "object", "properties": {"name": {"type": "string"}},
+                                     "required": ["name"]}}}, False),
+    ({"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "object"}}},
+      "required": ["tags"], "additionalProperties": False}, False),
+    ({"type": "array", "items": {"type": "string"}}, False),  # strict mode needs an object at the root
+])
+def test_strict_mode_is_asked_for_only_when_every_object_is_closed_and_requires_all_its_properties(schema, strict):
+    assert response_format(schema) == {"type": "json_schema",
+                                       "json_schema": {"name": "answer", "strict": strict, "schema": schema}}
+
+
 def test_a_response_format_of_ones_own_is_kept():
     client = scripted('{"name": "Ada", "age": 36}')
     run_agent([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=CONTACT,

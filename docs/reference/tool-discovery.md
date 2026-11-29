@@ -129,6 +129,14 @@ definition arrives in the search result, and the model calls it through
 `call_tool`. Whether a provider then reuses its cache is the provider's; no cache
 hits are measured here.
 
+The price is the found tool's schema. Natively, the expanded definition is one
+of the request's tools and the model calls it by its own name. Here the request
+offers only `call_tool`, whose `arguments` is any object: the found tool's
+parameters reach the model as text in the search result, never as a tool
+definition, so the provider's tool calling does not hold the arguments to them.
+An argument that does not fit fails when the tool runs, and the error goes back
+to the model like any tool error.
+
 [Claude Code's MCP documentation](https://code.claude.com/docs/en/mcp#configure-tool-search)
 also describes default on-demand loading, with configuration and model/platform
 fallbacks that can load tools upfront. Its client behavior is separate from the

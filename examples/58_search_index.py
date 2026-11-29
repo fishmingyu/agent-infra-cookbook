@@ -10,8 +10,8 @@ three finds it, until a model has written each chunk's context and the context i
 `ToyEmbedder` stands in for an embedding model: a table of twelve concepts written by hand, each one dimension, so
 a score can be followed by eye. It is not a model and knows only the phrases it lists. Scripted replies stand in for
 the model that writes the contexts, written in advance as a model given the handbook and one chunk might write
-them. Each of those requests starts with the whole handbook, so a provider's prefix cache would read the handbook
-from its cache after the first.
+them. Each of those requests starts with the whole handbook, so with a document long enough to cache a provider's
+prefix cache would read it from its cache after the first; this handbook, about a hundred words, is too short.
 """
 
 import json

@@ -132,8 +132,8 @@ from config/models.json when it exists:
 {"version": 1, "models": {"qwen/qwen3-32b": {"context_window": 40960, "max_output": 8192}}}
 ```
 
-Each request is checked against the window of the model it goes to, so a hook
-that sends a request to a model with a smaller window compacts first; see
+Each request is checked against the window of the model it goes to, so a request
+that `Agent(route=...)` sends to a model with a smaller window compacts first; see
 [Model limits](reference/sessions.md#model-limits). Sizes come from the tokens the API last reported for the session,
 which `SQLiteSession` stores as it goes and `JSONSession` holds in memory and
 writes on `save()`, plus estimates of the messages since. With no report that

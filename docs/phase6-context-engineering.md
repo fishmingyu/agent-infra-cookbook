@@ -52,7 +52,7 @@ Before each model request the loop builds a `Request`:
 | `system` | the system prompt | the agent's `system_prompt` |
 | `messages` | what the model sees of the conversation, as chat messages | the session's view, compacted when needed |
 | `tools` | the tools offered, a `ToolRegistry` | the agent's tools |
-| `model` | the model to ask | the agent's model |
+| `model` | the model to ask | the agent's model, or the one `route` chose |
 | `params` | fields for the request body, such as `temperature` or `response_format` | the run's parameters |
 | `run` | what the run has done so far: its history, usage and models | |
 | `context` | what the caller passed as `run(..., context=...)` | None |
@@ -87,9 +87,14 @@ What a hook may change, and what for:
   the request did not offer is answered as an unknown tool and never runs.
   `only()` raises `ValueError` for a name it does not know, since a misspelt name
   would quietly offer one tool fewer.
-- **The model**, such as a larger one once the conversation is long. The run
-  records the model that answered each request, as before.
 - **The parameters**, such as `response_format` or `max_tokens` for this request.
+
+The model is not a hook's to change. `Agent(route=...)` picks it before the
+request is built, such as a larger one once the conversation is long, so
+compaction plans for that model's window; see
+[Decide, assemble, then check](#decide-assemble-then-check). A hook that changes
+`request.model` still works, with a `DeprecationWarning`. The run records the
+model that answered each request.
 
 Hooks run in the order given, each on what the one before returned. Session runs
 compact before the hooks run: compaction decides what the history becomes, and
@@ -167,10 +172,15 @@ in `run.usage` and each summary request's in `run.compaction_usage`; a provider
 that caches reports the cached part as `prompt_tokens_details.cached_tokens`,
 which [the example](../examples/55_prompt_cache.py) reads.
 
-The simulation counts whole parts, and like OpenAI caches nothing under 1,024
-tokens. Providers cache in blocks of tokens. OpenAI caches a prompt of 1,024
-tokens or more without being asked, in steps of 128 tokens. Claude caches only
-up to a `cache_control` breakpoint the request sets, and a change to the tools
+The simulation counts whole parts, and caches nothing under 1,024 tokens, the
+least OpenAI's newer models cache. A provider caches up to a breakpoint, not
+part by part. [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching)
+caches without being asked: from GPT-5.6 its breakpoint is the end of the
+latest message, and a request may add breakpoints of its own; earlier models
+place them at fixed intervals and report cached tokens rounded down to a
+multiple of 128. Claude caches only up to a `cache_control` breakpoint the
+request sets, on a block or, for automatic caching, once at the top level of
+the request, and a change to the tools
 [invalidates](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache)
 the cached system prompt and messages too, as a change to the system prompt does
 the messages. This runtime's client speaks Chat Completions and sends no
@@ -249,7 +259,11 @@ result.output  # {'country': 'France', 'population': 68000000}
 
 Every request of the run then carries `response_format` with the schema, unless
 the run passes a `response_format` of its own, such as `{"type": "json_object"}`
-for a model that takes no schema. Not every model or provider keeps to it, so
+for a model that takes no schema. When every object in the schema is closed with
+`"additionalProperties": false` and requires all its properties, as `FACTS` is,
+the field also sets `"strict": true`, and a provider with strict mode constrains
+decoding to the schema. Any other schema goes without it, as a request the model
+may not keep. Not every model or provider keeps to either, so
 the loop checks the final answer where model output enters the program: it must
 decode as JSON, from inside one code block if the model wrapped it in one, and
 match the schema. An answer that does not is kept in the history, followed by a
@@ -386,7 +400,8 @@ summarize one conversation's older turns for that same conversation.
 
 | Changes | Last for | Made by |
 | --- | --- | --- |
-| The request's prompt, messages, tools, model, parameters | one request | `before_request` |
+| The request's prompt, messages, tools, parameters | one request | `before_request` |
+| The model a request goes to | one request | `Agent(route=...)` |
 | A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |

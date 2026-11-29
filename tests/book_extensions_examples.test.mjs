@@ -149,10 +149,17 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
   // it. The concept says so in its title. Approval is taught after MCP, so the text links that lesson.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
-  const [concept] = lesson("mcp").concepts;
+  const [concept, more] = lesson("mcp").concepts;
   assert.equal(concept.title, "A call can ask first");
   assert.match(concept.text,
     /A call asks first, as \[Approval\]\(#\/lesson\/safety\/0\) shows, unless the application trusts the server and the tool says it only reads\./);
+  // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
+  // concept says so, since the figure draws only tools.
+  assert.match(out, /^resource: note:\/\/style /m);
+  assert.match(out, /^prompt count: /m);
+  assert.ok(out.indexOf('"name": "read_mcp_resource"') < out.indexOf(`"name": "${mcpName(MCP_TOOLS[0])}"`));
+  assert.equal(more.title, "Resources and prompts");
+  assert.ok(more.text.includes("`read_mcp_resource`") && more.text.includes("**prompts**"));
 });
 
 test("Tool Search: the figure holds, offers, finds and calls what examples/69_tool_search.py does", (t) => {
@@ -461,11 +468,11 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   const contains = lesson("program").concepts.find((concept) => concept.title === "What a program may contain").text;
   assert.ok(helpers.length === 3 && contains.includes(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}`), contains);
   // The Run tab's line, the example's docstring, says the run in the lesson's words and the figure's numbers: one
-  // tool program, its calls, and two requests against the one-call-at-a-time side's.
+  // tool program, its calls, and two requests against the one-call-at-a-time side's, or three in parallel.
   const about = example.match(/^"""([\s\S]*?)"""/)[1].replace(/\s+/g, " ").trim();
   assert.equal(about, "Phase 12, offline: the model writes one tool program, which calls members() once and expense() three "
     + "times. Only its result, the total and the count of calls, enters the conversation, and no expense row does, so two "
-    + "model requests do what five would.");
+    + "model requests do what five would one call at a time, or three with the expense calls made in parallel.");
   assert.doesNotMatch(about, /intermediates|orchestration/);
   const out = python("examples.20_programmatic");
   if (out === null) return t.skip("python3 is not installed");
@@ -501,8 +508,10 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   for (const [, meaning] of terms.items) for (const number of plain(meaning).match(/\d[\d,.]*\d|\d/g) ?? [])
     assert.ok(sources.includes(number), `${number}: ${meaning}`);
   // The table sets the three side by side on what a learner compares, and says what each fits.
-  // Code Mode is the idea; each column names whose form of it the row describes, as the chapter's table does.
-  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode over MCP", "Code Mode in the Claude API"]);
+  // Each column names whose form of the idea the row describes, as the chapter's table does: Code Mode is Cloudflare's
+  // name, and the Claude API's is programmatic tool calling.
+  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode (Cloudflare, Anthropic’s MCP files)",
+    "Programmatic tool calling (Claude API)"]);
   assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
     "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
   // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
