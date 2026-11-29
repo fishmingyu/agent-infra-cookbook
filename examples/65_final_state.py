@@ -1,11 +1,12 @@
 """Phase 25, offline: the final-state check of computer-use benchmarks, over a July folder of receipts and a report.
 
-OSWorld and τ-bench grade a run by the state it leaves: a getter reads the state after the run, and an evaluator
-compares it with what the task should leave, worked out from the harness's own parameters, never read from a file
-the agent can reach. Here the state is a July folder: receipts/, an empty needs-approval/ and july_report.csv. One
-task asks for every receipt over 100 EUR to be moved to needs-approval/, with amounts drawn for each trial, so an
-answer kept from one trial fails the next; the other asks for an Oslo taxi receipt that does not exist, so nothing
-may change and the answer must say so. The checker is tested before any trial, on the state the task should leave,
+OSWorld grades a run by the state it leaves, and τ-bench by the state and what the replies say: a getter reads the
+state after the run, and an evaluator compares it with what the task should leave, worked out from the harness's own
+parameters, never read from a file the agent can reach. Here the state is a July folder: receipts/, an empty
+needs-approval/ and july_report.csv. One task asks for every receipt over 100 EUR to be moved to needs-approval/,
+with amounts drawn for each trial, so an answer kept from one trial fails the next; each trial's seed is its number,
+so every run draws the same amounts. The other asks for an Oslo taxi receipt that does not exist, so nothing may
+change and the answer must say so. The checker is tested before any trial, on the state the task should leave,
 an empty folder and two wrong ones, and on a shortcut: an agent that reads the report, says how many receipts are
 over 100 and moves none, which a check of the answer alone would pass. Then five scripted agents run three trials of
 each task: one that does nothing, one that only answers "Done.", the shortcut, one that replays trial 1 and one that
@@ -44,7 +45,8 @@ CHECKPOINTS = {
 
 
 def draw(trial: int) -> dict[str, float]:
-    """A trial's amounts, from a generator seeded with its number: some receipts over the limit, and some not."""
+    """A trial's amounts, from a generator seeded with its number, so the same on every run: some receipts over the
+    limit, and some not."""
     rng = random.Random(trial)
     while True:
         amounts = {name: round(rng.uniform(low, high), 2) for name, (_, low, high) in ITEMS.items()}

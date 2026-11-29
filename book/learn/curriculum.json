@@ -5555,7 +5555,7 @@
       "group": "evaluation",
       "title": "Resolved",
       "short": "Resolved",
-      "summary": "A task is resolved when all its tests pass on a fresh copy with the agent’s patch.",
+      "summary": "A task is resolved when the tests it lists pass on a fresh copy with the patch.",
       "resources": [
         {
           "kind": "specimen",
@@ -5684,7 +5684,7 @@
         },
         {
           "title": "The tests are the grader’s",
-          "text": "A change to a test file is **dropped**, and nothing the workspace says about its tests is read."
+          "text": "A change to **any** test file is **dropped**, where SWE-bench resets only those its test patch touches. Nothing the workspace says about its tests is read."
         },
         {
           "title": "Read the diff too",
@@ -5847,7 +5847,7 @@
             ],
             [
               "[τ-bench](https://arxiv.org/abs/2406.12045), Jun 2024: a simulated user, a policy and database tools",
-              "**The final database.** Compared with an annotated goal state, over k trials (pass^k).",
+              "**The database and replies.** The database matches an annotated goal, and each listed output appears in a reply (pass^k).",
               "**Goals proved wrong.** HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline); empty replies pass the impossible 38% ([ABC](https://arxiv.org/html/2507.02825))."
             ],
             [
@@ -5909,7 +5909,7 @@
       "concepts": [
         {
           "title": "Parameters per trial",
-          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail."
+          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail. The seed is the trial’s number, so every run draws the same ones; a benchmark draws a new seed for each run and keeps it with the results."
         },
         {
           "title": "An infeasible task",
