@@ -186,6 +186,20 @@ def test_an_interrupt_stops_the_command_but_not_the_container(tmp_path, monkeypa
         sandbox.close()
 
 
+@pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
+def test_what_a_command_leaves_in_the_container_stops_when_it_exits(tmp_path):
+    # Killing the host's group ends docker exec only; the marker finds the rest, even what left its group with setsid.
+    sandbox, marker = Docker(), tmp_path / "late"
+    try:
+        result = run(f"setsid sh -c 'sleep 1; touch {marker}' >/dev/null 2>&1 </dev/null & sleep 0.3; echo started",
+                     sandbox, Policy(tmp_path, writable=True))
+        assert result["stdout"] == "started\n", result
+        time.sleep(1.5)
+        assert not marker.exists()
+    finally:
+        sandbox.close()
+
+
 @pytest.mark.skipif(not os.path.isdir("/proc/self"), reason="needs /proc, as inside a Linux container")
 def test_the_stop_script_kills_only_processes_with_the_marker():
     from agent.tools.shell.sandbox import stop_script

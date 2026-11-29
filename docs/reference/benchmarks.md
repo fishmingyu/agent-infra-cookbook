@@ -31,7 +31,7 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 | Online-Mind2Web, WebVoyager | OSU 2025, Tencent 2024 | live websites | LLM judge | 300 / 643 | task refresh | WebVoyager saturated |
 | BrowseComp | OpenAI, Apr 2025 | hard-to-find fact | model grader of equivalence | 1,266 | canary, encrypted answers | answer key decrypted by an agent |
 | AndroidWorld | Google, May 2024 | parameterised app tasks | success-check code on device state | 116 | random parameters | saturated |
-| τ-bench / τ²-bench | Sierra, Jun 2024 / Jun 2025 | simulated user, policy, DB tools | final DB state vs goal; pass^k | 50 per domain | none | many tasks repaired |
+| τ-bench / τ²-bench | Sierra, Jun 2024 / Jun 2025 | simulated user, policy, DB tools | final DB state vs goal, and the facts a reply must give; pass^k | 50 per domain | none | many tasks repaired |
 | GAIA / Gaia2 | Meta + HF, Nov 2023 / Sep 2025 | question needing tools / simulated phone | quasi-exact answer / write actions vs oracle | 466 / 800 | 300 test answers withheld | GAIA saturated (92%) |
 | METR time horizon | METR, Mar 2025 | software tasks timed on humans | task scorers, logistic fit | 228 | private tasks | "above 16 h unreliable" |
 
@@ -190,7 +190,9 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 
 **τ-bench** ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045)) and **τ²-bench**
 ([arXiv 2506.07982](https://arxiv.org/abs/2506.07982)).
-- Grade the final database against a goal state, and introduced pass^k.
+- Grade the final database against a goal state, and the replies: τ-bench's reward is 1 only if each output a task
+  lists appears in some reply ([`calculate_reward`](https://github.com/sierra-research/tau-bench/blob/main/tau_bench/envs/base.py)).
+  They introduced pass^k.
 - Their annotated goals proved wrong: HAL keeps [26 of 50 airline tasks](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline).
   An agent that returns empty replies passes the intentionally impossible tasks, 38% of the airline set
   ([ABC](https://arxiv.org/html/2507.02825), Jul 2025).

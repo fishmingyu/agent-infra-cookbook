@@ -67,6 +67,28 @@ def test_a_sound_task_is_valid_and_each_check_rejects_a_broken_one(places, tmp_p
         ResolveTask("x", 1, "x", {"../report.py": CODE}, {}, (EVERY,), (), {})
 
 
+def test_a_fail_to_pass_test_may_error_or_not_run_before_the_fix_and_must_pass_after_it(places):
+    workspace, scratch = places
+    # As in SWE-bench, whose grader counts a test missing from its log as failing: a test of a function the fix adds
+    # errors in its body, or does not run when its module cannot import, before the fix. A test named wrongly never
+    # runs, so the gold patch's runs reject it.
+    in_body, at_import = "test_hidden.Hidden.test_mean", "test_new.New.test_mean"
+    hidden = {"test_hidden.py": HIDDEN + "\n    def test_mean(self):\n        from report import mean\n"
+                                         "        self.assertEqual(mean([1, 3]), 2)\n",
+              "test_new.py": "import unittest\nfrom report import mean\n\n\nclass New(unittest.TestCase):\n"
+                             "    def test_mean(self):\n        self.assertEqual(mean([2, 4]), 3)\n"}
+    gold = {"report.py": FIXED + "\n\ndef mean(amounts):\n    return total(amounts) / len(amounts)\n"}
+    new = ResolveTask("mean", 1, "Add mean().", {"report.py": CODE, "test_shown.py": SHOWN}, hidden,
+                      (EVERY, in_body, at_import), (TWO, EMPTY), gold)
+    typo = ResolveTask("typo", 1, "x", {"report.py": CODE, "test_shown.py": SHOWN}, {"test_hidden.py": HIDDEN},
+                       (EVERY, "test_hidden.Hidden.test_evry"), (TWO, EMPTY), {"report.py": FIXED})
+    resolver = Resolver([new, typo], workspace, scratch, Sandbox(), runs=1)
+    before = resolver.grade_patch(new, {})["tests"]
+    assert (before[EVERY], before[in_body], at_import in before) == ("failed", "error", False)
+    assert resolver.validate() == {"typo v1": [
+        "the gold patch fails on run 1: FAIL_TO_PASS test_hidden.Hidden.test_evry: did not run"]}
+
+
 def test_the_grader_resets_test_files_and_reads_no_report_the_workspace_wrote(places):
     workspace, scratch = places
     resolver = Resolver([task()], workspace, scratch, Sandbox())

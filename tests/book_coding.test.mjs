@@ -172,13 +172,14 @@ test("Edit, test, fix marks the call each stage makes, tags only its fix, and sa
   assert.equal(frames("testloop").find((state) => state.tag === "problem").caption, "One test fails: the total is 275, not 585.");
   assert.deepEqual([...new Set(tagged.filter(([stage]) => stage !== "Run first").map((pair) => pair.join(":")))],
     ["Read what it names:", "Change one line:", "Run again:fix"]);
-  // The figure draws the tests in a sandbox; the example's default runs them without one and approves the command.
+  // The figure draws the tests in a sandbox, as the example's default runs them where the machine has one; without
+  // one it approves the test command alone, and the note says what that leaves open.
   const example = read("examples/50_workspace.py");
-  assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="none"/);
+  assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("The example runs the tests without a sandbox by default, and approves only the test command. "
-    + "With --sandbox bwrap, seatbelt or docker, they run in one."), after);
+  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without either it runs them "
+    + "as they are, and the test command it approves could write any file."), after);
 });
 
 test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {

@@ -102,14 +102,22 @@ finally:
 
 Each command is a new process with Codex's defaults: a 10 second timeout
 (the model may ask for up to 120), no environment variable whose name
-contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. When the shell
-exits or the time is up, its whole process group is killed, so nothing it
-started in the background outlives it, and a `cd` or `export` lasts one
-command; Anthropic's bash tool and LangChain keep one shell running instead.
+contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. The variable
+rule reads names only: a password in `DATABASE_URL`, or a key in `.env`, still
+reaches the command, and only a hidden path keeps a file from it. When the shell
+exits or the time is up, its whole process group is killed, so what it started
+in the background stops with it, and a `cd` or `export` lasts one command;
+Anthropic's bash tool and LangChain keep one shell running instead. A process
+that leaves the group with `setsid` is not killed with it. Under bubblewrap it
+stops anyway, as the command is the first process of a PID namespace of its own
+and the kernel ends the namespace with it. Under Docker, killing the group ends
+only `docker exec`, so after every command the sandbox kills each process in the
+container that carries the command's marker, an environment variable passed on
+to what it starts. Without a sandbox, and under Seatbelt, such a process keeps
+running.
 If the run is cancelled through its `cancel` event, the command's group is
 killed within a tenth of a second and the call returns a `Cancelled` error; the
-sandbox stays open for other agents' commands, so under Docker the command
-itself stops at its timeout inside the container.
+sandbox stays open for other agents' commands.
 Each output stream keeps its first and last 8,000 bytes. The model receives
 `{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
 sandbox refusal shows up in `stderr`, such as `Read-only file system`.
@@ -331,11 +339,12 @@ stopping `docker exec` does not stop what it started, so the image must
 provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
 container that stopped, for example after running out of memory, is replaced
 on the next command. Each `docker exec` passes the command a marker variable,
-inherited by everything it starts. When a command is interrupted, cancelled or
+inherited by what it starts. When a command exits, or is interrupted, cancelled or
 timed out, a second `docker exec` kills the container's processes that carry its
 marker, since killing `docker exec` alone does not stop them; the container stays
 up for other agents' commands until `close()`. A process that clears its
-environment escapes the marker and stops at the timeout. A container left behind when Python is killed carries a
+environment escapes the marker, and once the command has ended it runs until the
+container stops. A container left behind when Python is killed carries a
 label:
 
 ```bash

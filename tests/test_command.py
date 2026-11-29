@@ -191,7 +191,7 @@ def test_threads_share_one_domain_proxy(policy, monkeypatch):
 
 
 @pytest.mark.parametrize("ending", ["finished", "timed_out", "interrupted", "cancelled"])
-def test_the_sandbox_stops_a_command_cut_short_inside_it(policy, monkeypatch, ending):
+def test_the_sandbox_stops_what_a_command_left_inside_it(policy, monkeypatch, ending):
     import threading
     stopped = []
 
@@ -217,7 +217,8 @@ def test_the_sandbox_stops_a_command_cut_short_inside_it(policy, monkeypatch, en
             tools.execute(call, lambda c: True, cancel)
     else:
         tools.execute(call, lambda c: True, cancel)
-    assert stopped == ([] if ending == "finished" else [["/bin/sh", "-c", command]])
+    # After a normal exit too: a server it left in the background would otherwise run on in the container.
+    assert stopped == [["/bin/sh", "-c", command]]
 
 
 def test_a_failing_stop_does_not_hide_the_interrupt(policy, monkeypatch):

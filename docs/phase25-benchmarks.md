@@ -102,11 +102,15 @@ the task's `EvalTask` checks no text.
 `Resolver.validate()` checks every task before any trial, and rejects one that
 fails a check:
 
-- each FAIL_TO_PASS test fails on the snapshot, so it shows the bug;
+- no FAIL_TO_PASS test passes on the snapshot, so each shows the bug. One
+  that fails, errors or does not run counts, as in SWE-bench, whose grader
+  counts a test missing from the log as failing: a test of a function the fix
+  adds cannot even import before it;
 - each PASS_TO_PASS test passes on the snapshot;
 - an empty patch does not resolve the task;
-- the gold patch passes every test on each of `runs` runs, three by default, so
-  a flaky test shows.
+- the gold patch passes every FAIL_TO_PASS and PASS_TO_PASS test on each of
+  `runs` runs, three by default, so a flaky test shows, and so does a test
+  named wrongly, which never runs.
 
 Draft 1 of the July task listed the empty-report test as FAIL_TO_PASS. On the
 snapshot `total([])` is already 0, so the test shows no bug and the draft is
@@ -132,6 +136,13 @@ a command did it. Bytecode caches and links are no part of a patch. Then
    sandbox, which reports each test by id as one JSON line;
 5. names every FAIL_TO_PASS and PASS_TO_PASS test that did not pass. A run that
    ends before its report reports no test, so every test counts as not run.
+
+SWE-bench drops less. Its evaluation script checks out again only the test
+files its test patch touches, then runs the tests it names, so a change the
+agent made to another test file stays in. This runner finds and runs every
+`test*.py`, so a test file left in could stop the run or print a report of its
+own. Dropping every change to one costs only the tests the agent wrote for
+itself, which no grade reads.
 
 The naive grader in the example does what one writes first: it copies the
 hidden tests into the agent's workspace, runs them there and reads the counts
@@ -160,13 +171,20 @@ person reading the diff catches more.
 ## The final state
 
 [examples/65_final_state.py](../examples/65_final_state.py) grades the way
-OSWorld and τ-bench do. The state is a July folder: `receipts/`, an empty
-`needs-approval/` and `july_report.csv`.
+OSWorld and τ-bench do. OSWorld checks the state alone. τ-bench checks the
+replies too: a task may list outputs, strings each of which some reply must
+contain, and its reward is 1 only when the database matches and every output is
+there. The `oslo-taxi` task's answer checkpoint is that second check. The state
+is a July folder: `receipts/`, an empty `needs-approval/` and `july_report.csv`.
 
 - `prepare` draws the trial's amounts from a generator seeded with the trial's
   number, keeps them, and writes the folder from them. Trial 1 has one receipt
   over 100 EUR, trial 2 has two, trial 3 another two; an agent that replays
-  trial 1's moves fails the others.
+  trial 1's moves fails the others. Since the seed is the trial's number, every
+  run of the example draws the same amounts and prints the same: they stop an
+  answer kept from another trial, not one remembered from an earlier run. A
+  benchmark that guards against that draws a new seed for each run and keeps it
+  with the results.
 - `observe` is the getter: every file in the folder, with its text, as JSON.
 - `grade` is the evaluator: it works out the folder the task should leave from
   the amounts it drew, never from `july_report.csv`, which the agent can edit,
