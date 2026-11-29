@@ -4926,11 +4926,11 @@
       "short": "Commands & Tests",
       "summary": "Run one command in the sandbox, with a time limit and bounded output.",
       "minutes": 6,
-      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with everything it started, and only the **start and end** of its output come back.",
+      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back.",
       "concepts": [
         {
           "title": "Ending kills its process group",
-          "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too."
+          "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too. A process that leaves the group with **setsid** survives that, unless the sandbox stops it too, as bubblewrap and Docker do."
         },
         {
           "title": "A limit is a choice",

@@ -434,6 +434,17 @@ def test_bwrap_refuses_namespaces_of_the_commands_own(tmp_path):
     assert "unshare failed: Operation not permitted" in result["stderr"]
 
 
+@needs_bwrap
+def test_bwrap_stops_what_left_the_process_group_when_the_command_ends(tmp_path):
+    # setsid takes a process out of the group the runner kills; the PID namespace still ends with the command.
+    marker = tmp_path / "late"
+    result = run(f"setsid sh -c 'sleep 1; touch {marker}' >/dev/null 2>&1 </dev/null & sleep 0.3; echo started",
+                 Bubblewrap(), Policy(tmp_path, writable=True))
+    assert result["stdout"] == "started\n", result
+    time.sleep(1.5)
+    assert not marker.exists()
+
+
 PROCESS_PROBE = r"""
 import os
 

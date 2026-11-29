@@ -862,8 +862,9 @@ const LEAD = {
       },
     ],
     after: [
-      // examples/50_workspace.py's default is --sandbox none, where its approve callback lets the test command alone run.
-      { text: "The example runs the tests **without a sandbox** by default, and approves only the test command. With `--sandbox bwrap`, `seatbelt` or `docker`, they run in one." },
+      // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
+      // callback lets the test command alone run and nothing enforces the read-only policy.
+      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without either it runs them **as they are**, and the test command it approves could write any file." },
     ],
   },
   commands: {
@@ -875,8 +876,11 @@ const LEAD = {
         figure: table(["", "By default", "So that"],
           ["Time limit", "10 seconds, at most 120", "a hung test cannot hold the run"],
           ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
-          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a key or token"],
+          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print OPENROUTER_API_KEY"],
           ["Input", "empty", "nothing waits for someone to type"]),
+        note: "The variable rule reads **names** only. A password in DATABASE_URL, or a key in a file such as .env, "
+          + "still reaches the command. A sandbox keeps a file from it when the file is named in **deny_read**, as in "
+          + "[Isolation Levels](#/lesson/isolation/0).",
       },
     ],
   },

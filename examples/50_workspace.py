@@ -4,10 +4,12 @@ A temporary workspace holds the report assistant's export module, whose total le
 and its tests. Scripted replies stand in for the model: they run the tests, which fail on the total, then search
 for it and read two lines. An edit whose old text occurs twice is refused and changes nothing; one that names more
 of line 5 changes that line, and the tests run again. A checkpoint opened before the run saved the module before
-the edit, so the host can restore it afterwards. Without a sandbox, the approve callback stands in for a person and
-lets only the test command run. In a sandbox, commands cannot write the checkpoint store beside the workspace:
-bubblewrap and Docker give them a /tmp of their own, and the policy hides the store from Seatbelt, which
-lets commands write the temporary directories.
+the edit, so the host can restore it afterwards. By default the tests run in bubblewrap or Seatbelt, whichever the
+machine has, where the workspace is read-only to commands and the checkpoint store is out of their reach: bubblewrap
+and Docker give them a /tmp of their own, and the policy hides the store from Seatbelt, which lets commands write the
+temporary directories. Where neither is available, or with --sandbox none, the tests run without a sandbox: the
+approve callback stands in for a person and lets only the test command run, and nothing stops that command from
+writing the workspace or the store.
 """
 
 import argparse
@@ -80,8 +82,9 @@ def shown(name: str, content: str) -> str:
 
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="none",
-                    help="where the tests run (default: none, so the test command is approved)")
+parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
+                    help="where the tests run (default: auto, bubblewrap or Seatbelt if available, else none, "
+                         "where only the test command is approved)")
 args = parser.parse_args()
 
 with tempfile.TemporaryDirectory() as directory:
@@ -92,8 +95,9 @@ with tempfile.TemporaryDirectory() as directory:
     checkpoints = Checkpoints(workspace, store)
     sandbox = choose(args.sandbox)
     try:
-        # Commands run read-only, so every change to the workspace goes through a file tool and is saved first,
-        # and they cannot reach the store to plant a copy a restore would put back.
+        # In a sandbox, commands run read-only, so every change to the workspace goes through a file tool and is saved
+        # first, and they cannot reach the store to plant a copy a restore would put back. Without one, the policy
+        # is not enforced: the approval below is all that stands between a command and the files.
         hidden = (store.resolve(),) if sandbox.isolated else ()
         tools = ToolRegistry([*file_tools(workspace, before_write=checkpoints.save),
                               command_tool(sandbox, Policy(workspace.resolve(), deny_read=hidden))])
