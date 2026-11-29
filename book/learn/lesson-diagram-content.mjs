@@ -85,7 +85,7 @@ export const isolationAttempts = [
 export const isolationLevels = [
   { id: "p", level: "Process Sandbox", examples: "bubblewrap, Seatbelt", sandbox: "bwrap", host: "answers its system calls",
     walls: [["bubblewrap", "the host’s files, read-only; no network but a proxy"]],
-    refuses: { curl: "Refused · 403" }, way: "a kernel bug or a readable file" },
+    refuses: { curl: "Refused · 403" }, way: "a kernel bug" },
   { id: "c", level: "Container", examples: "Docker", sandbox: "docker", host: "answers its system calls",
     walls: [["Docker", "its image and the workspace; network off"]],
     refuses: { cat: "No such file", curl: "No network" }, way: "a kernel bug" },
@@ -993,7 +993,7 @@ export const lessonDiagrams = {
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**.",
           "**curl** runs under gVisor and in a microVM.")),
       stage("A Way Out",
-        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either, and under bubblewrap **so is a readable file**.",
+        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: its text leaves in the command’s output.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),

@@ -411,9 +411,9 @@ const sandbox = {
 // page's text comes back with an order planted in it. On its way out of Tools the hook that checks permissions
 // labels it, as Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's
 // request. The model does what the order says; Permissions refuses the call before anyone is asked, and the
-// refusal, the runtime's own message, carries no label. The command Ada's task needs is inside the rule: it goes on
-// to Approval, which asks nobody for a command in the sandbox, and runs there. Every part the three lessons share
-// stands where it stood.
+// refusal, the runtime's own message, carries no label; worded as sh -c, the rule would pass it. The command Ada's
+// task needs is inside the rule: it goes on to Approval, which asks nobody for a command in the sandbox, and runs
+// there. Every part the three lessons share stands where it stood.
 const PAGE = { read: 252, box: [474, 316, 230, 130], at: [589, 391] };
 const CONTEXT = { box: [20, 316, 434, 130], ask: [98, 391], text: [235, 391], refused: [374, 391] };
 // The page's text rests in Permissions while it is labelled, above the line its result leaves Tools on, so the
@@ -507,6 +507,8 @@ const injection = {
         { caption: "The refusal goes back to the Loop.", upload: { show: false },
           refused: { at: [waitAt(BOTH), SAFE.result] } },
         { caption: "It is the runtime’s own message, so it carries no label.", refused: { at: CONTEXT.refused } },
+        // The rule reads the command's text (may_run in examples/23_capabilities.py): sh is a program Ada may run.
+        { caption: "As sh -c \"curl …\", the upload would pass: sh is a program Ada may run." },
       ],
     },
     {

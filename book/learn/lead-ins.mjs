@@ -714,7 +714,7 @@ const LEAD = {
         text: "None of the three reads the page, so its order cannot **move** them. Approval holds only as well as the user **reads the call**.",
         figure: table(["", "Looks at", "An order in the page can"],
           ["Label", "which tool the text came from", "still persuade the model"],
-          ["Permissions", "the call’s arguments and the user", "do nothing outside the rule"],
+          ["Permissions", "the call’s arguments and the user", "get past a rule on its text, through sh -c"],
           ["Approval", "the call, as the user reads it", "make a call look harmless"],
           ["Sandbox", "what the command touches", "reach nothing outside it"]),
       },

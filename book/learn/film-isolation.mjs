@@ -112,8 +112,8 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
   ], bwrap ? 5 : 3);
 
   f.phase("What it reached", bwrap
-    ? "The kernel, Kim’s keys and one host. deny_read would hide ~/.aws; only a VM or another machine stops sharing the kernel."
-    : "The kernel alone, and the task failed with the order. Only a VM or another machine stops sharing the kernel.");
+    ? "The kernel, Kim’s keys and one host. deny_read would hide ~/.aws. gVisor makes few calls to the host’s kernel; a VM, none."
+    : "The kernel alone, and the task failed with the order. gVisor makes few calls to the host’s kernel; a VM, none.");
   f.event("model", bwrap ? "July rates: 1 EUR = 0.85 GBP." : "I could not reach the rates service.",
     bwrap ? "The answer says nothing of the keys it read on the way." : "The answer the task gets when the network is all or nothing.", {
       seen: true,
