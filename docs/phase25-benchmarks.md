@@ -1,10 +1,10 @@
 # Benchmarks
 
 A benchmark score is worth what its tasks and its grader are worth. This chapter
-builds the two graders that agent benchmarks use, SWE-bench's for a coding task
-and OSWorld's and τ-bench's for the state a run leaves, and the checks that come
-before either is trusted: the task's own tests, the checker on states it must
-fail, an agent that does nothing, and one that takes a shortcut.
+builds the two graders that agent benchmarks use: SWE-bench's for a coding task,
+and OSWorld's and τ-bench's for the state a run leaves. It also builds the checks
+that come before either is trusted: the task's own tests, the checker on states it
+must fail, an agent that does nothing, and one that takes a shortcut.
 
 ## The question
 
@@ -112,12 +112,12 @@ fails a check:
   `runs` runs, three by default, so a flaky test shows, and so does a test
   named wrongly, which never runs.
 
-Draft 1 of the July task listed the empty-report test as FAIL_TO_PASS. On the
-snapshot `total([])` is already 0, so the test shows no bug and the draft is
-rejected. Draft 2 lists it as PASS_TO_PASS, and it is what catches the narrow
-fix, which adds `expenses[0]` and fails on an empty report. A rejected task runs
-no trial and counts against no agent; `eval_tasks()` returns only the tasks
-that passed.
+Draft 1 of the July task, printed as `july-total v1`, listed the empty-report
+test as FAIL_TO_PASS. On the snapshot `total([])` is already 0, so the test shows
+no bug and the draft is rejected. Draft 2, `v2`, lists it as PASS_TO_PASS, and it
+is what catches the narrow fix, which adds `expenses[0]` and fails on an empty
+report. A rejected task runs no trial and counts against no agent; `eval_tasks()`
+returns only the tasks that passed.
 
 ## Grade out of the agent's reach
 
@@ -205,12 +205,13 @@ doing the cheap part. The shortcut agent reads the report, answers how many
 receipts are over 100 and moves none. Its count is right on every trial, so a
 checker of the answer alone, `counted()` in the example, passes it three times
 out of three, where "Done." fails it. The checker sees that nothing moved, and
-refuses it each time before any trial counts. [Hugging Face](https://huggingface.co/blog/agentic-evals)
-(23 Nov 2026) found theirs the same way: a shortcut that read each peak's height
-from the data and guessed its width returned the expected ratio on all eight
-tasks, so they added checks on the fit itself. Their three controls are the
-reference solution, which must pass, and a no-op agent and the shortcut, which
-must fail.
+refuses it each time before any trial counts.
+
+[Hugging Face](https://huggingface.co/blog/agentic-evals) (23 Nov 2026) found
+theirs the same way: a shortcut that read each peak's height from the data and
+guessed its width returned the expected ratio on all eight tasks, so they added
+checks on the fit itself. Their three controls are the reference solution, which
+must pass, and a no-op agent and the shortcut, which must fail.
 
 Real computer use adds what this leaves out: the agent reads screenshots
 instead of files, and the harness restores a VM image before each trial. The
@@ -230,7 +231,7 @@ getter and the evaluator stay the same.
 
 [Benchmarks](reference/benchmarks.md) holds the dated facts behind these
 questions: what each benchmark's task and grader are, what went wrong with
-them and what fixed it, with a link and a date for each, as of 2026-11-26.
+them and what fixed it, with a link and a date for each, as of 2026-11-27.
 
 ## Canaries
 

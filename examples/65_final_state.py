@@ -1,4 +1,4 @@
-"""Phase 25, offline: the final-state check of computer-use benchmarks, over a July folder of receipts and a report.
+"""Phase 25, offline: the final-state check of OSWorld and τ-bench, over a July folder of receipts and a report.
 
 OSWorld grades a run by the state it leaves, and τ-bench by the state and what the replies say: a getter reads the
 state after the run, and an evaluator compares it with what the task should leave, worked out from the harness's own

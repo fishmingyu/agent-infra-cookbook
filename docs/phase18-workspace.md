@@ -59,18 +59,21 @@ without a sandbox, and the approve callback allows only the test command.
 `edit_file` and `write_file`. Every path the model gives is read relative to
 the workspace, with symbolic links resolved, so `../secret.txt`, an absolute
 path or a link that points out are all refused with a `PermissionError` the
-model can read. The writing tools also refuse the paths a sandboxed command may
-not write: `.git`, shell profiles and agent configuration, the `PROTECTED` list
-of [sandbox.py](../agent/tools/shell/sandbox.py). Something outside the
-workspace runs those files, so writing one would reach past it. Where a
-`PROTECTED` path is a link, such as `.git -> repo-git`, what it leads to is
-refused too, as the sandbox's read-only mount over the link covers it. The names are
-compared ignoring case on every system, because macOS and Windows file systems
-ignore it: `.GIT/config` is `.git/config` there. Nothing opens what is not a
-regular file, such as a named pipe, which would make a read or a write wait
-forever. A write is refused before it starts when a part of its parent is a
-file, or when the file is read-only to the process, such as mode `0444`. These
-are the checks at "a tool reaching the world", in the
+model can read. The tools also refuse:
+
+- a write to a path a sandboxed command may not write: `.git`, shell profiles and
+  agent configuration, the `PROTECTED` list of [sandbox.py](../agent/tools/shell/sandbox.py).
+  Something outside the workspace runs those files, so writing one would reach past it.
+  Where a `PROTECTED` path is a link, such as `.git -> repo-git`, what it leads to is
+  refused too, as the sandbox's read-only mount over the link covers it. The names are
+  compared ignoring case on every system, because macOS and Windows file systems ignore
+  it: `.GIT/config` is `.git/config` there;
+- a read or a write of what is not a regular file, such as a named pipe, which would make
+  it wait forever;
+- a write, before it starts, when a part of its parent is a file, or when the file is
+  read-only to the process, such as mode `0444`.
+
+These are the checks at "a tool reaching the world", in the
 [table of where checks belong](design.md#where-checks-belong); they sit in
 `check_writable`, which the tools and a restore share.
 
@@ -103,13 +106,15 @@ many times it occurs, so it can copy the lines again or add the lines around
 them. The model sends only the text that changes, not the file. A whole-file
 rewrite would put every line into the model's output, and any line it got
 wrong would change the file silently; a replacement that must match exactly
-changes one place or none. The file's bytes are read and written as they are,
-so its line endings stay. `read_file` shows lines without their `\r`, so in a
-file with `\r\n` line endings `old_text` matches as given or with each `\n` as
-`\r\n`. The two forms are counted together and must occur exactly once in all:
-a block the file holds once with `\r\n` and once with `\n` occurs twice. Text
-that spans a line ending in `\n` and one ending in `\r\n` matches in neither
-form. `write_file` creates a file or replaces all of one.
+changes one place or none.
+
+The file's bytes are read and written as they are, so its line endings stay.
+`read_file` shows lines without their `\r`, so in a file with `\r\n` line
+endings `old_text` matches as given or with each `\n` as `\r\n`. The two forms
+are counted together and must occur exactly once in all: a block the file holds
+once with `\r\n` and once with `\n` occurs twice. Text that spans a line ending
+in `\n` and one ending in `\r\n` matches in neither form. `write_file` creates a
+file or replaces all of one.
 
 Either way the new text goes into a new file beside the old one, which is then
 renamed over it, keeping its permission bits. A write that fails part way, on a
@@ -137,11 +142,12 @@ passed, just before they write. `save(file)` copies the file into the open
 checkpoint, or notes that it did not exist, the first time the checkpoint sees
 it; later edits of that file in the same checkpoint copy nothing. A file is
 saved under its path as its directories list it, so `A.py` and `a.py`, one file
-on a case-insensitive file system, are saved once. The copy and the manifest are
-written before the tool writes, so a crash of the process during the write still
-leaves the file restorable; nothing calls `fsync`, so a power loss can lose
-them. When `before_write` raises, the tool writes nothing and the model gets the
-error.
+on a case-insensitive file system, are saved once.
+
+The copy and the manifest are written before the tool writes, so a crash of the
+process during the write still leaves the file restorable; nothing calls
+`fsync`, so a power loss can lose them. When `before_write` raises, the tool
+writes nothing and the model gets the error.
 
 The store must sit where commands cannot write. A restore puts back what the
 store holds, so a command that could write it could plant a manifest whose
@@ -155,18 +161,19 @@ commands; without one, the person approving each command stands guard.
 `restore(n)` puts back every file changed since checkpoint `n` opened, newest
 checkpoint first, deletes the files that did not exist then, and drops the later
 checkpoints, newest first, so a restore stopped part way ends the same when it
-is run again. A command may have changed the workspace since the save, for
-example by replacing a saved directory with a link to `.git`. So a restore
-plans every step before it takes the first. It checks each name as the tools
-check a write, refuses when any part of a path is now a link, so it never writes
-or deletes through one, and accepts only copies in the form `save` makes, inside
-their checkpoint. Each write is checked against the workspace as the steps
-before it will have left it: when a newer checkpoint deletes a file `d` that a
-command put where the directory `d` was, the older `d/x` can be put back.
-Checkpoint `n` stays open: its copies describe the files as they are again, so
-changes after the restore are saved in it. `history()` lists each checkpoint
-with its label and files. A restore is for the person or the host
+is run again. Checkpoint `n` stays open: its copies describe the files as they
+are again, so changes after the restore are saved in it. `history()` lists each
+checkpoint with its label and files. A restore is for the person or the host
 program; no tool offers it to the model.
+
+A command may have changed the workspace since the save, for example by
+replacing a saved directory with a link to `.git`. So a restore plans every step
+before it takes the first. It checks each name as the tools check a write,
+refuses when any part of a path is now a link, so it never writes or deletes
+through one, and accepts only copies in the form `save` makes, inside their
+checkpoint. Each write is checked against the workspace as the steps before it
+will have left it: when a newer checkpoint deletes a file `d` that a command put
+where the directory `d` was, the older `d/x` can be put back.
 
 ### Why the snapshot is taken at the edit tool
 
@@ -283,10 +290,12 @@ file where `layer.source(file)` says, hand its new bytes to
 `layer.files(start)`. The overlay answers as overlayfs
 does: the upper layer's copy when it has one, else the workspace's file; every
 write goes to the upper layer, so the first one copies the file up; and
-`delete(path)` leaves a whiteout, after which reads find nothing there. The first
-write of a file records the digest the workspace's file had, and `commit()`
-refuses the whole commit when that file has changed since, so a change made
-under the layer, by a command or by the person, is not overwritten unseen.
+`delete(path)` leaves a whiteout, after which reads find nothing there.
+
+The first write of a file records the digest the workspace's file had, and
+`commit()` refuses the whole commit when that file has changed since, so a
+change made under the layer, by a command or by the person, is not overwritten
+unseen.
 
 A layer covers the file tools only. `run_command` runs in the workspace itself:
 the tests it runs see the workspace's files, not the fix in the layer, and what
@@ -296,28 +305,30 @@ inside bubblewrap from release 0.11 (`--overlay-src WORKSPACE --overlay UPPER
 WORK WORKSPACE`), with whiteouts in the kernel's form. This runtime does not.
 
 Other agents keep changes apart in other ways, each covering more or less
-than the file tools. [Cline](https://docs.cline.bot/features/checkpoints)
-commits the files after each tool use to a shadow git repository;
-[Aider](https://aider.chat/docs/git.html) commits each edit to the project's
-own history; [Claude Code](https://code.claude.com/docs/en/worktrees),
-[Codex](https://learn.chatgpt.com/docs/environments/git-worktrees) and
-[Cursor](https://cursor.com/docs/configuration/worktrees) give a session a git
-worktree, a whole checkout of its own, which commands use too. Below the agent,
-[overlayfs](https://docs.kernel.org/filesystems/overlayfs.html) and
-[container image layers](https://docs.docker.com/engine/storage/drivers/) keep
-the same upper and lower layers; [AgentFS](https://turso.tech/blog/agentfs-overlay)
-keeps the upper layer and its whiteouts in SQLite; a
-[btrfs snapshot](https://btrfs.readthedocs.io/en/latest/Subvolumes.html) or
-[`cp --reflink`](https://man7.org/linux/man-pages/man1/cp.1.html) copies a whole
-tree at once by sharing unchanged blocks. [LangChain Deep Agents' default
-backend](https://docs.langchain.com/oss/python/deepagents/backends) keeps files
-in the agent's state, off the disk. A whole machine can be saved and resumed:
-[Firecracker snapshots](https://github.com/firecracker-microvm/firecracker/blob/main/docs/snapshotting/snapshot-support.md),
-[E2B](https://docs.e2b.dev/sandbox/persistence) and
-[Modal](https://modal.com/docs/guide/sandbox-snapshots) keep its memory and
-disk. [Codex cloud](https://learn.chatgpt.com/docs/cloud) runs a task in a
-workspace of its own and hands back changed files to commit or open a pull
-request with.
+than the file tools:
+
+- [Cline](https://docs.cline.bot/features/checkpoints) commits the files after each
+  tool use to a shadow git repository.
+- [Aider](https://aider.chat/docs/git.html) commits each edit to the project's own history.
+- [Claude Code](https://code.claude.com/docs/en/worktrees),
+  [Codex](https://learn.chatgpt.com/docs/environments/git-worktrees) and
+  [Cursor](https://cursor.com/docs/configuration/worktrees) give a session a git
+  worktree, a whole checkout of its own, which commands use too.
+- Below the agent, [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html) and
+  [container image layers](https://docs.docker.com/engine/storage/drivers/) keep the same
+  upper and lower layers, and [AgentFS](https://turso.tech/blog/agentfs-overlay) keeps the
+  upper layer and its whiteouts in SQLite.
+- A [btrfs snapshot](https://btrfs.readthedocs.io/en/latest/Subvolumes.html) or
+  [`cp --reflink`](https://man7.org/linux/man-pages/man1/cp.1.html) copies a whole tree at
+  once by sharing unchanged blocks.
+- [LangChain Deep Agents' default backend](https://docs.langchain.com/oss/python/deepagents/backends)
+  keeps files in the agent's state, off the disk.
+- A whole machine can be saved and resumed:
+  [Firecracker snapshots](https://github.com/firecracker-microvm/firecracker/blob/main/docs/snapshotting/snapshot-support.md),
+  [E2B](https://docs.e2b.dev/sandbox/persistence) and
+  [Modal](https://modal.com/docs/guide/sandbox-snapshots) keep its memory and disk.
+- [Codex cloud](https://learn.chatgpt.com/docs/cloud) runs a task in a workspace of its
+  own and hands back changed files to commit or open a pull request with.
 
 ## Connect it
 
@@ -350,7 +361,7 @@ nothing to the loop or the runtime.
 
 ## Reference and adaptation
 
-Claude's [text editor tool](https://docs.claude.com/en/docs/agents-and-tools/tool-use/text-editor-tool)
+Claude's [text editor tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool)
 edits with `str_replace`, which also refuses text that matches nowhere or more
 than once. [Claude Code checkpointing](https://code.claude.com/docs/en/checkpointing)
 opens a checkpoint for each prompt and tracks the files its editing tools
