@@ -11,7 +11,7 @@ const dark = { ...light, ...tokens(sheet.slice(cut)) };
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-/** A colour as OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
+/** A color as OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
 function oklch(hex) {
   const [r, g, b] = channels(hex).map(linear);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -25,15 +25,15 @@ const luminance = (hex) => { const [r, g, b] = channels(hex).map(linear); return
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 
-test("a colour has one hue in both themes", () => {
+test("a color has one hue in both themes", () => {
   for (const name of Object.keys(light)) {
     const [a, b] = [oklch(light[name]), oklch(dark[name])];
-    if (a.c < 0.04 || b.c < 0.04) continue; // a neutral's hue carries no colour, and eight bits round it about
+    if (a.c < 0.04 || b.c < 0.04) continue; // a neutral's hue carries no color, and eight bits round it about
     assert.ok(turn(a.h, b.h) <= 4, `${name}: ${a.h.toFixed(0)} in light, ${b.h.toFixed(0)} in dark`);
   }
 });
 
-test("the strong colours share one lightness in each theme, the dark blue a step under it", () => {
+test("the strong colors share one lightness in each theme, the dark blue a step under it", () => {
   const strong = ["held", "actor-you", "actor-tool", "actor-session", "actor-error"];
   for (const [theme, set] of [["light", light], ["dark", dark]]) {
     const all = (theme === "light" ? [...strong, "accent", "actor-model"] : strong).map((name) => oklch(set[name]).l);
@@ -44,7 +44,7 @@ test("the strong colours share one lightness in each theme, the dark blue a step
   assert.ok(oklch(dark["actor-you"]).l - oklch(dark.accent).l > 0.04);
 });
 
-test("a state is not the colour of an actor of its hue", () => {
+test("a state is not the color of an actor of its hue", () => {
   for (const set of [light, dark]) {
     assert.notEqual(set.ok, set["actor-you"]);
     assert.notEqual(set.danger, set["actor-error"]);
@@ -52,7 +52,7 @@ test("a state is not the colour of an actor of its hue", () => {
   }
 });
 
-test("every colour used for text passes 4.5:1 where it stands", () => {
+test("every color used for text passes 4.5:1 where it stands", () => {
   const text = ["ink", "muted", "faint", "accent", "ok", "warn", "danger", "held",
     "actor-you", "actor-model", "actor-tool", "actor-session", "actor-runtime", "actor-error"];
   for (const [theme, set] of [["light", light], ["dark", dark]]) {
@@ -68,7 +68,7 @@ test("every colour used for text passes 4.5:1 where it stands", () => {
   }
 });
 
-test("the dark theme mixes more of a part's colour into its fill and outline than the light theme", () => {
+test("the dark theme mixes more of a part's color into its fill and outline than the light theme", () => {
   const scenes = read("scenes.css");
   const at = scenes.indexOf(':root[data-theme="dark"]');
   assert.ok(at > 0, "scenes.css has the dark theme's own mixes");
@@ -118,7 +118,7 @@ test("a part outside the runtime takes the group outline in a still figure and i
 test("a role chip keeps its word at 4.5:1 on its tint over every row it stands on, in both themes", () => {
   const css = read("player.css");
   const chip = css.match(/\n\.player-chip \{([^}]*)\}/)[1];
-  // The word is the actor's colour mixed with ink; the tint is the actor's colour, thinned over the row under it.
+  // The word is the actor's color mixed with ink; the tint is the actor's color, thinned over the row under it.
   const word = Number(chip.match(/\n {2}color: color-mix\(in srgb, var\(--actor\) (\d+)%, var\(--ink\)\);/)[1]) / 100;
   const tint = Number(chip.match(/\n {2}background: color-mix\(in srgb, var\(--actor\) (\d+)%, transparent\);/)[1]) / 100;
   const aside = Number(css.match(/\.player-row\.is-aside button \{\s*background: color-mix\(in srgb, var\(--actor-runtime\) (\d+)%, transparent\);/)[1]) / 100;
@@ -131,9 +131,9 @@ test("a role chip keeps its word at 4.5:1 on its tint over every row it stands o
       "accent-pale": set["accent-pale"], "danger-pale": set["danger-pale"], "warn-pale": set["warn-pale"],
       "ok-pale": set["ok-pale"], aside: over(set["actor-runtime"], set.surface, aside) };
     for (const actor of ["you", "model", "tool", "session", "runtime", "error"]) {
-      const colour = set[`actor-${actor}`];
+      const color = set[`actor-${actor}`];
       for (const [name, row] of Object.entries(rows)) {
-        const ratio = contrast(over(colour, set.ink, word), over(colour, row, tint));
+        const ratio = contrast(over(color, set.ink, word), over(color, row, tint));
         assert.ok(ratio >= 4.5, `${theme}: ${actor} on ${name} is ${ratio.toFixed(2)}`);
       }
     }

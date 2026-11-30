@@ -2,7 +2,7 @@
     role="img" aria-labelledby="automatic-title automatic-desc">
   <title id="automatic-title">Source publication survived a lost foreground checkpoint</title><desc id="automatic-desc">A SQLite trigger rejected the new control row. The owned source receipt survives this separate commit.
   The foreground retains five generation turns. A separate summary child overlaps generation four.
-  Source publication, task completion, collection acknowledgement and foreground decisions are separate records.
+  Source publication, task completion, collection acknowledgment and foreground decisions are separate records.
   The figure shows ordering and ownership, without measured durations.</desc>
   <defs><marker id="auto-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
   <path d="M0 0L8 4L0 8" fill="none" stroke="var(--muted,#4a5261)" stroke-width="1.5"/></marker>

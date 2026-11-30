@@ -292,7 +292,7 @@ const subjectOf = (state, boxes, widths) => (state.about ?? []).flatMap(id => {
 });
 
 // Where a scroller that shows `width` from `left`, and scrolls as far as `max`, should stand to keep a frame's focus
-// in view, at least `margin` in from either edge; null where it already does. A span that fits is centred, whole with
+// in view, at least `margin` in from either edge; null where it already does. A span that fits is centered, whole with
 // the parts its lines land in where that fits too; where it is wider than the view, what the frame finishes with is.
 // What the frame finishes with may itself be wider than the view, as a row of a panel is: then its start stands
 // `margin` in from the left, and with it the name of the part it starts in (`head`) where that leaves a third of the
@@ -316,7 +316,7 @@ export const flowOpening = (focus, view) => (focus && followLeft(focus, { ...vie
 
 // Where the view goes for a frame, so what the frame sends is seen to leave: `end`, where it stands once the frame
 // has played (followLeft, or null where it stays), and `start`, where it stands as the frame begins, or null where
-// it goes straight to `end`. Where what travels sets off (`move.source`) would show at `end`, or a view centred on
+// it goes straight to `end`. Where what travels sets off (`move.source`) would show at `end`, or a view centered on
 // both it and the focus would hold them, the view simply goes there; else it starts with the source in view and goes
 // on with what travels to `end`.
 export function followPath(focus, view) {
@@ -373,7 +373,7 @@ export function mountFlowMotion(root) {
   const tag = root.querySelector("[data-flow-tag]");
   const metrics = [...root.querySelectorAll("[data-metric] b")];
 
-  // Where each part of a thing stands within it, so a change that moves or swaps words is told from one of colour.
+  // Where each part of a thing stands within it, so a change that moves or swaps words is told from one of color.
   const shape = (node, box) => {
     if (!node.getClientRects().length) return "";
     const rect = node.getBoundingClientRect();
@@ -414,7 +414,7 @@ export function mountFlowMotion(root) {
     node.after(ghost);
     return ghost;
   }
-  // A thing's new look, fading in from the old one at `delay`: each part of it recoloured, or, where its words move or
+  // A thing's new look, fading in from the old one at `delay`: each part of it recolored, or, where its words move or
   // change, the old thing laid over the new one and faded out while the new one fades in. The thing's own opacity is
   // its caller's: it fades in, travels or dims.
   function restyle(node, was, delay, { glide, emerging = false } = {}) {

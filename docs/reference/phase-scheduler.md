@@ -84,14 +84,14 @@ Event belongs only to that invocation and is never stored.
 | `get(id)`, `attempts()`, `events(id)` | Read checked reservation/receipt evidence without running or recovering work. Checkpoints are digest projections; source task state remains in `DurableTasks`. |
 | `local()`, `wait(timeout=None)` | Observe or wait for this object's Futures. These observations do not prove that a different host's worker stopped. |
 | `reconcile(id, revision, actor=..., reason=...)` | After stopping the owner, reconcile the task/receipt gap and release the reservation without dispatch. A locally live Future blocks reconciliation. |
-| `cancel(task, revision, actor=..., reason=...)` | Commit task cancellation before signalling its local Event. A live handler retains capacity until it exits. |
+| `cancel(task, revision, actor=..., reason=...)` | Commit task cancellation before signaling its local Event. A live handler retains capacity until it exits. |
 | `close(wait=True)` | Stop local admission, signal local invocation Events and optionally join the pool. It writes no task cancellation or recovery. A blocked socket is not forcibly stopped. |
 
 The task journal exposes `journal_id`, passive `tasks()` and
 `invocation(task, running_revision)` reads, and optional
 `advance(..., expected_revision=..., invocation_id=...)` dispatch. These additive
 metadata tables leave task checkpoints and event revisions unchanged. Older
-unlabelled running phases have no scheduler invocation token and need their
+unlabeled running phases have no scheduler invocation token and need their
 own host recovery; they are not adopted by matching a revision.
 
 `local()` reports active/recent Futures, not a durable event archive. A later

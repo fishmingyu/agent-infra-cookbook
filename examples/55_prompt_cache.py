@@ -42,12 +42,12 @@ REPORT: dict[str, str] = {}  # the July report's line for each category
 
 
 def read_receipts(category: str, month: str = "2026-07", include_rejected: bool = False) -> list[dict]:
-    return [{"date": f"{month}-{day:02}", "merchant": merchant, "amount_eur": cents / 100, "itemised": True}
+    return [{"date": f"{month}-{day:02}", "merchant": merchant, "amount_eur": cents / 100, "itemized": True}
             for day, merchant, cents in RECEIPTS.get(category, [])]
 
 
 def read_policy(topic: str) -> str:
-    return f"The policy on {topic}: an itemised receipt is required, and a card statement is not one."
+    return f"The policy on {topic}: an itemized receipt is required, and a card statement is not one."
 
 
 def add_to_report(category: str, amount_eur: float, receipts: int, month: str = "2026-07", note: str = "") -> dict:
@@ -64,7 +64,7 @@ MONTH = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$",
 TOOLS = [
     Tool("read_receipts",
          "Read the receipts of one expense category for one month. Returns a list of receipts, each with its date, "
-         "the merchant, the amount in EUR and whether an itemised receipt is attached. Use it before you total a "
+         "the merchant, the amount in EUR and whether an itemized receipt is attached. Use it before you total a "
          "category or answer a question about one, and never estimate an amount from memory. Receipts that "
          "finance rejected are left out unless include_rejected is true; say so when you include them. A month "
          "with no receipts returns an empty list, which is not an error.",

@@ -28,7 +28,7 @@ function systemFilm() {
   }));
   f.bars.request = request;
   f.bars.kept = kept;
-  // The rule is the app's, set outside the conversation: it takes the app's colour, not the Session's.
+  // The rule is the app's, set outside the conversation: it takes the app's color, not the Session's.
   const head = f.segment("runtime", current.short, 1, { message: { role: "system", content: current.text } });
   const send = () => request.splice(0, request.length, head, ...kept.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);

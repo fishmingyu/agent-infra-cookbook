@@ -183,7 +183,7 @@ test("a pending decision outlives the worker and binds to the call it is for", (
 
 test("a thing the Loop or Tools holds rests under the part's name, never over it", () => {
   // A part named at its top keeps its first 40px for its name: 8 of padding, the mark and the name, and a gap. A
-  // thing is a pill about 24 high, so its centre stands at least 12 under that band.
+  // thing is a pill about 24 high, so its center stands at least 12 under that band.
   for (const id of ["durable", "approvals"]) {
     const markup = flowMarkup(id);
     for (const part of ["loop", "tools"]) {
@@ -294,7 +294,7 @@ function pillBox(body, [x, y]) {
   const words = secret ? strip(body.replace(secret[0], secret[1].length >= secret[2].length ? secret[1] : secret[2]))
     : strip(body);
   const width = words.length * PILL.letter + PILL.edges + (body.includes("is-call") ? PILL.icon : 0);
-  // A row of a tree (`is-tree`) stands from its left edge; any other pill is placed by its centre.
+  // A row of a tree (`is-tree`) stands from its left edge; any other pill is placed by its center.
   return [body.includes("is-tree") ? x : x - width / 2, y - PILL.height / 2, width, PILL.height];
 }
 const meets = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;

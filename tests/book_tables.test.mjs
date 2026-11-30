@@ -69,7 +69,7 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   }
 });
 
-test("a row's tone colours its verdict's lead, in the column the table names", () => {
+test("a row's tone colors its verdict's lead, in the column the table names", () => {
   const table = { title: "T", columns: ["Trial", "Outcome", "Note"], toneColumn: "Outcome",
     rows: [["1", "**Passed**: on the first try", "**fine**"], ["2", "**Failed**", "plain"]], rowTones: ["ok", "bad"] };
   const markup = tableOf(table);
@@ -194,7 +194,7 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.equal(nameShare({ ...argued, rows: argued.rows.map(([, ...rest]) => [claim, ...rest]) }), 26);
 });
 
-test("a table's footer is its conclusion under it, labelled, its source in a small line, or a total in each column", () => {
+test("a table's footer is its conclusion under it, labeled, its source in a small line, or a total in each column", () => {
   const rows = [["A", "**x**", "y"]];
   const conclusion = tableOf({ title: "T", columns: ["", "One", "Two"], rows, footer: ["Choose", "**One** when it fits."] });
   // The conclusion is the table's last row group, one cell across every column: its label over its text.
@@ -204,7 +204,7 @@ test("a table's footer is its conclusion under it, labelled, its source in a sma
   const css = read("lesson-resources.css");
   assert.match(rule(css, ".resource-conclusion"), /border-radius: var\(--radius\);\s*background:/);
   assert.match(rule(css, ".resource-conclusion > p"), /font: 400 var\(--text-body\) \/ 1\.55 var\(--sans\);/);
-  // A footer labelled "Source" is the citation the rows come from, not what they add up to: a small line under the
+  // A footer labeled "Source" is the citation the rows come from, not what they add up to: a small line under the
   // table, its label at 600, in the muted text of a row's detail (R9C-02).
   const source = tableOf({ title: "T", columns: ["Index", "Misses"], rows: [["A", "5.7%"]],
     footer: ["Source", "Anthropic, [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024"] });
@@ -241,6 +241,6 @@ test("a row's detail is a size smaller and never under 11px, and every text styl
   const css = read("lesson-resources.css");
   assert.match(rule(css, ":is(.resource-table tbody th, .resource-terms dt) .row-detail"), /font: 400 var\(--text-xs\)/);
   assert.match(read("tokens.css"), /--text-xs: 13px;/);
-  // The cell detail's colour is mixed from ink and muted, both of which pass 4.5:1 on every surface, so it does too.
+  // The cell detail's color is mixed from ink and muted, both of which pass 4.5:1 on every surface, so it does too.
   assert.match(rule(css, ":is(.resource-table, .resource-terms)"), /--detail: color-mix\(in oklab, var\(--ink\) \d+%, var\(--muted\)\);/);
 });

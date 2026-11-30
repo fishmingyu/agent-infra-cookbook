@@ -38,7 +38,7 @@ const marker = (tool) => (text) => text.replace(new RegExp(`\\b(?:${tool}|sum)\\
 const matched = marker("add");
 const highlighted = (text, python = false, mark = matched) => (python ? highlightPython : highlightJSON)(text, mark);
 
-// `boxes` puts a line in a box of its part's colour: the line's number to the classes it takes.
+// `boxes` puts a line in a box of its part's color: the line's number to the classes it takes.
 const code = (text, python = false, focus = [], boxes = () => ({}), mark = matched) => {
   const lines = text.split("\n"), boxed = boxes(lines);
   return `<pre class="${python ? "tw-python" : "tw-json"}"><code>${lines.map((line, index) =>
@@ -51,7 +51,7 @@ const json = (value, boxes, mark) => code(JSON.stringify(value, null, 2)
   .replace(/\{\n\s+("\w+": \{ "type": "\w+" \})\n\s+\}/g, "{ $1 }")
   .replace(/\[\n\s+((?:"\w+",\n\s+)*"\w+")\n\s+\]/g, (_, names) => `[${names.replace(/,\n\s+/g, ", ")}]`),
   false, [], boxes, mark);
-// The three things Tools holds for a tool, each in a colour of its own, on a tool's card and in its definition: a
+// The three things Tools holds for a tool, each in a color of its own, on a tool's card and in its definition: a
 // box on the card and the same box around the lines of the definition that say it.
 const PARTS = [["name", "is-name"], ["description", "is-does"], ["parameters", "is-takes"]];
 const definitionBoxes = (lines) => Object.fromEntries(PARTS.flatMap(([key, tone]) => {

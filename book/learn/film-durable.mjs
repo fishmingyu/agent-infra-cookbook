@@ -39,7 +39,7 @@ function durableFilm({ replay = "never" } = {}) {
     size: "+1 input",
   });
   f.event("loop", "resume(agent) → request #1", "resume() wires the session and its checkpoint into the agent’s loop. Opening the file ran nothing.");
-  f.event("model", 'record_order(operation_id="order-41")', "One call, with a key the backend can use to recognise a repeat.");
+  f.event("model", 'record_order(operation_id="order-41")', "One call, with a key the backend can use to recognize a repeat.");
   journal.push(f.segment("session", "b1 intent", 1));
   f.event("session", `begin · batch b1 · call_1 replay_safe=${Number(safe)}`, "The assistant message and offered schemas are stored before any handler. replay_safe is frozen as admitted.", {
     tag: "journal",
@@ -135,7 +135,7 @@ function durableFilm({ replay = "never" } = {}) {
     });
   } else {
     backend.push(f.segment("error", "order #41 again", 1));
-    f.event("tool", "INSERT order #41 · row 2 · committed", "Nothing at the backend recognises the repeat. The second insert is a second order.", {
+    f.event("tool", "INSERT order #41 · row 2 · committed", "Nothing at the backend recognizes the repeat. The second insert is a second order.", {
       tag: "backend",
       line: 6,
       size: "+1 order",

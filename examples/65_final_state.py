@@ -198,9 +198,9 @@ def wilson(passed: float, n: int, z: float = 1.96) -> tuple[float, float]:
     """The 95% Wilson interval of a pass rate: the rates that `passed` of `n` independent trials leave plausible.
 
     `passed` may be a mean rate times n, as when each task counts once."""
-    centre = (passed + z * z / 2) / (n + z * z)
+    center = (passed + z * z / 2) / (n + z * z)
     spread = z * math.sqrt(passed * (n - passed) / n + z * z / 4) / (n + z * z)
-    return max(0.0, centre - spread), min(1.0, centre + spread)
+    return max(0.0, center - spread), min(1.0, center + spread)
 
 
 def moved_all(files: dict[str, str]) -> dict[str, str]:

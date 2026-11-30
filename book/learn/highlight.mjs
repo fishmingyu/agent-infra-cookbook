@@ -1,6 +1,6 @@
 // One rule for the code the book shows, wherever it appears: a key, a string, a number or literal, a keyword,
-// a defined name and a comment each have one colour; everything else keeps the text colour. styles.css holds the
-// colours.
+// a defined name and a comment each have one color; everything else keeps the text color. styles.css holds the
+// colors.
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 
@@ -36,11 +36,11 @@ export function highlightJSON(source, inside = (text) => text) {
 export const hangStyle = (line) => ` style="--hang:${line.match(/^ */)[0].length}"`;
 
 // Code set a line to a block, each wrapping two places in from its own start, so a wrapped part never reads as a
-// line of its own. `highlight` colours one line.
+// line of its own. `highlight` colors one line.
 export const hangingLines = (source, highlight = highlightJSON) => source.split("\n").map((line) =>
   `<span class="code-hang"${hangStyle(line)}>${highlight(line) || " "}</span>`).join("");
 
-// Coloured compact JSON, as an SSE line or an event carries it, with a break point after each comma outside a tag and
+// Colored compact JSON, as an SSE line or an event carries it, with a break point after each comma outside a tag and
 // after a key's colon, so it wraps between its fields, or between a key and its value, and never inside a name.
 // Where code may wrap, in a row's label, a figure's row or a film's code: after an opening bracket, at a dot between
 // names, after a comma with no space after it and after a slash between a path's names, so

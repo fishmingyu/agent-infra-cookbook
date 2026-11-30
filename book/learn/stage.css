@@ -113,7 +113,7 @@
 /* A planned bar is opaque, so the time grid does not run through it. */
 .schedule-bar[data-reveal][aria-hidden="true"] .schedule-elapsed { background: var(--surface); }
 
-/* Forced colours draw the stage's edge as a line, since its box-shadow is dropped. */
+/* Forced colors draw the stage's edge as a line, since its box-shadow is dropped. */
 @media (forced-colors: active) {
   :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
 }

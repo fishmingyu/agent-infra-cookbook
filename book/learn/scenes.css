@@ -1,4 +1,4 @@
-/* Figure colours read the page's tokens; the home map's own stylesheet falls back to the light values. */
+/* Figure colors read the page's tokens; the home map's own stylesheet falls back to the light values. */
 :root {
   --fig-bg: var(--surface);
   --fig-ink: var(--ink);
@@ -26,8 +26,8 @@
   --fig-warn: var(--warn);
   --fig-warn-pale: var(--warn-pale);
   --fig-series-ink: var(--series-ink);
-  /* The home map colours a part by what it deals with: what you supply, the model, tools, storage. Each has the
-     actor's colour for its mark, a pale ground and a soft outline. */
+  /* The home map colors a part by what it deals with: what you supply, the model, tools, storage. Each has the
+     actor's color for its mark, a pale ground and a soft outline. */
   --fig-you: var(--actor-you);
   --fig-you-pale: color-mix(in srgb, var(--actor-you) 9%, var(--surface));
   --fig-you-line: color-mix(in srgb, var(--actor-you) 45%, var(--surface));
@@ -50,7 +50,7 @@
   --fig-group-line: var(--line-strong);
 }
 /* On the dark surface a 9% tint is still near black, so a part's hue would show in its outline alone. The dark theme
-   mixes more of the colour into the fill and the outline. Blue takes less in its fill than violet, so the two stand
+   mixes more of the color into the fill and the outline. Blue takes less in its fill than violet, so the two stand
    apart; its outline takes more, since the dark theme's blue is a step darker than the other hues. */
 :root[data-theme="dark"] {
   --fig-you-pale: color-mix(in srgb, var(--actor-you) 20%, var(--surface));
@@ -62,7 +62,7 @@
   --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 20%, var(--surface));
   --fig-tool-line: color-mix(in srgb, var(--actor-tool) 56%, var(--surface));
   --fig-tool-active: color-mix(in srgb, var(--actor-tool) 28%, var(--surface));
-  /* The tool colour stands under 4.5:1 on that fill, so its words there are in ink. */
+  /* The tool color stands under 4.5:1 on that fill, so its words there are in ink. */
   --fig-tool-on-active: var(--ink);
   --fig-store-pale: color-mix(in srgb, var(--actor-session) 22%, var(--surface));
   --fig-store-line: color-mix(in srgb, var(--actor-session) 56%, var(--surface));
@@ -165,7 +165,7 @@
   align-self: stretch;
   display: grid;
 }
-/* The item shown stands on a block of colour with no outline. When another is chosen the block travels to it:
+/* The item shown stands on a block of color with no outline. When another is chosen the block travels to it:
    the edge on the side it is going to leaves first and the other follows, so it stretches and then settles. */
 .map-stage-box {
   --top: calc((var(--over) + var(--row) * (var(--at) + 0.5)) / var(--all) * 100% - 20px);

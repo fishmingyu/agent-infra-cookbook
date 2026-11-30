@@ -25,7 +25,7 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   for (const name of ["add", "multiply", "get_json", "read_json"]) assert.ok(text(states[0]).includes(name), name);
   assert.match(text(states[0]), /Add two finite numbers\.[\s\S]*a: number/);
   assert.ok(!/def |import |ToolRegistry|kept by|sent to the model/.test(text(states[0])));
-  // A tool's name, what it is for and its parameters each sit in a box of one colour, on all three cards and
+  // A tool's name, what it is for and its parameters each sit in a box of one color, on all three cards and
   // around the lines of the definition that say the same thing: one line, one line, and the whole parameters block.
   // The definition shown is the first in its pane; the others under it are unseen.
   const seen = states[0].panes.split('<div class="is-unseen"')[0];
@@ -133,7 +133,7 @@ test("a film's code wraps under its line's start where a row may wrap, never ins
   // `messages.extend(run_calls(` / `response))`, hanging under its own start.
   assert.equal(codeMarkup(["    messages.extend(run_calls(response))"]),
     '<span class="player-line" data-line="0" style="--hang:4">    messages.<wbr>extend(<wbr>run_calls(<wbr>response))</span>');
-  // The break points never reach the colours: a keyword, a string and a defined name keep their spans.
+  // The break points never reach the colors: a keyword, a string and a defined name keep their spans.
   assert.equal(codeMarkup(['if self.ok("a.b"):']),
     '<span class="player-line" data-line="0" style="--hang:0"><span class="syntax-keyword">if</span> self.<wbr>ok(<wbr>' +
     '<span class="syntax-string">&quot;a.<wbr>b&quot;</span>):</span>');
@@ -218,7 +218,7 @@ test("the system film puts one rule in front of each request and never in the se
   assert.equal(posts.length, 2);
   for (const post of posts) {
     const [head, ...rest] = post.bars.request;
-    assert.equal(head.actor, "runtime", "the rule is the first segment of the request, in the app's colour");
+    assert.equal(head.actor, "runtime", "the rule is the first segment of the request, in the app's color");
     assert.equal(head.label, "one sentence");
     assert.equal(head.message.content, "Answer in one sentence.");
     assert.deepEqual(labels(rest), labels(post.bars.kept));

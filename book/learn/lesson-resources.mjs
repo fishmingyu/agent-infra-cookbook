@@ -13,8 +13,8 @@ import { emphasis, plain } from "./text.mjs";
 // of a still figure, under their heading.
 const headingId = title => "resource-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// A row's tone (`rowTones`, ok or bad) colours the verdict in one column, which the table names by its heading
-// (`toneColumn`); a table that names none colours its last. So a verdict has one colour in every lesson.
+// A row's tone (`rowTones`, ok or bad) colors the verdict in one column, which the table names by its heading
+// (`toneColumn`); a table that names none colors its last. So a verdict has one color in every lesson.
 export const toneColumn = (block) => {
   const at = block.toneColumn === undefined ? block.columns.length - 1 : block.columns.indexOf(block.toneColumn);
   if (at < 1) throw new Error(`${block.title}: no column named ${block.toneColumn} to tone`);
@@ -94,7 +94,7 @@ export function nameShare(block) {
 }
 
 // A table's verdict column: a short answer in each row, beside a column of sentences that gives its grounds, as
-// "Holds?" beside "Evidence". It is the column the rows' tones colour (`toneColumn`), or else one whose every cell is
+// "Holds?" beside "Evidence". It is the column the rows' tones color (`toneColumn`), or else one whose every cell is
 // a lead alone, where each cell is a lead of a few words (24 characters or fewer) and at most a detail as short. A
 // verdict and its grounds are no alternatives, so the verdict need not stand as wide as its grounds. A table of one
 // value column, or of values that are all a few words (`compactValues`), has none: its values compare at one width.
@@ -138,7 +138,7 @@ export const compactValues = (block) => [...block.rows, ...(block.footer?.length
 // A table of three or more columns stacks on a phone (lead-ins.css): each row stands as a block under its name,
 // each value under the name of its column, which `data-label` carries; where every value is a few words
 // (`is-compact`), two stand side by side. A footer of two cells is the table's conclusion, its label over its text,
-// in one cell across the table, or, labelled "Source", the citation its rows come from, a small line under it; a
+// in one cell across the table, or, labeled "Source", the citation its rows come from, a small line under it; a
 // footer of more cells is a total, one in each column.
 
 function comparison(block) {
@@ -169,16 +169,16 @@ function comparison(block) {
     </div></section>`;
 }
 
-// A part's code, coloured. Compact JSON has no space to wrap at, so where a phone wraps a line (lesson-resources.css)
+// A part's code, colored. Compact JSON has no space to wrap at, so where a phone wraps a line (lesson-resources.css)
 // it breaks after a comma, between one field and the next, never inside a number or a name.
 // Each line wraps under its own start (hangingLines), as the book's other code does.
-const coloured = (code, language) => hangingLines(code, language === "python" ? highlightPython
+const colored = (code, language) => hangingLines(code, language === "python" ? highlightPython
   : (line) => highlightJSON(line).replace(/,(?![^<]*>)/g, ",<wbr>"));
 
 function specimen(block) {
   const parts = block.parts.map(({ label, mark: part, lines = [], code, language }) => {
     return `<div class="resource-part"><h3>${part ? mark(part) : ""}${emphasis(label)}</h3>
-      ${code ? `<pre><code>${coloured(code, language)}</code></pre>` : ""}
+      ${code ? `<pre><code>${colored(code, language)}</code></pre>` : ""}
       ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
   }).join("");
   return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">
@@ -191,7 +191,7 @@ function specimen(block) {
 const SQUARE = 40;
 function floorPlan(floor, { ends = {}, blocks = 0, path = null }) {
   const [w, h] = [floor[0].length, floor.length];
-  const centre = ([x, y]) => `${x * SQUARE + SQUARE / 2},${y * SQUARE + SQUARE / 2}`;
+  const center = ([x, y]) => `${x * SQUARE + SQUARE / 2},${y * SQUARE + SQUARE / 2}`;
   // The squares and their names first, then the blocks and the route, and the ends last, over the route they end.
   const squares = floor.flatMap((row, y) => [...row].map((mark, x) => `<rect class="floor-square${
     mark === "#" ? " is-wall" : ""}" x="${x * SQUARE}" y="${y * SQUARE}" width="${SQUARE}" height="${SQUARE}"/>${
@@ -209,8 +209,8 @@ function floorPlan(floor, { ends = {}, blocks = 0, path = null }) {
     h * SQUARE}"/>`).join("") + across(h, SQUARE).map((y) => `<line class="floor-block" x1="0" y1="${y}" x2="${
     w * SQUARE}" y2="${y}"/>`).join("") : "";
   // The route that arrived, with a small dot where it turns, so its corners do not read as routes of their own.
-  const route = path ? `<polyline class="floor-route" points="${path.map(centre).join(" ")}"/>${path.slice(1, -1)
-    .map((point) => `<circle class="floor-turn" cx="${centre(point).split(",")[0]}" cy="${centre(point).split(",")[1]}"
+  const route = path ? `<polyline class="floor-route" points="${path.map(center).join(" ")}"/>${path.slice(1, -1)
+    .map((point) => `<circle class="floor-turn" cx="${center(point).split(",")[0]}" cy="${center(point).split(",")[1]}"
       r="4"/>`).join("")}` : "";
   return `<svg class="floor-plan" viewBox="-1 -1 ${w * SQUARE + 2} ${h * SQUARE + 2}" aria-hidden="true">${squares}${
     lines}${route}${counts}</svg>`;

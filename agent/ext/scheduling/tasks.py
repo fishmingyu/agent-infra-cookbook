@@ -274,7 +274,7 @@ class DurableTasks:
         return after
 
     def invocation(self, task_id, revision) -> str | None:
-        """Read a running claim's host identity; None also describes legacy or unlabelled invocations.
+        """Read a running claim's host identity; None also describes legacy or unlabeled invocations.
 
         The claim is committed atomically with its started event, before the callback. This is identity
         evidence, not authentication or proof that the invocation stopped. No task is run or recovered.

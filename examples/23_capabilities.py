@@ -1,7 +1,7 @@
 """Phase 15, offline: Ada's rule lets run_command start only sh and cat. `curl example.com` is refused before
 anyone is asked; `sh setup.sh` passes, Ada approves it, and both its writes land, one outside the project: the rule
 read only the call. With `--page` the run is the hotel's instead: the model reads its invoice page, whose text comes
-back labelled untrusted data; the upload it orders is refused by the same rule, and `cat > draft.md` passes. The
+back labeled untrusted data; the upload it orders is refused by the same rule, and `cat > draft.md` passes. The
 rule reads the command's text, so `sh -c "curl …"` would carry the upload past it: sh is a program Ada may run. Add
 `--sandbox auto` to run the commands in bubblewrap or Seatbelt where one is available, and nobody is asked; without
 one, Ada is asked.
@@ -93,8 +93,8 @@ with tempfile.TemporaryDirectory(dir=Path.home(), prefix=".cookbook-capabilities
         asked = "yes" if call["id"] in approvals else "no"
         print(f"  permissions: {'allowed' if allowed else 'refused'}; asked: {asked}")
         print(f"  -> {replies[call['id']]}")
-    labelled = [call["function"]["name"] for call in calls if "untrusted-data" in replies[call["id"]]]
-    print("labelled untrusted-data:", ", ".join(labelled) or "nothing")
+    labeled = [call["function"]["name"] for call in calls if "untrusted-data" in replies[call["id"]]]
+    print("labeled untrusted-data:", ", ".join(labeled) or "nothing")
     print("written in project/:", ", ".join(sorted(path.name for path in project.iterdir()
                                                    if path.name not in ("setup.sh", "july.csv"))))
     print("written outside it:", ", ".join(str(path.relative_to(project.parent))

@@ -94,7 +94,7 @@ test("a null agent scores nothing however many checkpoints it meets, and the tab
     "Which provider?", "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?", "Who ran it?"]);
   const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
   assert.match(row("Which agent harness?"), /29\.9 points/);
-  assert.match(row("Which provider?"), /quantisation and context limits/);
+  assert.match(row("Which provider?"), /quantization and context limits/);
   assert.match(row("what interval?"), /61% to 100% over trials, 34% to 100% over tasks/);
 });
 

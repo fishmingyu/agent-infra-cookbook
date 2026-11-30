@@ -131,7 +131,7 @@
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
 }
-/* On a phone a lean head stacks, centred; its setting keeps the head's width, so options that do not fit wrap under
+/* On a phone a lean head stacks, centered; its setting keeps the head's width, so options that do not fit wrap under
    their name instead of spilling past both edges. */
 @media (max-width: 720px) {
   .player-head.is-lean .player-settings {
@@ -307,7 +307,7 @@
   box-shadow: inset 0 0 0 1px var(--actor);
 }
 /* What a request read from its provider's cache, as Prompt Caching plays it: a bracket under the track from its start
-   to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colours. */
+   to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colors. */
 .player-track:is(.has-cache, .can-cache) {
   margin-bottom: 12px;
 }
@@ -338,7 +338,7 @@
   color: var(--actor-you);
 }
 
-/* Each actor sets the two colours its marks read. */
+/* Each actor sets the two colors its marks read. */
 .actor-you {
   --actor: var(--actor-you);
   --actor-fill: var(--actor-you-fill);
@@ -472,7 +472,7 @@
     opacity: 0;
   }
 }
-/* A role chip: its word in the actor's colour a step towards `ink`, darker in light and lighter in dark, on a tint of
+/* A role chip: its word in the actor's color a step towards `ink`, darker in light and lighter in dark, on a tint of
    the actor. A chip often stands on a row with a fill of its own (a selected row, a failed one, a sunken lead-in row),
    and the word keeps 4.5:1 on every one of them in both themes. */
 .player-chip {
@@ -499,7 +499,7 @@
   color: var(--faint);
 }
 /* A Tool, Confirmation or Subagent line: in the chip's column, the icon of what it is and who it is, in the actor's
-   colour with no fill, so it reads apart from a message; its status stands at the row's end. */
+   color with no fill, so it reads apart from a message; its status stands at the row's end. */
 .player-who {
   justify-self: start;
   display: inline-flex;

@@ -18,7 +18,7 @@ export const REPORT_SCHEMA = {
 export const REPORT = { title: "Travel report", total: 125 };
 export const REPORT_REQUEST = {
   model: "your-model",
-  messages: [{ role: "user", content: "Summarise travel costs: train $80 and hotel $45." }],
+  messages: [{ role: "user", content: "Summarize travel costs: train $80 and hotel $45." }],
   response_format: { type: "json_schema", json_schema: { name: "report", strict: true, schema: REPORT_SCHEMA } },
 };
 export function answerTool(schema) {
@@ -184,11 +184,11 @@ export function toolLayout(width = 824) {
     spot: { interface: [0, 0], loop: [0, 96], tools: [right, 96], client: [0, 192], model: [right, 192] } };
 }
 const WIDE = toolLayout();
-const centre = (id, layout = WIDE) => [layout.spot[id][0] + layout.part / 2, layout.spot[id][1] + 22];
+const center = (id, layout = WIDE) => [layout.spot[id][0] + layout.part / 2, layout.spot[id][1] + 22];
 const at = ([x, y]) => `translate(calc(${x}px - 50%), calc(${y}px - 50%))`;
 /** The way a step's box travels: its length, and each part it passes with how far along that is, 0 to 1. */
 export function carryWay(frame, layout = WIDE) {
-  const points = frame.path.map(id => centre(id, layout));
+  const points = frame.path.map(id => center(id, layout));
   const lengths = points.slice(1).map(([x, y], index) => Math.hypot(x - points[index][0], y - points[index][1]));
   const length = lengths.reduce((sum, value) => sum + value, 0);
   let gone = 0;
@@ -197,7 +197,7 @@ export function carryWay(frame, layout = WIDE) {
 }
 // Where the box stands when a step is shown without motion: on the last arrow of its way.
 const carryRest = (frame, layout = WIDE) => {
-  const [[ax, ay], [bx, by]] = frame.path.slice(-2).map(id => centre(id, layout));
+  const [[ax, ay], [bx, by]] = frame.path.slice(-2).map(id => center(id, layout));
   return [(ax + bx) / 2, (ay + by) / 2];
 };
 // A step lasts as long as its box travels, and then holds.

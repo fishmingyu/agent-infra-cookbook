@@ -52,7 +52,7 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*max-width: 100cqw/);
   assert.match(css, /\.flow-timeline \{[^}]*container-type: inline-size/);
   assert.match(lessonDiagramMarkup("planning"), /<p class="flow-stage-now" aria-hidden="true">[^<]+<\/p><\/div>/);
-  // Where the numbers stand alone, the current name starts under its own number, held inside the track, never centred
+  // Where the numbers stand alone, the current name starts under its own number, held inside the track, never centered
   // under a number that is not current.
   assert.match(timeline, /now\.style\.left = `\$\{Math\.min\(Math\.max\(at, 0\), track\.clientWidth - now\.offsetWidth\)\}px`/);
   assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*left: 0;[^}]*text-align: left/);
@@ -105,7 +105,7 @@ test("a lesson diagram's foot lays every sentence it says unseen in one cell, so
   }
 });
 
-test("every card keeps an edge in forced colours, where its shadow is not drawn", async () => {
+test("every card keeps an edge in forced colors, where its shadow is not drawn", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
   const folder = new URL("../book/learn/", import.meta.url);
   const rules = (name) => [...readFileSync(new URL(name, folder), "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)];

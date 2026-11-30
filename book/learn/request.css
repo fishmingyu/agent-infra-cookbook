@@ -196,7 +196,7 @@
 /* A help button's ring hugs the round button, so it stands clear of the words on either side of it. */
 .request-page .rq-help-trigger:focus-visible { outline-offset: 0; }
 /* A choice of message: the browser's own control is drawn flat, as a field of the form, with a chevron of the book's
-   icons at its end. The chevron is a mask, so it takes its colour from the tokens. */
+   icons at its end. The chevron is a mask, so it takes its color from the tokens. */
 .rq-select { position: relative; display: block; }
 .rq-select > select { appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
   border-radius: var(--radius); box-shadow: 0 1px 2px var(--hover); transition: border-color 120ms ease-out;
@@ -247,7 +247,7 @@
   gap: 6px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 0; }
 .rq-metrics div { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rq-metrics div > span:first-child, .rq-metrics output { font-size: var(--text-xs); }
-/* Elapsed and Tokens say how they are counted with a help button, as the form's options do; it stands centred on
+/* Elapsed and Tokens say how they are counted with a help button, as the form's options do; it stands centered on
    the line and takes no more of the row's height than the words. */
 .rq-metrics .rq-hint { align-self: center; margin-block: -3px; }
 /* Where the reply's column is too narrow for the four measurements on one line, they stand two by two, in two

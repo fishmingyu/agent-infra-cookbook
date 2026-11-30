@@ -55,7 +55,7 @@ def roles(ran=None):
     ran = [] if ran is None else ran
     def read_policy():
         ran.append("read_policy")
-        return "Hotel refunds need an itemised receipt."
+        return "Hotel refunds need an itemized receipt."
     def add_to_draft(text):
         ran.append("add_to_draft")
         return {"month": "July", "lines": 1}
@@ -89,7 +89,7 @@ def test_the_next_request_carries_the_new_roles_section_and_tools_over_the_same_
     assert second["tools"] == third["tools"] == ["read_policy", "transfer_to_triage", "transfer_to_writer"]
     # The history goes on as it was: the request, the transfer call and its result, nothing replaced.
     assert second["messages"][1:] == [*first["messages"][1:], *result.messages[2:4]]
-    assert results(result.messages) == [{"from": "triage", "to": "policy"}, "Hotel refunds need an itemised receipt."]
+    assert results(result.messages) == [{"from": "triage", "to": "policy"}, "Hotel refunds need an itemized receipt."]
     assert result.extension_state["handoffs"] == {"active": "policy", "handoffs": 1, "user_requests": 1}
 
 

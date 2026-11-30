@@ -11,7 +11,7 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 
 ## Summary
 
-| Benchmark | Made by, date | A task | Grader | Size | Leakage defence | State in Nov 2026 |
+| Benchmark | Made by, date | A task | Grader | Size | Leakage defense | State in Nov 2026 |
 | --- | --- | --- | --- | --- | --- | --- |
 | SWE-bench | Jimenez, Yang et al., Oct 2023 | issue + Python repo at base commit → patch | FAIL_TO_PASS and PASS_TO_PASS tests in Docker | 2,294 (Lite 300) | none | superseded |
 | SWE-bench Verified | OpenAI, Aug 2024 | the same, human-screened | the same | 500 | none | dropped by OpenAI (Feb 2026); Epoch: Flawed |
@@ -25,12 +25,12 @@ setting. A date is the source's own. Where a page has no date, the entry says so
 | Aider Polyglot | Aider, Dec 2024 | Exercism exercise | unit tests | 225 | none | saturated (88%) |
 | DeepSWE | Datacurve, Jul 2026 | original feature tasks | hand-written verifiers | 113 | never upstreamed | Epoch: Flawed |
 | FrontierCode | Cognition, Jun 2026 | real repo task + guidelines | maintainer rubric: blockers, tests, scope, LLM review | 150 | unreleased | in vendor tables |
-| ProgramBench | Yang, Press et al., May 2026 | binary + docs → rebuild it | fuzzed behavioural tests | 200 | — | unsolved (3%) |
+| ProgramBench | Yang, Press et al., May 2026 | binary + docs → rebuild it | fuzzed behavioral tests | 200 | — | unsolved (3%) |
 | OSWorld / -Verified / 2.x | XLANG, Apr 2024 / Jul 2025 / Jun 2026 | instruction + Ubuntu VM, pyautogui | evaluator scripts on final VM state; 2.x weighted checkpoints | 369 / 361 / 108 | 2.x assets gated | Verified saturated; 2.1 Flawed |
 | WebArena, VisualWebArena | CMU, 2023 / 2024 | self-hosted sites | state checks + string match + LLM judge | 812 / 910 | none | Verified version drops the judge |
 | Online-Mind2Web, WebVoyager | OSU 2025, Tencent 2024 | live websites | LLM judge | 300 / 643 | task refresh | WebVoyager saturated |
 | BrowseComp | OpenAI, Apr 2025 | hard-to-find fact | model grader of equivalence | 1,266 | canary, encrypted answers | answer key decrypted by an agent |
-| AndroidWorld | Google, May 2024 | parameterised app tasks | success-check code on device state | 116 | random parameters | saturated |
+| AndroidWorld | Google, May 2024 | parameterized app tasks | success-check code on device state | 116 | random parameters | saturated |
 | τ-bench / τ²-bench | Sierra, Jun 2024 / Jun 2025 | simulated user, policy, DB tools | final DB state vs goal, and the facts a reply must give; pass^k | 50 per domain | none | many tasks repaired |
 | GAIA / Gaia2 | Meta + HF, Nov 2023 / Sep 2025 | question needing tools / simulated phone | quasi-exact answer / write actions vs oracle | 466 / 800 | 300 test answers withheld | GAIA saturated (92%) |
 | METR time horizon | METR, Mar 2025 | software tasks timed on humans | task scorers, logistic fit | 228 | private tasks | "above 16 h unreliable" |
@@ -202,7 +202,7 @@ at 81.8% (partial credit), and no SWE-bench. OpenAI's [GPT-6.1 Sol post](https:/
 **GAIA** ([arXiv 2311.12983](https://arxiv.org/abs/2311.12983)).
 - Withholds test answers.
 - 27 of the 165 validation tasks are defective ([GAIA-Verified](https://huggingface.co/datasets/anivenu/gaia-verified)).
-- RDI scored about 98% from public answers plus a lax normaliser.
+- RDI scored about 98% from public answers plus a lax normalizer.
 
 **METR time horizon** ([arXiv 2503.14499](https://arxiv.org/abs/2503.14499);
 [TH1.1](https://metr.org/blog/2026-01-29-time-horizon-1-1/), Jan 2026).

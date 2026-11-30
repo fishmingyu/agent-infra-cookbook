@@ -134,7 +134,7 @@ test("a completed lesson fills its tab, a stage counts its completed lessons, an
   assert.equal(stageCount(["safety", "capabilities"], "Safety and Permissions "), "0/3");
   assert.equal(stageCount(["safety", "capabilities", "sandbox"], "Safety and Permissions "), "1/3");
   assert.equal(stageCount([], "All "), `0/${Number(lessonNumber(pages, pages.at(-1)).slice(0, 2))}`);
-  // The key names a filled tab "completed", in the fifth column of the colours' row; before any lesson is done it
+  // The key names a filled tab "completed", in the fifth column of the colors' row; before any lesson is done it
   // keeps that cell unseen.
   assert.match(map, /Legend: [^<]*your code, completed/);
   assert.match(map, /<li data-key="completed" style="--row:2;--column:5">/);

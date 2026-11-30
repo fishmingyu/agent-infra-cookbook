@@ -13,11 +13,11 @@ const STEERING_CODE = [
 
 // examples/38_interactive_inputs.py: "Read both sources" is saved and delivered while the agent is idle, then the
 // journal is reopened and run. Request 1 asks for read_a and read_b; while read_a runs the user steers ("Keep the
-// answer brief") and queues a follow-up ("Summarise the answer"). With `mode` "follow_up" the second input is queued
+// answer brief") and queues a follow-up ("Summarize the answer"). With `mode` "follow_up" the second input is queued
 // as a follow-up instead, as a counterfactual. Sizes are illustrative tokens.
 const ASK = "Read both sources";
 const STEER = "Keep the answer brief";
-const FOLLOW = "Summarise the answer";
+const FOLLOW = "Summarize the answer";
 
 function steeringFilm({ mode = "steering" } = {}) {
   const steering = mode === "steering";

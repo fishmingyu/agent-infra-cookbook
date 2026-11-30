@@ -69,7 +69,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.match(leadSections("compaction")[0].note, /a hundred thousand tokens to a million/);
   assert.doesNotMatch(leadSections("compaction")[0].note, /GPT|Gemini|Claude/);
   // The window and the request that outgrows it are one section and one picture: three requests on one scale,
-  // each message in its role's colour, and no row named by a count of turns.
+  // each message in its role's color, and no row named by a count of turns.
   const [window, compaction] = leadSections("compaction").filter((section) => section.figure?.includes("sf-"));
   assert.deepEqual([window.title, compaction.title], ["Context window", "Compaction"]);
   assert.equal(window.figure.split('class="sf-bar-row"').length - 1, 3);
@@ -221,10 +221,10 @@ test("a lesson defines the words its figure uses before the figure", () => {
     .test(leadSections(id)[at].figure);
   assert.ok(inside("mcp", 1, "Tools") && inside("discovery", 1, "Tools"));
   assert.ok(inside("revisions", 0, "Knowledge") && inside("revisions", 1, "Knowledge"));
-  // Every kind of part a bar is cut into has a colour.
+  // Every kind of part a bar is cut into has a color.
   const kinds = new Set([...["compaction", "retrieval", "discovery"].flatMap((id) => leadSections(id))
     .flatMap((section) => [...(section.figure || "").matchAll(/class="sf-seg is-([a-z]+)/g)].map((m) => m[1]))]);
-  for (const kind of kinds) assert.ok(css.includes(`.sf-seg.is-${kind}`), `no colour for a bar's "${kind}"`);
+  for (const kind of kinds) assert.ok(css.includes(`.sf-seg.is-${kind}`), `no color for a bar's "${kind}"`);
   // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
   // and its parameters, and the server's named for where they come from.
   const seen = leadSections("mcp")[1].figure;

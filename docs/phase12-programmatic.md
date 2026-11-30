@@ -106,14 +106,14 @@ Each was read on 27 November 2026; a claim above goes no further than its source
   26 September 2025. MCP tools become a TypeScript API with doc comments from their schemas.
   The agent gets one tool that runs TypeScript in a V8 isolate loaded through the Worker
   Loader API. `fetch()` and `connect()` throw, and the code reaches each MCP server through a
-  binding that is already authorised, so it cannot leak a key. The logs go back to the agent.
+  binding that is already authorized, so it cannot leak a key. The logs go back to the agent.
   The post argues that models have seen far more code than tool calls. It says nothing of
   errors or partial effects.
 - Anthropic, [Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp),
   4 November 2025. Tools as a tree of TypeScript files (`servers/google-drive/getDocument.ts`)
   that the agent lists and reads as needed, or finds with a `search_tools` tool; loading only
   the definitions it needs took one example from 150,000 tokens to 2,000. Code filters data
-  first ("five rows instead of 10,000"), can tokenise personal data before the model sees it,
+  first ("five rows instead of 10,000"), can tokenize personal data before the model sees it,
   and can save working code as a skill. Running agent-written code needs sandboxing, resource
   limits and monitoring. It names Cloudflare's Code Mode as similar findings.
 - Anthropic, [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/research/advanced-tool-use),

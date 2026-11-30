@@ -41,7 +41,7 @@ test("the text these lessons show uses the book's apostrophe and spelling, and a
     const shown = [...strings(lesson), ...(diagram ? strings({ title: diagram.title, cells: diagram.cells, stages: diagram.stages }) : [])];
     for (const text of shown) {
       assert.doesNotMatch(text, /[A-Za-z]'[a-z]/, `${id}: a straight apostrophe in ${text}`);
-      assert.doesNotMatch(text, /\blicens(e|es)\b/, `${id}: the book spells the noun licence: ${text}`);
+      assert.doesNotMatch(text, /\blicences?\b/, `${id}: the book spells the noun license: ${text}`);
     }
   }
   // A count's noun takes its plural: "2 entries", never "2 entrys".
@@ -191,7 +191,7 @@ test("the Subagents figure plays examples/10_subagents.py and the meals reader o
   assert.match(ten, /notice before the next request: \[Subagent finished\] \{"id": "agent-1".*"answer": "httpx: BSD-3-Clause"\}/);
   assert.match(frames("subagents").find(frame => frame.caption.startsWith("At 3")).caption,
     /requests’ from wait_agent, httpx’s as a notice/);
-  assert.match(ten, /^licence text in the parent's history: False$/m);
+  assert.match(ten, /^license text in the parent's history: False$/m);
   // The request drawn to scale for two children is the parent's last: its system prompt, then its history up to the
   // answer, as the example records it, a tool result from wait_agent and the notice among them.
   const context = lesson.resources.find(block => block.kind === "context");

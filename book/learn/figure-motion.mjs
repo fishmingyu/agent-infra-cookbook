@@ -18,7 +18,7 @@ export const MOTION = {
 };
 // A thing on its way is seen whole for this share of its flight; then what it carries lands.
 export const LANDS = 0.83;
-// What a change of look animates: colours, and for a figure's lines and stores their strokes and fills.
+// What a change of look animates: colors, and for a figure's lines and stores their strokes and fills.
 export const PAINT = ["color", "backgroundColor", "borderColor"];
 
 // The runner of one figure: every effect it starts, so a seek can clear them, Pause can hold them and the reader's

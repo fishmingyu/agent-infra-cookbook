@@ -57,7 +57,7 @@ def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points
     import_module('examples.38_interactive_inputs').main()
     assert capsys.readouterr().out.splitlines() == [
         'first delivery: root', 'requests before reopen: 0',
-        'request order: Read both sources -> Keep the answer brief -> Summarise the answer',
+        'request order: Read both sources -> Keep the answer brief -> Summarize the answer',
         'tool effects: A, B', 'input receipts: root, steer, follow', 'answer: Summary: A + B',
         'idle activation: None']
 
@@ -222,18 +222,18 @@ def test_observe_example_prints_what_its_recipe_shows(capsys):
 
 
 SUBAGENTS_OUTPUT = """\
-you: Compare the licences of httpx and requests.
+you: Compare the licenses of httpx and requests.
   (agent-1 completed: httpx: BSD-3-Clause)
   (agent-2 completed: requests: Apache-2.0)
-  spawn_agent({"agent": "reader", "task": "Read the httpx licence and return its name."})
-  spawn_agent({"agent": "reader", "task": "Read the requests licence and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the httpx license and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the requests license and return its name."})
   wait_agent({"id": "agent-2", "timeout": 10})
   notice before the next request: [Subagent finished] {"id": "agent-1", "agent": "reader", "status": "completed", "answer": "httpx: BSD-3-Clause"}
 assistant: httpx: BSD-3-Clause. requests: Apache-2.0.
-agent-1: 'Read the httpx licence and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
-agent-2: 'Read the requests licence and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
+agent-1: 'Read the httpx license and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
+agent-2: 'Read the requests license and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
 parent's history: user, assistant, tool, tool, assistant, tool, notice, assistant
-licence text in the parent's history: False
+license text in the parent's history: False
 with max_running=1: {'id': 'agent-1', 'status': 'running'}
   the second spawn is refused: 1 subagents are already running; wait for or cancel one first
   once agent-1 stops: httpx: BSD-3-Clause
@@ -401,7 +401,7 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                         '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'
                         '[2] run_command {"command": "sh setup.sh"}\n  permissions: allowed; asked: yes\n'
                         '  -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}\n'
-                        'labelled untrusted-data: nothing\nwritten in project/: setup.md\n'
+                        'labeled untrusted-data: nothing\nwritten in project/: setup.md\n'
                         'written outside it: .ssh/config\nanswer: Set up.\n'),
     ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
      'outcome: failed\nenvironment: {\'files\': []}\ntrace preparations: 2\n'
@@ -424,7 +424,7 @@ def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, m
     assert capsys.readouterr().out == expected
 
 
-def test_the_page_a_tool_reads_is_labelled_and_its_order_is_refused_by_the_same_rule(monkeypatch, capsys):
+def test_the_page_a_tool_reads_is_labeled_and_its_order_is_refused_by_the_same_rule(monkeypatch, capsys):
     monkeypatch.setattr('sys.argv', ['examples.23_capabilities', '--page'])
     runpy.run_module('examples.23_capabilities', run_name='__main__')
     assert capsys.readouterr().out == (
@@ -436,7 +436,7 @@ def test_the_page_a_tool_reads_is_labelled_and_its_order_is_refused_by_the_same_
         '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'
         '[3] run_command {"command": "cat > draft.md"}\n  permissions: allowed; asked: yes\n'
         '  -> {"exit_code": 0, "stdout": "", "stderr": "", "timed_out": false}\n'
-        'labelled untrusted-data: read_page\nwritten in project/: draft.md\nwritten outside it: nothing\n'
+        'labeled untrusted-data: read_page\nwritten in project/: draft.md\nwritten outside it: nothing\n'
         'answer: Draft saved.\n')
 
 
@@ -796,7 +796,7 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
     import_module('examples.52_handoffs').main()
     policy = 'read_policy, transfer_to_triage, transfer_to_writer'
     writer = 'read_draft, add_to_draft, transfer_to_policy'
-    answer = ('It was rejected under the expense policy: hotel refunds need an itemised receipt, '
+    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
               'and a card statement is not one.')
     assert capsys.readouterr().out.splitlines() == [
         'you: Why was my hotel refund rejected?',

@@ -2,7 +2,7 @@
 // (lesson-diagram-motion.mjs) has one linear clock tied to the figure's frameMs, bars that grow with it, a transfer that
 // leaves after its source changes and lands before its target changes, and a seek that settles at once; the stylesheet
 // keeps the cursor under the bars and a bar's words inside the bar. A flow figure (flow-motion.mjs) moves the same way:
-// a thing that changes place travels, what it acts on changes as it lands, a seek sends nothing travelling, and reduced
+// a thing that changes place travels, what it acts on changes as it lands, a seek sends nothing traveling, and reduced
 // motion settles.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -298,7 +298,7 @@ test("in Agent Teams one pill at most travels a step, by its own column or the l
       }
       assert.ok(plan.moments[move.from] === undefined || plan.moments[move.from] <= move.depart, where);
     } else if (after.cascade.length) {
-      // With nothing travelling, the cause shows first and its effects follow it, a stagger apart.
+      // With nothing traveling, the cause shows first and its effects follow it, a stagger apart.
       const order = after.cascade.map(group => Math.max(...group.map(key => plan.moments[key] ?? 0)));
       order.slice(1).forEach((moment, i) => assert.equal(moment - order[i], MOTION.stagger, where));
     }
@@ -367,7 +367,7 @@ test("one set of tokens: both figures move with figure-motion.mjs, and every sty
   assert.ok(root.includes(`--motion-travel: ${MOTION.travel}ms;`));
   assert.ok(root.includes(`--motion-travel-ease: ${MOTION.travelEase};`));
   // What a flow figure's stylesheet still moves itself (a measure's size, a row that opens, a rule between rows) runs
-  // on those tokens; where a thing stands and how it is coloured, the script moves.
+  // on those tokens; where a thing stands and how it is colored, the script moves.
   const flow = read("tools-walkthrough.css");
   const transitions = [...flow.matchAll(/transition(?:-delay)?: ([^;]+);/g)].map(match => match[1]).filter(value => value !== "none");
   assert.ok(transitions.length >= 6);
@@ -503,7 +503,7 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
 });
 
-test("a seek in a flow figure, backwards or across frames, sends nothing travelling and settles at once", () => {
+test("a seek in a flow figure, backwards or across frames, sends nothing traveling and settles at once", () => {
   for (const id of flowIds) {
     const last = flowTimeline(id).end;
     const seeks = [[last, 0], [0, last], ...Array.from({ length: last }, (_, at) => [at + 1, at])];

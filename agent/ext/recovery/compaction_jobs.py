@@ -516,7 +516,7 @@ class CompactionJobs:
             return tasks.advance(job, expected_revision=task['revision'], invocation_id=token)
 
     def cancel(self, job, revision, *, actor, reason, source=None):
-        """Commit cancellation before signalling; a committed source disposition cannot be cancelled later.
+        """Commit cancellation before signaling; a committed source disposition cannot be cancelled later.
 
         A publish phase requires its source even after a lost task checkpoint. The task write fence and
         source receipt check serialize cancellation against apply without equating their two commits.

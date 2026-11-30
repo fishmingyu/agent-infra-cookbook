@@ -1,7 +1,7 @@
 // The pieces every film is built from. A film is a deterministic teaching model of one lesson's run:
 // it never calls a provider or runs a tool, and its sizes are illustrative.
 
-// Who did each thing. The player colours a row and a bar part by its actor; an event's `tag` can rename the chip.
+// Who did each thing. The player colors a row and a bar part by its actor; an event's `tag` can rename the chip.
 // You and the model are named by the role of the messages they write, `user` and `assistant`. The loop is the app's
 // own code, so its chip reads `app`, as the rows the first films tag by hand do.
 export const ACTORS = {
@@ -14,10 +14,10 @@ export const ACTORS = {
   error: "error",
 };
 
-// A system message has one colour wherever the book draws it, in a chip, a film's bar or a lead-in's bar: the grey
+// A system message has one color wherever the book draws it, in a chip, a film's bar or a lead-in's bar: the gray
 // of the app's own code, which writes it. It is never the Session's violet, since the Session does not hold it.
 export const SYSTEM_ACTOR = "runtime";
-/** The actor whose colour a chip or a bar's part takes: its own, or the system's for a system message, named by a
+/** The actor whose color a chip or a bar's part takes: its own, or the system's for a system message, named by a
  *  chip's tag or a part's message role. */
 export const actorOf = (actor, role) => (role === "system" ? SYSTEM_ACTOR : actor);
 
@@ -51,7 +51,7 @@ export function recorder(status) {
       phases.push({ title, takeaway, events: [] });
     },
     event(actor, label, note, extra = {}) {
-      // What the app does between messages is drawn as a grey row.
+      // What the app does between messages is drawn as a gray row.
       const base = { actor, label, note, line: null, aside: actor === "loop" };
       phases.at(-1).events.push({ ...base, ...extra, bars: copy(), counter: status() });
     },

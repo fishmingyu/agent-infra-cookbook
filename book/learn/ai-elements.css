@@ -2,7 +2,7 @@
  * AI elements: the forms of shadcn/ui's AI Elements (https://ui.shadcn.com/docs/components), drawn again in the
  * book's own tokens, type and icons for the demo page ai-elements.html. What the lesson figures share with it, the
  * icons, the status pill, a tool's line and the context readout, is in elements.css; this sheet holds the rest.
- * Every colour, size and radius is a token from tokens.css. An element has no shadow: where it needs an edge it has a
+ * Every color, size and radius is a token from tokens.css. An element has no shadow: where it needs an edge it has a
  * `line` hairline, and a readout inside a card is a `--chip` fill.
  */
 
@@ -694,7 +694,7 @@ details[open] > summary .is-folder-open {
 .ae-did.is-ok { color: var(--ok); }
 .ae-did.is-changed { color: var(--accent-ink); }
 
-/* Forced colours draw no fills: keep the meter's and the tally's own colours, and give each a frame. */
+/* Forced colors draw no fills: keep the meter's and the tally's own colors, and give each a frame. */
 @media (forced-colors: active) {
   .ae-meter,
   .ae-tally,

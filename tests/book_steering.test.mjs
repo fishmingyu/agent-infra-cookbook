@@ -146,7 +146,7 @@ with TemporaryDirectory() as directory:
     requests = []
     def read_a():
         queue.enqueue('steer', 'Keep the answer brief', mode=sys.argv[1])
-        queue.enqueue('follow', 'Summarise the answer')
+        queue.enqueue('follow', 'Summarize the answer')
         return 'A'
     agent = Agent(model='offline', compact_at=None, client=ScriptedClient(interactive_chat(requests)), tools=[
         Tool('read_a', 'Read source A', {}, read_a), Tool('read_b', 'Read source B', {}, lambda: 'B')])

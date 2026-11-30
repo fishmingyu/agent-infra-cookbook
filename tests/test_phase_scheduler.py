@@ -119,7 +119,7 @@ def test_finished_worker_does_not_silently_recover_an_interrupted_phase(tmp_path
         with factory(Event()) as tasks:
             assert tasks.get('a')['attempts'] == 1
         with pytest.raises(ValueError, match='current reservation'):
-            reopened.reconcile(slot['id'], 1, actor='host', reason='stale acknowledgement')
+            reopened.reconcile(slot['id'], 1, actor='host', reason='stale acknowledgment')
     finally:
         reopened.close()
 
@@ -216,13 +216,13 @@ def test_a_reserved_revision_is_not_proof_of_owning_an_external_live_invocation(
 
 
 def test_cancellation_commits_before_signal_and_retains_a_still_live_worker_slot(tmp_path):
-    entered, signalled, release = Event(), Event(), Event()
+    entered, signaled, release = Event(), Event(), Event()
     def run(task, cancel):
         entered.set()
         assert cancel.wait(10)
         with factory(Event()) as tasks:
             assert tasks.get(task['id'])['status'] == 'cancelled'
-        signalled.set()
+        signaled.set()
         assert release.wait(10)
         return Complete('late output')
     factory, scheduler, _ = setup(tmp_path, run)
@@ -233,7 +233,7 @@ def test_cancellation_commits_before_signal_and_retains_a_still_live_worker_slot
         with factory(Event()) as tasks:
             revision = tasks.get('a')['revision']
         scheduler.cancel('a', revision, actor='host', reason='withdraw work')
-        assert signalled.wait(10) and scheduler.poll() == []
+        assert signaled.wait(10) and scheduler.poll() == []
         assert scheduler.get(slot['id'])['status'] == 'active'
         release.set()
         assert scheduler.wait(10)[0]['error']['type'] == 'ValueError'

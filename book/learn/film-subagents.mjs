@@ -10,7 +10,7 @@ const SUBAGENTS_CODE = [
   "    return [notice(c) for c in stopped_unreported]",
 ];
 
-// Reading httpx's licence takes 2 units, reading requests' takes 3, and the parent's comparison takes 2.
+// Reading httpx's license takes 2 units, reading requests' takes 3, and the parent's comparison takes 2.
 const READS = [
   { id: "agent-1", read: "read httpx", time: 2, answer: "httpx: BSD-3-Clause" },
   { id: "agent-2", read: "read requests", time: 3, answer: "requests: Apache-2.0" },
@@ -71,7 +71,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 
   f.phase("You ask", "The parent’s model decides how to split the work. The reads are independent; the comparison needs both.");
   messages = 1;
-  f.event("you", "Compare the licences of httpx and requests.", "One question, two sources to read, one comparison at the end.", {
+  f.event("you", "Compare the licenses of httpx and requests.", "One question, two sources to read, one comparison at the end.", {
     size: "+1 msg",
     seen: true,
   });
@@ -107,7 +107,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 
     f.phase("Wait for B", "The read of requests runs alone from t=2 to t=5. Nothing else can use the time.");
     inbox("agent-2 is still running, so there is nothing to report.");
-    request("The model has httpx’s licence and waits for the other.");
+    request("The model has httpx’s license and waits for the other.");
     waitFor(b);
     f.event("model", 'tool_calls · wait_agent("agent-2")', "Nothing else can run until this read ends.", { tag: "parent", line: 3 });
     finish(b, "The second read ends three units after it started.");

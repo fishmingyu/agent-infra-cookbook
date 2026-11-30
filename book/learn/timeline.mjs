@@ -34,7 +34,7 @@ export function timelinePosition(plan, position) {
 }
 
 // The frame drawn nearest a place on the track. A stage's dot stands where its first frame is drawn, and a press on
-// the dot lands on that frame: the track reads a press by its pixel, so a press on the dot's centre or its left half
+// the dot lands on that frame: the track reads a press by its pixel, so a press on the dot's center or its left half
 // reads just short of the stage, which is nearer the stage's first frame than the last frame of the stage before.
 export function timelineSeek(plan, value) {
   let nearest = 0;
@@ -209,7 +209,7 @@ const headerHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
 // The keyboard's focus brings its figure into view (`figureInView`): a figure that fits the screen stands whole while
 // the focus is in it, and a taller one shows its top as the focus comes into it from outside (`enters`). The browser
-// centres a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top under the header
+// centers a stop it focuses, and a flow figure's first stop, Play at its foot, left the figure's top under the header
 // for the whole of its play (R10-01).
 function showFigure(el, enters) {
   const figure = (el.closest(".figure-block") ?? el).getBoundingClientRect();

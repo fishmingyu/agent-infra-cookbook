@@ -111,7 +111,7 @@
               "actor": "runtime",
               "tag": "app",
               "aside": true,
-              "text": "Not a role. The grey rows show what the app does between messages."
+              "text": "Not a role. The gray rows show what the app does between messages."
             }
           ]
         }
@@ -630,7 +630,7 @@
         },
         {
           "source": "OpenAI API",
-          "title": "OpenAI API: honour Retry-After, then back off",
+          "title": "OpenAI API: honor Retry-After, then back off",
           "note": "Rate limits",
           "href": "https://developers.openai.com/api/docs/guides/rate-limits#retrying-with-exponential-backoff"
         },
@@ -1349,7 +1349,7 @@
       "prerequisites": [
         "sessions"
       ],
-      "project": "Try a second way to summarise the report without losing the first.",
+      "project": "Try a second way to summarize the report without losing the first.",
       "referenceLabel": "API reference · Context branches"
     },
     {
@@ -2815,20 +2815,20 @@
             {
               "label": "Parent’s conversation",
               "lines": [
-                "Compare the licences of **httpx and requests**."
+                "Compare the licenses of **httpx and requests**."
               ],
               "mark": "loop"
             },
             {
               "label": "First child’s new Session",
               "lines": [
-                "Read the **httpx licence** and return its name."
+                "Read the **httpx license** and return its name."
               ]
             },
             {
               "label": "Second child’s new Session",
               "lines": [
-                "Read the **requests licence** and return its name."
+                "Read the **requests license** and return its name."
               ]
             }
           ],
@@ -2840,7 +2840,7 @@
           "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**.",
           "groups": [
             {
-              "label": "The parent reads both licences",
+              "label": "The parent reads both licenses",
               "rows": [
                 [
                   "Parent’s next request",
@@ -2881,7 +2881,7 @@
               ]
             },
             {
-              "label": "Two children read one licence each",
+              "label": "Two children read one license each",
               "rows": [
                 [
                   "Parent’s next request",
@@ -4060,7 +4060,7 @@
         },
         {
           "title": "Two different IDs",
-          "text": "A **request ID** names one user submission, so a duplicate is not run twice. An **operation ID** lets the order system recognise the same write."
+          "text": "A **request ID** names one user submission, so a duplicate is not run twice. An **operation ID** lets the order system recognize the same write."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -5885,7 +5885,7 @@
             [
               "[AndroidWorld](https://arxiv.org/abs/2405.14573), May 2024: 116 app tasks",
               "**The device’s state.** Success-check code reads it; each task’s parameters are random.",
-              "**None reported.** Random parameters keep a memorised answer from passing."
+              "**None reported.** Random parameters keep a memorized answer from passing."
             ]
           ]
         },
@@ -5910,7 +5910,7 @@
             ],
             [
               "**Which provider?**",
-              "**Pin the provider.** Providers serve one open-weight model with different quantisation and context limits.",
+              "**Pin the provider.** Providers serve one open-weight model with different quantization and context limits.",
               "**One provider per model.** gpt-oss-120b passed 13 of 24 on DeepInfra, 11 on the default ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
             ],
             [
@@ -6215,7 +6215,7 @@
       "takeaway": "Let the model **propose** a new prompt from what failed, and let a **fixed evaluation** decide: keep it only if the tasks it was tuned on **improve** and the **held-out** tasks do not get worse. Write **every candidate** to the lineage, so a change can be read and undone.",
       "concepts": [
         {
-          "title": "A rise can be memorised",
+          "title": "A rise can be memorized",
           "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it. Those tasks also decide which rewrite is kept, so a final score belongs to **a third set** that decided nothing."
         },
         {

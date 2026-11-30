@@ -122,7 +122,7 @@ and closes its own task connection. Task checkpoints and scheduler receipts
 have a separate transaction gap; explicit stopped-owner reconciliation collects
 the progress made or uses the task's bounded original/current recovery contract.
 Opening, wake and inspection never run or recover phases. Cancellation commits
-intent before signalling, while local close only signals/joins invocations.
+intent before signaling, while local close only signals/joins invocations.
 
 [Owned dependency waits](reference/dependency-waits.md) extend the same phase
 journal with immutable admitted parent edges, parked wait sets, checked

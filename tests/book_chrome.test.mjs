@@ -153,11 +153,11 @@ test("a Run trace keeps each phase heading's row from the phase's first event, s
   assert.match(css, /\.player-phase > span \{\s+grid-area: 1 \/ 1;/);
 });
 
-test("the system role has one colour, the runtime's grey, in a chip and in a film's bar", () => {
+test("the system role has one color, the runtime's gray, in a chip and in a film's bar", () => {
   assert.equal(actorOf("session", "system"), "runtime");
   assert.equal(actorOf("you", "user"), "you");
   assert.equal(actorOf("session", undefined), "session");
-  // The System film draws its rule as a Session part with a system message; the player shows it in the system's grey.
+  // The System film draws its rule as a Session part with a system message; the player shows it in the system's gray.
   assert.ok(learn("player.mjs").includes("actorOf(segment.actor, segment.message?.role)"));
   assert.ok(learn("app.mjs").includes("actorOf(row.actor, row.tag)"));
   assert.match(logMarkup({ phases: [{ title: "Rule", events: [0] }], events: [{ phase: 0, actor: "session", tag: "system",
@@ -171,7 +171,7 @@ test("the code card names a stage's lines once: ranges that touch or overlap are
   assert.equal(linesLabel([[12, 12], [12, 12]]), "line 12");
 });
 
-test("a table colours its verdict in the column it names, the last by default", () => {
+test("a table colors its verdict in the column it names, the last by default", () => {
   const table = { title: "T", columns: ["Trial", "Outcome", "Note"], rows: [["1", "**Passed**", "**fine**"]], rowTones: ["ok"] };
   assert.equal(toneColumn(table), 2);
   assert.equal(toneColumn({ ...table, toneColumn: "Outcome" }), 1);

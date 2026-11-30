@@ -12,25 +12,25 @@ uv run python -m examples.10_subagents
 ```
 
 Scripted replies stand in for the models. You ask the parent to compare the
-licences of httpx and requests. It starts a reader for each in one batch and
+licenses of httpx and requests. It starts a reader for each in one batch and
 waits for the requests reader; the httpx reader stops first, while nothing
 waits for it, so its answer arrives as a notice before the parent's next
 request. Last, with `max_running=1`, a second reader is refused while the first
 runs:
 
 ```text
-you: Compare the licences of httpx and requests.
+you: Compare the licenses of httpx and requests.
   (agent-1 completed: httpx: BSD-3-Clause)
   (agent-2 completed: requests: Apache-2.0)
-  spawn_agent({"agent": "reader", "task": "Read the httpx licence and return its name."})
-  spawn_agent({"agent": "reader", "task": "Read the requests licence and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the httpx license and return its name."})
+  spawn_agent({"agent": "reader", "task": "Read the requests license and return its name."})
   wait_agent({"id": "agent-2", "timeout": 10})
   notice before the next request: [Subagent finished] {"id": "agent-1", "agent": "reader", "status": "completed", "answer": "httpx: BSD-3-Clause"}
 assistant: httpx: BSD-3-Clause. requests: Apache-2.0.
-agent-1: 'Read the httpx licence and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
-agent-2: 'Read the requests licence and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
+agent-1: 'Read the httpx license and return its name.' -> 'httpx: BSD-3-Clause'; its history: system, user, assistant, tool, assistant
+agent-2: 'Read the requests license and return its name.' -> 'requests: Apache-2.0'; its history: system, user, assistant, tool, assistant
 parent's history: user, assistant, tool, tool, assistant, tool, notice, assistant
-licence text in the parent's history: False
+license text in the parent's history: False
 with max_running=1: {'id': 'agent-1', 'status': 'running'}
   the second spawn is refused: 1 subagents are already running; wait for or cancel one first
   once agent-1 stops: httpx: BSD-3-Clause
@@ -38,7 +38,7 @@ with max_running=1: {'id': 'agent-1', 'status': 'running'}
 
 Each read stays in its reader's history, as its `tool` message; the parent's
 history holds the two answers, one as `wait_agent`'s result and one as a
-`notice`, and none of the licence text.
+`notice`, and none of the license text.
 
 ## Set up subagents
 
@@ -50,7 +50,7 @@ researcher = Agent.from_files(system_prompt="Read the pages you need; report fac
 subagents = Subagents([Subagent("researcher", "reads web pages and reports facts", researcher)])
 agent = Agent(tools=subagents.tools(), inbox=subagents.finished)
 try:
-    print(agent.run("Compare the licences of httpx and requests.").content)
+    print(agent.run("Compare the licenses of httpx and requests.").content)
 finally:
     subagents.close()
 ```

@@ -3,7 +3,7 @@
 import json
 import sys
 
-# Dim the thinking so it stands apart from the answer; skip colour when output goes to a file or pipe.
+# Dim the thinking so it stands apart from the answer; skip color when output goes to a file or pipe.
 DIM, RESET = ("\033[2m", "\033[0m") if sys.stdout.isatty() else ("", "")
 
 

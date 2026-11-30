@@ -185,5 +185,5 @@ how to set up and which constraints a pull request keeps.
 
 ## License
 
-[MIT](LICENSE). The book's fonts and icons keep their own licences:
+[MIT](LICENSE). The book's fonts and icons keep their own licenses:
 [the fonts' OFL](book/learn/lab-fonts-OFL.txt) and [Lucide's](book/learn/lucide-LICENSE.txt).

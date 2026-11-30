@@ -86,7 +86,7 @@ specs = [
     Tool("read_style", "Read the style settings", {"type": "object", "properties": {}}, read_style),
     Tool("fetch_contacts", "Look up contacts from the attendee rows", {"type": "object",
          "properties": {"rows": {"type": "array"}}, "required": ["rows"]}, fetch_contacts),
-    Tool("save_pdf", "Summarise the event page into a PDF record held in memory", {"type": "object",
+    Tool("save_pdf", "Summarize the event page into a PDF record held in memory", {"type": "object",
          "properties": {"html": {"type": "object"}}, "required": ["html"]}, save_pdf),
     Tool("send", "Prepare the announcement without sending any network message", {"type": "object",
          "properties": {"pdf": {"type": "object"}, "contacts": {"type": "array"}, "style": {"type": "object"}},
@@ -97,7 +97,7 @@ try:
     with AsyncTools(specs) as background:
         agent = Agent(model="offline", tools=background.tools(), inbox=background.finished, compact_at=None,
                       client=ScriptedClient(model))
-        result = agent.run("Summarise the event page and prepare the announcement.", max_turns=30)
+        result = agent.run("Summarize the event page and prepare the announcement.", max_turns=30)
 finally:
     for request in out:
         request.set()

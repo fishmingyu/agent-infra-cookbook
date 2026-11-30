@@ -41,7 +41,7 @@ DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 DEFAULT_MAX_RETRIES = 2
 INITIAL_RETRY_DELAY = 0.5        # seconds; doubled on every retry
 MAX_RETRY_DELAY = 8.0
-MAX_RETRY_AFTER = 120            # a longer Retry-After is ignored in favour of the backoff
+MAX_RETRY_AFTER = 120            # a longer Retry-After is ignored in favor of the backoff
 
 log = logging.getLogger("agent")
 _sleep = time.sleep  # replaced in tests

@@ -58,7 +58,7 @@ const SCHEDULES = {
   },
 };
 // The user's request, as the example gives it.
-export const ASK = "Summarise the event page and prepare the announcement.";
+export const ASK = "Summarize the event page and prepare the announcement.";
 
 function asyncFilm({ tools = "async" } = {}) {
   const wrapped = tools === "async";

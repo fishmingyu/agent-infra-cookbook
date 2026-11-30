@@ -213,7 +213,7 @@ Two results set the bar for skills a model writes itself. In
 three configurations tried fell below its pass rate with no skills, by 8.1 to 11.5 points.
 [Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once self-verification says
 the task is done; removing self-verification cost it 73% of the items it discovered. Here the check is the
-application's grader on the world, not the model's own judgement.
+application's grader on the world, not the model's own judgment.
 
 All pages were read on 2026-11-26. The numbers are their authors'; none of them is attributed to this cookbook.
 

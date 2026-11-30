@@ -133,7 +133,7 @@
   .resource-table.is-stacking > tfoot.is-conclusion > tr { padding: 16px 0 0; }
   .resource-table.is-stacking > tfoot.is-source > tr { padding: 10px 0 0; }
 }
-/* A row's verdict is coloured in the column its table names (lesson-resources.mjs, toneColumn): its lead, and any
+/* A row's verdict is colored in the column its table names (lesson-resources.mjs, toneColumn): its lead, and any
    bold of a cell with none. */
 .resource-table tr[data-tone="ok"] td[data-toned] strong { color: var(--ok); }
 .resource-table tr[data-tone="bad"] td[data-toned] strong { color: var(--danger); }
@@ -284,7 +284,7 @@
 
 /* Program databases on the floor plan their routes cross (Evolve a Program): two still pictures set against each
    other, each under a short name with no frame and one line between them (DESIGN.md), one under the other on a phone.
-   A square is the sunken ground, a wall the strong line's colour, an end the accent with its count in the accent's
+   A square is the sunken ground, a wall the strong line's color, an end the accent with its count in the accent's
    ink, the grid's blocks dashed and the route that arrived in the accent. A plan is never drawn narrower than 260px,
    so its 13-unit words stay 13px or more. */
 .resource-floor { display: grid; gap: 14px; }

@@ -1042,7 +1042,7 @@ def test_the_model_answers_a_server_that_asks_to_sample_it(started, tmp_path):
         return {"role": "assistant", "content": {"type": "text", "text": "teal"}, "model": "m", "stopReason": "endTurn"}
     server = started(env={"FAKE_MODERN": 1, "FAKE_LOG": log}, sample=sample, roots=[{"uri": "file:///work"}])
     assert server.call("needs_sample", {}) == "the model said teal"
-    assert asked == [("fake", "Answer in one word.", "Name a colour.")]
+    assert asked == [("fake", "Answer in one word.", "Name a color.")]
     assert server.call("needs_roots", {}) == "file:///work"
     capabilities = [m for m in logged(log) if m.get("method") == "tools/call"][0]["params"]["_meta"][
         "io.modelcontextprotocol/clientCapabilities"]

@@ -1,6 +1,6 @@
 // A mark for each part of the runtime, by the part's id on the home map. The drawings are icons of Lucide 1.74.0
-// (https://lucide.dev), unchanged, under the ISC licence in lucide-LICENSE.txt; the comment names each icon. Every
-// mark is drawn on a 24-unit grid as an outline in the colour and weight its page gives it.
+// (https://lucide.dev), unchanged, under the ISC license in lucide-LICENSE.txt; the comment names each icon. Every
+// mark is drawn on a 24-unit grid as an outline in the color and weight its page gives it.
 export const MARKS = {
   interface: '<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>', // square-terminal
   multi: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>', // network

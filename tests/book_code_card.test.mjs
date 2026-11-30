@@ -93,11 +93,11 @@ test("a lesson whose code is the example's own scaffolding says so over its code
 test("the copied Markdown lists a note's rows under it, each with its tag", () => {
   const rows = [{ actor: "you", tag: "user", text: "Written by you." },
     { actor: "model", tag: "assistant", text: "By the model." },
-    { actor: "runtime", tag: "app", aside: true, text: "Not a role. The grey rows show what the app does." }];
+    { actor: "runtime", tag: "app", aside: true, text: "Not a role. The gray rows show what the app does." }];
   const text = lessonMarkdown({ ...lesson, concepts: [{ title: "Roles", text: "Who wrote it.", rows }] });
   assert.match(text, /\*\*Roles\.\*\* Who wrote it\.\n- user: Written by you\.\n- assistant: By the model\./);
-  // An aside speaks of the card's grey rows, which pasted text does not have.
-  assert.doesNotMatch(text, /grey rows/);
+  // An aside speaks of the card's gray rows, which pasted text does not have.
+  assert.doesNotMatch(text, /gray rows/);
 });
 
 test("only the two examples that call a real model need a key, and the Run tab and Go deeper both say so from one rule", () => {

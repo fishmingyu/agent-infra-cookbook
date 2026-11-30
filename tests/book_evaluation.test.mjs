@@ -197,7 +197,7 @@ test("Resolved's specimen, table and Run trace grade each agent as the example d
     assert.equal(verdicts[name].clean.startsWith("not resolved"), agent.failing.length > 0, key);
     assert.equal(agent.naive, verdicts[name].naive === "resolved", key);
   }
-  // Passed tests are drawn apart from the tool's colour, so a pass reads as a pass beside a failure.
+  // Passed tests are drawn apart from the tool's color, so a pass reads as a pass beside a failure.
   const bars = events("resolved", { agent: "narrow" }).events.at(-1).bars.tests;
   assert.deepEqual([...new Set(bars.map((part) => part.actor))].sort(), ["error", "you"]);
 });
@@ -236,13 +236,13 @@ test("Final State names its words before its figure, and its table and Run trace
     .find(([ask]) => plain(ask) === "How many trials, and what interval?");
   assert.ok(plain(trust[1]).endsWith(`6 of 6 passed: at ${level}, ${independent} over trials, ${clustered} over tasks.`),
     trust[1]);
-  // The table colours its verdict, the share of trials passed.
+  // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
   assert.match(markup, /<tr data-tone="ok">[\s\S]*?<td data-label="Trials passed" data-toned><strong class="cell-lead">100%<\/strong>/);
 });
 
-test("a table's tone colours the column that holds its verdict, and every toned row marks a word there", () => {
+test("a table's tone colors the column that holds its verdict, and every toned row marks a word there", () => {
   for (const entry of course.lessons) {
     const tables = (entry.resources || []).flatMap((block) => block.kind === "pair" ? block.blocks : [block])
       .filter((block) => block.kind === "comparison" && block.rowTones);

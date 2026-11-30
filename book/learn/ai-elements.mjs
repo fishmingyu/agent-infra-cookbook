@@ -1,5 +1,5 @@
 // What the AI elements page does: it puts in the icons its elements point at, and on a click it switches the theme,
-// answers an approval, restores a checkpoint, and opens the context meter or a citation. It also colours the page's
+// answers an approval, restores a checkpoint, and opens the context meter or a citation. It also colors the page's
 // JSON by the book's one rule for code. Everything else on the page opens with <details> and needs no script.
 import { sprite } from "./elements.mjs";
 import { highlightJSON } from "./highlight.mjs";

@@ -3,7 +3,7 @@
 Opening, wake and inspection never dispatch or recover work. poll reserves durable capacity before starting
 an off-thread phase on a fresh task connection. A worker's actual end releases capacity; a cold active slot
 retains it until the host stops and joins the old owner and explicitly reconciles. Task and scheduler stores
-are separate transactions. Cancellation commits intent before signalling; close signals local invocations.
+are separate transactions. Cancellation commits intent before signaling; close signals local invocations.
 One coordinating host owns a scope. No lease, Python stack, credential or external-effect guarantee is stored.
 """
 
@@ -381,7 +381,7 @@ class PhaseScheduler:
             return self.get(attempt)
 
     def cancel(self, task, revision, *, actor, reason, before_commit=None):
-        """Commit durable task cancellation before signalling its local invocation; retain live capacity."""
+        """Commit durable task cancellation before signaling its local invocation; retain live capacity."""
         with self.lock:
             with self._tasks() as tasks:
                 result = tasks.cancel(task, revision, actor=actor, reason=reason, before_commit=before_commit)

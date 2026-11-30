@@ -150,18 +150,18 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   assert.deepEqual(["02", "03", "08", "19"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 2]);
   assert.ok(map.includes('aria-label="Lesson 08: Sessions"') && map.includes('href="#/lesson/sessions/0" aria-label="Lesson 08:'));
   // The key under the map draws a tab as a pill with a number and calls it a lesson. The regions are named on the
-  // map and the parts told apart by colour, so neither a runtime part nor an outside system is keyed.
+  // map and the parts told apart by color, so neither a runtime part nor an outside system is keyed.
   assert.ok(map.includes(">lesson<") && !map.includes("opens the question") && map.includes(">storage<"));
   assert.ok(!map.includes(">runtime component<") && !map.includes(">external system<") && !map.includes("e-divider\" d="));
-  // A part's colour says what it does in a run, and the key names the four colours: the loop and more loops,
+  // A part's color says what it does in a run, and the key names the four colors: the loop and more loops,
   // the conversation's data, the parts that reach an outside system, and what the application supplies.
-  const colours = Object.fromEntries([...map.matchAll(/class="e-block k-\w+ (c-\w+)?[^"]*"[^>]*data-component="(\w+)"/g)]
-    .map(([, colour = "", id]) => [id, colour]));
-  assert.deepEqual(colours, { loop: "c-loop", multi: "c-runs", context: "c-data", session: "c-data", memory: "c-data",
+  const colors = Object.fromEntries([...map.matchAll(/class="e-block k-\w+ (c-\w+)?[^"]*"[^>]*data-component="(\w+)"/g)]
+    .map(([, color = "", id]) => [id, color]));
+  assert.deepEqual(colors, { loop: "c-loop", multi: "c-runs", context: "c-data", session: "c-data", memory: "c-data",
     client: "c-reach", tools: "c-reach", mcp: "c-reach", sandbox: "c-reach", interface: "c-yours", hooks: "c-yours",
     provider: "c-outside", world: "c-outside", servers: "c-outside" });
   // Every key is a short noun in lower case, and the keys stand on five equal columns, one row under the other: the
-  // lines and tabs, then the colours with "completed" after them. The key stands outside the map's own drawing.
+  // lines and tabs, then the colors with "completed" after them. The key stands outside the map's own drawing.
   const keys = [...map.matchAll(/<li(?: class="is-unseen" aria-hidden="true")? data-key="([^"]+)" style="--row:(\d+);--column:(\d+)"/g)]
     .map(([, label, row, column]) => [label, Number(row), Number(column)]);
   assert.deepEqual(keys, [["agent loop", 1, 1], ["call", 1, 2], ["reply", 1, 3], ["storage", 1, 4], ["lesson", 1, 5],
@@ -372,7 +372,7 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.deepEqual(acts(0), ["The hook adds a line about the user.", "The hook adds the line again."]);
   assert.deepEqual(acts(1), ["The hook lets the read pass.", "The hook blocks the write."]);
   assert.deepEqual(acts(2), ["The hook masks the secret."]);
-  // Every part of the runtime carries its mark and the colour of its class on the home map.
+  // Every part of the runtime carries its mark and the color of its class on the home map.
   for (const [part, family] of [["loop", "runs"], ["model", "reach"], ["tools", "reach"]])
     assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
   assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
@@ -571,7 +571,7 @@ test("the sessions film shows message origins, Session saves and Context copies 
   const figure = flowMarkup("sessions");
   for (const name of ["Context", "Session", "Loop", "Model Client", "Tools", "Report"])
     assert.ok(figure.includes(`>${name}`), name);
-  // Its parts carry the home map's marks and class colours, as every other figure's do.
+  // Its parts carry the home map's marks and class colors, as every other figure's do.
   for (const [part, family] of [["loop", "runs"], ["model", "reach"], ["tools", "reach"], ["history", "data"], ["store", "data"]])
     assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
   assert.ok(!figure.includes("Agent Loop") && !figure.includes("Harness"));
@@ -695,7 +695,8 @@ test("the compaction figure shrinks what is sent and keeps what is stored, to on
   const figure = flowMarkup("compaction");
   for (const name of ["Session", "Request", "not compacted", "compacted", "for a summary", "compaction starts", "window", "summary"])
     assert.ok(figure.includes(name), name);
-  assert.ok(!/compact_at|summarize|model_view|16,000|0\.8|\(\)/.test(figure));
+  // No code name: the word "summarized" in a caption is prose, the method `summarize` is not.
+  assert.ok(!/compact_at|\bsummarize\b|model_view|16,000|0\.8|\(\)/.test(figure));
   const stages = flowStages("compaction");
   assert.deepEqual(stages.map((stage) => stage.name), ["Request grows", "Compact", "Keep going"]);
   const run = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
@@ -769,7 +770,7 @@ test("every part of the runtime has a mark before its name on the home map, and 
   const marked = parts.filter(([, has]) => has).map(([id]) => id).sort();
   assert.deepEqual(marked, Object.keys(MARKS).sort());
   assert.deepEqual(parts.filter(([, has]) => !has).map(([id]) => id).sort(), ["provider", "servers", "world"]);
-  // The drawings are another project's, so its licence travels with them.
+  // The drawings are another project's, so its license travels with them.
   assert.ok(existsSync(new URL("../book/learn/lucide-LICENSE.txt", import.meta.url)));
   assert.ok(Object.values(MARKS).every((drawing) => !/<script|href|style=/.test(drawing)));
 });
@@ -799,7 +800,7 @@ test("the loop film asks again until a reply has no tool calls, however many req
     // The loop checks every reply: it executes the tools one asks for, and returns the first one without tool calls.
     assert.equal(events.filter((e) => e.label.startsWith("execute the tool")).length, requests - 1, task);
     assert.deepEqual(events.slice(-3).map((e) => e.label.split(" · ")[0].split(' "')[0]), ["content:", "no tool calls → this reply is the answer", "return"], task);
-    // The app's own steps are drawn as the grey rows the earlier lessons use.
+    // The app's own steps are drawn as the gray rows the earlier lessons use.
     for (const e of events.filter((e) => e.actor === "loop")) assert.ok(e.aside, e.label);
   }
   // One reply may ask for two calls; a call that needs an earlier result waits for the next request.

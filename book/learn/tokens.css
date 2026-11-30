@@ -1,6 +1,6 @@
 /*
- * The book's visual system: fonts, colours, the type scale and the sizes that keep text from moving.
- * Every other stylesheet reads these names and defines no colour of its own. DESIGN.md says what each role is for.
+ * The book's visual system: fonts, colors, the type scale and the sizes that keep text from moving.
+ * Every other stylesheet reads these names and defines no color of its own. DESIGN.md says what each role is for.
  */
 @font-face {
   font-family: "Lab Sans";
@@ -65,7 +65,7 @@
   --accent-ink: #004f7b;
   --accent-pale: #dbeefe;
   --on-accent: #ffffff;
-  /* States: each colour means one thing */
+  /* States: each color means one thing */
   --ok: #006a38;
   --ok-pale: #ddf1e2;
   --warn: #7e4a00;
@@ -79,8 +79,8 @@
   --series-ink: #12171b;
   --held: #007068; /* tokens reserved but not yet spent, in the budget lab */
   /*
-   * Actors in a film: who did each thing in a run. The strong colour marks the actor's dot and tag;
-   * the fill colours its part of a bar, with --series-ink on it. Used inside films and, through --fig-*, on the home map.
+   * Actors in a film: who did each thing in a run. The strong color marks the actor's dot and tag;
+   * the fill colors its part of a bar, with --series-ink on it. Used inside films and, through --fig-*, on the home map.
    */
   --actor-you: #00743e;
   --actor-you-fill: #a6d9b5;

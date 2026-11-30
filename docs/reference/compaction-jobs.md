@@ -134,7 +134,7 @@ starting another phase or model call.
 Task and scheduler recovery require a stopped, joined old invocation. Model
 recovery remains independent and preserves frozen requests, current policy,
 bounded physical attempts and uncertain usage. Cancellation commits before
-signalling; a late summary can remain evidence but cannot publish over cancelled
+signaling; a late summary can remain evidence but cannot publish over cancelled
 job state. A completed job and a published source marker cannot be revoked by
 pretending the old request never happened.
 
