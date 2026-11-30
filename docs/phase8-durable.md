@@ -85,53 +85,6 @@ conversation batches. Ctrl+C preserves already checked results, including a resu
 whose per-call commit just finished, and records cancellation feedback for the
 remaining calls under the ordinary loop contract.
 
-## Change direction without splitting a tool batch
-
-“Keep this answer brief” should affect the current task. “Summarize the final
-result” should wait. A background notice cannot express that distinction.
-
-The [input journal](reference/interactive-inputs.md) persists both kinds before
-dispatch. Steering joins before an ordinary request; follow-up joins after a
-valid final answer, with steering priority. A typed history receipt confirms
-each selection. Failed saves and save-before-ack restarts cannot silently drop
-or duplicate delivery. The full current tool batch always commits first.
-
-Run:
-
-```bash
-uv run python -m examples.38_interactive_inputs
-```
-
-The journal owns a separate DurableSession conversation. An activation shares
-one request cap across inputs; exhausted later work stays queued. Cancellation
-stops active execution without clearing that queue. Process loss requires
-explicit recovery of the exact activation epoch. Reopen supplies current tool
-policy, approval, context and shared model allowance again.
-
-## Preserve who created, ran and requested the work
-
-A reviewer can become idle while its checker is still queued. Their creation
-relationship should survive. If root branch A asked for a report, switching to
-B should keep that report assigned to A. A later request from B has its own
-destination.
-
-The [child tree](reference/child-tree.md) adds these contracts through public
-ChildJournal and BranchJournal interfaces. Persistent slots bound activations
-across the whole descendant tree. Input intents freeze reply ownership before
-separate child admission; exact receipts close the delivery gap. Cancellation
-fences descendant admission and invocation authority, retaining held capacity
-until the host stops and reconciles the old owners.
-
-Run:
-
-```bash
-uv run python -m examples.39_child_tree
-```
-
-The example observes one shared active slot, five scripted model requests and
-one real fixture read. It reuses the checker's evidence when B later asks the
-reviewer to continue. No live model quality or speedup is measured.
-
 ## Recovery decisions
 
 | Stored knowledge | Action |
@@ -142,14 +95,16 @@ reviewer to continue. No live model quality or speedup is measured.
 | An attempt has no result, and replay is unsafe | Return `Interrupted`, explaining that the effect is unknown |
 | Attempt budget exhausted | Return `RestartLimit`; inspect the backend before deciding |
 
-Safety must have been declared both when the intent was admitted and now. Adding
-consent after an unsafe interruption does not authorize replay; removing consent
-revokes it. `max_attempts=3` bounds attempt admissions, including ones cut off by
-process death or stopped at policy checks. A resumed batch uses a fresh dispatch
-preparation through `before_request`, intersects current tools with the original
-offered set, and stops if an offered definition changed. New attempts then use
-current `before_tool` guards, approval and run context. This preparation is not
-itself a model request.
+Safety must have been declared both when the intent was admitted and now:
+adding consent after an unsafe interruption does not authorize a replay, and
+removing consent revokes it. `max_attempts=3` bounds the attempts admitted,
+including ones cut off by a process's death or stopped at policy checks.
+
+A resumed batch prepares its dispatch afresh through `before_request`, keeps
+only the current tools that were also offered originally, and stops if an
+offered definition changed. New attempts then use the current `before_tool`
+guards, approval and run context. This preparation is not itself a model
+request.
 
 In delivery terms, a tool not declared replay-safe runs **at most once**: after a
 crash its effect happened once or not at all, and the model is told it is
@@ -165,11 +120,12 @@ code is re-run: the conversation and the tool journal are the saved state, and a
 restart continues the loop from them. Temporal retries activities by default, so
 they, like replay-safe tools here, run at least once.
 
-The original validated response is reused, including replay fields; recovery does
-not ask the model to regenerate those calls. Each resume has a fresh model-request
-budget. Previous process Run usage/model counters are not persisted by this
-journal. An incomplete model request can be repeated from stored conversation,
-but generation attempts and their partial streams are not durable tasks here.
+The original validated response is reused, its replay fields included; recovery
+does not ask the model to generate those calls again. Each resume has a new
+budget of model requests. This journal does not save the usage and model
+counters of an earlier process's `Run`. An incomplete model request can be
+repeated from the stored conversation, but generation attempts and their
+partial streams are not durable tasks here.
 
 ## Three different identities
 
@@ -186,141 +142,211 @@ must commit its key and effect atomically; otherwise reconcile external state.
 A model can still propose a new call later, so recovery policy alone does not
 prevent semantic duplicates.
 
-## Can a task sleep without keeping a process alive?
+## Journals built on this session
+
+Each section below answers one more question about long-running work with a
+journal of its own, built on `DurableSession` or beside it. Each has a reference
+page with the full contract, and an offline example.
+
+### Steer a task without splitting a tool batch
+
+“Keep this answer brief” should change the current task; “Summarize the final
+result” should wait for it. A background notice cannot tell the two apart.
+
+The [input journal](reference/interactive-inputs.md) saves both kinds of input
+before it hands either to the loop. A steering input joins before an ordinary
+request; a follow-up joins after a valid final answer, and steering that waits
+goes first. A typed entry in the stored history confirms each selection, so a
+failed save, or a restart after the save and before the acknowledgment, cannot
+drop an input or deliver it twice. The tool batch in progress is always saved
+whole first.
+
+Run:
+
+```bash
+uv run python -m examples.38_interactive_inputs
+```
+
+The journal keeps a `DurableSession` conversation of its own. One activation
+has one request cap for all its inputs; work past it stays queued. Cancelling
+stops the activation without clearing the queue. After a process is lost, the
+host recovers the exact activation epoch explicitly. Reopening supplies the
+current tool policy, approval, context and shared model allowance again.
+
+### Keep who created, ran and asked for the work
+
+A reviewer can go idle while its checker is still queued, and which of them
+created which should survive that. If root branch A asked for a report,
+switching to branch B should leave that report assigned to A; a later request
+from B gets a destination of its own.
+
+The [child tree](reference/child-tree.md) adds these rules on top of the public
+ChildJournal and BranchJournal interfaces. Saved slots bound the activations of
+the whole tree of descendants together. Each input's reply destination is fixed
+before the child journal admits it, and exact receipts confirm each delivery,
+so none is lost or made twice. Cancelling closes admission for the descendants and takes
+away their authority to act, but keeps their slots held until the host stops
+and reconciles the old owners.
+
+Run:
+
+```bash
+uv run python -m examples.39_child_tree
+```
+
+The example sees at most one shared slot in use, five scripted model requests
+and one real fixture read. It reuses the checker's evidence when B later asks
+the reviewer to continue. It measures no live model quality or speedup.
+
+### Can a task sleep without keeping a process alive?
 
 The separate [phase journal](reference/task-phases.md) adds `Workflow`,
-`Continue`, `Complete` and `DurableTasks`. A phase commits a JSON checkpoint
-and optional wall-clock deadline, then returns. A later process calls `advance`
-when it is due; no sleeping thread or Python stack survives the interval.
+`Continue`, `Complete` and `DurableTasks`. A phase saves a JSON checkpoint, and
+optionally a wall-clock deadline, then returns. When it is due, a later process
+calls `advance`; no sleeping thread or Python stack has to survive the wait.
 
 ![Phase checkpoints, a process-free sleep and recovery decisions](assets/task-phases.svg)
 
-Run `uv run python -m examples.31_task_phases` for an offline agent calculation
-that checkpoints its answer, sleeps and completes after reopening. A crash
-between the conversation answer and phase checkpoint reuses the admitted answer
-without another request. Missing or mismatched definitions block execution.
-Interrupted phases require explicit host recovery, original and current replay
-consent, and an attempt below the limit; other effects remain uncertain until
-the host reconciles them. This adds bounded phase continuation alongside the
-tool journal. Durable child ownership and model-attempt reconstruction remain
-separate work.
+Run `uv run python -m examples.31_task_phases` for an offline calculation by an
+agent that saves its answer, sleeps and completes after the journal is
+reopened. A crash between the answer in the conversation and the phase's
+checkpoint reuses the answer already admitted, without another request. A
+missing or changed definition blocks execution.
 
-[Persistent child admission and outcomes](reference/children.md) compose this
-session with a child/input journal and parent outbox. `submission(request_id)`
-reads a completed input without admitting or executing work. Owned descendant
-trees and failed model-attempt reconstruction remain separate.
+An interrupted phase runs again only when the host recovers it explicitly, with
+replay consent given at admission and still given now, and an attempt left
+under the limit. Other effects stay uncertain until the host reconciles them.
+This adds bounded continuation of phases alongside the tool journal; durable
+ownership of children and rebuilding model attempts are separate work.
 
-## The model answered, then history storage failed
+[Persistent child admission and outcomes](reference/children.md) combine this
+session with a journal of children and their inputs, and a parent outbox.
+`submission(request_id)` reads a completed input without admitting or running
+anything. Owned trees of descendants and rebuilding failed model attempts are
+handled apart from it.
 
-[Response capture and offline replay](reference/response-records.md) adds the
-model boundary: complete JSON bodies and SSE lines survive before conversation
-publication. [Example 40](../examples/40_response_records.py) uses an actual SQLite write failure and `Agent.resume`
-to save a known answer without another model call. Partial output remains
-uncertain; host recovery neither authorizes tools nor settles unknown usage.
+### The model answered, then history storage failed
 
-## Which response should a cold activation use?
+[Response capture and offline replay](reference/response-records.md) covers the
+model's side: complete JSON bodies and SSE lines are saved before the
+conversation is. [Example 40](../examples/40_response_records.py) makes a real
+SQLite write fail and uses `Agent.resume` to save the known answer without
+another model call. Partial output stays uncertain; recovery by the host
+neither authorizes tools nor settles unknown usage.
 
-The [model-step journal](reference/model-steps.md) associates the accepted child
-input, actual Session, complete-history point and generation/summary purpose
-with its physical response receipts. After explicitly recovering a stopped
-worker, `activate_child` reuses the matching known response automatically.
-A different effective request holds; a missing response requires original/current
-model retry consent or explicit bounded host reconciliation.
+### Which response should a cold activation use?
+
+The [model-step journal](reference/model-steps.md) ties each physical response
+receipt to the child input it answered, the actual Session, the point in the
+complete history it continued, and whether it generated an answer or a summary.
+After the host explicitly recovers a stopped worker, `activate_child` reuses
+the matching known response by itself. A request that would now differ is
+held. A missing response needs model retry consent, given at admission and
+still given now, or an explicit, bounded reconciliation by the host.
 
 ```bash
 uv run python -m examples.41_model_steps
 ```
 
-This example runs a tool and receives its final model answer before an actual
-SQLite failure stops model-step publication. Cold recovery saves the answer with
-two total model requests, one tool effect and unchanged physical spend. The
-existing tool checkpoint still owns partial batches and interrupted effects;
-the budget still owns uncertain usage. This is durable input continuation,
-with explicit limits on scheduler and context-control reconstruction described
-in the reference, rather than arbitrary stack restoration.
+This example runs a tool and gets its final model answer before a real SQLite
+failure stops the model step from being saved. Recovery on a cold host saves
+the answer with two model requests in all, one tool effect and no change in
+physical spend. The tool checkpoint still owns partial batches and interrupted
+effects, and the budget still owns uncertain usage. This continues an accepted
+input durably; it does not restore an arbitrary stack, and the reference lists
+what it does not rebuild of the scheduler and of context control.
 
-## Which runtime decision was interrupted?
+### Which runtime decision was interrupted?
 
-Enable [foreground context checkpoints](reference/context-recovery.md) before
-the input's first activation with `ModelJournal(..., runtime_control=True)`.
-They preserve prefix/transcript fallback, reported size, selected schemas,
-windows and the accepted input's generation-turn allowance. A prepared request
-is validated before compaction can move it to another history point; new
-steering/inbox entries wait until that prepared result is consumed.
+Turn on [foreground context checkpoints](reference/context-recovery.md) before
+the input's first activation, with `ModelJournal(..., runtime_control=True)`.
+They keep the choice between the prefix and the transcript fallback, the
+reported size, the schemas and windows chosen, and the accepted input's
+allowance of generation turns. A prepared request is checked before compaction
+can move it to another point in the history, and new steering or inbox entries
+wait until that prepared result is used.
 
-`uv run python -m examples.42_context_recovery` demonstrates reopening a known
-transcript after its logical-step write fails. Restoring this state neither
-settles an unknown token reservation nor repeats an unsafe missing tool result.
-The control reference distinguishes logical turns, current Run metrics and
-physical model attempts, and describes the version-two model store.
+`uv run python -m examples.42_context_recovery` reopens a known transcript after
+the write of its logical step fails. Restoring this state neither settles an
+unknown token reservation nor repeats a missing tool result that is unsafe to
+repeat. The control reference tells logical turns, current `Run` metrics and
+physical model attempts apart, and describes the version-two model store.
 
-## Can a background summary outlive its Future?
+### Can a background summary outlive its Future?
 
-[Durable summary jobs](reference/compaction-jobs.md) freeze source identity,
-complete history, plan and prepared prefix/transcript requests before scheduling.
-The worker owns a separate child input. The foreground Session stays on its
-coordinating thread; later complete batches remain in the published marker's
-retained tail. The source commits the marker and receipt together, while the
-job's completion checkpoint remains independently recoverable.
+[Durable summary jobs](reference/compaction-jobs.md) fix, before scheduling, the
+source's identity, its complete history, the plan, and the prepared prefix and
+transcript requests. The worker owns a child input of its own. The foreground
+Session stays on its coordinating thread, and complete batches added later stay
+in the tail the published marker keeps. The source saves the marker and its
+receipt together, while the job's completion checkpoint can be recovered on its
+own.
 
 Run `uv run python -m examples.44_compaction_jobs`. A foreground answer finishes
-during the background prefix request. After prefix refusal, the frozen transcript
-produces a useful summary; a real SQLite failure then loses task completion
-after publication. Recovery keeps one marker and makes no additional model call.
-Unknown paid output stays held, and cancellation cannot erase an already committed
-source disposition. These are explicit background jobs. The optional
+while the background prefix request runs. After the prefix request is refused,
+the transcript fixed earlier yields a useful summary; then a real SQLite
+failure loses the task's completion after publication. Recovery keeps one
+marker and makes no further model call. Unknown paid output stays held, and
+cancellation cannot erase a decision about the source that is already saved.
+
+These are explicit background jobs. The optional
 [automatic adapter](reference/automatic-durable-summaries.md) supplies
-`Agent(summary_driver=DurableSummaries(jobs), compact_while_running=True)`.
-Run `uv run python -m examples.45_automatic_summaries` to let the actual thresholds
-admit and collect a job while foreground work continues. With model control,
-version-two checkpoints retain the source-bound handle and original turn budget;
-they never replace a prepared generation or unfinished tool batch with a summary.
+`Agent(summary_driver=DurableSummaries(jobs), compact_while_running=True)`. Run
+`uv run python -m examples.45_automatic_summaries` to let the real thresholds
+admit and collect a job while foreground work goes on. With model control,
+version-two checkpoints keep the handle bound to the source and the original
+turn budget; they never replace a prepared generation or an unfinished tool
+batch with a summary.
 
-On a cold host, `CompactionJobs.jobs()` discovers checked admissions and their
-current or terminal progress without dispatching any ready job. Select the
-actual source identity before explicitly recovering or applying work.
+On a cold host, `CompactionJobs.jobs()` finds the checked admissions and their
+progress, current or final, without dispatching any ready job. Select the actual
+source's identity before recovering or applying work explicitly.
 
-New summary jobs can retain a hook-selected prefix model separately from the
-configured transcript model. The frozen stage body determines the actual child
-Agent model; reopening does not route either stage to the other model. Original
-version-one single-model admissions keep their prior interpretation.
+New summary jobs can keep a prefix model that a hook selected apart from the
+configured transcript model. The frozen body of each stage decides the actual
+child Agent's model; reopening does not route either stage to the other model.
+Admissions from version one, with a single model, keep their earlier meaning.
 
-## Does a sleeping phase need a sleeping worker?
+### Does a sleeping phase need a sleeping worker?
 
-The [phase scheduler](reference/phase-scheduler.md) persists worker reservations,
-dispatches exact checkpoints on a bounded local pool and reports durable wakeups.
-A sleeping phase releases its worker after checkpoint and receipt publication.
-On restart, an active reservation stays held until its old owner has stopped and
-been explicitly reconciled. A task-side invocation token identifies which running
-claim actually belongs to that reservation; revision+1 alone is insufficient.
+The [phase scheduler](reference/phase-scheduler.md) saves worker reservations,
+dispatches exact checkpoints on a bounded local pool and reports the wakeups it
+has saved. A sleeping phase releases its worker once its checkpoint and receipt
+are published. On restart, an active reservation stays held until its old owner
+has stopped and been reconciled explicitly. A token the task side saves for each
+invocation tells which running claim belongs to that reservation; the next
+revision number alone cannot tell.
 
 ```bash
 uv run python -m examples.43_phase_scheduler
 ```
 
-This example loses a sleeping checkpoint after its child answer commits. Recovery
-revisits the phase but reuses that accepted child result, so physical model
-dispatches remain two. The injected clock later makes the finish phases eligible.
+This example loses a sleeping checkpoint after its child's answer is saved.
+Recovery runs the phase again but reuses the child result already accepted, so
+physical model dispatches stay at two. The injected clock later makes the
+finishing phases due.
 
-## Can the parent wait without holding the last worker?
+### Can the parent wait without holding the last worker?
 
 Return `Wait(next_phase, state, dependencies)` instead of blocking inside the
-handler. The [owned wait contract](reference/dependency-waits.md) records the
-checkpoint and ordered dependency set in the phase journal. `submit(owner=...)`
-binds actual children at admission. The next explicit host poll selects settled
-outcomes and makes the parent runnable; passive inspection starts no work.
+handler. The [owned wait contract](reference/dependency-waits.md) saves the
+checkpoint and the ordered set of dependencies in the phase journal.
+`submit(owner=...)` binds the actual children when they are admitted. The next
+poll the host makes picks up settled outcomes and makes the parent runnable;
+inspecting the journal starts no work.
 
 ```bash
 uv run python -m examples.46_dependency_waits
 ```
 
-Two actual accepted child inputs use one worker and two physical model requests.
-The parent releases the worker while waiting, then collects the saved answers.
-The `ChildTask` bridge retains their original identities across phase recovery;
-it cannot activate a newer follow-up or grant a model retry. A cancelled task
-still needs its invocation-end receipt, and a decided parent result is held
-until owned work settles. Eight actual process-exit boundaries exercise these
-contracts. Full mixed-journal ownership-graph restoration remains separate work.
+Two accepted child inputs share one worker and make two physical model
+requests. The parent releases the worker while it waits, then collects the
+saved answers. The `ChildTask` bridge keeps their original identities across a
+phase's recovery; it cannot activate a newer follow-up or grant a model retry.
+A cancelled task still needs its receipt that the invocation ended, and a
+parent's decided result is held until the work it owns settles. Eight real
+process exits test these contracts. Restoring the whole graph of ownership
+across the mixed journals is separate work.
 
 ## Boundaries
 
@@ -338,9 +364,10 @@ a general persistent task scheduler.
 - Only ordinary synchronous tools participate. This does not make `AsyncTools`
   threads or `Subagents` durable; a receipt is not their eventual output.
 - `DurableSession` does not own generic task phases or timers; use the separate
-  [phase journal](reference/task-phases.md) above. No arbitrary Python-stack continuation,
-  queued multi-user inputs, forks, migrations or durable
-  model retry accounting. Schema equality cannot detect changed handler semantics.
+  [phase journal](reference/task-phases.md) above. It does not continue an
+  arbitrary Python stack, and has no queued inputs from several users, no forks,
+  no migrations and no durable accounting of model retries. Comparing schemas
+  cannot detect a handler whose meaning changed.
 - Streaming text remains speculative display. Validated tool intents and checked
   results have commit boundaries; partial model text is not persisted as Pi's
   streaming transcript is.

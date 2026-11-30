@@ -1,14 +1,18 @@
 # The worker restarted. Can we still find its parent?
 
-`TraceJournal` records host work as durable spans. A small carrier identifies one
-trace and one span; it carries no prompt, credentials, policy or execution grant.
-Explicit parentage joins a restarted worker to its original caller. Links record
-shared work without assigning it two parents. Physical HTTP retries have distinct
-spans in the same logical series.
+`TraceJournal` records the host's work as spans saved to disk. A small carrier
+names one trace and one span; it carries no prompt, credentials, policy or
+permission to run anything.
 
-The implementation belongs to `agent/ext/`: it composes the existing attempt
-observer and child-journal interfaces. The model, loop and runtime import no trace
-storage. Tracing is opt-in and writes no model-visible messages or HTTP headers.
+- A parent saved before the work is admitted joins a restarted worker to its
+  original caller.
+- A link records work shared by several callers without giving it two parents.
+- Each physical HTTP retry has a span of its own, in the same logical series.
+
+The implementation belongs to `agent/ext/`: it builds on the existing attempt
+observer and the child journal's interfaces. The model, loop and runtime import
+no trace storage. Tracing is opt-in and adds no message the model sees and no
+HTTP header.
 
 ![Cold-worker parent restoration, physical retry siblings and linked shared work](../assets/cross-process-traces.svg)
 
@@ -16,35 +20,56 @@ storage. Tracing is opt-in and writes no model-visible messages or HTTP headers.
 
 ## Contracts
 
-- A span start commits before the traced operation. End and recovery are revision
-  fenced. An unfinished span after a process exits remains active until explicit
-  host recovery marks it interrupted; this never replays or reconciles work.
-- `remember(key)` freezes the current parent carrier before durable admission.
-  Repeating the key retains its original parent. Reopening or reading never
-  starts a span, child or model request. Trace and child/request/budget databases
-  have separate transactions; an orphan trace binding is possible and harmless.
-- `admit_child` and `send_child` persist a namespaced parent binding before input
-  insertion, through the public child API's new-input-only `before_admit` hook.
-  A later traced duplicate never invents a parent for an untraced historical input.
-  `activate_child` restores that binding, starts
-  one activation span and pins the expected input. Existing work admitted without
-  a binding starts a clearly marked root; a later input is never substituted.
-- `observer` binds parentage and one logical series per client invocation. Each
-  physical attempt starts a fresh child span before nested admission. Its
-  request receipt id joins the trace to request evidence and its accounting
-  receipt. Shared clients are never mutated. Trace failure after I/O cannot
-  skip delegate accounting or turn an observer exception into a transport retry.
-- `TraceHook` puts current ids in `Run.audit`. It does not create request spans,
-  infer cache hits, authenticate a peer, change model context or approve tools.
-- Carriers entering from a process or file are bounded strict JSON with a version
-  and nonzero hexadecimal trace/span ids. Unknown fields, duplicates and oversized
-  input are rejected. There is no arbitrary baggage. Span attributes/events are
-  bounded scalar metadata. Automatic records omit prompt and exception text.
-- Cancellation and a transport error are distinct outcomes. A response span means
-  transport completion, not valid usage, a correct answer or successful effects.
-  A crash can leave both an active span and an unsettled budget reservation.
-- Wall-clock timestamps from separate hosts do not establish a global order.
-  Parent ids and links express relationships; they do not prove execution ownership.
+### Spans
+
+- A span's start is saved before the work it traces begins. Its end, and its
+  recovery, carry the span's revision, so a stale handle cannot write either.
+- A span still open when its process exits stays active until the host recovers
+  it and marks it interrupted. Recovery replays no work and settles nothing.
+- Cancellation and a transport error are different outcomes. A `response` span
+  means the transport completed, not that the usage was valid, the answer right
+  or an effect done. A crash can leave both an active span and a budget
+  reservation that was never settled.
+- Wall-clock times from separate hosts do not put their spans in one order.
+  Parent ids and links record relationships; they do not prove which process
+  owned the work.
+
+### Parents across a restart
+
+- `remember(key)` saves the current parent before the work is admitted.
+  Repeating the key keeps its first parent. Reopening the journal or reading it
+  never starts a span, a child or a model request.
+- The trace database and the child, request and budget databases commit in
+  separate transactions, so a trace binding can be left without its work. That
+  orphan is harmless.
+- `admit_child` and `send_child` save the parent binding before the input is
+  inserted, through the child journal's `before_admit` hook, which runs only for
+  a new input. A traced duplicate of an input admitted without tracing never
+  invents a parent for it.
+- `activate_child` restores the binding, starts one activation span and pins the
+  input it expects. Work admitted without a binding starts a root marked as such;
+  a later input is never run in its place.
+
+### Model attempts
+
+- `observer` binds the parent and one logical series to each client call. Each
+  physical attempt starts a new child span before the nested observers admit it.
+- The attempt's request receipt id joins the trace to the request record and its
+  accounting receipt. A shared client is never changed.
+- A trace failure after the request was sent cannot skip the nested observer's
+  accounting, nor turn an observer's exception into a transport retry.
+- `TraceHook` puts the current ids in `Run.audit`. It creates no request spans,
+  infers no cache hits, authenticates no peer, changes no model context and
+  approves no tool.
+
+### What a carrier may hold
+
+- A carrier read from another process or a file is strict JSON of bounded size,
+  with a version and nonzero hexadecimal trace and span ids. Unknown fields,
+  duplicate keys and oversized input are refused, and there is no free-form
+  baggage.
+- Span attributes and events are bounded scalar metadata. Records the journal
+  writes itself leave out prompt and exception text.
 
 The carrier and SQLite format are cookbook contracts, not an OpenTelemetry/OTLP
 exporter. No metrics, provider cache measurement or cross-host scheduler is implied.

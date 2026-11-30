@@ -51,8 +51,9 @@ Scripted replies stand in for the models, so the run shows the harness, not a
 model's skill. The parent makes one `run_swarm` call. Three clerks start, and
 the other three categories wait. Hardware starts only when meals has finished
 and freed its slot, and training only after travel. Meals finished before
-travel, which started first, but the table still lists travel first. The
-hardware receipts are unreadable scans: that clerk reads them again and runs
+travel, which started first, but the table still lists travel first.
+
+The hardware receipts are unreadable scans: that clerk reads them again and runs
 out of its two turns, so its row is an error and the other five rows still hold
 their totals. The script holds each clerk until its line is next, so the order
 is the same on every run. It is an order the swarm allows, since a clerk starts
@@ -95,11 +96,12 @@ One tool, `run_swarm`:
 
 Each child's task is `task` with `{item}` replaced by one item, so the example's
 six tasks read `Total the July travel receipts: …`, `Total the July meals
-receipts: …` and so on. Other braces in the task stay as they are. These are
-the model's arguments, so they are checked when the call starts, before any
-child runs: a task without `{item}` or with it twice, an empty item, a repeated
-one or too many all return an error the model can read, such as `task must be
-a string with {item} exactly once, where each item goes; it has 0`.
+receipts: …` and so on. Other braces in the task stay as they are.
+
+These are the model's arguments, so they are checked when the call starts,
+before any child runs. A task without `{item}` or with it twice, an empty item,
+a repeated one or too many all return an error the model can read, such as
+`task must be a string with {item} exactly once, where each item goes; it has 0`.
 
 The call blocks until every child has stopped, then returns one row per item,
 in item order:
@@ -142,10 +144,10 @@ is busy waits for one to free.
 
 The swarm checks its children every 0.05 seconds. A stopped child frees its
 slot, and at the next check the next item waiting takes it; its report is not
-taken yet. Only when the call ends, once every child it started has stopped or at a
-timeout or a cancel, does the swarm take each report, in item order: with
-`wait()` for a child that stopped, with `cancel()` for one still running.
-Taking a report marks the child reported.
+taken yet. The swarm takes the reports when the call ends: once every child it
+started has stopped, or at a timeout or a cancel. It takes them in item order,
+with `wait()` for a child that stopped and with `cancel()` for one still
+running. Taking a report marks the child reported.
 
 ### The answer arrives once
 
@@ -241,8 +243,8 @@ These sources were read on 2026-11-25 at the commits shown:
 - Kimi Code, 14affd1: [`AgentSwarm(prompt_template, items)`](https://github.com/MoonshotAI/kimi-code/blob/14affd12d5147b7dc13ed1f0437a149d773e4f9a/docs/en/reference/tools.md)
   needs `{{item}}` in the template and at least two items, runs one subagent per
   item, up to 128 a call, waits for all of them and returns an aggregated
-  report. It starts five at once, then one more every 700 ms, with no cap unless
-  one is configured
+  report. It starts five at once, then one more every 700 ms. There is no cap
+  on how many run at once unless one is configured
   ([agent-swarm.ts](https://github.com/MoonshotAI/kimi-code/blob/14affd12d5147b7dc13ed1f0437a149d773e4f9a/packages/agent-core-v2/src/features/swarm/tools/agent-swarm/agent-swarm.ts),
   [agentRunBatch.ts](https://github.com/MoonshotAI/kimi-code/blob/14affd12d5147b7dc13ed1f0437a149d773e4f9a/packages/agent-core-v2/src/features/swarm/session/agentRunBatch.ts)).
 - Claude Code [workflows](https://code.claude.com/docs/en/workflows): a script's
@@ -254,7 +256,7 @@ These sources were read on 2026-11-25 at the commits shown:
   process.
 - Google ADK, 03725e8: [`_ParallelWorker`](https://github.com/google/adk-python/blob/03725e8c67ca27b2c07569797a0c18e867e0b217/src/google/adk/workflow/_parallel_worker.py#L69-L85)
   runs a node for each item of its input list, with `max_parallel_workers`.
-- Kimi K2.5: its [technical report](https://arxiv.org/html/2602.02276v1) counts
+- Kimi K2.5: its [technical report](https://arxiv.org/html/2602.02276v2) counts
   `CriticalSteps`, the main agent's steps plus the slowest subagent's in each
   stage, because spawning more subtasks helps only if it shortens the critical
   path.
