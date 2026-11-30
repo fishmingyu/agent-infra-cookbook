@@ -25,21 +25,27 @@ The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/model/client.py).
 An API error that still reaches the loop propagates. The loop does not
-automatically retry an executed tool batch. A refusal because the request is
-larger than the context window (HTTP 400 or 413, or an error in a response
-body without a code, whose message reads like OpenRouter's "maximum context
-length is N tokens", OpenAI's `context_length_exceeded` or "exceeds the context
-window", Anthropic's "prompt is too long", "you requested N output tokens and
-your prompt contains M input tokens" or "should not exceed max_num_tokens (N)"
-from providers behind OpenRouter, and not like a rate limit) is raised as
-`ContextLimitExceeded`, an `AgentError` whose cause is the API error. Its
-`requested` and `window` hold the token counts the message states, or None:
-the second wording gives only `requested`, the input plus the output, and the
-third only `window`. The OpenRouter wordings were observed for this cookbook;
-the others follow Pi and LangChain. An error without a code is judged by its
-message alone: the body around it can hold what was generated before a failure,
-which can read like anything, and a stream never shows that text with the error.
-Tool execution failures become feedback so the model can correct a call.
+automatically retry an executed tool batch. Tool execution failures become
+feedback so the model can correct a call.
+
+A refusal because the request is larger than the context window is raised as
+`ContextLimitExceeded`, an `AgentError` whose cause is the API error. It is an
+HTTP 400 or 413, or an error in a response body without a code, whose message
+reads like one of these, and not like a rate limit:
+
+- OpenRouter's "maximum context length is N tokens";
+- OpenAI's `context_length_exceeded` or "exceeds the context window";
+- Anthropic's "prompt is too long";
+- "you requested N output tokens and your prompt contains M input tokens" or
+  "should not exceed max_num_tokens (N)", from providers behind OpenRouter.
+
+Its `requested` and `window` hold the token counts the message states, or None:
+"you requested N output tokens..." gives only `requested`, the input plus the
+output, and "max_num_tokens (N)" only `window`. The OpenRouter wordings were
+observed for this cookbook; the others follow Pi and LangChain. An error without
+a code is judged by its message alone: the body around it can hold what was
+generated before a failure, which can read like anything, and a stream never
+shows that text with the error.
 
 ### The run, and the error that stops it
 
@@ -163,43 +169,55 @@ refer to it.
 `output_schema=` on a run, a JSON schema, adds `response_format` as
 `{"type": "json_schema", "json_schema": {"name": "answer", "strict": ..., "schema": ...}}` to
 every request, unless the run's parameters hold a `response_format` already.
-`strict` is true when the root is an object, the schema uses only the keywords
-`parse_output()` checks (below, with `description` and `title`), and every object
-in it, `$defs` included, has `"additionalProperties": false` and requires all its
-properties; it is false for any other schema, so a keyword strict mode might refuse,
-such as `minLength` or `allOf`, is only asked for and never sent as strict. A
-final answer, which passes the checks above first, must then decode as JSON,
-from inside one fenced code block if it is wrapped in one, and match the schema;
+
+`strict` is true when all of these hold, and false for any other schema:
+
+- the root is an object, with no `anyOf` at the root;
+- the schema uses only the keywords `parse_output()` checks (below), with
+  `description` and `title`;
+- every object in it, `$defs` included, has `"additionalProperties": false` and
+  requires all its properties.
+
+So a keyword strict mode might refuse, such as `minLength` or `allOf`, is only
+asked for and never sent as strict.
+
+A final answer, which passes the checks above first, must then decode as JSON,
+from inside one fenced code block if it is wrapped in one, and match the schema.
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
 `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
 `anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
 `$ref` it cannot follow, including a reference-only cycle, raises `ValueError`
 when the run starts. Reference chains reach their terminal schema. Non-finite
 numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
-including inside `enum` and `const` containers. A matching answer finishes the run with
-the decoded value in `output`. One that does not is recorded, followed by a
-`notice` starting `[Output check] ` with the first difference, and the loop
-requests again. A streaming run then yields
+including inside `enum` and `const` containers.
+
+A matching answer finishes the run with the decoded value in `output`. One that
+does not is recorded, followed by a `notice` starting `[Output check] ` with the
+first difference, and the loop requests again. A streaming run then yields
 `{"type": "output_rejected", "message": <the notice>}`, so a display can mark
-the text it showed as not the answer before the next one streams. If that was the last permitted turn, `MaxTurnsExceeded` is
-raised after both are recorded, so a session resumes from the notice.
+the text it showed as not the answer before the next one streams. If that was
+the last permitted turn, `MaxTurnsExceeded` is raised after both are recorded,
+so a session resumes from the notice.
 
 ### Hooks
 
 `hooks=[...]` on `run_agent()`, `stream_agent()` or `Agent` takes `Hook`s; a
 run's `hooks` replace the agent's. `context=` on a run is handed to them and to
-the tools. Before each request, after `inbox` and `prepare`, the loop builds a
-`Request` from the messages to send: a leading system message whose content is
-a string becomes `system`, the rest `messages`, with the run's `tools`, `model`,
-`params`, the `Run`, the `context` and `limits`, the selected model's
-`ModelLimits`. Each hook's `before_request(request)`
-returns the request the next hook gets; the last is sent, with
-`request.tools.definitions()` as the request's `tools` when there are any. A
-system message whose content no hook changed is sent as it was given, with any
-other fields, even when its content is empty; a changed one is sent as
-`{"role": "system", "content": system}`, and an empty one is left out.
-Nothing of it is recorded: the run's history, its result and errors hold what
-they would without hooks, and the next request is built again from them.
+the tools.
+
+Before each request, after `inbox` and `prepare`, the loop builds a `Request`
+from the messages to send. A leading system message whose content is a string
+becomes `system`, and the rest `messages`. The request also carries the run's
+`tools`, `model` and `params`, the `Run`, the `context`, and `limits`, the
+selected model's `ModelLimits`.
+
+Each hook's `before_request(request)` returns the request the next hook gets;
+the last is sent, with `request.tools.definitions()` as the request's `tools`
+when there are any. A system message whose content no hook changed is sent as it
+was given, with any other fields, even when its content is empty; a changed one
+is sent as `{"role": "system", "content": system}`, and an empty one is left
+out. Nothing of it is recorded: the run's history, its result and errors hold
+what they would without hooks, and the next request is built again from them.
 
 A response's calls run with the tools its request offered; a call to any other
 gets the unknown-tool error. For each call that names an offered tool with

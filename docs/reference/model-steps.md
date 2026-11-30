@@ -1,20 +1,22 @@
 # Which saved model result belongs to this input?
 
-A response log can retain an answer without knowing where an interrupted
-workflow should use it. Matching prompt text is insufficient: two child inputs
-can send the same request, and a request hook can hide their different histories.
+A response log can keep an answer without knowing where an interrupted workflow
+should use it. Matching the prompt text is not enough: two child inputs can send
+the same request, and a request hook can hide that their histories differ.
 
-[`ModelJournal`](../../agent/ext/recovery/model_steps.py) joins the accepted child input,
-runtime history point and request purpose to numbered physical response receipts.
-The host stops the old invocation, reinstalls current configuration and explicitly
-recovers its revision. A subsequent activation automatically finds a complete
-result at the same history point. It does not require a host-selected response id.
+[`ModelJournal`](../../agent/ext/recovery/model_steps.py) links each numbered
+response receipt to the child input that was accepted, the point in its history,
+and what the request was for. After a crash the host stops the old invocation,
+installs the current configuration again and recovers its revision explicitly.
+The next activation then finds, by itself, a complete result saved at the same
+history point; the host does not pick a response id.
 
-The stable `journal_id` lets a composing job bind this exact store across reopen.
-`known_response(step_id)` passively checks the logical attempt, physical receipt,
-complete output, frozen request and declared target/policy before returning the
-response record. It returns None for unknown work and grants no replay, tool or
-accounting permission. [Background summary jobs](compaction-jobs.md) use it when
+The stable `journal_id` lets a job built on this store find the same store again
+after it is reopened. `known_response(step_id)` only reads: it checks the step's
+attempt, its receipt, that the output is complete, the saved request and the
+declared target and policy, then returns the response record. It returns None
+for work it does not know, and by itself allows no replay, tool call or
+accounting. [Background summary jobs](compaction-jobs.md) use it when
 collecting an already-owned summary artifact.
 
 ![Accepted input and saved-history identity, frozen requests, physical receipts and independent recovery owners](../assets/model-steps.svg)

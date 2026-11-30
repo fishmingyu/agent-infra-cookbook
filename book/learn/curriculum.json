@@ -822,7 +822,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction; by default a summary request is a new prompt, and nothing of it is cached.",
+          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction. By default a summary request is a new prompt, and nothing of it is cached.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -1717,7 +1717,7 @@
       "concepts": [
         {
           "title": "One of four layers",
-          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. This list is that top layer, so it stays short."
+          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. Memory is the notes and that top layer at once: every saved fact is listed, so the list has to stay short."
         }
       ],
       "source": "agent/ext/memory/memory.py",
