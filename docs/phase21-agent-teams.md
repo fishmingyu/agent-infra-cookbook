@@ -71,6 +71,7 @@ waiting for the run slot, takes it as the checker's run ends, without waiting fo
 the lead, whose runs take no slot. It claims and publishes both, then messages
 the checker, which is idle: once the drafter's run ends, the message starts the
 checker's second run on the same Session, and that run claims T3.
+
 Each idle notice finds the lead waiting and starts its next run, so the lead
 answers every one: twice it has nothing to do and says it waits, and the
 checker's totals bring the shutdowns. The scripted models show the mechanism;
@@ -122,9 +123,11 @@ inbox then acknowledges them as it would any other delivery.
 
 `send_message(to, text)` has no sender argument. The team binds each member's
 name into its tool when it builds it, as `Board.tools(worker)` does. A notice
-carries the sender twice, both from the Board's mail row: in the JSON of its
-text, where the message's own text is a quoted string and cannot fake a
-header, and in its `team_mail` record, which code reads instead of the text:
+carries the sender twice, both from the Board's mail row:
+
+- in the JSON of its text, where the message's own text is a quoted string and
+  cannot fake a header;
+- in its `team_mail` record, which code reads instead of the text.
 
 ```json
 {"role": "notice", "content": "[Team message] {\"from\": \"drafter\", \"text\": \"travel total includes the refund\"}",
@@ -173,8 +176,8 @@ teammate read, so of two claims at one revision only the first succeeds, and a
 claim before the task's `needs` are completed is refused. Publishing completes
 the task and its artifact in one transaction. The Board's own `send_mail`,
 `read_mail` and `ack_mail` are left out: the team delivers mail, and a model
-that acknowledged mail itself could lose it. Creating a task wakes no one; the lead messages a
-teammate to start it.
+that acknowledged mail itself could lose it. Creating a task wakes no one; the
+lead messages a teammate to start it.
 
 ## Connect it
 
@@ -194,11 +197,14 @@ with Board("board.sqlite", "drafts", ["lead", "drafter", "checker"]) as board:
 
 The Board's workers are the names the team may use: the lead's and one per
 teammate. `team.run` gives the lead its inbox and still reads the lead's own,
-such as `Subagents.finished`, after it. Each `Subagent` is a kind of teammate the lead may add. The team adds
-its tools to each teammate request through `registry.with_tools()`, so the
-teammate's own registry and hooks stay in force; an `Agent` that already has
-one of those tool names, `add_teammate` among them, is refused. The
-[reference](reference/agent-team.md) lists the full contract.
+such as `Subagents.finished`, after it. Each `Subagent` is a kind of teammate
+the lead may add.
+
+The team adds its tools to each teammate request through
+`registry.with_tools()`, so the teammate's own registry and hooks stay in
+force. An `Agent` that already has one of those tool names, `add_teammate`
+among them, is refused. The [reference](reference/agent-team.md) lists the full
+contract.
 
 ## Queue or interrupt
 

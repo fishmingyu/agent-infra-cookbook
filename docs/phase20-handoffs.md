@@ -158,14 +158,16 @@ streamed run leaves the same history and state as a synchronous one.
 ## What a handoff costs
 
 The history stays and the prompt changes. A provider that caches prompt
-prefixes matches a request from its start up to the first difference, and a
-handoff makes one at the role section, and its tools change with it. Where tool
-definitions come first in a request, as they do for the providers Prompt
-Caching describes, the first request after a handoff reads nothing from the
-cache; where they do not, the base prompt before the role section still
-matches, and the rest is read again. Either way it happens once, on the first
-request after the handoff. Each handoff is also a model request of its own, which
-answers nothing.
+prefixes matches a request from its start up to the first difference. A handoff
+makes one at the role section, and changes the tools with it.
+
+Where tool definitions come first in a request, as they do for the providers
+[Prompt Caching](phase6-context-engineering.md#keep-the-prefix-stable)
+describes, the first request after a handoff reads nothing from the cache.
+Where they do not, the base prompt before the role section still matches, and
+the rest is read again. Either way it happens once, on the first request after
+the handoff. Each handoff is also a model request of its own, which answers
+nothing.
 
 A long conversation that changes hands often pays for its history each time.
 Keep the roles few, put what they share in the base prompt, and hand off when
@@ -199,10 +201,10 @@ read 2026-11-25); that is one example, not a rule.
 - A transfer carries no arguments, such as a reason; the role reads the
   conversation instead.
 - A request offers only the active role's tools and its transfer tools. A tool
-  in the agent's registry that no role lists is never offered. A tool another
-  extension supplies, such as memory's `remember`, is offered only to a role
-  that lists it, and must then be left out of the registry, since its own
-  extension adds it already; a name in both raises `duplicate tool name`.
+  in the agent's registry that no role lists is never offered.
+- A tool another extension supplies, such as memory's `remember`, is offered
+  only to a role that lists it. Leave it out of the registry then, since its own
+  extension adds it already: a name in both raises `duplicate tool name`.
 - A session whose saved active role was removed from `roles` stops with
   `ConfigError` before its next request; a state migration names a current one.
 

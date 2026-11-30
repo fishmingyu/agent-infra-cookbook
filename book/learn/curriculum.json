@@ -3797,7 +3797,7 @@
         },
         {
           "title": "Waking a teammate",
-          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short, so a message never interrupts a request already in flight, as with LangChain’s enqueue."
+          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short: as with LangChain’s enqueue, a message never interrupts a request already in flight."
         },
         {
           "title": "Approval still asks",

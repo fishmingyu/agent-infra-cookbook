@@ -14,43 +14,57 @@ This is a normal-runtime snapshot. Dashed routes show queued eligibility;
 solid routes connect claims and saved receipts.
 The figure does not measure a live model.
 
-[`InputJournal`](../../agent/ext/long_running/inputs.py) owns admission, selection and delivery
-receipts. Its dedicated SQLite conversation uses the public `DurableSession`
-interface for tool checkpoints. Each accepted request id has immutable text and
-mode. Duplicate admission reuses it; conflicting content fails before dispatch.
+## Admission, selection and delivery
 
-Selection is a durable claim. Cancellation can close a queued entry, but cannot
-revoke a selected or delivered input. Cancelling the active run leaves queued
-work available for an explicit later activation. Selected inputs are appended
-as typed `input` entries before another request, then acknowledged from stored
-history. A failed save leaves the selection recoverable. A crash after save but
-before acknowledgment finds its receipt and never appends it twice.
+[`InputJournal`](../../agent/ext/long_running/inputs.py) takes each input through
+three steps, and saves each one. Its conversation is a SQLite file of its own,
+kept through the public `DurableSession` interface, which also keeps the tool
+checkpoints.
 
-The queue and conversation use separate transactions. Selection records the
-exact preceding history length and digest. A missing receipt is reusable only
-against that unchanged prefix; a conflicting history fails closed. History must
-remain append-only while attached to the queue. A context marker retains the
-full original history and does not remove delivery evidence.
+- **Admission.** Each accepted request id keeps its text and mode for good.
+  Admitting the same id again reuses it; the same id with other content fails
+  before anything runs.
+- **Selection.** Choosing an input for the next request is saved as a claim.
+  Cancellation can close an input still queued, but not one already selected or
+  delivered. Cancelling the active run leaves the queued inputs for a later
+  activation, which the host starts explicitly.
+- **Delivery.** A selected input is appended to the history as an `input` entry
+  before another request, then acknowledged from the stored history. If the save
+  fails, the selection can be recovered. A crash after the save but before the
+  acknowledgment finds the receipt, and never appends the input twice.
 
-Use one coordinating host. An activation has a persistent epoch and excludes
-another activation. After a process dies, stop the old owner, inspect the epoch,
-and explicitly recover it with an actor and reason before continuing. Recovery
-does not run a model, a tool or a queued input. The epoch fences queue transitions;
-it cannot stop an old socket, external effect or conversation write.
+The queue and the conversation are saved in separate transactions, so a
+selection records the length and digest of the history before it. A missing
+receipt can be reused only against that same history; a history that differs
+fails closed. While the queue is attached, the history may only grow. A context
+marker keeps the full original history, so it removes no evidence of delivery.
 
-The loop's optional `inputs(phase)` callback receives `request` before an
-ordinary request or `idle` after a committed valid answer. The journal selects
-one steering input at `request`; at `idle` it selects steering first, otherwise
-one follow-up. A selected input gets a request of its own before a second input
-is selected. Recovered tool batches finish before either delivery point. No
-input is selected after the last allowed model response; later queued work
-requires another explicit activation and its own request budget.
+## One activation at a time
 
-The original/current tool replay rules, guards, approvals, request observers and
-shared token allowance still apply. Input ids deduplicate admission and history
-delivery, not model attempts or external effects. A response lost before a
-conversation commit remains unknown. No Python thread or provider stream is
-restored, and a fresh activation never grants new authority from input prose.
+Use one coordinating host. Each activation has a saved epoch, and while it is
+active no other activation can start. After a process dies, stop the old owner,
+inspect the epoch, and recover it explicitly, with an actor and a reason, before
+continuing. Recovery runs no model, tool or queued input. The epoch guards
+changes to the queue; it cannot stop an old socket, an external effect or a
+write to the conversation.
+
+## When a request takes an input
+
+The loop's optional `inputs(phase)` callback is called with `request` before an
+ordinary request, and with `idle` after a valid answer has been saved. At
+`request` the journal selects one steering input; at `idle` it selects steering
+first, otherwise one follow-up. A selected input gets a request of its own
+before another is selected, and a recovered tool batch finishes before either
+point. After the last model response the activation allows, no input is
+selected: the queued work waits for another activation, with a request budget
+of its own.
+
+The replay rules for tools, as admitted and as configured now, still apply, and
+so do guards, approvals, request observers and a shared token allowance. Input
+ids deduplicate admission and delivery to the history, not model attempts or
+external effects. A response lost before it was saved to the conversation stays
+unknown. No Python thread or provider stream is restored, and a new activation
+never grants authority because an input's text asks for it.
 
 ## Run and reopen
 
