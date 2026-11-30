@@ -156,7 +156,7 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\):has\(:focus-visible\) \{ bottom: 0; \}/);
   assert.match(timeline, /if \(!target\.matches\(":focus-visible"\)\) return;/);
   assert.match(timeline, /if \(target === el \|\| foot\.contains\(target\)\) return;\n\s+const box = target\.getBoundingClientRect\(\);/);
-  // Before that, the focus brings the figure into view (R10-01): Chrome centres a stop it focuses in the room the page
+  // Before that, the focus brings the figure into view (R10-01): Chrome centers a stop it focuses in the room the page
   // keeps for it, 72px under the 64px header to 8px over the screen's foot, so Tab onto a flow's Play, at its foot,
   // left the figure's top under the header for the whole of its play: Injection's 214px at 1440 by 900. A figure that
   // fits stands whole, 8px under the header or over the screen's foot, whichever moves it less, while the focus is in
@@ -164,10 +164,10 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   const play = 36, under = 70;
   for (const [width, screen] of [[1440, 900], [1280, 800], [1024, 768]]) {
     const header = 64, room = { header, screen };
-    const centre = (header + 72 + screen - 8) / 2;
+    const center = (header + 72 + screen - 8) / 2;
     for (const height of [380, 520, 640, screen - header - 16, screen - header + 40, 1300]) {
-      // Play centred: the figure's top stands where its foot puts Play in the middle of that room.
-      const top = centre + play / 2 + under - height, bottom = top + height;
+      // Play centered: the figure's top stands where its foot puts Play in the middle of that room.
+      const top = center + play / 2 + under - height, bottom = top + height;
       const by = figureInView({ top, bottom }, room) ?? 0;
       const [now, end] = [top - by, bottom - by];
       if (height <= screen - header - 16) {
@@ -679,7 +679,7 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   assert.match(diagrams, /if \(playhead && follows && moving === "play" && current\.names && planned\) followNamed\(current, planned\);/);
   assert.match(diagrams, /const clock = canvas\.animate\(\[\], \{ duration: Math\.max\(1, due - MOTION\.travel\) \}\);/);
   // A tree's parent and child a little too wide to stand clear of both edges, 304px in a view of 316 at 360, stand
-  // from the parent's left edge, both cards named, not centred on the child with the parent cut (R8-C1).
+  // from the parent's left edge, both cards named, not centered on the child with the parent cut (R8-C1).
   assert.match(diagrams, /if \(right - left > view\.width - 16 && right - left <= view\.width && cell\) \{/);
   assert.match(diagrams, /stops: \[\[wait, start\], \[planned\.transfers\.at\(-1\)\.land, end\]\]/);
   assert.match(diagrams, /return \{ wait, frame: \{ stagger: STEP_GAP \}, pan: planned => \{/);

@@ -55,7 +55,7 @@ test("equal stage spacing preserves every frame even when chapter lengths differ
 });
 
 test("a press on a stage's dot lands on that stage's first frame, not the end of the stage before", () => {
-  // The track reads a press by its pixel: the dot's centre read 99.9916 in Shared Budget, and its left half less, so
+  // The track reads a press by its pixel: the dot's center read 99.9916 in Shared Budget, and its left half less, so
   // a press there landed on the last frame of the stage before, with the stage before still marked as current.
   for (const plan of [timelinePlan(stages), flowTimeline("budget"), flowTimeline("sessions")]) {
     plan.offsets.forEach((offset, stage) => {

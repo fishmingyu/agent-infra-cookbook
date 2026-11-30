@@ -134,7 +134,7 @@ test("a table of three or more columns stacks on a phone, each value under its c
     const table = markup.slice(markup.indexOf("<table"), markup.indexOf("</table>"));
     assert.equal(table.includes("is-stacking"), item.columns.length >= 3, `${lesson.id}: ${item.title}`);
     if (item.columns.length < 3) continue;
-    // Every value carries the name of its column, so it is labelled when the columns stack.
+    // Every value carries the name of its column, so it is labeled when the columns stack.
     const body = table.slice(table.indexOf("<tbody>"), table.indexOf("</tbody>"));
     const labels = [...body.matchAll(/<td data-label="([^"]*)"/g)].map((m) => m[1]);
     assert.equal(labels.length, item.rows.length * (item.columns.length - 1), `${lesson.id}: ${item.title}`);
@@ -266,7 +266,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   const { span } = flowFocusAt("safety", 3, 4);
   assert.ok(span[0] <= 474 && span[1] >= 608 && span[1] - span[0] < 200, String(span));
   // A phone shows 346px of the stage drawn at 0.8 after 20px of padding: from the start the gate is out of view, and
-  // the stage scrolls to centre it; where it already shows, nothing moves.
+  // the stage scrolls to center it; where it already shows, nothing moves.
   const view = { left: 0, width: 346, max: 882 - 346 };
   const screen = ([from, to]) => [20 + from * 0.8, 20 + to * 0.8];
   const left = followLeft({ span: screen(span), last: screen(span) }, view);
@@ -504,7 +504,7 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.equal(back.start, Math.min(PHONE.max, Math.round(20 + 882 * 0.8 - 173)));
   assert.ok(shows(back.end, ...reply.whole) && shows(back.end, 170, 296), JSON.stringify([back, reply.whole]));
   assert.deepEqual(followPath(onPhone(reply), { ...PHONE, left: 515 }).start, 515);
-  // A trip that a view centred on it holds goes there at once; one whose source shows where the view ends needs
+  // A trip that a view centered on it holds goes there at once; one whose source shows where the view ends needs
   // nothing more than the focus does.
   assert.deepEqual(followPath({ span: [500, 560], last: [500, 560], move: { source: [340, 360] } }, PHONE),
     { start: null, end: Math.round((340 + 560 - 346) / 2) });

@@ -377,7 +377,7 @@ kbd {
   font-weight: 600;
   line-height: 1.3;
   text-align: center;
-  /* A plain button is filled from the tokens, never with the browser's own grey. */
+  /* A plain button is filled from the tokens, never with the browser's own gray. */
   border: 1px solid transparent;
   background: var(--sunken);
   color: var(--ink);
@@ -1050,7 +1050,7 @@ span.lesson-step { color: var(--faint); border-color: var(--line); }
 .rq-heading > .lesson-head-actions { flex: none; }
 button.lesson-step { min-height: 0; padding: 0; cursor: pointer; }
 button.lesson-step:hover { background: var(--hover); }
-/* On the home map, thin grey rings spread from the part a lesson sent the reader to, and the part glows faintly. */
+/* On the home map, thin gray rings spread from the part a lesson sent the reader to, and the part glows faintly. */
 .e-ripple {
   fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0;
   transform-box: fill-box; transform-origin: center;
@@ -1262,7 +1262,7 @@ button.lesson-step:hover { background: var(--hover); }
   height: 12px;
   color: var(--faint);
 }
-/* A source's mark, drawn in the text colour so it follows the theme. */
+/* A source's mark, drawn in the text color so it follows the theme. */
 .more-logo {
   flex: none;
   width: 16px;
@@ -1752,7 +1752,7 @@ li {
   .code-copy { padding: 0 8px; }
 }
 
-/* Code, wherever the book shows it: one colour per kind of token. highlight.mjs sets the classes. */
+/* Code, wherever the book shows it: one color per kind of token. highlight.mjs sets the classes. */
 .syntax-key,
 .syntax-keyword {
   color: var(--accent-ink);

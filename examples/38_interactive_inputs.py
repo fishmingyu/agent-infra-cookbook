@@ -19,7 +19,7 @@ def main():
         def read_a():
             effects.append('A')
             queue.enqueue('steer', 'Keep the answer brief', mode='steering')
-            queue.enqueue('follow', 'Summarise the answer')
+            queue.enqueue('follow', 'Summarize the answer')
             return 'A'
 
         agent = Agent(model='offline', compact_at=None, client=ScriptedClient(interactive_chat(requests)), tools=[

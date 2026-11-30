@@ -101,7 +101,7 @@ def test_client_errors_are_not_retried(status, sleeps):
     ("retry-after-ms: 1500", 1.5),
     ("Retry-After: 999", 0.5),  # longer than two minutes: back off as usual
 ])
-def test_retry_after_is_honoured(header, delay, sleeps):
+def test_retry_after_is_honored(header, delay, sleeps):
     base_url, _ = serve(http("429 Too Many Requests", headers=[header]), http("200 OK", OK))
     assert call(base_url) == OK.decode()
     assert sleeps == [delay]

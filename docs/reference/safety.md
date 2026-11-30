@@ -221,7 +221,7 @@ a SOCKS proxy for those.
 
 Where the host reaches the internet only through a proxy, the domain proxy
 picks it up when it starts: `HTTPS_PROXY` for `CONNECT`, and `HTTP_PROXY` for
-plain HTTP. It honours `NO_PROXY`, and sends credentials in the proxy URL as
+plain HTTP. It honors `NO_PROXY`, and sends credentials in the proxy URL as
 `Proxy-Authorization`, as sandbox-runtime's `parentProxy` does. That
 parent resolves names, so it owns the address policy for what goes through it:
 the allowlist still applies first, but the private-address checks do not.

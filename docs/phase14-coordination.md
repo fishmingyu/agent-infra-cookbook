@@ -163,7 +163,7 @@ hands work from one session to the next through a progress file and the git hist
 ## Boundaries
 
 Draft directories are not OS isolation. The Board checks each draft path and
-refuses a worker folder that is a symlink, but that is no defence against a
+refuses a worker folder that is a symlink, but that is no defense against a
 hostile process changing the file system at the same time.
 Claims have no lease by default. A lease's deadline stops a late publication to
 the Board; it does not stop an external effect or a process still running.

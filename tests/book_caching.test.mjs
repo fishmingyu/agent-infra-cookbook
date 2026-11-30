@@ -28,7 +28,7 @@ test("a request is read from the cache as one run of parts from its start, and i
       assert.equal(note, `${n(read(segments))} of ${n(total(segments))}`, label);
     }
   }
-  // A cached part keeps its own colour; a bracket under the bar spans the cached run, as wide as the note says, and
+  // A cached part keeps its own color; a bracket under the bar spans the cached run, as wide as the note says, and
   // the legend draws that bracket.
   const markup = lessonResourcesMarkup(lesson);
   assert.doesNotMatch(markup, /is-cached/);

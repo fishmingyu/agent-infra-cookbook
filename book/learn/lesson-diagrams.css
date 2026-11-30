@@ -1,7 +1,7 @@
 /* A lesson diagram is a stop for its arrow keys. Where it fits the screen under the header, the browser's focus
    scroll brings it there whole with its ring: 8px under the header, where the page keeps 72px for a stop (styles.css),
    and 8px over the screen's foot. Retries' schedule at 390 stood with its ring 18px past the foot (R9-03). A taller
-   one the browser centres, which left Evolve's title under the header on a phone (R10-C3): as every figure does, it
+   one the browser centers, which left Evolve's title under the header on a phone (R10-C3): as every figure does, it
    stands its top 8px under the header as the focus comes into it (holdFoot, timeline.mjs). */
 .lesson-diagram {
   --scene-padding: 28px;
@@ -194,7 +194,7 @@
 }
 /* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. A bar in a
    part's pale fill runs in that part's fill in use, which the theme sets: on the dark surface the pale fill already
-   holds a fifth of the colour, so a share mixed here would be lost against it. */
+   holds a fifth of the color, so a share mixed here would be lost against it. */
 .schedule-elapsed {
   position: absolute;
   z-index: -1;
@@ -239,7 +239,7 @@
   font-weight: 400;
 }
 /* A result that is done but not yet taken waits on a thin dashed line from where it finished to where the model
-   takes it. Its plan is the same line in the wire's colour; its words stand on the surface, over the cursor. */
+   takes it. Its plan is the same line in the wire's color; its words stand on the surface, over the cursor. */
 .schedule-queue::before,
 .schedule-queue .schedule-elapsed {
   inset-block: auto 12px;
@@ -321,8 +321,8 @@
   border-right: 2px solid var(--bar-ink);
 }
 
-/* Agent Swarm: the clerks' bars are their reads, in the tools' colour as the children's are in Subagents. A clerk
-   that failed is a bar like the others, in the colour of a failure. */
+/* Agent Swarm: the clerks' bars are their reads, in the tools' color as the children's are in Subagents. A clerk
+   that failed is a bar like the others, in the color of a failure. */
 [data-lesson-diagram="swarm"] .diagram-schedule { --name-width: 132px; }
 [data-lesson-diagram="swarm"] .schedule-group .schedule-bar {
   --bar-fill: var(--fig-tool-pale);
@@ -338,8 +338,8 @@
 }
 
 /* Retries: the Loop waits on one request while the Model Client sleeps between attempts and the Model API answers
-   each one. The client's sleeps are in its class's colour, as the home map draws the Model Client; an attempt is
-   neutral until its answer, a failure's colour for an error and a success's for the reply. A line parts the lanes,
+   each one. The client's sleeps are in its class's color, as the home map draws the Model Client; an attempt is
+   neutral until its answer, a failure's color for an error and a success's for the reply. A line parts the lanes,
    and a bar keeps little room at its sides, since an attempt or a backoff is one second wide. */
 [data-lesson-diagram="retries"] .diagram-schedule { --name-width: 132px; }
 .diagram-name[data-part="client"] .part-mark { color: var(--fig-tool); }
@@ -357,8 +357,8 @@
 }
 [data-lesson-diagram="retries"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
 [data-lesson-diagram="retries"] .schedule-bar[data-tone="ok"] { --bar-fill: var(--ok-pale); --bar-ink: var(--ok); }
-/* Steering: the model's requests in the accent, the tools' calls in their colour, as in Async tools. What you typed
-   is its words over a thin dashed line in your colour, from when you typed it to the request that takes it. */
+/* Steering: the model's requests in the accent, the tools' calls in their color, as in Async tools. What you typed
+   is its words over a thin dashed line in your color, from when you typed it to the request that takes it. */
 [data-lesson-diagram="steering"] .diagram-schedule { --name-width: 132px; }
 .diagram-name[data-part="interface"] .part-mark { color: var(--fig-you); }
 [data-lesson-diagram="steering"] .schedule-bar[data-cell^="read-"] {
@@ -385,7 +385,7 @@
 [data-lesson-diagram="steering"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
 
 /* Always-On Agents: the agent's turns in the accent and its sleep in the plain fill a wait has, the reader in the
-   tools' colour as a child is in Subagents, and what wakes it in your colour, as what you typed is in Steering: a tick
+   tools' color as a child is in Subagents, and what wakes it in your color, as what you typed is in Steering: a tick
    or an event is a short bar, and an event that waits for a turn is its name over a thin dashed line. */
 [data-lesson-diagram="always-on"] .diagram-schedule { --name-width: 132px; }
 [data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
@@ -419,7 +419,7 @@
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
    and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. These are
    places, so no box stands round one: a hairline parts a member from the next and the Board from the members, and
-   a member's or the Board's class colour fills only the band that names it. */
+   a member's or the Board's class color fills only the band that names it. */
 [data-lesson-diagram="teams"] .diagram-scene { min-width: 680px; }
 .diagram-team { display: grid; gap: 14px; }
 .team-members {
@@ -696,7 +696,7 @@
 .iso-out .diagram-detail { display: block; color: var(--ink); font: 400 var(--text-xs) / 1.4 var(--mono); overflow-wrap: anywhere; }
 .iso-out[data-tone="bad"] .diagram-detail { color: var(--danger); }
 .iso-out.is-note .diagram-detail { color: var(--muted); font-family: var(--sans); }
-/* A wall is a boundary the command stands inside, drawn in the sandbox's colour; it takes the colour of what it does
+/* A wall is a boundary the command stands inside, drawn in the sandbox's color; it takes the color of what it does
    with an attempt: answers it, or refuses it. */
 .iso-walls { display: grid; align-content: end; gap: 8px; min-width: 0; }
 .iso-wall {
@@ -965,7 +965,7 @@
    bar moves to its slot and time when the number changes, and the axis takes the pick's span: one slot's whole run,
    or the shorter run two to six share. The four numbers are registered, so the axis, the ticks and the bars glide
    together and nothing jumps. The bars are drawn as the lesson's diagram draws them: the clerks' reads in the tools'
-   colour, a failure in a failure's, the parent's answer in the Loop's, and the wait as a dashed outline. */
+   color, a failure in a failure's, the parent's answer in the Loop's, and the wait as a dashed outline. */
 @property --ss-span { syntax: "<number>"; inherits: true; initial-value: 20; }
 @property --ss-from { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --ss-to { syntax: "<number>"; inherits: false; initial-value: 0; }
@@ -1088,7 +1088,7 @@
 }
 
 /* Evolve a Program: the model's diffs, the sandbox's two runs of each child and the harness's archive and held-out
-   check, on one axis of steps. A run in the sandbox is in the tools' colour, as Agent Swarm draws its clerks' reads;
+   check, on one axis of steps. A run in the sandbox is in the tools' color, as Agent Swarm draws its clerks' reads;
    a refused run is a failure's. A bar is one step wide, so the scene keeps its room and scrolls on a phone. */
 
 [data-lesson-diagram="evolve"] .diagram-schedule { --name-width: 132px; }
@@ -1105,7 +1105,7 @@
 
 /* An Agent That Edits Itself: the archive as a tree, a column for each diff from the seed and a row for each line of
    descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right
-   edge to its child's left; a refused version, and the line to it, take a failure's colour. */
+   edge to its child's left; a refused version, and the line to it, take a failure's color. */
 [data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
 /* On a phone, where the tree scrolls inside its card and follows each new version, a column keeps room for a
    version's name beside a Refused pill. */
@@ -1159,7 +1159,7 @@
 .diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }
 
 /* Resolved: the task's own checks, the agent's patch, the two graders and the audit, on one axis of steps. A run of
-   the tests in the sandbox is in the tools' colour, as Evolve a Program draws its runs; a verdict that fails is a
+   the tests in the sandbox is in the tools' color, as Evolve a Program draws its runs; a verdict that fails is a
    failure's. Twelve one-step columns keep the figure's width, scaled to a narrower card; on a phone it scrolls. */
 [data-lesson-diagram="resolved"] .diagram-schedule { --name-width: 140px; }
 [data-lesson-diagram="resolved"] .schedule-bar { padding-inline: 4px; }

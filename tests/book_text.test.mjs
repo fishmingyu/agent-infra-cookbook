@@ -1,5 +1,5 @@
-// The words the book shows read as one book: its prose takes the curly apostrophe (it’s, Kim’s), spells the noun
-// licence, and a count's noun takes its plural. What a person or a model says, a task and a line a program prints
+// The words the book shows read as one book: its prose takes the curly apostrophe (it’s, Kim’s), American spelling
+// (color, labeled, license, summarize), and a count's noun takes its plural. What a person or a model says, a task and a line a program prints
 // are quoted as they are: such a line in a film's label is listed in SAID below and left as written.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -18,6 +18,14 @@ const strings = (value, key = "") => CODE.has(key) ? [] : typeof value === "stri
     : value && typeof value === "object" ? Object.entries(value).flatMap(([name, item]) => strings(item, name)) : [];
 // Inline code in the text keeps its own quotes.
 const prose = (text) => text.replace(/`[^`]*`/g, "");
+// The book spells as American English does. "cancelled" is the exception: it is the state the runtime saves, Python's
+// spelling (CancelledError), and an American one too. A name in code keeps its own spelling, in backticks.
+const BRITISH = new RegExp("\\b(?:\\w*colour\\w*|\\w*labell(?:ed|ing|er)|licences?|centre[ds]?|centring|grey(?:s|ed|ish)?|"
+  + "\\w*(?:summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori|itemi|"
+  + "tokeni|parameteri|optimi|customi|initiali|visuali|synchroni|standardi|utili|finali|generali|locali|quanti)"
+  + "s(?:e|es|ed|ing|ation|ations|er|ers)|\\w*(?:behavio|neighbo|favo|hono|flavo|rumo|labo|humo|vapo|endeavo|rigo|vigo)"
+  + "ur\\w*|(?:travel|signal|model|tunnel|total)l(?:ed|ing|er|ers)|defence|offence|judgement|"
+  + "acknowledgement\\w*)\\b", "i");
 // Quoted as written: a task a person gives and an answer a model gives in a film's label.
 const SAID = ["Add Hotel Lumen's July invoice to the report.", '"I don\'t know your name."'];
 
@@ -39,18 +47,15 @@ function shown(id) {
     }) : [])];
 }
 
-test("the book's prose takes the curly apostrophe and spells the noun licence, in every lesson", () => {
+test("the book's prose takes the curly apostrophe and American spelling, in every lesson", () => {
   const wrong = [];
   for (const { id } of lessons) for (const text of shown(id)) {
     if (SAID.includes(text)) continue;
     if (/[A-Za-z0-9*_]'[a-z]/.test(prose(text))) wrong.push(`${id}: ${text}`);
     // A plural's possessive: the chunks’ own text.
     if (/[a-z]s' [a-z0-9]/.test(prose(text))) wrong.push(`${id}: a plural's possessive: ${text}`);
-    if (/\blicens(e|es)\b/.test(prose(text))) wrong.push(`${id}: the noun is licence: ${text}`);
-    // The book spells these verbs with -ise, in what the examples send too; a name in code keeps its own spelling,
-    // in backticks.
-    const ize = prose(text).match(/\b(summari|recogni|memori|organi|prioriti|minimi|maximi|normali|seriali|reali|speciali|categori|authori)z(e|es|ed|ing)\b/i);
-    if (ize) wrong.push(`${id}: the book writes -ise: ${ize[0]} in ${text}`);
+    const british = prose(text).match(BRITISH);
+    if (british) wrong.push(`${id}: American spelling, not ${british[0]}, in ${text}`);
   }
   assert.deepEqual(wrong, []);
 });
@@ -85,7 +90,7 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
   const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
   const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
   assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
-  assert.deepEqual(notTitleCase("Compare Two Licences, With One Child or Two"), []);
+  assert.deepEqual(notTitleCase("Compare Two Licenses, With One Child or Two"), []);
   assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
   assert.deepEqual(notTitleCase("A Lead, A Checker"), ["A"]);
   const headings = (markup) => [...markup.matchAll(/<(?:h2|h3 id="so-\w+-figure")[^>]*>([^<]+)<\/h[23]>/g)].map(([, title]) => title);
@@ -117,6 +122,16 @@ test("no document writes down a lesson count or a run of lesson numbers", () => 
     const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8").replace(/\s+/g, " ");
     if (doc !== "docs/learning-path.md") assert.doesNotMatch(text, COUNT, doc);
     assert.doesNotMatch(text, RUN, doc);
+  }
+});
+
+test("every document spells as American English does, outside its links", () => {
+  const docs = ["README.md", "CONTRIBUTING.md", "DESIGN.md", "AGENTS.md", "book/README.md",
+    ...readdirSync(new URL("../docs", import.meta.url), { recursive: true }).filter((name) => name.endsWith(".md"))
+      .map((name) => `docs/${name}`)];
+  for (const doc of docs) {
+    const text = readFileSync(new URL(`../${doc}`, import.meta.url), "utf8").replace(/https?:\/\/[^\s)]+/g, "");
+    assert.doesNotMatch(text, BRITISH, doc);
   }
 });
 

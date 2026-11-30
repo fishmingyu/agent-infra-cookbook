@@ -2,11 +2,11 @@
  * The pieces of shadcn/ui's AI Elements (https://ui.shadcn.com/docs/components) that the demo page ai-elements.html
  * and the lesson figures share, drawn in the book's tokens: an icon, a status pill, a tool's line and a context
  * readout. elements.mjs draws the icons and the pills; ai-elements.css holds what only the demo page shows.
- * Every colour is a token. An element has no shadow; status is told in words and coloured with `ok`, `warn` or
- * `danger`, and who acted is told by the actor colour of the icon, as the films do.
+ * Every color is a token. An element has no shadow; status is told in words and colored with `ok`, `warn` or
+ * `danger`, and who acted is told by the actor color of the icon, as the films do.
  */
 
-/* Icons: Lucide drawings, inline or from the demo page's sprite, in the colour of whoever acted. */
+/* Icons: Lucide drawings, inline or from the demo page's sprite, in the color of whoever acted. */
 .ae-sprite {
   position: absolute;
   width: 0;
@@ -93,7 +93,7 @@ details[open] > summary > .ae-chevron {
   transform: rotate(90deg);
 }
 
-/* Status: a dot and a word on a pale fill of its colour. A status with no colour of its own is outlined, so it reads
+/* Status: a dot and a word on a pale fill of its color. A status with no color of its own is outlined, so it reads
    on a card and on a stage's ground alike. Running's dot pulses only where motion is allowed and the run is live. */
 .ae-status {
   display: inline-flex;
@@ -158,7 +158,7 @@ details[open] > summary > .ae-chevron {
 .ae-usage.is-warn .ae-usage-share { color: var(--warn); }
 .ae-usage.is-over .ae-usage-share { color: var(--danger); }
 
-/* Forced colours draw no fills: a status keeps an edge. */
+/* Forced colors draw no fills: a status keeps an edge. */
 @media (forced-colors: active) {
   .ae-status {
     border-color: CanvasText;
@@ -181,7 +181,7 @@ details[open] > summary > .ae-chevron {
   }
 }
 
-/* A part's mark standing in a page, not inside another drawing: a tile of its colour, faint, with the glyph at the
+/* A part's mark standing in a page, not inside another drawing: a tile of its color, faint, with the glyph at the
    icon set's own stroke in the middle, so a mark reads as an icon and not as a thin line beside a word. */
 svg.part-mark:not(svg *) {
   box-sizing: border-box; flex: none; width: 24px; height: 24px; padding: 4px; border-radius: 7px;

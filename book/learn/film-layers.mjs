@@ -49,7 +49,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
   f.bars.workspace = workspace;
   f.bars.upper = upper;
   // A bar's parts are the file's lines, in the neutral of what no actor owns; a line the run changed is the tool's
-  // colour.
+  // color.
   const draw = (bar, text, changed = []) => bar.splice(0, bar.length,
     ...text.trim().split("\n").map((line) => f.segment(changed.includes(line) ? "tool" : "runtime", part(line), 1)));
   draw(workspace, workspaceText);

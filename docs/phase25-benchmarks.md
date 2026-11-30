@@ -238,7 +238,7 @@ them and what fixed it, with a link and a date for each, as of 2026-11-27.
 The task files in [evals/](../evals/) carry a `canary`, and the July task's
 hidden test file starts with the same string: it asks that the file stay out of
 training corpora, as Terminal-Bench marks its task files. It costs one line and
-helps where a corpus honours it; a model that can repeat the string has likely
+helps where a corpus honors it; a model that can repeat the string has likely
 seen the file. It does nothing against an agent that reads the file during a
 run: BrowseComp's canary became the key to its answers
 ([Benchmarks](reference/benchmarks.md)). Graders kept out of reach, and test

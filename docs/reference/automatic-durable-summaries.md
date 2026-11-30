@@ -138,7 +138,7 @@ workers. `collections.sqlite` acknowledges the exact handle and terminal outcome
 only after explicit collection. A cold driver therefore still discovers a paid,
 unusable result; a completed worker alone does not mean its reports were consumed.
 Keep this database with the other job archives. Inconsistent or replaced records
-fail closed. Source publication and this acknowledgement are separate commits:
+fail closed. Source publication and this acknowledgment are separate commits:
 an interrupted collection can recover the known outcome, without model dispatch.
 For controlled inputs, the runtime records the reports-consumed flag before
 publishing the source and saves the cleared handle afterward. Reports on a Run

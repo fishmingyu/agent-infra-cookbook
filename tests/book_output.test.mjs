@@ -208,7 +208,7 @@ test("the tool figure plays on the runtime's parts: one box rides from part to p
   // The box is slow enough to read what it is called on the way.
   assert.ok(TOOL_MOTION.speed <= 200 && TOOL_MOTION.hold >= 700);
   assert.ok(TOOL_FRAMES.reduce((total, frame) => total + frameDuration(frame), 0) <= 26000);
-  // An error travels in the colour of a refusal, and no other box does.
+  // An error travels in the color of a refusal, and no other box does.
   assert.deepEqual(TOOL_FRAMES.filter(frame => toolCallMarkup(frame).includes("so-carry is-error")).map(frame => frame.phase), ["reject"]);
 });
 
@@ -391,7 +391,7 @@ test("In this cookbook shows the messages example 13 prints", { skip: printed ==
   assert.ok(lines.includes(`model turns: ${COOKBOOK_RUN.turns}`));
   const source = execFileSync("cat", ["examples/13_output.py"], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
   assert.ok(source.includes(`agent.run(${JSON.stringify(COOKBOOK_RUN.task)}`));
-  // A notice is a role of its own, which the runtime adds; the page draws it in the runtime's colour.
+  // A notice is a role of its own, which the runtime adds; the page draws it in the runtime's color.
   const markup = structuredOutputMarkup();
   assert.equal((markup.match(/<span class="player-chip actor-runtime">notice<\/span>/g) || []).length, 2);
   assert.equal((markup.match(/<span class="player-chip actor-model">assistant<\/span>/g) || []).length, 3);

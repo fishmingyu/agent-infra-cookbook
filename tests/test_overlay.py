@@ -21,7 +21,7 @@ def workspace(tmp_path):
     root = tmp_path / "workspace"
     root.mkdir()
     (root / "july_report.csv").write_text(REPORT)
-    (root / "notes.md").write_text("Ask Kim about the licence.\n")
+    (root / "notes.md").write_text("Ask Kim about the license.\n")
     return root
 
 
@@ -236,7 +236,7 @@ def test_a_commit_refuses_a_file_made_read_only_since_and_writes_nothing(workspa
     (workspace / "notes.md").chmod(0o444)
     with pytest.raises(PermissionError, match="read-only"):
         layer.commit()
-    assert (workspace / "notes.md").read_text() == "Ask Kim about the licence.\n"
+    assert (workspace / "notes.md").read_text() == "Ask Kim about the license.\n"
 
 
 def test_a_manifest_naming_a_protected_or_outside_path_refuses_the_commit(workspace, tmp_path):
@@ -270,7 +270,7 @@ def test_a_commit_stopped_part_way_ends_the_same_when_run_again(workspace, tmp_p
     # The report already holds its copy, so it is no longer a change and passes the check.
     assert layer.commit() == ["notes.md"]
     assert (workspace / "july_report.csv").read_text().endswith("total,,1005\n")
-    assert (workspace / "notes.md").read_text() == "Tell Kim about the licence.\n"
+    assert (workspace / "notes.md").read_text() == "Tell Kim about the license.\n"
 
 
 def test_the_store_must_be_outside_the_workspace(workspace):

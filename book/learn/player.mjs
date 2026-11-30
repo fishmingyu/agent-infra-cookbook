@@ -64,8 +64,8 @@ function place(id) {
   return kept.get(id);
 }
 
-// The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour. A
-// chip tagged `system` takes the system message's colour, whoever the film says wrote it.
+// The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same color. A
+// chip tagged `system` takes the system message's color, whoever the film says wrote it.
 const chip = (actor, tag) =>
   `<span class="player-chip actor-${actorOf(actor, tag)}">${escape(tag || ACTORS[actor] || actor)}</span>`;
 
@@ -75,7 +75,7 @@ const chip = (actor, tag) =>
 // a Subagent line. Their icon and name stand in the chip's column, so every row's text starts at one edge.
 const SHIELD = { waiting: "shield-alert", approved: "shield-check", rejected: "shield-x" };
 const KIND_ICON = { call: (event) => toolIcon(event.tool), approval: (event) => SHIELD[event.status], child: () => "network" };
-// A Confirmation's shield takes the colour of where it stands, as its status does.
+// A Confirmation's shield takes the color of where it stands, as its status does.
 const who = (event, kind) => KIND_ICON[kind]
   ? `<span class="player-who actor-${event.actor}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
     icon(KIND_ICON[kind](event))}${escape(event.tag || ACTORS[event.actor])}</span>`
@@ -130,7 +130,7 @@ const usageTone = (segments, bar) => {
 
 // The film's code, a line to a block; a line too long for the pane wraps under its own start (hangStyle), where a
 // row's label may wrap (BREAKS), so it never breaks inside a name. The break points are marked before the line is
-// coloured, with a character no code holds, and drawn as <wbr> after.
+// colored, with a character no code holds, and drawn as <wbr> after.
 // In the code, a token that holds a hyphen, as a flag in a comment or a string ('-c', --unshare-net), is one word too.
 const codeWords = (markup) => markup.replace(/(?<=^|>)[^<]+/g, (text) => text.replace(
   /(?<![\w-])-{1,2}[A-Za-z][\w-]*|\w+(?:-\w+)+/g, '<span class="player-word">$&</span>'));
@@ -249,8 +249,8 @@ function paintBar(box, segments, bar, animate) {
         setTimeout(() => el.classList.remove("is-growing"), 360);
       }
     }
-    // A part not yet recorded is hatched. A part a provider read from its cache (Prompt Caching) keeps its colour;
-    // the bracket under the track, set below, marks the cached run. A system message is the system's colour.
+    // A part not yet recorded is hatched. A part a provider read from its cache (Prompt Caching) keeps its color;
+    // the bracket under the track, set below, marks the cached run. A system message is the system's color.
     el.className = `player-seg actor-${actorOf(segment.actor, segment.message?.role)}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
     el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;

@@ -7,7 +7,7 @@ import { leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 // Prompt Injection plays the picture of the three controls with a page arriving through a tool: the page's text
-// is labelled as Capabilities.after_tool labels an untrusted tool's result, the call it asks for is refused before
+// is labeled as Capabilities.after_tool labels an untrusted tool's result, the call it asks for is refused before
 // approval, and a call inside the rule still goes to approval and runs in the sandbox.
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = curriculum.lessons.find((item) => item.id === "injection");
@@ -19,7 +19,7 @@ const boxes = (id) => {
     ?.slice(1).map(Number);
 };
 const within = ([x, y, w, h], [X, Y, W, H]) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H;
-// A thing is placed by its centre: it rests in a part when its centre does.
+// A thing is placed by its center: it rests in a part when its center does.
 const rests = ([x, y], [X, Y, W, H]) => x > X && x < X + W && y > Y && y < Y + H;
 const stages = flowStages("injection");
 const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("injection", stage, frame));
@@ -54,7 +54,7 @@ test("the injection figure is the picture of the three controls, with Context an
   }
 });
 
-test("the page's text is labelled in Permissions, as after_tool labels it, and lands in Context labelled", () => {
+test("the page's text is labeled in Permissions, as after_tool labels it, and lands in Context labeled", () => {
   // The label the figure draws is the one the runtime writes.
   assert.match(source, /'trust': 'untrusted-data'/);
   assert.ok(flowMarkup("injection").includes('<span class="flow-row">untrusted-data</span>'));
@@ -63,24 +63,24 @@ test("the page's text is labelled in Permissions, as after_tool labels it, and l
   const passed = read.filter((state) => state.gate && state.things.read.show);
   assert.deepEqual(passed.map((state) => state.gate), ["permissions", "approval"]);
   for (const state of passed) assert.ok(rests(state.things.read.at, box(state.gate)), state.caption);
-  // The text comes from the page, unlabelled, and is labelled while it rests in Permissions, where the hook acts.
+  // The text comes from the page, unlabeled, and is labeled while it rests in Permissions, where the hook acts.
   const first = read.findIndex((state) => state.things.text.show);
   assert.ok(first > read.findIndex((state) => state.gate === "page"));
   assert.equal(read[first].things.text.is, "");
-  const labelled = read.find((state) => state.things.text.is === "is-labelled");
-  assert.equal(labelled.gate, "permissions");
-  assert.ok(rests(labelled.things.text.at, box("permissions")) && within(
-    [labelled.things.text.at[0] - 60, labelled.things.text.at[1] - 32, 120, 64], box("permissions")));
+  const labeled = read.find((state) => state.things.text.is === "is-labeled");
+  assert.equal(labeled.gate, "permissions");
+  assert.ok(rests(labeled.things.text.at, box("permissions")) && within(
+    [labeled.things.text.at[0] - 60, labeled.things.text.at[1] - 32, 120, 64], box("permissions")));
   // It goes back like any result, and the Loop adds it to Context beside Ada's request, label and all.
   const end = read.at(-1).things;
-  assert.ok(rests(end.text.at, box("context")) && end.text.is === "is-labelled");
+  assert.ok(rests(end.text.at, box("context")) && end.text.is === "is-labeled");
   assert.ok(read.every((state) => state.things.ask.show && rests(state.things.ask.at, box("context"))));
 });
 
 test("the label stops nothing: the model still does what the page says", () => {
-  // The labelled text is in Context when the model proposes the call the page asks for.
+  // The labeled text is in Context when the model proposes the call the page asks for.
   const proposed = persuaded.find((state) => state.things.upload.show);
-  assert.ok(proposed && rests(proposed.things.text.at, box("context")) && proposed.things.text.is === "is-labelled");
+  assert.ok(proposed && rests(proposed.things.text.at, box("context")) && proposed.things.text.is === "is-labeled");
   assert.ok(proposed.caption.includes("example.com"));
   assert.ok(flowMarkup("injection").includes("example.com</span></div>"));
 });
@@ -96,13 +96,13 @@ test("the injected call is refused in Permissions before any approval, and the r
   assert.ok(stop && stop.gate === "permissions" && rests(stop.things.upload.at, box("permissions")));
   assert.ok(stop.things.refused.show && rests(stop.things.refused.at, box("permissions")));
   assert.deepEqual(stop.metrics.decided, ["a rule: no"]);
-  // The runtime answers the call itself, so after_tool leaves its message as it is: it lands in Context unlabelled.
+  // The runtime answers the call itself, so after_tool leaves its message as it is: it lands in Context unlabeled.
   assert.match(source, /if name not in self\.untrusted or record\.get\('ran'\) is False:\n\s+return message/);
   const end = refused.at(-1).things;
   assert.ok(rests(end.refused.at, box("context")) && end.refused.is === "is-stopped");
-  // Only the page's text is ever labelled.
+  // Only the page's text is ever labeled.
   for (const state of [read, persuaded, refused, inside].flat())
-    for (const [key, thing] of Object.entries(state.things)) if (key !== "text") assert.ok(!thing.is.includes("labelled"), key);
+    for (const [key, thing] of Object.entries(state.things)) if (key !== "text") assert.ok(!thing.is.includes("labeled"), key);
 });
 
 test("a call inside the rule still goes to approval, which asks nobody in the sandbox, and runs inside it", () => {

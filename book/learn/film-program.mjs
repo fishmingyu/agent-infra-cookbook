@@ -187,7 +187,7 @@ function programFilm({ mode = "program" } = {}) {
 }
 
 export const film = {
-  title: "Totalling the Team’s Expenses",
+  title: "Totaling the Team’s Expenses",
   source: "agent/ext/scale/program.py",
   bars: [
     { key: "request", label: "History the next request carries", capacity: 1000, unit: "unit", context: true },

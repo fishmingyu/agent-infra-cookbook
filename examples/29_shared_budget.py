@@ -47,7 +47,7 @@ with TemporaryDirectory() as directory:
 
     # The parent's next request streams, and the connection drops after the stream reports 30 tokens.
     try:
-        for event in parent.run_stream('Summarise the sources.', max_tokens=100):
+        for event in parent.run_stream('Summarize the sources.', max_tokens=100):
             pass
     except APIConnectionError:
         print('stream usage:', ledger.attempts()[-1]['state'] + ',', ledger.attempts()[-1]['reported'], 'known')

@@ -43,7 +43,7 @@ const record = (key, item) => {
   if (layout) layout[key].push(item);
 };
 
-// Colours come from the page theme (scenes.css); the fallbacks are its light values.
+// Colors come from the page theme (scenes.css); the fallbacks are its light values.
 const style = `
   .e-bg{fill:var(--fig-bg,#ffffff)}
   .e-text{fill:var(--fig-ink,#12171b);font-family:"Lab Sans","Lab Sans Fallback",Arial,sans-serif}
@@ -116,7 +116,7 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 }
 
 // A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner, or
-// labelX units from the left edge. look "ground" fills it with the inset colour and look "panel" draws a plain
+// labelX units from the left edge. look "ground" fills it with the inset color and look "panel" draws a plain
 // outlined panel, so a panel can sit on a ground without the tints mixing.
 function boundary(x, y, w, h, label, outside = false, options = {}) {
   // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
@@ -231,9 +231,9 @@ const KINDS = {
   data: "payload or record",
 };
 
-// The key under the map: the line styles and component kinds it draws, a lesson's tab, each colour, and what a stage
+// The key under the map: the line styles and component kinds it draws, a lesson's tab, each color, and what a stage
 // marks. Each entry has a row and a column on `key.columns` equal columns: the lines, kinds and tabs fill the first
-// rows, the colours start a row of their own with "completed" after them, and what a stage outlines or marks takes
+// rows, the colors start a row of their own with "completed" after them, and what a stage outlines or marks takes
 // the row after. An entry the map does not draw now (no lesson completed, no stage chosen) keeps its cell, unseen,
 // so the key is as tall at every stage and choosing one never moves what is under it. `key.skip` names component
 // kinds the figure does not key and `key.call` renames the plain line. The key stands outside the map's own box, in
@@ -257,15 +257,15 @@ function keyEntries(found, activeLabel = "observed path", key = {}, staged = fal
     lines.push([line("is-blocked", "is-blocked"), "refused / failed"]);
   const kinds = new Set(found.boxes.map((b) => b.kind));
   for (const [kind, label] of Object.entries(KINDS).filter(([kind]) => !(key.skip || []).includes(kind)))
-    // A key is drawn as its kind is in the figure, fill included: an outside system is grey, a runtime part white.
+    // A key is drawn as its kind is in the figure, fill included: an outside system is gray, a runtime part white.
     if (kinds.has(kind)) lines.push([`<g class="k-${kind}">${shape(kind, 0, 0, 22, 15)}</g>`, label]);
   // A lesson's tab is keyed as it looks on a part: a pill with a number in it; a completed one, filled.
   const tab = (done) => `<rect class="e-badge-key${done ? " is-done" : ""}" x="0" y="0" width="22" height="15"
     rx="7.5"/>${text(11, 11, "01", "e-badge-text", "middle")}`;
   if (found.badges.length) lines.push([tab(false), "lesson"]);
   const completed = [tab(true), "completed", found.done.length > 0];
-  const colours = (key.colours || []).map(([colour, label]) =>
-    [`<g class="c-${colour}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
+  const colors = (key.colors || []).map(([color, label]) =>
+    [`<g class="c-${color}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
   // What a stage adds is outlined in the accent; what it changes carries the drawn mark at its corner.
   const marks = staged ? [[`<rect class="e-new-key" x="1" y="1" width="20" height="13" rx="4"/>`, "new part",
     found.fresh.length > 0], [`<g class="e-change">${changeMark(11, 7.5, 7.5)}</g>`, "changed part",
@@ -279,10 +279,10 @@ function keyEntries(found, activeLabel = "observed path", key = {}, staged = fal
   };
   const newRow = () => { if (column > 1) [row, column] = [row + 1, 1]; };
   lines.forEach(place);
-  if (colours.length) newRow();
-  colours.forEach(place);
-  // "completed" waits unseen in its cell until a lesson is done, wherever the map keys colours.
-  if (colours.length || completed[2]) place(completed);
+  if (colors.length) newRow();
+  colors.forEach(place);
+  // "completed" waits unseen in its cell until a lesson is done, wherever the map keys colors.
+  if (colors.length || completed[2]) place(completed);
   if (marks.length) newRow();
   marks.forEach(place);
   const named = entries.filter((entry) => entry.shown).map((entry) => entry.label).join(", ");
@@ -384,7 +384,7 @@ export const STAGE_CHANGES = {
     changes: [["context", "skills listed, their text loaded when asked"]] },
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
     changes: [["tools", "approval and permissions decide before a call runs"],
-      ["context", "an untrusted tool’s text arrives labelled as data"]] },
+      ["context", "an untrusted tool’s text arrives labeled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
@@ -444,7 +444,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
     const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
-    // A part of the runtime has a mark before its name; the two are centred together.
+    // A part of the runtime has a mark before its name; the two are centered together.
     const size = minor ? SIZE.label : 17;
     const icon = MARKS[id] ? { size: minor ? 15 : 18, gap: 7 } : null;
     const named = sansWidth(name, size) + (icon ? icon.size + icon.gap : 0);
@@ -581,14 +581,14 @@ function architecture(lessons = [], stage = null, done = new Set()) {
     height: 712,
     kind: "System architecture",
     activeLabel: "agent loop",
-    // The regions are named on the figure and the parts are told apart by colour, so only the lines, storage and
+    // The regions are named on the figure and the parts are told apart by color, so only the lines, storage and
     // a lesson's tab are keyed.
     key: {
       skip: ["process", "external"],
       call: "call",
       columns: 5,
       // Every key is a noun or two, in lower case.
-      colours: [["runs", "control"], ["data", "conversation"], ["reach", "outside access"], ["yours", "your code"]],
+      colors: [["runs", "control"], ["data", "conversation"], ["reach", "outside access"], ["yours", "your code"]],
     },
     groups: [
       boundary(-20, 23, 864, 679, "Outside", false, { look: "ground", align: "end" }),
@@ -807,7 +807,7 @@ export function stageLine(stage) {
 // stands after each stage; `stage` is the group shown, or none for the whole runtime. A stage the map has reached
 // is marked on the axis: every stage up to the one shown, or all of them for the whole runtime. The axis is as tall
 // as the map's ground: it is told how much of the figure lies over the ground, in it and under it. A block of
-// colour stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
+// color stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
 export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done = new Set() } = {}) {
   const model = {
     id: "runtime",

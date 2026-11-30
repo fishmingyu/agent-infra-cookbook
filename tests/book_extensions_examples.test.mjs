@@ -430,7 +430,7 @@ test("Permissions and Prompt Injection: their figures' rule, refused curl and pa
   assert.match(plain, /^written outside it: \.ssh\/config$/m);
   assert.equal(thingText("capabilities", "inside"), "setup.md");
   assert.equal(thingText("capabilities", "outside"), "config");
-  // Prompt Injection: the page is read with nobody asked and comes back labelled with the tool's name; the upload it
+  // Prompt Injection: the page is read with nobody asked and comes back labeled with the tool's name; the upload it
   // orders is refused by the same rule, nobody asked, and the refusal carries no label; cat > draft.md passes.
   const [reading, upload, draft] = capabilityCalls(page);
   assert.deepEqual([reading.tool, reading.decided, reading.asked], ["read_page", "allowed", "no"]);

@@ -309,15 +309,15 @@
 .so-spot { position: absolute; z-index: 2; display: grid; }
 .so-spot > .sf-part { padding-inline: 8px; }
 .so-lesson .so-carry { position: absolute; left: 0; top: 0; padding-block: 3px; font-family: var(--sans); opacity: 1; }
-/* An error travels in the colour of a refusal. */
+/* An error travels in the color of a refusal. */
 .so-lesson .so-carry.is-error { background: var(--danger-pale); color: var(--danger); }
-/* Where a line between two parts is shorter than the box, the box travels as a dot in its colour. */
+/* Where a line between two parts is shorter than the box, the box travels as a dot in its color. */
 .so-lesson .so-map.is-dot .so-carry {
   width: 12px; height: 12px; padding: 0; border-radius: 50%; overflow: hidden;
   background: var(--accent); color: transparent; font-size: 0; line-height: 0;
 }
 .so-lesson .so-map.is-dot .so-carry.is-error { background: var(--danger); }
-/* What Tools found, in a box of its own under Tools, in the colour of the finding. */
+/* What Tools found, in a box of its own under Tools, in the color of the finding. */
 .so-verdict {
   position: absolute; display: flex; align-items: center; gap: 5px; width: max-content;
   padding: 4px 9px; border-radius: var(--radius-sm); transform: translateX(var(--so-verdict-x, -50%));

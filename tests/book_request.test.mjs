@@ -156,7 +156,7 @@ test("Elapsed and Tokens explain themselves with a help button a keyboard and a 
   }
   assert.match(readLearn("request-ui.mjs"), /const hints = mountHints\(root\);/);
   assert.match(readLearn("stream-replay.mjs"), /const hints = mountHints\(box\);/);
-  // A measurement's name is set faint; the explanation it opens keeps the tooltip's own colour.
+  // A measurement's name is set faint; the explanation it opens keeps the tooltip's own color.
   assert.doesNotMatch(readLearn("request.css"), /\.rq-metrics span[ ,{]/);
 });
 

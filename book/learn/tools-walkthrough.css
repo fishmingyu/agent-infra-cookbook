@@ -143,7 +143,7 @@
   gap: 4px; white-space: nowrap; font: normal 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
 .flow-tick.is-end > em { transform: translateX(-100%); }
-/* A mark changes its colour, never its weight, so its words keep their width. The window's stop mark keeps its room,
+/* A mark changes its color, never its weight, so its words keep their width. The window's stop mark keeps its room,
    left of a name that ends at the mark, and shows once the request is over. */
 .flow-tick:not(.is-end) .flow-mark { display: none; }
 .flow-tick.is-end .flow-mark { visibility: hidden; }
@@ -152,7 +152,7 @@
 .is-over .flow-window { background: var(--danger-pale); }
 .is-over .flow-tick.is-end > em { color: var(--danger); }
 .is-over .flow-tick.is-end .flow-mark { visibility: visible; }
-/* The turn about to be summarised: stripes laid over it, which fade in and out. */
+/* The turn about to be summarized: stripes laid over it, which fade in and out. */
 .flow-seg.is-old-turn::before {
   content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity var(--motion-fade) ease-out;
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 8px);
@@ -169,7 +169,7 @@
   place-items: start; padding: 8px 12px; border-style: dashed; border-color: var(--fig-group-line); background: transparent;
   font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--muted);
 }
-/* A process that has exited: its outline and name turn to the failure colour. What ran in it is faded by the
+/* A process that has exited: its outline and name turn to the failure color. What ran in it is faded by the
    stage, and a new process that takes its place is drawn in the same outline under its own name. */
 .flow-part.is-frame.is-down { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
@@ -335,9 +335,9 @@
 .flow-checkpoints [aria-current="step"] { color: var(--accent-ink); }
 .flow-checkpoints button strong { color: inherit; }
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-/* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
+/* Where a name would reach the next stage's number, every name stands under its number instead, centered under its
    mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
-   neighbour's number; a name keeps to one line, and where one would not fit its button the numbers stand alone. */
+   neighbor's number; a name keeps to one line, and where one would not fit its button the numbers stand alone. */
 /* Room for the number and one line of name: 4 + 23 + 6 + 15.6 + 2 for a descender + 4, and the border. */
 .flow-checkpoints.is-stacked { height: 58px; margin-top: 8px; }
 .flow-checkpoints.is-stacked button {
@@ -345,7 +345,7 @@
   height: auto; padding: 4px 2px; transform: translateX(-50%);
 }
 .flow-checkpoints.is-stacked strong { flex: none; padding-bottom: 2px; white-space: nowrap; text-align: center; }
-/* The first mark stands at the track's start, where a centred name would reach past the figure's edge: its number stays
+/* The first mark stands at the track's start, where a centered name would reach past the figure's edge: its number stays
    under the mark and its name starts there. */
 .flow-checkpoints.is-stacked button:first-of-type { align-items: flex-start; transform: translateX(-11.5px); }
 .flow-checkpoints.is-stacked button:first-of-type strong { text-align: left; }
@@ -438,7 +438,7 @@
 }
 .flow-tip svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .flow-tip path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* A thing is placed by its centre. flow-motion.mjs moves it from where it stood: it travels, fades in or out in
+/* A thing is placed by its center. flow-motion.mjs moves it from where it stood: it travels, fades in or out in
    place, or settles after a seek. */
 .flow-thing {
   position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
@@ -467,14 +467,14 @@
 .has-line .flow-added > .flow-row { padding-block: 3px; }
 .flow-later { display: none; gap: 4px; }
 .is-second .flow-later { display: flex; }
-/* A tool call is a pill in the colour of the model that wrote it; a result takes the tool's colour. */
+/* A tool call is a pill in the color of the model that wrote it; a result takes the tool's color. */
 .flow-pill {
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--actor-model);
   border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); white-space: nowrap;
   font: 400 var(--text-xs) / 1.3 var(--mono);
 }
 .flow-pill .flow-mark { display: none; }
-/* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's colour, then the call. A
+/* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's color, then the call. A
    stopped call shows the stop mark in the icon's place, so it keeps its width. */
 :is(.flow-pill, .flow-card).is-call .flow-tool { width: 13px; height: 13px; color: var(--actor-tool); }
 .is-stopped :is(.flow-pill, .flow-card).is-call .flow-tool { display: none; }
@@ -517,14 +517,14 @@
 .flow[data-flow="sandbox"] [data-part="sandbox"] { padding-top: 4px; border-color: var(--fig-tool); }
 /* What the place a command runs in says while nothing runs there. */
 .flow-idle { white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
-/* A file a folder already holds: a write's shape, with no colour of its own. */
+/* A file a folder already holds: a write's shape, with no color of its own. */
 .flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 /* A line of a file the model has found or read: the accent a pointer has, on the line where it stands. */
 .is-read .flow-pill { border-color: var(--accent); color: var(--accent-ink); }
 /* A task, a prompt's line or a draft that a check decides: its two marks share one cell and keep their room while
-   neither shows, so a result changes colour and moves no text. Not yet decided, it is quiet; under test, accent. */
+   neither shows, so a result changes color and moves no text. Not yet decided, it is quiet; under test, accent. */
 .flow-marks { display: grid; }
 .flow-marked .flow-marks > .flow-mark { display: block; grid-area: 1 / 1; visibility: hidden; }
 .is-landed .flow-marked .flow-marks > .flow-mark:first-child,
@@ -544,9 +544,9 @@
   left: auto; right: 50px; transform: translate(50%, -50%);
 }
 /* Prompt injection draws the same picture, with Context and a page under it. Context is this lesson's part, so it
-   has its class's full colour for its outline; the sandbox is named in its band, as in the Sandbox lesson. What a
+   has its class's full color for its outline; the sandbox is named in its band, as in the Sandbox lesson. What a
    page says: its lines, then the order planted in it, left-aligned as text is. The page's text as a result is a
-   narrow card, so it fits the gate it is labelled in; the label is a band across its top that opens when
+   narrow card, so it fits the gate it is labeled in; the label is a band across its top that opens when
    Permissions adds it. */
 .flow[data-flow="injection"] [data-part="context"] { border-color: var(--fig-store); }
 .flow[data-flow="injection"] [data-part="sandbox"] { padding-top: 4px; }
@@ -556,8 +556,8 @@
 .flow-card.is-page > .flow-row { padding-inline: 3px; }
 .flow-card.is-page .flow-added { margin-top: -3px; }
 .flow-card.is-page .flow-added > .flow-row { justify-content: center; padding-inline: 0; }
-.is-labelled .flow-card.is-page .flow-added { grid-template-rows: 1fr; margin-top: 0; }
-.is-labelled .flow-card.is-page .flow-added > .flow-row { padding-block: 2px; }
+.is-labeled .flow-card.is-page .flow-added { grid-template-rows: 1fr; margin-top: 0; }
+.is-labeled .flow-card.is-page .flow-added > .flow-row { padding-block: 2px; }
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }
@@ -625,8 +625,8 @@
 .flow[data-layout="expanded"] [data-part="detailStore"]::after {
   top: 54px; inset-inline: 18px;
 }
-/* A part of the runtime takes the colour of its class on the home map and carries its mark before its name.
-   The lesson's own part has the full colour for its outline. */
+/* A part of the runtime takes the color of its class on the home map and carries its mark before its name.
+   The lesson's own part has the full color for its outline. */
 .flow-name { display: inline-flex; align-items: center; gap: 6px; }
 .flow-part.c-runs { border-color: var(--fig-model-line); background: var(--fig-model-pale); color: var(--ink); }
 .flow-part.c-data { border-color: var(--fig-store-line); background: var(--fig-store-pale); color: var(--ink); }
@@ -643,7 +643,7 @@
 .flow-part.is-store[class*="c-"] { background: transparent; }
 .flow-part.is-store.c-data .flow-store-shape path { fill: var(--fig-store-pale); stroke: var(--fig-store-line); }
 .flow-part.is-record[class*="c-"] { border-color: var(--line-strong); background: var(--surface); }
-/* While a step uses a part, the part has its class's full colour for its outline and a deeper ground. */
+/* While a step uses a part, the part has its class's full color for its outline and a deeper ground. */
 .flow-part.c-runs.is-active { border-color: var(--fig-model); background: var(--fig-model-active); }
 .flow-part.c-data.is-active { border-color: var(--fig-store); background: var(--fig-store-active); }
 .flow-part.c-reach.is-active { border-color: var(--fig-tool); background: var(--fig-tool-active); }
@@ -765,7 +765,7 @@
   height: auto; align-items: start; white-space: normal; line-height: 18px;
 }
 /* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
-   lower line of a pair. On the line a place is on, the name takes the line's colour. */
+   lower line of a pair. On the line a place is on, the name takes the line's color. */
 /* A stage shrunk to its card shrinks its words with it; a line's name, the smallest of them, is scaled back up from
    its end nearest the line so it stands at 11px on the screen (flow.mjs sets --name-scale), and at its own size on a
    stage drawn at full size. */
@@ -775,7 +775,7 @@
 }
 .flow-wire-name.is-below { transform-origin: left top; transform: scale(var(--name-scale, 1)); }
 .flow-edge-label { transform-box: fill-box; transform-origin: center; transform: scale(var(--name-scale, 1)); }
-/* An active line is told by its colour: weight never signals state. */
+/* An active line is told by its color: weight never signals state. */
 .flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }
@@ -850,7 +850,7 @@
 .tw-ups { padding-inline: 17px; color: var(--wire); }
 .tw-ups span { display: grid; place-items: center; height: 30px; }
 .tw-more { align-self: center; text-align: center; font: 600 var(--text-body) / 1 var(--sans); color: var(--faint); }
-/* A tool's name, what it is for and its parameters each have a colour: a box of it on the tool's card, and the same
+/* A tool's name, what it is for and its parameters each have a color: a box of it on the tool's card, and the same
    box around the lines of the definition that say the same thing. */
 .tw-part { border: 1px solid var(--part-line); background: var(--part-pale); }
 .tw-part.is-name { --part-line: var(--fig-model-line); --part-pale: var(--fig-model-pale); }

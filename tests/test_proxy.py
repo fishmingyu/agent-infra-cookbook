@@ -76,7 +76,7 @@ def test_plain_http_is_forwarded_to_an_allowed_host(web, proxy):
 
 def test_connect_opens_a_tunnel_to_an_allowed_host(web, proxy):
     base, routes, _ = web
-    routes["/"] = (b"tunnelled", {}, 200, 0)
+    routes["/"] = (b"tunneled", {}, 200, 0)
     target = base.removeprefix("http://")
     port = proxy("127.0.0.1").tcp_port()
     with socket.create_connection(("127.0.0.1", port), 5) as sock:
@@ -86,7 +86,7 @@ def test_connect_opens_a_tunnel_to_an_allowed_host(web, proxy):
         response = b""
         while chunk := sock.recv(65536):
             response += chunk
-    assert response.endswith(b"tunnelled")
+    assert response.endswith(b"tunneled")
 
 
 @pytest.mark.parametrize("request_line", [b"CONNECT example.com:443 HTTP/1.1", b"GET http://example.com/ HTTP/1.1"])

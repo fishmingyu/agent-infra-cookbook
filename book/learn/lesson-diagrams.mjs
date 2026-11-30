@@ -189,7 +189,7 @@ function scheduleUnit(canvas, diagram) {
     const edges = ["paddingLeft", "paddingRight", "marginLeft", "marginRight"].reduce((sum, key) => sum + parseFloat(style[key]), 0);
     return { content: content + edges + 1, span: cell.span };
   });
-  // A time stands centred on its mark, or from it where the axis starts.
+  // A time stands centered on its mark, or from it where the axis starts.
   const ticks = [...canvas.querySelectorAll("[data-diagram-tick]")].map((tick, at) => {
     if (!tick.textContent) return { at, before: 0, after: 0 };
     const shift = new DOMMatrixReadOnly(getComputedStyle(tick).transform).m41;
@@ -452,7 +452,7 @@ export function mountLessonDiagram(root, id) {
     const middle = box => box.left + box.width / 2;
     const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // A pair a little too wide to stand clear of both edges, as a parent and its child are at 360px (304px in a view
-    // of 316), stands from the parent's left edge, where both cards name themselves, not centred on the child (R8-C1).
+    // of 316), stands from the parent's left edge, where both cards name themselves, not centered on the child (R8-C1).
     if (right - left > view.width - 16 && right - left <= view.width && cell) {
       scroller.scrollTo({ left: Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
         scroller.scrollLeft + left - view.left - 2)), behavior: instant ? "instant" : "smooth" });

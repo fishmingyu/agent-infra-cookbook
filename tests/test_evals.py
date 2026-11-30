@@ -291,7 +291,7 @@ def test_usage_totals_show_unknown_when_any_request_omits_a_field(agent):
                                              "prompt_tokens": 4, "completion_tokens": None, "cost": None}
 
 
-def test_cached_prompt_tokens_are_totalled_when_every_request_reports_them(agent):
+def test_cached_prompt_tokens_are_totaled_when_every_request_reports_them(agent):
     def cached(tokens):
         usage = {"prompt_tokens": 100, "completion_tokens": 1, "prompt_tokens_details": {"cached_tokens": tokens}}
         return run_trial(agent, task(), 1, ScriptedClient(scripted(reply("5", usage=usage))))

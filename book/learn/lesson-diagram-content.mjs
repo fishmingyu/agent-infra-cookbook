@@ -157,7 +157,7 @@ export const HANDOFF_ROLES = [
   ["writer", "You are writer. Change the July report with the draft tools, then say what changed.",
     ["read_draft", "add_to_draft", "transfer_to_policy"]],
 ];
-export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemised receipt, "
+export const HANDOFF_ANSWERS = ["It was rejected under the expense policy: hotel refunds need an itemized receipt, "
   + "and a card statement is not one.", "Added it to the July report."];
 // A role, each tool it is offered, and a place of the runtime's under the three: what you wrote last, the extension's
 // state, the next request and the reply's batch, one at a time.
@@ -238,7 +238,7 @@ export const lessonDiagrams = {
   // parent's own work, always stands in the parent's lane. tests/book_multi_agent_examples.test.mjs runs both examples
   // and compares.
   subagents: {
-    title: "Compare Two Licences, With One Child or Two",
+    title: "Compare Two Licenses, With One Child or Two",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -279,12 +279,12 @@ export const lessonDiagrams = {
         frame("The httpx read frees the slot at 2. **Only then can requests start.**", {
           "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx reported", "quiet"),
         }, { time: 2, during: "**Reading httpx**" }),
-        frame("At 5 the second licence is ready. **The parent can compare them.**", {
+        frame("At 5 the second license is ready. **The parent can compare them.**", {
           "serial-b": state("Ready", "ok"), "serial-wait": state("Both reported", "ok"), "serial-compare": state("Starts at 5"),
         }, { time: 5, during: "**Reading requests**" }),
         frame("Two more units for comparison. **The one-child run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
-        }, { time: 7, during: "**Comparing the licences**" })),
+        }, { time: 7, during: "**Comparing the licenses**" })),
       stage("Two Children",
         frame("Keep the top group for comparison. With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
@@ -292,16 +292,16 @@ export const lessonDiagrams = {
         }, { time: 0 }),
         frame("At 2 **httpx is ready**. Nothing waits for it, so its answer waits for the parent’s next request.", {
           "parallel-a": state("Finished", "ok"),
-        }, { time: 2, during: "**Reading both licences**" })),
+        }, { time: 2, during: "**Reading both licenses**" })),
       stage("Compare",
-        frame("At 3 the parent has **both licences**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
+        frame("At 3 the parent has **both licenses**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
           "parallel-a": state("BSD-3-Clause", "ok"), "parallel-b": state("Apache-2.0", "ok"),
           "parallel-compare": state("Starts at 3"),
           "parent-wait": state("Both reported", "ok"),
         }, { time: 3, during: "**Finishing the second read**" }),
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
-        }, { time: 5, during: "**Comparing the licences**" })),
+        }, { time: 5, during: "**Comparing the licenses**" })),
       stage("Without Waiting",
         frame("spawn_agent returns at once, and this parent **never calls wait_agent**: it starts readers for travel and meals, and tells you so.", {
           "talk-answer": state("Answering"), "talk-a": state("Reading"), "talk-b": state("Reading"),
@@ -685,7 +685,7 @@ export const lessonDiagrams = {
           request: asked(2, "policy", 4), "call-1": state("", "idle", ""),
         }),
         frame("Policy calls **read_policy**, which only it has.", {
-          "call-2": state("Saved", "ok", "→ hotel refunds need an itemised receipt, and a card statement is not one"),
+          "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
         }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
         frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
           request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
@@ -731,7 +731,7 @@ export const lessonDiagrams = {
       bar("read-b", 1, 5, 2, "read_b"),
       // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
       { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
-      { ...bar("follow", 3, 4, 6, "“Summarise the answer”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
     ],
     stages: [
       stage("While It Works",
@@ -761,10 +761,10 @@ export const lessonDiagrams = {
       stage("Follow-Up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
-        }, { time: 10, transfers: [move("follow", "request-3", "Summarise the answer")] }),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
         frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
           "request-3": state("Summary", "ok"),
-        }, { time: 13, during: "The model **summarises its answer**." })),
+        }, { time: 13, during: "The model **summarizes its answer**." })),
     ],
   },
   // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,

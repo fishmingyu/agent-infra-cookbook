@@ -6,7 +6,7 @@ import { MARKS } from "./marks.mjs";
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
-// Icons of Lucide 1.74.0 (https://lucide.dev), unchanged, under the ISC licence in lucide-LICENSE.txt, by the icon's
+// Icons of Lucide 1.74.0 (https://lucide.dev), unchanged, under the ISC license in lucide-LICENSE.txt, by the icon's
 // name. network, scan-text and wrench are the marks of Multi-Agent, Context and Tools, so they come from marks.mjs.
 export const ICONS = {
   "chevron-right": '<path d="m9 18 6-6-6-6"/>',
@@ -50,7 +50,7 @@ export const ICONS = {
   moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
 };
 
-// An icon drawn in place, in the colour of its classes (elements.css), hidden from assistive technology: the words
+// An icon drawn in place, in the color of its classes (elements.css), hidden from assistive technology: the words
 // beside it say what it says.
 export const icon = (name, classes = "") =>
   `<svg class="ae-icon${classes ? ` ${classes}` : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
@@ -78,8 +78,8 @@ const DOES = {
 export const TOOL_ICONS = Object.fromEntries(Object.entries(DOES).flatMap(([name, tools]) => tools.map((tool) => [tool, name])));
 export const toolIcon = (tool) => TOOL_ICONS[tool] || "wrench";
 
-// A status in words, with the tone that colours it: a call's outcome, a decision on an approval, a child run's state.
-// The words always say it; the colour repeats it.
+// A status in words, with the tone that colors it: a call's outcome, a decision on an approval, a child run's state.
+// The words always say it; the color repeats it.
 export const STATUS = {
   pending: ["Pending", ""],
   running: ["Running", "run"],

@@ -552,7 +552,7 @@ def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, mon
                     "You> To return to this conversation, run: python -m agent --session-id t\n")
 
 
-def test_tool_results_are_labelled_for_their_calls(monkeypatch, capsys):
+def test_tool_results_are_labeled_for_their_calls(monkeypatch, capsys):
     calls = [TOOL_CALL["tool_calls"][0], {"index": 1, "id": "c2", "type": "function", "function": {
         "name": "add", "arguments": '{"a":4,"b":5}'}}]
     replies = iter([chunks({"tool_calls": calls}, finish="tool_calls"), chunks({"content": "Done."})])
@@ -1064,7 +1064,7 @@ def test_an_mcp_server_uses_the_model_only_after_the_person_agrees(tmp_path, mon
     monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\n/exit\n"))
     assert main(["--mcp", str(config), "--mcp-always", "mcp__fake__needs_sample"]) == 0
     out = capsys.readouterr().out
-    assert "[fake] asks to use the model:" in out and "  user: Name a colour." in out and "Let it? [y/N] " in out
+    assert "[fake] asks to use the model:" in out and "  user: Name a color." in out and "Let it? [y/N] " in out
     assert "mcp__fake__needs_sample -> the model said teal" in out
     assert sampled == [[{"role": "system", "content": "Answer in one word."},
-                        {"role": "user", "content": "Name a colour."}]]
+                        {"role": "user", "content": "Name a color."}]]

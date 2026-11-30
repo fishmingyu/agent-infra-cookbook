@@ -1,4 +1,4 @@
-"""An MCP server for the tests, run as a subprocess; environment variables choose its behaviour.
+"""An MCP server for the tests, run as a subprocess; environment variables choose its behavior.
 
 FAKE_LOG      append every message received, as a JSON line
 FAKE_PAGE     list the tools in pages of this size
@@ -113,7 +113,7 @@ def call(id, name: str, arguments: dict) -> None:
         else:
             send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "inputRequests": {
                 "q": {"method": "sampling/createMessage", "params": {
-                    "messages": [{"role": "user", "content": {"type": "text", "text": "Name a colour."}}],
+                    "messages": [{"role": "user", "content": {"type": "text", "text": "Name a color."}}],
                     "systemPrompt": "Answer in one word.", "maxTokens": 10}}}}})
     elif name == "needs_roots":  # asks which directories it may work in
         answer = arguments.get("_answer") or {}

@@ -258,9 +258,9 @@ def css_rules(sheet: str) -> list[tuple[str, str]]:
 
 
 @pytest.mark.parametrize("sheet", SHEETS)
-def test_a_stylesheet_reads_its_colours_and_faces_from_the_tokens(sheet):
+def test_a_stylesheet_reads_its_colors_and_faces_from_the_tokens(sheet):
     for selector, body in css_rules(sheet):
-        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", body), f"{sheet} {selector}: a colour belongs in tokens.css"
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", body), f"{sheet} {selector}: a color belongs in tokens.css"
         assert not re.search(r"Georgia|Inter\b|serif;|ui-monospace", body), f"{sheet} {selector}: use --sans or --mono"
         for size in re.findall(r"font-size:\s*([^;]+);", body):
             assert size.startswith(("var(--text-", "inherit", "0.875em")), f"{sheet} {selector}: {size} is off the scale"
@@ -275,7 +275,7 @@ def test_a_state_change_never_moves_or_resizes_text(sheet):
 
 
 def test_every_button_takes_a_style_of_the_book():
-    # A bare .button would fall back to the browser's own colours, a grey block with white text in the dark theme.
+    # A bare .button would fall back to the browser's own colors, a gray block with white text in the dark theme.
     for path in sorted([*LEARN.glob("*.mjs"), *LEARN.glob("*.html")]):
         for classes in re.findall(r'class="([^"]*)"', path.read_text(encoding="utf-8")):
             if re.search(r"(^|\s)button(\s|$)", classes):  # a class list may go on in a template

@@ -24,7 +24,7 @@ const rate = (value) => (value === null ? "-" : value.toFixed(2));
 // A no-break space keeps "trial 1" on one line in its chip.
 const trialTag = (n) => `trial\u00a0${n}`;
 
-// How each outcome is drawn: passes in the "you" green, scored failures in red, errors in grey outside the score.
+// How each outcome is drawn: passes in the "you" green, scored failures in red, errors in gray outside the score.
 const LOOK = {
   passed: ["you", "passed"],
   failed: ["error", "failed"],

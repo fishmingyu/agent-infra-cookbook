@@ -1,5 +1,5 @@
 /* What a lesson says before and after its figure, without motion: a heading with a line beside it, a sentence or
-   two, and a still figure. The figures share the flow figures' marks, class colours and message rows. */
+   two, and a still figure. The figures share the flow figures' marks, class colors and message rows. */
 .lead-in { max-width: 1049px; }
 .lead-section { padding-bottom: 28px; }
 /* A section that is a heading alone hands the reader the panel under it, and stands 12 over it. */
@@ -49,7 +49,7 @@
 .sf-seg.is-user { background: var(--actor-you-fill, var(--fig-you-line)); }
 .sf-seg.is-assistant { background: var(--actor-model-fill, var(--fig-model-line)); }
 .sf-seg.is-tool, .sf-seg.is-tools { background: var(--actor-tool-fill, var(--fig-tool-line)); }
-/* A notice is an entry the runtime adds, so it takes the runtime's grey, paler than the system prompt's. */
+/* A notice is an entry the runtime adds, so it takes the runtime's gray, paler than the system prompt's. */
 .sf-seg.is-notice { background: color-mix(in srgb, var(--actor-runtime-fill, var(--line-strong)) 45%, var(--surface)); }
 .sf-seg.is-messages { background: var(--actor-model-fill, var(--fig-model-line)); }
 .sf-seg.is-needed { background: var(--actor-session-fill, var(--fig-store-line)); }
@@ -318,7 +318,7 @@
 .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
 .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) { padding: 16px 20px; }
 .lead-figure.is-small { margin: 0 0 18px; }
-/* On a phone a small picture's card takes the column's width, as every card under it does, the picture centred. */
+/* On a phone a small picture's card takes the column's width, as every card under it does, the picture centered. */
 @media (max-width: 600px) {
   .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
   .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) {
@@ -395,7 +395,7 @@
 .sf-side::after { inset: -24.5px 0 auto; border-top: 1px solid var(--line); }
 .sf-side > .sf-map { justify-self: start; margin-inline: 0; }
 .sf-side > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
-/* Parts stood as the home map stands them, with the arrows between neighbours and a name on each arrow's outer
+/* Parts stood as the home map stands them, with the arrows between neighbors and a name on each arrow's outer
    side. Every part in such a picture is one width. The margin holds the names over the first row and under the last.
    A block wider than it is tall is turned on a phone, its columns standing as rows, so it keeps its size; whatever
    is still wider than the column is scaled to it (fitStills in lead-ins.mjs). */
@@ -415,7 +415,7 @@
 .sf-spot { position: absolute; display: grid; width: 148px; }
 /* A name longer than its part takes a second line inside it, rather than running past the part's edge. */
 .sf-spot > .sf-part { padding-inline: 8px; white-space: normal; text-align: center; }
-/* The part a picture is about has its class's full colour and a deeper ground, as a part in use has in a flow
+/* The part a picture is about has its class's full color and a deeper ground, as a part in use has in a flow
    figure, and a few words under it for what it does there. A part the picture does without is faded. */
 .sf-map > .sf-spot.is-idle { opacity: 0.4; }
 .sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: var(--fig-model-active); }
@@ -556,7 +556,7 @@
 .lead-motion[aria-pressed="true"] .is-pause, .lead-motion:not([aria-pressed="true"]) .is-play { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .lead-motion { display: none; } }
 /* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
-   three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
+   three colors the Tools lesson gives a tool's name, what it is for and its parameters. */
 .sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }
 .lead-figure:has(> .sf-tools) { width: fit-content; }
 .sf-tool { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
@@ -774,14 +774,14 @@
   .sf-switch > .sf-stack { overflow-x: auto; padding-bottom: 6px; }
 }
 /* What a request read from its provider's cache, as Prompt Caching draws it: a bracket under the bar from its start
-   to the end of the cached run of parts, in the accent. The parts keep their own colours, so the colour of a part
+   to the end of the cached run of parts, in the accent. The parts keep their own colors, so the color of a part
    says whose it is and only the bracket says what came from the cache. A row with a bracket keeps room under it. */
 .sf-bar-row.has-cache { margin-bottom: 12px; }
 .sf-bar[style*="--cached"]::after {
   content: ""; position: absolute; left: 0; top: calc(100% + 4px); width: var(--cached); height: 7px;
   border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px;
 }
-/* A part too narrow for its name at a tablet's width names itself under the bar, centred under its segment and
+/* A part too narrow for its name at a tablet's width names itself under the bar, centered under its segment and
    under the bracket where the row has one, so the name stays whole at every width. */
 .sf-seg[data-under]::after {
   content: attr(data-under); position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%);

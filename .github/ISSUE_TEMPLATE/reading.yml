@@ -19,7 +19,7 @@ body:
       label: What kind of trouble
       options:
         - layout or spacing
-        - text size, contrast or colour
+        - text size, contrast or color
         - a figure, film or animation
         - on a phone or tablet
         - keyboard, focus or screen reader
