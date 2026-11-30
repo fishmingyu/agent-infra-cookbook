@@ -4887,7 +4887,7 @@
         },
         {
           "title": "The model decides when",
-          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. This one reads the **last exit code** first."
+          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. The example’s model reads the **last exit code** first."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -5527,7 +5527,7 @@
         },
         {
           "title": "Read the failures",
-          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; these six trials show **no action**, **tool error**, **wrong result** and **out of turns**."
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; the five here that do not pass show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
       "source": "agent/ext/evaluation/evals.py",

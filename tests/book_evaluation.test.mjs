@@ -259,7 +259,8 @@ test("a table's tone colours the column that holds its verdict, and every toned 
 test("Outcomes names the causes its six trials show as the example prints them, and Evaluation asks its question", (t) => {
   // The concept lists what these trials show, in the runtime's words, and says so; failure_cause has more.
   const notes = Object.fromEntries(lesson("trajectory").concepts.map(({ title, text }) => [title, plain(text)]));
-  const listed = notes["Read the failures"].match(/these six trials show (.+)\.$/)[1].split(/, | and /);
+  const [, failing, causes] = notes["Read the failures"].match(/the (\w+) here that do not pass show (.+)\.$/);
+  const listed = causes.split(/, | and /);
   const command = lesson("trajectory").example.split(" ");
   const out = python(...command.slice(command.indexOf("-m") + 1));
   if (out === null) return t.skip("python3 is not installed");
@@ -267,6 +268,7 @@ test("Outcomes names the causes its six trials show as the example prints them, 
   assert.equal(Number(out.match(/^trials: passed (\d+)/m)[1]) + trials.length, 6);
   const kinds = trials.map(([, , cause]) => cause.replace(/: \w+$/, ""));
   assert.deepEqual(listed, [...new Set(kinds)]);
+  assert.equal(failing, ["zero", "one", "two", "three", "four", "five", "six"][trials.length]);
   // The table's footer counts the same: every trial that did not pass, the causes they name, and the one named twice.
   const footer = plain(lesson("trajectory").resources.find((block) => block.footer?.[0] === "Score").footer[1]);
   const spelled = ["zero", "one", "two", "three", "four", "five", "six"];

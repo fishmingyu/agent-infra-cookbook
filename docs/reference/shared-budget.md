@@ -19,10 +19,11 @@ a network file system: SQLite's file locking is not reliable there (see the
 against the same remaining tokens. Sharing one allowance across machines needs a
 ledger behind a server that every machine reaches.
 
-Before dispatch, reserve estimated input plus the requested output cap, then
-mark the reservation started. Known usage settles the attempt and releases its
-unused reservation. A reservation cancelled before start can be released. An
-active attempt cannot be released merely because its caller stopped waiting.
+Before a request is sent, its observer reserves the estimated input plus the
+requested output cap, then marks the reservation started. Known usage settles
+the attempt and frees the part of the reservation it did not use. A reservation
+can be released only before it starts: once started, it is not released just
+because its caller stopped waiting.
 
 Missing, invalid or incomplete usage makes an attempt uncertain and freezes new
 admission for the scope. Known partial usage is retained as a lower bound. A
@@ -35,6 +36,7 @@ The native client's observer runs for each HTTP attempt, including retries.
 Known reported usage on a failed HTTP response is charged before another attempt
 can reserve. Unknown usage prevents that retry. A stream reserves only when
 iteration starts; closing it before its terminal usage retains uncertainty.
+
 Completed reservations survive process exit. Unfinished ones are not reclaimed
 by a timer: host recovery releases an unstarted reservation or marks a started
 one uncertain. The ledger stores counts and labels, not prompts or tool results.
@@ -68,8 +70,8 @@ print(ledger.snapshot())
 | `reserve(tokens, label=..., model='')` | Atomically hold tokens; `TokenBudgetExceeded` for insufficient capacity, `ConfigError` for unresolved usage. Return a revision-bound `Reservation`. |
 | `Reservation.start()` | Commit that dispatch may begin. Recovery or release invalidates an older receipt. |
 | `Reservation.release()` | Return only an unstarted reservation. It cannot release an active or uncertain attempt. |
-| `Reservation.record(usage, complete=True)` | Atomically observe and finish a single response. Validate total or prompt/completion or input/output counts. |
-| `Reservation.observe(usage)` / `finish(complete=True)` | Streaming: persist every usage lower bound; only a complete, consistent sequence settles. Decreasing/invalid later reports cannot erase an earlier bound. |
+| `Reservation.record(usage, complete=True)` | Record a single response's usage and finish the attempt, in one transaction. The usage must give `total_tokens`, or both prompt and completion counts, or both input and output counts. |
+| `Reservation.observe(usage)` / `finish(complete=True)` | Streaming: save each usage report as a lower bound; only a complete, consistent sequence settles. A later report that is smaller or invalid cannot erase an earlier bound. |
 | `recover(id, revision, actor=..., reason=...)` | Trusted host: fence a lost owner, releasing an unstarted reservation or making an active one uncertain. |
 | `resolve(id, revision, tokens, actor=..., reason=...)` | Trusted host: settle uncertainty using external evidence. The count cannot erase a known usage lower bound. |
 | `snapshot()` / `attempts()` / `events()` | Atomic scope totals, attempt records and committed transition evidence. No prompt, key, tool output or assistant text is stored. |

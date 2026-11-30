@@ -103,16 +103,18 @@ max_turns=...)` with a new in-memory session, so trials cannot see each other.
 A long trial is compacted before a request; it skips compaction after the final
 answer because that session will not be used again. `compact_at` and
 `context_window` come from the `Agent`; the example passes `compact_at=None`, so
-it never compacts. `fixture(task, trial)` returns the scripted replies for one
+it never compacts.
+
+`fixture(task, trial)` returns the scripted replies for one
 trial, a function that a `ScriptedClient` calls in place of the API;
 [_offline.py](../examples/_offline.py) has the one the example uses. An agent
 with subagents passes them as `run_eval(..., subagents=...)`, so each trial
 closes its children and counts their usage.
 
-[Outcomes and resource evidence](phase16-trajectory.md) extends this harness through optional
-`prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
-after cleanup; grading errors stay outside the scored denominator. Trace metadata
-is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.
+[Outcomes and resource evidence](phase16-trajectory.md) extends this harness with three optional
+callbacks: `prepare(task, trial)`, `observe()` and `grade(record)`. `observe()` runs after the trial's
+cleanup, and a grader that raises turns a pass into an unscored `error`. The run's audit is kept on
+`Trial.audit`, and the JSON `observe()` returns on `Trial.environment`.
 
 [Benchmarks](phase25-benchmarks.md) builds on those callbacks: a coding task is validated before
 its trials and its patch graded on a fresh copy, as SWE-bench does, and a run is graded by the
@@ -163,6 +165,7 @@ This is the cluster-robust (Liang-Zeger) variance of `p̄`, with clusters the
 tasks, times the small-sample factor `T / (T − 1)`; that factor is what turns
 the divisor `T²` into `T (T − 1)`. In the example the rates are 2/3, 0 and 0
 around 2/9, so the squares sum to 24/81 and `SE = sqrt(24/81 / 6) = 2/9 ≈ 0.22`.
+
 Counting the 8 scored trials as independent would give
 `sqrt(0.25 · 0.75 / 8) ≈ 0.15`, as if three trials of a task were three
 tasks. With one trial per task it is `sqrt(p̄(1 − p̄) / (T − 1))`. A single
@@ -193,8 +196,8 @@ whether it failed, and its type from that call's result; a result cut to its
 size limit leaves `tool error` without a type. In the example, `add-nested`
 trial 2 and both `multiply` failures added and answered wrongly, the tight
 task ran out of turns three times, and the lost connection is unscored.
-[Outcomes and resource evidence](phase16-trajectory.md#which-failure-was-it) tells four failures of
-one task apart that way.
+[Outcomes and resource evidence](phase16-trajectory.md#which-failure-was-it) tells apart, that way,
+the five trials of one task that did not pass.
 
 ## Usage
 
@@ -242,8 +245,9 @@ Running again adds new lines, and the report covers only the current run.
 
 ## Boundaries
 
-- The original task-file checks read the final answer. [Outcomes and resource evidence](phase16-trajectory.md)
-  adds application-provided trajectory/environment graders, snapshots and reset callbacks.
+- A task file's checks read only the final answer. [Outcomes and resource evidence](phase16-trajectory.md)
+  adds graders the application provides, which read the run's record or the environment it leaves, and
+  callbacks that reset the environment and read it back.
 - Trials run one at a time, with no retry of errors; only a trial's own
   subagents run alongside it.
 - No one approves calls during an evaluation: a tool marked `needs_approval`,
