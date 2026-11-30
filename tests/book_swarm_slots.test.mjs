@@ -46,6 +46,20 @@ test("the Run trace, the diagram and the knob keep one clock: when each clerk st
   }
 });
 
+test("a clerk's caption says it finished first only when an earlier item's clerk is still at work", () => {
+  for (let n = 1; n <= SLOTS; n += 1) {
+    const { lanes } = swarmSchedule(n), run = events("swarm", { maxRunning: n }).events;
+    for (const lane of lanes.filter((each) => !each.error)) {
+      const { note } = run.find((event) => event.label.startsWith(`${lane.item} completed at`));
+      // Earlier items still running when this clerk stops end later; on a tie the earlier item stops first.
+      const ahead = lanes.filter((other) => other.index < lane.index && other.end > lane.end);
+      const named = note.match(/finished before (.+?)\. /)?.[1].split(/, | and /) ?? [];
+      assert.deepEqual(named, ahead.map((other) => other.item), `${n}: ${lane.item}`);
+      assert.match(note, new RegExp(`takes row ${lane.index + 1}`), `${n}: ${lane.item}`);
+    }
+  }
+});
+
 test("more slots never make the table later, the requests stay twelve, and no more run than there are slots", () => {
   let before = Infinity;
   for (let n = 1; n <= SLOTS; n += 1) {

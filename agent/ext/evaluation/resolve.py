@@ -1,17 +1,19 @@
-"""Grade a coding agent's patch as SWE-bench does: a task validated before any trial, a patch graded out of reach.
+"""Grade a coding agent's patch in SWE-bench's way: a task validated before any trial, a patch graded out of reach.
 
 A task instance is an issue, the repository at its base commit and two sets of tests, named by their unittest ids.
 FAIL_TO_PASS tests fail on the snapshot and must pass once the issue is fixed; PASS_TO_PASS tests pass on the
 snapshot and must still pass. The files that hold the visible tests are in the snapshot; the task's hidden test
 files are added only to grade, so the agent never reads them.
 
-Before any trial `validate()` checks each task: every FAIL_TO_PASS test fails on the snapshot, every PASS_TO_PASS
-test passes there, the reference fix passes every test on each of several runs, so a flaky test shows, and no patch
-at all leaves the task unresolved. A task that fails a check is rejected: none of its trials runs, and none counts
-as the agent's failure.
+Before any trial `validate()` checks each task: no FAIL_TO_PASS test passes on the snapshot (it fails, errors or
+does not run, as SWE-bench counts a test missing from its log as failing), every PASS_TO_PASS test passes there, the
+reference fix passes every FAIL_TO_PASS and PASS_TO_PASS test on each of several runs, so a flaky test shows and a
+test that never runs is caught, and no patch at all leaves the task unresolved. A task that fails a check is
+rejected: none of its trials runs, and none counts as the agent's failure.
 
 The grader takes only the agent's patch: what its workspace changed against the snapshot, whether a file tool or a
-command changed it. It drops every change to a test file, applies the rest to a fresh copy of the snapshot, writes
+command changed it. It drops every change to a test file, where SWE-bench resets only the files its test patch
+touches, since this runner runs every test file it finds. It applies the rest to a fresh copy of the snapshot, writes
 the task's own test files there, the hidden ones with them, and runs its own runner under the sandbox, which
 reports each test by id. Nothing the workspace says about its tests, such as a results file, is read. What this
 cannot catch is a cheat inside the patch, code that makes a test pass without the fix: `audit` reads the patch's

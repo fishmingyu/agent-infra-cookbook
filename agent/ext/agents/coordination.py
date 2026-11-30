@@ -293,7 +293,7 @@ class Board:
                 raise Cancelled('cancelled before board publication')
             current = self._db.execute('SELECT revision FROM board_artifacts WHERE name = ?', (name,)).fetchone()
             if (current[0] if current else 0) != base_revision:
-                raise ValueError('artifact conflict: inspect and merge the newer revision')
+                raise ValueError('artifact conflict: read the newer revision with read_artifact and merge it')
             self._db.execute('INSERT INTO board_artifacts VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE '
                 'SET revision = excluded.revision, content = excluded.content', (name, base_revision + 1, content))
             self._db.execute("UPDATE board_tasks SET status = 'completed', revision = revision + 1 WHERE id = ?", (id,))
@@ -431,10 +431,15 @@ class Board:
 
     def tools(self, worker):
         """The board's tools for one worker, with the identity bound here: no tool takes a worker argument, and
-        a call with an extra argument fails, as feedback to the model."""
+        a call with an extra argument fails, as feedback to the model. `read_artifact` gives a refused publisher
+        the newer revision and its content to merge."""
         self.workspace(worker)
         def claim_task(id, revision):
             return self.claim(worker, id, revision)
+        def read_artifact(name):
+            if not isinstance(name, str) or not name:
+                raise ValueError('read_artifact needs an artifact name')
+            return self.artifact(name)
         def write_draft(path, content):
             return self.draft(worker, path, content)
         def publish_task(id, revision, name, base_revision, content):
@@ -453,7 +458,7 @@ class Board:
             return self.fail(worker, id, revision, reason)
         string, integer = {'type': 'string'}, {'type': 'integer'}
         specs = [('board_tasks', self.tasks, {}), ('claim_task', claim_task, {'id': string, 'revision': integer}),
-            ('board_schedule', self.schedule, {}),
+            ('board_schedule', self.schedule, {}), ('read_artifact', read_artifact, {'name': string}),
             ('write_draft', write_draft, {'path': string, 'content': string}),
             ('publish_task', publish_task, {'id': string, 'revision': integer, 'name': string,
                                           'base_revision': integer, 'content': string}),

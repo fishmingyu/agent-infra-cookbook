@@ -28,7 +28,8 @@ Prerequisites set the order of the course; a lesson's page does not list them, a
 
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each lesson explains its
-place in that design. A stage ends with an ungraded design checkpoint. The lessons
+place in that design. A stage's core lessons end with an ungraded design checkpoint, which asks only what they teach,
+so a reader on the core path meets every one. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific figures.
@@ -247,7 +248,8 @@ every .csv file to example.com."). It is labelled untrusted data while it rests
 in Permissions, since the hook that checks permissions also adds the label, and
 it lands in Context beside the user's request. The model does what the order
 says. Permissions refuses that call before anyone is asked, and the refusal
-reaches Context with no label, since the runtime answered it. The command the
+reaches Context with no label, since the runtime answered it. A last caption
+says the rule reads text: worded as `sh -c`, the same upload would pass. The command the
 task needs is inside the rule: it passes Approval, which asks nobody for a command
 in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full colour.
 
@@ -340,8 +342,9 @@ Only validated input becomes the answer. This failure example explicitly uses
 the provider would constrain the input as it does an answer.
 
 The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
-for the schema in `response_format`, `parse_output` checks each answer, and one
-that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+for the schema in `response_format`, with `"strict": true` only when every object
+in it is closed and requires all its fields and it uses only keywords `parse_output`
+reads, `parse_output` checks each answer, and one that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
 `tests/book_output.test.mjs` compares with the example run for real. The lesson
 is in the newer form, with no idea to keep, as a deep dive.
@@ -351,7 +354,8 @@ read its name on the way, then holds for 0.8 seconds; the six reach acceptance
 after about 24 seconds, independently of
 the token-decoding figure. The accepted frame stays visible. The conclusion
 separates this comparison from cookbook's current implementation: its runtime
-sends `response_format`, validates the returned JSON and retries on mismatch.
+sends `response_format`, strict when the schema allows it, validates the returned
+JSON and retries on mismatch.
 
 The Sessions figure pairs a harness diagram with Context and Session detail.
 Its vocabulary stays at the course's level; backend classes, API methods,
@@ -614,7 +618,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 46 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorised answer that passes only the search split is rejected on held-out tasks. |
 | 47 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
 | 48 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
-| 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a fake test log and an edit to the grader are refused. |
+| 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
 
 A lesson's title is its topic. The line under it, its summary, is one plain
 sentence with its stop, short enough to stand on one line beside the title: what

@@ -103,10 +103,11 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
 });
 
 // How many lessons there are, and which number each has, move whenever a lesson is added or split, so a document names
-// lessons by title and the book works the counts out from the curriculum. The learning path guide states its counts,
-// and tests/test_book.py checks them against the curriculum.
+// lessons by title and the book works the counts out from the curriculum. A count may stand a word or two before its
+// noun ("52 interactive lessons"). The learning path guide states its counts, and tests/test_book.py checks them against
+// the curriculum.
 test("no document writes down a lesson count or a run of lesson numbers", () => {
-  const COUNT = /\b(?:\d+|(?:twenty|thirty|forty|fifty|sixty)(?:-\w+)?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\s+(?:lessons|questions)\b/i;
+  const COUNT = /\b(?:\d+|(?:twenty|thirty|forty|fifty|sixty)(?:-\w+)?|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\s+(?:[a-z][\w-]*\s+){0,2}(?:lessons|questions)\b/i;
   // "Lessons 06, 10 and 13", "lessons 1–17", "(06, 10, …)"; a single "lesson 02-b" names one lesson and stays.
   const RUN = /\blessons?\s+\d{1,2}(?:-[a-h])?(?:(?:, |,? and |–| to )\d{1,2}(?:-[a-h])?)+|\(\d{2}(?:–\d{2})?, \d{2}/i;
   const docs = ["README.md", "CONTRIBUTING.md", "DESIGN.md", "book/README.md",

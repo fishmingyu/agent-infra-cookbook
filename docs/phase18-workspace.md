@@ -47,9 +47,9 @@ the total, which the search then finds. The first edit names `expenses[1:]`,
 which `total()` and `reminders()` both hold, so it is refused and nothing is
 written; the second names more of line 5. The tests are real: `run_command`
 runs them in the temporary workspace, they fail before the edit and pass after
-it. Without a sandbox the
-approve callback allows only the test command; `--sandbox auto` runs it in
-bubblewrap or Seatbelt without asking.
+it. By default they run in bubblewrap or Seatbelt, whichever the machine has,
+without asking. Where neither is available, or with `--sandbox none`, they run
+without a sandbox, and the approve callback allows only the test command.
 
 ## How it works
 
@@ -181,10 +181,13 @@ conversation's record of the edit, and `Checkpoints` keeps the file it changed.
 
 ### Run commands read-only
 
-The example gives `run_command` a read-only `Policy(workspace)`. The tests can
-run, but a command cannot change the workspace, so every change goes through a
-file tool and is saved first. A command with a writable workspace can change
-files that no checkpoint saw.
+The example gives `run_command` a read-only `Policy(workspace)`. In a sandbox the
+tests can run, but a command cannot change the workspace, so every change goes
+through a file tool and is saved first. A command with a writable workspace can
+change files that no checkpoint saw. Without a sandbox nothing enforces the
+policy: `none` runs the command as it is, so the approval is the only check, and
+an approved command can write anything the process can, the checkpoint store
+included.
 
 ### What a command gets, and what comes back
 

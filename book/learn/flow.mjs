@@ -411,9 +411,9 @@ const sandbox = {
 // page's text comes back with an order planted in it. On its way out of Tools the hook that checks permissions
 // labels it, as Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's
 // request. The model does what the order says; Permissions refuses the call before anyone is asked, and the
-// refusal, the runtime's own message, carries no label. The command Ada's task needs is inside the rule: it goes on
-// to Approval, which asks nobody for a command in the sandbox, and runs there. Every part the three lessons share
-// stands where it stood.
+// refusal, the runtime's own message, carries no label; worded as sh -c, the rule would pass it. The command Ada's
+// task needs is inside the rule: it goes on to Approval, which asks nobody for a command in the sandbox, and runs
+// there. Every part the three lessons share stands where it stood.
 const PAGE = { read: 252, box: [474, 316, 230, 130], at: [589, 391] };
 const CONTEXT = { box: [20, 316, 434, 130], ask: [98, 391], text: [235, 391], refused: [374, 391] };
 // The page's text rests in Permissions while it is labelled, above the line its result leaves Tools on, so the
@@ -507,6 +507,8 @@ const injection = {
         { caption: "The refusal goes back to the Loop.", upload: { show: false },
           refused: { at: [waitAt(BOTH), SAFE.result] } },
         { caption: "It is the runtime’s own message, so it carries no label.", refused: { at: CONTEXT.refused } },
+        // The rule reads the command's text (may_run in examples/23_capabilities.py): sh is a program Ada may run.
+        { caption: "As sh -c \"curl …\", the upload would pass: sh is a program Ada may run." },
       ],
     },
     {
@@ -1970,15 +1972,15 @@ const approvals = {
 // of one shared report. The board records who owns each task and which revision of the report a draft starts from.
 // It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
 // draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
-// The metrics use the board's task statuses. No worker tool reads the report: the app reads revision 1 and starts
-// Bo's new run with it, so that revision travels through the app, under the board, and never through it.
+// The metrics use the board's task statuses. The app starts a new run for Bo, and Bo reads revision 1 himself with
+// read_artifact: the Board reads the report and answers him, so that revision travels from the report through the
+// Board to Bo.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
 const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
   app: [20, 340, 1000, 72] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
 const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
-  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212],
-  appRead: [882, restIn(BOARD.app)[1]], appStart: [145, restIn(BOARD.app)[1]] };
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
 // The app is not part of the board's work until Bo starts again, so the stages before it do without it.
 const NO_APP = ["app"];
 const coordination = {
@@ -2007,7 +2009,7 @@ const coordination = {
     { id: "bo-submit", label: "submit", y: 218, from: 270, to: 370 },
     { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
     { id: "publish", label: "publish", y: 138, from: 670, to: 744 },
-    { id: "read", label: "read", x: 882, from: 296, to: 340, labelAt: [906, 322], still: true, of: "app" },
+    { id: "fetch", label: "read", y: 200, from: 744, to: 670 },
     { id: "new-run", label: "new run", x: 145, from: 340, to: 296, labelAt: [184, 322], still: true, of: "app" },
   ],
   things: {
@@ -2067,10 +2069,11 @@ const coordination = {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "The app reads revision 1 of the report.", refused: { show: false },
-          latest: { show: true, at: SHEET.appRead }, active: ["read"] },
-        { caption: "It starts a new run for Bo with that text.", latest: { at: SHEET.appStart }, active: [] },
-        { latest: { at: SHEET.read }, active: ["new-run"] },
+        { caption: "The app starts a new run for Bo.", refused: { show: false }, active: ["new-run"] },
+        { caption: "Bo asks the Board for the report with read_artifact.", active: ["bo-submit"] },
+        { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
+          active: ["fetch"] },
+        { caption: "It answers Bo with that text and its revision.", latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo adds the appendix to revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
@@ -2370,8 +2373,8 @@ const budget = {
 };
 
 // Tracing (agent/ext/long_running/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
-// under the span it runs in. The parent saves the reader's parent with the work and ends; a worker reads it from the
-// journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
+// under the span it runs in. The parent saves the reader's parent in the trace journal before the work is admitted, and
+// ends; a worker reads it from the journal instead of its own memory, so a worker that starts again after a crash joins the same trace. Each attempt
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
 // the reader's input active in the child journal, and agent/ext/scheduling/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which

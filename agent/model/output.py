@@ -1,8 +1,8 @@
 """Structured output: a final answer that must be JSON matching a schema.
 
-`response_format(schema)` asks the API for such an answer, and `parse_output()`
-checks the one that came back, since not every model or provider keeps to the
-request. The check covers the keywords structured outputs use: type, enum,
+`response_format(schema)` asks the API for such an answer, in strict mode when
+the schema allows it, and `parse_output()` checks the one that came back, since
+not every model or provider keeps to the request. The check covers the keywords structured outputs use: type, enum,
 const, properties, required, additionalProperties, items, anyOf, and $ref into
 $defs or definitions. Other keywords, such as minimum or pattern, are not checked.
 """
@@ -15,8 +15,38 @@ FENCE = re.compile(r"\A```[\w-]*\n(.*)\n```\Z", re.DOTALL)  # an answer wrapped 
 
 
 def response_format(schema: dict, name: str = "answer") -> dict:
-    """The `response_format` request field that asks for JSON matching `schema`."""
-    return {"type": "json_schema", "json_schema": {"name": name, "schema": schema}}
+    """The `response_format` request field that asks for JSON matching `schema`.
+
+    `strict` is true when strict mode takes the schema: its root is an object, it uses only the keywords
+    `parse_output()` checks, and every object in it is closed (`additionalProperties: false`) and requires all its
+    properties. A provider then constrains decoding to the schema; otherwise the schema is only asked for.
+    """
+    strict = _is_object(schema) and "anyOf" not in schema and _closed(schema)
+    return {"type": "json_schema", "json_schema": {"name": name, "strict": strict, "schema": schema}}
+
+
+# The keywords parse_output() checks, and two that only describe; a schema with any other is not sent as strict.
+STRICT_KEYWORDS = {"type", "enum", "const", "properties", "required", "additionalProperties", "items", "anyOf",
+                   "$ref", "$defs", "definitions", "description", "title"}
+
+
+def _closed(schema: dict) -> bool:
+    """Whether `schema` uses only STRICT_KEYWORDS, and every object in it, its definitions included, allows no other
+    properties and requires all."""
+    if not set(schema) <= STRICT_KEYWORDS:
+        return False
+    properties = schema.get("properties", {})
+    if (_is_object(schema) or properties) and (schema.get("additionalProperties") is not False
+                                               or set(schema.get("required", ())) != set(properties)):
+        return False
+    children = [*properties.values(), *schema.get("anyOf", ()), *schema.get("$defs", {}).values(),
+                *schema.get("definitions", {}).values(), schema.get("items")]
+    return all(_closed(child) for child in children if isinstance(child, dict))
+
+
+def _is_object(schema: dict) -> bool:
+    kinds = schema.get("type")
+    return kinds == "object" or isinstance(kinds, list) and "object" in kinds
 
 
 def check_schema(schema: dict) -> None:

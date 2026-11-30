@@ -151,6 +151,20 @@ offered set, and stops if an offered definition changed. New attempts then use
 current `before_tool` guards, approval and run context. This preparation is not
 itself a model request.
 
+In delivery terms, a tool not declared replay-safe runs **at most once**: after a
+crash its effect happened once or not at all, and the model is told it is
+unknown. A replay-safe tool runs **at least once**, within `max_attempts`: it may
+run twice, so repeating it must be harmless. Exactly once is the backend's to
+give, with an operation id it records together with the effect.
+
+This is not [Temporal](https://docs.temporal.io/workflow-execution)-style replay.
+Temporal starts a workflow's code again from the beginning and replays it against
+its event history, reusing each recorded activity result; that is why workflow
+code must be deterministic, and why a model call belongs in an activity. Here no
+code is re-run: the conversation and the tool journal are the saved state, and a
+restart continues the loop from them. Temporal retries activities by default, so
+they, like replay-safe tools here, run at least once.
+
 The original validated response is reused, including replay fields; recovery does
 not ask the model to regenerate those calls. Each resume has a fresh model-request
 budget. Previous process Run usage/model counters are not persisted by this

@@ -1,10 +1,14 @@
 """The run_command tool: one shell command in a sandbox, with a timeout and bounded output.
 
 Defaults follow Codex: a 10 second timeout, and no environment variable whose
-name contains KEY, SECRET or TOKEN. Each command is a new /bin/sh process with
-empty standard input; when it exits or times out, its whole process group is
-killed, so nothing it started outlives it. Each output stream keeps its first
-and last 8,000 bytes, read as the command runs so memory stays bounded.
+name contains KEY, SECRET or TOKEN; the rule reads names, not values. Each
+command is a new /bin/sh process with empty standard input; when it exits or
+times out, its whole process group is killed, so what it started in the
+background stops with it. A process that leaves the group with setsid survives
+that, unless the sandbox stops it: bubblewrap's PID namespace ends with the
+command, and Docker kills what carries the command's marker. Each output stream
+keeps its first and last 8,000 bytes, read as the command runs so memory stays
+bounded.
 """
 
 import math
@@ -38,10 +42,9 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
 
     Returns exit_code (None after a timeout, negative when a signal ended it),
     stdout, stderr and timed_out. An interrupt kills the command and propagates;
-    cancelling the run kills it and raises Cancelled. Either way, and after a
-    timeout, the sandbox stops what the command started inside it, as Docker does
-    in its container, and stays open for other agents' commands until its owner
-    closes it.
+    cancelling the run kills it and raises Cancelled. However it ends, the sandbox
+    then stops what the command started inside it, as Docker does in its
+    container, and stays open for other agents' commands until its owner closes it.
     """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
@@ -60,12 +63,11 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     finally:
         _kill_group(process)
         process.wait()
-        if expired:
-            try:
-                sandbox.stop_command(argv)
-            except Exception:
-                pass  # best effort, as the timeout inside a container still bounds the command:
-                      # a hung docker must not hide the interrupt, cancel or timeout that got here
+        try:
+            sandbox.stop_command(argv)  # what the command left running in a container, after any ending
+        except Exception:
+            pass  # best effort, as the timeout inside a container still bounds the command:
+                  # a hung docker must not hide the interrupt, cancel or timeout that got here
     return {"exit_code": None if expired else process.returncode,
             "stdout": stdout.text(), "stderr": stderr.text(), "timed_out": expired}
 

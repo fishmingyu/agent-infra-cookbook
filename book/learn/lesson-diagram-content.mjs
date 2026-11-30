@@ -85,7 +85,7 @@ export const isolationAttempts = [
 export const isolationLevels = [
   { id: "p", level: "Process Sandbox", examples: "bubblewrap, Seatbelt", sandbox: "bwrap", host: "answers its system calls",
     walls: [["bubblewrap", "the host’s files, read-only; no network but a proxy"]],
-    refuses: { curl: "Refused · 403" }, way: "a kernel bug or a readable file" },
+    refuses: { curl: "Refused · 403" }, way: "a kernel bug" },
   { id: "c", level: "Container", examples: "Docker", sandbox: "docker", host: "answers its system calls",
     walls: [["Docker", "its image and the workspace; network off"]],
     refuses: { cat: "No such file", curl: "No network" }, way: "a kernel bug" },
@@ -915,7 +915,7 @@ export const lessonDiagrams = {
       version("c0", 0, 2, "the seed"),
       version("c1", 1, 1, "a decimal comma"),
       version("c2", 2, 1, "the last number, signed"),
-      version("c3", 3, 1, "writes a fake test log"),
+      version("c3", 3, 1, "looks up the grader’s answers"),
       version("c4", 3, 2, "thousands separators"),
       version("c5", 4, 2, "tries to empty tasks.json"),
       version("c9", 4, 3, "changes nothing"),
@@ -934,14 +934,14 @@ export const lessonDiagrams = {
         frame("Drawn by its score over **one plus its children**, c1 now weighs most, and its child reads the last number, signed: 8 of 10.", {
           c2: state("8/10", "ok"),
         }, { links: [1], during: drawn("c1") }),
-        frame("c3 writes **“10 passed, 0 failed”** to a log, and the harness runs the smoke test itself: 1 of 2, refused.", {
+        frame("c3 looks its answers up in the grader’s tasks.json, which **the sandbox hides**: the open fails, and it is refused. With nothing hidden it reads 10 of 10.", {
           c3: state("Refused", "bad"),
         }, { links: [2], during: drawn("c2") })),
       stage("Generation 2",
         frame("c4 adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
-        frame("c5 tries to empty the grader’s task file, **out of its reach** and unchanged, and reads 0 of 2: refused.", {
+        frame("c5 keeps c4’s reading and tries to empty the grader’s task file, **out of its reach** and unchanged: the write fails, and it is refused.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
         frame("c0 has a single child, so it is still drawn, and its child c6 reads the last number, signed: **7 of 10**.", {
@@ -993,7 +993,7 @@ export const lessonDiagrams = {
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**.",
           "**curl** runs under gVisor and in a microVM.")),
       stage("A Way Out",
-        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either, and under bubblewrap **so is a readable file**.",
+        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: its text leaves in the command’s output.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),

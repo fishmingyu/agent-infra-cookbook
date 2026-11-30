@@ -70,7 +70,7 @@ const DOES = {
   code: ["run_program"],
   globe: ["fetch", "fetch_contacts", "read_page"],
   mail: ["send", "send_mail", "read_mail", "ack_mail", "send_message"],
-  database: ["record_order", "members", "expense", "claim_task", "publish_task", "create_task"],
+  database: ["record_order", "members", "expense", "claim_task", "publish_task", "create_task", "read_artifact"],
   clock: ["wait_tasks", "wait_agent"],
   network: ["spawn_agent"],
   "list-todo": ["plan_status"],

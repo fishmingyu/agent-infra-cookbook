@@ -39,8 +39,9 @@ reader marks each lesson complete; nothing is graded.
 
 Every stage but Tools at Scale has at least one core lesson. A stage's deep dives come after its core lessons, except
 in Self-Improvement, where each deep dive follows the core lesson of its chapter. Tools at Scale has only deep dives:
-its three cut what a request carries and how long the model waits, and no core lesson relies on them. Each stage
-ends with an ungraded design checkpoint that asks how its contracts apply to the same report assistant.
+its three cut what a request carries and how long the model waits, and no core lesson relies on them. A stage's core
+lessons end with an ungraded design checkpoint that asks how their contracts apply to the same report assistant; Tools
+at Scale shows its checkpoint after its last lesson.
 
 ## Recommended first pass
 

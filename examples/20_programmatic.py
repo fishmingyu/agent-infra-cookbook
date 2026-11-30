@@ -1,6 +1,6 @@
 """Phase 12, offline: the model writes one tool program, which calls members() once and expense() three times. Only
 its result, the total and the count of calls, enters the conversation, and no expense row does, so two model requests
-do what five would.
+do what five would one call at a time, or three with the expense calls made in parallel.
 """
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.scale.program import ProgramTools

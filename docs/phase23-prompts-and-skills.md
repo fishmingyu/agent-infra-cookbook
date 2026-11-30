@@ -12,8 +12,9 @@ change that only fits the tasks it came from?
 
 Two rules answer both. The evaluation is fixed and stays out of the agent's reach: the tasks, their checks and the
 graders are the application's, and the model only proposes. A change is kept only if it helps on the tasks it was
-tuned on and does not hurt tasks it never saw, a held-out split. A third rule makes a change safe to try: every
-candidate is written down, so it can be read and undone.
+tuned on and does not hurt tasks the model never saw, a held-out split. That split decides every round, so it is a
+validation set: a final result belongs on a third set that decided nothing. A third rule makes a change safe to
+try: every candidate is written down, so it can be read and undone.
 
 ## Run it offline
 
@@ -192,7 +193,7 @@ catalog = Catalog(tools, installed("skills"))
 | This runtime | The system prompt; a skill | The search split rises and the held-out split does not fall; for a skill, no held-out task does worse, then a person | Every candidate prompt in the lineage; a refused skill in staging |
 | [Claude Code's skill-creator](https://github.com/anthropics/skills/blob/b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md) | A skill's description | A 60/40 split of trigger queries, each run 3 times, for at most 5 rounds; each skill run beside a baseline without it | `best_description`, "selected by test score rather than train score to avoid overfitting" |
 | [OpenAI's self-evolving agents cookbook](https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/autonomous_agent_retraining) | The agent's prompt | Four graders: 75% of them pass, or a mean score of 0.85; at most 3 tries in its code | Each version, with `VersionedPrompt.revert_to_version` |
-| [GEPA](https://arxiv.org/abs/2507.19457) | Any text in a program, such as a prompt | A rewrite enters the pool only if its minibatch score improves, then is scored on a separate Pareto set | A pool of candidates, from whose Pareto front it combines lessons |
+| [GEPA](https://arxiv.org/abs/2507.19457) | Any text in a program, such as a prompt | A rewrite enters the pool only if its minibatch score improves, then is scored on a separate Pareto set, a validation set that picks the parents and the candidate returned | A pool of candidates, from whose Pareto front it combines lessons |
 | [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) | Instructions and few-shot examples | Bayesian search over minibatches, with the best checked on the full validation set | The best combination found |
 
 The cookbook warns that its loop "risked overfitting to immediate grader feedback instead of achieving broader
@@ -216,8 +217,8 @@ All pages were read on 2026-11-26. The numbers are their authors'; none of them 
 
 - A fixture measures the harness. The scripted model follows a rule exactly when the prompt holds it, which no live
   model does; a live run needs more tasks and more trials than these.
-- The held-out split decides too, so it is tuned on a little at every round: after many rounds, report the final
-  prompt on tasks neither split held.
+- The held-out split decides every round, so it is a validation set and is tuned on a little each time: report the
+  final prompt on a third set of tasks that never decided anything.
 - The reflection reads the checks of the tasks it failed. That is the feedback it needs, and also how candidate 2
   learned the answer 45; keep the held-out split's checks out of its reach.
 - One proposal per round, scored sequentially; no Pareto front, no population and no concurrency.

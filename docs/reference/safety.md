@@ -102,14 +102,22 @@ finally:
 
 Each command is a new process with Codex's defaults: a 10 second timeout
 (the model may ask for up to 120), no environment variable whose name
-contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. When the shell
-exits or the time is up, its whole process group is killed, so nothing it
-started in the background outlives it, and a `cd` or `export` lasts one
-command; Anthropic's bash tool and LangChain keep one shell running instead.
+contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. The variable
+rule reads names only: a password in `DATABASE_URL`, or a key in `.env`, still
+reaches the command, and only a hidden path keeps a file from it. When the shell
+exits or the time is up, its whole process group is killed, so what it started
+in the background stops with it, and a `cd` or `export` lasts one command;
+Anthropic's bash tool and LangChain keep one shell running instead. A process
+that leaves the group with `setsid` is not killed with it. Under bubblewrap it
+stops anyway, as the command is the first process of a PID namespace of its own
+and the kernel ends the namespace with it. Under Docker, killing the group ends
+only `docker exec`, so after every command the sandbox kills each process in the
+container that carries the command's marker, an environment variable passed on
+to what it starts. Without a sandbox, and under Seatbelt, such a process keeps
+running.
 If the run is cancelled through its `cancel` event, the command's group is
 killed within a tenth of a second and the call returns a `Cancelled` error; the
-sandbox stays open for other agents' commands, so under Docker the command
-itself stops at its timeout inside the container.
+sandbox stays open for other agents' commands.
 Each output stream keeps its first and last 8,000 bytes. The model receives
 `{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
 sandbox refusal shows up in `stderr`, such as `Read-only file system`.
@@ -122,9 +130,9 @@ token variable the command never sees.
 
 A sandbox only wraps the command's argv. The `none` backend runs it as it is,
 so every command needs approval. With a sandbox, a command runs without
-approval unless it may reach the whole network: every file is readable inside
-the sandbox, so a command with network access could send `.env` or `~/.ssh`
-anywhere. A domain allowlist narrows where it could send them, as in Claude
+approval unless it may reach the whole network: under bubblewrap and Seatbelt
+every file is readable, and under Docker the workspace's, so a command with
+network access could send `.env`, or outside Docker `~/.ssh`, anywhere. A domain allowlist narrows where it could send them, as in Claude
 Code's sandbox; hiding paths keeps them from being read at all. Both are
 described below. On Windows, which has no `/bin/sh`, `run_command` is not
 available.
@@ -185,7 +193,13 @@ How the command reaches the proxy differs:
 
 Allowing a domain trusts it with everything a command can read. A command
 allowed to reach `github.com` or `pastebin.com` can upload files there; package
-indexes and download hosts are the safer kind.
+indexes and download hosts are the safer kind. The proxy decides from the host
+name in `CONNECT` or the request line and never looks inside TLS. Through an
+allowed host that a CDN serves, a request can name another site on the same CDN
+inside the tunnel and reach it, which is
+[domain fronting](https://en.wikipedia.org/wiki/Domain_fronting); Claude Code's
+[sandbox docs](https://code.claude.com/docs/en/sandboxing) warn of the same, and
+only a proxy that ends TLS would see it.
 
 HTTP and HTTPS go through the proxy, and so does git over SSH: as in
 sandbox-runtime, `GIT_SSH_COMMAND` makes ssh reach the server through a
@@ -278,7 +292,9 @@ allowed.
 Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
 deny-by-default profile adapted from Codex: reads are allowed, writes go only
 to the temporary directories and, when writable, the workspace except its
-protected paths, and the network only when allowed. Paths are passed as `-D`
+protected paths, and the network only when allowed. The temporary directories
+are the host's own `$TMPDIR` and `/tmp`, not fresh ones as under bubblewrap, so
+what a command writes there outlives it and other programs can read it. Paths are passed as `-D`
 parameters rather than written into the profile. On macOS, `mktemp -d` and
 pytest create directories inside the temporary directory, so its write rule
 excludes protected paths and a read-only workspace. CI runs only on Linux, so
@@ -323,11 +339,12 @@ stopping `docker exec` does not stop what it started, so the image must
 provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
 container that stopped, for example after running out of memory, is replaced
 on the next command. Each `docker exec` passes the command a marker variable,
-inherited by everything it starts. When a command is interrupted, cancelled or
+inherited by what it starts. When a command exits, or is interrupted, cancelled or
 timed out, a second `docker exec` kills the container's processes that carry its
 marker, since killing `docker exec` alone does not stop them; the container stays
 up for other agents' commands until `close()`. A process that clears its
-environment escapes the marker and stops at the timeout. A container left behind when Python is killed carries a
+environment escapes the marker, and once the command has ended it runs until the
+container stops. A container left behind when Python is killed carries a
 label:
 
 ```bash

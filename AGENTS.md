@@ -85,7 +85,9 @@ reference.
 - Every test runs offline: a `ScriptedClient` stands in for the model, and a
   local server for HTTP.
 - Every example runs offline, with `--offline` or always, except `01_chat` and
-  `02_stream`, which need an API key.
+  `02_stream`, which need an API key. `62_evolve_program` and `63_self_edit` also
+  need a sandbox that hides paths (bubblewrap or Seatbelt); without one they stop
+  unless run with `--sandbox none`.
 - A behavior change updates the tests that pin it. A test that pins only an
   argument type check goes with the check.
 

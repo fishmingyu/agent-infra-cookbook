@@ -16,7 +16,8 @@ failed, and exits 1 if any did:
    offline; tests that need bubblewrap, Docker or macOS skip when those are
    missing.
 2. Every `examples/NN_*.py`: with `--offline` when it takes the flag, as it is
-   when it never loads `.env`. Examples that need an API key are skipped.
+   when it never loads `.env`. Examples that need an API key are skipped, and so
+   are those that stop because no sandbox here can hide a grader's files.
 3. `uv run python -m agent --help`.
 4. Every relative link in a tracked Markdown file resolves.
 

@@ -1,9 +1,9 @@
 import { lessonPart, renderRuntimeMap } from "./engineering.mjs";
 import {
   PROGRESS_IDS,
+  checkpointLesson,
   lessonNumber,
   migrateProgress,
-  nextLesson,
   numberedLessons,
   onGitHub,
   pathProgress,
@@ -612,10 +612,10 @@ function lessonBody(lesson) {
   </div>`;
 }
 
-// The last lesson of a stage, once complete, asks the reader to apply the stage's idea to their own design.
+// The lesson that closes a stage's core path, once complete, asks the reader to apply the stage's idea to their own
+// design.
 function stageCheckpoint(lesson) {
-  const next = nextLesson(lessons, lesson);
-  if (next && next.group === lesson.group) return "";
+  if (checkpointLesson(lessons, lesson.group) !== lesson) return "";
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   return html`<section class="stage-checkpoint" aria-label="Stage design checkpoint">
       <span class="label">Stage design checkpoint</span>

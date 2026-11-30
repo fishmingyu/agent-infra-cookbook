@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import json
 import pytest
 from agent import ToolRegistry
 from agent.ext.agents.coordination import Board
@@ -24,6 +25,27 @@ def test_claim_has_one_winner_and_stale_publish_cannot_change_artifact_or_finish
         assert next(t for t in board.tasks() if t['id'] == 'other')['status'] == 'running'
         board.publish('bo', 'other', 1, 'notes', 1, 'merged')
         assert board.artifact('notes')['revision'] == 2
+
+
+def test_a_worker_refused_for_a_newer_revision_reads_it_with_its_own_tool_and_merges(tmp_path):
+    with Board(tmp_path / 'db', tmp_path / 'drafts', ['ada', 'bo']) as board:
+        board.add('intro', 'Intro'); board.add('appendix', 'Appendix')
+        board.claim('ada', 'intro', 0); board.claim('bo', 'appendix', 0)
+        board.publish('ada', 'intro', 1, 'report', 0, 'Intro')
+        bo = ToolRegistry(board.tools('bo'))
+        def call(tool, **arguments):
+            return json.loads(bo.execute({'id': tool, 'function': {'name': tool,
+                                                                   'arguments': json.dumps(arguments)}})['content'])
+        refused = call('publish_task', id='appendix', revision=1, name='report', base_revision=0, content='Appendix')
+        assert 'read_artifact' in refused['error']['message']
+        latest = call('read_artifact', name='report')
+        assert (latest['revision'], latest['content']) == (1, 'Intro')
+        call('publish_task', id='appendix', revision=1, name='report', base_revision=latest['revision'],
+             content=f"{latest['content']}\nAppendix")
+        assert board.artifact('report') == {'name': 'report', 'revision': 2, 'content': 'Intro\nAppendix'}
+        # A name that is not one comes back as an error, never as an artifact not yet published.
+        for name in (5, ['report'], ''):
+            assert 'artifact name' in call('read_artifact', name=name)['error']['message']
 
 
 def test_bound_identity_isolation_and_explicit_mail_ack(tmp_path):
