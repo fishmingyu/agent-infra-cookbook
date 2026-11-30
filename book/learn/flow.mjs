@@ -269,8 +269,8 @@ const unbounded = (caption) => [
     metrics: { writes: BOTH_FOLDERS } },
 ];
 
-// Approval. A refused command never starts and the model is told; an approved one starts. What it then writes,
-// the user never saw. examples/08_safety.py runs it: cat > ~/.ssh/config refused, sh setup.sh approved and both
+// Approval. A rejected command never starts and the model is told; an approved one starts. What it then writes,
+// the user never saw. examples/08_safety.py runs it: cat > ~/.ssh/config rejected, sh setup.sh approved and both
 // its writes landing.
 const APPROVAL = ["approval"];
 const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside", "idle"];

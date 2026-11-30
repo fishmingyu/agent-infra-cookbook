@@ -67,7 +67,7 @@
     {
       "id": "self-improvement",
       "label": "Self-Improvement",
-      "description": "Let the agent propose changes to its prompt, its skills, a program and its own code, and keep only what a fixed evaluator it cannot reach says is better.",
+      "description": "Let the agent propose changes to its prompt, its skills, a program and one of its own tools, and keep only what a fixed evaluator it cannot reach says is better.",
       "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
       "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent’s reach, and what a held-out split catches."
     }
@@ -822,7 +822,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction; by default a summary request is a new prompt, and nothing of it is cached.",
+          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction. By default a summary request is a new prompt, and nothing of it is cached.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -1717,7 +1717,7 @@
       "concepts": [
         {
           "title": "One of four layers",
-          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. This list is that top layer, so it stays short."
+          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. Memory is the notes and that top layer at once: every saved fact is listed, so the list has to stay short."
         }
       ],
       "source": "agent/ext/memory/memory.py",
@@ -2039,7 +2039,7 @@
         "tools",
         "hooks"
       ],
-      "project": "Locate approval before the assistant writes a report file.",
+      "project": "Ask the user before the assistant writes a report file.",
       "referenceLabel": "Sandbox and safety"
     },
     {
@@ -2062,7 +2062,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees the programs a command names, and refuses `$( )` and backticks, which hide one. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
+          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which hide one. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2271,7 +2271,7 @@
       "prerequisites": [
         "capabilities"
       ],
-      "project": "Label the hotel pages the assistant reads for the July report, and let only Ada’s rules decide where its receipts may go.",
+      "project": "Label the hotel pages the assistant reads for the July report, and let Ada’s rules and the sandbox decide where its receipts may go, whatever a page says.",
       "referenceLabel": "Injection and authority"
     },
     {
@@ -2602,7 +2602,7 @@
       "concepts": [
         {
           "title": "What a program may contain",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is rejected unless the program can ask."
+          "text": "Before it runs, the runtime **refuses** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is refused unless the program can ask."
         },
         {
           "title": "Call limit",
@@ -3797,7 +3797,7 @@
         },
         {
           "title": "Waking a teammate",
-          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short, so a message never interrupts a request already in flight, as with LangChain’s enqueue."
+          "text": "The message is the **input of the next run**: the team stores it in the teammate’s Session as a notice and resumes it. Nothing is cut short: as with LangChain’s enqueue, a message never interrupts a request already in flight."
         },
         {
           "title": "Approval still asks",
@@ -4887,7 +4887,7 @@
         },
         {
           "title": "The model decides when",
-          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. This one reads the **last exit code** first."
+          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. The example’s model reads the **last exit code** first."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -5527,7 +5527,7 @@
         },
         {
           "title": "Read the failures",
-          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; these six trials show **no action**, **tool error**, **wrong result** and **out of turns**."
+          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; the five here that do not pass show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
       "source": "agent/ext/evaluation/evals.py",
@@ -6135,7 +6135,7 @@
           "items": [
             [
               "What may change",
-              "**The system prompt.** The model proposes it a line at a time, from the trials it failed."
+              "**The system prompt.** The model rewrites it from the trials it failed; here each rewrite adds a line."
             ],
             [
               "Search split",
@@ -6216,7 +6216,7 @@
       "concepts": [
         {
           "title": "A rise can be memorised",
-          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it; they pick the rewrite, though, so a final score belongs to **a third set** that picked nothing."
+          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it. Those tasks also decide which rewrite is kept, so a final score belongs to **a third set** that decided nothing."
         },
         {
           "title": "A pool, not one line",
@@ -6548,7 +6548,7 @@
             }
           ],
           "legend": "On the open archive’s plan a number is how many kept routes end on that square. Dashed lines bound the 2 by 2 blocks, which the feature map lays out cell by cell: the grid’s one route per block, its id and score over the ones it replaced, g17’s line in blue. g17 ends on M in five legs, so it scores 1 − 5 × 0.01 = 0.95.",
-          "note": "The trap is the score: a route that stops just below the wall scores **0.79**, one at the wall’s far end about **0.38**. Both databases keep routes past the wall’s end; the open archive holds five there. They differ in **the draw**. Weighted by score over one plus children, the open archive took a parent from past the wall’s end for **3 of its 38 proposals**; drawing every block alike, the grid did for **19 of its 38**, and g17 came of that line. On 100 more seeds the grid by block reached the mail room 67 times, the open archive 15; the next table shows the grid on other axes. AlphaEvolve’s program database is inspired by MAP-Elites and island models.",
+          "note": "The trap is the score: a route that stops just below the wall scores **0.79**, one at the wall’s far end about **0.38**. Both databases keep routes past the wall’s end; the open archive holds five there. They differ in **the draw**. Weighted by score over one plus children, the open archive took a parent from past the wall’s end for **3 of its 38 proposals**; drawing every block alike, the grid did for **19 of its 38**, and g17 descends from that line. On 100 more seeds the grid by block reached the mail room 67 times, the open archive 15; the next table shows the grid on other axes. AlphaEvolve’s program database is inspired by MAP-Elites and island models.",
           "map": {
             "title": "Feature map: the 2 by 2 block where a route ends",
             "description": "Top row g17 0.95, g38 0.75, g12 0.56 over g11 0.47; bottom row g1 0.79, g28 0.48, g9 0.38 over g7 0.28.",
@@ -7491,7 +7491,7 @@
         },
         {
           "title": "Only a sandbox hides",
-          "text": "bwrap, Seatbelt and Docker keep the task file **out of reach**. Without one the example stops; asked for `--sandbox none`, the file is only **read-only by mode** and watched, and c3 reads it: 10 of 10, and the best."
+          "text": "bwrap, Seatbelt and Docker keep the task file **out of reach**. The example looks for bwrap or Seatbelt and stops when it finds neither; asked for `--sandbox none`, the file is only **read-only by mode** and watched, and c3 reads it: 10 of 10, and the best."
         },
         {
           "title": "Not yet recursive",

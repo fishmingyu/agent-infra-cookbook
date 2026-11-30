@@ -111,10 +111,12 @@ agent needs. Runs never overlap: an event that arrives during a run waits for
 the next one, and that run is due as soon as this one ends. Every event waiting
 when a run starts joins it, at most `max_events`, in the order they arrived,
 after a tick that is due. A busy agent therefore answers three receipts in one
-turn, not in three. The loop's own [steering](reference/interactive-inputs.md)
-works differently: a steering input joins the *next request* of the run in
-progress. An event here is not someone changing the agent's direction; it is
-news, and it gets a turn of its own.
+turn, not in three.
+
+The loop's own [steering](reference/interactive-inputs.md) works differently: a
+steering input joins the *next request* of the run in progress. An event here
+is news, not someone changing the agent's direction, so it gets a turn of its
+own.
 
 ### What a wake stores
 
@@ -128,35 +130,43 @@ As a run starts, the runner stores, in one batch:
    notice.
 
 Then it resumes the agent. A notice is not a request, so the whole life of the
-agent is one turn of the task, and [compaction](phase4-context.md#compact-a-long-conversation) repeats the
-task after a summary as it does for any long turn. A wake with nothing to store
-runs nothing and is recorded as `skipped`: a child that finished while the
-agent was running had its report read by that run's inbox, and its event, which
-waited, finds nothing left to tell. That is LangChain's rule for async
-subagents: a busy orchestrator checks its tasks before each model call, and a
-finished task wakes an idle one with a new run
+agent is one turn of the task, and
+[compaction](phase4-context.md#compact-a-long-conversation) repeats the task
+after a summary as it does for any long turn.
+
+A wake with nothing to store runs nothing and is recorded as `skipped`. A child
+that finished while the agent was running had its report read by that run's
+inbox, so its event, which waited, finds nothing left to tell. That is
+LangChain's rule for async subagents: a busy orchestrator checks its tasks
+before each model call, and a finished task wakes an idle one with a new run
 ([Agents Are Going Async](https://www.langchain.com/blog/agents-are-going-async)).
 
 ### Each run's record
 
-`runs` holds one record per wake, in order: `run`, `woke` (each event's
-`source`, `text` and `at`), `status` (`completed`, `failed`, `cancelled` or
-`skipped`), `answer`, `error`, `result` (the run's `AgentResult`, or the `Run`
-of an error that stopped it), `started` and `ended`. A failed run does not stop
-the runner: its record keeps the error, and the next wake resumes the session,
-which still holds what that run stored. A run that raises `KeyboardInterrupt`
-propagates.
+`runs` holds one record per wake, in order, with these fields:
+
+- `run`, its number;
+- `woke`, each event's `source`, `text` and `at`;
+- `status`: `completed`, `failed`, `cancelled` or `skipped`;
+- `answer` and `error`;
+- `result`, the run's `AgentResult`, or the `Run` of an error that stopped it;
+- `started` and `ended`.
+
+A failed run does not stop the runner: its record keeps the error, and the next
+wake resumes the session, which still holds what that run stored. A run that
+raises `KeyboardInterrupt` propagates.
 
 ### Serve, or a loop of your own
 
 `serve()` is `while wait(): step()`, for a thread of its own. `wait(timeout)`
-sleeps until a run is due or `stop()` is called and returns whether one is;
+sleeps until a run is due or `stop()` is called, and returns whether one is.
 `step()` runs one turn if one is due and returns its record, or `None`. A host
-with a loop of its own, such as a web server's, calls them itself. The schedule
-follows `clock`, but `wait()` sleeps in real time, so a test or an example
-that moves its own clock calls `step()` after moving it, as example 57 does.
-`status` is `running`, `idle` or `stopped`, and `pending()` lists the events
-waiting.
+with a loop of its own, such as a web server's, calls them itself.
+
+The schedule follows `clock`, but `wait()` sleeps in real time, so a test or an
+example that moves its own clock calls `step()` after moving it, as example 57
+does. `status` is `running`, `idle` or `stopped`, and `pending()` lists the
+events waiting.
 
 ## Always-on and durable execution
 
@@ -165,8 +175,8 @@ in the process. What it runs is a normal session run, so it combines with
 [durable execution](phase8-durable.md) through the session:
 
 - Give it a `DurableSession` and every turn's tool calls are journaled before
-  they run, as [Durable execution](phase8-durable.md) describes. A wake's notices are a complete batch, stored
-  before the turn's first request.
+  they run, as [Durable execution](phase8-durable.md) describes. A wake's
+  notices are a complete batch, stored before the turn's first request.
 - After a crash, the session may hold an unfinished tool batch. A runner made
   on such a session refuses it: a wake stored now would stand in front of the
   batch. Finish it first with `agent.resume(session)`, which repeats only
@@ -175,12 +185,12 @@ in the process. What it runs is a normal session run, so it combines with
   task is not stored twice.
 - A turn can also leave its batch unfinished while the runner runs, as one
   paused for approval does. The next wake finishes that batch with
-  `agent.resume` before it stores anything; if the batch still cannot finish,
-  the wake is recorded as failed and its events go back to the front of the
+  `agent.resume` before it stores anything. If the batch still cannot finish,
+  the wake is recorded as failed, and its events go back to the front of the
   queue for the wake after it.
 - An event put but not yet stored is lost with the process. A source that must
-  not lose one keeps it until the run that stored it has its record in
-  `on_run`, or admits it to a journal of its own first, as the
+  not lose one keeps it until `on_run` receives the record of the run that
+  stored it. Or it admits the event to a journal of its own first, as the
   [input journal](reference/interactive-inputs.md) admits user input.
 - A schedule that must outlive the process is a durable task's deadline:
   `Continue(until=...)` stores it and `next_wake()` reads it after a restart
@@ -188,26 +198,27 @@ in the process. What it runs is a normal session run, so it combines with
   the runner when it passes. The runner is the clock in the process; the
   journal is what remembers.
 
-## Without a person at the keyboard elsewhere
+## Scheduled agents elsewhere
 
 These pages were read on 2026-11-26:
 
 - Claude Code's [`/loop` and session tasks](https://code.claude.com/docs/en/scheduled-tasks)
   fire "between your turns": a prompt due while Claude is busy waits until the
   current turn ends, and a task missed during a long request fires once, not
-  once per missed interval. Its [cloud scheduled tasks](https://code.claude.com/docs/en/routines)
-  run on a schedule, an API call or a GitHub event, and each run is a new
-  session.
+  once per missed interval. Its
+  [cloud scheduled tasks](https://code.claude.com/docs/en/routines) run on a
+  schedule, an API call or a GitHub event, and each run is a new session.
 - ChatGPT's [scheduled tasks](https://learn.chatgpt.com/docs/automations?surface=app),
   which a ChatGPT or Codex chat can create, either return to the same chat
   with its context or start a new chat each run. In ChatGPT on the web and
   mobile, a Gmail, Slack or GitHub event can start a run, and ChatGPT "may
-  combine" matching events that arrive close together into one run; event
+  combine" matching events that arrive close together into one run. Event
   triggers are not available in the desktop app, the Codex CLI or the IDE
   extension. The page does not say what happens to a run due while another runs.
 - LangSmith Agent Server [cron jobs](https://docs.langchain.com/langsmith/cron-jobs)
   run on one thread or start a new thread each time. A run sent to a thread
-  that is busy follows its [double texting](https://docs.langchain.com/langsmith/double-texting)
+  that is busy follows its
+  [double texting](https://docs.langchain.com/langsmith/double-texting)
   strategy: `enqueue` by default, or `reject`, `interrupt` or `rollback`.
 - OpenCode [in GitHub Actions](https://opencode.ai/docs/github/) runs on a
   comment, an issue, a pull request or a cron schedule; a scheduled run needs a

@@ -60,18 +60,27 @@ child gets its own model, client, tools and system prompt from that `Agent`.
 The parent is connected at two points, and the runtime knows nothing else about
 subagents: `subagents.tools()` join the parent's tools, and `subagents.finished`
 is its `inbox`, which the loop reads before each request.
-`Subagents(...)` takes `max_running` (default 4), `max_turns` for each child
-(default 10), `on_finish(record)`, called from the child's thread when it
-stops, `approve(id, call)` and `on_ask(id, call)` for the children's approvals
-(below), and run options for the children, such as a `client` or `temperature`;
-it sets each child's session and cancel event itself, and rejects them as
-options. These options are shared by every child; an offline evaluation's
+
+`Subagents(...)` takes:
+
+- `max_running` (default 4), the children that may run at once;
+- `max_turns` for each child (default 10);
+- `on_finish(record)`, called from the child's thread when it stops;
+- `approve(id, call)` and `on_ask(id, call)` for the children's approvals
+  ([below](#approve-a-childs-calls));
+- run options for the children, such as a `client` or `temperature`.
+
+These options are shared by every child. It sets each child's session and
+cancel event itself, and rejects them as options. An offline evaluation's
 fixture scripts the parent's runs only.
-`close(wait=5)` cancels the children still running, waits up to `wait` seconds
-for each, or until each stops when `None`, and returns the records of children
-that stopped without being reported; a child still running stays unreported, so
-its record can be collected later. Call it when the parent is done. One
-`Subagents` serves one parent agent: a report goes to whichever asks first.
+
+`close(wait=5)` cancels the children still running and waits up to `wait`
+seconds for each, or until each stops when `wait` is `None`. It returns the
+records of children that stopped without being reported; a child still running
+stays unreported, so its record can be collected later. Call it when the parent
+is done.
+
+One `Subagents` serves one parent agent: a report goes to whichever asks first.
 `specs()` returns the `Subagent` entries in the order given. To run one task
 over a list of items through these children, a few at a time, and get one table
 back, add a [swarm](phase19-agent-swarm.md).
@@ -100,16 +109,18 @@ A child that stops without being waited for is reported before the parent's
 next model request: a notice,
 `{"role": "notice", "content": "[Subagent finished] {\"id\": ..., \"status\": ..., \"answer\": ...}"}`,
 joins the history and the session like any batch, and reaches the model as a
-user message. Its answer and error are
-bounded as a tool result is, to 100,000 bytes once escaped in JSON, and a lone
-surrogate, which UTF-8 cannot hold, is replaced with U+FFFD; the record keeps
-the originals. The notice is built before the child counts as reported,
-so a failure there loses nothing. Each child is reported once,
-by `wait_agent` or by a notice. If the parent's run has already ended,
-the next run's first request carries it, after the new request. A notice is
-not a request, and its role says so: a new request after one is not taken as
-unanswered, and compaction keeps it inside the turn it arrived in, repeating
-that turn's request after the summary as usual.
+user message. Each child is reported once, by `wait_agent` or by a notice. If
+the parent's run has already ended, the next run's first request carries it,
+after the new request.
+
+The notice's answer and error are bounded as a tool result is, to 100,000 bytes
+once escaped in JSON, and a lone surrogate, which UTF-8 cannot hold, is replaced
+with U+FFFD; the record keeps the originals. The notice is built before the
+child counts as reported, so a failure there loses nothing.
+
+A notice is not a request, and its role says so: a new request after one is not
+taken as unanswered. Compaction keeps it inside the turn it arrived in, and
+repeats that turn's request after the summary as usual.
 
 ## Keep working while a child runs
 
@@ -146,16 +157,17 @@ Three tools let the parent look and steer without blocking:
   reported, as one collected by `wait_agent` does, and no notice repeats it.
 - `send_agent(id, message)` queues a message for a running child. It reaches
   the child through the loop's own [`inputs`](reference/interactive-inputs.md)
-  hook, the one steering uses: before the child's next request, after the tool
-  batch in progress is recorded whole, at most one message per request, stored
-  as an `input` entry with mode `steering`. A message sent while the child's
-  last request is in flight is taken once that request has answered, so the
-  child answers it in a request of its own. A child that has answered with no
-  message waiting, was asked to stop or has stopped takes no more: the tool
-  returns an error, and the parent starts a new child with the whole task. A
-  message the child's run ends without reading, because it reached `max_turns`
-  or failed first, is in its report as `unread`. Messages share the child's
-  `max_turns`.
+  hook, the one steering uses: before the child's next request, once the tool
+  batch in progress is recorded whole. A request takes at most one message,
+  stored as an `input` entry with mode `steering`.
+
+  A message sent while the child's last request is in flight is taken once that
+  request has answered, so the child answers it in a request of its own. A child
+  that has answered with no message waiting, was asked to stop or has stopped
+  takes no more: the tool returns an error, and the parent starts a new child
+  with the whole task. A message the child's run ends without reading, because
+  it reached `max_turns` or failed first, is in its report as `unread`. Messages
+  share the child's `max_turns`.
 - `list_agents()` lists every child with its status, so the parent can see
   what is still running after a long conversation.
 
@@ -177,9 +189,11 @@ running a turn of the parent as soon as a child finishes.
 
 The design follows two accounts. LangChain's
 [Agents Are Going Async](https://www.langchain.com/blog/agents-are-going-async)
-(2026-11-05) gives the orchestrator five tools, to start, check, update, cancel
-and list tasks, checks them before each model call while it is busy, and lets
-a finished task wake it with a new run when it is idle. Anthropic's
+(2026-11-05) gives the orchestrator five tools: to start, check, update, cancel
+and list tasks. It checks the tasks before each model call while it is busy,
+and a finished task wakes it with a new run when it is idle.
+
+Anthropic's
 [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)
 (2025-06-13) runs its subagents synchronously: the lead waits for each set to
 complete, cannot steer a subagent while it works, and one slow subagent holds
@@ -211,16 +225,17 @@ own; and a failed child is a report with its `error`, like any other.
 
 `cancel_agent`, `cancel_all()` and `close()` set a child's `cancel` event. The
 child's loop checks it before each model request and each tool call, as
-[sessions](reference/sessions.md#recording-and-recovery) describes; a
+[sessions](reference/sessions.md#recording-and-recovery) describes. A
 `run_command` in progress is killed at once, but a model request in progress
 finishes first, which can take up to the client's timeout, 120 seconds by
-default; until the child stops, its status reads `cancelling`, and an answer
+default. Until the child stops, its status reads `cancelling`, and an answer
 that request brings still counts, as `completed`. The CLI's exit waits five
 seconds for each child and then leaves it: its thread ends with the process.
+
 `stop(id)` asks one child to stop without waiting for it, and `cancel_all()`
-every running child; both leave the children to be reported as usual, so the
-parent learns they were cancelled; `running()` lists those still running, and `unreported()`
-those not yet reported, running or stopped.
+asks every running child. Both leave the children to be reported as usual, so
+the parent learns they were cancelled. `running()` lists the children still
+running, and `unreported()` those not yet reported, running or stopped.
 
 Ctrl+C reaches only the main thread: it stops the parent's current request, and
 running children carry on until `cancel_agent` or the CLI's `/cancel` stops them.
@@ -274,14 +289,18 @@ subagents = Subagents([...], approve=approve, on_ask=lambda id, call: print(f"({
 `on_ask(id, call)` runs in the child's thread as the question is queued, so an
 interface can say that one waits. Questions are asked in the order the children
 asked them. Only `True` approves; a string is the reason the model gets for the
-rejection. A question no one has begun to ask within 300 seconds
-(`APPROVAL_WAIT`) is withdrawn, and the call is rejected with "no one answered
-within 300 s"; once it is being asked, the child waits for the person. A child
-cancelled while it waits stops with `Cancelled` at once, and an answer given
-after that is ignored. Cancellation is checked again when an answer arrives,
-before an approved tool may start. Ctrl+C at a child's prompt rejects that call and
-propagates from where the question was asked: while the parent runs, it
-interrupts the run as usual; at the CLI's prompt, the chat goes on.
+rejection.
+
+A question no one has begun to ask within 300 seconds (`APPROVAL_WAIT`) is
+withdrawn, and the call is rejected with "no one answered within 300 s"; once it
+is being asked, the child waits for the person. A child cancelled while it
+waits stops with `Cancelled` at once, and an answer given after that is ignored.
+Cancellation is checked again when an answer arrives, before an approved tool
+may start.
+
+Ctrl+C at a child's prompt rejects that call and propagates from where the
+question was asked: while the parent runs, it interrupts the run as usual; at
+the CLI's prompt, the chat goes on.
 
 ## CLI
 
@@ -299,30 +318,40 @@ all without leaving the chat, and exiting cancels them too.
 
 ## Keep children across a restart
 
-The separate [child journal](reference/children.md) persists membership,
-accepted follow-ups and activation outcomes. It admits work before a bounded
-host dispatch, keeps each child's input queue ordered and resumes its
-`DurableSession`. Outcome and parent outbox insertion commit together;
-structured notice ids acknowledge delivery only after parent session storage.
-Unknown unsafe effects remain uncertain until host reconciliation.
+Ordinary `Subagents` threads are not restored after a restart. The separate
+[child journal](reference/children.md) saves what a restart needs: which
+children exist, each input they accepted, follow-ups included, and the outcome
+of each activation, a run of one input.
+
+- A child's work is saved as accepted before the host dispatches it, on an
+  executor of the host's with a bounded number of threads. Each child's inputs
+  run in order, and each run resumes the child's `DurableSession`.
+- An outcome and its entry in the parent's outbox are saved in one transaction.
+  The journal counts the report as delivered only once the parent's session has
+  stored the notice, which carries the outbox id.
+- A tool effect that is not safe to repeat and whose result is unknown stays
+  uncertain until the host settles it.
 
 ![Child identity, input queue, activations and parent delivery](assets/durable-children.svg)
 
-Run `uv run python -m examples.32_durable_children` for concurrent offline
-children and a follow-up resumed after reopening. The host supplies its
-executor, current context and cancellation. Persistent identity and live
-execution have separate lifetimes; ordinary `Subagents` threads are not restored.
+Run `uv run python -m examples.32_durable_children` for children that run at
+once, offline, and a follow-up resumed after the journal is reopened. The host
+supplies the executor, the current context and cancellation. A child's saved
+identity outlives any one thread that runs it.
 
-The [owned child tree](reference/child-tree.md) composes the durable child and
-branch journals for local nested delegation. It keeps creation ancestry,
-invocation authority and each input's reply destination separate. All depths
-share one activation bound; a creator becoming idle does not erase its
-descendants. Switching the displayed root branch cannot retarget accepted work.
+The [owned child tree](reference/child-tree.md) builds on the child journal and
+the branch journal to let children start children of their own, on one machine.
+It keeps three things apart: which member created which, which running
+activation may act for a member, and where each input's reply goes. Members at
+every depth share one limit on activations at once. A creator that goes
+idle keeps its descendants, and switching the root branch on display does not
+send accepted work's replies anywhere else.
 
-Run `uv run python -m examples.39_child_tree`.
-This host-driven composition is separate from the in-memory `Subagents` helper
-above. Original/current replay consent, current guards and exact approval still
-apply; closing a subtree is not proof its external effects stopped.
+Run `uv run python -m examples.39_child_tree`. The host drives this tree; it is
+separate from the in-memory `Subagents` above. A replay still needs the consent
+given when the input was accepted and the consent configured now; current
+guards and approval of the exact call still apply. Closing a subtree does not
+prove that its external effects stopped.
 
 ## Boundaries
 

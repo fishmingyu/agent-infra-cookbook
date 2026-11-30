@@ -1,10 +1,12 @@
 # Programmatic tools
 
-Move explicit orchestration and data reduction into bounded code while retaining tool policy.
+Let the model write a short program that makes the tool calls and reduces their results, while every call still
+passes the run's checks.
 
 ## The question
 
-Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.
+List three members, read each one's expense record, then sum the amounts. Compare calling one tool per model
+request with one program that keeps the rows in its own variables, where the model never reads them.
 
 ## Run it offline
 
@@ -14,19 +16,40 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.20_programmatic
 ```
 
+The program calls `members()` once and `expense()` three times. Two model requests do the work, and only the total
+and the count of calls enter the conversation:
+
+```text
+model requests: 2
+program result: {"result": 1005, "calls": 4}
+intermediate leaked: False
+answer: Approved total: $1,005.
+```
+
+One call per request would take five requests, or three with the expense calls made in parallel, and every row would
+enter the conversation.
+
 ## How it works
 
-### A small language has a smaller authority surface
+### A small language can do less
 
-ProgramTools interprets a Python subset without eval or exec. The whole supported AST, call shapes and reserved names are checked before dispatch.
+ProgramTools interprets a Python subset without eval or exec. The whole program is checked before its first call: its
+syntax, the shape of each call and the names it uses.
 
 ### Every inner call still crosses a boundary
 
 The interpreter calls registered tools with the program's own `check`, then the `before_tool` hooks of the run that called `run_program` (`run_guard()`), and with the run's context and cancellation. A tool that needs approval is refused unless the program was given `approve`. A hook that only leaves a tool out of a request does not refuse it inside a program: refuse it in `before_tool`. A result cut to its size limit stops the program instead of being used as complete.
 
-### Failure is still possible after effects
+### A program can fail after its calls took effect
 
-Instruction, call and data budgets bound execution: by default 2000 steps and 50 calls; a value of at most 1 MB as JSON; 8 MB in total brought in by inner results and concatenation; lists of at most 1000 items; and numbers within ±2**53. Runtime data errors or budget exhaustion can happen after earlier calls, so programs are not transactions and do not roll back effects.
+Budgets bound what a program does:
+
+- by default 2000 steps and 50 calls;
+- a value of at most 1 MB as JSON, and 8 MB in total brought in by inner results and concatenation;
+- lists of at most 1000 items, and numbers within ±2**53.
+
+A data error at run time, or a budget used up, can stop a program after earlier calls ran. A program is not a
+transaction: the effects of those calls stay.
 
 ## Connect it
 
@@ -44,7 +67,7 @@ Read the [implementation](../agent/ext/scale/program.py) and
 
 ## Boundaries
 
-No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error.
+No imports, attributes, arbitrary functions, `while`, `eval`, `exec` or the rest of Python. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error.
 
 Text results retain their text type, even if they look like JSON. Truncated structured results stop the program instead of being treated as complete data.
 
@@ -80,10 +103,10 @@ run a `revert` that the tool's author wrote; this runtime promises no rollback (
 Each was read on 27 November 2026; a claim above goes no further than its source.
 
 - Cloudflare, [Code Mode: the better way to use MCP](https://blog.cloudflare.com/code-mode/),
-  26 September 2025. MCP tools become a TypeScript API with doc comments from their schemas;
-  the agent gets one tool that runs TypeScript in a V8 isolate loaded through the Worker
-  Loader API; `fetch()` and `connect()` throw, and the code reaches each MCP server through a
-  binding that is already authorised, so it cannot leak a key; the logs go back to the agent.
+  26 September 2025. MCP tools become a TypeScript API with doc comments from their schemas.
+  The agent gets one tool that runs TypeScript in a V8 isolate loaded through the Worker
+  Loader API. `fetch()` and `connect()` throw, and the code reaches each MCP server through a
+  binding that is already authorised, so it cannot leak a key. The logs go back to the agent.
   The post argues that models have seen far more code than tool calls. It says nothing of
   errors or partial effects.
 - Anthropic, [Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp),
@@ -96,14 +119,14 @@ Each was read on 27 November 2026; a claim above goes no further than its source
 - Anthropic, [Introducing advanced tool use on the Claude Developer Platform](https://www.anthropic.com/research/advanced-tool-use),
   24 November 2025. Programmatic tool calling, in beta then: Claude writes Python that calls
   tools marked with `allowed_callers`, and only the final output enters its context. Its
-  budget example checks 20 team members' expenses, 200 KB of rows reduced to 1 KB of results;
-  it reports 43,588 tokens falling to 27,297 on complex research tasks, and says not to use it
+  budget example checks 20 team members' expenses, 200 KB of rows reduced to 1 KB of results.
+  It reports 43,588 tokens falling to 27,297 on complex research tasks, and says not to use it
   where Claude should reason over every intermediate result.
 - Claude API docs, [Programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling).
   Listed as stable, on `code_execution_20260120` or later. Each call pauses the code and
-  returns a `tool_use` block whose `caller` names the code execution run; tool results do not
-  enter the context or count as input tokens; a pending call times out after about 4 minutes
-  inside the code; `allowed_callers` is not a security boundary. Strong fit: fan-out, large
+  returns a `tool_use` block whose `caller` names the code execution run. Tool results do not
+  enter the context or count as input tokens. A pending call times out after about 4 minutes
+  inside the code, and `allowed_callers` is not a security boundary. Strong fit: fan-out, large
   results to filter, agentic search. Weak fit: strictly sequential work where each call
   depends on Claude reasoning over the last result. The container has no Internet access
   ([code execution tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool)).
@@ -116,10 +139,10 @@ Each was read on 27 November 2026; a claim above goes no further than its source
   grants when connecting.
 - Cloudflare, [Code Mode API reference](https://developers.cloudflare.com/agents/tools/codemode/api-reference/),
   updated 22 July 2026; Cloudflare's [Code Mode page](https://developers.cloudflare.com/agents/tools/codemode/)
-  marks the SDK experimental. Tool declarations are generated;
+  marks the SDK experimental. Tool declarations are generated.
   `DynamicWorkerExecutor` blocks the network by default (`globalOutbound: null`) and stops
-  code after 60 seconds; output is `{result, logs}` or `{error, logs}`; `createCodeTool()`
-  leaves out tools that need approval, and the durable runtime pauses on them instead;
+  code after 60 seconds; output is `{result, logs}` or `{error, logs}`. `createCodeTool()`
+  leaves out tools that need approval, and the durable runtime pauses on them instead.
   `reject()` does not roll back earlier actions, and `rollback()` calls each `revert` in
   reverse order, leaving applied any call without one.
 - Patel, Sen, Lumer and Subbiah, [The Bitter Lesson of Tool Calling](https://arxiv.org/abs/2608.06370),

@@ -879,7 +879,7 @@ def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_conte
         'contexts: 12 requests, each starting with the whole handbook; 257 words with them',
         '  handbook.md:17  It must be filed within 30 days.',
         '  context: The Mileage section of the July expense handbook: the deadline for a mileage claim.']
-    # BM25 ranks the taxi chunk third behind chunks sharing "a" and "to"; the vectors find it; fused, it is first.
+    # BM25 ranks the taxi chunk third behind chunks sharing "a", "to" or "is"; the vectors find it; fused, it is first.
     assert lines[5:12] == [
         'Is a cab to the airport covered?',
         '  answer: handbook.md:3  Taxis are covered when no train runs.',

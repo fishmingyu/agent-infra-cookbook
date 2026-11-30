@@ -80,8 +80,8 @@ setting. A date is the source's own. Where a page has no date, the entry says so
     ([v2](https://arxiv.org/html/2505.23419v2)).
   - Its [leaderboard](https://swe-bench-live.github.io) requires trajectories from Aug 2026.
 - [SWE-rebench](https://arxiv.org/abs/2505.20411) (Nebius, NeurIPS 2025) scores models only on issues created
-  after them. [Current window](https://swe-rebench.com/): 15 May – 1 Jul 2026, 111 tasks; top: "Fable 5"
-  64.5% ± 1.4.
+  after them. Its [Jul 2026 release](https://swe-rebench.com/) takes issues from 15 May – 1 Jul 2026: 111
+  tasks; top: "Fable 5" 64.5% ± 1.4.
 
 **SWE-Lancer** ([arXiv 2502.12115](https://arxiv.org/html/2502.12115v4), 17 Feb 2025).
 - 1,488 Expensify jobs from Upwork, worth $1M.

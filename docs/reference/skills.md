@@ -8,7 +8,9 @@ Catalog.tools() supplies discovery controls and configured candidates. Catalog.h
 
 ### Selection is per request
 
-Catalog reconstructs activation from successful discovery receipts in the current conversation. It keeps no shared activated set across unrelated runs. Because the list never changes, a search does not change the start of the requests that follow.
+Catalog works out which tools were found from the successful search results in the current conversation. Nothing it
+found in one conversation carries over to another. Because the list never changes, a search does not change the
+start of the requests that follow.
 
 ### Skill loading is text access
 
@@ -16,7 +18,9 @@ The standard-library reader supports a documented subset of frontmatter and boun
 
 ### Discovery cannot grant permission
 
-A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery: a search does not find it, and `call_tool` reaches only tools that registry still holds. The two entry points are the exception: `find_tools` and `call_tool` are in every request, whatever a policy removes, and a policy's rules need not name them. They grant nothing; what they find and reach is decided by the rules for those tools, so a policy limits search by what it allows, not by taking the search away. A fixed list also keeps every request's start the same. Skill allowed-tools metadata grants no authority here.
+A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery: a search does not find it, and `call_tool` reaches only tools that registry still holds.
+
+The two entry points are the exception: `find_tools` and `call_tool` are in every request, whatever a policy removes, and a policy's rules need not name them. They grant nothing. What they find and reach is decided by the rules for those tools, so a policy limits search by what it allows; it does not take the search away. A fixed list also keeps every request's start the same. Skill allowed-tools metadata grants no authority here.
 
 ## API
 
@@ -35,18 +39,22 @@ A request hook only narrows the registry it receives. Removing a capability in a
 ## Skills drafted from runs
 
 A `Catalog` reads trusted skill metadata, so a skill a model writes reaches one only through
-[experience.py](../../agent/ext/improve/experience.py). `draft_skill(trial, staging, grade=..., model=..., client=...)`
-drafts from a trial that passed, whose environment was observed and that the application's grader passes, and
-writes the reply, checked as `Skill.load` checks a skill, to `staging/<name>/SKILL.md`.
-`admit(skill, root, build, held_out, approve=...)` replays the held-out tasks with the skills in `root` and then
-with the draft added, refuses the draft if any task does worse or cannot be scored, and otherwise asks `approve`
-with a call to `admit_skill` carrying the skill's text, under the registry's rule for a tool that needs approval.
-Only an approved draft moves into `root`; `installed(root)` loads what a `Catalog` should read. See
-[Prompts and skills from experience](../phase23-prompts-and-skills.md).
+[experience.py](../../agent/ext/improve/experience.py):
+
+1. `draft_skill(trial, staging, grade=..., model=..., client=...)` drafts from a trial that passed, whose
+   environment was observed and that the application's grader passes. It writes the reply, checked as `Skill.load`
+   checks a skill, to `staging/<name>/SKILL.md`.
+2. `admit(skill, root, build, held_out, approve=...)` replays the held-out tasks with the skills in `root`, then
+   with the draft added. It refuses the draft if any task does worse or cannot be scored. Otherwise it asks
+   `approve` with a call to `admit_skill` carrying the skill's text, under the registry's rule for a tool that needs
+   approval.
+3. Only an approved draft moves into `root`; `installed(root)` loads what a `Catalog` should read.
+
+See [Prompts and skills from experience](../phase23-prompts-and-skills.md).
 
 ## Failure and lifetime
 
-The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included.
+The loader reads a plain or quoted name and description, and a folded or literal description, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included.
 
 Discovery keeps the Chat Completions `tools` array the same in every request. It
 does not implement Anthropic's native `defer_loading` and measures no cache hits. See

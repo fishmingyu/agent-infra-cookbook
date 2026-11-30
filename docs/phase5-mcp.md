@@ -65,84 +65,97 @@ with McpServers.from_file("mcp.json") as servers:
     agent = Agent(tools=servers.tools())
 ```
 
-A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`,
-`env_vars`, `cwd` and `max_restarts`. Its server does not inherit this process's environment,
-which may hold API keys: it gets only `HOME`, `LOGNAME`, `PATH`, `SHELL`,
-`USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
-`__CF_USER_TEXT_ENCODING` (on Windows, a similar list, such as `PATH` and
-`SYSTEMROOT`), then the variables `env_vars` names, then `env`, which sets
-values. An HTTP entry, `"type": "http"`, takes `url`, `headers`, and either
-`bearer_token_env_var`, naming the variable that holds the token so it need not
-be written in the file, or `oauth` to [sign in](#sign-in-with-oauth). Both take `startup_timeout` and `call_timeout` in
-seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
-deprecated HTTP+SSE transport, another type, or an unknown field is rejected
-rather than ignored. From code, `HttpServer("docs", url)` reaches an HTTP
-server. `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`, `cwd`, `url`
-and `headers` are replaced from this process's environment, so a header can read
+Each entry takes the fields of its type:
+
+- **stdio**, `"type": "stdio"` or no type: `command`, `args`, `env`, `env_vars`,
+  `cwd` and `max_restarts`.
+- **HTTP**, `"type": "http"`: `url`, `headers`, and either
+  `bearer_token_env_var`, naming the variable that holds the token so it need not
+  be written in the file, or `oauth` to [sign in](#sign-in-with-oauth).
+- **Both**: `startup_timeout` and `call_timeout` in seconds, `trusted`,
+  `enabled_tools` and `disabled_tools`.
+
+`"type": "sse"`, the deprecated HTTP+SSE transport, another type, or an unknown
+field is rejected rather than ignored. From code, `HttpServer("docs", url)`
+reaches an HTTP server.
+
+A stdio server does not inherit this process's environment, which may hold API
+keys. It gets only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `USER`, `LANG`, `LC_ALL`,
+`TERM`, `TMPDIR`, `TZ` and macOS's `__CF_USER_TEXT_ENCODING` (on Windows, a
+similar list, such as `PATH` and `SYSTEMROOT`). Then come the variables
+`env_vars` names, then `env`, which sets values.
+
+`${VAR}` and `${VAR:-default}` in `command`, `args`, `env`, `cwd`, `url` and
+`headers` are replaced from this process's environment, so a header can read
 `"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an empty
 value, as in a shell; a variable without a default must be set, or the file is
 rejected. `McpServers.start()` starts the servers in order; if one fails, those
 already started are closed and the error is raised.
 
 `python -m agent --mcp mcp.json` does the same for the CLI and lists each
-server's tools at startup; the servers are closed when the CLI exits. Its host
-catalog holds full definitions, while tool search loads MCP schemas on demand
-by default. `--mcp-always mcp__expenses__read_policy` keeps a common tool
-resident; repeat it for more tools. `--no-mcp-tool-search` restores eager loading.
+server's tools at startup; the servers are closed when the CLI exits. It holds
+every tool's full definition, but by default a request offers a server's tools
+only through tool search, as the next section says.
+`--mcp-always mcp__expenses__read_policy` offers a common tool in every request;
+repeat it for more tools. `--no-mcp-tool-search` offers them all in every request.
 
 ## Keep tool catalogs out of the initial context
 
-Preloading many function schemas consumes model context whether those tools
-come from Python functions or MCP servers. MCP discovery fills a host catalog;
-function-calling selection decides which definitions reach the model. It is not
-necessary to send every discovered MCP schema in every model request.
+A tool's definition takes context in every request that offers it, whether the
+tool is a Python function or a server's. Listing a server's tools only fills the
+runtime's catalog; which definitions a request sends is decided apart from that,
+so a request need not carry every tool a server lists.
 
-The CLI composes the existing `Catalog` extension with MCP refresh: update the
-host catalog first, apply request policy, then offer the same resident tools and
-controls in every request; a successful search returns its matches' definitions,
-and `call_tool` runs them. New server tools stay unoffered until found, current
-permission still applies and execution retains original approval. Resources
-continue to use their bounded list/read tools.
+The CLI pairs the `Catalog` extension with MCP refresh. Before each request it
+updates the catalog from the servers, applies the request's policy, then offers
+the same resident tools and the two search controls. A search returns the
+definitions of the tools it matched, and `call_tool` runs them. A tool a server
+adds stays unoffered until a search finds it; the run's permissions still apply
+to it, and it asks for approval as it would if offered. Resources keep their own
+two tools, which list and read them within a size limit.
 
-Run `uv run python -m examples.25_mcp_discovery` for a real local 100-tool server:
-every request has the same three schemas, and the tool a search found runs
-through `call_tool`.
-The replies are scripted and approve that demonstration's protected handler.
+Run `uv run python -m examples.25_mcp_discovery` for a real local server with a
+hundred tools: every request offers the same three definitions, and the tool a
+search found runs through `call_tool`. The replies are scripted, and the example
+approves the call that asks first.
 
-See [tool discovery and context loading](reference/tool-discovery.md) for the
-API, the equivalent ordinary-function case and native Anthropic examples.
-Anthropic documents inline `tool_reference` expansion that preserves its cached
-prefix. This cookbook keeps its Chat Completions `tools` array fixed and makes no
-cache-hit claim. Deferral is not an MCP wire-protocol field.
+[Tool discovery and context loading](reference/tool-discovery.md) has the API,
+the same setup for plain Python functions, and Anthropic's native tool search.
+There a found tool's definition is expanded inline from a `tool_reference`,
+which Anthropic says keeps its cached prefix. This runtime keeps its Chat
+Completions `tools` array fixed and claims no cache hits. Deferring a tool is the
+client's choice: MCP has no field for it.
 
 ## What a server goes through
 
 1. **Start**: the command runs in a new process group with piped standard
    streams. Its stderr is kept, last 4,000 bytes, for error messages.
-2. **Protocol**: first `server/discover`, which a server of protocol
-   2026-07-28 answers with the versions it speaks, its capabilities and its
-   name. Such a server has no handshake: every later request carries the
-   version and the client's details in `params._meta`, and its results say
-   `"resultType": "complete"`. A 2026-07-28 server that speaks no version this
-   client does (error -32022) stops the start. Any other answer to
-   `server/discover` that is not a discover result, or none within five seconds
-   over stdio or within `startup_timeout` over HTTP, means an older server:
-   `initialize` with protocol version 2025-11-25, then
-   `notifications/initialized`. It may answer with 2025-11-25, 2025-06-18,
-   2025-03-26 or 2024-11-05; any other version stops the start. An older stdio
-   server that exits on a first request other than `initialize`, as some do, is
-   started once more for it, which does not count as a restart. The client
-   remembers an older server, so a restart sends `initialize` at once.
+2. **Protocol**: first `server/discover`.
+   - A server of protocol 2026-07-28 answers with the versions it speaks, its
+     capabilities and its name. It has no handshake: every later request
+     carries the version and the client's details in `params._meta`, and its
+     results say `"resultType": "complete"`. One that speaks no version this
+     client does (error -32022) stops the start.
+   - Any other answer, or none within five seconds over stdio or within
+     `startup_timeout` over HTTP, means an older server. The client sends
+     `initialize` with protocol version 2025-11-25, then
+     `notifications/initialized`. The server may answer with 2025-11-25,
+     2025-06-18, 2025-03-26 or 2024-11-05; any other version stops the start.
+   - An older stdio server that exits on a first request other than
+     `initialize`, as some do, is started once more for it, which does not count
+     as a restart. The client remembers an older server, so a restart sends
+     `initialize` at once.
 3. **Tools**: `tools/list`, following `nextCursor` across pages. Learning the
-   protocol and the listing share `startup_timeout`, 30 seconds by default. A
-   2026-07-28 server that can announce new tool lists is then sent
-   `subscriptions/listen`, whose announcements arrive like any other message.
-   Over HTTP that request is a stream held open in a thread of its own; an older
-   HTTP server that can announce is asked for its GET stream instead, and one
-   that answers 404 or 405 is not asked again. A stream that ends is opened
-   again after a pause that grows from one second to thirty; `close()` ends it. The
+   protocol and the listing share `startup_timeout`, 30 seconds by default. The
    capabilities the server answered with are kept: resources and prompts are
    listed only from a server that offers them.
+   - A 2026-07-28 server that can announce new tool lists is then sent
+     `subscriptions/listen`, whose announcements arrive like any other message.
+     Over HTTP that request is a stream held open in a thread of its own.
+   - An older HTTP server that can announce is asked for its GET stream
+     instead; one that answers 404 or 405 is not asked again.
+   - A stream that ends is opened again after a pause that grows from one
+     second to thirty; `close()` ends it.
 4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
    matches each response to its request by id, and writes happen under a
    lock, so the parent agent and its [subagents](phase5-subagents.md) can call
@@ -160,15 +173,20 @@ are not JSON are skipped.
 A server can change its tools while it runs. Its
 `notifications/tools/list_changed` sets `server.changed`, and `refresh()` lists
 the tools again; if that fails, the old list stays and the next refresh tries
-again. `McpServers.update(registry)` refreshes every server that announced a
-change and returns the registry with each server's tools as they are now: a
-registry that holds every tool a server offered at its start gets all its
-current tools, new ones included; one that holds only some, as a hook that
-offers fewer leaves it, keeps those that remain. A server that initially offers
-no tools can acquire its first tools on a later update; removing those tools
-from a registry still keeps them excluded. So a
-[hook](phase6-context-engineering.md) keeps the agent's tools current before
-each request, as the CLI does; put it before hooks that offer fewer tools:
+again.
+
+`McpServers.update(registry)` refreshes every server that announced a change,
+and returns the registry with each server's tools as they are now:
+
+- A registry that holds every tool a server offered at its start gets all its
+  current tools, new ones included.
+- One that holds only some, as a hook that offers fewer leaves it, keeps those
+  that remain.
+- A server that offered no tools at its start gets its first ones on a later
+  update; a registry they are then removed from does not get them back.
+
+So a [hook](phase6-context-engineering.md) keeps the agent's tools current
+before each request, as the CLI does; put it before hooks that offer fewer tools:
 
 ```python
 from dataclasses import replace
@@ -192,18 +210,22 @@ a restart already under way.
 An HTTP server goes through the same steps. A 2026-07-28 server gets every
 message as a POST with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method`, and for
 `tools/call`, `resources/read` and `prompts/get` an `Mcp-Name` with the tool,
-resource or prompt. A tool argument whose schema has `"x-mcp-header": "Region"`
-goes in `Mcp-Param-Region` too. A value that is not plain printable ASCII, or
-has spaces at either end, is sent as `=?base64?...?=`. A tool whose marks break
-the spec's rules is left out, with the reason in `server.rejected`: a mark must
-name a header, be unique ignoring case, sit on a string, integer or boolean, and
-be reached from the root through `properties` only. An HTTP error whose JSON body
-answers the request, such as the 400 of -32022, counts as that answer. There
-are no sessions, and a call is cancelled by shutting down the connection of its
-response stream rather than with `notifications/cancelled`; a call whose answer
-has not begun is abandoned. If its headers arrive later, that response is closed
-before its body is read. An older server follows the 2025-11-25
-Streamable HTTP transport:
+resource or prompt. An HTTP error whose JSON body answers the request, such as
+the 400 of -32022, counts as that answer.
+
+A tool argument whose schema has `"x-mcp-header": "Region"` goes in
+`Mcp-Param-Region` too. A value that is not plain printable ASCII, or has spaces
+at either end, is sent as `=?base64?...?=`. A tool whose marks break the spec's
+rules is left out, with the reason in `server.rejected`: a mark must name a
+header, be unique ignoring case, sit on a string, integer or boolean, and be
+reached from the root through `properties` only.
+
+There are no sessions. A call is cancelled by shutting down the connection of
+its response stream, not with `notifications/cancelled`. A call whose answer has
+not begun is abandoned; if its headers arrive later, that response is closed
+before its body is read.
+
+An older server follows the 2025-11-25 Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
   `text/event-stream`. Each request is posted from its own thread while the
@@ -248,8 +270,8 @@ authorization spec:
    sandboxed commands. Every request then carries it as `Authorization: Bearer`.
 
 A token about to expire, or one refused with 401 later, is renewed with the
-refresh token, without the person; if the authorization server refuses that,
-the person signs in again, but if it cannot be reached, the request fails. A
+refresh token, without the person. If the authorization server refuses that,
+the person signs in again; if it cannot be reached, the request fails. A
 403 with `insufficient_scope` signs in again for the scope it names, together
 with the scope already granted. The scope asked for is the one the 401 names,
 else `oauth.scopes`, else every scope the resource metadata lists. Threads
@@ -350,7 +372,7 @@ Results are bounded like any tool result, to 100,000 bytes by default.
 
 Every call to an MCP tool needs approval, as the specification asks: "there
 SHOULD always be a human in the loop with the ability to deny tool
-invocations". Its annotations decide only for a server marked `"trusted":
+invocations". A tool's annotations decide only for a server marked `"trusted":
 true`: a tool with `readOnlyHint` and without `destructiveHint` then runs
 unasked. Annotations from an unknown
 server prove nothing, so they are ignored. Without an `approve` callback, as in
@@ -381,16 +403,16 @@ A late answer to a cancelled request is ignored.
   call. Sampling sends text only. An older server's own requests, such as
   `elicitation/create` or `sampling/createMessage` sent outside a result, are
   answered as unsupported.
-  Over HTTP the client does not ask a stream that broke for the request again,
+- Over HTTP the client does not ask a stream that broke for the request again,
   and does not retry after a `HeaderMismatch` error. It ignores the `ttlMs`
   cache hints and lists again only after an announcement.
 - OAuth registers through RFC 7591 or takes a client id; it does not publish a
-  Client ID Metadata Document, which needs an HTTPS address of its own. The
-  client opens a GET stream of its own only to hear an older server announce a
-  new tool list, as step 3 says, and none for a server that cannot announce; a
-  GET with `Last-Event-ID` otherwise only resumes a response stream that broke
-  off. It does not speak the deprecated HTTP+SSE transport.
-  The address checks of the web tools do not apply: the URL comes from your
+  Client ID Metadata Document, which needs an HTTPS address of its own.
+- The client opens a GET stream of its own only to hear an older server
+  announce a new tool list, as step 3 says, and none for a server that cannot
+  announce. Otherwise a GET with `Last-Event-ID` only resumes a response stream
+  that broke off. The deprecated HTTP+SSE transport is not spoken.
+- The address checks of the web tools do not apply: the URL comes from your
   configuration, not from the model.
 - No resource templates (`resources/templates/list`) or resource subscriptions
   (`resources/subscribe`). Prompts with images or audio show placeholders.

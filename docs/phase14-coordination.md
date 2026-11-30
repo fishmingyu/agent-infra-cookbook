@@ -1,10 +1,13 @@
 # Agent coordination
 
-Bind worker identity, isolate drafts and compare revisions when publishing shared results.
+Bind worker identity, isolate drafts and compare revisions when publishing shared
+results.
 
 ## The question
 
-Ada published the report's introduction as revision 1. Bo drafted the appendix from the empty report and tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.
+Ada published the report's introduction as revision 1. Bo drafted the appendix
+from the empty report and tries to publish against revision 0. Compare the
+refusal of that stale write with an explicit merge against the current revision.
 
 ## Run it offline
 
@@ -45,15 +48,20 @@ she acknowledges it.
 
 ### Identity is installed with the tools
 
-Board.tools(worker) binds claim ownership and mail sender in Python closures. The model cannot spoof another worker by adding an owner argument.
+`Board.tools(worker)` binds the claim's owner and the mail's sender in Python
+closures. No tool takes an owner or a sender argument, so the model cannot pass
+itself off as another worker.
 
 ### Publication is one transaction
 
-Task ownership, task revision and artifact base revision are checked with the artifact write and completion update. A conflict leaves both states unchanged.
+The task's owner, the task's revision and the artifact's base revision are
+checked in the same transaction that writes the artifact and completes the task.
+A conflict leaves both the task and the artifact unchanged.
 
-### Mail needs an acknowledgment contract
+### Mail stays until it is acknowledged
 
-Mailbox reads are repeatable until the recipient explicitly acknowledges a message. Draft path checks and static symlink refusal are not an OS sandbox.
+Reading the mailbox returns the same message again until the recipient
+acknowledges it with `ack_mail`.
 
 ## Connect it
 
@@ -65,15 +73,26 @@ with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
 # A stale write must be inspected and merged explicitly.
 ```
 
-Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, read a published artifact with its revision, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
+`Board(database, directory, workers)` takes the worker names the host trusts.
+Each worker's tools:
+
+- list, schedule, claim, release and fail tasks, and renew a claim;
+- write drafts in the worker's own folder;
+- read a published artifact with its revision;
+- publish a task's artifact against the task's and the artifact's revisions;
+- send, read and acknowledge mail.
+
+The published artifacts live in SQLite, and a publication completes its task in
+the same transaction.
 
 Read the [implementation](../agent/ext/agents/coordination.py) and
 [contract reference](reference/coordination.md).
 
 ## What if the owner disappears?
 
-A lease expired. Did the worker stop? Expiry does not prove process death. The
-Python example exercises admission, expiry, recovery and publication:
+A lease expired. Did the worker stop? Expiry does not prove that its process
+died. The offline example claims tasks, lets a claim expire, recovers the task
+and publishes:
 
 ```bash
 uv run python -m examples.27_swarm_scheduling
@@ -89,17 +108,22 @@ effect recovery: uncertain attempts 1
 external effect kept: True
 ```
 
-Two worker loops read separate evidence in a bounded executor. The comparison
-is claimable only after both sources publish verified artifacts. A separate
-subprocess terminates after admission; reopening the board retains its attempt.
-An unsafe external-effect case remains uncertain instead of dispatching again.
-The model replies are scripted; they establish the mechanism, not live swarm quality.
+Tasks `a` and `b` each read one source, and the comparison, `join`, can be
+claimed only once both have published an artifact the host's check accepts. A
+worker in a subprocess claims `a` and exits before it publishes; the reopened
+Board still holds its attempt. Once the lease has expired, recovery puts the
+replay-safe task back to pending, at revision 2. Two workers then read the two
+sources at once, on a pool of two threads, and the comparison runs on what they
+published. A task with an external effect, `send`, is not replay-safe: its
+crashed attempt stays uncertain, and nothing runs it again. The model replies
+are scripted; they show the mechanism, not how well a live swarm works.
 
-`Board(..., lease_seconds=30, verify=...)` opts into expiring claims and host
-verification. Dependencies in `add(..., needs=...)` must already exist. This
-makes the graph acyclic without introducing a mutable planning engine. A claim
-commits its attempt before returning; publication settles artifact, task and
-attempt together. Recovery advances the task revision, which fences old owners.
+`Board(..., lease_seconds=30, verify=...)` turns on claims that expire and a
+check the host runs on each publication. The tasks named in
+`add(..., needs=...)` must already exist, so the dependencies can never form a
+loop. A claim records its attempt before it returns, and a publication settles
+the artifact, the task and the attempt together. Recovery raises the task's
+revision, so a publication from the old owner is refused.
 
 Read the [scheduling and recovery contract](reference/swarm-scheduling.md) for
 renewal, trusted reconciliation, cancellation and clocks. The host still owns
@@ -108,34 +132,41 @@ dispatch and process cleanup; a task board is not an inbox or a model scheduler.
 ## A ready task is not a running child
 
 What survives if the host stops after claiming a task but before creating its
-child? The [persistent dispatch bridge](reference/swarm-dispatch.md)
-reserves a stable dispatch identity, retains the claim receipt, then admits one
-exact child input. Two ready tasks may execute concurrently; their dependent
-starts only after both candidates pass the Board verifier.
+child? The [persistent dispatch bridge](reference/swarm-dispatch.md) saves each
+step before it takes the next: it reserves a dispatch id that stays the same
+across restarts, keeps the Board's receipt for the claim, then admits exactly
+one input to the child. Two ready tasks may run at once; the task that needs
+both starts only after both results pass the Board's check.
 
 ![Dispatch, Board and child commits with recovery boundaries](assets/swarm-dispatch.svg)
 
-Run `uv run python -m examples.34_swarm_dispatch`. It reopens two reserved slots
-before any child starts, then produces a verified join through durable children.
-A paused approval, unknown activation or failed verifier holds its slot and
-blocks dependencies. Cancellation and lease expiry do not prove a worker stopped.
+Run `uv run python -m examples.34_swarm_dispatch`. It reserves two slots and
+reopens the journal before any child starts, then runs the two reads and their
+checked comparison as durable children. A paused approval, an activation whose
+outcome is unknown or a result the check refused keeps its slot and blocks the
+tasks that depend on it. Cancellation and lease expiry do not prove a worker
+stopped.
 
 ## Reference and adaptation
 
 The [swarm guide](agent-swarms.md) explains the remaining composition:
 verified dependency readiness, worker dispatch, durable child outcomes and
-stale-owner fencing. The current Board has no automatic scheduler. The pinned
-[DSH Team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
-is a concrete reference for a revisioned DAG whose task updates remain separate
-from subagent inbox delivery.
+the refusal of a stale owner. The current Board has no automatic scheduler.
+DeepSeek Harness's
+[agent team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md),
+at a pinned commit, is a concrete reference: a revisioned graph of tasks whose
+updates stay separate from the delivery of a subagent's inbox.
 
 Anthropic's [Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
 hands work from one session to the next through a progress file and the git history.
 
 ## Boundaries
 
-Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator.
-Claims are unleased by default; optional deadlines fence Board publication, not external effects or live processes.
-Recovery and dispatch are explicit host operations. The dispatch bridge supplies
-single-host persistent worker reservations and child admission; cross-host execution
-ownership, owned descendant trees and learned orchestration remain open.
+Draft directories are not OS isolation. The Board checks each draft path and
+refuses a worker folder that is a symlink, but that is no defence against a
+hostile process changing the file system at the same time.
+Claims have no lease by default. A lease's deadline stops a late publication to
+the Board; it does not stop an external effect or a process still running.
+Recovery and dispatch are explicit host operations. The dispatch bridge saves
+worker reservations and admits children on one host; it does not hand work to
+other hosts, dispatch to an owned child tree, or learn how to orchestrate.

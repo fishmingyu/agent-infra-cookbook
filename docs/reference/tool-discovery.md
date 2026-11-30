@@ -1,10 +1,10 @@
 # Tool discovery and context loading
 
 A host can register hundreds of tools without placing every schema in model
-context. Loading those definitions is a function-calling decision: eagerly
-loading 100 ordinary Python function tools has the same definition overhead as
-loading 100 equivalent MCP-adapted tools. MCP provides discovery and invocation;
-it does not require an eager model prompt.
+context. Which definitions a request carries is the client's choice: a hundred
+Python function tools cost the same context as a hundred equivalent tools from an
+MCP server. MCP lists tools and runs them; it does not ask for every definition
+to be sent to the model.
 
 ## Four inventories
 
@@ -15,9 +15,10 @@ it does not require an eager model prompt.
 | Found definitions | Tools a search found in this conversation, carried in its results | Conversation history |
 | Executable authority | Current tool availability, argument guards and approval | Runtime and world-facing handlers |
 
-Searching returns a definition; it never grants permission. Keep discovery refresh
-before policy narrowing and loading selection. A changed MCP list refreshes the
-host catalog; it does not require loading the entire server into model context.
+Searching returns a definition; it never grants permission. Put the hook that
+refreshes the catalog first, then the policy hooks that narrow it, then the one
+that picks what a request offers. A changed MCP list refreshes the host catalog;
+it does not load the whole server into model context.
 
 ## This cookbook
 
@@ -33,9 +34,11 @@ uv run python -m examples.25_mcp_discovery
 Each MCP server is a group: the first request lists the servers whose tools can
 be searched, with the server's title when it gives one, and none of their tools.
 `--mcp-always NAME` is repeatable and uses qualified registry names. It requires
-MCP tool search; a misspelled or unregistered name stops startup. Untrusted tools
-and resource reads retain their approval policy. Resources use the existing
-small list/read controls; their bodies are not automatically added to context.
+MCP tool search; a misspelled or unregistered name stops startup. Search changes
+no approval: an untrusted server's tools and resource reads still ask, and a
+trusted server's run without asking. Resources keep
+their two small tools, one to list and one to read; what a resource holds enters
+context only when the model reads it.
 
 The same extension works with ordinary function tools:
 
@@ -62,28 +65,33 @@ agent = Agent(
 twelve groups: the run the book's Tool Search figure draws.
 
 `Catalog` lives in [the extension layer](../../agent/ext/scale/skills.py), with no
-MCP protocol dependency. Its callable source reads current cached registrations;
-the preceding refresh hook handles external discovery. `always` keeps chosen
+MCP protocol dependency. Given a callable, it reads the tools as they were last
+listed; the refresh hook before it asks the servers. `always` keeps chosen
 candidates resident, subject to current policy. `groups` names the groups of the
 other candidates, one line each, in the system prompt, so the model knows what it
 can search for; the tools themselves are not offered, and a search returns their definitions. `search_tool()` registers only
 `find_tools`; `tools()` additionally registers candidates and the Skill reader.
 
-A successful, correlated search receipt makes the names it returned callable
-through `call_tool`, and carries their definitions in the conversation. The tool
-list itself never changes, so a search leaves the start of every later request as
-it was. The loop resolves a `call_tool` call to a call of the found tool with the
-same id, so the run's `before_tool` hooks, approval, `after_tool` hooks and audit
-see that tool, as for a direct call; the conversation keeps the model's call. A
-found tool whose definition has changed since the search must be found again. A search finds only the
-candidates the request's registry still holds: a tool a policy removed is neither found nor called.
-`Catalog(..., search=lambda context: ...)` turns searching off for some runs, such as one user's: those
-runs get every tool policy left in the list itself, as a small set is best offered, and nothing to search.
+A successful search result, matched to its call, makes the names it returned
+callable through `call_tool`, and carries their definitions in the conversation.
+The tool list itself never changes, so a search leaves the start of every later
+request as it was.
 
-Activation comes from this conversation's receipts, including a resumed session;
-no activated set is shared across users or agents. Compaction that removes the
-receipt requires rediscovery. A stale or removed tool cannot execute through a
-registry that no longer holds it. Failed search calls select nothing.
+The loop resolves a `call_tool` call to a call of the found tool with the same id,
+so the run's `before_tool` hooks, approval, `after_tool` hooks and audit see that
+tool, as for a direct call; the conversation keeps the model's call. A found tool
+whose definition has changed since the search must be found again. A search finds
+only the candidates the request's registry still holds: a tool a policy removed is
+neither found nor called.
+
+`Catalog(..., search=lambda context: ...)` turns searching off for some runs, such
+as one user's. Those runs get every tool policy left in the list itself, as a
+small set is best offered, and nothing to search.
+
+What was found comes from this conversation's search results, a resumed session's
+included; nothing found is shared across users or agents. If compaction removes a
+search result, the tool must be found again. A stale or removed tool cannot run
+through a registry that no longer holds it, and a failed search finds nothing.
 
 With request hooks, automatic context control initially counts definitions after
 selection, avoiding a summary request caused only by the full host catalog.
@@ -95,8 +103,8 @@ and its selected schemas become the next estimate's baseline.
 The offline example connects to 100 local demonstration MCP tools. Every request
 has the same three schemas: `find_tools`, resident `word_count` and `call_tool`.
 Finding one rare tool adds its definition to the conversation, and `call_tool`
-runs it; the real handler returns `DONE`. This is request-content evidence using
-scripted replies, not a model-quality benchmark.
+runs it; the real handler returns `DONE`. The replies are scripted: the example
+shows what each request holds, not how well a model searches.
 
 ## Anthropic's native API is a different adapter
 

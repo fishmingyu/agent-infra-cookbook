@@ -1,17 +1,21 @@
 # Why did restart choose a different summary request?
 
-Response capture preserves what a model returned. Model-step identity associates
-that result with its accepted input. A cold activation also needs the runtime
-decisions that produced the request: the last eligible prefix, window estimates,
-unhelpful-summary decisions and position inside prefix-to-transcript fallback.
+Response capture keeps what a model returned, and [model steps](model-steps.md)
+tie that result to the input that was accepted. A restart in a new process also
+needs the decisions the runtime made to build the request: the last request a
+summary prefix may reuse, the window estimates, which summaries it gave up on as
+unhelpful, and how far it had got in falling back from the prefix form to the
+transcript.
 
-This feature adds opt-in foreground context-control checkpoints to ModelJournal.
-Choose capture before an input's first activation; a lost prefix cannot
-be reconstructed by turning the feature on after the crash. Configuration,
-declared route/policy and complete-history ancestry are checked before restoration.
+This feature adds opt-in foreground checkpoints of those decisions to
+ModelJournal: the run takes them itself, where a [background summary
+driver](automatic-durable-summaries.md) keeps its own. Turn it on before an
+input's first activation: a prefix lost in a crash cannot be rebuilt by turning
+the feature on afterwards. The configuration, the declared route and policy, and the history the checkpoint
+descends from are checked before anything is restored.
 
-The figure separates the atomic model/control admission from response capture,
-complete history and allowance.
+The figure separates the step that admits a model request together with its
+checkpoint from response capture, the complete history and the allowance.
 
 ![Frozen runtime cursor, logical model points and independent durable stores](../assets/context-recovery.svg)
 

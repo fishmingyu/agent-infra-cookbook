@@ -1,10 +1,13 @@
 # Plans and verification
 
-Verification releases dependencies; a revision invalidates only the affected subgraph.
+A step's dependents run only once it is verified, and revising a step resets
+only that step and the steps that depend on it.
 
 ## The question
 
-Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised.
+Source A returns stale content while source B is valid. A comparison depends on
+both. Decide whether a tool that returns normally has done enough, and what
+changes when A is revised.
 
 ## Run it offline
 
@@ -38,15 +41,27 @@ comparison and leaves B verified, so B is not read again.
 
 ### Make dependencies explicit
 
-A fixed DAG gives each step a tool, arguments and prerequisite ids. Unknown tools, unknown dependencies and cycles are refused before effects.
+The plan is fixed when it is made: each step names a tool, its arguments and the
+ids of the steps it needs, and the steps form a graph without loops. Unknown
+tools, unknown dependencies and loops are refused before any tool runs.
 
 ### Keep failure status authoritative
 
-ToolRegistry.perform() returns failure metadata separately from bounded display text. Truncating an error cannot turn a failed tool into verified evidence. Anthropic's [Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) keeps a list of features under the same rule: each starts as failing, and an agent marks one passing only after testing it.
+`ToolRegistry.perform()` reports whether the tool failed apart from the text the
+model is shown, which may be cut to its limit. Cutting an error short cannot
+turn a failed tool into verified evidence.
+
+Anthropic's
+[Effective harnesses for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)
+keeps a list of features under the same rule: each starts as failing, and an
+agent marks one passing only after testing it.
 
 ### Replanning has consequences
 
-Revising arguments invalidates the selected step and its descendants, preserving independent verified work. It does not undo external effects; use read-only or idempotent tools when repetition is possible.
+Revising a step's arguments resets that step and every step that depends on it;
+verified work that does not depend on it stays. Revising undoes no external
+effect, so a step that may run again should use a tool that only reads, or one
+that is safe to repeat.
 
 ## Connect it
 
@@ -57,11 +72,24 @@ agent = Agent(tools=plan.tools())
 # revise_step invalidates the step and its descendants.
 ```
 
-Plan(steps, tools, verify=..., max_revisions=3) validates a fixed DAG. execute(id) runs an eligible pending step through the registry and releases successors only on an exact True from the verifier. revise(id, arguments) spends a revision and invalidates descendants. snapshot() returns independent state.
+`Plan(steps, tools, verify=..., max_revisions=3)` checks the steps when it is
+made.
+
+- `execute(id)` runs a pending step whose prerequisites are verified, through
+  the registry. The steps that need it may run only when the verifier returns
+  exactly `True`.
+- `revise(id, arguments)` spends one of the revisions and resets the step and
+  the steps that depend on it.
+- `snapshot()` returns a copy of the plan's state.
 
 Read the [implementation](../agent/ext/long_running/planning.py) and
 [contract reference](reference/planning.md).
 
 ## Boundaries
 
-Plan state is process-local and synchronous. This is not learned planning, search over alternative DAGs, automatic semantic decomposition, rollback or a durable scheduler. A step's call passes the plan's own `check`, then the `before_tool` hooks of the run executing `run_step`; pass `approve` for tools that need approval.
+The plan's state lives in the process, and its steps run synchronously, one at a
+time. It does not learn plans, search other plans, split a task
+into steps by itself, roll back effects or schedule work durably.
+
+A step's call passes the plan's own `check`, then the `before_tool` hooks of the
+run executing `run_step`; pass `approve` for tools that need approval.

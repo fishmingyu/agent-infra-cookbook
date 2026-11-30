@@ -1,4 +1,4 @@
-"""Phase 5, offline: the user refuses `cat > ~/.ssh/config`, whose text writes outside the project, and approves
+"""Phase 5, offline: the user rejects `cat > ~/.ssh/config`, whose text writes outside the project, and approves
 `sh setup.sh`, whose text does not; both of the script's writes land, one in `~/.ssh`. A cloud metadata address is
 refused either way. With `--sandbox auto` the commands run in bubblewrap or Seatbelt, where one is available: nobody
 is asked, and every write outside the project stops in the sandbox. Without one, the first line says every command

@@ -98,12 +98,15 @@ model that answered each request.
 
 Hooks run in the order given, each on what the one before returned. Session runs
 compact before the hooks run: compaction decides what the history becomes, and
-the hooks decide what one request makes of it. After the hooks, the runtime
-estimates what they added, or took away, against the view it checked: when a
-long reminder takes the request past `compact_at`, it summarizes older history
-to make room and runs the hooks again on the smaller view. What a hook adds is
-then kept free when the summary's budget is planned. A hook's changes to
-`max_tokens` or `max_completion_tokens` are included in the check and reserve.
+the hooks decide what one request makes of it.
+
+After the hooks, the runtime estimates what they added, or took away, against
+the view it checked. When a long reminder takes the request past `compact_at`,
+it summarizes older history to make room and runs the hooks again on the smaller
+view. The output a hook asks for with `max_tokens` or `max_completion_tokens`
+counts toward that check, so raising it can start a summary too. The room a
+hook's additions and that output take is then left free when the summary's
+budget is planned.
 
 ## Keep the prefix stable
 
@@ -155,13 +158,15 @@ With a stable system prompt, each request reads the one before it from the
 cache. With the time at the top of the system prompt, only the 1,046 tokens of
 tool definitions before it are cached, in every request. After a compaction the
 cache covers the tools and the system prompt, and the summary and the turn it
-keeps are read again once. The summary request itself comes mostly from the
-cache: with `summarize_with_prefix=True` the runtime builds it with
-[`prefix_summary_request`](../agent/context/compaction.py): it resends the
-last request as it went out, up to the first message the summary keeps, adds what
-was stored since, and puts the instruction after it. That is why the summary
-request (1,788 tokens) is shorter than the request before it (2,112): it stops
-where the kept turn begins.
+keeps are read again once.
+
+The summary request itself comes mostly from the cache. With
+`summarize_with_prefix=True` the runtime builds it with
+[`prefix_summary_request`](../agent/context/compaction.py), which resends the
+last request as it went out, up to the first message the summary keeps, adds
+what was stored since, and puts the instruction after it. That is why the
+summary request (1,788 tokens) is shorter than the request before it (2,112): it
+stops where the kept turn begins.
 
 Put what changes at the end. [Claude Code](https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized)
 keeps its stable layers first and sends what changed as text in the next
@@ -173,18 +178,23 @@ that caches reports the cached part as `prompt_tokens_details.cached_tokens`,
 which [the example](../examples/55_prompt_cache.py) reads.
 
 The simulation counts whole parts, and caches nothing under 1,024 tokens, the
-least OpenAI's newer models cache. A provider caches up to a breakpoint, not
-part by part. [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching)
-caches without being asked: from GPT-5.6 its breakpoint is the end of the
-latest message, and a request may add breakpoints of its own; earlier models
-place them at fixed intervals and report cached tokens rounded down to a
-multiple of 128. Claude caches only up to a `cache_control` breakpoint the
-request sets, on a block or, for automatic caching, once at the top level of
-the request, and a change to the tools
-[invalidates](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache)
-the cached system prompt and messages too, as a change to the system prompt does
-the messages. This runtime's client speaks Chat Completions and sends no
-`cache_control`, so the cache it benefits from is the provider's automatic one.
+least OpenAI's newer models cache. A real provider caches up to a breakpoint,
+not part by part:
+
+- [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) caches
+  without being asked. From GPT-5.6 its breakpoint is the end of the latest
+  message, and a request may add breakpoints of its own. Earlier models place
+  them at fixed intervals and report cached tokens rounded down to a multiple
+  of 128.
+- Claude caches only up to a `cache_control` breakpoint the request sets: on a
+  block or, for automatic caching, once at the top level of the request. A
+  change to the tools
+  [invalidates](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache)
+  the cached system prompt and messages too, as a change to the system prompt
+  does the messages.
+
+This runtime's client speaks Chat Completions and sends no `cache_control`, so
+the cache it benefits from is the provider's automatic one.
 
 ## Guard and rewrite tool calls
 
@@ -219,10 +229,11 @@ batch is still recorded whole. A hook refuses; it cannot approve. A call marked
 `needs_approval` that a hook lets through still asks `approve`. Use [sandboxes](phase5-safety.md) to contain what
 a command may do; a hook that inspects arguments is a policy, not a boundary.
 
-For [background tools](phase7-async-tools.md), `after_tool` processes the dispatch
-receipt. Later completion redaction belongs to `AsyncTools.filter_result`, before
-completion content is retained or delivered. A pending function cannot modify an
-in-flight request or bypass the request's tool guard and approval policy.
+For [background tools](phase7-async-tools.md), `after_tool` sees the receipt
+that says the task started, not the result that comes later. To mask that
+result, pass `AsyncTools(..., filter_result=...)`, which runs before the result
+is kept or delivered. A task still running cannot change a request already sent,
+and its call has passed the request's tool guard and approval first.
 
 ## Pass the run's context
 
@@ -259,16 +270,19 @@ result.output  # {'country': 'France', 'population': 68000000}
 
 Every request of the run then carries `response_format` with the schema, unless
 the run passes a `response_format` of its own, such as `{"type": "json_object"}`
-for a model that takes no schema. When every object in the schema is closed with
-`"additionalProperties": false` and requires all its properties, and the schema
-uses only keywords the loop's check reads, as `FACTS` does, the field also sets
-`"strict": true`, and a provider with strict mode constrains
-decoding to the schema. Any other schema goes without it, as a request the model
-may not keep. Not every model or provider keeps to either, so
-the loop checks the final answer where model output enters the program: it must
-decode as JSON, from inside one code block if the model wrapped it in one, and
-match the schema. An answer that does not is kept in the history, followed by a
-notice that says what is wrong, and the model answers again:
+for a model that takes no schema.
+
+The field also sets `"strict": true` when the schema's root is an object, every
+object in it is closed with `"additionalProperties": false` and requires all its
+properties, and it uses only keywords the loop's check reads, as `FACTS` does. A
+provider with strict mode then constrains decoding to the schema. Any other
+schema goes without it, as a request the model may not keep.
+
+Not every model or provider keeps to either, so the loop checks the final answer
+where model output enters the program: it must decode as JSON, from inside one
+code block if the model wrapped it in one, and match the schema. An answer that
+does not is kept in the history, followed by a notice that says what is wrong,
+and the model answers again:
 
 ```text
 assistant: {"country": "France", "population": "68 million"}
@@ -278,15 +292,16 @@ assistant: {"country": "France", "population": 68000000}
 
 Run `uv run python -m examples.13_output` to see it. Each answer again counts
 toward `max_turns`; when none matched by the last turn, the run raises
-`MaxTurnsExceeded`, and a session can be resumed from the notice. The check
-covers the keywords structured outputs use: `type`, `enum`, `const`,
+`MaxTurnsExceeded`, and a session can be resumed from the notice. A streaming
+run yields `{"type": "output_rejected", ...}` after an answer that did not
+match, before the next one streams.
+
+The check covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
 checked. Reference chains are followed; a missing target or a reference-only
 cycle stops the run before it starts. Non-finite numbers are refused, and
-`enum` and `const` distinguish booleans from numbers inside containers too. A
-streaming run yields `{"type": "output_rejected", ...}` after an answer that did
-not match, before the next one streams.
+`enum` and `const` distinguish booleans from numbers inside containers too.
 
 ## Keep facts between conversations
 
@@ -314,40 +329,50 @@ user    What is a context window?
 
 The list holds the facts as they stood when the messages the model sees began.
 A fact saved or forgotten in those messages shows there as the tool call, not in
-the list, so every request of a conversation carries the same list, the system
+the list. So every request of a conversation carries the same list, the system
 prompt never changes, and the requests keep one prefix for the provider's cache.
-The list is worked out from the messages and the memory, with nothing kept
-in between. A new conversation lists the facts as they are now, and so does the
-first request after a compaction, whose summary has replaced the calls. A fact
-saved or forgotten outside the conversation, by a subagent, another process or
-your own code, changes the list from the next request; so does one saved by a
-call that is not among the messages, such as the batch after the request a
-summary resends. The memory file keeps the ids each scope forgot, and a fact
-forgotten in the messages is listed only for the scope that forgot it, so a
-session continued for another scope does not list what the first one forgot,
-and the conversation never holds the run's context.
+
+The list is worked out from the messages and the memory, with nothing kept in
+between. It changes in these cases:
+
+- A new conversation lists the facts as they are now, and so does the first
+  request after a compaction, whose summary has replaced the calls.
+- A fact saved or forgotten outside the conversation, by a subagent, another
+  process or your own code, changes the list from the next request.
+- So does one saved by a call that is not among the messages, such as the batch
+  after the request a summary resends.
+
+The memory file keeps the ids each scope forgot, and a fact forgotten in the
+messages is listed only for the scope that forgot it. A session continued for
+another scope does not list what the first one forgot, and the conversation
+never holds the run's context.
 
 Run `uv run python -m examples.14_memory`: the fact saved in one conversation
 is listed at the start of the next, which reads the file again as a new process
-would; after `forget` it stays listed to the end of that conversation, and the
-next one starts without it. `forget` returns the id and the text it removed, so
-the call shows what the list held. The text is then kept in the session with the
-call, and the fact stays on the list until the conversation ends or a compaction
-replaces the call; a model that tries to forget it again is told that a fact
-forgotten in this conversation stays listed until it ends. To keep several people's facts
-apart in one file, pass `scope`: `Memory(path, scope=lambda context: context["user"])`
-names a run's scope from its [context](#pass-the-runs-context); without it every run shares one.
+would. After `forget` it stays listed to the end of that conversation, and the
+next one starts without it.
+
+`forget` returns the id and the text it removed, so the call shows what the list
+held. The text is then kept in the session with the call, and the fact stays on
+the list until the conversation ends or a compaction replaces the call. A model
+that tries to forget it again is told that a fact forgotten in this conversation
+stays listed until it ends.
+
+To keep several people's facts apart in one file, pass `scope`:
+`Memory(path, scope=lambda context: context["user"])` names a run's scope from
+its [context](#pass-the-runs-context); without it every run shares one.
 
 The facts are kept in a JSON file, written to a new file and renamed over the
 old one after every change, so a crash never leaves half a file, and a write
 that fails changes nothing; without a path they last as long as the process.
 Every read and change starts from the file, so two agents can share one; two
-saves at the same moment can still lose one of them. The model's arguments are checked where they
-arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
-most `max_facts` (50), and `forget` needs an integer id that exists. IDs are never
-reused after deletion, including after a reload, so a delayed `forget` cannot
-remove a replacement fact. Each refusal is
-feedback the model can act on.
+saves at the same moment can still lose one of them.
+
+The model's arguments are checked where they arrive: a fact is a nonempty text
+of at most 500 characters, a scope holds at most `max_facts` (50), and `forget`
+needs an integer id that exists. Each refusal is feedback the model can act on.
+IDs are never reused after deletion, including after a reload, so a delayed
+`forget` cannot remove a replacement fact.
 
 A saved fact reaches every later conversation, so text the model read in a web page
 or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
@@ -422,11 +447,17 @@ activation, and the second request offers it. Reopening the saved session keeps
 that activation even when its discovery messages are no longer in the model view.
 
 Register `Memory`, `Catalog`, `Capabilities`, `Budget` and `Trace` once in
-`Agent(extensions=[...])`. Prompt/tool contributions precede compaction, permission
-sets intersect, transforms rebuild from the compacted view, and budget checks
-read the final calibrated size. `route` chooses the model once for that request;
-`summary_model` chooses transcript summaries. Existing hooks remain compatible,
-with a deprecation warning for changing the model during request mutation.
+`Agent(extensions=[...])`. The pipeline then runs them in a fixed order:
+
+- what they add to the prompt and the tools is added before compaction;
+- a tool is offered only when every extension's `allowed_tools` permits it;
+- what they transform is rebuilt from the compacted view;
+- budget checks read the request's final size, as context control estimates it
+  from the tokens last reported.
+
+`route` chooses the model once for each request, and `summary_model` the model
+of transcript summaries. Existing hooks still work; one that changes the model
+while it rewrites the request gets a deprecation warning.
 
 ## Boundaries
 

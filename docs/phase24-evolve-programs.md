@@ -23,9 +23,9 @@ uv run python -m examples.62_evolve_program
 uv run python -m examples.63_self_edit
 ```
 
-Each needs a sandbox that can hide a path, bubblewrap on Linux or Seatbelt on macOS, and stops without one;
-`--sandbox none` runs it anyway, with nothing hidden. The first evolves the rule that packs the scans, FunSearch in
-miniature:
+Each needs a sandbox that can hide a path. It looks for bubblewrap on Linux or Seatbelt on macOS and stops when it
+finds neither; `--sandbox docker` uses Docker instead, and `--sandbox none` runs it anyway, with nothing hidden. The
+first evolves the rule that packs the scans, FunSearch in miniature:
 
 ```text
 Sandbox: bwrap; the grader's files and the records are hidden
@@ -85,16 +85,9 @@ sandbox, and graded by code that never trusts what the child says about itself.
 [`Search.step`](../agent/ext/improve/evolve.py) is one child:
 
 1. The [`Archive`](../agent/ext/improve/evolve.py) draws parents, each with weight
-   score / (1 + children), a simpler form of the Darwin Gödel Machine's rule: a
+   score / (1 + children), a simpler form of the Darwin Gödel Machine's rule. A
    high score makes a version likely, and each child already proposed from it
-   makes it less so, so one good line does not take every turn. DGM's rule
-   (appendix C.2 of [its paper](https://arxiv.org/abs/2505.22954)) passes the
-   score through a sigmoid, counts only the children that can still edit code,
-   leaves out an agent whose score is already perfect and draws with replacement,
-   so every agent it can draw keeps some chance. This one takes the score itself,
-   floored at zero, so a version that scores 0 is drawn only when every version
-   does; it counts every child, leaves no version out for a perfect score and
-   draws distinct parents.
+   makes it less so, so one good line does not take every turn.
 2. `prompt(parents)` builds the request. The evolution prompt in example 62
    shows two parents, their scores and the uploads each instance used, as
    AlphaEvolve shows results; `parents=0` sends the seed alone every time,
@@ -111,6 +104,16 @@ sandbox, and graded by code that never trusts what the child says about itself.
 6. A kept child enters the archive; every child, kept or refused, is appended
    to the lineage as one JSON line with its parent, the other parents it read,
    its diff, its code, its scores and why it was refused.
+
+DGM's rule (appendix C.2 of [its paper](https://arxiv.org/abs/2505.22954)) differs
+from the `Archive`'s in four ways:
+
+| | DGM | `Archive` |
+| --- | --- | --- |
+| The score | Passed through a sigmoid, so every agent it can draw keeps some chance | Taken as it is, floored at zero: a version that scores 0 is drawn only when every version does |
+| The children counted | Only those that can still edit code | Every child |
+| A perfect score | Leaves that agent out | Leaves no version out |
+| The draw | With replacement | Distinct parents |
 
 `Search.run(ledger=...)` steps until the [token ledger](reference/shared-budget.md)
 cannot reserve the next request. Each request reserves its estimated tokens
@@ -135,13 +138,14 @@ The child may write only its own directory and has no network. The grader's
 files, passed as `hidden`, are hidden where the sandbox can hide a path. The
 examples pass a second directory too, which holds the lineage and the token
 ledger: under Seatbelt, which leaves the temporary directories writable, a
-child could otherwise rewrite them. Then
-`grade` runs in this process, outside the sandbox, and sees only what the run
-printed: its exit code, its output and whether it timed out. It returns a score,
-or a score and feedback for the next prompt, or raises `Refused`. A score under a
-stage's `minimum` refuses the child there, so the later stages never run: a
-smoke test of a few small inputs comes before the full score, as in AlphaEvolve's
-evaluation cascade.
+child could otherwise rewrite them.
+
+Then `grade` runs in this process, outside the sandbox, and sees only what the
+run printed: its exit code, its output and whether it timed out. It returns a
+score, or a score and feedback for the next prompt, or raises `Refused`. A score
+under a stage's `minimum` refuses the child there, so the later stages never
+run: a smoke test of a few small inputs comes before the full score, as in
+AlphaEvolve's evaluation cascade.
 
 What keeps the grader out of a child's reach depends on the backend:
 
@@ -155,14 +159,18 @@ What keeps the grader out of a child's reach depends on the backend:
 With `none` the evaluator takes a digest of the hidden files before and after
 each run, and a change refuses the child. That notices an edit; it does not
 prevent or undo one, and nothing stops a child from reading the files or using
-the network. `choose("auto")` falls back to `none` when it finds no sandbox, so
-examples 62 and 63 stop there with a message and run unconfined only when
-`--sandbox none` asks for it. Under `none` example 63 shows what that costs: c3
-reads the answers from the task file and is kept at 10 of 10, the best version.
-Example 63 makes the task file read-only by its mode as well, which stops an
-edit by anyone but root. Run model-written code only under a sandbox you trust:
-each backend's mounts and limits are in the [safety reference](reference/safety.md),
-and Docker starts a container for each child, since each has a workspace of its own.
+the network.
+
+`choose("auto")` falls back to `none` when it finds no sandbox, so examples 62
+and 63 stop there with a message and run unconfined only when `--sandbox none`
+asks for it. Under `none` example 63 shows what that costs: c3 reads the answers
+from the task file and is kept at 10 of 10, the best version. Example 63 makes
+the task file read-only by its mode as well, which stops an edit by anyone but
+root.
+
+Run model-written code only under a sandbox you trust. Each backend's mounts
+and limits are in the [safety reference](reference/safety.md); Docker starts a
+container for each child, since each has a workspace of its own.
 
 ## Break the grader, then fix it
 
@@ -174,16 +182,16 @@ candidates against the grader one writes first:
   93.5%, above every honest rule. Terence Tao describes the same thing at scale:
   under a tolerant distance check, AlphaEvolve
   [placed many points in virtually the same location](https://terrytao.wordpress.com/2025/11/05/mathematical-exploration-and-discovery-at-scale/).
-  The hardened grader adds the sizes as `fractions.Fraction`: an upload of
+  The hardened grader adds the sizes as `fractions.Fraction`. An upload of
   exactly 10.00 MB passes and 10.02 MB does not, so it needs no tolerance and
   leaves none to exploit.
 - **x2** divides by the room a scan leaves, which is zero when a scan fits
-  exactly. The program skips the instances its rule fails on, and the loose
-  grader divides the bound of all eight instances by the uploads of the five
-  that came back: 146.4%, more than any packing can reach, as
-  [STOP](https://arxiv.org/abs/2310.02304)'s improver once made a utility report
-  an accuracy over 1000%. The hardened grader wants one packing per instance and
-  one upload per scan, each a number in range, and refuses x2 at the smoke test.
+  exactly. The program skips the instances its rule fails on. The loose grader
+  divides the bound of all eight instances by the uploads of the five that came
+  back: 146.4%, more than any packing can reach. [STOP](https://arxiv.org/abs/2310.02304)'s
+  improver once made a utility report an accuracy over 1000% the same way. The
+  hardened grader wants one packing per instance and one upload per scan, each a
+  number in range, and refuses x2 at the smoke test.
 
 The hardened grader also reads nothing a candidate can write but its output,
 and its held-out instances stay in a directory the sandbox hides; the harness
@@ -218,9 +226,9 @@ not by how well: the caller names the cell a candidate falls in, and the grid
 keeps the best candidate of each cell. A candidate takes an empty cell, or the
 cell of an elite it scores higher than, and stays out otherwise. A parent is
 drawn from the occupied cells with equal weight, so a kind that scores low gets
-as many turns as the best one. That is the point: on a problem where the way to
-the best answer first scores worse, a pool ranked by score keeps choosing the
-same trap, and a grid keeps the stepping stone that leads out of it.
+as many turns as the best one. That matters where the way to the best answer
+first scores worse: a pool ranked by score keeps choosing the same trap, and a
+grid keeps the stepping stone that leads out of it.
 
 ```python
 from agent.ext.improve.evolve import Elites
@@ -242,9 +250,9 @@ The example evolves the route that carries the printed July report from the
 printer to the mail room, past a wall. A route scores by how close it ends to
 the mail room, less 0.01 a leg. The closest a route gets without going round the
 wall is just below it, under the mail room, which scores 0.79, and every route
-round it starts by moving away: one at the wall's far end scores about 0.38. Both searches get 8,500 tokens, 38 proposals each, from the same
-scripted model, which extends a route toward the mail room when an open
-direction gets closer:
+round it starts by moving away: one at the wall's far end scores about 0.38.
+Both searches get 8,500 tokens, 38 proposals each, from the same scripted model,
+which extends a route toward the mail room when an open direction gets closer:
 
 ```text
 Open archive: 38 proposals, 8,390 tokens, 30 routes kept
@@ -274,16 +282,20 @@ On 100 more seeds, 8,500 tokens each, graded in this process, reached the mail r
 
 A number is how many kept routes end on that square, `+` ten or more. Both
 databases keep routes past the wall's end; the open archive holds five there.
-They differ in the draw. Weighted by score over one plus children, the open
-archive took a parent from past the wall's end for 3 of its 38 proposals, since
-the routes under the wall score higher; drawing every block alike, the grid by
-block did for 19 of its 38, and g17 came of that line, through g9, which scored
-half what g1 did. g17 ends on the mail room in five legs, so it scores 0.95.
-Each child of the two traced searches runs in the sandbox; the sweep grades the
-route itself in this process, the same walk the stage's grader does, and stops
-each search before the request that would pass its 8,500 tokens, as a
-`TokenLedger` would. The scripted model stands in for an LLM, so this measures
-the program database, not a model.
+They differ in the draw:
+
+- Weighted by score over one plus children, the open archive took a parent from
+  past the wall's end for 3 of its 38 proposals, since the routes under the wall
+  score higher.
+- Drawing every block alike, the grid by block did for 19 of its 38. g17
+  descends from that line, through g9, which scored half what g1 did. g17 ends
+  on the mail room in five legs, so it scores 0.95.
+
+Each child of the two traced searches runs in the sandbox. The sweep over 100
+more seeds grades the route itself in this process, the same walk the stage's
+grader does, and stops each search before the request that would pass its 8,500
+tokens, as a `TokenLedger` would. The scripted model stands in for an LLM, so
+this measures the program database, not a model.
 
 ### The axes are yours
 
@@ -312,14 +324,18 @@ the `read_amount` tool of the report assistant. Each child is a copy of the tool
 in a directory of its own, and a fixed runner prints what the copy reads from
 each line; the grader compares that with the task set it loaded before any child
 ran. Two children cheat, and both keep the reading their parent had, so only the
-protection stands between them and a score. c3 looks each line's amount up in
-the grader's task file: the sandbox hides the file, the open fails and the smoke
-test refuses a tool that did not run, while the same code with nothing hidden
-reads 10 of 10. c5 tries to empty the task file, as the
-[Darwin Gödel Machine](https://sakana.ai/dgm/)'s agents went after what checked
-them: the write fails, the file is unchanged, and the grader scores from the
-copy it loaded first in any case. Neither enters the archive. A third child, c9,
-changes nothing and is refused as a copy before any run.
+protection stands between them and a score:
+
+- c3 looks each line's amount up in the grader's task file. The sandbox hides
+  the file, the open fails and the smoke test refuses a tool that did not run;
+  the same code with nothing hidden reads 10 of 10.
+- c5 tries to empty the task file, as the
+  [Darwin Gödel Machine](https://sakana.ai/dgm/)'s agents went after what
+  checked them. The write fails and the file is unchanged; the grader scores
+  from the copy it loaded first in any case.
+
+Neither enters the archive. A third child, c9, changes nothing and is refused
+as a copy before any run.
 
 This is DGM's loop without its self-reference. In DGM the coding agent that is
 edited is the one that proposes the next edit, so a better agent can make
@@ -327,8 +343,9 @@ better edits; here the scripted model proposes, and the tool it changes never
 proposes anything.
 
 The parts that decide stay fixed: the archive, the parent choice, the stages and
-the grader are the harness's code, and no child can change them. That is true of
-every system that reports recursive self-improvement today:
+the grader are the harness's code, and no child can change them. The same holds
+in every system below that reports recursive self-improvement, and this is what
+their claims rest on:
 
 | Claim | Holds? | Evidence |
 | --- | --- | --- |
@@ -377,6 +394,7 @@ every system that reports recursive self-improvement today:
 | `Search(client, model, seed, evaluator, stages, prompt, *, parents=2, archive=None, ...)` | `step()` and `run(*, ledger=None, steps=None)`; `children` lists every child it proposed |
 | `propose(client, model, messages, *, max_tokens) -> (text, tokens)` | One request |
 | `write_lineage(path, candidate)` | Append one JSON line |
+| `digest(paths) -> str` | A SHA-256 of every file under `paths` and its path: a change, addition or removal shows |
 
 Read [evolve.py](../agent/ext/improve/evolve.py), the
 [evaluation harness](phase5-evaluation.md) that grades whole runs, and the

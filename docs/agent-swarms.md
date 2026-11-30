@@ -114,19 +114,23 @@ claims, optional leases, cancellation and uncertain-effect reconciliation.
 A lease's expiry does not prove that a worker or an external operation stopped.
 
 The [phase scheduler](reference/phase-scheduler.md) adds a different queue:
-checkpointed phases and persisted sleep deadlines. It binds its worker to the
-task-side invocation token before recovering a stopped phase, because
-revision+1 alone cannot identify the caller. A sleeping phase uses no worker after settlement.
+phases saved at checkpoints, and sleep deadlines saved with them. Before it
+recovers a stopped phase, it binds its worker to the invocation token the task
+side saved, because the next revision number alone cannot identify the caller.
+Once a sleeping phase is settled, it holds no worker.
 
-Keep phase capacity, child/DAG capacity and the shared model allowance in their
-declared resource envelope when composing them. Separate pools do not establish
-one global worker bound. [Example 43](../examples/43_phase_scheduler.py) runs durable child activations
-inside the same bounded handler threads and reuses known model output; it makes
-no live-model throughput claim.
+When you combine them, keep phase capacity, child and DAG capacity and the shared model
+allowance within the resources you declared: separate pools do not make one
+bound on all workers. [Example 43](../examples/43_phase_scheduler.py) runs
+durable child activations inside the same bounded handler threads and reuses
+known model output; it makes no claim about a live model's throughput.
 
-DSH's [team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
-at `8bd0733`, the [gap audit](frontier-harnesses.md)'s pin of 2026-11-04, separates task revisions, readiness and advisory write scopes from ordinary
-subagent messaging. A task board and an inbox retain distinct delivery contracts.
+DeepSeek Harness's
+[team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
+at `8bd0733`, the commit the [gap audit](frontier-harnesses.md) pinned on
+2026-11-04, keeps task revisions, readiness and advisory write scopes apart from
+ordinary subagent messages. A task board and an inbox keep distinct delivery
+contracts.
 Cross-host liveness, learned orchestration and equal-total-budget topology
 quality still require their own implementation and evaluation evidence.
 

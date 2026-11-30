@@ -89,9 +89,9 @@ harness, not a model. Run [example 09](../examples/09_eval.py) without `--offlin
 [`optimize(agent, search, held_out, lineage=...)`](../agent/ext/improve/optimize.py) scores the agent's prompt on both
 splits with `run_eval`, then rounds of:
 
-1. **Reflect.** One request, through `client` (the agent's own by default), carries the current prompt, each
-   failed search trial with its messages, answer, failed checks and the task's checks, and the prompts tried and not
-   kept. It never carries a held-out task. The reply's text is the proposed prompt.
+1. **Reflect.** One request goes through `client`, the agent's own by default. It carries the current prompt, the
+   prompts tried and not kept, and each failed search trial: its messages, its answer, the checks it failed and the
+   task's checks. It never carries a held-out task. The reply's text is the proposed prompt.
 2. **Score.** The proposal runs on both splits, with the same fixture, `prepare`, `observe` and `grade` as the
    first score.
 3. **Gate.** It is kept only if every task of both splits could be scored, its search pass rate rises and its
@@ -111,18 +111,22 @@ out counts as a failure and an API error is left out, as [Evaluation](phase5-eva
 
 Each line of the lineage is one `Candidate`: its `id`, the `parent` it was rewritten from, the whole `prompt`, the
 two rates, each task's pass@1 in `scores`, `accepted` and the `reason`. A second run appends to the same file and
-numbers after its highest id. `read_lineage(path)` reads it back. To undo a change, set `agent.system_prompt` to an earlier
-line's prompt; to see why one was rejected, read its reason.
+numbers after its highest id. `read_lineage(path)` reads it back. To undo a change, set `agent.system_prompt` to an
+earlier line's prompt; to see why one was rejected, read its reason.
 
 ### Draft only from what the world confirms
 
-[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/improve/experience.py) drafts from a trial
-that passed, whose environment was observed and that `grade`, the application's grader of that environment, passes
-again: `trial.outcome == "passed"`, `trial.environment` set by run_eval's `observe`, and `grade(trial)` empty. The
-grader is asked again because a trial records no sign that one ran: with `observe` and no `grade`, a pass is still
-the answer check. Any other trial returns `None` and sends nothing. The June trial of the example answered "Saved."
-to a folder that refused the write; its answer check passed and its grader, which reads the folder, failed it, so
-it is never shown to the drafter.
+[`draft_skill(trial, staging, grade=..., model=..., client=...)`](../agent/ext/improve/experience.py) drafts only from
+a trial that passes three tests:
+
+- it passed: `trial.outcome == "passed"`;
+- its environment was observed: `trial.environment` set by run_eval's `observe`;
+- `grade`, the application's grader of that environment, passes it again: `grade(trial)` is empty.
+
+The grader is asked again because a trial records no sign that one ran: with `observe` and no `grade`, a pass is
+still the answer check. Any other trial returns `None` and sends nothing. The June trial of the example answered
+"Saved." to a folder that refused the write. Its answer check passed and its grader, which reads the folder, failed
+it, so it is never shown to the drafter.
 
 The drafter gets the trial's task, answer, environment and messages, and replies with a `SKILL.md`. Its text is
 model output, so it is checked before anything trusts it: a valid name, at most 100,000 bytes, a name not already
@@ -138,11 +142,11 @@ written to `staging/<name>/SKILL.md`, a folder no `Catalog` reads.
 2. If any task's pass@1 falls with the draft, or cannot be scored with it, the draft is refused, and nobody is
    asked. An empty held-out split raises `ValueError`: it would check nothing.
 3. Otherwise `approve` receives a call to `admit_skill` whose arguments are the skill's name, its whole `SKILL.md`
-   and each held-out task's two scores, so the person reads the instructions they admit. It runs through a
+   and each held-out task's two scores, so the person reads the instructions they admit. The call runs through a
    `ToolRegistry` with `needs_approval=True`, so the rule is the one a run has for any tool: `True` approves, a
-   string refuses with that reason, and without `approve` it is refused. The callback is the application's own,
-   one that shows the call to a person and returns their answer; the call is not part of a run, so an approver
-   that looks the call up in a run, such as `DurableSession.approve`, cannot answer it.
+   string refuses with that reason, and without `approve` it is refused. The callback is the application's own: it
+   shows the call to a person and returns their answer. The call is not part of a run, so an approver that looks
+   the call up in a run, such as `DurableSession.approve`, cannot answer it.
 4. Approved, the directory moves from staging into `root`, unless a skill of that name was admitted meanwhile,
    which refuses it.
 
@@ -205,8 +209,8 @@ keeps chats that used MCP, web search or tool search out of them.
 
 Two results set the bar for skills a model writes itself. In
 [SkillsBench](https://arxiv.org/abs/2602.12670v4) (v4, June 2026), curated skills raised the average pass rate from
-33.9% to 50.5%, 16.6 percentage points, while skills the models generated for themselves left every one of the three
-configurations tried below its pass rate with no skills, by 8.1 to 11.5 points.
+33.9% to 50.5%, 16.6 percentage points. Skills the models generated for themselves did the opposite: each of the
+three configurations tried fell below its pass rate with no skills, by 8.1 to 11.5 points.
 [Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once self-verification says
 the task is done; removing self-verification cost it 73% of the items it discovered. Here the check is the
 application's grader on the world, not the model's own judgement.
@@ -228,6 +232,6 @@ All pages were read on 2026-11-26. The numbers are their authors'; none of them 
   built with.
 - Neither function edits code, tools or the evaluation itself.
 
-Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the examples
-[60_optimize_prompt.py](../examples/60_optimize_prompt.py) and
+Read [optimize.py](../agent/ext/improve/optimize.py), [experience.py](../agent/ext/improve/experience.py) and the
+examples [60_optimize_prompt.py](../examples/60_optimize_prompt.py) and
 [61_skills_from_experience.py](../examples/61_skills_from_experience.py).

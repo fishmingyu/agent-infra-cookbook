@@ -1,10 +1,14 @@
 # Retrieval memory
 
-Select current scoped evidence before ranking; expiry and deletion do not resurrect history.
+Search saved facts and documents: only the newest entry under a key is searched, and an expired or
+deleted one does not bring back the entry it replaced.
 
 ## The question
 
-A week of saves under two keys. The user prefers Python examples on Monday and Rust on Wednesday, until Friday; the report is due Friday, then Monday, and on Saturday the deadline is deleted. Every revision remains in the archive. Search each day without reviving a superseded value once the newest has expired or been deleted.
+A week of saves under two keys. The user prefers Python examples on Monday, and Rust on Wednesday
+until Friday. The report is due Friday, then Monday, and on Saturday the deadline is deleted. Every
+revision stays in the archive. Each day's search must not bring back an older value once the newest
+has expired or been deleted.
 
 The Python example below exercises real handlers through the runtime. The browser lesson on
 retrieval uses the same store for a different job, [searching a document](#search-a-document), and the
@@ -31,22 +35,27 @@ Sun                            language: nothing  deadline: nothing
 older saves found: 0
 ```
 
-Each day searches by the key, which is ranked with the text. The lesson
-[Updates & expiry](../book/learn/time-axis.mjs) draws the same week on a time axis.
+Each day searches by the key, which is ranked with the text. The Updates & Expiry lesson draws the
+same week on a time axis ([time-axis.mjs](../book/learn/time-axis.mjs)).
 
 ## How it works
 
 ### Separate archive from current view
 
-SQLite appends revisions under scope and key. A latest revision supersedes its predecessors even if it subsequently expires or is deleted.
+SQLite appends revisions under scope and key. The latest revision replaces the ones before it, and
+still does after it expires or is deleted.
 
 ### Retrieve with provenance
 
-BM25 lexical ranking runs over current, unexpired facts in the trusted scope. Results include source and revision and remain tool-result data. Anthropic's [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) calls this agentic memory: notes an agent writes outside its context window and pulls back in later.
+BM25 ranks only the current, unexpired facts of the run's scope, by the words they share with the
+query. Each result carries its source and revision, and reaches the model as a tool result, as data.
+Anthropic's [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+calls this agentic memory: notes an agent writes outside its context window and pulls back in later.
 
 ### Bind identity outside the query
 
-The application derives scope from run context. Mentioning another user in a query does not change that scope. Knowledge writes can require approval.
+The application derives the scope from the run's context. Mentioning another user in a query does not
+change that scope. Saving and forgetting can require approval.
 
 ## Search a document
 
@@ -78,11 +87,12 @@ a changed document into a new store.
 ## Search indexes
 
 `Knowledge.search` scores with BM25 over an inverted index: for each word, the passages that hold it
-and how many times. A passage's score adds, for each word of the question it holds, the word's
-rarity (the fewer passages hold it, the more it counts) times how often it holds it, which counts
-for less with each repeat and in a passage longer than the average. A passage that shares no word
-with the question scores 0. [indexes.py](../agent/ext/memory/indexes.py) holds that index, `BM25Index`,
-and three more ways to turn a question and a chunk of a document into a score:
+and how many times. A passage's score adds up, for each word of the question it holds, the word's
+rarity times how often the passage holds it. The fewer passages hold a word, the more it counts.
+Each repeat of a word adds less than the one before, and adds less still in a passage longer than
+the average. A passage that shares no word with the question scores 0.
+[indexes.py](../agent/ext/memory/indexes.py) holds that index, `BM25Index`, and three more ways to
+turn a question and a chunk of a document into a score:
 
 | Index | Scores a chunk by | Finds | Misses |
 | --- | --- | --- | --- |
@@ -98,13 +108,17 @@ the others. A chunk ranked first by one index alone ties with a chunk ranked fir
 alone, and a tie keeps the better rank, then BM25's list, first; a chunk both indexes rank wins.
 
 The runtime calls no embeddings API. `embed(text) -> list[float]` is a function the caller passes,
-and the index checks what it returns: finite numbers, as many for every text. The client layer
-speaks Chat Completions, which every run, summary and subagent shares; an embeddings endpoint has
-another path, body and answer, not every provider serves one, and Anthropic offers no embedding
-model of its own, so a few lines that call the caller's provider fit better as a function than as
-a fourth method of every client. Offline, `ToyEmbedder(concepts)` stands in for one: a table
-written by hand, where each concept is a dimension and a text's vector counts the phrases listed
-for it, so "cab" and "taxis" point the same way. It is not a model and knows only what it lists.
+and the index checks what it returns: finite numbers, as many for every text. Why a function, and
+not a fourth method of every client?
+
+- The client layer speaks Chat Completions, which every run, summary and subagent shares.
+- An embeddings endpoint has another path, body and answer, and not every provider serves one.
+- Anthropic offers no embedding model of its own.
+
+So a few lines that call the caller's provider fit better as a function. Offline,
+`ToyEmbedder(concepts)` stands in for one: a table written by hand, where each concept is a
+dimension and a text's vector counts the phrases listed for it, so "cab" and "taxis" point the
+same way. It is not a model and knows only what it lists.
 
 ```bash
 uv run python -m examples.58_search_index
@@ -122,10 +136,11 @@ where each index ranks the answer
 ```
 
 The example cuts the July expense handbook into twelve chunks, one sentence each. No chunk holds
-"cab" or "airport", so BM25 ranks the taxi chunk third, behind two that share "a" and "to"; the
-vectors rank it first. Only one chunk holds "6420", so BM25 ranks it first, while the toy vectors
-see three category codes alike and rank it second. Fused, both come first. "It must be filed within
-30 days." names neither mileage nor a claim, so none of the three finds it at all.
+"cab" or "airport", so BM25 ranks the taxi chunk third, behind two that share common words such as
+"a", "to" and "is"; the vectors rank it first. Only one chunk holds "6420", so BM25 ranks it first,
+while the toy vectors see three category codes alike and rank it second. Fused, both come first. "It
+must be filed within 30 days." names neither mileage nor a claim, so none of the three finds it at
+all.
 
 ### Contextual retrieval
 
@@ -185,7 +200,13 @@ with Knowledge("facts.sqlite", scope=identity_scope) as memory:
 # save_knowledge supersedes by key; forget_knowledge adds a tombstone.
 ```
 
-Knowledge(path, scope=..., now=..., needs_approval=True) appends scoped revisions. put(key,text,source,expires_at) supersedes by key; an `expires_at` that has already passed raises ValueError, as it would hide the older revision unseen. The model's `save_knowledge` takes `expires_in` seconds instead, since the model has no clock. forget(key,source) writes a tombstone. search(query,limit) ranks only current eligible facts. Model-facing tools cannot supply scope.
+- `Knowledge(path, scope=..., now=..., needs_approval=True)` appends revisions, each under a scope.
+- `put(key, text, source, expires_at)` replaces what the key held. An `expires_at` that has already
+  passed raises `ValueError`, as it would hide the older revision unseen. The model's
+  `save_knowledge` takes `expires_in` seconds instead, since the model has no clock.
+- `forget(key, source)` writes a tombstone.
+- `search(query, limit)` ranks only the current facts the scope may see.
+- The model's tools cannot choose a scope.
 
 Read the [implementation](../agent/ext/memory/retrieval.py), the [indexes](../agent/ext/memory/indexes.py) and the
 [contract reference](reference/retrieval.md).
@@ -193,5 +214,7 @@ Read the [implementation](../agent/ext/memory/retrieval.py), the [indexes](../ag
 ## Boundaries
 
 `Knowledge` ranks by BM25 alone; the vector and hybrid indexes rank chunks the caller holds, with the
-caller's embedder, and none of them arbitrates semantic truth. A toy embedder's scores say nothing about a real
-model's. Different keys can still contradict. Source labels do not prove source trust, and the application controls expiry clocks and access policy.
+caller's embedder. None of them decides which of two facts is true, and facts under different keys
+can still contradict each other. A toy embedder's scores say nothing about a real model's. A source
+label does not prove the source can be trusted, and the application controls the clock for expiry
+and who may read what.

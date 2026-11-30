@@ -128,10 +128,12 @@ intent before signalling, while local close only signals/joins invocations.
 journal with immutable admitted parent edges, parked wait sets, checked
 invocation-end evidence and held terminal outcomes. Waits release their handler;
 the scheduler's explicit poll publishes settled selections before dispatch.
+
 The selection and next ready checkpoint share one task transaction. Cancellation
 alone is not settlement: invocations must end and owned descendants must join.
 An owner-aware cycle check includes both wait and live child edges. `TaskGraph`
 uses its caller's task transaction and read/save hooks; it invokes no handler.
+
 The `ChildTask` bridge binds real accepted child/model inputs through public
 APIs. Those component journals, phase claims, capacity and spend remain separate;
 this does not restore a complete mixed-journal graph or provide cross-host work.
@@ -144,7 +146,9 @@ on the source Session's coordinating thread; the context-layer receipt protocol
 commits a typed marker and its source-bound disposition together. The enclosing
 task checkpoint remains separate. A task write fence serializes publication
 against cancellation; known source receipts can be collected after task recovery
-without another model request. The optional [automatic adapter](reference/automatic-durable-summaries.md)
+without another model request.
+
+The optional [automatic adapter](reference/automatic-durable-summaries.md)
 connects Agent thresholds through the context-layer `SummaryDriver` protocol.
 The runtime freezes its plan/prefix, records a handle before scheduling,
 and collects on the source thread. Version-two model control preserves that
@@ -367,21 +371,24 @@ what one request makes of it.
 ## Advanced extension contracts
 
 The next mechanisms remain in `agent/ext/`. The loop knows only public hooks,
-registry execution and `Run.audit`; it imports no extension module. The registry's
-`perform()` returns a `ToolExecution`: the message and whether the call failed or
-was truncated, independent of bounded text. It goes through a registry's
-`execute()` override, so the loop and nested executors keep a custom registry's
-boundary. Nested executors pass `run_cancel()`, `run_context()` and `run_guard()`:
-an inner call passes the executor's own check, then the running call's
-`before_tool` hooks. Approval is never inherited: an inner call that needs it is
-refused unless the executor has its own approver.
-Inherited request guards are bound to their owning thread. Nested calls from a
-background worker are refused before any inherited hook or executor check runs;
-start a child run with its own hooks and record when background orchestration is needed.
+registry execution and `Run.audit`; it imports no extension module.
+
+The registry's `perform()` returns a `ToolExecution`: the message and whether the
+call failed or was truncated, independent of bounded text. It goes through a
+registry's `execute()` override, so the loop and nested executors keep a custom
+registry's boundary.
+
+Nested executors pass `run_cancel()`, `run_context()` and `run_guard()`: an inner
+call passes the executor's own check, then the running call's `before_tool` hooks.
+Approval is never inherited: an inner call that needs it is refused unless the
+executor has its own approver. Inherited request guards are bound to their
+owning thread. Nested calls from a background worker are refused before any
+inherited hook or executor check runs; start a child run with its own hooks and
+record when background orchestration is needed.
 
 | Mechanism | State and boundary |
 | --- | --- |
-| Skills/discovery | Bounded trusted files; per-request selection from correlated successful receipts; intersect current permissions |
+| Skills/discovery | Bounded trusted files; what each request may call, from the successful searches in its conversation; only within current permissions |
 | Plans | One owner, fixed DAG, verified prerequisite release, explicit bounded revision; no external rollback |
 | Retrieval | Scoped SQLite revisions, provenance, expiry and tombstones before lexical ranking |
 | Programs | Whole supported AST preflight; instruction/call/data budgets; no ambient Python execution |
@@ -423,7 +430,9 @@ conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
 configuration-prefix hash does not prove provider cache use. The run-local
 `Budget` hook includes known summaries but not unresolved children or earlier
-processes. `TokenLedger` instead owns a persistent scope shared by explicitly
+processes.
+
+`TokenLedger` instead owns a persistent scope shared by explicitly
 bound clients. The model layer's `on_attempt` callback admits each physical
 dispatch, including retries, without importing budget policy. Raw request
 messages and keys do not enter the ledger. Summary usage is charged when its

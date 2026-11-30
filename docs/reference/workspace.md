@@ -56,13 +56,15 @@ In a file with `\r\n` line endings and an `old_text` with `\n` but no `\r\n`,
 `old_text` has two forms: as given, and with each `\n` as `\r\n` (`new_text`
 changes with it, and a `\r\n` already in `new_text` stays one). The occurrences
 of both forms are counted together, and the total must be exactly one; the error
-names the total. A match as given that starts with `\n` right after a `\r` is
-counted once when the other form matches from that `\r`: in
-`a = 1\r\nb = 2\r\n`, `\nb = 2` occurs once. So in
-`if x:\r\n    go()\r\nif x:\n    go()\n`, which `read_file` shows as the same
-two lines twice, `if x:\n    go()` occurs 2 times. Text that spans a line ending
-in `\n` and a line ending in `\r\n` matches in neither form: in `a\r\nb\nc\r\n`,
-`a\nb\nc` occurs nowhere, while `b\nc` and `a\nb` each occur once.
+names the total.
+
+A match as given that starts with `\n` right after a `\r` is counted once when
+the other form matches from that `\r`: in `a = 1\r\nb = 2\r\n`, `\nb = 2` occurs
+once. So in `if x:\r\n    go()\r\nif x:\n    go()\n`, which `read_file` shows as
+the same two lines twice, `if x:\n    go()` occurs 2 times. Text that spans a
+line ending in `\n` and a line ending in `\r\n` matches in neither form: in
+`a\r\nb\nc\r\n`, `a\nb\nc` occurs nowhere, while `b\nc` and `a\nb` each occur
+once.
 
 `replace_file(file, data)` writes for both tools and for a restore: into a new
 file beside `file`, named `.tmp-` and a random hex, which is then renamed over
@@ -75,19 +77,21 @@ power loss.
 
 `check_writable(workspace, file, kind=path_kind)` holds the checks a write
 makes before any effect; a restore makes them too. `file` is a path in the
-resolved workspace with no link left in it. It raises `PermissionError` when
-`protected(relative)` is true: the path is or is under a `PROTECTED` name,
-compared by `casefold()` on every system, as macOS and Windows file systems
-ignore case. It also raises when the path is or is under where a `PROTECTED`
-path of the workspace leads once its links are resolved, so with
-`.git -> repo-git`, `repo-git/hooks/pre-commit` is refused as
-`.git/hooks/pre-commit` is. Both checks are `protected_path(workspace, file)`,
-which a restore also asks before it deletes a file. It raises `PermissionError` too for a file the process may not
-write (`os.access(file, os.W_OK)`): a rename over the file would not ask its
-own permission, so this keeps a read-only file read-only. It raises
-`ValueError` when something other than a regular file is at `file`, or when the
-nearest part of its parent that exists is a file, so the parent could not be
-created.
+resolved workspace with no link left in it. It raises:
+
+- `PermissionError` when `protected(relative)` is true: the path is or is under a
+  `PROTECTED` name, compared by `casefold()` on every system, as macOS and Windows
+  file systems ignore case;
+- `PermissionError` when the path is or is under where a `PROTECTED` path of the
+  workspace leads once its links are resolved, so with `.git -> repo-git`,
+  `repo-git/hooks/pre-commit` is refused as `.git/hooks/pre-commit` is. This and the
+  check above are `protected_path(workspace, file)`, which a restore also asks before
+  it deletes a file;
+- `PermissionError` for a file the process may not write (`os.access(file, os.W_OK)`):
+  a rename over the file would not ask its own permission, so this keeps a read-only
+  file read-only;
+- `ValueError` when something other than a regular file is at `file`, or when the
+  nearest part of its parent that exists is a file, so the parent could not be created.
 
 `path_kind(path)` says what is at a path without following a link: `"dir"`,
 `"file"` for a regular file, `"other"` for a link, pipe or device, or `None`.
@@ -229,11 +233,12 @@ workspace file had the first time. A copy under `upper/` counts only while
 manifest whole, through a temporary file, so a write that fails, or a crash,
 leaves the layer as it was before it: a deleted file stays deleted. `commit()`
 and `discard()` empty the manifest first, then rename `upper/` to `.trash-` and
-a random hex and delete it. Writes, commits and discards hold the store's lock
-throughout, so an edit never lands between a commit's check and its clearing.
-The first `Overlay` on a store in a process reads the manifest, and every write
-keeps it in memory too; an `Overlay` in a new process sees the layer an earlier
-one left.
+a random hex and delete it.
+
+Writes, commits and discards hold the store's lock throughout, so an edit never
+lands between a commit's check and its clearing. The first `Overlay` on a store
+in a process reads the manifest, and every write keeps it in memory too; an
+`Overlay` in a new process sees the layer an earlier one left.
 
 A name is the file's path in the workspace, links resolved. On a file system
 that ignores case, a spelling in another case of a name the manifest has, which

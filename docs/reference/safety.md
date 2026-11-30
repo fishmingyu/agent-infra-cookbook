@@ -21,12 +21,13 @@ decides each call, as in the OpenAI Agents SDK. In `tools.json` it is
 tool does not run and the model receives
 `{"error": {"type": "Rejected", "message": "rejected by user"}}`, the wording
 Codex uses, so that it can try another way; a callback that returns a string
-gives that as the reason instead. Without a callback, as in an evaluation, no
-one was asked, and the message says so: "this call needs approval, and no one
-can approve calls in this run". A [subagent](../phase5-subagents.md#approve-a-childs-calls)'s
-calls are asked from the parent's thread when `Subagents` has `approve`, and get
-that message when it has none. Invalid arguments are reported
-without asking.
+gives that as the reason instead.
+
+Without a callback, as in an evaluation, no one was asked, and the message
+says so: "this call needs approval, and no one can approve calls in this run".
+A [subagent](../phase5-subagents.md#approve-a-childs-calls)'s calls are asked
+from the parent's thread when `Subagents` has `approve`, and get that message
+when it has none. Invalid arguments are reported without asking.
 
 `run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.
 All calls of a response are announced first; each is then approved just
@@ -104,38 +105,46 @@ Each command is a new process with Codex's defaults: a 10 second timeout
 (the model may ask for up to 120), no environment variable whose name
 contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. The variable
 rule reads names only: a password in `DATABASE_URL`, or a key in `.env`, still
-reaches the command, and only a hidden path keeps a file from it. When the shell
-exits or the time is up, its whole process group is killed, so what it started
-in the background stops with it, and a `cd` or `export` lasts one command;
-Anthropic's bash tool and LangChain keep one shell running instead. A process
-that leaves the group with `setsid` is not killed with it. Under bubblewrap it
-stops anyway, as the command is the first process of a PID namespace of its own
-and the kernel ends the namespace with it. Under Docker, killing the group ends
-only `docker exec`, so after every command the sandbox kills each process in the
-container that carries the command's marker, an environment variable passed on
-to what it starts. Without a sandbox, and under Seatbelt, such a process keeps
-running.
+reaches the command, and only a hidden path keeps a file from it.
+
+When the shell exits or the time is up, its whole process group is killed, so
+what it started in the background stops with it. Each command gets a shell of its
+own, so a `cd` or `export` lasts one command; Anthropic's bash tool and LangChain
+keep one shell running instead. A process that leaves the group with `setsid` is
+not killed with it:
+
+- Under bubblewrap it stops anyway, as the command is the first process of a PID
+  namespace of its own and the kernel ends the namespace with it.
+- Under Docker, killing the group ends only `docker exec`, so after every command
+  the sandbox kills each process in the container that carries the command's
+  marker, an environment variable passed on to what it starts.
+- Without a sandbox, and under Seatbelt, such a process keeps running.
+
 If the run is cancelled through its `cancel` event, the command's group is
 killed within a tenth of a second and the call returns a `Cancelled` error; the
 sandbox stays open for other agents' commands.
+
 Each output stream keeps its first and last 8,000 bytes. The model receives
 `{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
 sandbox refusal shows up in `stderr`, such as `Read-only file system`.
 Unlike in Codex, the model cannot ask to run a refused command outside the
 sandbox; only a wider policy lets it through.
-[68_commands.py](../../examples/68_commands.py) runs each bound for real: a
-test's whole output, an export's 2,000,000 bytes of log cut to their first and
-last 8,000, a 2 second test killed under a limit of 1 and passed under 5, and a
-token variable the command never sees.
+
+[68_commands.py](../../examples/68_commands.py) runs each bound for real:
+
+- a test's whole output;
+- an export's 2,000,000 bytes of log, cut to their first and last 8,000;
+- a 2 second test, killed under a limit of 1 and passed under 5;
+- a token variable the command never sees.
 
 A sandbox only wraps the command's argv. The `none` backend runs it as it is,
 so every command needs approval. With a sandbox, a command runs without
 approval unless it may reach the whole network: under bubblewrap and Seatbelt
 every file is readable, and under Docker the workspace's, so a command with
-network access could send `.env`, or outside Docker `~/.ssh`, anywhere. A domain allowlist narrows where it could send them, as in Claude
-Code's sandbox; hiding paths keeps them from being read at all. Both are
-described below. On Windows, which has no `/bin/sh`, `run_command` is not
-available.
+network access could send `.env`, or outside Docker `~/.ssh`, anywhere. A domain
+allowlist narrows where it could send them, as in Claude Code's sandbox; hiding
+paths keeps them from being read at all. Both are described below. On Windows,
+which has no `/bin/sh`, `run_command` is not available.
 
 ## Hidden paths
 
@@ -173,16 +182,18 @@ every host. Only bwrap and Seatbelt support it; `command_tool()` refuses
 domains with `none`, which cannot confine anything, and with Docker.
 
 The command gets no network of its own. Instead a proxy on the host,
-[proxy.py](../../agent/tools/shell/proxy.py), started on the first command and stopped by
-`sandbox.close()`, reads the host from each request before connecting:
-`CONNECT host:port` for HTTPS and other tunnels, `GET http://host/...` for
-plain HTTP, which it forwards with `Connection: close` so that every request
-is checked. An allowed host is reached through the same address checks as
-the web tools, so a domain that resolves to a private or metadata address is
-still refused. Other requests get `403 Forbidden` with a one-line reason.
-`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, in both cases since curl reads
-only `http_proxy`, point at the proxy, and `NO_PROXY` keeps `localhost` inside
-the sandbox. A program that ignores these variables cannot connect at all.
+[proxy.py](../../agent/tools/shell/proxy.py), reads the host from each request
+before connecting. It starts on the first command and stops with
+`sandbox.close()`. It reads `CONNECT host:port` for HTTPS and other tunnels, and
+`GET http://host/...` for plain HTTP, which it forwards with `Connection: close`
+so that every request is checked.
+
+An allowed host is reached through the same address checks as the web tools, so
+a domain that resolves to a private or metadata address is still refused. Other
+requests get `403 Forbidden` with a one-line reason. `HTTP_PROXY`, `HTTPS_PROXY`
+and `ALL_PROXY` point at the proxy, in upper and lower case, since curl reads only
+the lower-case `http_proxy`. `NO_PROXY` keeps `localhost` inside the sandbox. A
+program that ignores these variables cannot connect at all.
 
 How the command reaches the proxy differs:
 
@@ -196,10 +207,10 @@ allowed to reach `github.com` or `pastebin.com` can upload files there; package
 indexes and download hosts are the safer kind. The proxy decides from the host
 name in `CONNECT` or the request line and never looks inside TLS. Through an
 allowed host that a CDN serves, a request can name another site on the same CDN
-inside the tunnel and reach it, which is
-[domain fronting](https://en.wikipedia.org/wiki/Domain_fronting); Claude Code's
-[sandbox docs](https://code.claude.com/docs/en/sandboxing) warn of the same, and
-only a proxy that ends TLS would see it.
+inside the tunnel and reach it: this is
+[domain fronting](https://en.wikipedia.org/wiki/Domain_fronting). Claude Code's
+[sandbox docs](https://code.claude.com/docs/en/sandboxing) warn of the same. Only
+a proxy that ends TLS would see it.
 
 HTTP and HTTPS go through the proxy, and so does git over SSH: as in
 sandbox-runtime, `GIT_SSH_COMMAND` makes ssh reach the server through a
@@ -209,9 +220,9 @@ too. Other protocols, DNS included, have no route; sandbox-runtime also runs
 a SOCKS proxy for those.
 
 Where the host reaches the internet only through a proxy, the domain proxy
-picks it up from `HTTPS_PROXY` (for `CONNECT`) and `HTTP_PROXY` (for plain
-HTTP) when it starts, honours `NO_PROXY`, and sends credentials in the proxy
-URL as `Proxy-Authorization`, as sandbox-runtime's `parentProxy` does. That
+picks it up when it starts: `HTTPS_PROXY` for `CONNECT`, and `HTTP_PROXY` for
+plain HTTP. It honours `NO_PROXY`, and sends credentials in the proxy URL as
+`Proxy-Authorization`, as sandbox-runtime's `parentProxy` does. That
 parent resolves names, so it owns the address policy for what goes through it:
 the allowlist still applies first, but the private-address checks do not.
 Only `http://` parent proxies are supported. A refusal from the parent
@@ -236,10 +247,13 @@ namespaces, drops all capabilities and removes the network unless the policy
 allows it, as Codex does. `/etc/resolv.conf` stays readable.
 
 A read-only mount does not stop a program from connecting to a Unix socket,
-and some sockets lead out of any sandbox: a session bus can start commands on
-the host (`systemd-run --user`), `docker.sock` can start containers, and WSL's
-interop starts Windows programs such as `cmd.exe`. As in Codex and
-sandbox-runtime, the command therefore starts under a seccomp filter,
+and some sockets lead out of any sandbox:
+
+- a session bus can start commands on the host (`systemd-run --user`);
+- `docker.sock` can start containers;
+- WSL's interop starts Windows programs such as `cmd.exe`.
+
+As in Codex and sandbox-runtime, the command therefore starts under a seccomp filter,
 [seccomp.py](../../agent/tools/shell/seccomp.py), that makes `socket(AF_UNIX, ...)` fail
 with `EPERM`, wherever the socket is:
 
@@ -273,8 +287,8 @@ and every command needs approval.
 A process without the filter in the same namespace would be a way around it:
 a command could rewrite its memory through `/proc/PID/mem` and open sockets
 from inside it. So the first process runs as PID 1 (`--as-pid-1`) instead of
-under bubblewrap's own init, and the domain allowlist's bridge, which needs a
-Unix socket and starts before the filter, makes itself non-dumpable: without
+under bubblewrap's own init. The domain allowlist's bridge needs a Unix socket
+and starts before the filter, so it makes itself non-dumpable: without
 `CAP_SYS_PTRACE`, which the sandbox drops, nothing can then trace it or open
 its memory. `/run`, `/var/run` and `/mnt/wslg` stay hidden as a second layer.
 
@@ -282,23 +296,28 @@ The launcher and the bridge run from this package before the filter is in
 place, so the package and the Python that runs them are mounted read-only
 after every other mount. A writable workspace that holds them, such as this
 project's own checkout or a `.venv` inside the workspace, cannot be used to
-rewrite them for the next command, and bubblewrap's fresh `/tmp` cannot hide
-them; commands cannot install packages into that Python either.
+rewrite them for the next command. bubblewrap's fresh `/tmp` cannot hide them
+either, and commands cannot install packages into that Python.
 
 Docker applies its default seccomp profile. Seatbelt's deny-by-default profile
 refuses Unix socket connections like any other, unless the whole network is
 allowed.
 
 Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
-deny-by-default profile adapted from Codex: reads are allowed, writes go only
-to the temporary directories and, when writable, the workspace except its
-protected paths, and the network only when allowed. The temporary directories
-are the host's own `$TMPDIR` and `/tmp`, not fresh ones as under bubblewrap, so
-what a command writes there outlives it and other programs can read it. Paths are passed as `-D`
-parameters rather than written into the profile. On macOS, `mktemp -d` and
-pytest create directories inside the temporary directory, so its write rule
-excludes protected paths and a read-only workspace. CI runs only on Linux, so
-the real profile is tested only when the suite runs on a Mac.
+deny-by-default profile adapted from Codex:
+
+- reads are allowed;
+- writes go only to the temporary directories and, when writable, to the
+  workspace except its protected paths;
+- the network is reached only when allowed.
+
+The temporary directories are the host's own `$TMPDIR` and `/tmp`, not fresh ones
+as under bubblewrap, so what a command writes there outlives it and other programs
+can read it. Paths are passed as `-D` parameters rather than written into the
+profile. On macOS, `mktemp -d` and pytest create directories inside the temporary
+directory, so its write rule excludes protected paths and a read-only workspace.
+CI runs only on Linux, so the real profile is tested only when the suite runs on a
+Mac.
 
 ## Protected paths
 
@@ -317,7 +336,7 @@ read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`:
 
 Seatbelt refuses them whether or not they exist, so a command cannot create
 `.vscode/tasks.json` in a workspace without `.vscode`. bubblewrap and Docker
-can only mount over paths that exist: creating the others to mount over them
+can only mount over paths that exist. Creating the others to mount over them
 would leave empty files in the workspace, so there a command can still create
 a protected path that was missing. sandbox-runtime also looks for these names
 in subdirectories, up to three levels deep; here only the workspace's top
@@ -338,14 +357,16 @@ The timeout is enforced inside the container with `timeout -s KILL`, because
 stopping `docker exec` does not stop what it started, so the image must
 provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
 container that stopped, for example after running out of memory, is replaced
-on the next command. Each `docker exec` passes the command a marker variable,
-inherited by what it starts. When a command exits, or is interrupted, cancelled or
-timed out, a second `docker exec` kills the container's processes that carry its
-marker, since killing `docker exec` alone does not stop them; the container stays
-up for other agents' commands until `close()`. A process that clears its
-environment escapes the marker, and once the command has ended it runs until the
-container stops. A container left behind when Python is killed carries a
-label:
+on the next command.
+
+Each `docker exec` passes the command a marker variable, inherited by what it
+starts. When a command exits, or is interrupted, cancelled or timed out, a second
+`docker exec` kills the container's processes that carry its marker, since
+killing `docker exec` alone does not stop them. The container stays up for other
+agents' commands until `close()`. A process that clears its environment escapes
+the marker, and once the command has ended it runs until the container stops.
+
+A container left behind when Python is killed carries a label:
 
 ```bash
 docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
