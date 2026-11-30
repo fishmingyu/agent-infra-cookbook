@@ -2039,7 +2039,7 @@
         "tools",
         "hooks"
       ],
-      "project": "Locate approval before the assistant writes a report file.",
+      "project": "Ask the user before the assistant writes a report file.",
       "referenceLabel": "Sandbox and safety"
     },
     {
@@ -2062,7 +2062,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees the programs a command names, and refuses `$( )` and backticks, which hide one. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
+          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which hide one. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2271,7 +2271,7 @@
       "prerequisites": [
         "capabilities"
       ],
-      "project": "Label the hotel pages the assistant reads for the July report, and let only Ada’s rules decide where its receipts may go.",
+      "project": "Label the hotel pages the assistant reads for the July report, and let Ada’s rules and the sandbox decide where its receipts may go, whatever a page says.",
       "referenceLabel": "Injection and authority"
     },
     {

@@ -1,7 +1,7 @@
 # Injection & authority reference
 
-The contract of `Capabilities`, a `Hook`. [Injection and authority](../phase15-capabilities.md#how-it-works) explains why
-identity comes from the application and what a provenance label does and does not do.
+The contract of `Capabilities`, a `Hook`. [Injection and authority](../phase15-capabilities.md#how-it-works)
+explains why identity comes from the application and what a provenance label does and does not do.
 
 ## API
 

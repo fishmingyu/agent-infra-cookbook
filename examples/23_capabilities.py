@@ -90,7 +90,8 @@ with tempfile.TemporaryDirectory(dir=Path.home(), prefix=".cookbook-capabilities
     replies = {message["tool_call_id"]: message["content"] for message in result.messages if message["role"] == "tool"}
     for number, (call, allowed) in enumerate(zip(calls, decisions), 1):
         print(f"[{number}] {call['function']['name']} {call['function']['arguments']}")
-        print(f"  permissions: {'allowed' if allowed else 'refused'}; asked: {'yes' if call['id'] in approvals else 'no'}")
+        asked = "yes" if call["id"] in approvals else "no"
+        print(f"  permissions: {'allowed' if allowed else 'refused'}; asked: {asked}")
         print(f"  -> {replies[call['id']]}")
     labelled = [call["function"]["name"] for call in calls if "untrusted-data" in replies[call["id"]]]
     print("labelled untrusted-data:", ", ".join(labelled) or "nothing")
