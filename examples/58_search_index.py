@@ -2,10 +2,11 @@
 
 The handbook is cut into chunks of one sentence, and five questions from the July report are asked of four indexes.
 BM25 scores the words a chunk shares with the question, so for "a cab to the airport" it ranks the chunk on taxis
-third, behind two that share "a" and "to". Vectors score meaning, so they find the taxis, but every category code
-means the same to them, and they rank code 6420 second. Hybrid search fuses the two rankings by reciprocal rank
-fusion and puts both first. "It must be filed within 30 days." names neither mileage nor a claim, so none of the
-three finds it, until a model has written each chunk's context and the context is indexed in front of the chunk.
+third, behind two that share common words such as "a", "to" and "is". Vectors score meaning, so they find the
+taxis, but every category code means the same to them, and they rank code 6420 second. Hybrid search fuses the
+two rankings by reciprocal rank fusion and puts both first. "It must be filed within 30 days." names neither
+mileage nor a claim, so none of the three finds it, until a model has written each chunk's context and the context
+is indexed in front of the chunk.
 
 `ToyEmbedder` stands in for an embedding model: a table of twelve concepts written by hand, each one dimension, so
 a score can be followed by eye. It is not a model and knows only the phrases it lists. Scripted replies stand in for

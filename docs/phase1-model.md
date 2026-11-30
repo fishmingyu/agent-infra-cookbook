@@ -51,10 +51,11 @@ The result includes `content`, `reasoning`, `refusal`, `tool_calls`,
 `finish_reason`, `model` and `usage`; missing optional fields may be `None`.
 Text content parts are joined, while refusal text stays separate from the answer.
 
-An opt-in [response journal](reference/response-records.md) retains the raw JSON
-or ordered SSE lines before parsing or delivery. Accounting, captured output
-and conversation publication remain independent. An exact-request offline
-client can reuse complete known output without another transport request.
+An opt-in [response journal](reference/response-records.md) keeps the raw JSON,
+or the SSE lines in order, before they are parsed or handed on. It is kept
+apart from the token accounting and from what the conversation stores. An
+offline client can then answer the identical request from a complete saved
+response, without sending it again.
 
 ## Send the history again
 
@@ -158,18 +159,21 @@ The limits of this policy:
 
 ## Boundaries
 
-`Client(on_attempt=...)` admits each physical dispatch, including retries, before
-I/O. The optional [request journal](reference/request-evidence.md) freezes the
-final body for reconstruction and records transport outcomes independently of
-accounting. Observer failures propagate; only actual transport failures can
-trigger automatic retries. Streaming admission remains lazy until iteration.
+`Client(on_attempt=...)` is called before each attempt is sent, retries
+included, and can refuse it before any I/O. An error it raises reaches the
+caller; only a failure of the transport itself is retried. For a stream it is
+first called when iteration starts. The optional
+[request journal](reference/request-evidence.md) keeps the final body of each
+request, so the request can be rebuilt, and records how each attempt ended,
+apart from the token accounting.
 
-`Client.with_observer(bind)` and `ScriptedClient.with_observer(bind)` return an
-independent client that retains its configured transport and existing observer.
-The optional `with_origin(ModelOrigin)` factory lets the runtime identify the
-actual Session, generation/summary purpose and frozen history snapshot without
-adding provider parameters. The [model-step journal](reference/model-steps.md)
-uses these seams to correlate cold child activations with captured responses.
+`Client.with_observer(bind)` and `ScriptedClient.with_observer(bind)` return a
+copy of the client, with the same transport settings, whose observer is
+`bind(existing_observer)`. A client may also offer `with_origin(ModelOrigin)`:
+the runtime then tells it which Session a request is for, whether the request
+asks for a reply or a summary, and the history it was built from, without
+adding anything to the request body. The [model-step journal](reference/model-steps.md)
+uses both to match each saved response to the child input that asked for it.
 
 - The client uses the Chat Completions protocol. Native Anthropic Messages and
   Google GenerateContent endpoints require a different transport.

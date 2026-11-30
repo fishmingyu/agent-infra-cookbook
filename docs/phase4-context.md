@@ -46,10 +46,11 @@ the final answer. The next run can use those results without asking the user
 to repeat them.
 
 `session.get_items()` returns a copy of the full history. The agent prepends its
-current system prompt for each new run. `get_items()` exposes conversation
-messages; `get_log()` also retains typed model, prompt/tool snapshot, extension
-and state records. A cold resume restores that configuration before continuing.
-Calling `run()` without a session still starts a fresh task.
+current system prompt for each new run. `get_items()` holds the conversation's
+messages; `get_log()` also holds typed records of the model, the system prompt and
+tool definitions, the extensions and their state. A resume in a new process
+restores that configuration before it continues. Calling `run()` without a
+session still starts a fresh task.
 
 ## Save and reopen
 
@@ -134,19 +135,21 @@ from config/models.json when it exists:
 
 Each request is checked against the window of the model it goes to, so a request
 that `Agent(route=...)` sends to a model with a smaller window compacts first; see
-[Model limits](reference/sessions.md#model-limits). Sizes come from the tokens the API last reported for the session,
-which `SQLiteSession` stores as it goes and `JSONSession` holds in memory and
-writes on `save()`, plus estimates of the messages since. With no report that
-still matches, as after a compaction, pre-request checks estimate the whole view.
-Estimates are scaled by how the model's last reported request compared with its estimate.
-Without token usage on the last response, the post-run check is skipped.
+[Model limits](reference/sessions.md#model-limits).
 
-Request hooks can defer most of a large tool catalog. Automatic context control
-initially estimates schema cost after those hooks select definitions, then uses
-the last selected schema estimate for later turns. A large host catalog alone
-does not trigger a summary request. Manual compaction reserves the configured
-registry because it has no prepared request to filter; see
-[tool context loading](reference/tool-discovery.md).
+A request's size is the tokens the API last reported for the session, plus
+estimates of the messages since. `SQLiteSession` stores that report as it goes;
+`JSONSession` holds it in memory and writes it on `save()`. With no report that
+still matches, as after a compaction, the check before a request estimates the
+whole view. Estimates are scaled by how the model's last reported request
+compared with its estimate. Without token usage on the last response, the check
+after the run is skipped.
+
+A request hook can offer only part of a large tool catalog. The check counts the
+tool definitions the hooks left in the request, and later requests reuse the
+last such count, so a large catalog the hooks hold back does not by itself
+trigger a summary. A manual compaction has no prepared request to go by, so it
+counts every tool in the registry; see [tool context loading](reference/tool-discovery.md).
 
 The model receives a summary plus the latest whole turns that fit 20,000
 tokens, or a quarter of the window if that is smaller. When the current,
@@ -173,24 +176,30 @@ The summary covers a snapshot of the history. Meanwhile requests keep going with
 the current, full context: the rest of this run, or the next one, which starts
 at once. Before the first request after the summary is ready, or at the end of
 the run, the summary is stored. From then on the model sees it plus every
-message added while it was being made, sent whole. A request waits for it only
-once the context reaches `wait_at` of the window (90% by default); without a
-summary running there, the session is compacted at once as usual. Once a summary
-is stored, the same checks apply again: if what was added meanwhile takes the
-context past either threshold, the next summary follows. In the CLI, pass
-`--compact-while-running`.
+message added while it was being made, sent whole.
+
+A request waits for the summary only once the context reaches `wait_at` of the
+window (90% by default); without a summary running there, the session is
+compacted at once as usual. Once a summary is stored, the same checks apply
+again: if what was added meanwhile takes the context past either threshold, the
+next summary follows. In the CLI, pass `--compact-while-running`.
+
+Summarizing in the background hides the summary's latency, but costs one more
+prompt-cache miss, for the messages added meanwhile, and lets the context grow
+past `compact_at` until the summary is ready. A summary's usage is reported on
+the run that stores or discards it, which can be a later run than the one that
+started it.
 
 `wait_at` leaves room for estimates that fall short of the real token count, so
 that a request the checks let through is not refused as too large; one that is
-refused is compacted at once, the wait this option avoids. Runs with
-`compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
-without the option, so that no summary is paid for and dropped. A summary's
-usage is reported on the run that stores or discards it, which can be a later
-run than the one that started it. The optional
-[durable summary adapter](reference/automatic-durable-summaries.md) retains
-its frozen jobs beyond that Session's lifetime, so background work during
-`compact_after_run=False` runs is supported there too. That flag still skips
-the final compaction check. The default transient mode keeps the behavior above.
+refused is compacted at once, the wait this option avoids.
+
+Runs with `compact_after_run=False`, as subagents and evaluation trials use on a
+session nothing keeps, compact as they would without the option, so that no
+summary is paid for and then dropped. The optional
+[durable summary adapter](reference/automatic-durable-summaries.md) keeps its
+jobs after that Session is gone, so with it these runs can compact in the
+background too; the flag still skips the check after the run.
 
 Between runs nothing stores a finished summary on its own: the agent is a
 library, and only the thread that uses the session may write to it. Call
@@ -211,12 +220,10 @@ called again. Its usage is reported once, on the run that first collects it,
 including a run stopped by that storage error.
 
 A summary is stored only if the session still begins with its snapshot and no
-other marker was stored since; otherwise it is discarded. This step is the
-summary's publication, apart from the compaction that wrote it; the
+other marker was stored since; otherwise it is discarded. Storing it is the
+summary's publication, a step apart from the request that wrote it; the
 [durable summary jobs](reference/compaction-jobs.md) commit a receipt of each
-publication with its marker. This hides the
-summary's latency but costs one more prompt-cache miss, for the messages added
-meanwhile, and lets the context grow past `compact_at` until it is ready.
+publication with its marker.
 
 ## Reuse the prompt cache for summaries
 
@@ -235,11 +242,11 @@ agent = Agent.from_files(summarize_with_prefix=True)
 A provider that caches prompt prefixes, as OpenAI and DeepSeek do on their own,
 then reads most of the request from its cache. Without such a cache it costs
 more than the transcript, which shortens tool results, so the option is off by
-default. The summary is requested from the model of that last request; a
-manual `compact()`, a request too large to leave room for the summary, or a
-reply that calls a tool or is no summary falls back to the transcript. In the
-CLI, pass `--summarize-with-prefix`. Evaluation reports show the cached prompt
-tokens when every request reports them.
+default. The summary is requested from the model of that last request. The
+transcript form is used instead for a manual `compact()` and for a request too
+large to leave room for the summary, and is asked for next when the reply calls
+a tool or is not a summary. In the CLI, pass `--summarize-with-prefix`.
+Evaluation reports show the cached prompt tokens when every request reports them.
 
 The prefix form requires the original conversation messages to remain unchanged
 and in order in the hooked request. Hooks may insert reminders or change the
@@ -272,16 +279,19 @@ result while idle. The example demonstrates prefix preservation; it does not
 measure provider cache hits. As with manual compaction, idle application does
 not attach summary usage to a run.
 
-A saved answer does not record whether its runtime was using a prefix summary,
-falling back to a transcript or skipping an unhelpful summary at that window.
-The [context recovery reference](reference/context-recovery.md) adds opt-in
-foreground checkpoints to durable child inputs. [Example 42](../examples/42_context_recovery.py) kills an actual
-SQLite write after the transcript arrives, reopens its exact fallback stage and
-finishes with one prefix dispatch, one transcript dispatch and three page reads.
-The accepted input retains its remaining generation turns. A summary prefix
-whose model step was admitted continues as recorded; a restored last request is
-rebuilt with current request policy before a prefix not yet admitted uses it, and
-provider windows are revalidated; unknown usage remains independent.
+A saved answer does not record where the runtime was in choosing its summary:
+using the prefix form, falling back to a transcript, or skipping a summary that
+would not help at that window. The [context recovery reference](reference/context-recovery.md)
+adds opt-in checkpoints of those choices for durable child inputs.
+[Example 42](../examples/42_context_recovery.py) kills a real SQLite write just
+after the transcript summary arrives, reopens at that same fallback step, and
+finishes with one prefix request, one transcript request and three page reads.
+The input keeps the turns it had left.
+
+After such a restart, a summary prefix whose model step was already admitted
+goes on as recorded. For one not yet admitted, the restored last request is
+first rebuilt under the current request hooks, and the model windows are checked
+again. Usage the run cannot account for is left to the shared ledger.
 
 ## Leave an exploration without losing its evidence
 
@@ -291,11 +301,12 @@ ready? What if a new constraint arrived on the target in the meantime?
 
 ![Independent branches, frozen handoff and explicit adoption](assets/branch-context.svg)
 
-`BranchJournal` stores immutable ancestry and named cursors. A fork references a
-complete committed prefix; later appends do not modify other branches. Each
-`BranchSession` pins its head and revision. A stale writer refreshes explicitly.
-Cursor rewind and clear retain the archived nodes and do not undo filesystem
-changes or source tool effects.
+`BranchJournal` stores messages as nodes that never change, each linked to the
+one before, and named cursors that point at a branch's last message. A fork points at a complete,
+committed prefix; what a branch appends later changes no other branch. Each
+`BranchSession` pins its head and revision, and a writer whose view is stale
+must refresh before it writes. Rewinding or clearing a cursor keeps the messages
+stored, and undoes neither file changes nor what the source branch's tools did.
 
 Run the [always-offline example](../examples/37_branches.py):
 
@@ -305,18 +316,21 @@ uv run python -m examples.37_branches
 
 It first forks a short conversation at its first draft and rewinds the first
 session to that point, printing what each session sends next, as the Branches
-lesson draws it; the rewound session's later messages stay stored. Then it
-runs a real fixture tool on the source branch, captures one authored handoff,
-holds publication when the target changes, and explicitly adopts onto a later
-descendant. Reopening reuses the paid artifact; resuming the target does not
-repeat the source tool. The reported usage is authored fixture data.
+lesson draws it; the rewound session's later messages stay stored.
 
-A branch handoff is a distinct `branch_summary` entry with its source head,
-common ancestor, preparation point and actual publication point. It adds context
-without cutting target history or starting a new user turn. Linear compaction
-continues to use its own `compaction` marker. Both preserve full stored history.
-The [branch reference](reference/branches.md) explains atomic publication,
-known-response recovery, cancellation, input budgets and independent accounting.
+Then it runs a real fixture tool on the source branch and writes one handoff for
+the target. When the target changes before the handoff is added, the example
+holds it, and then adds it explicitly onto the target's later message. Reopening
+reuses the handoff already paid for, and resuming the target does not repeat the
+source's tool. The reported usage is written into the fixture, not measured.
+
+A branch handoff is an entry of its own, `branch_summary`, that records the
+source's head, the common ancestor, where the handoff was prepared and where it
+was added. It adds context without cutting the target's history or starting a
+new user turn. Compaction keeps its own `compaction` marker, and both keep the
+full stored history. The [branch reference](reference/branches.md) explains how
+a handoff is added atomically, recovered from a known response, cancelled,
+budgeted and accounted for.
 
 ## Boundaries
 

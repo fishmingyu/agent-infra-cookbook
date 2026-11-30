@@ -198,12 +198,12 @@ before model requests.
   back. A request under 1,000 estimated tokens leaves it as it was. With total tokens
   alone, a model that has no ratio gets total tokens over the estimate of the request
   and its reply, and one that has a ratio keeps it. Keep budgets stay in estimates.
-  For hooked runs, the initial schema estimate waits for request selection;
-  subsequent checks retain the last selected estimate instead of the whole host
-  catalog. Manual compaction reserves the configured registry. Estimates count
-  UTF-8 bytes / 3 (see below). A
-  `max_tokens` or `max_completion_tokens` given to the run is added, since APIs
-  count the requested output toward the context.
+  Estimates count UTF-8 bytes / 3 (see below). A `max_tokens` or
+  `max_completion_tokens` given to the run is added, since APIs count the
+  requested output toward the context.
+- With request hooks, the tool schemas are first estimated once the hooks have
+  chosen the request's tools; later checks reuse the last such estimate instead
+  of the whole catalog. A manual compaction counts every tool in the registry.
 - After the [hooks](../phase6-context-engineering.md) change the request, what
   they added in messages and tool schemas is estimated and added to that size,
   along with the change to `max_tokens` or `max_completion_tokens`.
@@ -330,18 +330,22 @@ change.
 The checks are those above: before each model request, after the hooks change
 it, and after the run. The thread summarizes a copy of the session taken when it
 starts and never touches the session, so a `SQLiteSession` connection stays on
-its own thread. A session has at most one such summary at a time; one still
-running when a run ends is stored by a later run, or by
-`agent.apply_pending_compaction(session)` (with `wait=True`, after waiting for
-it), which the caller runs while idle on the thread that uses the session. It
-returns whether a marker was stored and, like `compact()`, does not report the
-summary's usage. `agent.has_pending_compaction(session)` says whether one is
-being made or waits to be stored. The CLI stores a finished one before saving
-after each request, and waits for one before exiting and before `/session`
-switches away; Ctrl+C skips the wait and keeps it pending. A summary stored at
-the end of a run skips that run's threshold check, since its last request
-predates it. `compact()` waits for and stores a summary being made, when it
-still applies, instead of requesting another.
+its own thread.
+
+A session has at most one such summary at a time. One still running when a run
+ends is stored by a later run, or by `agent.apply_pending_compaction(session)`
+(with `wait=True`, after waiting for it), which the caller runs while idle on
+the thread that uses the session. It returns whether a marker was stored and,
+like `compact()`, does not report the summary's usage.
+`agent.has_pending_compaction(session)` says whether one is being made or waits
+to be stored.
+
+The CLI stores a finished one before saving after each request, and waits for
+one before exiting and before `/session` switches away; Ctrl+C skips the wait
+and keeps it pending. A summary stored at the end of a run skips that run's
+threshold check, since its last request predates it. `compact()` waits for and
+stores a summary being made, when it still applies, instead of requesting
+another.
 
 A run with `compact_after_run=False` compacts as without the option: it starts
 no summary that nothing would store after it. Subagents and evaluation trials
@@ -408,10 +412,11 @@ still sent; they start at a user message, or at an assistant message when the
 cut fell inside a turn. A summary made in the background also has `added`: how
 many of those kept messages arrived while it was made. They start a batch, are
 sent whole like the messages after the marker, and are left out when the rest is
-fitted to the keep budget. A marker without `added` has none. The model sees one user message holding the summary, the
-repeated request in the second case, those kept messages, and everything after
-the marker. Earlier messages remain stored.
-Only the latest marker determines the view; later compaction summarizes the
+fitted to the keep budget. A marker without `added` has none.
+
+The model sees one user message holding the summary, the repeated request when
+the cut fell inside a turn, those kept messages, and everything after the
+marker. Earlier messages remain stored. Only the latest marker determines the view; later compaction summarizes the
 previous summary together with newer messages. Markers are saved, loaded and
 validated with the rest of the history.
 
@@ -434,22 +439,24 @@ Starting a background summary does not block or emit that event.
 The summary request uses a plain-text transcript that keeps the first and last
 1,000 characters of each tool result and of each call's arguments. By default,
 the summary output cap is at most 8,192 tokens and must fit both the summary
-request and the resulting model context.
-The latter reserves the system prompt, tool definitions, summary prefix, kept
-messages, repeated request and the run's requested output. When the request
-would leave the summary less than 8,192 tokens, a quarter of the window, or that
-remaining budget, whichever is smaller, its long messages are cut in the middle
-to one shared limit: what is left for them, divided equally, so a message shorter
-than that stays whole and a cut one is never shorter than a whole one. If that would
-leave a message under 256 tokens, the oldest are left out first, and a note says how
-many; an earlier summary and a repeated request stay. All of this affects only the
-summary request: the messages remain stored, though what was cut or left out is no
-longer described to the model.
-With no room even then, no summary is
-requested. Reasoning models spend part of the cap on reasoning. Pass
-`max_tokens` or `max_completion_tokens` to `compact()` to choose another cap;
-it must be a positive integer and fit both estimates too. The two parameters
-are mutually exclusive; an explicit cap keeps its parameter name in the request.
+request and the resulting model context. The latter reserves the system prompt,
+tool definitions, summary prefix, kept messages, repeated request and the run's
+requested output.
+
+When the request would leave the summary less than 8,192 tokens, a quarter of
+the window, or that remaining budget, whichever is smaller, its long messages
+are cut in the middle to one shared limit: what is left for them, divided
+equally. A message shorter than that stays whole, and a cut one is never shorter
+than a whole one. If that would leave a message under 256 tokens, the oldest are
+left out first, and a note says how many; an earlier summary and a repeated
+request stay. All of this affects only the summary request: the messages remain
+stored, though what was cut or left out is no longer described to the model.
+With no room even then, no summary is requested.
+
+Reasoning models spend part of the cap on reasoning. Pass `max_tokens` or
+`max_completion_tokens` to `compact()` to choose another cap; it must be a
+positive integer and fit both estimates too. The two parameters are mutually
+exclusive; an explicit cap keeps its parameter name in the request.
 
 With `summarize_with_prefix=True`, an automatic summary is first requested in
 the prefix form: the run's last request as its hooks built it (system prompt,
@@ -459,18 +466,23 @@ it, without tool calls. Hook messages after the cut are not repeated. It goes
 to that request's model with only the tool definitions and the summary cap, so
 a provider's prompt cache can serve the prefix; other request parameters are
 left out, as for the transcript. The same cap rules apply to the whole request.
-The transcript form is used instead when there is no last request (a manual
-`compact()`), when the view no longer extends the one that request was built
-from, when request hooks filter, rewrite or reorder any original history, or
-when the prefix leaves the summary less than 8,192 tokens or a quarter
-of the window, or less than the model's output limit when that is smaller. That room is measured from the tokens reported for the last
-request and its reply, plus estimates of what came after, and from estimates only
-when that request has no report. It is also requested after a prefix reply that calls a tool,
-does not finish, is refused or empty, or fails with an API error; such a reply
-is paid for, and its usage is listed too. A summary that does not shorten the
-view is not requested again in the other form. Reuse of a provider's cache is
-best effort: it depends on the provider, and an unchanged prefix is necessary,
-not sufficient.
+
+The transcript form is used instead when:
+
+- there is no last request (a manual `compact()`);
+- the view no longer extends the one that request was built from;
+- request hooks filter, rewrite or reorder any original history;
+- the prefix leaves the summary less than 8,192 tokens or a quarter of the
+  window, or less than the model's output limit when that is smaller. That room
+  is measured from the tokens reported for the last request and its reply, plus
+  estimates of what came after, and from estimates only when that request has no
+  report.
+
+It is also requested after a prefix reply that calls a tool, does not finish, is
+refused or empty, or fails with an API error; such a reply is paid for, and its
+usage is listed too. A summary that does not shorten the view is not requested
+again in the other form. Reuse of a provider's cache is best effort: it depends
+on the provider, and an unchanged prefix is necessary, not sufficient.
 
 `result.compaction_usage` lists the usage of every summary request made during and
 after the run, in order, whether or not the summary was kept, including the
