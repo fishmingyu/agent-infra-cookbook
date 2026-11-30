@@ -306,7 +306,7 @@ function safetyCalls(out) {
 // How a flow figure stands at its last frame.
 const lastState = (id) => flowState(id, flowStages(id).length - 1, flowStages(id).at(-1).frames - 1);
 
-test("Approval: examples/08_safety.py refuses and approves the figure's two commands, and both of the script's writes land", (t) => {
+test("Approval: examples/08_safety.py rejects and approves the figure's two commands, and both of the script's writes land", (t) => {
   assert.deepEqual(command("safety"), ["examples.08_safety"]);
   const out = python(...command("safety"));
   if (out === null) return t.skip("python3 is not installed");
@@ -328,7 +328,7 @@ test("Approval: examples/08_safety.py refuses and approves the figure's two comm
   const last = lastState("safety");
   assert.deepEqual([last.things.inside.is, last.things.outside.is], ["is-landed", "is-breach"]);
   assert.deepEqual(last.metrics.writes, ["project/ and ~/.ssh/", "bad"]);
-  // The ~ the refused command names is the folder setup.sh writes to: the example points HOME at the directory that
+  // The ~ the rejected command names is the folder setup.sh writes to: the example points HOME at the directory that
   // holds the project, whose .ssh stands in for yours.
   const example = read("examples/08_safety.py");
   assert.match(example, /os\.environ\["HOME"\] = str\(project\.parent\)/);
@@ -339,7 +339,7 @@ test("Approval: examples/08_safety.py refuses and approves the figure's two comm
   // The Run tab tells the figure's story.
   const about = example.split('"""')[1].split("\n\n")[0].replace(/\s+/g, " ");
   // The Run tab sets each command as code, which keeps it on one line.
-  assert.ok(about.includes(`refuses \`${plain.args.command}\``) && about.includes(`approves \`${script.args.command}\``), about);
+  assert.ok(about.includes(`rejects \`${plain.args.command}\``) && about.includes(`approves \`${script.args.command}\``), about);
 });
 
 test("Sandbox: the lesson runs its example in a sandbox where one is, nobody is asked, and the write outside stops", (t) => {

@@ -12,8 +12,9 @@ After the [setup](../README.md#quickstart), run the offline example:
 uv run python -m examples.08_safety
 ```
 
-Scripted replies make three calls in a temporary project folder, the two
-commands the book's Approval lesson draws and a metadata address. Without a
+Scripted replies make three calls in a temporary project folder: the two
+commands the book's Approval lesson draws, and a request to a cloud metadata
+address. Without a
 sandbox every command needs approval, and the example's `approve` callback
 reads each command's text as a user would: it says no to one that names a path
 outside the project, and yes to the rest. `setup.sh` writes `setup.md`, then
@@ -37,22 +38,25 @@ written outside it: .ssh/config
 ```
 
 The model receives the rejection and the refusal as tool results and answers
-from them. The user refused the command whose text shows a write outside the
-project and approved the one whose text does not, and that script's second
-write leaves the project and lands in `.ssh`: approval sees a call's text, not
-what it will do. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`)
-or `--sandbox docker`, every command runs inside the sandbox without asking, and
-both writes outside the project fail, `cat`'s and the script's, while `setup.md`
+from them. The user rejected the command whose text shows a write outside the
+project and approved the one whose text does not. That script's second write
+leaves the project and lands in `.ssh`: approval sees a call's text, not what it
+will do.
+
+With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
+`--sandbox docker`, every command runs inside the sandbox without asking. Both
+writes outside the project fail, `cat`'s and the script's, while `setup.md`
 lands: `written outside it: nothing`. The metadata address is refused either
 way. The example's temporary directory is made under your home directory, which
 no sandbox lets a command write to. Each still lets it write temporary files:
 bubblewrap to a fresh `/tmp` of its own, Docker to the container's, and
 Seatbelt to the host's own `/tmp` and `$TMPDIR`, as Codex's profile does.
+
 `--sandbox auto`, which the book's Sandbox lesson runs, picks bubblewrap or Seatbelt
 where one is available and no sandbox otherwise, so the first line says which it used.
 Where bubblewrap is installed but cannot start, as on hosts that restrict user namespaces,
-`auto` finds none; with Docker running, `--sandbox docker` shows the stop, `sh setup.sh`
-exiting 2 from the image's `/bin/sh`. `examples.23_capabilities --sandbox auto` runs
+`auto` finds none. With Docker running, `--sandbox docker` shows the stop: `sh setup.sh`
+exits 2 from the image's `/bin/sh`. `examples.23_capabilities --sandbox auto` runs
 the same script behind a permission rule, as the Sandbox lesson's figure draws it.
 
 ```bash
@@ -118,10 +122,10 @@ finally:
     sandbox.close()
 ```
 
-| Sandbox | Isolation | Needs approval |
+| Sandbox | What it blocks | Needs approval |
 | --- | --- | --- |
-| `none` | none | every command |
-| `bwrap`, `seatbelt`, `docker` | writes outside the workspace and temporary files, host sockets and, by default, the network | only when the whole network is allowed |
+| `none` | nothing | every command |
+| `bwrap`, `seatbelt`, `docker` | writes outside the workspace and its temporary files, host sockets and, by default, the network | only when the whole network is allowed |
 
 Between no network and all of it, `Policy(..., domains=("pypi.org", "*.github.com"))`
 lets bwrap and Seatbelt commands reach only those hosts, without approval. The
@@ -156,7 +160,9 @@ to start and run:
 
 Under both of this runtime's Linux sandboxes, `uname -r` prints the host's
 kernel release: a command is a process of the host's kernel, and a bug in that
-kernel is a way out of either. The two differ in files and the network.
+kernel is a way out of either.
+
+The two differ in files and the network.
 [Bubblewrap](../agent/tools/shell/sandbox.py) mounts the host's root read-only,
 so `cat ~/.aws/credentials` reads Kim's keys unless `deny_read` hides them, and
 with `domains` its proxy refuses every other host by name. The
@@ -176,14 +182,18 @@ network policy that denies every host but those it allows.
 
 Where a credential lives matters as much as the level.
 [command.py](../agent/tools/shell/command.py) gives no command a variable whose
-name holds `KEY`, `SECRET` or `TOKEN`, so a key in the environment never reaches
-one. A command that needs a key can still be given none: in the guide's proxy
+name holds `KEY`, `SECRET` or `TOKEN`. The rule reads names only: a key in
+`DATABASE_URL` still reaches the command.
+
+A command that needs a key can still be given none: in the guide's proxy
 pattern, a proxy on the host adds the key to requests for one allowed host, and
 the command never holds it. [proxy.py](../agent/tools/shell/proxy.py) does not
 do that. For HTTPS it sees `CONNECT host:443` and then an encrypted tunnel, so
 to add a header it would have to end TLS with a certificate authority the
 sandbox trusts. For plain HTTP it could, but the key would then cross the
-network in clear text. Docker Sandboxes keeps "the real secret" on the host, and
+network in clear text.
+
+Docker Sandboxes keeps "the real secret" on the host, and
 [Claude Code on the web](https://www.anthropic.com/engineering/claude-code-sandboxing)
 gives git a scoped credential that a proxy checks before it attaches the real
 token.
@@ -192,13 +202,13 @@ token.
 
 - Approval shows a call as the model sent it. It is only as careful as the
   person who reads it.
-- Under bubblewrap, no command can open a Unix socket, so programs that need
-  one fail with `Operation not permitted`: Docker and SSH agent clients, and
+- Under bubblewrap, no command can open a Unix socket. Programs that need one
+  fail with `Operation not permitted`: Docker and SSH agent clients, and
   Python's `multiprocessing` with the `forkserver` start method, the default
-  on Linux since Python 3.14. Pipes and `socketpair()` keep working. Programs
-  that build a sandbox of their own, such as Chromium or rootless Podman,
-  cannot create the namespaces they need. The filter covers x86_64 and
-  aarch64; elsewhere bwrap is not available.
+  on Linux since Python 3.14. Pipes and `socketpair()` keep working.
+- Under bubblewrap, programs that build a sandbox of their own, such as
+  Chromium or rootless Podman, cannot create the namespaces they need. The
+  filter covers x86_64 and aarch64; elsewhere bwrap is not available.
 - Under bubblewrap and Seatbelt every file is readable, including `.env` in
   the workspace and `~/.ssh`, unless it is hidden with `--deny-read`
   (`Policy.deny_read`). Nothing is hidden by default, as in sandbox-runtime.
@@ -208,12 +218,12 @@ token.
   tools keep their files; bubblewrap and Docker give it a `/tmp` of its own.
 - An allowed domain is trusted with everything the command can read: a
   command allowed to reach `github.com` can upload `~/.ssh` to a gist. Allow
-  hosts that only serve downloads where you can. The proxy decides from the
-  host name in the request and never looks inside TLS, so through an allowed
-  host on a shared CDN a request can reach another site there, which is
-  domain fronting; Claude Code's sandbox warns of the same. HTTP, HTTPS and git over
-  SSH go through the proxy, other protocols do not; Docker has no domain
-  allowlist.
+  hosts that only serve downloads where you can.
+- The proxy decides from the host name in the request and never looks inside
+  TLS. Through an allowed host on a shared CDN, a request can reach another
+  site there, which is domain fronting; Claude Code's sandbox warns of the same.
+- HTTP, HTTPS and git over SSH go through the proxy; other protocols do not.
+  Docker has no domain allowlist.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU
   time and memory.
 - The web tools connect directly and ignore proxy settings, so they do not
