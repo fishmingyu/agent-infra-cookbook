@@ -282,7 +282,7 @@ not attach summary usage to a run.
 A saved answer does not record where the runtime was in choosing its summary:
 using the prefix form, falling back to a transcript, or skipping a summary that
 would not help at that window. The [context recovery reference](reference/context-recovery.md)
-adds opt-in checkpoints of those choices for durable child inputs.
+adds opt-in foreground checkpoints of those choices for durable child inputs.
 [Example 42](../examples/42_context_recovery.py) kills a real SQLite write just
 after the transcript summary arrives, reopens at that same fallback step, and
 finishes with one prefix request, one transcript request and three page reads.

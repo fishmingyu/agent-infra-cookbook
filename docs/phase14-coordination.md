@@ -49,8 +49,8 @@ she acknowledges it.
 ### Identity is installed with the tools
 
 `Board.tools(worker)` binds the claim's owner and the mail's sender in Python
-closures. No tool takes a worker argument, so the model cannot pass itself off
-as another worker.
+closures. No tool takes an owner or a sender argument, so the model cannot pass
+itself off as another worker.
 
 ### Publication is one transaction
 

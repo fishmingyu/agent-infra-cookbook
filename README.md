@@ -65,8 +65,8 @@ uv run python -m agent              # the CLI
 ```
 
 The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. Shell commands run
-read-only and offline in bubblewrap or Seatbelt, whichever is installed, or in Docker with `--sandbox docker`. Without
-a sandbox, under `--sandbox none` or with neither installed, the CLI asks before each command.
+read-only and offline in bubblewrap or Seatbelt, whichever can start here, or in Docker with `--sandbox docker`. Without
+a sandbox, under `--sandbox none` or when neither can start, the CLI asks before each command.
 
 | Option | What it does |
 | --- | --- |

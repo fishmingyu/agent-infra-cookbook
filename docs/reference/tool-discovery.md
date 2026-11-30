@@ -34,8 +34,9 @@ uv run python -m examples.25_mcp_discovery
 Each MCP server is a group: the first request lists the servers whose tools can
 be searched, with the server's title when it gives one, and none of their tools.
 `--mcp-always NAME` is repeatable and uses qualified registry names. It requires
-MCP tool search; a misspelled or unregistered name stops startup. Tools from an
-untrusted server, and resource reads, still ask for approval. Resources keep
+MCP tool search; a misspelled or unregistered name stops startup. Search changes
+no approval: an untrusted server's tools and resource reads still ask, and a
+trusted server's run without asking. Resources keep
 their two small tools, one to list and one to read; what a resource holds enters
 context only when the model reads it.
 

@@ -13,8 +13,8 @@ lesson. Direct links and progress use stable lesson ids.
 
 About half the lessons show a flow figure: the parts of the runtime a mechanism
 touches, step by step. Others play a film. Message history, System prompt and The
-agent loop play theirs beside their code; a lesson built on tables and terms keeps
-its film under Go deeper, as the Run trace. Tools walks through the four steps
+agent loop play theirs beside their code; every lesson with resources keeps its
+film under Go deeper, as the Run trace. Tools walks through the four steps
 example 03 runs offline, with paired Python and JSON panes. The home map locates each lesson in
 the runtime and grows stage by stage; its figures follow the light or dark theme.
 

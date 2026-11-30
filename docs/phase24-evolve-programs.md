@@ -394,6 +394,7 @@ their claims rest on:
 | `Search(client, model, seed, evaluator, stages, prompt, *, parents=2, archive=None, ...)` | `step()` and `run(*, ledger=None, steps=None)`; `children` lists every child it proposed |
 | `propose(client, model, messages, *, max_tokens) -> (text, tokens)` | One request |
 | `write_lineage(path, candidate)` | Append one JSON line |
+| `digest(paths) -> str` | A SHA-256 of every file under `paths` and its path: a change, addition or removal shows |
 
 Read [evolve.py](../agent/ext/improve/evolve.py), the
 [evaluation harness](phase5-evaluation.md) that grades whole runs, and the

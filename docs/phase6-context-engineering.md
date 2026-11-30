@@ -103,9 +103,10 @@ the hooks decide what one request makes of it.
 After the hooks, the runtime estimates what they added, or took away, against
 the view it checked. When a long reminder takes the request past `compact_at`,
 it summarizes older history to make room and runs the hooks again on the smaller
-view. The room a hook's additions take is then left free when the summary's
-budget is planned, and so is the output a hook asks for with `max_tokens` or
-`max_completion_tokens`.
+view. The output a hook asks for with `max_tokens` or `max_completion_tokens`
+counts toward that check, so raising it can start a summary too. The room a
+hook's additions and that output take is then left free when the summary's
+budget is planned.
 
 ## Keep the prefix stable
 

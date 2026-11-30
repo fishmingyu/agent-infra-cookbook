@@ -194,9 +194,10 @@ Read the implementation in [evals.py](../agent/ext/evaluation/evals.py) and
 
 ## Boundaries
 
-- Nothing here sets provider cache control or infers a cache hit. Token counts are estimates, not an exact
-  tokenizer's, and no budget is a hard spending ceiling.
+- Nothing here sets provider cache control or infers a cache hit. No exact tokenizer is used for the sizes it
+  estimates, and no budget is a hard spending ceiling.
 - Nothing resets the environment on its own: the application supplies the reset, the observation and the graders.
-- A shared allowance covers only the clients that bind its observer, each chat client and each
-  [native decision client](reference/decisions.md#share-native-decision-admission-with-chat).
+- A shared allowance covers only the clients that bind its observer: every chat client and every
+  [native decision client](reference/decisions.md#share-native-decision-admission-with-chat) must bind it
+  explicitly, or it spends outside the allowance.
 - A fixture run tests the harness; it is not a benchmark of a live model.

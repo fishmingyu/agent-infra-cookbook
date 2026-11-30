@@ -342,8 +342,8 @@ identity outlives any one thread that runs it.
 The [owned child tree](reference/child-tree.md) builds on the child journal and
 the branch journal to let children start children of their own, on one machine.
 It keeps three things apart: which member created which, which running
-activation may act for a member, and where each input's reply goes. Children
-and grandchildren share one limit on activations at once. A creator that goes
+activation may act for a member, and where each input's reply goes. Members at
+every depth share one limit on activations at once. A creator that goes
 idle keeps its descendants, and switching the root branch on display does not
 send accepted work's replies anywhere else.
 

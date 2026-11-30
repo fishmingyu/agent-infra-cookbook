@@ -119,7 +119,7 @@ recovers a stopped phase, it binds its worker to the invocation token the task
 side saved, because the next revision number alone cannot identify the caller.
 Once a sleeping phase is settled, it holds no worker.
 
-When you combine them, keep phase capacity, child capacity and the shared model
+When you combine them, keep phase capacity, child and DAG capacity and the shared model
 allowance within the resources you declared: separate pools do not make one
 bound on all workers. [Example 43](../examples/43_phase_scheduler.py) runs
 durable child activations inside the same bounded handler threads and reuses

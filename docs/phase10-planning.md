@@ -1,7 +1,7 @@
 # Plans and verification
 
 A step's dependents run only once it is verified, and revising a step resets
-only the steps that depend on it.
+only that step and the steps that depend on it.
 
 ## The question
 
@@ -87,8 +87,8 @@ Read the [implementation](../agent/ext/long_running/planning.py) and
 
 ## Boundaries
 
-The plan's state lives in the process, and its steps run one at a time, when the
-model calls them. It does not learn plans, search other plans, split a task
+The plan's state lives in the process, and its steps run synchronously, one at a
+time. It does not learn plans, search other plans, split a task
 into steps by itself, roll back effects or schedule work durably.
 
 A step's call passes the plan's own `check`, then the `before_tool` hooks of the

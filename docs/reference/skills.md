@@ -9,7 +9,8 @@ Catalog.tools() supplies discovery controls and configured candidates. Catalog.h
 ### Selection is per request
 
 Catalog works out which tools were found from the successful search results in the current conversation. Nothing it
-found in one conversation carries over to another. Because the list never changes, a search does not change the start of the requests that follow.
+found in one conversation carries over to another. Because the list never changes, a search does not change the
+start of the requests that follow.
 
 ### Skill loading is text access
 
