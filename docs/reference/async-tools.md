@@ -40,8 +40,8 @@ The captured run context reaches the handler. A separate cancellation object
 combines the captured parent's cancellation check with the task's local event.
 Terminal fields and the ready queue are published together under one condition
 lock. Draining the queue consumes each completion once, whether by inbox or
-Python `wait()`. The model tool `wait_tasks` leaves reports queued so its bounded
-acknowledgment cannot consume an oversized aggregate and lose results.
+Python `wait()`. The model tool `wait_tasks` leaves reports queued: its answer is
+only counts, so reports too large to fit in one tool result are never cut from it.
 Pool-namespaced, monotonically increasing task ids are independent of assistant
 call ids, which correlate only the immediate receipts.
 
@@ -69,7 +69,7 @@ and uncooperative cancellation, capacity recovery, error/result bounding,
 fail-closed redaction, and whole session batches during concurrent completion.
 The [offline example](../../examples/15_async_tools.py) pins the dependency
 behavior, and which request each report joins, with events instead of timing
-assertions and without a network call; it prints each request with the reports
+assertions and without a network call. It prints each request with the reports
 its inbox took, which `tests/book_extensions_examples.test.mjs` compares with
 the Async Tools lesson's figure and Run trace.
 

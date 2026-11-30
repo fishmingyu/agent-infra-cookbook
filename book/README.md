@@ -12,13 +12,13 @@ do not execute a complete report application. Each lesson names its place in tha
 lesson. Direct links and progress use stable lesson ids.
 
 About half the lessons show a flow figure: the parts of the runtime a mechanism
-touches, step by step. Others play a film: Message history, System prompt
-and The agent loop beside their code, and each lesson with resources
-as its optional Run trace. Tools walks through the four steps example 03 runs
-offline, with paired Python and JSON panes. The home map locates each lesson in
+touches, step by step. Others play a film. Message history, System prompt and The
+agent loop play theirs beside their code; a lesson built on tables and terms keeps
+its film under Go deeper, as the Run trace. Tools walks through the four steps
+example 03 runs offline, with paired Python and JSON panes. The home map locates each lesson in
 the runtime and grows stage by stage; its figures follow the light or dark theme.
 
-The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
+The first lesson in the list, [Talk to an LLM](learn/request.html), is an ungraded
 introduction before Message history: compose one
 Chat Completions request, change its options, and inspect it with the raw JSON or SSE
 response. A scripted model in the page answers, so it works on any static host and

@@ -65,12 +65,13 @@ uv run python -m agent              # the CLI
 ```
 
 The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. Shell commands run
-in bubblewrap, Seatbelt or Docker, read-only and offline; with `--sandbox none`, it asks before each one.
+read-only and offline in bubblewrap or Seatbelt, whichever is installed, or in Docker with `--sandbox docker`. Without
+a sandbox, under `--sandbox none` or with neither installed, the CLI asks before each command.
 
 | Option | What it does |
 | --- | --- |
 | `--write` | Let commands write to the workspace |
-| `--network`, `--allow-domain D` | Let commands reach the network, or only domain `D` |
+| `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D` |
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
 | `--memory memory.json` | Keep facts between conversations, asking before each save |
 | `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)) |

@@ -2602,7 +2602,7 @@
       "concepts": [
         {
           "title": "What a program may contain",
-          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is rejected unless the program can ask."
+          "text": "Before it runs, the runtime **refuses** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is refused unless the program can ask."
         },
         {
           "title": "Call limit",

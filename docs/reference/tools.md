@@ -35,27 +35,31 @@ for synchronous work outside tool execution and restores it on exit.
 such as the person it acts for; see the [loop reference](agent-loop.md#hooks)
 for what it returns outside a tool.
 
-`registry.only(names)` returns a registry of the named tools with the same result
-limit, for a [hook](../phase6-context-engineering.md) that offers fewer tools to
-one request; a name the registry does not know raises `ValueError`.
-`registry.with_tools(extra_tools)` returns an independent registration map with
-the same executor and result limit. Subclass `execute` policy still handles old
-and new calls; extending a restricted view retains hidden-tool restrictions.
-Names cannot replace existing registrations. The registry is shallow-copied,
-retaining host-owned executor state; a subclass with special copy semantics can
-override `with_tools`. Guards, approval and normal result observation still
-apply. Rebuilding a plain registry from a custom executor's tool list would
-discard that execution boundary.
-`registry.resolve(call)` returns the call the loop runs in place of `call`: the
-call itself, unless a subclass resolves it to another with the same id, as tool
-search does for `call_tool`. It never raises; a call it cannot resolve stays as it is.
-`registry.kept()` names the entry points the registry keeps however it is narrowed, empty
-by default; tool search keeps `find_tools` and `call_tool`. They grant nothing themselves,
-so extension policy and `Capabilities` check the calls they lead to, not the entry points.
-`execute(call, approve, cancel, check=..., context=...)` asks `check(name,
-arguments)` about each call to a known tool with object arguments, before
-approval: a reason it returns answers the call with a `Refused` error. The loop
-passes its hooks' `before_tool` there.
+A registry narrows, grows and runs calls through these methods:
+
+- `registry.only(names)` returns a registry of the named tools with the same
+  result limit, for a [hook](../phase6-context-engineering.md) that offers fewer
+  tools to one request; a name the registry does not know raises `ValueError`.
+- `registry.with_tools(extra_tools)` returns an independent registration map with
+  the same executor and result limit. A subclass's `execute` policy still handles
+  old and new calls, and extending a restricted view keeps its hidden tools
+  hidden. Names cannot replace existing registrations. The registry is
+  shallow-copied, keeping the host's executor state; a subclass with special copy
+  semantics can override `with_tools`. Guards, approval and normal result
+  observation still apply. Rebuilding a plain registry from a custom executor's
+  tool list would lose that executor's checks.
+- `registry.resolve(call)` returns the call the loop runs in place of `call`: the
+  call itself, unless a subclass resolves it to another with the same id, as tool
+  search does for `call_tool`. It never raises; a call it cannot resolve stays as
+  it is.
+- `registry.kept()` names the entry points the registry keeps however it is
+  narrowed, empty by default; tool search keeps `find_tools` and `call_tool`.
+  They grant nothing themselves, so extension policy and `Capabilities` check the
+  calls they lead to, not the entry points.
+- `execute(call, approve, cancel, check=..., context=...)` asks `check(name,
+  arguments)` about each call to a known tool with object arguments, before
+  approval: a reason it returns answers the call with a `Refused` error. The loop
+  passes its hooks' `before_tool` there.
 
 Every tool message is bounded before it reaches the conversation, including the
 errors for an unknown tool or invalid arguments, whose text comes from the
@@ -114,10 +118,12 @@ before reading its stream.
 `Memory.tools()` supplies `remember(text)` and `forget(id)`, which returns the id
 and the text it removed. Its hook, or `Memory.extension()`, lists the scope's facts
 in a user message after the system prompt, as they stood when the messages the
-model sees began; a save or `forget` in those messages shows as its tool call, so
-the list changes only with a new conversation, a compaction, or a change made
-outside the conversation. A fact forgotten in those messages is listed only for
-the scope that forgot it. See [Context engineering](../phase6-context-engineering.md#keep-facts-between-conversations).
+model sees began.
+
+A save or `forget` in those messages shows as its tool call, so the list changes
+only with a new conversation, a compaction, or a change made outside the
+conversation. A fact forgotten in those messages is listed only for the scope
+that forgot it. See [Context engineering](../phase6-context-engineering.md#keep-facts-between-conversations).
 The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
 scopes and, once a fact is forgotten, `forgotten`: the ids each scope forgot.
 The counter survives deletion and reload, so a stale `forget(id)` fails

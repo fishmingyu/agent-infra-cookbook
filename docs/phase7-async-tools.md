@@ -15,12 +15,16 @@ uv run python -m examples.15_async_tools
 
 The example uses a `ScriptedClient` and in-memory functions. Events hold each
 task until the request it ends during has gone out, so the run keeps the order
-the book's Async Tools lesson draws: the event page is still being read when the
-contact lookup starts from the attendee sheet, and a report that ends while a
-request is out joins the next one. Each request prints with the reports its
-inbox took and the calls it made; a `wait_tasks` call shows the counts it
-returned. The final handler checks that the PDF, the contacts and the style are
-in. It prepares a message record and sends no network message:
+the book's Async Tools lesson draws:
+
+- the event page is still being read when the contact lookup starts from the
+  attendee sheet;
+- a report that ends while a request is out joins the next one.
+
+Each request prints with the reports its inbox took and the calls it made; a
+`wait_tasks` call shows the counts it returned. The final handler checks that the
+PDF, the contacts and the style are in. It prepares a message record and sends no
+network message:
 
 ```text
 mode: turn-boundary asynchronous tools
@@ -39,14 +43,15 @@ answer: Prepared event.pdf for 2 contacts using sans-serif.
 network messages sent: 0
 ```
 
-This demonstrates admissible overlap and dependency order, not a live model's
-scheduling ability or a latency benchmark.
+This shows which work may overlap and the order its inputs impose. It does not
+show how well a live model schedules, and it is not a latency benchmark.
 
 ## Three protocols, plus the API approximation
 
 The workload follows [AsyncLM Figure 2](https://arxiv.org/html/2412.07017v1#S1.F2):
-read HTML, attendee rows and style; summarize/save a PDF from HTML, resolve
-contacts from the attendee rows, then send using PDF, contacts and style.
+read the HTML, the attendee rows and the style; save a PDF summary of the HTML
+and look up contacts from the attendee rows; then send, using the PDF, the
+contacts and the style.
 
 The lesson compares **three delivery rules**: one call per request, a group that waits for its slowest read, and
 reads in the background. Its clock follows the attendee sheet, event page and style file through the turn-boundary run.
@@ -97,13 +102,17 @@ can still be normal tool-error feedback.
 
 `finished()` drains ready reports as entries with role `notice`. The loop commits
 them before its next model request. A function finishing during inference cannot
-change the current request. The model may call `wait_tasks(timeout=30)` when it
-has no independent work: it waits for **any** unreported completion and returns
-`ready` and `pending` counts. The full reports stay queued for the inbox before
-the next request. This avoids losing results to an aggregate tool-result size
-limit. It never waits for every active function by default. Python callers may
-instead use `wait(timeout=30)`, which consumes ready reports and returns
-`completed` reports and `pending` ids; those reports are not repeated in the inbox.
+change the current request.
+
+The model may call `wait_tasks(timeout=30)` when it has no independent work. It
+waits for **any** unreported completion, not for every running function, and
+returns `ready` and `pending` counts. The full reports stay queued for the inbox
+before the next request: put together in its one tool result, they could pass
+the result's size limit and be cut.
+
+Python callers may instead use `wait(timeout=30)`, which consumes ready reports
+and returns `completed` reports and `pending` ids; those reports are not repeated
+in the inbox.
 
 The base loop still executes ordinary tool-call batches sequentially. This
 extension achieves concurrency because its wrapped handlers dispatch quickly;
@@ -118,8 +127,8 @@ own event. At capacity a new submission returns tool-error feedback instead of
 silently spawning more workers.
 
 A normal `after_tool` hook sees the **receipt**, not the eventual output. Use
-`filter_result(name, content)` for completion redaction before retention and
-delivery. A filter that fails or returns invalid text fails closed: the task
+`filter_result(name, content)` to redact a finished result before it is kept and
+delivered. A filter that fails or returns invalid text fails closed: the task
 reports failure without unfiltered output. Original per-tool result-size limits
 are applied to filtered results too. World-facing policies and idempotency still
 belong to the original handler and its backend.
