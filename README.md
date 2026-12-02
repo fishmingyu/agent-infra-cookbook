@@ -64,7 +64,8 @@ uv run python -m examples.01_chat   # one request
 uv run python -m agent              # the CLI
 ```
 
-The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. Shell commands run
+The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. A workspace's
+`AGENTS.md` joins its system prompt ([why](docs/phase3-agent-loop.md#the-projects-instructions)). Shell commands run
 read-only and offline in bubblewrap or Seatbelt, whichever can start here, or in Docker with `--sandbox docker`. Without
 a sandbox, under `--sandbox none` or when neither can start, the CLI asks before each command.
 
@@ -73,7 +74,8 @@ a sandbox, under `--sandbox none` or when neither can start, the CLI asks before
 | `--write` | Let commands write to the workspace |
 | `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D` |
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
-| `--memory memory.json` | Keep facts between conversations, asking before each save |
+| `--memory memory.json` | Keep facts between conversations, asking before each save; at 70% of the window, a reminder to save before compaction |
+| `--no-project-instructions` | Leave the workspace's `AGENTS.md` out of the system prompt |
 | `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)) |
 
 `OPENROUTER_MODEL` picks the model and `OPENROUTER_BASE_URL` another Chat Completions endpoint; `--help` lists
@@ -105,7 +107,7 @@ lists the core lessons in order.
 |  | [The agent loop](docs/phase3-agent-loop.md) | Feed tool results back until the model stops, under one system prompt | [`04`](examples/04_agent_loop.py) [`05`](examples/05_web_tools.py) [`47`](examples/47_system_prompt.py) |
 |  | [Context engineering](docs/phase6-context-engineering.md) | A final answer that matches a JSON schema | [`13`](examples/13_output.py) |
 | 2. Context and memory | [Context and sessions](docs/phase4-context.md) | Keep sessions, compact them, fork histories and resume saved summaries | [`06`](examples/06_session.py) [`07`](examples/07_observe.py) [`28`](examples/28_compaction.py) [`37`](examples/37_branches.py) [`42`](examples/42_context_recovery.py) |
-|  | [Context engineering](docs/phase6-context-engineering.md) | A prefix the prompt cache can reuse, and facts kept between conversations | [`55`](examples/55_prompt_cache.py) [`14`](examples/14_memory.py) |
+|  | [Context engineering](docs/phase6-context-engineering.md) | A prefix the prompt cache can reuse, and facts kept between conversations | [`55`](examples/55_prompt_cache.py) [`14`](examples/14_memory.py) [`73`](examples/73_memory_flush.py) |
 |  | [Retrieval memory](docs/phase11-retrieval.md) | Scoped search over saved facts and documents, and search indexes | [`19`](examples/19_retrieval.py) [`49`](examples/49_documents.py) [`58`](examples/58_search_index.py) |
 | 3. Extensions | [Context engineering](docs/phase6-context-engineering.md) | Hooks that change one request or tool call, and the request pipeline | [`12`](examples/12_context.py) [`48`](examples/48_request_pipeline.py) |
 |  | [Skills and discovery](docs/phase9-skills.md) | Skills the model reads only when it needs them | [`17`](examples/17_skills.py) |
@@ -120,7 +122,7 @@ lists the core lessons in order.
 |  | [Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles with their own prompts and tools | [`52`](examples/52_handoffs.py) |
 |  | [Agent coordination](docs/phase14-coordination.md) | Dispatch dependent work to persistent worker slots | [`22`](examples/22_coordination.py) [`27`](examples/27_swarm_scheduling.py) [`34`](examples/34_swarm_dispatch.py) |
 |  | [Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates with mail and a shared task list | [`53`](examples/53_agent_team.py) |
-| 7. Long-running work | [Plans and verification](docs/phase10-planning.md) | Steps that unlock once their dependencies are verified | [`18`](examples/18_planning.py) |
+| 7. Long-running work | [Plans and verification](docs/phase10-planning.md) | A plan the model writes in plan mode, and steps that unlock once their dependencies are verified | [`72`](examples/72_plan_mode.py) [`18`](examples/18_planning.py) |
 |  | [Durable execution](docs/phase8-durable.md) | A journal that lets a run, its children and its summaries survive a restart | [`16`](examples/16_durable.py) [`31`](examples/31_task_phases.py) [`38`](examples/38_interactive_inputs.py) [`39`](examples/39_child_tree.py) [`40`](examples/40_response_records.py) [`41`](examples/41_model_steps.py) [`43`](examples/43_phase_scheduler.py) [`44`](examples/44_compaction_jobs.py) [`45`](examples/45_automatic_summaries.py) [`46`](examples/46_dependency_waits.py) |
 |  | [Durable approvals](docs/phase13-approvals.md) | Save a pending approval, bound to the exact operation it allows | [`21`](examples/21_approvals.py) |
 |  | [Always-on agents](docs/phase22-always-on.md) | Wake on a schedule, an event or a finished child | [`57`](examples/57_always_on.py) |

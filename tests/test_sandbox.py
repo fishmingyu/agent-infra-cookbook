@@ -1,6 +1,7 @@
 """Sandbox backends turn a command's argv into one that runs under their restrictions."""
 
 import os
+import re
 import shlex
 import shutil
 import socket
@@ -520,3 +521,21 @@ def test_files_that_run_outside_the_sandbox_stay_read_only(tmp_path, sandboxes, 
     expected = ["tasks-protected", "mcp-protected"] + (["agents-protected"] if backend is Seatbelt else [])
     assert result["stdout"].split() == expected + ["notes-written"], result
     assert not (tmp_path / ".vscode" / "tasks.json").exists() and (tmp_path / ".mcp.json").read_text() == "{}\n"
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_saved_output_is_readable_but_not_writable_to_commands(tmp_path, sandboxes, backend):
+    # The host writes a cut stream into the directory; a command that could change it could plant a link there.
+    sandbox, policy = sandboxes(backend), Policy(tmp_path, writable=True)
+    out = run(f"{PYTHON} -c \"print('row ' * 5000)\"", sandbox, policy, save_output=True)["stdout"]
+    saved = re.search(r"all of it is in (\S+) ", out).group(1)
+    # Nor can it put a directory of its own in the place of the one the host writes, by renaming or removing it.
+    script = (f"wc -c < {saved}; (echo x > .agent-output/new) 2>/dev/null || echo output-protected; "
+              f"(rm {saved}) 2>/dev/null || echo rm-refused; "
+              "(mv .agent-output moved && mkdir .agent-output) 2>/dev/null || echo move-refused; "
+              "(rm -rf .agent-output && mkdir .agent-output) 2>/dev/null || echo remove-refused")
+    result = run(script, sandbox, policy)
+    assert result["stdout"].split() == ["20001", "output-protected", "rm-refused", "move-refused",
+                                        "remove-refused"], result
+    assert (tmp_path / saved).exists() and not (tmp_path / "moved").exists()
+    assert not (tmp_path / ".agent-output" / "new").exists()

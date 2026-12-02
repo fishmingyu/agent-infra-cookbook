@@ -23,13 +23,28 @@ dependencies are explicit and why revising a step has consequences.
 - Inherited request guards belong to their run's thread. A background worker must start a child run with its own
   hooks to execute nested calls; using the parent's captured guards refuses the call before checks or effects.
 
+## Plan mode
+
+Plan mode is not part of `Plan`: it is a [`Capabilities`](capabilities.md) rule set keyed by a mode the
+application puts in the run's context, `Capabilities(rules, principal=lambda context: context["mode"])`.
+
+| Mode | Rules |
+| --- | --- |
+| `"plan"` | Reads and searches; `write_file` and `edit_file` only to `plan.md`, its path resolved, links followed. |
+| `"build"` | Every tool. |
+
+A call a mode does not allow is refused before approval, as `operation exceeds the current capability`, and the
+handler never runs. The model cannot change the mode: it comes from the run's context, not from a call's arguments.
+The plan the model writes is markdown for a person to approve; nothing parses it into `Step`s.
+
 ## Limits
 
 Plan state is process-local and synchronous, with one owner. Revising a step does not undo its effects: use
 read-only or idempotent tools where a step may run again. There is no learned planning, search over alternative
-DAGs, automatic decomposition, rollback or durable scheduler.
+DAGs, decomposition of a task into `Step`s, rollback or durable scheduler.
 
 ## Source
 
 See [the implementation](../../agent/ext/long_running/planning.py),
-and the [offline example](../../examples/18_planning.py).
+the [offline example](../../examples/18_planning.py), and plan mode in
+[examples/72_plan_mode.py](../../examples/72_plan_mode.py).

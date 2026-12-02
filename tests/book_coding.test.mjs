@@ -225,7 +225,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   assert.equal(lesson("commands").example, "uv run python -m examples.68_commands");
   const out = python(["-m", "examples.68_commands"]);
   const calls = out.split("[tool] run_command ").slice(1);
-  const [tests, exported, killed, passed, variables] = calls;
+  const [tests, exported, search, killed, passed, variables] = calls;
   // The tests: exit 1, all of the output.
   assert.equal(thing("commands", "ask"), "python3 -B -m unittest -q test_report_export");
   assert.ok(tests.startsWith('{"command": "python3 -B -m unittest -q test_report_export"}'));
@@ -239,6 +239,16 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   assert.equal(metric(long, "kept"), `${kept} of ${printed} bytes warn`);
   assert.equal(metric(long, "exit"), "1 bad");
   assert.match(exported, /it ends: total 275, not 585\./);
+  // The cut names the file that holds all of the log; the model searches it for a row from the middle.
+  const [, file] = exported.match(/; all of it is in (\S+) \.\.\.\]/);
+  assert.equal(file, ".agent-output/<id>.stdout");
+  assert.equal(thing("commands", "result2"), `first 8,000 bytes … ${file} last 8,000 bytes`);
+  assert.equal(thing("commands", "saved"), `${file.replace("<id>", " <id>")} all ${printed} bytes`);
+  assert.equal(thing("commands", "ask5"), JSON.parse(search.split("\n")[0]).command);
+  const [, line, row] = search.match(/it ends: (\d+):exported row +(\d+)/);
+  assert.equal(thing("commands", "hit"), `row ${row}, on line ${line}`);
+  assert.deepEqual(["exit", "kept", "timed"].map((key) => metric(atEnd("commands", "Saved whole"), key)),
+    ["0 ok", "all of it", "no"]);
   // The slow test under a limit of 1 second: killed, no exit code, nothing printed.
   const limit = (text) => JSON.parse(text.split("\n")[0]).timeout;
   const slow = Number(read("examples/68_commands.py").match(/time\.sleep\((\d+)\)/)[1]);

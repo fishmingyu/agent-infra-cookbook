@@ -364,6 +364,136 @@ const capabilities = {
   ],
 };
 
+// Plan mode (examples/72_plan_mode.py). The Permissions picture with the files of a workspace in the command's place:
+// the application names the run's mode, and one rule keyed by it decides each call where it arrives. In plan mode
+// the model reads the module, its edit is refused, and it writes plan.md. The user approves the plan and the
+// application switches the mode to build; nothing else in the picture changes, and the same edit goes through.
+// A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
+const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
+const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
+  icon(toolIcon(name), "flow-tool")}${MARK.stop}${name}</span><span class="flow-row">${file}</span></div>`;
+// The mode as the application says it, and what it lets the model change.
+const modeCard = (mode, writes) => `<div class="flow-card"><span class="flow-row"><span class="player-chip actor-you">${
+  mode}</span>mode</span><span class="flow-row">${writes}</span></div>`;
+const PLAN_REST = {
+  read: hidden(SAFE.loop, SAFE.call), edit: hidden(SAFE.loop, SAFE.call), write: hidden(SAFE.loop, SAFE.call),
+  rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  refused: hidden(DOOR.permissions, SAFE.result),
+  created: hidden(PLAN.run, SAFE.result), edited: hidden(PLAN.run, SAFE.result), say: hidden(DOOR.approval, SAFE.say),
+};
+// A call comes from the loop to wait before the gate; a result goes back past it to the loop.
+const toGate = (key) => [{ [key]: { at: [PLAN.wait, SAFE.call], show: true, is: "" } },
+  { [key]: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" }];
+const back = (key) => [{ [key]: { at: [PLAN.wait, SAFE.result] } }, { [key]: hidden(SAFE.loop, SAFE.result) }];
+const planMode = {
+  title: "One Rule, Two Modes",
+  timeline: true,
+  wires: true,
+  frameMs: 1300,
+  size: [1052, 300],
+  metrics: [
+    { id: "mode", label: "Mode", start: "plan" },
+    { id: "changed", label: "Files changed", start: "none" },
+  ],
+  parts: [
+    { id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" },
+    { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
+    { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
+    { id: "tools", label: "Tools", box: [316, 84, 300, 200], top: true, as: "tools" },
+    { id: "workspace", label: "Workspace", box: [700, 84, 210, 200], top: true, outside: true },
+  ],
+  focus: [{ id: "permissions", label: "Permissions", box: [330, 118, 134, 150], labelAt: 136, family: "yours" }],
+  gates: [],
+  lanes: [
+    { label: "tool call", y: SAFE.call, from: 116, to: DOOR.permissions - 67 },
+    { id: "result", label: "result", y: SAFE.result, from: DOOR.permissions - 67, to: 116 },
+    { x: DOOR.permissions, from: 48, to: 118, plain: true },
+    { id: "read", label: "read", y: PLAN.report, from: 616, to: 700 },
+    { id: "write", label: "write", y: PLAN.plan, from: 616, to: 700 },
+  ],
+  things: {
+    plan: modeCard("plan", "writes plan.md"),
+    build: modeCard("build", "writes any file"),
+    report: there("report_export.py"),
+    reportNew: `<span class="flow-pill is-file">${MARK.done}report_export.py</span>`,
+    planFile: `<span class="flow-pill is-file">${MARK.done}plan.md</span>`,
+    read: fileCall("read_file", "report_export.py"),
+    edit: fileCall("edit_file", "report_export.py"),
+    write: fileCall("write_file", "plan.md"),
+    rebuild: fileCall("edit_file", "report_export.py"),
+    lines: `<span class="flow-pill is-result">7 lines</span>`,
+    refused: MOVED.refused,
+    created: `<span class="flow-pill is-result">created plan.md</span>`,
+    edited: `<span class="flow-pill is-result">1 line replaced</span>`,
+    say: MOVED.say,
+  },
+  stages: [
+    {
+      name: "Read",
+      frames: [
+        { caption: "The application starts the run in plan mode.", ...PLAN_REST,
+          plan: { at: [259, 31], show: true, is: "" }, build: hidden(259, 31),
+          report: { at: [PLAN.file, PLAN.report], show: true, is: "" }, reportNew: hidden(PLAN.file, PLAN.report),
+          planFile: hidden(PLAN.file, PLAN.plan), metrics: { mode: "plan", changed: "none" } },
+        { caption: "The model asks to read the module.", ...toGate("read")[0] },
+        { caption: "Plan mode allows every read.", ...toGate("read")[1] },
+        { read: { at: [PLAN.run, SAFE.call] } },
+        { active: ["read"] },
+        { caption: "Its seven lines come back.", read: { show: false }, lines: { show: true }, active: [] },
+        ...back("lines"),
+      ],
+    },
+    {
+      name: "Refuse",
+      frames: [
+        { caption: "It tries to fix the module at once.", ...toGate("edit")[0] },
+        { caption: "In plan mode an edit may reach plan.md alone.", ...toGate("edit")[1] },
+        { caption: "Permissions refuses it, and the module stays as it was.", edit: { is: "is-stopped" },
+          refused: { show: true, is: "is-stopped" }, gate: "permissions" },
+        { edit: { show: false }, ...back("refused")[0] },
+        back("refused")[1],
+      ],
+    },
+    {
+      name: "Write the plan",
+      frames: [
+        { caption: "It writes its plan instead.", ...toGate("write")[0] },
+        { caption: "The rule allows this one file.", ...toGate("write")[1] },
+        { write: { at: [PLAN.run, SAFE.call] } },
+        { active: ["write"] },
+        { caption: "The plan lands in the workspace as plan.md.", write: { show: false },
+          planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
+        { created: { show: true }, planFile: { is: "" }, active: [] },
+        ...back("created"),
+      ],
+    },
+    {
+      name: "Approve",
+      frames: [
+        { caption: "The user reads plan.md and approves it.", say: { show: true, is: "is-yes" },
+          planFile: { is: "is-read" } },
+        { caption: "The application switches the run to build mode.", plan: { show: false },
+          build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
+        { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
+      ],
+    },
+    {
+      name: "Build",
+      frames: [
+        { caption: "The model asks for the same edit.", ...toGate("rebuild")[0] },
+        { caption: "Build mode allows every tool, on every file.", ...toGate("rebuild")[1] },
+        { rebuild: { at: [PLAN.run, SAFE.call] } },
+        { active: ["write"] },
+        { caption: "The module changes, as the approved plan says.", rebuild: { show: false },
+          report: { show: false }, reportNew: { show: true, is: "is-landed" },
+          metrics: { changed: ["plan.md and report_export.py", "ok"] } },
+        { edited: { show: true }, reportNew: { is: "" }, active: [] },
+        ...back("edited"),
+      ],
+    },
+  ],
+};
+
 // Sandbox. The picture now has all three. The command that passes Permissions goes on to Approval, which asks
 // nobody: run_command needs approval only without a sandbox or with the network open (command_tool in
 // agent/tools/shell/command.py), as examples/08_safety.py --sandbox auto shows. It starts inside the sandbox, which
@@ -1288,11 +1418,14 @@ const retrieval = {
 // Each conversation runs with a Session, as examples/14_memory.py's does, so the lines are the Sessions lesson's:
 // the Loop saves what each step adds to Session, Context loads it from there, and the Loop uses Context. Session
 // stands over Context, beside Model Client, and the save line climbs between the two columns.
+// A longer conversation, the last stage's, takes the room of both: by then neither of the first two is running.
 const FACTS = { model: [20, 64, 132, 44], loop: [20, 247, 132, 44], tools: [20, 488, 132, 44],
   session: [220, 54, 132, 64], context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
-  first: [400, 20, 620, 202], second: [400, 236, 620, 222], saved: [400, 472, 620, 82] };
+  first: [400, 20, 620, 202], second: [400, 236, 620, 222], later: [400, 20, 620, 438], saved: [400, 472, 620, 122] };
 const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
 const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
+// A row of the longer conversation, `taller` pixels lower for the rows of several lines above it.
+const inLater = (row, taller = 0, show = true) => ({ at: [710, FACTS.later[1] + 58 + row * 40 + taller], show });
 // The list is one message of two lines, so it and the rows under it stand lower by half a row each.
 const inSecondAfter = (row, show = true) =>
   ({ at: [710, FACTS.second[1] + 58 + row * 40 + Math.min(row, 2) * 10], show });
@@ -1301,14 +1434,23 @@ const faded = (keys, is = "is-faint") => Object.fromEntries(keys.map((key) => [k
 // The fact as examples/14_memory.py saves it, and the heading agent/ext/memory/memory.py lists it under.
 const FACT = "The user prefers answers in one sentence.";
 const HEADING = "What you remember from earlier conversations (…):";
+// The longer conversation is examples/73_memory_flush.py's: the fact it saves before compaction, the reminder that
+// asks for it (FLUSH in agent/ext/memory/memory.py, in parts that fit a row), and the summary the next request
+// carries in place of the older turns (the runtime's SUMMARY_PREFIX, cut, then the example's summary).
+export const FLUSH_FACT = "The July receipts are in euros.";
+export const FLUSH_REMINDER = ["Older turns of this conversation will soon be", "replaced by a summary.",
+  "save it now"];
+export const FLUSH_SUMMARY = ["The earlier part", "was summarized to save space.",
+  "The user is checking the July export in parts."];
+const several = (html, lines) => html.replace('class="flow-line"', `class="flow-line is-${lines}"`);
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 574],
+  size: [1040, 614],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
-  mirrors: { detailFirst: "context", detailSecond: "context", detailMemory: "memory" },
+  mirrors: { detailFirst: "context", detailSecond: "context", detailLater: "context", detailMemory: "memory" },
   parts: [
     { id: "model", label: "Model Client", box: FACTS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: FACTS.loop, kind: "node", as: "loop" },
@@ -1318,6 +1460,7 @@ const facts = {
     { id: "memory", label: "Memory", box: FACTS.memory, kind: "store", as: "memory" },
     { id: "detailFirst", label: "Context · Conversation 1", box: FACTS.first, kind: "record", as: "context" },
     { id: "detailSecond", label: "Context · Conversation 2", box: FACTS.second, kind: "record", as: "context" },
+    { id: "detailLater", label: "Context · A longer conversation", box: FACTS.later, kind: "record", as: "context" },
     { id: "detailMemory", label: "Memory", box: FACTS.saved, kind: "record", as: "memory" },
   ],
   focus: [],
@@ -1335,7 +1478,8 @@ const facts = {
     // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
     { d: "M352 247L400 20M352 291L400 222", plain: true, of: "guideFirst" },
     { d: "M352 247L400 236M352 291L400 458", plain: true, of: "guideSecond" },
-    { d: "M352 478L400 472M352 542L400 554", plain: true },
+    { d: "M352 247L400 20M352 291L400 458", plain: true, of: "guideLater" },
+    { d: "M352 478L400 472M352 542L400 594", plain: true },
   ],
   things: {
     system: line("system", "You are a helpful assistant."),
@@ -1352,12 +1496,27 @@ const facts = {
     answer: line("assistant", "The text a model can read at once."),
     notStarted: EMPTY("Not started yet"),
     nothingSaved: EMPTY("Nothing saved yet"),
+    // The longer conversation: it starts as the second did, the user names the currency early, and the export
+    // follows in parts. The request part 4 takes past the mark ends with the reminder; the batch it brings is saved,
+    // the reminder is not. Then older turns become a summary, and the list carries both facts.
+    system3: line("system", "You are a helpful assistant."),
+    listed3: several(line("user", `${HEADING}\n[1] ${FACT}`), "two"),
+    euros: line("user", "The July receipts are all in euros."),
+    parts: EMPTY("Parts 1 to 3 of the July export, and the answers"),
+    part4: line("user", "July export, part 4, 30 lines"),
+    part5: line("user", "July export, part 5, 30 lines"),
+    reminder: several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two"),
+    listed4: several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three"),
+    call3: line("assistant", "Tool call: remember"),
+    result3: line("tool", '{"id": 2, "text": …}'),
+    fact2: passage("fact 2", FLUSH_FACT),
+    summary: several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two"),
   },
   stages: [
     {
       name: "Save a fact",
       off: ["detailSecond"],
-      hide: ["guideSecond"],
+      hide: ["guideSecond", "detailLater", "guideLater"],
       frames: [
         { caption: "A conversation starts from the system prompt.", active: ["context", "detailFirst"], about: ["system"],
           notStarted: { ...inSecond(0), is: "is-faint" }, nothingSaved: inSaved(0),
@@ -1383,7 +1542,7 @@ const facts = {
     {
       name: "New conversation",
       off: ["detailFirst"],
-      hide: ["guideFirst"],
+      hide: ["guideFirst", "detailLater", "guideLater"],
       frames: [
         { caption: "A new conversation starts: its Context has none of those messages.",
           active: ["context", "detailSecond"], ...faded(FIRST_SAID), notStarted: { show: false },
@@ -1399,7 +1558,7 @@ const facts = {
     {
       name: "Use the fact",
       off: ["detailFirst"],
-      hide: ["guideFirst"],
+      hide: ["guideFirst", "detailLater", "guideLater"],
       frames: [
         { caption: "The user asks a question.", active: ["loop", "keep", "session", "load", "context", "detailSecond"],
           listed: { is: "" }, asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
@@ -1410,6 +1569,49 @@ const facts = {
           answer: { show: true, is: "is-new" } },
         { caption: "The fact reached a conversation that never mentioned it.",
           active: ["memory", "detailMemory", "fact", "listed"], answer: { is: "" } },
+      ],
+    },
+    {
+      // examples/73_memory_flush.py: the window fills, the reminder goes out, the fact is saved, and only then do
+      // older turns become a summary.
+      name: "Before compaction",
+      hide: ["detailFirst", "detailSecond", "guideFirst", "guideSecond"],
+      frames: [
+        { caption: "A longer conversation starts, with the saved fact listed.",
+          active: ["context", "detailLater"], about: ["listed3"],
+          ...Object.fromEntries(["system", "said", "call", "result", "system2", "listed", "asked", "answer"]
+            .map((key) => [key, { show: false, is: "" }])),
+          system3: inLater(0), listed3: { ...inLater(1, 10), is: "is-new" }, euros: inLater(2, 20, false),
+          parts: inLater(3, 20, false), part4: inLater(4, 20, false), reminder: inLater(5, 30, false),
+          call3: inLater(5, 20, false), result3: inLater(6, 20, false), fact2: inSaved(1, false),
+          summary: inLater(2, 30, false), listed4: inLater(1, 20, false), part5: inLater(3, 60, false) },
+        { caption: "The user names the currency, then sends the export in parts.",
+          active: ["loop", "keep", "session", "load", "context", "detailLater"], listed3: { is: "" },
+          euros: { show: true, is: "is-new" }, parts: { show: true } },
+        { caption: "Part 4 takes the next request past 60% of the window.",
+          active: ["loop", "keep", "session", "load", "context", "detailLater"], euros: { is: "" },
+          part4: { show: true, is: "is-new" } },
+        { caption: "So that request ends with a reminder to save what is needed.",
+          active: ["context", "detailLater"], part4: { is: "" }, reminder: { show: true, is: "is-new" } },
+        { caption: "Loop sends Context to the model.",
+          active: ["context", "read", "loop", "request", "model", "detailLater"], reminder: { is: "" } },
+        { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"] },
+        { caption: "Tools saves the fact to Memory.",
+          active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], fact2: { show: true, is: "is-new" } },
+        // The reminder was part of one request: the next is built from Session, which never held it.
+        { caption: "Session keeps the call and its result, but not the reminder.",
+          active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailLater"], fact2: { is: "" },
+          reminder: { show: false }, call3: { show: true, is: "is-new" }, result3: { show: true, is: "is-new" } },
+        { caption: "Part 5 would pass 80%, so older turns become a summary.",
+          active: ["context", "session", "detailLater"],
+          ...Object.fromEntries(["euros", "parts", "part4", "call3", "result3"].map((key) => [key, { show: false }])),
+          summary: { show: true, is: "is-new" } },
+        { caption: "The next request lists both facts, and part 5 follows.",
+          active: ["memory", "list", "context", "detailMemory", "detailLater"], listed3: { show: false },
+          listed4: { show: true, is: "is-new" }, summary: { ...inLater(2, 50), is: "" },
+          part5: { show: true, is: "is-new" } },
+        { caption: "The currency outlived the turns that named it.",
+          active: ["memory", "detailMemory", "fact2", "listed4"], listed4: { is: "" }, part5: { is: "" } },
       ],
     },
   ],
@@ -2785,13 +2987,18 @@ const testloop = {
 
 // Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
 // with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
-// last 8,000 bytes. At the time limit its whole process group is killed, and the model is told it timed out; a
-// call may ask for up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log,
-// and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
+// last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent-output, in a file the cut
+// names. At the time limit its whole process group is killed, and the model is told it timed out; a call may ask for
+// up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log, a search of the
+// saved log for a row from its middle, and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
+// The saved file's name is new on every run, so the figure names it <id>, as the example prints it.
 const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
   files: [830, 20, 190, 276] };
 const inTools = [145, 120], inProc = [550, 124], gotBack = [145, 230];
 const cmdNote = (n) => [550, 224 + n * 34];
+// A file, or what comes back of one, as rows: a path too long for one pill stands on two.
+const fileCard = (tone, ...rows) =>
+  `<div class="flow-card ${tone}">${rows.map((row) => `<span class="flow-row">${row}</span>`).join("")}</div>`;
 const commands = {
   title: "One Command, Bounded",
   timeline: true,
@@ -2816,6 +3023,8 @@ const commands = {
     { id: "back", label: "result", y: 150, from: 380, to: 270, nameAt: 290 },
     // The code comes into the shell as the tests import it, so the verdict shows once it has arrived.
     { id: "reads", label: "import", y: 124, from: 830, to: 720, nameAt: 758 },
+    // The search reads the saved log from the Workspace; the row it finds shows once the line has arrived.
+    { id: "search", label: "read", y: 172, from: 830, to: 720, nameAt: 758 },
   ],
   things: {
     held: wsPill("the code, its tests", "is-there"),
@@ -2825,7 +3034,11 @@ const commands = {
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · all of its output", "is-result"),
     noisy: wsPill("2,000,000 bytes of log"),
-    result2: wsPill("first 8,000 … last 8,000", "is-result"),
+    result2: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes"),
+    saved: fileCard("is-file", ".agent-output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
+    ask5: command("grep -n -w 50000", ".agent-output/&lt;id&gt;.stdout"),
+    hit: wsPill("row 50000, on line 50001"),
+    result5: wsPill("exit 0 · the row, all of it", "is-result"),
     ask3: command("python3 -B -m unittest", "-q test_slow_export", "timeout 1"),
     slow: wsPill("the slow test: 2 s"),
     killed: wsPill("killed at 1 s", "is-file"),
@@ -2840,8 +3053,8 @@ const commands = {
       frames: [
         { caption: "The model asks to run the tests.",
           ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
-            result2: gotBack, ask3: inTools, slow: inProc, killed: inProc, result3: gotBack, ask4: inTools,
-            done: inProc, result4: gotBack }),
+            result2: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
+            slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc, result4: gotBack }),
           ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
         { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
           stdin: { show: true }, active: ["start"] },
@@ -2864,11 +3077,25 @@ const commands = {
       ],
     },
     {
+      name: "Saved whole",
+      frames: [
+        { caption: "All 2,000,000 bytes are saved in a file, and the cut names it.", saved: { show: true },
+          active: [] },
+        { caption: "The model searches that file for a row from the middle.", result2: { show: false },
+          ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { ask5: { at: inProc }, active: ["start"] },
+        { caption: "The search reads the saved log, and the row is there.", ask5: { show: false }, hit: { show: true },
+          active: ["search"] },
+        { caption: "The row comes back, all of it.", hit: { show: false }, result5: { show: true }, active: ["back"],
+          metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
+      ],
+    },
+    {
       name: "Too slow",
       tag: "problem",
       frames: [
-        { caption: "The model runs the slow test and gives it 1 second.", result2: { show: false }, ask3: { show: true },
-          active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { caption: "The model runs the slow test and gives it 1 second.", result5: { show: false },
+          ask3: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { ask3: { at: inProc }, active: ["start"] },
         { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },
         { caption: "At 1 second its whole process group is killed.", slow: { show: false }, down: ["proc"],
@@ -3415,9 +3642,10 @@ const finalState = {
   ],
 };
 
-const FLOWS = { hooks, safety, mcp, capabilities, sandbox, injection, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
-  testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene, "final-state": finalState };
+const FLOWS = { hooks, safety, mcp, capabilities, planning: planMode, sandbox, injection, output, sessions, branches,
+  compaction, retrieval, memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget,
+  tracing, workspace, testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene,
+  "final-state": finalState };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

@@ -291,17 +291,19 @@ export function lessonResourcesMarkup(lesson) {
 
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
-  let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id)
-    : primary.querySelector(".flow") ? mountFlow(primary, id) : null;
+  // A lesson may play a diagram and a flow, as Plans & Verification plays its plan, then plan mode: each runs alone.
+  const diagram = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
+  const flow = primary.querySelector(".flow") ? mountFlow(primary, id) : null;
+  let replayed = null;
   mountSwarmSlots(primary);
   mountSearchDemo(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
-    release?.();
+    replayed?.();
     const slot = replay.lastElementChild;
     slot.innerHTML = replay.open ? lessonDiagramMarkup(id) : "";
-    release = replay.open ? mountLessonDiagram(slot, id) : null;
+    replayed = replay.open ? mountLessonDiagram(slot, id) : null;
   });
   // The Run trace is an entry under Go deeper; opening it plays the run under the two lists.
   const trace = root.querySelector(".lesson-run-trace");
@@ -314,5 +316,5 @@ export function mountLessonResources(root, id) {
     if (open) mountPlayer(trace);
     else stopPlayer();
   });
-  return () => release?.();
+  return () => { diagram?.(); flow?.(); replayed?.(); };
 }

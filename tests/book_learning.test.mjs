@@ -330,7 +330,8 @@ test("the runtime map links every question", () => {
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "injection", "discovery", "coordination", "durable", "approvals", "tracing", "workspace",
+     "capabilities", "sandbox", "injection", "discovery", "coordination", "planning", "durable", "approvals", "tracing",
+     "workspace",
      "testloop", "commands", "checkpoints", "trajectory", "final-state", "budget", "optimize", "experience"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.

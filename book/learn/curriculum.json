@@ -163,13 +163,26 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation.",
-      "concepts": [],
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation. A project’s own rules, in its **AGENTS.md**, join it there.",
+      "concepts": [
+        {
+          "title": "The project’s file",
+          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file once and joins it to the system prompt **under a heading that names it**. It holds for everyone on the project; **Saved Facts** are what the model keeps for one person."
+        },
+        {
+          "title": "Whose orders",
+          "text": "The file speaks with **the system prompt’s authority**, so a repository you did not write can give the model orders. Read it only from a workspace you trust: the CLI’s **--no-project-instructions** leaves it out."
+        }
+      ],
       "source": "agent/loop.py",
       "code": [
+        "agent/runtime.py::join_project_instructions",
         "agent/loop.py::Request.chat_messages"
       ],
       "codeSteps": {
+        "The rules": [
+          "return \"\\n\\n\".join(part for part in (system_prompt, f\"{PROJECT_HEADING}\\n{instructions}\") if part)"
+        ],
         "Turn 1": [
           "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
         ],
@@ -765,7 +778,12 @@
       "summary": "Send a summary in place of old turns before the conversation outgrows the window.",
       "minutes": 6,
       "takeaway": "Before a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "What a summary drops",
+          "text": "A fact only a **later conversation** needs can drop out of the summary. [Saved Facts](#/lesson/memory/0) reminds the model to **save it first**."
+        }
+      ],
       "source": "agent/context/compaction.py",
       "code": [
         "agent/context/compaction.py::marker_from_summary",
@@ -1718,12 +1736,17 @@
         {
           "title": "One of four layers",
           "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. Memory is the notes and that top layer at once: every saved fact is listed, so the list has to stay short."
+        },
+        {
+          "title": "Save before compaction",
+          "text": "A summary keeps what **this conversation** needs, not what a later one will. As the window nears the point where compaction starts, **one request ends with a reminder**, and the model can save a fact first."
         }
       ],
       "source": "agent/ext/memory/memory.py",
       "code": [
         "agent/ext/memory/memory.py::Memory.remember",
-        "agent/ext/memory/memory.py::_ShowFacts.before_request"
+        "agent/ext/memory/memory.py::_ShowFacts.before_request",
+        "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
       "codeSteps": {
         "Save a fact": [
@@ -1737,6 +1760,13 @@
             "listed = _listing(self.memory",
             "return replace(request, messages=[listed, *request.messages])"
           ]
+        ],
+        "Before compaction": [
+          [
+            "mark = self.at * window",
+            "if _size(request, request.messages) < mark or _size(request, _before_latest(request.messages)) >= mark:"
+          ],
+          "return replace(request, messages=[*request.messages, {\"role\": \"user\", \"content\": FLUSH}])"
         ]
       },
       "doc": "docs/phase6-context-engineering.md",
@@ -3883,7 +3913,7 @@
       "group": "long-running",
       "title": "Plans & Verification",
       "short": "Plans & Verification",
-      "summary": "The app supplies a plan and verifies each result against a rule.",
+      "summary": "The model writes a plan in plan mode; the app verifies each step against a rule.",
       "resources": [
         {
           "kind": "comparison",
@@ -3913,10 +3943,13 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "flow"
         }
       ],
       "minutes": 10,
-      "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run.",
+      "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run. Plan mode needs no planner: **one permission rule** lets the model change only the plan until a person approves.",
       "concepts": [
         {
           "title": "Before any tool runs",
@@ -3929,12 +3962,18 @@
         {
           "title": "Earlier effects",
           "text": "Revising a step **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
+        },
+        {
+          "title": "Plan mode",
+          "text": "One **permission rule**, keyed by the mode the app sets: the model reads anything and writes only **plan.md**. Once a person approves, the next run is in **build** mode."
         }
       ],
       "source": "agent/ext/long_running/planning.py",
       "code": [
         "agent/ext/long_running/planning.py::Plan.execute",
-        "agent/ext/long_running/planning.py::Plan.revise"
+        "agent/ext/long_running/planning.py::Plan.revise",
+        "examples/72_plan_mode.py::plan_mode",
+        "examples/72_plan_mode.py::only_the_plan"
       ],
       "codeSteps": {
         "Date Checks": [
@@ -3965,6 +4004,23 @@
             "usable = execution.failed is False",
             "verified = usable and self.verify("
           ]
+        ],
+        "Read": [
+          "\"plan\": {\"read_file\": anything, \"search_files\": anything,"
+        ],
+        "Refuse": [
+          "\"write_file\": only_the_plan, \"edit_file\": only_the_plan},",
+          "return (workspace / arguments[\"path\"]).resolve() == workspace / \"plan.md\""
+        ],
+        "Write the plan": [
+          "\"write_file\": only_the_plan, \"edit_file\": only_the_plan},",
+          "return (workspace / arguments[\"path\"]).resolve() == workspace / \"plan.md\""
+        ],
+        "Approve": [
+          "return Capabilities(rules, principal=lambda context: context[\"mode\"])"
+        ],
+        "Build": [
+          "\"build\": {tool.name: anything for tool in tools}"
         ]
       },
       "doc": "docs/phase10-planning.md",
@@ -3987,6 +4043,12 @@
           "title": "Claude Code: a script holds the plan",
           "note": "Orchestrate subagents at scale with dynamic workflows",
           "href": "https://code.claude.com/docs/en/workflows"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: plans without editing project files",
+          "note": "Agents",
+          "href": "https://opencode.ai/docs/agents/"
         }
       ],
       "path": "core",
@@ -4956,10 +5018,14 @@
       "group": "coding",
       "title": "Commands & Tests",
       "short": "Commands & Tests",
-      "summary": "Run one command in the sandbox, with a time limit and bounded output.",
+      "summary": "Run one command in the sandbox with a time limit; long output is cut and saved whole.",
       "minutes": 6,
-      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back.",
+      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back. The rest is not lost: the cut **names a file that holds all of it**, which the model can search.",
       "concepts": [
+        {
+          "title": "The cut names a file",
+          "text": "A stream past 16,000 bytes is also saved whole in the workspace’s **.agent-output**, and only the newest 20 files are kept. The runtime writes there outside the sandbox, so bubblewrap and Docker mount the directory read-only: commands can read the files but **not change, remove or rename** them. Seatbelt refuses every write under its path."
+        },
         {
           "title": "Ending kills its process group",
           "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too. A process that leaves the group with **setsid** survives that, unless the sandbox stops it too, as bubblewrap and Docker do."
@@ -4971,7 +5037,9 @@
       ],
       "source": "agent/tools/shell/command.py",
       "code": [
-        "agent/tools/shell/command.py::run"
+        "agent/tools/shell/command.py::run",
+        "agent/tools/shell/command.py::_Capture._save",
+        "agent/tools/shell/command.py::_Capture.text"
       ],
       "codeSteps": {
         "Start": [
@@ -4986,8 +5054,20 @@
           ]
         ],
         "Long output": [
-          "stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)",
-          "\"stdout\": stdout.text()"
+          "stdout, stderr = _Capture(process.stdout, saved, \"stdout\")",
+          "\"stdout\": stdout.text()",
+          "omitted = self.total - len(self.head) - len(self.tail)"
+        ],
+        "Saved whole": [
+          "saved = policy.workspace if save_output",
+          [
+            "if self.file is None:",
+            "chunk = self.head + self.tail + chunk"
+          ],
+          [
+            "if self._thread.is_alive():",
+            "where = f\"; its first {self.saved} bytes are in {self.path}\""
+          ]
         ],
         "Too slow": [
           "expired = _wait(process, timeout)",

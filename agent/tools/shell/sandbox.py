@@ -108,12 +108,16 @@ class Sandbox:
 # a socket; the seccomp filter does, and hiding these directories is a second layer.
 HIDDEN_DIRS = (Path("/run"), Path("/var/run"), Path("/mnt/wslg"))
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # never one found on PATH, where another program could stand in
-# Files a writable workspace keeps read-only, because something outside the sandbox runs or
-# loads them: git hooks and config, shell profiles, editor tasks, agent and MCP configuration.
-# sandbox-runtime's always-blocked paths, with Codex's .codex; all of .git, as in Codex.
+# Where run_command saves a stream it cuts: one name at the workspace's top, so that under bubblewrap and Docker it
+# is a mount point itself, which a command can neither rename nor swap for a directory of its own.
+OUTPUT_DIR = ".agent-output"
+# Files a writable workspace keeps read-only, because something outside the sandbox runs, loads
+# or writes them: git hooks and config, shell profiles, editor tasks, agent and MCP configuration,
+# and the output run_command saves. sandbox-runtime's always-blocked paths, with Codex's .codex;
+# all of .git, as in Codex.
 PROTECTED = (".git", ".codex", ".vscode", ".idea", ".claude/commands", ".claude/agents", ".mcp.json",
              ".gitconfig", ".gitmodules", ".ripgreprc", ".bashrc", ".bash_profile", ".zshrc", ".zprofile",
-             ".profile")
+             ".profile", OUTPUT_DIR)
 HELPERS = Path(__file__).parent  # bridge.py and seccomp.py, which bubblewrap runs before the command
 BRIDGE = HELPERS / "bridge.py"
 SECCOMP = HELPERS / "seccomp.py"

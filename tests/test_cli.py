@@ -6,7 +6,9 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import select
+import shlex
 import subprocess
 import sys
 import time
@@ -100,6 +102,30 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
                for request in requests)
     assert [m["content"] for m in requests[2]["messages"] if m["role"] == "user"] == [
         "Compute 2 + 3.", "Add 3 to the previous result."]
+
+
+@pytest.mark.parametrize("flag, sent", [([], "CLI system prompt\n\nProject instructions, from AGENTS.md:\nUse pytest."),
+                                        (["--no-project-instructions"], "CLI system prompt")])
+def test_the_workspace_agents_file_joins_the_system_prompt_unless_left_out(flag, sent, tmp_path, monkeypatch,
+                                                                         capsys):
+    (tmp_path / "system.md").write_text("CLI system prompt", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("Use pytest.\n", encoding="utf-8")
+    requests = []
+    respond = session_chat()
+    def chat(**kwargs):
+        requests.append(deepcopy(kwargs))
+        return respond(**kwargs)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--system-prompt", str(tmp_path / "system.md"), *flag]) == 0
+    assert all(request["messages"][0] == {"role": "system", "content": sent} for request in requests)
+    assert ("Project instructions: " in capsys.readouterr().out) is not bool(flag)
+
+
+def test_an_agents_file_too_large_to_send_stops_the_cli(tmp_path, capsys):
+    (tmp_path / "AGENTS.md").write_bytes(b"x" * 40_000)
+    assert main([]) == 1
+    assert "AGENTS.md is over 32,768 bytes" in capsys.readouterr().err
 
 
 def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys):
@@ -797,6 +823,50 @@ def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, caps
     assert "pypi.org, *.github.com" in tool["function"]["description"]
 
 
+def test_a_long_output_is_saved_in_the_workspace_and_named(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
+    requests = []
+    replies = command_reply(f"{shlex.quote(sys.executable)} -c \"print('x' * 20000)\"")
+    monkeypatch.setattr("agent.model.client.chat_stream",
+                        lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Print a lot.\n/exit\n"))
+    assert main(["--workspace", str(tmp_path)]) == 0
+    tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
+    assert "the whole stream is saved in .agent-output in the workspace" in tool["function"]["description"]
+    result = json.loads(next(m["content"] for m in requests[1]["messages"] if m["role"] == "tool"))
+    saved = re.search(r"all of it is in (\S+) ", result["stdout"]).group(1)
+    assert (tmp_path / saved).read_text() == "x" * 20000 + "\n"
+
+
+@pytest.mark.parametrize("blocked", ["read-only", "a file in the way", "hidden"])
+def test_without_room_for_saved_output_commands_still_run_and_say_so(blocked, tmp_path, monkeypatch, capsys):
+    workspace = tmp_path / "project"  # the session database stays in tmp_path, which remains writable
+    workspace.mkdir()
+    if blocked == "read-only":
+        if os.geteuid() == 0:
+            pytest.skip("root writes a read-only directory")
+        workspace.chmod(0o555)
+    elif blocked == "a file in the way":
+        (workspace / ".agent-output").write_text("not a directory\n")
+    hidden = ["--deny-read", str(workspace / ".agent-output")] if blocked == "hidden" else []
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
+    requests = []
+    replies = command_reply(f"{shlex.quote(sys.executable)} -c \"print('x' * 20000)\"")
+    monkeypatch.setattr("agent.model.client.chat_stream",
+                        lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Print a lot.\n/exit\n"))
+    try:
+        assert main(["--workspace", str(workspace), *hidden]) == 0
+    finally:
+        workspace.chmod(0o755)
+    out = capsys.readouterr().out
+    assert "Long command output is cut without being saved: " in out and ".agent-output" in out
+    tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
+    assert "the whole stream is saved" not in tool["function"]["description"]
+    result = json.loads(next(m["content"] for m in requests[1]["messages"] if m["role"] == "tool"))
+    assert "\n[... 4001 bytes omitted ...]\n" in result["stdout"]
+
+
 def test_hidden_paths_are_announced(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
@@ -985,7 +1055,9 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("I am Ada.\ny\n/exit\n"))
     assert main(["--memory", str(memory)]) == 0
     out = capsys.readouterr().out
-    assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
+    assert (f"Memory {memory}: 0 saved; each save needs approval; "
+            "a reminder to save comes at 70% of the context window") in out
+    assert "Approve tool 1? [y/N] " in out
     seen = []
     def answer(messages, **kwargs):
         seen.append([message for message in messages if message["role"] != "system"][0]["content"])  # the list

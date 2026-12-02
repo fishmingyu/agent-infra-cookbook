@@ -376,8 +376,85 @@ IDs are never reused after deletion, including after a reload, so a delayed
 
 A saved fact reaches every later conversation, so text the model read in a web page
 or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
-save ask first, as `python -m agent --memory memory.json` does. The file is
+save ask first, as `python -m agent --memory memory.json` does; that command also
+reminds the model to save at 70% of the window, as
+[Save before compaction](#save-before-compaction) describes. The file is
 plain JSON: read it, and edit it when the agent is not running.
+
+## Save before compaction
+
+A [compaction](phase4-context.md#compact-a-long-conversation) replaces older
+turns with a summary. The summary keeps what this conversation needs to go on,
+not what a later one will need, so a fact said early, such as the currency of a
+set of receipts, can be left out of it. `memory.flush_reminder(at)` gives the
+model one chance to save such a fact first:
+
+```python
+agent = Agent(tools=memory.tools(), hooks=[memory.hook(), memory.flush_reminder(0.6)],
+              context_window=200_000, compact_at=0.8)
+```
+
+The first request that reaches `at` of the model's context window, 60% here,
+ends with one more message:
+
+```text
+user    Older turns of this conversation will soon be replaced by a summary. If they hold a fact a later
+        conversation will need, save it now with remember; if not, carry on.
+```
+
+Run `uv run python -m examples.73_memory_flush`. Memory holds the fact
+`examples/14_memory.py` saved. In a longer conversation the user says the July
+receipts are in euros, and the model only notes it. Then the export arrives in
+parts, in a window of 2,000 tokens:
+
+```text
+you: July export, part 4, 30 lines
+  request: 1,323 of 2,000 tokens (66%)
+  reminder: older turns will soon be replaced by a summary
+  request: 1,423 of 2,000 tokens (71%)
+  saved: 'The July receipts are in euros.'
+  answer: Saved. Part checked.
+you: July export, part 5, 30 lines
+  request: 1,676 of 2,000 tokens (84%)
+  compaction: older turns become a summary
+  request: 645 of 2,000 tokens (32%)
+  listed: [1] The user prefers answers in one sentence. · [2] The July receipts are in euros.
+```
+
+The request past 60% carries the reminder, and the model saves the fact. The
+next one would pass 80%, so older turns become a summary first. The summary
+leaves out the currency, but the saved fact is listed from the first request
+after it, and at the start of the next conversation.
+
+- **Measured as compaction measures.** A request's size is its estimate,
+  corrected by `run.context_ratio` and `run.context_offset`, as the provider's
+  reported tokens set them, plus the output cap it asks for with `max_tokens`
+  or `max_completion_tokens`, which the API counts toward the window.
+- **Once between compactions.** A request reaches the mark first when the
+  request before it, its messages without the last answer and what followed it,
+  stayed under. The conversation only grows until a compaction shrinks it, so
+  that happens once in each stretch between compactions, in whichever run it
+  falls, and the hook keeps nothing between requests.
+- **Part of one request.** The reminder goes last, so the prefix a provider
+  caches stays as it was, and it is never stored. A recovery request, which
+  sends nothing, and a model whose window is unknown get none. It works the same
+  beside `memory.hook()` and with `Agent(extensions=[memory])`.
+- **It takes a turn.** The model answers the reminder with a call, which counts
+  against `max_turns`: a save on a run's last allowed turn ends the run with
+  `MaxTurnsExceeded`.
+
+The mark is soft. One addition that takes a conversation past both marks at
+once, such as a long tool result, is compacted before any request carries the
+reminder, so leave room between `at` and `compact_at`. And the request before
+is measured with the newest correction: where the provider's reported tokens
+move it across the mark, the reminder is skipped, or comes a second time. The model may also save
+nothing, or the wrong thing; with `needs_approval` each save still asks first.
+OpenClaw runs the same kind of flush once a conversation crosses a soft threshold
+below its compaction threshold, 4,000 tokens below by default, as a silent turn
+of its own rather than a line at the end of the next request. That turn works on
+a private copy of the conversation, so its prompt never enters the transcript, and
+the session records one flush per compaction
+([Silent turns and the memory flush](https://github.com/openclaw/openclaw/blob/ff7ee0997db95799834d35aeac91d9cf889e92b9/docs/reference/session-management-compaction/housekeeping.md)).
 
 ## Where saved facts sit among memory's layers
 
@@ -402,6 +479,11 @@ the reasons the top layer has to stay small: what it injects is paid for on
 every request, a wrong note is carried into every session, and a note that is
 loaded is not always acted on. As it notes, Claude Code's auto memory loads only
 the first 200 lines or 25 KB of `MEMORY.md`, an index of what is kept elsewhere.
+
+The injected layer has a second source, one no model writes: a project's
+[AGENTS.md](phase3-agent-loop.md#the-projects-instructions), which people keep
+with the code and the CLI joins to the system prompt. It holds for everyone who
+works on the project; saved facts are what the model keeps for one person.
 
 Who decides what is worth keeping? The article compares fixed rules with the
 model's own judgment. For its stronger models, saying that a memory folder was
@@ -432,6 +514,7 @@ summarize one conversation's older turns for that same conversation.
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |
 | Facts saved with `remember` | every later conversation of their scope | `Memory` |
+| A reminder to save facts before a compaction | one request | `Memory.flush_reminder` |
 | Summaries of older turns | the history, as a marker | compaction |
 
 Hooks never add entries to the history themselves. An entry the runtime adds

@@ -312,6 +312,28 @@ def test_memory_example_lists_a_saved_fact_in_the_next_conversation_until_it_is_
     assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
 
+
+def test_memory_flush_example_saves_the_fact_before_compaction_replaces_its_turn(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.73_memory_flush"])
+    runpy.run_module("examples.73_memory_flush", run_name="__main__")
+    out = capsys.readouterr().out
+    turns = out.split("you: ")[1:]
+    first, euros = "[1] The user prefers answers in one sentence.", "[2] The July receipts are in euros."
+    assert f"listed: {first}\n" in turns[0] and "answer: Noted." in turns[0]  # said, not saved
+    assert all("reminder:" not in turn for turn in turns[:4])  # under 60% of the window
+    assert turns[4].splitlines()[1:6] == [
+        "  request: 1,323 of 2,000 tokens (66%)", "  reminder: older turns will soon be replaced by a summary",
+        "  request: 1,423 of 2,000 tokens (71%)", "  saved: 'The July receipts are in euros.'",
+        "  answer: Saved. Part checked."]
+    # Past 80%: older turns become a summary, and from then on the saved fact is listed.
+    assert turns[5].splitlines()[1:5] == [
+        "  request: 1,676 of 2,000 tokens (84%)", "  compaction: older turns become a summary",
+        "  request: 645 of 2,000 tokens (32%)", f"  listed: {first} · {euros}"]
+    assert "reminder:" not in turns[5] and out.count("reminder:") == 1
+    assert "compaction, assistant" in out  # the session keeps every message and adds the summary
+    assert turns[6].splitlines()[2:] == [f"  listed: {first} · {euros}", "  answer: I will add it up in euros."]
+
+
 def test_retrieval_example_finds_the_newest_save_of_a_key_or_nothing(monkeypatch, capsys):
     monkeypatch.setattr('sys.argv', ['examples.19_retrieval'])
     runpy.run_module('examples.19_retrieval', run_name='__main__')
@@ -374,6 +396,15 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                     'run_step compare: verified, totals 18,240 and 18,240\n'
                     'verification history: a failed, b verified, a verified, compare verified\nrevisions: 1\n'
                     'answer: A and B agree: July to September spend was $18,240.\n'),
+    ('72_plan_mode', 'plan   read_file report_export.py: allowed\n'
+                     'plan   edit_file report_export.py: refused: operation exceeds the current capability\n'
+                     'plan   write_file plan.md: allowed\nplan   answer: The plan is in plan.md.\n'
+                     'plan.md, which the person reads and approves:\n'
+                     '  1. total() starts at expenses[1:], so it leaves out the first expense: sum every expense.\n'
+                     '  2. Leave reminders() as it is: it skips the first expense on purpose.\n'
+                     'build  read_file plan.md: allowed\nbuild  edit_file report_export.py: allowed\n'
+                     'build  answer: total() now adds every expense; reminders() is unchanged.\n'
+                     'total() now: return sum(expense["amount"] for expense in expenses)\n'),
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0\n'
@@ -649,12 +680,13 @@ def test_durable_background_summary_recovers_publication_without_repeating_its_p
         'retained later entries: 2\n')
 
 
-def test_system_prompt_example_sends_the_current_rule_and_stores_no_system_message(capsys):
+def test_system_prompt_example_sends_the_rule_and_the_project_file_and_stores_no_system_message(capsys):
     from importlib import import_module
     import_module('examples.47_system_prompt').main(['--offline'])
     assert capsys.readouterr().out.splitlines() == [
-        'system:    Answer in one sentence.', 'user:      What is a context window?',
-        'request:   system, user', 'assistant: The text a model can read at once.',
+        'system:    Answer in one sentence.', 'AGENTS.md: Count text in tokens.',
+        'user:      What is a context window?',
+        'request:   system, user', 'assistant: The tokens a model reads at once.',
         'user:      And what is a token?',
         'request:   system, user, assistant, user', 'assistant: A piece of a word the model reads.',
         'session:   user, assistant, user, assistant']
@@ -754,14 +786,19 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
     runpy.run_module("examples.68_commands", run_name="__main__")
     out = capsys.readouterr().out
     calls = out.split("[tool] run_command ")[1:]
-    assert len(calls) == 5
-    tests, export, killed, passed, variables = calls
+    assert len(calls) == 6
+    tests, export, search, killed, passed, variables = calls
     # The failing tests come back whole.
     assert "exit code 1, timed out: no" in tests and "FAILED (failures=1)" in tests and "all of it" in tests
-    # 2,000,000 bytes of log: the first and last 8,000 come back, with the wrong total at the end.
+    # 2,000,000 bytes of log: the first and last 8,000 come back, with the wrong total at the end, and the cut
+    # names the file that holds all of it.
     assert "exit code 1, timed out: no" in export
-    assert "stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted ...]" in export
+    assert ("stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted; "
+            "all of it is in .agent-output/<id>.stdout ...]") in export
     assert "it ends: total 275, not 585." in export
+    # The model searches that file for a row from the middle the cut left out.
+    assert search.startswith('{"command": "grep -n -w 50000 .agent-output/<id>.stdout"}')
+    assert "exit code 0, timed out: no\n     stdout: 26 bytes, all of it; it ends: 50001:exported row  50000" in search
     # The slow test needs 2 seconds: under a limit of 1 it is killed and nothing it printed comes back.
     assert killed.startswith('{"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}')
     assert "exit code none, timed out: yes\n     stdout: nothing\n     stderr: nothing" in killed

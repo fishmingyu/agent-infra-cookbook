@@ -212,17 +212,24 @@ test("the messages film sends only what the app puts in the request", () => {
   assert.equal(alone.at(-1).counter.value, "1 / 4");
 });
 
-test("the system film puts one rule in front of each request and never in the session", () => {
+// The system message the film's requests carry: the rule, then the project's AGENTS.md under its heading.
+const BOTH = "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens.";
+
+test("the system film puts the rule and the project's file in front of each request and never in the session", () => {
   const all = run("system");
   const posts = all.filter((e) => e.label.startsWith("chat("));
   assert.equal(posts.length, 2);
   for (const post of posts) {
+    // One system message carries both rules, the project's under the heading join_project_instructions writes.
     const [head, ...rest] = post.bars.request;
-    assert.equal(head.actor, "runtime", "the rule is the first segment of the request, in the app's color");
-    assert.equal(head.label, "one sentence");
-    assert.equal(head.message.content, "Answer in one sentence.");
+    assert.equal(head.actor, "runtime", "the rules are the first segment of the request, in the app's color");
+    assert.equal(head.label, "rule + AGENTS.md");
+    assert.equal(head.message.content, BOTH);
     assert.deepEqual(labels(rest), labels(post.bars.kept));
   }
+  // The project's file is read once, after the rule and before the first question.
+  assert.equal(all.findIndex((e) => e.label.startsWith("AGENTS.md · ")), 1);
+  assert.equal(all.filter((e) => e.label.startsWith("AGENTS.md · ")).length, 1);
   // The rule is never stored: no state of the session holds it.
   for (const e of all) assert.ok(e.bars.kept.every((m) => m.actor !== "runtime"), e.label);
   assert.equal(all.at(-1).bars.kept.length, 4);
@@ -238,12 +245,15 @@ test("the system film puts one rule in front of each request and never in the se
 
 test("the system film's Request bar holds only what chat() sent, and its panel previews the next request", () => {
   const all = run("system");
-  // Each message stands on two lines, its role and then its content.
+  // Each message starts on its role's line; its content goes on in strings Python joins, one a line.
   const messagesOf = (view) => {
-    const lines = view.code.slice(2, -1);
-    return lines.filter((_, at) => at % 2 === 0).map((line, at) => JSON.parse((line + lines[2 * at + 1]).replace(/,$/, "")));
+    const lines = view.code.slice(view.code.indexOf("request = [") + 1, -1);
+    const texts = lines.reduce((all, line) =>
+      (line.startsWith("  {") ? [...all, line] : [...all.slice(0, -1), all.at(-1) + line]), []);
+    return texts.map((text) => JSON.parse(text.replace(/"\s+"/g, "").replace(/,$/, "")));
   };
   const rule = { role: "system", content: "Answer in one sentence." };
+  const both = { role: "system", content: BOTH };
   // Every row is a line the program runs: none stands for the figure's own panel.
   assert.ok(all.every((e) => Number.isInteger(e.line)), "every row marks a line of the code");
   assert.ok(!all.some((e) => /not sent|preview/.test(e.label)));
@@ -254,7 +264,8 @@ test("the system film's Request bar holds only what chat() sent, and its panel p
     if (e.view.title === "Next request preview") {
       // Before a send, the bar is empty, as Message History's is, and the panel shows what the app would send now.
       assert.deepEqual(e.bars.request, [], e.label);
-      assert.deepEqual(messagesOf(e.view), [rule, ...e.bars.kept.map((m) => m.message)], e.label);
+      const first = all.indexOf(e) === 0 ? rule : both;
+      assert.deepEqual(messagesOf(e.view), [first, ...e.bars.kept.map((m) => m.message)], e.label);
     } else {
       assert.equal(e.view.title, "Sent request");
       assert.deepEqual(messagesOf(e.view), e.bars.request.map((m) => m.message), e.label);

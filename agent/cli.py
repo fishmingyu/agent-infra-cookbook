@@ -20,7 +20,7 @@ from agent.ext.memory.memory import Memory
 from agent.ext.scale.skills import Catalog
 from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
-from agent.runtime import load_system_prompt
+from agent.runtime import PROJECT_FILE, join_project_instructions, load_system_prompt, project_instructions
 from agent.tools import DEFAULT_TOOLS_PATH
 from agent.mcp import McpError, McpServers
 from agent.tools.shell import command as shell_command
@@ -34,6 +34,7 @@ except ImportError:  # unavailable on Windows
 
 COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/prompt", "/exit")
 LISTED_SESSIONS = 10  # conversations /session lists
+FLUSH_AT = 0.7  # share of the context window at which --memory reminds the model to save, below compact_at
 
 
 def _command(line: str) -> str | None:
@@ -385,6 +386,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
     parser.add_argument("--system-prompt", type=Path, help="replace the default system prompt file")
+    parser.add_argument("--project-instructions", action=argparse.BooleanOptionalAction, default=True,
+                        help=f"add the workspace's {PROJECT_FILE} to the system prompt (default); it speaks with "
+                             f"the system prompt's authority, so --no-project-instructions leaves out the file of a "
+                             f"repository you do not trust")
     storage = parser.add_mutually_exclusive_group()
     storage.add_argument("--session", type=Path,
                          help="load a JSON snapshot and save it after each request")
@@ -490,6 +495,11 @@ class _Setup:
 def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     """The agent the options describe: the registered tools, run_command, MCP tools, memory and subagents."""
     system_prompt = load_system_prompt(args.system_prompt)
+    if args.project_instructions:  # read once, so every request starts with the same text for the prompt cache
+        instructions = project_instructions(args.workspace)
+        system_prompt = join_project_instructions(system_prompt, instructions)
+        if instructions:
+            print(f"Project instructions: {args.workspace.resolve() / PROJECT_FILE} joins the system prompt")
     client = Client(limits=read_limits(args.models))
     tools = list(ToolRegistry.from_file(args.tools if args.tools is not None else DEFAULT_TOOLS_PATH))
     if shell_command.AVAILABLE:
@@ -497,8 +507,16 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
                         domains=tuple(args.allow_domain),
                         deny_read=tuple(path.expanduser().absolute() for path in args.deny_read))
         setup.sandbox = choose(args.sandbox, docker_image=args.docker_image)
-        tools.append(shell_command.command_tool(setup.sandbox, policy))
+        unsaved = None
+        try:
+            tool = shell_command.command_tool(setup.sandbox, policy, save_output=True)
+        except (OSError, ValueError) as error:  # the workspace has no room for saved output, or hides it
+            tool = shell_command.command_tool(setup.sandbox, policy)  # a policy refused for itself raises again
+            unsaved = error
+        tools.append(tool)
         print(_sandbox_status(setup.sandbox, policy))
+        if unsaved is not None:
+            print(f"Long command output is cut without being saved: {unsaved}.")
     else:
         print("run_command is not available on Windows.")
     hooks, extensions = [], []
@@ -519,7 +537,9 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
         extensions.append(memory)
-        print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
+        hooks.append(memory.flush_reminder(FLUSH_AT))
+        print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval; "
+              f"a reminder to save comes at {FLUSH_AT:.0%} of the context window")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
                 "client": client, "summary_model": args.summary_model,
                 "compact_while_running": args.compact_while_running,

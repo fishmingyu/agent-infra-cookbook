@@ -33,6 +33,9 @@ from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
+PROJECT_FILE = "AGENTS.md"  # the project's instructions, a name Codex, OpenCode and Pi also read
+PROJECT_HEADING = f"Project instructions, from {PROJECT_FILE}:"
+MAX_PROJECT_FILE = 32 * 1024  # bytes: the file goes in every request, so a larger one is refused, not sent
 BELIEVED_FROM = 0.4  # reported per estimated tokens: below this, as when OpenRouter silently compresses, no report
 CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds around its messages skews the ratio
 
@@ -340,7 +343,7 @@ class Agent:
         if isinstance(session, ToolCheckpoint):  # its journal guards every run, so no entry point skips it
             options.setdefault("checkpoint", session)
         hooks = list(options.pop("hooks", self.hooks))
-        control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks),
+        control = (_ContextControl(self, session, client, output_tokens(options), defer_tools=bool(hooks),
                                    background=self.compact_while_running and (compact_after_run or
                                                                             self.summary_driver is not None),
                                    cancel=options.get('cancel'))
@@ -880,7 +883,7 @@ class _ContextControl:
             if window is None or window in self.gave_up:
                 return None
             added = (self._calibrated(hooked + definitions - self.definitions)
-                     + _output_tokens(request.params) - self.output)
+                     + output_tokens(request.params) - self.output)
             if (added <= 0 and not narrower) or size + added < self.agent.compact_at * window:
                 return None
             if self.background:
@@ -1461,6 +1464,38 @@ def load_system_prompt(path: str | Path | None = None) -> str:
         raise ConfigError(f"cannot load system prompt {path}: {error}") from error
 
 
+def project_instructions(workspace: str | Path) -> str:
+    """The text of PROJECT_FILE at the root of `workspace`, stripped; "" when there is no such file.
+
+    The file is the project's, kept with its code and edited by the people who work on it, unlike the facts the
+    model saves for one person. Whatever it says joins the system prompt with the same authority, so a repository
+    you did not write can give the model orders: read it only from a workspace you trust. Only the root's file is
+    read, not one in a subdirectory. Raises ConfigError when the path is not a regular file, is over
+    MAX_PROJECT_FILE bytes, or is not UTF-8 text.
+    """
+    path = Path(workspace) / PROJECT_FILE
+    try:
+        if not path.exists():
+            return ""
+        if not path.is_file():  # a named pipe would wait for a writer
+            raise ConfigError(f"{path} is not a regular file")
+        with path.open("rb") as file:
+            data = file.read(MAX_PROJECT_FILE + 1)
+        if len(data) > MAX_PROJECT_FILE:
+            raise ConfigError(f"{path} is over {MAX_PROJECT_FILE:,} bytes; shorten it, or leave it out")
+        return data.decode("utf-8-sig").strip()
+    except (OSError, UnicodeError) as error:
+        raise ConfigError(f"cannot load project instructions {path}: {error}") from error
+
+
+def join_project_instructions(system_prompt: str, instructions: str) -> str:
+    """`system_prompt`, then `instructions` under a heading that names PROJECT_FILE, so the model can tell the
+    app's rules from the project's; `system_prompt` unchanged when `instructions` is empty."""
+    if not instructions:
+        return system_prompt
+    return "\n\n".join(part for part in (system_prompt, f"{PROJECT_HEADING}\n{instructions}") if part)
+
+
 UNANSWERED = "[No answer was given to the request above: it was interrupted or failed.]"
 
 
@@ -1486,7 +1521,9 @@ def _client_limits(client: ModelClient, model: str) -> ModelLimits:
         return ModelLimits()
 
 
-def _output_tokens(params: dict) -> int:
+def output_tokens(params: dict) -> int:
+    """The output cap request `params` ask for, max_tokens or max_completion_tokens, else 0: an API counts it toward
+    the context window, so compaction adds it to a request's size."""
     return next((params[key] for key in ("max_tokens", "max_completion_tokens")
                  if type(params.get(key)) is int), 0)
 
