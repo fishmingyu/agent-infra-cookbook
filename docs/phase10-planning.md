@@ -86,12 +86,17 @@ agent.run("The plan is approved. Carry it out.", session=session, context={"mode
 ```
 
 The rule resolves the path before it compares, so `./plan.md` passes and a link
-named plan.md that leads to another file does not. OpenCode's plan mode works
-this way, as
+named plan.md that leads to another file does not. OpenCode's Plan agent is
+built the same way: one rule refuses `edit` for every file, a second allows it
+in OpenCode's own plan directory, and its instructions tell the model it is in
+plan mode until the person switches agents
+([plan.ts](https://github.com/anomalyco/opencode/blob/77895b913bb969c26b0d0165e146822f6b9103bf/packages/core/src/plugin/plan.ts)).
 [A Visual Guide to Agent Harnesses](https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-agent-harnesses)
-draws it: one permission rule refuses `edit` for every file except the plan, and
-build mode lifts it. A plan written this way is text the person reads. The `Plan`
-class below takes steps the application writes, and decides when each is done.
+draws it as one rule that build mode lifts. Telling the model its mode, as
+OpenCode does, saves the call a refusal would otherwise teach it with.
+
+A plan written this way is text the person reads. The `Plan` class below takes
+steps the application writes, and decides when each is done.
 
 ### Make dependencies explicit
 

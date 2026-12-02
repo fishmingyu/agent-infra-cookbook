@@ -4053,6 +4053,12 @@
           "title": "Claude Code: a script holds the plan",
           "note": "Orchestrate subagents at scale with dynamic workflows",
           "href": "https://code.claude.com/docs/en/workflows"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: plans without editing project files",
+          "note": "Agents",
+          "href": "https://opencode.ai/docs/agents/"
         }
       ],
       "path": "core",
