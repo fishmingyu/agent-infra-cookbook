@@ -74,7 +74,7 @@ a sandbox, under `--sandbox none` or when neither can start, the CLI asks before
 | `--write` | Let commands write to the workspace |
 | `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D` |
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
-| `--memory memory.json` | Keep facts between conversations, asking before each save |
+| `--memory memory.json` | Keep facts between conversations, asking before each save; at 70% of the window, a reminder to save before compaction |
 | `--no-project-instructions` | Leave the workspace's `AGENTS.md` out of the system prompt |
 | `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)) |
 

@@ -34,6 +34,7 @@ except ImportError:  # unavailable on Windows
 
 COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/prompt", "/exit")
 LISTED_SESSIONS = 10  # conversations /session lists
+FLUSH_AT = 0.7  # share of the context window at which --memory reminds the model to save, below compact_at
 
 
 def _command(line: str) -> str | None:
@@ -528,7 +529,9 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
         extensions.append(memory)
-        print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
+        hooks.append(memory.flush_reminder(FLUSH_AT))
+        print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval; "
+              f"a reminder to save comes at {FLUSH_AT:.0%} of the context window")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
                 "client": client, "summary_model": args.summary_model,
                 "compact_while_running": args.compact_while_running,

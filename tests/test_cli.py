@@ -1026,7 +1026,9 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("I am Ada.\ny\n/exit\n"))
     assert main(["--memory", str(memory)]) == 0
     out = capsys.readouterr().out
-    assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
+    assert (f"Memory {memory}: 0 saved; each save needs approval; "
+            "a reminder to save comes at 70% of the context window") in out
+    assert "Approve tool 1? [y/N] " in out
     seen = []
     def answer(messages, **kwargs):
         seen.append([message for message in messages if message["role"] != "system"][0]["content"])  # the list

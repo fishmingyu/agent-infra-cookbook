@@ -376,7 +376,9 @@ IDs are never reused after deletion, including after a reload, so a delayed
 
 A saved fact reaches every later conversation, so text the model read in a web page
 or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
-save ask first, as `python -m agent --memory memory.json` does. The file is
+save ask first, as `python -m agent --memory memory.json` does; that command also
+reminds the model to save at 70% of the window, as
+[Save before compaction](#save-before-compaction) describes. The file is
 plain JSON: read it, and edit it when the agent is not running.
 
 ## Save before compaction
@@ -442,10 +444,12 @@ The mark is soft. One addition that takes a conversation past both marks at
 once, such as a long tool result, is compacted before any request carries the
 reminder, so leave room between `at` and `compact_at`. The model may also save
 nothing, or the wrong thing; with `needs_approval` each save still asks first.
-[OpenClaw](https://github.com/openclaw/openclaw) runs the same kind of flush
-before its automatic compaction, as a silent turn of its own rather than a line
-at the end of the next request, and records one per compaction in the session's
-state.
+OpenClaw runs the same kind of flush once a conversation crosses a soft threshold
+below its compaction threshold, 4,000 tokens below by default, as a silent turn
+of its own rather than a line at the end of the next request. That turn works on
+a private copy of the conversation, so its prompt never enters the transcript, and
+the session records one flush per compaction
+([Silent turns and the memory flush](https://github.com/openclaw/openclaw/blob/ff7ee0997db95799834d35aeac91d9cf889e92b9/docs/reference/session-management-compaction/housekeeping.md)).
 
 ## Where saved facts sit among memory's layers
 
