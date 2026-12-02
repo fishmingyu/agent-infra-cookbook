@@ -50,10 +50,12 @@ test("Message History plays what example 66 prints, with and without the history
   }
 });
 
-test("System Prompt plays what example 47 prints: one rule, sent in front of every request, never stored", { skip: missing }, () => {
+test("System Prompt plays what example 47 prints: the rule and the project's file, in front of every request, never stored",
+  { skip: missing }, () => {
   const printed = run({ lesson: "system" }).trimEnd().split("\n");
   const film = events("system").events;
   assert.deepEqual(field(printed, "system"), [JSON.parse(film[0].label.replace(/^system = /, ""))]);
+  assert.deepEqual(field(printed, "AGENTS.md"), [JSON.parse(film[1].label.replace(/^AGENTS\.md · /, ""))]);
   assert.deepEqual(field(printed, "user"), film.filter((e) => e.actor === "you").map((e) => JSON.parse(e.label)));
   assert.deepEqual(field(printed, "assistant"), film.filter((e) => e.actor === "model").map((e) => JSON.parse(e.label)));
   const posts = film.filter((e) => e.label.startsWith("chat("));

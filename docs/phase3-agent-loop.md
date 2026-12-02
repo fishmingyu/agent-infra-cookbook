@@ -89,10 +89,43 @@ current one in front of the messages, and a session never stores it:
 uv run python -m examples.47_system_prompt --offline
 ```
 
-The example sets `agent.system_prompt` once, asks two questions in one session,
-and prints the roles each request carries and the roles the session holds: the
-second request carries the rule, then the three messages so far, and the session
-holds no system message.
+The example sets its rule once, adds a project's `AGENTS.md`, asks two
+questions in one session, and prints the roles each request carries and the
+roles the session holds: the second request carries the rules, then the three
+messages so far, and the session holds no system message.
+
+### The project's instructions
+
+A project keeps rules for anyone who works on it in an `AGENTS.md` at its root,
+a file that Codex, OpenCode and Pi also read; this repository's own
+[AGENTS.md](../AGENTS.md) is one. `project_instructions(workspace)` returns the
+file's text, or `""` when there is none, and
+`join_project_instructions(system_prompt, text)` adds it after the system
+prompt under the heading `Project instructions, from AGENTS.md:`, so the model
+can tell the app's rules from the project's:
+
+```text
+system:    Answer in one sentence.
+AGENTS.md: Count text in tokens.
+user:      What is a context window?
+request:   system, user
+assistant: The tokens a model reads at once.
+```
+
+One system message carries both. The CLI reads the workspace's file once, when it
+builds the agent, so every request starts with the same text and the prompt
+cache can reuse it.
+
+The file and [Saved Facts](phase6-context-engineering.md) both carry text into
+every conversation, for different readers. People edit the project's file and
+keep it with the code, for everyone on the project. The model saves facts for
+one person, with `remember`. Only the root's file is read, not one in a
+subdirectory, and a file over 32 KiB is refused rather than sent with every
+request.
+
+Whatever the file says speaks with the system prompt's authority, so a
+repository you did not write can give the model orders. Read it only from a
+workspace you trust; `python -m agent --no-project-instructions` leaves it out.
 
 ## Stream the loop
 

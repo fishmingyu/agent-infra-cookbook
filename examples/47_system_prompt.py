@@ -1,12 +1,16 @@
 """A system prompt precedes each request; configuration is kept separately from conversation messages.
 
-The agent's rule is set once. Each request carries it in front of the conversation so far, and the session that keeps
-the conversation never stores it.
+The agent's rule is set once, and the project's AGENTS.md joins it under a heading that names the file. Each request
+carries both, in one system message in front of the conversation so far, and the session that keeps the
+conversation never stores it.
 """
 
 import argparse
+from pathlib import Path
+import tempfile
 
 from agent import Agent, Hook, JSONSession, ScriptedClient, load_env
+from agent.runtime import join_project_instructions, project_instructions
 from examples._offline import system_prompt_chat
 
 
@@ -23,11 +27,16 @@ def main(argv=None):
     parser.add_argument("--offline", action="store_true", help="scripted replies that follow the system message sent")
     args = parser.parse_args(argv)
     load_env()
-    agent = Agent(system_prompt="Answer in one sentence.", hooks=[ShowRequest()])
+    rule = "Answer in one sentence."
+    with tempfile.TemporaryDirectory() as workspace:  # a project whose people wrote down one rule of their own
+        (Path(workspace) / "AGENTS.md").write_text("Count text in tokens.\n", encoding="utf-8")
+        project = project_instructions(workspace)
+    agent = Agent(system_prompt=join_project_instructions(rule, project), hooks=[ShowRequest()])
     session = JSONSession()
     options = {"client": ScriptedClient(system_prompt_chat())} if args.offline else {}
 
-    print("system:   ", agent.system_prompt)
+    print("system:   ", rule)
+    print("AGENTS.md:", project)
     for question in ["What is a context window?", "And what is a token?"]:
         print("user:     ", question)
         result = agent.run(question, session=session, **options)

@@ -649,12 +649,13 @@ def test_durable_background_summary_recovers_publication_without_repeating_its_p
         'retained later entries: 2\n')
 
 
-def test_system_prompt_example_sends_the_current_rule_and_stores_no_system_message(capsys):
+def test_system_prompt_example_sends_the_rule_and_the_project_file_and_stores_no_system_message(capsys):
     from importlib import import_module
     import_module('examples.47_system_prompt').main(['--offline'])
     assert capsys.readouterr().out.splitlines() == [
-        'system:    Answer in one sentence.', 'user:      What is a context window?',
-        'request:   system, user', 'assistant: The text a model can read at once.',
+        'system:    Answer in one sentence.', 'AGENTS.md: Count text in tokens.',
+        'user:      What is a context window?',
+        'request:   system, user', 'assistant: The tokens a model reads at once.',
         'user:      And what is a token?',
         'request:   system, user, assistant, user', 'assistant: A piece of a word the model reads.',
         'session:   user, assistant, user, assistant']

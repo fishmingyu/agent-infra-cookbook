@@ -102,6 +102,30 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
         "Compute 2 + 3.", "Add 3 to the previous result."]
 
 
+@pytest.mark.parametrize("flag, sent", [([], "CLI system prompt\n\nProject instructions, from AGENTS.md:\nUse pytest."),
+                                        (["--no-project-instructions"], "CLI system prompt")])
+def test_the_workspace_agents_file_joins_the_system_prompt_unless_left_out(flag, sent, tmp_path, monkeypatch,
+                                                                         capsys):
+    (tmp_path / "system.md").write_text("CLI system prompt", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("Use pytest.\n", encoding="utf-8")
+    requests = []
+    respond = session_chat()
+    def chat(**kwargs):
+        requests.append(deepcopy(kwargs))
+        return respond(**kwargs)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--system-prompt", str(tmp_path / "system.md"), *flag]) == 0
+    assert all(request["messages"][0] == {"role": "system", "content": sent} for request in requests)
+    assert ("Project instructions: " in capsys.readouterr().out) is not bool(flag)
+
+
+def test_an_agents_file_too_large_to_send_stops_the_cli(tmp_path, capsys):
+    (tmp_path / "AGENTS.md").write_bytes(b"x" * 40_000)
+    assert main([]) == 1
+    assert "AGENTS.md is over 32,768 bytes" in capsys.readouterr().err
+
+
 def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))

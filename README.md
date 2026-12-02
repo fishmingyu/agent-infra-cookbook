@@ -64,7 +64,8 @@ uv run python -m examples.01_chat   # one request
 uv run python -m agent              # the CLI
 ```
 
-The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. Shell commands run
+The CLI streams the answer, tool calls and reasoning, and saves each conversation in `sessions.db`. A workspace's
+`AGENTS.md` joins its system prompt ([why](docs/phase3-agent-loop.md#the-projects-instructions)). Shell commands run
 read-only and offline in bubblewrap or Seatbelt, whichever can start here, or in Docker with `--sandbox docker`. Without
 a sandbox, under `--sandbox none` or when neither can start, the CLI asks before each command.
 
@@ -74,6 +75,7 @@ a sandbox, under `--sandbox none` or when neither can start, the CLI asks before
 | `--network`, `--allow-domain D` | Let commands reach the network, asking before each one, or reach only domain `D` |
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
 | `--memory memory.json` | Keep facts between conversations, asking before each save |
+| `--no-project-instructions` | Leave the workspace's `AGENTS.md` out of the system prompt |
 | `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)) |
 
 `OPENROUTER_MODEL` picks the model and `OPENROUTER_BASE_URL` another Chat Completions endpoint; `--help` lists

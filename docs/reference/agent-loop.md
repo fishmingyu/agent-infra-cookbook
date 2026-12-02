@@ -359,6 +359,31 @@ An explicit `model` overrides `OPENROUTER_MODEL`, which overrides the shared
 default model. `Agent.run()` starts a fresh task; `run_agent()` accepts a history.
 File-loading failures raise `ConfigError` with the relevant file path once.
 
+A project's instructions are read separately, from its workspace:
+
+```python
+from agent.runtime import join_project_instructions, load_system_prompt, project_instructions
+
+system = join_project_instructions(load_system_prompt(), project_instructions(workspace))
+agent = Agent(tools=my_tools, system_prompt=system)
+```
+
+- `project_instructions(workspace) -> str` returns the stripped UTF-8 text of
+  `AGENTS.md` at the workspace's root, or `""` when there is no such file. It
+  raises `ConfigError` for a path that is not a regular file, for one over
+  `MAX_PROJECT_FILE` (32 KiB), and for one that is not UTF-8 text. A larger
+  file is refused, not cut, since the whole of it would go in every request.
+  Files in subdirectories are not read.
+- `join_project_instructions(system_prompt, instructions) -> str` returns the
+  system prompt, a blank line, the heading `Project instructions, from
+  AGENTS.md:` and the instructions; the system prompt unchanged when the
+  instructions are empty.
+
+`python -m agent` reads the workspace's file by default, once, when it builds the
+agent, and says so at startup; `--no-project-instructions` leaves it out. The
+file speaks with the system prompt's authority, so leave out the file of a
+repository you do not trust. The constructor and `from_files` never read it.
+
 
 ## Tool checkpoints
 

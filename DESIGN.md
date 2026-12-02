@@ -771,7 +771,7 @@ takes the film's place.
   names; where a trace is too narrow to leave its bars room beside that column, as on a phone, each name stands over
   its bar.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
+  run again. A film whose lesson compares nothing has no control: System Prompt sets its rules once and plays two turns under them, since replacing a system prompt in the middle of a conversation is not what an app usually does.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 
