@@ -1,6 +1,7 @@
 """The Docker backend: one long-lived container per policy, commands through docker exec."""
 
 import os
+import re
 import subprocess
 import time
 
@@ -154,6 +155,19 @@ def test_docker_confines_writes_and_network_and_cleans_up(tmp_path):
             break
         time.sleep(0.2)
     assert container not in listed
+
+
+@pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
+def test_saved_output_is_readable_but_not_writable_in_the_container(tmp_path):
+    sandbox, policy = Docker(), Policy(tmp_path, writable=True)
+    try:
+        out = run("python3 -c \"print('row ' * 5000)\"", sandbox, policy, save_output=True)["stdout"]
+        saved = re.search(r"all of it is in (\S+) ", out).group(1)
+        result = run(f"wc -c < {saved}; (echo x > .agent/output/new) 2>/dev/null || echo output-protected", sandbox,
+                     policy)
+        assert result["stdout"].split() == ["20001", "output-protected"], result
+    finally:
+        sandbox.close()
 
 
 @pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")

@@ -467,10 +467,14 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.ok(shows(along.start, 135, 250) && shows(along.end, 790, 790), JSON.stringify(along));
   // Commands: the import line reaches /bin/sh and the verdict appears there; the view holds both (R3-C1). It sets
   // off from the Workspace, "the code, its tests", which a phone never showed (R7-C2): the view starts there and goes
-  // with the line to the shell.
-  for (const [to, caption] of [[3, "The tests import the code, and one fails."], [10, "The test needs 2 seconds."],
-    [15, "The test passes after 2 seconds."]]) {
-    const focus = flowFocusAt("commands", to - 1, to, { failing: 120, slow: 120, done: 120 });
+  // with the line to the shell. The search of the saved log sets off from the Workspace too.
+  for (const [to, caption] of [[3, "The tests import the code, and one fails."],
+    [11, "The search reads the saved log, and the row is there."], [15, "The test needs 2 seconds."],
+    [20, "The test passes after 2 seconds."]]) {
+    const { offsets } = flowTimeline("commands");
+    const stage = offsets.findLastIndex((offset) => offset <= to);
+    assert.equal(flowState("commands", stage, to - offsets[stage]).caption, caption);
+    const focus = flowFocusAt("commands", to - 1, to, { failing: 120, hit: 200, slow: 120, done: 120 });
     const at = followLeft(onPhone(focus), { ...PHONE, left: 511 });
     assert.ok(shows(at, 490, 720), `${caption} ${at}`);
     assert.deepEqual(focus.move.source, [830, 1020], caption);

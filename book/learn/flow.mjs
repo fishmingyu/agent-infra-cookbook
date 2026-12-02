@@ -2785,13 +2785,18 @@ const testloop = {
 
 // Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
 // with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
-// last 8,000 bytes. At the time limit its whole process group is killed, and the model is told it timed out; a
-// call may ask for up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log,
-// and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
+// last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent/output, in a file the cut
+// names. At the time limit its whole process group is killed, and the model is told it timed out; a call may ask for
+// up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log, a search of the
+// saved log for a row from its middle, and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
+// The saved file's name is new on every run, so the figure names it <id>, as the example prints it.
 const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
   files: [830, 20, 190, 276] };
 const inTools = [145, 120], inProc = [550, 124], gotBack = [145, 230];
 const cmdNote = (n) => [550, 224 + n * 34];
+// A file, or what comes back of one, as rows: a path too long for one pill stands on two.
+const fileCard = (tone, ...rows) =>
+  `<div class="flow-card ${tone}">${rows.map((row) => `<span class="flow-row">${row}</span>`).join("")}</div>`;
 const commands = {
   title: "One Command, Bounded",
   timeline: true,
@@ -2816,6 +2821,8 @@ const commands = {
     { id: "back", label: "result", y: 150, from: 380, to: 270, nameAt: 290 },
     // The code comes into the shell as the tests import it, so the verdict shows once it has arrived.
     { id: "reads", label: "import", y: 124, from: 830, to: 720, nameAt: 758 },
+    // The search reads the saved log from the Workspace; the row it finds shows once the line has arrived.
+    { id: "search", label: "read", y: 172, from: 830, to: 720, nameAt: 758 },
   ],
   things: {
     held: wsPill("the code, its tests", "is-there"),
@@ -2825,7 +2832,11 @@ const commands = {
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · all of its output", "is-result"),
     noisy: wsPill("2,000,000 bytes of log"),
-    result2: wsPill("first 8,000 … last 8,000", "is-result"),
+    result2: fileCard("is-result", "first 8,000 bytes", "… .agent/output/&lt;id&gt;.stdout", "last 8,000 bytes"),
+    saved: fileCard("is-file", ".agent/output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
+    ask5: command("grep -n -w 50000", ".agent/output/&lt;id&gt;.stdout"),
+    hit: wsPill("row 50000, on line 50001"),
+    result5: wsPill("exit 0 · the row, all of it", "is-result"),
     ask3: command("python3 -B -m unittest", "-q test_slow_export", "timeout 1"),
     slow: wsPill("the slow test: 2 s"),
     killed: wsPill("killed at 1 s", "is-file"),
@@ -2840,8 +2851,8 @@ const commands = {
       frames: [
         { caption: "The model asks to run the tests.",
           ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
-            result2: gotBack, ask3: inTools, slow: inProc, killed: inProc, result3: gotBack, ask4: inTools,
-            done: inProc, result4: gotBack }),
+            result2: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
+            slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc, result4: gotBack }),
           ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
         { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
           stdin: { show: true }, active: ["start"] },
@@ -2864,11 +2875,25 @@ const commands = {
       ],
     },
     {
+      name: "Saved whole",
+      frames: [
+        { caption: "All 2,000,000 bytes are saved in a file, and the cut names it.", saved: { show: true },
+          active: [] },
+        { caption: "The model searches that file for a row from the middle.", result2: { show: false },
+          ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { ask5: { at: inProc }, active: ["start"] },
+        { caption: "The search reads the saved log, and the row is there.", ask5: { show: false }, hit: { show: true },
+          active: ["search"] },
+        { caption: "The row comes back, all of it.", hit: { show: false }, result5: { show: true }, active: ["back"],
+          metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
+      ],
+    },
+    {
       name: "Too slow",
       tag: "problem",
       frames: [
-        { caption: "The model runs the slow test and gives it 1 second.", result2: { show: false }, ask3: { show: true },
-          active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { caption: "The model runs the slow test and gives it 1 second.", result5: { show: false },
+          ask3: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { ask3: { at: inProc }, active: ["start"] },
         { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },
         { caption: "At 1 second its whole process group is killed.", slow: { show: false }, down: ["proc"],

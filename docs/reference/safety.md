@@ -130,10 +130,38 @@ sandbox refusal shows up in `stderr`, such as `Read-only file system`.
 Unlike in Codex, the model cannot ask to run a refused command outside the
 sandbox; only a wider policy lets it through.
 
+### Saved output
+
+`command_tool(sandbox, policy, save_output=True)`, which the CLI uses, also
+writes a stream that is cut to a file, whole, as Pi's coding agent does
+([A Visual Guide to Agent Harnesses](https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-agent-harnesses)
+walks through it). The file is in `.agent/output` in the workspace
+(`OUTPUT_DIR`), under a name no one can guess, and the cut names it:
+
+```text
+[... 1984000 bytes omitted; all of it is in .agent/output/<id>.stdout ...]
+```
+
+The model can then search the middle the cut left out, with `grep`, `sed -n`
+or `tail`, or `read_file` when it has the file tools. A stream that fits leaves
+no file; a file holds at most the first 10,000,000 bytes, and the cut says so
+when it holds less. Only the newest 20 files are kept.
+
+`.agent/output` is one of the protected paths below: sandboxed commands can
+read it but not change it, and the file tools refuse to write it. The runtime
+writes the file itself, outside the sandbox, so a link a command planted there
+could send the write anywhere; each part of the path is opened without
+following a link, and the file is created new. Without a sandbox nothing keeps
+a command from changing the directory, but each command needs approval there.
+`command_tool()` refuses a policy whose `deny_read` hides the directory, since
+nothing could read the file back.
+
 [68_commands.py](../../examples/68_commands.py) runs each bound for real:
 
 - a test's whole output;
-- an export's 2,000,000 bytes of log, cut to their first and last 8,000;
+- an export's 2,000,000 bytes of log, cut to their first and last 8,000, and
+  saved whole in a file the cut names;
+- a search of that file for a row from the middle;
 - a 2 second test, killed under a limit of 1 and passed under 5;
 - a token variable the command never sees.
 
@@ -325,13 +353,14 @@ Some files in a workspace are run or loaded later outside the sandbox: git
 hooks run on the next commit, `.vscode/tasks.json` can run when the folder
 opens, `.mcp.json` and `.claude/commands` configure agents, and a shell
 profile runs in every terminal. A writable workspace therefore keeps these
-read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`:
+read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`, and
+`.agent/output`, where the runtime writes [saved output](#saved-output):
 
 | Kind | Paths in the workspace |
 |---|---|
 | Git | `.git` (all of it, as in Codex), `.gitconfig`, `.gitmodules` |
 | Editors | `.vscode`, `.idea` |
-| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json` |
+| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json`, `.agent/output` |
 | Shells and tools | `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc` |
 
 Seatbelt refuses them whether or not they exist, so a command cannot create
@@ -388,6 +417,8 @@ docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 
 It says where commands run when it starts, for example
 `Commands run in bwrap: workspace /home/me/project read-only, no network.`
+A stream it cuts is saved in the workspace's `.agent/output`, as
+[Saved output](#saved-output) describes, so add that directory to `.gitignore`.
 A call that needs approval is shown before it runs:
 
 ```text

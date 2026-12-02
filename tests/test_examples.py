@@ -754,14 +754,19 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
     runpy.run_module("examples.68_commands", run_name="__main__")
     out = capsys.readouterr().out
     calls = out.split("[tool] run_command ")[1:]
-    assert len(calls) == 5
-    tests, export, killed, passed, variables = calls
+    assert len(calls) == 6
+    tests, export, search, killed, passed, variables = calls
     # The failing tests come back whole.
     assert "exit code 1, timed out: no" in tests and "FAILED (failures=1)" in tests and "all of it" in tests
-    # 2,000,000 bytes of log: the first and last 8,000 come back, with the wrong total at the end.
+    # 2,000,000 bytes of log: the first and last 8,000 come back, with the wrong total at the end, and the cut
+    # names the file that holds all of it.
     assert "exit code 1, timed out: no" in export
-    assert "stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted ...]" in export
+    assert ("stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted; "
+            "all of it is in .agent/output/<id>.stdout ...]") in export
     assert "it ends: total 275, not 585." in export
+    # The model searches that file for a row from the middle the cut left out.
+    assert search.startswith('{"command": "grep -n -w 50000 .agent/output/<id>.stdout"}')
+    assert "exit code 0, timed out: no\n     stdout: 26 bytes, all of it; it ends: 50001:exported row  50000" in search
     # The slow test needs 2 seconds: under a limit of 1 it is killed and nothing it printed comes back.
     assert killed.startswith('{"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}')
     assert "exit code none, timed out: yes\n     stdout: nothing\n     stderr: nothing" in killed

@@ -6,7 +6,9 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import select
+import shlex
 import subprocess
 import sys
 import time
@@ -795,6 +797,21 @@ def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, caps
     assert "Approve" not in out and '"stdout": "hi\\n"' in out
     tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
     assert "pypi.org, *.github.com" in tool["function"]["description"]
+
+
+def test_a_long_output_is_saved_in_the_workspace_and_named(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
+    requests = []
+    replies = command_reply(f"{shlex.quote(sys.executable)} -c \"print('x' * 20000)\"")
+    monkeypatch.setattr("agent.model.client.chat_stream",
+                        lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Print a lot.\n/exit\n"))
+    assert main(["--workspace", str(tmp_path)]) == 0
+    tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
+    assert "the whole stream is saved in .agent/output in the workspace" in tool["function"]["description"]
+    result = json.loads(next(m["content"] for m in requests[1]["messages"] if m["role"] == "tool"))
+    saved = re.search(r"all of it is in (\S+) ", result["stdout"]).group(1)
+    assert (tmp_path / saved).read_text() == "x" * 20000 + "\n"
 
 
 def test_hidden_paths_are_announced(tmp_path, monkeypatch, capsys):

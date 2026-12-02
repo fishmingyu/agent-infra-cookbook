@@ -8,24 +8,34 @@ background stops with it. A process that leaves the group with setsid survives
 that, unless the sandbox stops it: bubblewrap's PID namespace ends with the
 command, and Docker kills what carries the command's marker. Each output stream
 keeps its first and last 8,000 bytes, read as the command runs so memory stays
-bounded.
+bounded. With `save_output`, a stream that is cut is also written whole, up to
+MAX_SAVED bytes, to a file in the workspace's OUTPUT_DIR, and the cut names it,
+so the model can read or search what the middle held. Sandboxed commands see
+that directory read-only and the file tools refuse to write it, as PROTECTED
+paths; without a sandbox nothing keeps a command from changing it.
 """
 
 import math
 import os
+import re
 import signal
 import subprocess
 import threading
 import time
+import uuid
+from pathlib import Path, PurePosixPath
 
 from agent.errors import Cancelled
-from agent.tools.shell.sandbox import Policy, Sandbox
+from agent.tools.shell.sandbox import OUTPUT_DIR, Policy, Sandbox
 from agent.tools.registry import Tool, cancel_requested
 
 AVAILABLE = os.name == "posix"  # commands need /bin/sh
 DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 120
 OUTPUT_LIMIT = 16_000  # bytes kept per stream
+MAX_SAVED = 10_000_000  # bytes of a cut stream written to its file; the rest is not saved
+MAX_SAVED_FILES = 20  # saved streams kept in OUTPUT_DIR; older ones are deleted
+SAVED = re.compile(r"[0-9a-f]{32}\.std(?:out|err)")  # the name a saved stream gets
 CANCEL_POLL = 0.1  # seconds between checks of the run's cancel event
 SECRET_WORDS = ("KEY", "SECRET", "TOKEN")
 
@@ -37,7 +47,8 @@ def command_env(environ=None) -> dict[str, str]:
             if not any(word in name.upper() for word in SECRET_WORDS)}
 
 
-def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
+def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFAULT_TIMEOUT,
+        save_output: bool = False) -> dict:
     """Run `command` with /bin/sh in `policy.workspace` under `sandbox`.
 
     Returns exit_code (None after a timeout, negative when a signal ended it),
@@ -45,6 +56,10 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     cancelling the run kills it and raises Cancelled. However it ends, the sandbox
     then stops what the command started inside it, as Docker does in its
     container, and stays open for other agents' commands until its owner closes it.
+    With `save_output`, a stream longer than OUTPUT_LIMIT is also saved whole in
+    OUTPUT_DIR, whose path from the workspace its cut names; raises ValueError when
+    `policy.deny_read` hides that directory. Saving is best effort: a stream that
+    cannot be saved is cut as without it.
     """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
@@ -53,10 +68,12 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= MAX_TIMEOUT:
         raise ValueError(f"timeout must be a number of seconds in (0, {MAX_TIMEOUT}]")
     _check_policy(sandbox, policy)
+    # Made before the sandbox wraps the command: only a directory that exists is mounted read-only over.
+    saved = policy.workspace if save_output and _output_dir_ready(policy) else None
     argv = sandbox.wrap(["/bin/sh", "-c", command], policy, timeout=timeout)
     process = subprocess.Popen(argv, cwd=policy.workspace, env=command_env(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-    stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)
+    stdout, stderr = _Capture(process.stdout, saved, "stdout"), _Capture(process.stderr, saved, "stderr")
     expired = True  # until the wait returns: an interrupt or a cancel stops the command too
     try:
         expired = _wait(process, timeout)
@@ -72,17 +89,24 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
             "stdout": stdout.text(), "stderr": stderr.text(), "timed_out": expired}
 
 
-def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
+def command_tool(sandbox: Sandbox, policy: Policy, *, save_output: bool = False) -> Tool:
     """The run_command tool. It needs approval unless the sandbox isolates commands from the open network.
 
-    A domain allowlist counts as isolation: commands reach only those domains, through a proxy.
+    A domain allowlist counts as isolation: commands reach only those domains, through a proxy. With
+    `save_output`, a stream that is cut is saved whole in the workspace's OUTPUT_DIR, created here, and its cut
+    names the file. Raises ValueError when `policy.deny_read` hides that directory, and OSError when it cannot
+    be created, such as when a file stands where it would go.
     """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
     _check_policy(sandbox, policy)
+    if save_output:
+        _check_output_dir(policy)
+        os.close(_open_output_dir(policy.workspace))
     needs_approval = not sandbox.isolated or policy.network
     if sandbox.isolated:
-        access = "writable except .git and editor, agent and shell configuration" if policy.writable else "read-only"
+        access = ("writable except .git, saved output and editor, agent and shell configuration" if policy.writable
+                  else "read-only")
         if policy.network:
             network = "the network is reachable"
         elif policy.domains:
@@ -100,14 +124,19 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
         where += "; the user approves each command"
     description = (f"Run a shell command with /bin/sh {where}. It times out after {DEFAULT_TIMEOUT} "
                    f"seconds unless you pass timeout (at most {MAX_TIMEOUT}). "
-                   "Returns exit_code, stdout, stderr and timed_out.")
+                   "Returns exit_code, stdout, stderr and timed_out. A stream over "
+                   f"{OUTPUT_LIMIT:,} bytes keeps its start and end")
+    if save_output:
+        description += (f"; the whole stream is saved in {OUTPUT_DIR} in the workspace and the cut names the file, "
+                        "so a command such as grep, sed -n or tail can read the part you need")
+    description += "."
     parameters = {"type": "object", "properties": {
         "command": {"type": "string", "description": "The command line, run as /bin/sh -c COMMAND"},
         "timeout": {"type": "number", "description": f"Seconds before it is killed (default {DEFAULT_TIMEOUT})"},
     }, "required": ["command"], "additionalProperties": False}
 
     def run_command(command: str, timeout: float = DEFAULT_TIMEOUT) -> dict:
-        return run(command, sandbox, policy, timeout=timeout)
+        return run(command, sandbox, policy, timeout=timeout, save_output=save_output)
 
     return Tool("run_command", description, parameters, run_command, needs_approval)
 
@@ -120,30 +149,140 @@ def _check_policy(sandbox: Sandbox, policy: Policy) -> None:
         raise ValueError(f"the {sandbox.name} sandbox cannot hide paths; use bwrap, seatbelt or docker")
 
 
-class _Capture:
-    """Read a stream in a thread, keeping its first and last OUTPUT_LIMIT // 2 bytes."""
+def _check_output_dir(policy: Policy) -> None:
+    """Refuse to save output where commands and the file tools could not read it back."""
+    directory = Path(os.path.realpath(policy.workspace)) / OUTPUT_DIR
+    if any(directory.is_relative_to(path) for path in policy.deny_read):
+        raise ValueError(f"deny_read hides {OUTPUT_DIR}, where run_command saves output")
 
-    def __init__(self, stream):
+
+def _output_dir_ready(policy: Policy) -> bool:
+    """Whether OUTPUT_DIR is there to save into, made if need be; ValueError when deny_read hides it."""
+    _check_output_dir(policy)
+    try:
+        os.close(_open_output_dir(policy.workspace))
+        return True
+    except OSError:
+        return False  # the streams are cut as without saving
+
+
+def _open_output_dir(workspace: Path) -> int:
+    """A descriptor of the workspace's OUTPUT_DIR, created as needed, each part opened without following a
+    link: a command that could plant one, as without a sandbox, cannot send a saved stream out of the workspace."""
+    fd = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in PurePosixPath(OUTPUT_DIR).parts:
+            try:
+                os.mkdir(part, 0o700, dir_fd=fd)
+            except FileExistsError:
+                pass
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _new_file(workspace: Path, stream: str):
+    """A new file for `stream` in the workspace's OUTPUT_DIR, opened to write, and its path from the workspace."""
+    directory = _open_output_dir(workspace)
+    try:
+        name = f"{uuid.uuid4().hex}.{stream}"
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+    finally:
+        os.close(directory)
+    return os.fdopen(fd, "wb"), f"{OUTPUT_DIR}/{name}"
+
+
+def _prune(workspace: Path) -> None:
+    """Delete the oldest saved streams past MAX_SAVED_FILES; another command pruning at once is no error."""
+    try:
+        directory = _open_output_dir(workspace)
+    except OSError:
+        return
+    try:
+        saved = []
+        for name in os.listdir(directory):
+            if SAVED.fullmatch(name):
+                try:
+                    saved.append((os.stat(name, dir_fd=directory, follow_symlinks=False).st_mtime_ns, name))
+                except OSError:
+                    pass
+        for _, name in sorted(saved)[:-MAX_SAVED_FILES]:
+            try:
+                os.unlink(name, dir_fd=directory)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    finally:
+        os.close(directory)
+
+
+class _Capture:
+    """Read a stream in a thread, keeping its first and last OUTPUT_LIMIT // 2 bytes.
+
+    With `workspace`, a stream that goes past OUTPUT_LIMIT is written from its first byte, up to MAX_SAVED bytes,
+    to a new file in its OUTPUT_DIR named for `name`: until then the start and end kept are all of it.
+    """
+
+    def __init__(self, stream, workspace: Path | None = None, name: str = "stdout"):
         self.head = self.tail = b""
         self.total = 0
+        self.workspace, self.name, self.file, self.path, self.saved = workspace, name, None, None, 0
         self._thread = threading.Thread(target=self._read, args=(stream,), daemon=True)
         self._thread.start()
 
     def _read(self, stream):
         half = OUTPUT_LIMIT // 2
-        with stream:
-            for chunk in iter(lambda: stream.read1(65536), b""):
-                self.total += len(chunk)
-                if len(self.head) < half:
-                    taken = half - len(self.head)
-                    self.head, chunk = self.head + chunk[:taken], chunk[taken:]
-                self.tail = (self.tail + chunk)[-half:]
+        try:
+            with stream:
+                for chunk in iter(lambda: stream.read1(65536), b""):
+                    if self.workspace is not None and self.total + len(chunk) > OUTPUT_LIMIT:
+                        self._save(chunk)
+                    self.total += len(chunk)
+                    if len(self.head) < half:
+                        taken = half - len(self.head)
+                        self.head, chunk = self.head + chunk[:taken], chunk[taken:]
+                    self.tail = (self.tail + chunk)[-half:]
+        finally:
+            if self.file is not None:
+                self._close()
+
+    def _save(self, chunk: bytes):
+        """Write `chunk` to the file, opening it first with what was read before; stop saving on an error."""
+        try:
+            if self.file is None:
+                self.file, self.path = _new_file(self.workspace, self.name)
+                chunk = self.head + self.tail + chunk
+            data = chunk[:MAX_SAVED - self.saved]
+            self.file.write(data)
+            self.saved += len(data)
+        except OSError:
+            self.path = None  # the cut then names no file
+            if self.file is not None:
+                self._close()
+            self.workspace = None
+
+    def _close(self):
+        try:
+            self.file.close()
+        except OSError:
+            self.path = None  # the file may lack its end
+        self.file = None
+        _prune(self.workspace)
 
     def text(self) -> str:
         # A process that left the group (setsid) can hold the pipe open; do not wait for it.
         self._thread.join(timeout=5)
         omitted = self.total - len(self.head) - len(self.tail)
-        marker = f"\n[... {omitted} bytes omitted ...]\n".encode() if omitted else b""
+        where = ""
+        if omitted and self.path is not None:
+            where = (f"; all of it is in {self.path}" if self.saved >= self.total
+                     else f"; its first {self.saved} bytes are in {self.path}")
+        marker = f"\n[... {omitted} bytes omitted{where} ...]\n".encode() if omitted else b""
         return (self.head + marker + self.tail).decode("utf-8", errors="replace")
 
 

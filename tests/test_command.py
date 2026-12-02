@@ -1,6 +1,7 @@
 """run_command with the none backend: limits, environment and output."""
 
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -75,6 +76,86 @@ def test_long_output_keeps_its_start_and_end(policy):
     assert out.startswith("a" * 100) and out.endswith("END\n")
     assert "\n[... 34004 bytes omitted ...]\n" in out  # 50004 bytes, of which 8000 + 8000 are kept
     assert len(out.encode()) < command.OUTPUT_LIMIT + 100
+
+
+def _saved(text: str) -> str:
+    """The file a cut names, from the workspace."""
+    match = re.search(r"; all of it is in (\S+) \.\.\.\]", text)
+    assert match, text
+    return match.group(1)
+
+
+def test_a_cut_stream_is_saved_whole_and_its_cut_names_the_file(policy):
+    script = shlex.quote("print('a' * 50000 + 'END')")
+    out = run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), policy, save_output=True)["stdout"]
+    assert out.startswith("a" * 100) and out.endswith("END\n") and "\n[... 34004 bytes omitted; " in out
+    saved = _saved(out)
+    assert re.fullmatch(r"\.agent/output/[0-9a-f]{32}\.stdout", saved)
+    assert (policy.workspace / saved).read_text() == "a" * 50000 + "END\n"
+    assert len(out.encode()) < command.OUTPUT_LIMIT + 120
+
+
+def test_a_stream_that_fits_leaves_no_file(policy):
+    result = run("echo short; echo also short >&2", Sandbox(), policy, save_output=True)
+    assert result["stdout"] == "short\n" and result["stderr"] == "also short\n"
+    assert list((policy.workspace / command.OUTPUT_DIR).iterdir()) == []
+
+
+def test_each_cut_stream_gets_its_own_file(policy):
+    script = shlex.quote("import sys; print('o' * 20000); print('e' * 20000, file=sys.stderr)")
+    result = run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), policy, save_output=True)
+    out, err = _saved(result["stdout"]), _saved(result["stderr"])
+    assert out.endswith(".stdout") and err.endswith(".stderr")
+    assert (policy.workspace / err).read_text() == "e" * 20000 + "\n"
+
+
+def test_a_saved_stream_stops_at_its_cap(policy, monkeypatch):
+    monkeypatch.setattr(command, "MAX_SAVED", 20000)
+    script = shlex.quote("print('a' * 50000 + 'END')")
+    out = run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), policy, save_output=True)["stdout"]
+    match = re.search(r"; its first 20000 bytes are in (\S+) \.\.\.\]", out)
+    assert match and (policy.workspace / match.group(1)).read_text() == "a" * 20000
+
+
+def test_only_the_newest_saved_streams_are_kept(policy, monkeypatch):
+    monkeypatch.setattr(command, "MAX_SAVED_FILES", 2)
+    script = shlex.quote("print('a' * 20000)")
+    names = [_saved(run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), policy, save_output=True)["stdout"])
+             for _ in range(3)]
+    left = sorted(path.name for path in (policy.workspace / command.OUTPUT_DIR).iterdir())
+    assert left == sorted(name.rsplit("/", 1)[1] for name in names[1:])
+
+
+def test_a_link_where_the_output_goes_is_not_followed(tmp_path):
+    workspace, outside = tmp_path / "workspace", tmp_path / "outside"
+    workspace.mkdir()
+    outside.mkdir()
+    (workspace / ".agent").symlink_to(outside)
+    with pytest.raises(OSError):
+        command_tool(Sandbox(), Policy(workspace), save_output=True)
+    # A link planted after the tool was made: the stream is cut as without saving, and nothing lands outside.
+    script = shlex.quote("print('a' * 20000)")
+    out = run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), Policy(workspace), save_output=True)["stdout"]
+    assert "\n[... 4001 bytes omitted ...]\n" in out and list(outside.iterdir()) == []
+
+
+def test_saving_where_deny_read_hides_the_output_is_refused(tmp_path):
+    class Isolated(Sandbox):
+        isolated = True
+
+    policy = Policy(tmp_path, deny_read=(tmp_path / ".agent",))
+    with pytest.raises(ValueError, match="deny_read hides .agent/output"):
+        command_tool(Isolated(), policy, save_output=True)
+    with pytest.raises(ValueError, match="deny_read hides .agent/output"):
+        run("true", Isolated(), policy, save_output=True)
+    assert not (tmp_path / ".agent").exists()
+
+
+def test_the_tool_says_where_cut_output_is_saved(policy):
+    assert "saved in .agent/output" not in command_tool(Sandbox(), policy).description
+    tool = command_tool(Sandbox(), policy, save_output=True)
+    assert "the whole stream is saved in .agent/output in the workspace" in tool.description
+    assert (policy.workspace / command.OUTPUT_DIR).is_dir()
 
 
 def test_a_flood_of_output_stays_bounded(policy):

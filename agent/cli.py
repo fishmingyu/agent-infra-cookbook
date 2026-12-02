@@ -497,7 +497,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
                         domains=tuple(args.allow_domain),
                         deny_read=tuple(path.expanduser().absolute() for path in args.deny_read))
         setup.sandbox = choose(args.sandbox, docker_image=args.docker_image)
-        tools.append(shell_command.command_tool(setup.sandbox, policy))
+        tools.append(shell_command.command_tool(setup.sandbox, policy, save_output=True))
         print(_sandbox_status(setup.sandbox, policy))
     else:
         print("run_command is not available on Windows.")

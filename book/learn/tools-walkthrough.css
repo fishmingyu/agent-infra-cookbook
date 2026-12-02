@@ -511,6 +511,8 @@
 .is-yes .when-yes { display: inline-flex; color: var(--ok); }
 /* A write a command makes: a file on its way to disk. It is marked once it has landed or been stopped. */
 .flow-pill.is-file { border-color: var(--actor-tool); }
+/* A file run_command saved, and what came back of it: rows in the tool's color, as its pills are. */
+.flow-card:is(.is-file, .is-result) { border-color: var(--actor-tool); }
 .is-landed .flow-pill { border-color: var(--ok); background: var(--ok-pale); color: var(--ok); }
 .is-landed .flow-pill .flow-mark { display: block; }
 /* The sandbox is named in the band over the place it is drawn around. */
