@@ -33,6 +33,9 @@ from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
+PROJECT_FILE = "AGENTS.md"  # the project's instructions, a name Codex, OpenCode and Pi also read
+PROJECT_HEADING = f"Project instructions, from {PROJECT_FILE}:"
+MAX_PROJECT_FILE = 32 * 1024  # bytes: the file goes in every request, so a larger one is refused, not sent
 BELIEVED_FROM = 0.4  # reported per estimated tokens: below this, as when OpenRouter silently compresses, no report
 CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds around its messages skews the ratio
 
@@ -1459,6 +1462,38 @@ def load_system_prompt(path: str | Path | None = None) -> str:
         return path.read_text(encoding="utf-8-sig").strip()
     except (OSError, UnicodeError) as error:
         raise ConfigError(f"cannot load system prompt {path}: {error}") from error
+
+
+def project_instructions(workspace: str | Path) -> str:
+    """The text of PROJECT_FILE at the root of `workspace`, stripped; "" when there is no such file.
+
+    The file is the project's, kept with its code and edited by the people who work on it, unlike the facts the
+    model saves for one person. Whatever it says joins the system prompt with the same authority, so a repository
+    you did not write can give the model orders: read it only from a workspace you trust. Only the root's file is
+    read, not one in a subdirectory. Raises ConfigError when the path is not a regular file, is over
+    MAX_PROJECT_FILE bytes, or is not UTF-8 text.
+    """
+    path = Path(workspace) / PROJECT_FILE
+    try:
+        if not path.exists():
+            return ""
+        if not path.is_file():  # a named pipe would wait for a writer
+            raise ConfigError(f"{path} is not a regular file")
+        with path.open("rb") as file:
+            data = file.read(MAX_PROJECT_FILE + 1)
+        if len(data) > MAX_PROJECT_FILE:
+            raise ConfigError(f"{path} is over {MAX_PROJECT_FILE:,} bytes; shorten it, or leave it out")
+        return data.decode("utf-8-sig").strip()
+    except (OSError, UnicodeError) as error:
+        raise ConfigError(f"cannot load project instructions {path}: {error}") from error
+
+
+def join_project_instructions(system_prompt: str, instructions: str) -> str:
+    """`system_prompt`, then `instructions` under a heading that names PROJECT_FILE, so the model can tell the
+    app's rules from the project's; `system_prompt` unchanged when `instructions` is empty."""
+    if not instructions:
+        return system_prompt
+    return "\n\n".join(part for part in (system_prompt, f"{PROJECT_HEADING}\n{instructions}") if part)
 
 
 UNANSWERED = "[No answer was given to the request above: it was interrupted or failed.]"

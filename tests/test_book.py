@@ -222,17 +222,20 @@ def test_the_book_s_figures_and_films_keep_the_runtime_contracts():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js exports the film's teaching code")
-def test_system_film_code_sends_the_one_rule_on_both_requests():
+def test_system_film_code_sends_the_rule_and_the_project_file_on_both_requests(tmp_path):
     from agent import ScriptedClient, extract_response
+    from agent.runtime import join_project_instructions, project_instructions
 
     result = subprocess.run([
         "node", "--input-type=module", "-e",
         'import { events } from "./book/learn/films.mjs"; '
         'console.log(JSON.stringify({code: events("system").code.join("\\n")}))',
     ], cwd=ROOT, capture_output=True, text=True, check=True, timeout=10)
-    # The film's code panel is one program: a rule set once, before the first question.
+    # The film's code panel is one program: the rules set once, before the first question.
     film = json.loads(result.stdout)["code"]
-    assert film.count("system = ") == 1
+    before, loop = film.split("for q in questions:")
+    assert before.startswith('system = "Answer in one sentence."') and "system = " not in loop
+    (tmp_path / "AGENTS.md").write_text("Count text in tokens.\n", encoding="utf-8")
     sent = []
 
     def respond(messages, **kwargs):
@@ -240,11 +243,13 @@ def test_system_film_code_sends_the_one_rule_on_both_requests():
         return json.dumps({"choices": [{"message": {"role": "assistant", "content": "One sentence."}}]})
 
     history = []
-    exec(film, {"messages": history, "questions": ["First question?", "Second question?"],
+    exec(film, {"messages": history, "questions": ["First question?", "Second question?"], "workspace": tmp_path,
+                "project_instructions": project_instructions, "join_project_instructions": join_project_instructions,
                 "MODEL": "test", "client": ScriptedClient(respond), "extract_response": extract_response})
     assert len(sent) == 2
-    rule = {"role": "system", "content": "Answer in one sentence."}
-    assert sent[0][0] == rule and sent[1][0] == rule
+    rules = {"role": "system",
+             "content": "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens."}
+    assert sent[0][0] == rules and sent[1][0] == rules
     assert sent[1][1:] == history[:3]
     assert all(message["role"] != "system" for message in history)
     assert [message["content"] for message in history[1::2]] == ["One sentence.", "One sentence."]

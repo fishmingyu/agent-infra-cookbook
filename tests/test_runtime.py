@@ -6,7 +6,8 @@ import os
 import pytest
 
 from agent import DEFAULT_MODEL, Agent, ConfigError, Tool, ToolRegistry
-from agent.runtime import DEFAULT_SYSTEM_PROMPT_PATH
+from agent.runtime import (DEFAULT_SYSTEM_PROMPT_PATH, MAX_PROJECT_FILE, join_project_instructions,
+                           project_instructions)
 from agent.model.client import ScriptedClient
 
 
@@ -93,6 +94,32 @@ def test_load_errors_have_one_context_layer(files):
     prompt.write_bytes(b"\xff")
     with pytest.raises(ConfigError, match="cannot load system prompt"):
         Agent.from_files(system_prompt_path=prompt, tools=[])
+
+
+def test_project_instructions_join_the_system_prompt_under_a_heading_that_names_the_file(tmp_path):
+    assert project_instructions(tmp_path) == ""
+    assert join_project_instructions("Answer in one sentence.", "") == "Answer in one sentence."
+    (tmp_path / "AGENTS.md").write_text("\ufeffCount text in tokens.\n", encoding="utf-8")
+    instructions = project_instructions(tmp_path)
+    assert instructions == "Count text in tokens."
+    assert join_project_instructions("Answer in one sentence.", instructions) == (
+        "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens.")
+    assert join_project_instructions("", instructions) == "Project instructions, from AGENTS.md:\nCount text in tokens."
+
+
+@pytest.mark.parametrize("content, error", [(b"x" * (MAX_PROJECT_FILE + 1), "over 32,768 bytes"),
+                                            (b"\xff", "cannot load project instructions"),
+                                            (None, "not a regular file")])
+def test_project_instructions_refuse_a_file_too_large_to_send_or_not_text(tmp_path, content, error):
+    if content is None:
+        (tmp_path / "AGENTS.md").mkdir()
+    else:
+        (tmp_path / "AGENTS.md").write_bytes(content)
+    with pytest.raises(ConfigError, match=error):
+        project_instructions(tmp_path)
+    (tmp_path / "small").mkdir()
+    (tmp_path / "small" / "AGENTS.md").write_bytes(b"x" * MAX_PROJECT_FILE)
+    assert len(project_instructions(tmp_path / "small")) == MAX_PROJECT_FILE
 
 
 def test_startup_does_not_load_dotenv(tmp_path, monkeypatch):

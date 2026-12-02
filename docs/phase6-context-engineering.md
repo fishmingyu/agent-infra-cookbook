@@ -403,6 +403,11 @@ every request, a wrong note is carried into every session, and a note that is
 loaded is not always acted on. As it notes, Claude Code's auto memory loads only
 the first 200 lines or 25 KB of `MEMORY.md`, an index of what is kept elsewhere.
 
+The injected layer has a second source, one no model writes: a project's
+[AGENTS.md](phase3-agent-loop.md#the-projects-instructions), which people keep
+with the code and the CLI joins to the system prompt. It holds for everyone who
+works on the project; saved facts are what the model keeps for one person.
+
 Who decides what is worth keeping? The article compares fixed rules with the
 model's own judgment. For its stronger models, saying that a memory folder was
 there worked better than a rule to record only failures, which lowered what

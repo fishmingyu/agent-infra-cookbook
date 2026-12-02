@@ -163,13 +163,26 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation.",
-      "concepts": [],
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation. A project’s own rules, in its **AGENTS.md**, join it there.",
+      "concepts": [
+        {
+          "title": "The project’s file",
+          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file once and joins it to the system prompt **under a heading that names it**. It holds for everyone on the project; **Saved Facts** are what the model keeps for one person."
+        },
+        {
+          "title": "Whose orders",
+          "text": "The file speaks with **the system prompt’s authority**, so a repository you did not write can give the model orders. Read it only from a workspace you trust: the CLI’s **--no-project-instructions** leaves it out."
+        }
+      ],
       "source": "agent/loop.py",
       "code": [
+        "agent/runtime.py::join_project_instructions",
         "agent/loop.py::Request.chat_messages"
       ],
       "codeSteps": {
+        "The rules": [
+          "return \"\\n\\n\".join(part for part in (system_prompt, f\"{PROJECT_HEADING}\\n{instructions}\") if part)"
+        ],
         "Turn 1": [
           "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
         ],

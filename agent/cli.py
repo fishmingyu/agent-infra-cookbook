@@ -20,7 +20,7 @@ from agent.ext.memory.memory import Memory
 from agent.ext.scale.skills import Catalog
 from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
-from agent.runtime import load_system_prompt
+from agent.runtime import PROJECT_FILE, join_project_instructions, load_system_prompt, project_instructions
 from agent.tools import DEFAULT_TOOLS_PATH
 from agent.mcp import McpError, McpServers
 from agent.tools.shell import command as shell_command
@@ -385,6 +385,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
     parser.add_argument("--system-prompt", type=Path, help="replace the default system prompt file")
+    parser.add_argument("--project-instructions", action=argparse.BooleanOptionalAction, default=True,
+                        help=f"add the workspace's {PROJECT_FILE} to the system prompt (default); it speaks with "
+                             f"the system prompt's authority, so --no-project-instructions leaves out the file of a "
+                             f"repository you do not trust")
     storage = parser.add_mutually_exclusive_group()
     storage.add_argument("--session", type=Path,
                          help="load a JSON snapshot and save it after each request")
@@ -490,6 +494,11 @@ class _Setup:
 def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     """The agent the options describe: the registered tools, run_command, MCP tools, memory and subagents."""
     system_prompt = load_system_prompt(args.system_prompt)
+    if args.project_instructions:  # read once, so every request starts with the same text for the prompt cache
+        instructions = project_instructions(args.workspace)
+        system_prompt = join_project_instructions(system_prompt, instructions)
+        if instructions:
+            print(f"Project instructions: {args.workspace.resolve() / PROJECT_FILE} joins the system prompt")
     client = Client(limits=read_limits(args.models))
     tools = list(ToolRegistry.from_file(args.tools if args.tools is not None else DEFAULT_TOOLS_PATH))
     if shell_command.AVAILABLE:

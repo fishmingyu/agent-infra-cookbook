@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from agent.errors import APIConnectionError
+from agent.runtime import join_project_instructions
 
 
 def response_record_chat(**kwargs):
@@ -325,10 +326,12 @@ def arithmetic_stream():
 
 
 def system_prompt_chat():
-    """Answer as the system message of each request asks: in one sentence."""
+    """Answer as the system message of each request asks: in one sentence, and, as the project's AGENTS.md adds,
+    counting text in tokens."""
+    system = join_project_instructions("Answer in one sentence.", "Count text in tokens.")
     answers = {
-        ("Answer in one sentence.", "What is a context window?"): "The text a model can read at once.",
-        ("Answer in one sentence.", "And what is a token?"): "A piece of a word the model reads.",
+        (system, "What is a context window?"): "The tokens a model reads at once.",
+        (system, "And what is a token?"): "A piece of a word the model reads.",
     }
 
     def respond(messages, **kwargs):
