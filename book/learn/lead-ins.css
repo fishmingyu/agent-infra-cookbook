@@ -799,3 +799,117 @@
 .sf-bar-row.has-cache.has-under { margin-bottom: 26px; }
 .sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
 .sf-cache-key { width: 22px; height: 7px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 3px 3px; }
+/* One pass of the Agent Loop: its steps down the Loop, a dashed line from each to what it made, the line back up
+   to the first step, and the check's way out to the answer. Every line is a wire 1.5px wide; the boxes stand over
+   the line down the steps (the spine), so it shows only between them. A narrow column stands each card under its
+   step, the spine down the steps' left side and a card's line down from its step. */
+.sf-pass-room { container-type: inline-size; }
+/* Its room takes its width from the column, so its figure is as wide as the column, not as its contents. */
+.lead-section.is-figure-first .lead-figure:has(> .sf-pass-room) { width: auto; }
+.sf-pass {
+  --spine: 104px; --pass-wire: 1.5px solid var(--wire);
+  display: grid; grid-template-columns: 36px 208px 24px minmax(56px, 1fr) minmax(0, 520px);
+  /* The steps stand evenly apart, a row each, whatever their cards hold: a card is centered on its step and takes
+     no room in the grid, so the rows are the steps' alone. The room over the first row holds the Loop's name. */
+  grid-template-rows: auto 30px repeat(4, 100px 12px) 100px 8px; padding-bottom: 8px;
+}
+.sf-pass > * { grid-row: var(--r); position: relative; }
+.sf-pass-frame {
+  grid-column: 1 / 4; grid-row: 2 / 13; padding: 12px 14px;
+  border: 1px solid var(--fig-model-line); border-radius: var(--radius); background: var(--fig-model-pale);
+}
+.sf-pass-frame h4 {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink);
+}
+.sf-pass-frame h4 .part-mark { color: var(--fig-model); }
+.sf-pass-spine {
+  grid-column: 2; grid-row: 1 / 11; justify-self: start; width: 0; margin-left: var(--spine);
+  border-left: var(--pass-wire); translate: -0.75px 0;
+}
+.sf-pass-you { grid-column: 2; justify-self: start; margin: 0 0 24px var(--spine); translate: -50% 0; z-index: 1; }
+.sf-pass-step { grid-column: 2; display: flex; align-items: center; z-index: 1; }
+/* The spine ends where the last step's row starts, and reaches that step's box from there. */
+.sf-pass-step.is-last::before {
+  content: ""; position: absolute; top: 0; left: var(--spine); height: calc(50% - 22px);
+  border-left: var(--pass-wire); translate: -0.75px 0;
+}
+.sf-pass-box {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  width: 208px; height: 44px; border: 1px solid var(--fig-model-line); border-radius: var(--radius);
+  background: var(--surface);
+  font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--ink); white-space: nowrap;
+}
+.sf-pass-box.c-runs .part-mark { color: var(--fig-model); }
+.sf-pass-box.c-reach { border-color: var(--fig-tool-line); background: var(--fig-tool-pale); }
+.sf-pass-box.c-reach .part-mark { color: var(--fig-tool); }
+.sf-pass-box.is-check { border-color: var(--line-strong); border-radius: 22px; }
+/* An arrow's head is two strokes of the wire, its point on the line where the arrow ends. */
+.sf-pass-box::before, .sf-pass-back.is-top::after, .sf-pass-lead.is-exit::after {
+  content: ""; position: absolute; width: 7px; height: 7px; border: solid var(--wire); border-width: 0 1.5px 1.5px 0;
+}
+.sf-pass-box::before { top: -7px; left: var(--spine); translate: -50% -50%; rotate: 45deg; }
+.sf-pass-back { grid-column: 1; }
+.sf-pass-back::before { content: ""; position: absolute; left: 14px; right: 0; border: 0 solid var(--wire); }
+.sf-pass-back.is-top::before { top: 50%; bottom: 0; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 10px; }
+.sf-pass-back.is-mid { grid-row: 4 / 11; }
+.sf-pass-back.is-mid::before { top: 0; bottom: 0; border-left-width: 1.5px; }
+.sf-pass-back.is-end::before { top: 0; bottom: 50%; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 10px; }
+.sf-pass-back.is-top::after { top: 50%; right: 1px; translate: 0 calc(-50% + 0.75px); rotate: -45deg; }
+/* What a step made hangs on a dashed line from a port on the step's side; the check's way out is solid. */
+.sf-pass-lead { grid-column: 3 / 5; }
+.sf-pass-lead::before {
+  content: ""; position: absolute; top: 50%; left: 0; right: 0;
+  border-top: 1.5px dashed var(--wire); translate: 0 -0.75px;
+}
+.sf-pass-lead:not(.is-exit)::after {
+  content: ""; position: absolute; top: 50%; left: 0; width: 7px; height: 7px; box-sizing: border-box;
+  border: var(--pass-wire); border-radius: 50%; background: var(--surface); translate: -50% -50%; z-index: 2;
+}
+.sf-pass-lead.is-exit::before { border-top-style: solid; right: 2px; }
+.sf-pass-lead.is-exit::after { top: 50%; right: 2px; translate: 0 -50%; rotate: -45deg; }
+.sf-pass-lead small, .sf-pass-yes { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.sf-pass-lead small { position: absolute; left: 50%; bottom: calc(50% + 5px); translate: -50% 0; }
+.sf-pass-yes {
+  grid-column: 2; align-self: center; height: 12px; margin-left: calc(var(--spine) + 8px);
+  line-height: 12px; z-index: 1;
+}
+/* A card's name stands on its top border, so the card is no taller than its messages. Wide, the card is a line of
+   no height at its step's middle, and what it holds is centered on that line. */
+.sf-pass-card { grid-column: 5; align-self: center; height: 0; min-width: 0; }
+.sf-pass-card > .sf-list {
+  position: absolute; top: 0; left: 0; translate: 0 -50%; width: 100%; box-sizing: border-box;
+  gap: 2px; padding: 12px 14px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+}
+.sf-pass-card .sf-list h4 {
+  position: absolute; top: 0; left: 10px; translate: 0 -50%; margin: 0; padding: 0 6px; background: var(--paper);
+  font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted);
+}
+/* The card is the one frame: its messages stand on it with no ground of their own. */
+.sf-pass-card .sf-row { min-height: 26px; padding: 2px 0; background: none; }
+@container (width < 720px) {
+  .sf-pass {
+    --spine: 26px;
+    grid-template-columns: 24px minmax(0, 1fr); grid-template-rows: auto 44px repeat(4, auto auto 24px) auto auto 16px;
+  }
+  .sf-pass > * { grid-row: var(--n); }
+  .sf-pass-frame { grid-column: 1 / 3; grid-row: 2 / 18; }
+  /* The Loop's name stands right of the spine, which comes down past it. */
+  .sf-pass-frame h4 { padding-left: calc(var(--spine) + 22px); }
+  .sf-pass-back::before { left: 10px; }
+  .sf-pass-spine { grid-row: 1 / 15; }
+  .sf-pass-back.is-mid { grid-row: 4 / 15; }
+  .sf-pass-box { justify-content: flex-start; padding-left: 18px; }
+  .sf-pass-lead { grid-column: 2; align-self: start; justify-self: start; width: 0; height: 22px; margin-left: 168px; }
+  .sf-pass-lead::before {
+    top: 0; bottom: 0; right: auto; border-top: 0; border-left: 1.5px dashed var(--wire); translate: -0.75px 0;
+  }
+  .sf-pass-lead:not(.is-exit)::after { top: 0; }
+  .sf-pass-lead.is-exit::before { border-left-style: solid; right: auto; bottom: 2px; }
+  .sf-pass-lead.is-exit::after { top: auto; right: auto; bottom: 2px; left: 0; translate: -50% 0; rotate: 45deg; }
+  .sf-pass-lead small { left: 8px; bottom: auto; top: 50%; translate: 0 -50%; }
+  /* Under its step, a card's line comes down onto its top border, so its name stands inside it. */
+  .sf-pass-card { grid-column: 2; align-self: start; height: auto; margin: 22px 10px 0 40px; }
+  .sf-pass-card > .sf-list { position: relative; translate: none; padding: 10px 12px; background: var(--surface); }
+  .sf-pass-card .sf-list h4 { position: static; translate: none; margin-bottom: 4px; padding: 0; background: none; }
+}

@@ -537,6 +537,11 @@ in the configuration column. Status uses text as well as semantic color.
   keeps its class's fill, as the Session does in Compaction. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colors, with a name on a segment that has room for one and under it otherwise.
+  Where a lesson is about the steps of one pass, as The Agent Loop is, the steps stand down a column inside the part
+  that runs them, evenly apart whatever stands beside them, with a line back up to the first. Each hangs what it
+  made in the lesson's example on a dashed line from a port on its side, in a card whose name stands on its top
+  border; a check is a rounded step, and its way out is a solid line with its word on it. A step another part does
+  carries that part's mark and class fill. In a column under 720px wide each card stands under its step.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
   in the corner, the name of what it is ("Worker A", "App") and never the word process, which the book does not
   teach; what runs in it stands inside it; a store and a system outside the
