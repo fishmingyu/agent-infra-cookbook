@@ -374,6 +374,15 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                     'run_step compare: verified, totals 18,240 and 18,240\n'
                     'verification history: a failed, b verified, a verified, compare verified\nrevisions: 1\n'
                     'answer: A and B agree: July to September spend was $18,240.\n'),
+    ('72_plan_mode', 'plan   read_file report_export.py: allowed\n'
+                     'plan   edit_file report_export.py: refused: operation exceeds the current capability\n'
+                     'plan   write_file plan.md: allowed\nplan   answer: The plan is in plan.md.\n'
+                     'plan.md, which the person reads and approves:\n'
+                     '  1. total() starts at expenses[1:], so it leaves out the first expense: sum every expense.\n'
+                     '  2. Leave reminders() as it is: it skips the first expense on purpose.\n'
+                     'build  read_file plan.md: allowed\nbuild  edit_file report_export.py: allowed\n'
+                     'build  answer: total() now adds every expense; reminders() is unchanged.\n'
+                     'total() now: return sum(expense["amount"] for expense in expenses)\n'),
     ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
                         'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: order-41 waits for a decision; attempts: order-41 0, order-99 0\n'

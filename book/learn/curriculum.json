@@ -3883,7 +3883,7 @@
       "group": "long-running",
       "title": "Plans & Verification",
       "short": "Plans & Verification",
-      "summary": "The app supplies a plan and verifies each result against a rule.",
+      "summary": "The model writes a plan in plan mode; the app verifies each step against a rule.",
       "resources": [
         {
           "kind": "comparison",
@@ -3913,10 +3913,72 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "specimen",
+          "title": "One rule, two modes",
+          "parts": [
+            {
+              "label": "Plan mode: until a person approves",
+              "language": "python",
+              "code": "\"read_file\": anything\n\"search_files\": anything\n\"write_file\": only_the_plan\n\"edit_file\": only_the_plan",
+              "lines": [
+                "Reads stay open. A write passes only when its path is **plan.md**."
+              ]
+            },
+            {
+              "label": "Build mode: once the plan is approved",
+              "language": "python",
+              "code": "tool.name: anything",
+              "lines": [
+                "Every tool, on every file. The loop and the session stay the same."
+              ]
+            },
+            {
+              "label": "The switch: the run’s context",
+              "language": "python",
+              "code": "context[\"mode\"]",
+              "lines": [
+                "The app sets the mode for each run. **No tool call can change it.**"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "The same calls in each mode",
+          "columns": [
+            "Call",
+            "Plan mode",
+            "Build mode"
+          ],
+          "rows": [
+            [
+              "`read_file`: report_export.py",
+              "**Allowed.** Reading changes nothing.",
+              "**Allowed**"
+            ],
+            [
+              "`edit_file`: report_export.py",
+              "**Refused.** Only plan.md may change.",
+              "**Allowed.** The approved plan names this edit."
+            ],
+            [
+              "`write_file`: plan.md",
+              "**Allowed.** The plan is the one file it writes.",
+              "**Allowed**"
+            ]
+          ],
+          "toneColumn": "Plan mode",
+          "rowTones": [
+            "ok",
+            "bad",
+            "ok"
+          ]
         }
       ],
       "minutes": 10,
-      "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run.",
+      "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run. Plan mode needs no planner: **one permission rule** lets the model change only the plan until a person approves.",
       "concepts": [
         {
           "title": "Before any tool runs",
@@ -3929,6 +3991,10 @@
         {
           "title": "Earlier effects",
           "text": "Revising a step **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
+        },
+        {
+          "title": "Plan mode",
+          "text": "One **permission rule**, keyed by the mode the app sets: the model reads anything and writes only **plan.md**. Once a person approves, the next run is in **build** mode."
         }
       ],
       "source": "agent/ext/long_running/planning.py",

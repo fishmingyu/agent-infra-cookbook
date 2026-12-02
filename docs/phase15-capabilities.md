@@ -38,6 +38,10 @@ It never sees what a program it allows goes on to start. `sh` is such a program,
 The application reads the user from the run's context. Neither a model argument nor retrieved text can name a user
 with more rights.
 
+The identity need not be a person. [Plan mode](phase10-planning.md#plan-mode-is-one-permission-rule) reads a mode
+from the context instead: in `"plan"` the model may read every file and write only `plan.md`, and the application
+switches the next run to `"build"` once a person approves the plan.
+
 ### Check the arguments a call is made with
 
 `Capabilities` offers each request only the user's tools, and runs the rule over each call's arguments before

@@ -163,7 +163,7 @@ const WORDED = {
   caching: ["What a change costs"],
   handoffs: ["Subagent, handoff or team"],
   coordination: ["Bo’s task after each submission"],
-  planning: ["The plan for July–September"],
+  planning: ["The plan for July–September", "The same calls in each mode"],
   steering: ["Steering, follow-up and interrupt"],
   "always-on": ["What wakes the agent", "With no one at the keyboard"],
   layers: ["The words of a layer", "Ways to keep an agent’s changes apart"],

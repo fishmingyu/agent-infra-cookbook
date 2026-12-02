@@ -251,6 +251,30 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   assert.equal(states.at(-1).compare.detail, `$${total[1]} each`);
 });
 
+test("Plans & Verification's plan mode table holds examples/72_plan_mode.py's calls and verdicts", skip, () => {
+  const printed = python(["-m", "examples.72_plan_mode"]);
+  const lesson = course.lessons.find(item => item.id === "planning");
+  const blocks = lesson.resources.flatMap(block => block.blocks ?? [block]);
+  const table = blocks.find(block => block.title === "The same calls in each mode");
+  // Each mode's calls as the example prints them: "plan   edit_file report_export.py: refused: …".
+  const calls = mode => lines(printed).filter(line => new RegExp(`^${mode} +\\w+_file `).test(line)).map(line => {
+    const [, tool, path, verdict] = line.match(/^\w+ +(\w+) (\S+): (allowed|refused)/);
+    return [tool, path, verdict];
+  });
+  const verdict = cell => cell.match(/^\*\*(\w+)/)[1].toLowerCase();
+  const rows = table.rows.map(([call, plan, build]) =>
+    [call.match(/^`(\w+)`: (\S+)$/).slice(1), verdict(plan), verdict(build)]);
+  assert.deepEqual(rows.map(([[tool, path], plan]) => [tool, path, plan]), calls("plan"));
+  // Build mode makes the edit plan mode refused.
+  const built = calls("build").find(([tool]) => tool === "edit_file");
+  assert.deepEqual(rows.find(([[tool]]) => tool === "edit_file").at(-1), built[2]);
+  assert.match(printed, /refused: operation exceeds the current capability$/m);
+  // Every line of code the specimen shows is a piece of the rules the example passes to Capabilities.
+  const source = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8");
+  const specimen = blocks.find(block => block.title === "One rule, two modes");
+  for (const line of specimen.parts.flatMap(part => part.code.split("\n"))) assert.ok(source.includes(line), line);
+});
+
 test("the Agent Coordination figure plays examples/22_coordination.py, with the board's task statuses", skip, () => {
   const printed = python(["-m", "examples.22_coordination"]);
   const all = flowStages("coordination").flatMap((stage, s) =>
