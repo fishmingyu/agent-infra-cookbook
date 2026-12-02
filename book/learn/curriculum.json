@@ -5041,10 +5041,14 @@
       "group": "coding",
       "title": "Commands & Tests",
       "short": "Commands & Tests",
-      "summary": "Run one command in the sandbox, with a time limit and bounded output.",
+      "summary": "Run one command in the sandbox with a time limit; long output is cut and saved whole.",
       "minutes": 6,
-      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back.",
+      "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back. The rest is not lost: the cut **names a file that holds all of it**, which the model can search.",
       "concepts": [
+        {
+          "title": "The cut names a file",
+          "text": "A stream past 16,000 bytes is also saved whole in the workspace’s **.agent/output**, and only the newest 20 files are kept. Commands in the sandbox can read the file but **not change it**, since the runtime writes there outside the sandbox."
+        },
         {
           "title": "Ending kills its process group",
           "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too. A process that leaves the group with **setsid** survives that, unless the sandbox stops it too, as bubblewrap and Docker do."
@@ -5056,7 +5060,9 @@
       ],
       "source": "agent/tools/shell/command.py",
       "code": [
-        "agent/tools/shell/command.py::run"
+        "agent/tools/shell/command.py::run",
+        "agent/tools/shell/command.py::_Capture._save",
+        "agent/tools/shell/command.py::_Capture.text"
       ],
       "codeSteps": {
         "Start": [
@@ -5071,8 +5077,20 @@
           ]
         ],
         "Long output": [
-          "stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)",
-          "\"stdout\": stdout.text()"
+          "stdout, stderr = _Capture(process.stdout, saved, \"stdout\")",
+          "\"stdout\": stdout.text()",
+          "omitted = self.total - len(self.head) - len(self.tail)"
+        ],
+        "Saved whole": [
+          "saved = policy.workspace if save_output",
+          [
+            "if self.file is None:",
+            "chunk = self.head + self.tail + chunk"
+          ],
+          [
+            "where = (f\"; all of it is in {self.path}\"",
+            "else f\"; its first {self.saved} bytes are in {self.path}\")"
+          ]
         ],
         "Too slow": [
           "expired = _wait(process, timeout)",

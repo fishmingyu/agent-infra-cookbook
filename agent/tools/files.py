@@ -288,7 +288,7 @@ def check_writable(workspace: Path, file: Path, kind: Callable[[Path], str | Non
     """
     relative = file.relative_to(workspace).as_posix()
     if protected_path(workspace, file):
-        raise PermissionError(f"{relative} is protected: something outside the workspace runs or loads it")
+        raise PermissionError(f"{relative} is protected: something outside the workspace runs, loads or writes it")
     if kind(file) not in (None, "file"):
         raise ValueError(f"{relative} is not a regular file")
     if kind(file) == "file" and os.path.lexists(file) and not os.access(file, os.W_OK):
