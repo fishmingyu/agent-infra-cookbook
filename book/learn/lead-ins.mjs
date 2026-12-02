@@ -1,4 +1,5 @@
 import { TASKS } from "./film-loop.mjs";
+import { LOOP_STEPS } from "./loop-map.mjs";
 import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { emphasis } from "./text.mjs";
@@ -196,19 +197,20 @@ const streaming = () => `<div class="sf-stream">
 // The Agent Loop as examples/04_agent_loop runs it: the steps of Loop.run down the Loop, each joined by a dashed
 // line to what it made on the first pass, and the line back up to ask again. The one check, whether the reply asks
 // for tools, leaves the Loop by a solid line with the answer, which the example has in request #3. A step that
-// another part does carries that part's mark and class color. A step is [part, name, what it made, ...rows];
-// the check has no part. The system prompt is the first line of config/system.md, and the tools are config/tools.json.
+// another part does carries that part's mark and class color. The steps are LOOP_STEPS, which a later lesson's
+// strip draws too; MADE is what each made, [name, ...rows]. The system prompt is the first line of config/system.md,
+// and the tools are config/tools.json.
 const [FIRST, ...MORE] = TASKS.sum.turns;
 const asked = `tool_calls: ${FIRST.calls.map(([, call]) => call).join(", ")}`;
-const PASS = [
-  ["loop", "Build the request", "Request #1", row("system", "You are a helpful assistant…"),
+const MADE = {
+  request: ["Request #1", row("system", "You are a helpful assistant…"),
     entry("tools", "add, multiply, get_json, get_text"), row("user", TASKS.sum.ask)],
-  ["client", "Ask the model", "Reply", row("assistant", asked)],
-  ["", "Any tool calls?", `The answer, in request #${MORE.length + 1}`, row("assistant", MORE.at(-1).answer)],
-  ["tools", "Run the calls", "Results", ...FIRST.calls.map(([, call, result]) => row("tool", `${call} → ${result}`))],
-  ["loop", "Add to messages", "Added, for request #2", row("assistant", asked),
-    ...FIRST.calls.map(([, , result]) => row("tool", result))],
-];
+  model: ["Reply", row("assistant", asked)],
+  check: [`The answer, in request #${MORE.length + 1}`, row("assistant", MORE.at(-1).answer)],
+  run: ["Results", ...FIRST.calls.map(([, call, result]) => row("tool", `${call} → ${result}`))],
+  add: ["Added, for request #2", row("assistant", asked), ...FIRST.calls.map(([, , result]) => row("tool", result))],
+};
+const PASS = LOOP_STEPS.map(({ id, part, name }) => [part, name, ...MADE[id]]);
 // Wide, a card stands right of its step on the step's row; in a narrow column it stands on a row of its own under
 // the step. `--r` is an element's rows in the wide grid and `--n` in the narrow one (lead-ins.css).
 function loopPass() {
@@ -1048,9 +1050,10 @@ export const leadSections = (id) => [...(LEAD[id]?.before || []), ...(LEAD[id]?.
 // A still picture drawn at a fixed size (a map of parts, a round trip, a stream, a row of parts) that is wider than
 // the box it stands in is scaled to that box, so nothing of it is cut or hidden past the edge; it is never drawn
 // larger. A part of a bar names itself on its segment only where its whole name fits there, measured in the font it
-// is drawn in; a narrower part leaves its name to the legend, so no name is shown cut. Both refit when the page's
+// is drawn in; a narrower part leaves its name to the legend, so no name is shown cut. A lesson's strip of the loop
+// that would scale below 11/13 wraps its steps instead (`is-wrapped`, loop-map.css). Both refit when the page's
 // column changes width, and the names once the book's fonts have loaded. Returns a function that stops it refitting.
-const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream, .sf-flowline";
+const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream, .sf-flowline, .loop-map-strip";
 export function fitStills(root) {
   const pictures = [...root.querySelectorAll(FIXED_SIZE)].filter((node) => !node.parentElement.closest(FIXED_SIZE));
   const named = [...root.querySelectorAll(".sf-bar > .sf-seg[data-name]")];
@@ -1072,20 +1075,30 @@ export function fitStills(root) {
       row.classList.toggle("has-named-under", under);
     }
   };
-  document.fonts?.ready.then(() => { if (root.isConnected) fitNames(); });
   const fit = () => {
-    for (const node of pictures) node.style.zoom = "";
+    for (const node of pictures) {
+      node.style.zoom = "";
+      node.classList.remove("is-wrapped");
+    }
     const zooms = pictures.map((node) => {
       const box = node.parentElement, frame = getComputedStyle(box), own = getComputedStyle(node);
       // A frame as wide as its picture is as wide as its column allows: its own frame's room.
       const room = (box.matches(".lead-figure") ? box.parentElement.clientWidth - parseFloat(frame.borderLeftWidth)
         - parseFloat(frame.borderRightWidth) : box.clientWidth) - parseFloat(frame.paddingLeft) - parseFloat(frame.paddingRight);
-      const width = node.offsetWidth + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
-      return width > room + 0.5 ? room / width : 1;
+      const width = node.getBoundingClientRect().width + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
+      // Rounded down, so a picture scaled to its room never passes it by a fraction of a pixel.
+      return width > room + 0.5 ? Math.floor(room / width * 1000) / 1000 : 1;
     });
-    pictures.forEach((node, index) => { if (zooms[index] < 1) node.style.zoom = String(zooms[index]); });
+    // A lesson's strip of the loop scales only as far as its 13px words stay 11px; past that its steps wrap.
+    pictures.forEach((node, index) => {
+      const wraps = node.matches(".loop-map-strip") && zooms[index] < 11 / 13;
+      node.classList.toggle("is-wrapped", wraps);
+      if (zooms[index] < 1 && !wraps) node.style.zoom = String(zooms[index]);
+    });
     fitNames();
   };
+  // The book's fonts can change a picture's width as well as its names' room, so both refit once they have loaded.
+  document.fonts?.ready.then(() => { if (root.isConnected) fit(); });
   let width = -1;
   const column = new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return;

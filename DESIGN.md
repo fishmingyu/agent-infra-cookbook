@@ -657,6 +657,13 @@ in the configuration column. Status uses text as well as semantic color.
   home map. A `line` hairline under the heading, as wide as the section under it, parts the
   heading from the lesson, as a line parts one section from the next; what the lesson opens with stands 24 under
   it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
+  A lesson that acts inside one pass of the loop has a strip under its title's row and over the hairline: The Agent
+  Loop's steps in a row, `xs` at 600, with a line back under them and the check's way out to the answer over it.
+  Every step stands gray, and the steps the lesson acts at are lit, `accent` on `accent-pale`, with the part of the
+  request they light as a chip in the step and a gate's word on the arrow into Run the calls. One `sm` sentence
+  under it names each lit step in bold, so the strip itself is hidden from assistive technology. A strip wider than
+  the heading scales down only as far as its words stay 11px; past that its steps wrap, each line of them starting
+  on an arrow, with no line back, and a gate stays with its step.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play. Where a day is too narrow for a

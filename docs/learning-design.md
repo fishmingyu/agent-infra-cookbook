@@ -103,7 +103,13 @@ page, where rings spread from the Model Client on the map and it glows, three
 times, so the reader sees where the part of this lesson is. Every lesson's page
 has the mark. Its part is the one the home map hangs the lesson's number on,
 from one table in `engineering.mjs` that the map and the pages both read; a
-lesson the map does not number stands with the first lesson of its unit. For
+lesson the map does not number stands with the first lesson of its unit. The
+mark says which part a lesson is about; a strip under the heading says when in
+a run it acts. The strip is one pass of the loop, the steps The Agent Loop
+draws, in a row, with the steps the lesson acts at lit and one sentence that
+names them. A lesson whose mechanism does not act inside one pass, such as
+Branches or the evaluation lessons, has no strip, and The Agent Loop has none
+because its figure is the whole pass. For
 compaction Session, Context and the Model Client twice, side by side: once
 for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows

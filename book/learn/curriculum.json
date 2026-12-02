@@ -80,6 +80,12 @@
       "title": "Message History",
       "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
+      "pass": {
+        "at": [
+          "messages"
+        ],
+        "text": "**Build the request** puts the whole conversation so far in every request."
+      },
       "minutes": 5,
       "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime stores that history in a **Session**.",
       "concepts": [
@@ -162,6 +168,12 @@
       "title": "System Prompt",
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
+      "pass": {
+        "at": [
+          "system"
+        ],
+        "text": "**Build the request** puts the system prompt first, ahead of the conversation."
+      },
       "minutes": 5,
       "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation. A project’s own rules, in its **AGENTS.md**, join it there.",
       "concepts": [
@@ -225,6 +237,13 @@
       "title": "Tools & Execution",
       "short": "Tools & Execution",
       "summary": "The model asks for a tool call; your program runs it.",
+      "pass": {
+        "at": [
+          "tools",
+          "run"
+        ],
+        "text": "**Build the request** offers the tools’ schemas, and **Run the calls** runs the handler the model named."
+      },
       "minutes": 6,
       "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
       "concepts": [
@@ -448,6 +467,12 @@
       "title": "Streaming",
       "short": "Streaming",
       "summary": "Text shows as it arrives; a call waits for the whole response.",
+      "pass": {
+        "at": [
+          "model"
+        ],
+        "text": "In **Ask the model** the reply arrives in pieces; a tool call waits for the whole response."
+      },
       "minutes": 5,
       "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
       "concepts": [
@@ -495,6 +520,12 @@
       "title": "Retries",
       "short": "Retries",
       "summary": "Send a failed request again after a wait, when another try can succeed.",
+      "pass": {
+        "at": [
+          "model"
+        ],
+        "text": "Inside **Ask the model**, the client sends a failed attempt again after a wait."
+      },
       "resources": [
         {
           "kind": "specimen",
@@ -668,6 +699,12 @@
       "title": "Structured Output",
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
+      "pass": {
+        "at": [
+          "answer"
+        ],
+        "text": "At **Any tool calls?**, a final reply becomes the answer only if it matches the schema; otherwise a notice asks again."
+      },
       "minutes": 6,
       "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value.",
       "concepts": [],
@@ -710,6 +747,12 @@
       "title": "Sessions",
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
+      "pass": {
+        "at": [
+          "add"
+        ],
+        "text": "**Add to messages** stores each completed batch in the session, so a run can continue after a restart."
+      },
       "minutes": 8,
       "takeaway": "The **Loop** saves each completed reply and tool exchange to **Session**, and **Context** is read from Session for every request. Resume loads Session into Context and goes on from there.",
       "concepts": [
@@ -776,6 +819,12 @@
       "title": "Context Compaction",
       "short": "Context Compaction",
       "summary": "Send a summary in place of old turns before the conversation outgrows the window.",
+      "pass": {
+        "at": [
+          "messages"
+        ],
+        "text": "**Build the request** sends a summary in place of older turns; the session keeps every message."
+      },
       "minutes": 6,
       "takeaway": "Before a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [
@@ -836,6 +885,12 @@
       "title": "Prompt Caching",
       "short": "Prompt Caching",
       "summary": "A provider reads the longest unchanged start of a request from its cache.",
+      "pass": {
+        "at": [
+          "model"
+        ],
+        "text": "When **Ask the model** sends a request, the provider reads its longest unchanged start from its cache."
+      },
       "resources": [
         {
           "kind": "context",
@@ -1376,6 +1431,12 @@
       "title": "Retrieval",
       "short": "Retrieval",
       "summary": "Search your documents and send only the passages a question needs.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, `search_knowledge` returns the best passages, each with its source."
+      },
       "minutes": 6,
       "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
       "concepts": [],
@@ -1693,6 +1754,12 @@
       "title": "Updates & Expiry",
       "short": "Updates & Expiry",
       "summary": "Update, expire or delete a saved entry without bringing back an older one.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, a search finds only each entry’s newest revision that has not expired."
+      },
       "minutes": 6,
       "takeaway": "Every save under a **key** is kept, but a search finds only the **newest**. When that one expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
@@ -1730,6 +1797,13 @@
       "title": "Saved Facts",
       "short": "Saved Facts",
       "summary": "Keep chosen facts across conversations.",
+      "pass": {
+        "at": [
+          "messages",
+          "run"
+        ],
+        "text": "**Build the request** adds the saved facts as a message after the system prompt; **Run the calls** saves new ones with `remember`."
+      },
       "minutes": 5,
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
       "concepts": [
@@ -1804,6 +1878,14 @@
       "title": "Hooks",
       "short": "Hooks",
       "summary": "Change what a run sends and does without changing the loop.",
+      "pass": {
+        "at": [
+          "request",
+          "gate"
+        ],
+        "gate": "hook",
+        "text": "`before_request` can change the request in **Build the request**, and `before_tool` can refuse a call before **Run the calls** runs it."
+      },
       "opens": "idea",
       "minutes": 6,
       "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. A line it adds to a request lasts for that request; a result it changes is what the conversation keeps.",
@@ -1867,6 +1949,13 @@
       "title": "Skills",
       "short": "Skills",
       "summary": "Keep instructions out of the request until the model asks for them.",
+      "pass": {
+        "at": [
+          "system",
+          "run"
+        ],
+        "text": "**Build the request** lists the skills in the system prompt; **Run the calls** loads one’s text when the model calls `read_skill`."
+      },
       "minutes": 10,
       "takeaway": "A **skill** is a folder: a file of instructions, and any files it bundles. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",
       "concepts": [
@@ -1936,6 +2025,13 @@
       "title": "Model Context Protocol",
       "short": "MCP",
       "summary": "MCP: one protocol for using tools that live in other programs.",
+      "pass": {
+        "at": [
+          "tools",
+          "run"
+        ],
+        "text": "**Build the request** offers a server’s tools, and **Run the calls** sends each call to that server."
+      },
       "minutes": 7,
       "takeaway": "A server’s tools join a request with **no code written for them**: the MCP Client adapts each tool the server lists, and the model calls it **by name**, as it calls a local tool.",
       "concepts": [
@@ -2006,6 +2102,13 @@
       "title": "Approval",
       "short": "Approval",
       "summary": "Ask the user before a tool call runs.",
+      "pass": {
+        "at": [
+          "gate"
+        ],
+        "gate": "approval",
+        "text": "A call marked `needs_approval` reaches **Run the calls** only once a person approves it."
+      },
       "minutes": 7,
       "takeaway": "Approval is only as good as the user’s reading of the call: they see **its tool and arguments**, and must judge from them **what it will do**.",
       "concepts": [
@@ -2079,6 +2182,14 @@
       "title": "Permissions",
       "short": "Permissions",
       "summary": "Check each tool call against the run’s permissions before it runs.",
+      "pass": {
+        "at": [
+          "tools",
+          "gate"
+        ],
+        "gate": "permissions",
+        "text": "**Build the request** offers only the identity’s tools, and rules check each call before **Run the calls** runs it."
+      },
       "minutes": 10,
       "takeaway": "A call outside the run’s **permissions** is refused **before anyone is asked**, and since the application sets them, nothing the model reads can widen them.",
       "concepts": [
@@ -2162,6 +2273,12 @@
         "capabilities"
       ],
       "summary": "Bound what a started command can reach.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, a shell command runs inside a sandbox that bounds what it can reach."
+      },
       "takeaway": "A call that looks harmless can start a script that writes outside the project. The **sandbox** stops the write itself, since it acts on **what the command does**, which no reader of the call can see.",
       "concepts": [
         {
@@ -2230,6 +2347,12 @@
       "title": "Prompt Injection",
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "**Run the calls** returns a tool’s result, which may carry instructions; an untrusted one is wrapped with its source."
+      },
       "minutes": 7,
       "takeaway": "The **label** tells the model where text came from, and stops nothing. What stops the page’s call **never reads the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written.",
       "concepts": [
@@ -2310,6 +2433,12 @@
       "title": "Isolation Levels",
       "short": "Isolation Levels",
       "summary": "The less of the host a sandbox shares, the more a way out needs.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, the command runs without credential variables, in a sandbox or a container."
+      },
       "resources": [
         {
           "kind": "diagram"
@@ -2460,6 +2589,13 @@
         "skills"
       ],
       "summary": "Offer a few tools, and let a search find the rest.",
+      "pass": {
+        "at": [
+          "tools",
+          "run"
+        ],
+        "text": "**Build the request** offers a few tools; in **Run the calls**, `find_tools` finds others and `call_tool` reaches them."
+      },
       "takeaway": "A tool behind the search costs a request only its **group’s name** until a search **finds it**. Its definition then arrives in the search’s result, the model calls it through **call_tool**, and a tool no search finds is **never sent**.",
       "concepts": [
         {
@@ -2533,6 +2669,12 @@
       "title": "Programmatic Tools",
       "short": "Programmatic Tools",
       "summary": "A tool program is code the model writes to call tools for it.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, one `run_program` call makes many tool calls and returns only its result."
+      },
       "resources": [
         {
           "kind": "diagram"
@@ -2706,6 +2848,13 @@
       "title": "Async Tools",
       "short": "Async Tools",
       "summary": "A background tool runs while the model plans its next call.",
+      "pass": {
+        "at": [
+          "run",
+          "messages"
+        ],
+        "text": "**Run the calls** returns a task id at once; when the task ends, **Build the request** adds its result as a notice."
+      },
       "resources": [
         {
           "kind": "pair",
@@ -2837,6 +2986,12 @@
       "title": "Subagents",
       "short": "Subagents",
       "summary": "A subagent takes part of a task into a Session of its own.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, `spawn_agent` starts a child with a session of its own."
+      },
       "resources": [
         {
           "kind": "specimen",
@@ -3163,6 +3318,12 @@
       "title": "Agent Swarm",
       "short": "Agent Swarm",
       "summary": "One template and a list of items start a child for each, a few at a time.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, `run_swarm` starts a child for each item and returns one table."
+      },
       "resources": [
         {
           "kind": "specimen",
@@ -3480,6 +3641,13 @@
       "title": "Handoffs",
       "short": "Handoffs",
       "summary": "A handoff passes the conversation to another agent, which answers from then on.",
+      "pass": {
+        "at": [
+          "system",
+          "tools"
+        ],
+        "text": "After a handoff, **Build the request** uses the new role’s part of the system prompt and only its tools."
+      },
       "resources": [
         {
           "kind": "context",
@@ -3914,6 +4082,13 @@
       "title": "Plans & Verification",
       "short": "Plans & Verification",
       "summary": "The model writes a plan in plan mode; the app verifies each step against a rule.",
+      "pass": {
+        "at": [
+          "gate"
+        ],
+        "gate": "plan mode",
+        "text": "In plan mode, a rule refuses every write but `plan.md` before **Run the calls** runs it."
+      },
       "resources": [
         {
           "kind": "comparison",
@@ -4064,6 +4239,12 @@
       "title": "Durable Execution",
       "short": "Durable Execution",
       "summary": "Record each tool call before it runs, so a restart knows what may have happened.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "**Run the calls** records each call in a journal before it runs, and its result after."
+      },
       "resources": [
         {
           "kind": "terms",
@@ -4187,6 +4368,13 @@
       "title": "Durable Approvals",
       "short": "Durable Approvals",
       "summary": "Human approval may arrive after the worker that asked has stopped.",
+      "pass": {
+        "at": [
+          "gate"
+        ],
+        "gate": "approval",
+        "text": "A call that needs approval pauses the run before **Run the calls** until a reviewer decides."
+      },
       "resources": [
         {
           "kind": "specimen",
@@ -4308,6 +4496,12 @@
       "title": "Steering",
       "short": "Steering",
       "summary": "What you type mid-run joins the next request, or waits for the answer.",
+      "pass": {
+        "at": [
+          "messages"
+        ],
+        "text": "**Build the request** adds what you typed mid-run to the conversation before the next request."
+      },
       "resources": [
         {
           "kind": "context",
@@ -4839,6 +5033,12 @@
       "title": "Workspace Tools",
       "short": "Workspace Tools",
       "summary": "Find the lines a task needs, and edit a file by naming the exact text to replace.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, the file tools search, read and edit files inside the workspace."
+      },
       "minutes": 7,
       "takeaway": "A coding agent **searches**, then reads **only the lines it needs**, numbered. It changes a file by naming **text that occurs once** and its replacement, and is told **which lines changed**.",
       "concepts": [
@@ -5019,6 +5219,12 @@
       "title": "Commands & Tests",
       "short": "Commands & Tests",
       "summary": "Run one command in the sandbox with a time limit; long output is cut and saved whole.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, `run_command` runs a command with a time limit; long output is cut and saved whole."
+      },
       "minutes": 6,
       "takeaway": "A test that hangs or floods its output cannot stall the run or fill its requests: it is killed at its **time limit**, with its whole **process group**, and only the **start and end** of its output come back. The rest is not lost: the cut **names a file that holds all of it**, which the model can search.",
       "concepts": [
@@ -5114,6 +5320,12 @@
       "title": "Checkpoints",
       "short": "Checkpoints",
       "summary": "Save each file before its first change, and put the files back.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, a file tool saves a file’s old content before its first change."
+      },
       "minutes": 6,
       "takeaway": "Before a file tool first changes a file, its bytes are **saved** in the open checkpoint, or noted as **not existing**. **Restore** puts every such file back and deletes the new ones.",
       "concepts": [
@@ -5192,6 +5404,12 @@
       "title": "Workspace Layers",
       "short": "Workspace Layers",
       "summary": "The file tools change copies in a layer; the workspace changes only on a commit.",
+      "pass": {
+        "at": [
+          "run"
+        ],
+        "text": "In **Run the calls**, the file tools write to an upper layer; the workspace changes only on a commit."
+      },
       "resources": [
         {
           "kind": "specimen",
@@ -6102,6 +6320,12 @@
       "title": "Shared Budget",
       "short": "Shared Budget",
       "summary": "Hold one token allowance for a run and every run it starts.",
+      "pass": {
+        "at": [
+          "model"
+        ],
+        "text": "Inside **Ask the model**, each attempt reserves tokens from the shared budget first."
+      },
       "minutes": 6,
       "takeaway": "Every run that opens the ledger, in any thread or process, **draws on one allowance**. A request whose cost is **unknown** stops new requests until the host settles it, since its real cost may be more than was reserved.",
       "concepts": [

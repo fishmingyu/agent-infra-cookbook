@@ -18,6 +18,7 @@ import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { fitStills, leadIn, leadSections, partLink, restLoops, takeawaysMarkup } from "./lead-ins.mjs";
+import { loopMap } from "./loop-map.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
@@ -480,6 +481,7 @@ function lessonPage(lesson) {
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
         <p class="lesson-summary">${summaryOf(lesson)}</p>${facts(lesson)}</div
       ><div class="lesson-head-actions">${partLink(lessonPart(lesson))}${copyLesson(lesson)}${stepNav(lesson)}</div>
+      ${loopMap(lesson)}
     </header>
     ${lessonBody(lesson)}
     ${goDeeper(lesson)}
