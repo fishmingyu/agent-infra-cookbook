@@ -108,7 +108,9 @@ class Sandbox:
 # a socket; the seccomp filter does, and hiding these directories is a second layer.
 HIDDEN_DIRS = (Path("/run"), Path("/var/run"), Path("/mnt/wslg"))
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # never one found on PATH, where another program could stand in
-OUTPUT_DIR = ".agent/output"  # where run_command saves a stream it cuts, from the workspace
+# Where run_command saves a stream it cuts: one name at the workspace's top, so that under bubblewrap and Docker it
+# is a mount point itself, which a command can neither rename nor swap for a directory of its own.
+OUTPUT_DIR = ".agent-output"
 # Files a writable workspace keeps read-only, because something outside the sandbox runs, loads
 # or writes them: git hooks and config, shell profiles, editor tasks, agent and MCP configuration,
 # and the output run_command saves. sandbox-runtime's always-blocked paths, with Codex's .codex;

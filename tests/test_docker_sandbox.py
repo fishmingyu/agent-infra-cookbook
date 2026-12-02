@@ -163,9 +163,13 @@ def test_saved_output_is_readable_but_not_writable_in_the_container(tmp_path):
     try:
         out = run("python3 -c \"print('row ' * 5000)\"", sandbox, policy, save_output=True)["stdout"]
         saved = re.search(r"all of it is in (\S+) ", out).group(1)
-        result = run(f"wc -c < {saved}; (echo x > .agent/output/new) 2>/dev/null || echo output-protected", sandbox,
-                     policy)
-        assert result["stdout"].split() == ["20001", "output-protected"], result
+        # The directory is a mount point: it cannot be renamed or removed to put one of the command's own there.
+        script = (f"wc -c < {saved}; (echo x > .agent-output/new) 2>/dev/null || echo output-protected; "
+                  "(mv .agent-output moved && mkdir .agent-output) 2>/dev/null || echo move-refused; "
+                  "(rm -rf .agent-output && mkdir .agent-output) 2>/dev/null || echo remove-refused")
+        result = run(script, sandbox, policy)
+        assert result["stdout"].split() == ["20001", "output-protected", "move-refused", "remove-refused"], result
+        assert (tmp_path / saved).exists() and not (tmp_path / "moved").exists()
     finally:
         sandbox.close()
 

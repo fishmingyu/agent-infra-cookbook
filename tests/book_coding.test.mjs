@@ -241,7 +241,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   assert.match(exported, /it ends: total 275, not 585\./);
   // The cut names the file that holds all of the log; the model searches it for a row from the middle.
   const [, file] = exported.match(/; all of it is in (\S+) \.\.\.\]/);
-  assert.equal(file, ".agent/output/<id>.stdout");
+  assert.equal(file, ".agent-output/<id>.stdout");
   assert.equal(thing("commands", "result2"), `first 8,000 bytes … ${file} last 8,000 bytes`);
   assert.equal(thing("commands", "saved"), `${file.replace("<id>", " <id>")} all ${printed} bytes`);
   assert.equal(thing("commands", "ask5"), JSON.parse(search.split("\n")[0]).command);

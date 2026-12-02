@@ -83,7 +83,7 @@ def test_a_search_follows_no_link_out_of_the_workspace(workspace, tmp_path):
 def test_writes_refuse_the_paths_a_sandboxed_command_may_not_write(workspace):
     registry = tools(workspace)
     # macOS and Windows file systems ignore case, so .GIT/config would be .git/config there
-    for path in (".git/hooks/pre-commit", ".bashrc", ".claude/agents/reviewer.md", ".agent/output/1.stdout",
+    for path in (".git/hooks/pre-commit", ".bashrc", ".claude/agents/reviewer.md", ".agent-output/1.stdout",
                  ".GIT/config", ".Git/hooks/pre-commit", ".BashRC", ".Claude/agents/r.md", ".git/../.GIT/config"):
         refusal = call(registry, "write_file", path=path, content="echo hi\n")
         assert refusal["type"] == "PermissionError" and "protected" in refusal["message"], path

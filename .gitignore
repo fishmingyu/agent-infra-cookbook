@@ -11,4 +11,4 @@ build/
 /tokens.db
 /tokens.db-journal
 /book/html/
-/.agent/output/
+/.agent-output/

@@ -215,10 +215,10 @@ you: Run the report's tests and its export, and tell me what fails.
      stderr: 677 bytes, all of it; it ends: Ran 1 test in 0.001s · FAILED (failures=1)
 [tool] run_command {"command": "python3 -B export_log.py"}
   -> exit code 1, timed out: no
-     stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted; all of it is in .agent/output/<id>.stdout ...]
+     stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted; all of it is in .agent-output/<id>.stdout ...]
      it ends: total 275, not 585.
      stderr: nothing
-[tool] run_command {"command": "grep -n -w 50000 .agent/output/<id>.stdout"}
+[tool] run_command {"command": "grep -n -w 50000 .agent-output/<id>.stdout"}
   -> exit code 0, timed out: no
      stdout: 26 bytes, all of it; it ends: 50001:exported row  50000
      stderr: nothing
@@ -240,7 +240,7 @@ answer: The total test fails: 275, not 585. The export's whole log was saved, an
 A failure's output comes back whole. The export's 2,000,000 bytes of log come
 back as their first and last 8,000, with the count of what was left out between
 them, so the wrong total it prints last is still there. The cut also names the
-file in `.agent/output` that holds all of the log, and the model searches it for
+file in `.agent-output` that holds all of the log, and the model searches it for
 a row from the middle; the example prints the file's name, new on every run, as
 `<id>`. The slow test needs 2
 seconds: under a limit of 1 its process group is killed, and the model gets

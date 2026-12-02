@@ -507,8 +507,16 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
                         domains=tuple(args.allow_domain),
                         deny_read=tuple(path.expanduser().absolute() for path in args.deny_read))
         setup.sandbox = choose(args.sandbox, docker_image=args.docker_image)
-        tools.append(shell_command.command_tool(setup.sandbox, policy, save_output=True))
+        unsaved = None
+        try:
+            tool = shell_command.command_tool(setup.sandbox, policy, save_output=True)
+        except (OSError, ValueError) as error:  # the workspace has no room for saved output, or hides it
+            tool = shell_command.command_tool(setup.sandbox, policy)  # a policy refused for itself raises again
+            unsaved = error
+        tools.append(tool)
         print(_sandbox_status(setup.sandbox, policy))
+        if unsaved is not None:
+            print(f"Long command output is cut without being saved: {unsaved}.")
     else:
         print("run_command is not available on Windows.")
     hooks, extensions = [], []

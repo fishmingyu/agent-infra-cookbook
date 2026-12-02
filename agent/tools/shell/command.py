@@ -10,9 +10,11 @@ command, and Docker kills what carries the command's marker. Each output stream
 keeps its first and last 8,000 bytes, read as the command runs so memory stays
 bounded. With `save_output`, a stream that is cut is also written whole, up to
 MAX_SAVED bytes, to a file in the workspace's OUTPUT_DIR, and the cut names it,
-so the model can read or search what the middle held. Sandboxed commands see
-that directory read-only and the file tools refuse to write it, as PROTECTED
-paths; without a sandbox nothing keeps a command from changing it.
+so the model can read or search what the middle held. OUTPUT_DIR is a PROTECTED
+path at the workspace's top: bubblewrap and Docker mount it read-only over a
+writable workspace, so a command can read it but neither change, remove nor
+rename it, and Seatbelt refuses every write at or under its path. The file tools
+refuse to write it too. Without a sandbox nothing keeps a command from changing it.
 """
 
 import math
@@ -23,7 +25,7 @@ import subprocess
 import threading
 import time
 import uuid
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from agent.errors import Cancelled
 from agent.tools.shell.sandbox import OUTPUT_DIR, Policy, Sandbox
@@ -37,6 +39,7 @@ MAX_SAVED = 10_000_000  # bytes of a cut stream written to its file; the rest is
 MAX_SAVED_FILES = 20  # saved streams kept in OUTPUT_DIR; older ones are deleted
 SAVED = re.compile(r"[0-9a-f]{32}\.std(?:out|err)")  # the name a saved stream gets
 CANCEL_POLL = 0.1  # seconds between checks of the run's cancel event
+READ_WAIT = 5  # seconds to wait for a stream to close once the command has ended
 SECRET_WORDS = ("KEY", "SECRET", "TOKEN")
 
 
@@ -167,22 +170,17 @@ def _output_dir_ready(policy: Policy) -> bool:
 
 
 def _open_output_dir(workspace: Path) -> int:
-    """A descriptor of the workspace's OUTPUT_DIR, created as needed, each part opened without following a
-    link: a command that could plant one, as without a sandbox, cannot send a saved stream out of the workspace."""
+    """A descriptor of the workspace's OUTPUT_DIR, created as needed and opened without following a link: a command
+    that could plant one there, as without a sandbox, cannot send a saved stream out of the workspace."""
     fd = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        for part in PurePosixPath(OUTPUT_DIR).parts:
-            try:
-                os.mkdir(part, 0o700, dir_fd=fd)
-            except FileExistsError:
-                pass
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        return fd
-    except BaseException:
+        try:
+            os.mkdir(OUTPUT_DIR, 0o700, dir_fd=fd)
+        except FileExistsError:
+            pass
+        return os.open(OUTPUT_DIR, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+    finally:
         os.close(fd)
-        raise
 
 
 def _new_file(workspace: Path, stream: str):
@@ -276,12 +274,16 @@ class _Capture:
 
     def text(self) -> str:
         # A process that left the group (setsid) can hold the pipe open; do not wait for it.
-        self._thread.join(timeout=5)
+        self._thread.join(timeout=READ_WAIT)
         omitted = self.total - len(self.head) - len(self.tail)
         where = ""
         if omitted and self.path is not None:
-            where = (f"; all of it is in {self.path}" if self.saved >= self.total
-                     else f"; its first {self.saved} bytes are in {self.path}")
+            if self._thread.is_alive():  # a process that left the group still writes: the file is still growing
+                where = f"; the {self.saved} bytes read so far are in {self.path}"
+            elif self.saved >= self.total:
+                where = f"; all of it is in {self.path}"
+            else:
+                where = f"; its first {self.saved} bytes are in {self.path}"
         marker = f"\n[... {omitted} bytes omitted{where} ...]\n".encode() if omitted else b""
         return (self.head + marker + self.tail).decode("utf-8", errors="replace")
 

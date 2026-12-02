@@ -2987,7 +2987,7 @@ const testloop = {
 
 // Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
 // with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
-// last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent/output, in a file the cut
+// last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent-output, in a file the cut
 // names. At the time limit its whole process group is killed, and the model is told it timed out; a call may ask for
 // up to 120 seconds. The runs are the example's: the tests, the export's 2,000,000 bytes of log, a search of the
 // saved log for a row from its middle, and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
@@ -3034,9 +3034,9 @@ const commands = {
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · all of its output", "is-result"),
     noisy: wsPill("2,000,000 bytes of log"),
-    result2: fileCard("is-result", "first 8,000 bytes", "… .agent/output/&lt;id&gt;.stdout", "last 8,000 bytes"),
-    saved: fileCard("is-file", ".agent/output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
-    ask5: command("grep -n -w 50000", ".agent/output/&lt;id&gt;.stdout"),
+    result2: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes"),
+    saved: fileCard("is-file", ".agent-output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
+    ask5: command("grep -n -w 50000", ".agent-output/&lt;id&gt;.stdout"),
     hit: wsPill("row 50000, on line 50001"),
     result5: wsPill("exit 0 · the row, all of it", "is-result"),
     ask3: command("python3 -B -m unittest", "-q test_slow_export", "timeout 1"),

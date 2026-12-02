@@ -529,9 +529,13 @@ def test_saved_output_is_readable_but_not_writable_to_commands(tmp_path, sandbox
     sandbox, policy = sandboxes(backend), Policy(tmp_path, writable=True)
     out = run(f"{PYTHON} -c \"print('row ' * 5000)\"", sandbox, policy, save_output=True)["stdout"]
     saved = re.search(r"all of it is in (\S+) ", out).group(1)
-    script = (f"wc -c < {saved}; (echo x > .agent/output/new) 2>/dev/null || echo output-protected; "
+    # Nor can it put a directory of its own in the place of the one the host writes, by renaming or removing it.
+    script = (f"wc -c < {saved}; (echo x > .agent-output/new) 2>/dev/null || echo output-protected; "
               f"(rm {saved}) 2>/dev/null || echo rm-refused; "
-              "(mv .agent/output .agent/moved) 2>/dev/null || echo move-refused")
+              "(mv .agent-output moved && mkdir .agent-output) 2>/dev/null || echo move-refused; "
+              "(rm -rf .agent-output && mkdir .agent-output) 2>/dev/null || echo remove-refused")
     result = run(script, sandbox, policy)
-    assert result["stdout"].split() == ["20001", "output-protected", "rm-refused", "move-refused"], result
-    assert (tmp_path / saved).exists() and not (tmp_path / ".agent" / "output" / "new").exists()
+    assert result["stdout"].split() == ["20001", "output-protected", "rm-refused", "move-refused",
+                                        "remove-refused"], result
+    assert (tmp_path / saved).exists() and not (tmp_path / "moved").exists()
+    assert not (tmp_path / ".agent-output" / "new").exists()

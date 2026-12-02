@@ -832,10 +832,39 @@ def test_a_long_output_is_saved_in_the_workspace_and_named(tmp_path, monkeypatch
     monkeypatch.setattr("sys.stdin", StringIO("Print a lot.\n/exit\n"))
     assert main(["--workspace", str(tmp_path)]) == 0
     tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
-    assert "the whole stream is saved in .agent/output in the workspace" in tool["function"]["description"]
+    assert "the whole stream is saved in .agent-output in the workspace" in tool["function"]["description"]
     result = json.loads(next(m["content"] for m in requests[1]["messages"] if m["role"] == "tool"))
     saved = re.search(r"all of it is in (\S+) ", result["stdout"]).group(1)
     assert (tmp_path / saved).read_text() == "x" * 20000 + "\n"
+
+
+@pytest.mark.parametrize("blocked", ["read-only", "a file in the way", "hidden"])
+def test_without_room_for_saved_output_commands_still_run_and_say_so(blocked, tmp_path, monkeypatch, capsys):
+    workspace = tmp_path / "project"  # the session database stays in tmp_path, which remains writable
+    workspace.mkdir()
+    if blocked == "read-only":
+        if os.geteuid() == 0:
+            pytest.skip("root writes a read-only directory")
+        workspace.chmod(0o555)
+    elif blocked == "a file in the way":
+        (workspace / ".agent-output").write_text("not a directory\n")
+    hidden = ["--deny-read", str(workspace / ".agent-output")] if blocked == "hidden" else []
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
+    requests = []
+    replies = command_reply(f"{shlex.quote(sys.executable)} -c \"print('x' * 20000)\"")
+    monkeypatch.setattr("agent.model.client.chat_stream",
+                        lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Print a lot.\n/exit\n"))
+    try:
+        assert main(["--workspace", str(workspace), *hidden]) == 0
+    finally:
+        workspace.chmod(0o755)
+    out = capsys.readouterr().out
+    assert "Long command output is cut without being saved: " in out and ".agent-output" in out
+    tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
+    assert "the whole stream is saved" not in tool["function"]["description"]
+    result = json.loads(next(m["content"] for m in requests[1]["messages"] if m["role"] == "tool"))
+    assert "\n[... 4001 bytes omitted ...]\n" in result["stdout"]
 
 
 def test_hidden_paths_are_announced(tmp_path, monkeypatch, capsys):

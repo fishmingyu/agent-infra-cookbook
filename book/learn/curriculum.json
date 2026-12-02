@@ -5025,7 +5025,7 @@
       "concepts": [
         {
           "title": "The cut names a file",
-          "text": "A stream past 16,000 bytes is also saved whole in the workspace’s **.agent/output**, and only the newest 20 files are kept. Commands in the sandbox can read the file but **not change it**, since the runtime writes there outside the sandbox."
+          "text": "A stream past 16,000 bytes is also saved whole in the workspace’s **.agent-output**, and only the newest 20 files are kept. The runtime writes there outside the sandbox, so bubblewrap and Docker mount the directory read-only: commands can read the files but **not change, remove or rename** them. Seatbelt refuses every write under its path."
         },
         {
           "title": "Ending kills its process group",
@@ -5066,8 +5066,8 @@
             "chunk = self.head + self.tail + chunk"
           ],
           [
-            "where = (f\"; all of it is in {self.path}\"",
-            "else f\"; its first {self.saved} bytes are in {self.path}\")"
+            "if self._thread.is_alive():",
+            "where = f\"; its first {self.saved} bytes are in {self.path}\""
           ]
         ],
         "Too slow": [

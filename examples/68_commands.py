@@ -4,7 +4,7 @@ A temporary workspace holds the report assistant's export module, whose total le
 tests, a slow test and an export script that logs every row. Scripted replies stand in for the model. It runs the
 tests, which fail, and all of their output comes back. It runs the export, which prints 2,000,000 bytes of log and
 then the wrong total: the first and last 8,000 bytes come back, the total among them, and the whole log is saved in
-.agent/output, in a file the cut names. The model searches that file for a row from the middle the cut left out.
+.agent-output, in a file the cut names. The model searches that file for a row from the middle the cut left out.
 It runs the slow test, which takes 2 seconds, with a limit of 1: the command is killed and the model is told it timed
 out. With a limit of 5 the test passes. Last, it prints two variables the host set: the year arrives, the token does
 not, since its name holds TOKEN. The commands run in bubblewrap or Seatbelt when the machine has one; without either

@@ -54,10 +54,9 @@ test("the coding figures say each step in a short sentence, and name no runtime 
     const figure = flowMarkup(id);
     assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
     for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
-    // The files are the workspace's own, .agent/output with what run_command saves among them; no path into the
-    // runtime, no call written as code, no setting to choose.
+    // The files are the workspace's own; no path into the runtime, no call written as code, no setting to choose.
     const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
-    assert.ok(!/player-setting|(?<![.\w])agent\/|\(\)/.test(drawn), id);
+    assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
   }
   // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
   assert.equal(metric(atEnd("testloop", "Run again"), "exit"), "0 ok");

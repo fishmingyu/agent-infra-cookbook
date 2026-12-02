@@ -135,26 +135,33 @@ sandbox; only a wider policy lets it through.
 `command_tool(sandbox, policy, save_output=True)`, which the CLI uses, also
 writes a stream that is cut to a file, whole, as Pi's coding agent does
 ([A Visual Guide to Agent Harnesses](https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-agent-harnesses)
-walks through it). The file is in `.agent/output` in the workspace
+walks through it). The file is in `.agent-output` in the workspace
 (`OUTPUT_DIR`), under a name no one can guess, and the cut names it:
 
 ```text
-[... 1984000 bytes omitted; all of it is in .agent/output/<id>.stdout ...]
+[... 1984000 bytes omitted; all of it is in .agent-output/<id>.stdout ...]
 ```
 
 The model can then search the middle the cut left out, with `grep`, `sed -n`
 or `tail`, or `read_file` when it has the file tools. A stream that fits leaves
 no file; a file holds at most the first 10,000,000 bytes, and the cut says so
-when it holds less. Only the newest 20 files are kept.
+when it holds less. When a process that left the command's group still holds
+the stream open as the command returns, the cut says the file holds what was
+read so far, since it is still growing. Only the newest 20 files are kept.
 
-`.agent/output` is one of the protected paths below: sandboxed commands can
-read it but not change it, and the file tools refuse to write it. The runtime
-writes the file itself, outside the sandbox, so a link a command planted there
-could send the write anywhere; each part of the path is opened without
-following a link, and the file is created new. Without a sandbox nothing keeps
-a command from changing the directory, but each command needs approval there.
-`command_tool()` refuses a policy whose `deny_read` hides the directory, since
-nothing could read the file back.
+The runtime writes the file itself, outside the sandbox, so a link a command
+planted there could send the write anywhere. `.agent-output` is therefore one of
+the protected paths below, and a single name at the workspace's top. bubblewrap
+and Docker mount it read-only over a writable workspace: a command can read the
+saved files but cannot change or remove them, and since the directory is a mount
+point it cannot rename it either, to put one of its own in its place. Seatbelt
+refuses every write at or under its path. The file tools refuse to write it. The
+directory is opened without following a link, and each file is created new.
+Without a sandbox nothing keeps a command from changing the directory, but each
+command needs approval there. `command_tool()` refuses a policy whose
+`deny_read` hides the directory, since nothing could read the file back, and
+raises `OSError` when it cannot make the directory, as in a workspace it may not
+write or with a file where the directory goes.
 
 [68_commands.py](../../examples/68_commands.py) runs each bound for real:
 
@@ -354,13 +361,13 @@ hooks run on the next commit, `.vscode/tasks.json` can run when the folder
 opens, `.mcp.json` and `.claude/commands` configure agents, and a shell
 profile runs in every terminal. A writable workspace therefore keeps these
 read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`, and
-`.agent/output`, where the runtime writes [saved output](#saved-output):
+`.agent-output`, where the runtime writes [saved output](#saved-output):
 
 | Kind | Paths in the workspace |
 |---|---|
 | Git | `.git` (all of it, as in Codex), `.gitconfig`, `.gitmodules` |
 | Editors | `.vscode`, `.idea` |
-| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json`, `.agent/output` |
+| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json`, `.agent-output` |
 | Shells and tools | `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc` |
 
 Seatbelt refuses them whether or not they exist, so a command cannot create
@@ -417,8 +424,12 @@ docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 
 It says where commands run when it starts, for example
 `Commands run in bwrap: workspace /home/me/project read-only, no network.`
-A stream it cuts is saved in the workspace's `.agent/output`, as
+A stream it cuts is saved in the workspace's `.agent-output`, as
 [Saved output](#saved-output) describes, so add that directory to `.gitignore`.
+Where it cannot make the directory, or `--deny-read` hides it, the CLI says why
+in one line, such as
+`Long command output is cut without being saved: [Errno 13] Permission denied: '.agent-output'.`,
+and commands run with their output cut as before.
 A call that needs approval is shown before it runs:
 
 ```text

@@ -1,6 +1,7 @@
 """run_command with the none backend: limits, environment and output."""
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -90,7 +91,7 @@ def test_a_cut_stream_is_saved_whole_and_its_cut_names_the_file(policy):
     out = run(f"{shlex.quote(sys.executable)} -c {script}", Sandbox(), policy, save_output=True)["stdout"]
     assert out.startswith("a" * 100) and out.endswith("END\n") and "\n[... 34004 bytes omitted; " in out
     saved = _saved(out)
-    assert re.fullmatch(r"\.agent/output/[0-9a-f]{32}\.stdout", saved)
+    assert re.fullmatch(r"\.agent-output/[0-9a-f]{32}\.stdout", saved)
     assert (policy.workspace / saved).read_text() == "a" * 50000 + "END\n"
     assert len(out.encode()) < command.OUTPUT_LIMIT + 120
 
@@ -117,6 +118,21 @@ def test_a_saved_stream_stops_at_its_cap(policy, monkeypatch):
     assert match and (policy.workspace / match.group(1)).read_text() == "a" * 20000
 
 
+def test_a_stream_still_open_names_what_was_read_so_far(policy, monkeypatch):
+    # A process that left the group can hold the pipe after the command ends: its file is still growing.
+    monkeypatch.setattr(command, "READ_WAIT", 0.3)
+    read, write = os.pipe()
+    capture = command._Capture(os.fdopen(read, "rb"), policy.workspace, "stdout")
+    try:
+        os.write(write, b"a" * 20000)
+        text = capture.text()
+    finally:
+        os.close(write)
+    assert re.search(r"; the 20000 bytes read so far are in \.agent-output/[0-9a-f]{32}\.stdout \.\.\.\]", text), text
+    assert "all of it" not in text
+    capture._thread.join(5)
+
+
 def test_only_the_newest_saved_streams_are_kept(policy, monkeypatch):
     monkeypatch.setattr(command, "MAX_SAVED_FILES", 2)
     script = shlex.quote("print('a' * 20000)")
@@ -130,7 +146,7 @@ def test_a_link_where_the_output_goes_is_not_followed(tmp_path):
     workspace, outside = tmp_path / "workspace", tmp_path / "outside"
     workspace.mkdir()
     outside.mkdir()
-    (workspace / ".agent").symlink_to(outside)
+    (workspace / ".agent-output").symlink_to(outside)
     with pytest.raises(OSError):
         command_tool(Sandbox(), Policy(workspace), save_output=True)
     # A link planted after the tool was made: the stream is cut as without saving, and nothing lands outside.
@@ -143,18 +159,18 @@ def test_saving_where_deny_read_hides_the_output_is_refused(tmp_path):
     class Isolated(Sandbox):
         isolated = True
 
-    policy = Policy(tmp_path, deny_read=(tmp_path / ".agent",))
-    with pytest.raises(ValueError, match="deny_read hides .agent/output"):
+    policy = Policy(tmp_path, deny_read=(tmp_path / ".agent-output",))
+    with pytest.raises(ValueError, match="deny_read hides .agent-output"):
         command_tool(Isolated(), policy, save_output=True)
-    with pytest.raises(ValueError, match="deny_read hides .agent/output"):
+    with pytest.raises(ValueError, match="deny_read hides .agent-output"):
         run("true", Isolated(), policy, save_output=True)
-    assert not (tmp_path / ".agent").exists()
+    assert not (tmp_path / ".agent-output").exists()
 
 
 def test_the_tool_says_where_cut_output_is_saved(policy):
-    assert "saved in .agent/output" not in command_tool(Sandbox(), policy).description
+    assert "saved in .agent-output" not in command_tool(Sandbox(), policy).description
     tool = command_tool(Sandbox(), policy, save_output=True)
-    assert "the whole stream is saved in .agent/output in the workspace" in tool.description
+    assert "the whole stream is saved in .agent-output in the workspace" in tool.description
     assert (policy.workspace / command.OUTPUT_DIR).is_dir()
 
 

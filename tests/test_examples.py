@@ -794,10 +794,10 @@ def test_commands_example_bounds_output_and_time_and_keeps_the_token_from_comman
     # names the file that holds all of it.
     assert "exit code 1, timed out: no" in export
     assert ("stdout: 2,000,000 bytes printed, 16,000 came back, cut in the middle: [... 1984000 bytes omitted; "
-            "all of it is in .agent/output/<id>.stdout ...]") in export
+            "all of it is in .agent-output/<id>.stdout ...]") in export
     assert "it ends: total 275, not 585." in export
     # The model searches that file for a row from the middle the cut left out.
-    assert search.startswith('{"command": "grep -n -w 50000 .agent/output/<id>.stdout"}')
+    assert search.startswith('{"command": "grep -n -w 50000 .agent-output/<id>.stdout"}')
     assert "exit code 0, timed out: no\n     stdout: 26 bytes, all of it; it ends: 50001:exported row  50000" in search
     # The slow test needs 2 seconds: under a limit of 1 it is killed and nothing it printed comes back.
     assert killed.startswith('{"command": "python3 -B -m unittest -q test_slow_export", "timeout": 1}')
