@@ -393,7 +393,7 @@ const flowAt = (id, position) => {
 const TRAVELS = ["travel", "emerge", "carry"];
 
 test("in a flow figure what changes place travels, what appears or leaves fades where it stands, and a frame's motion fits in it", () => {
-  assert.equal(flowIds.length, 27);
+  assert.equal(flowIds.length, 28);
   let travels = 0;
   for (const { id, from, to, plan } of flowSteps) {
     const [before, after] = [flowAt(id, from), flowAt(id, to)];

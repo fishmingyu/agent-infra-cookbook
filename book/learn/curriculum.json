@@ -3946,66 +3946,7 @@
           "kind": "diagram"
         },
         {
-          "kind": "specimen",
-          "title": "One rule, two modes",
-          "parts": [
-            {
-              "label": "Plan mode: until a person approves",
-              "language": "python",
-              "code": "\"read_file\": anything\n\"search_files\": anything\n\"write_file\": only_the_plan\n\"edit_file\": only_the_plan",
-              "lines": [
-                "Reads stay open. A write passes only when its path is **plan.md**."
-              ]
-            },
-            {
-              "label": "Build mode: once the plan is approved",
-              "language": "python",
-              "code": "tool.name: anything",
-              "lines": [
-                "Every tool, on every file. The loop and the session stay the same."
-              ]
-            },
-            {
-              "label": "The switch: the run’s context",
-              "language": "python",
-              "code": "context[\"mode\"]",
-              "lines": [
-                "The app sets the mode for each run. **No tool call can change it.**"
-              ]
-            }
-          ]
-        },
-        {
-          "kind": "comparison",
-          "title": "The same calls in each mode",
-          "columns": [
-            "Call",
-            "Plan mode",
-            "Build mode"
-          ],
-          "rows": [
-            [
-              "`read_file`: report_export.py",
-              "**Allowed.** Reading changes nothing.",
-              "**Allowed**"
-            ],
-            [
-              "`edit_file`: report_export.py",
-              "**Refused.** Only plan.md may change.",
-              "**Allowed.** The approved plan names this edit."
-            ],
-            [
-              "`write_file`: plan.md",
-              "**Allowed.** The plan is the one file it writes.",
-              "**Allowed**"
-            ]
-          ],
-          "toneColumn": "Plan mode",
-          "rowTones": [
-            "ok",
-            "bad",
-            "ok"
-          ]
+          "kind": "flow"
         }
       ],
       "minutes": 10,
@@ -4031,7 +3972,9 @@
       "source": "agent/ext/long_running/planning.py",
       "code": [
         "agent/ext/long_running/planning.py::Plan.execute",
-        "agent/ext/long_running/planning.py::Plan.revise"
+        "agent/ext/long_running/planning.py::Plan.revise",
+        "examples/72_plan_mode.py::plan_mode",
+        "examples/72_plan_mode.py::only_the_plan"
       ],
       "codeSteps": {
         "Date Checks": [
@@ -4062,6 +4005,23 @@
             "usable = execution.failed is False",
             "verified = usable and self.verify("
           ]
+        ],
+        "Read": [
+          "\"plan\": {\"read_file\": anything, \"search_files\": anything,"
+        ],
+        "Refuse": [
+          "\"write_file\": only_the_plan, \"edit_file\": only_the_plan},",
+          "return (workspace / arguments[\"path\"]).resolve() == workspace / \"plan.md\""
+        ],
+        "Write the plan": [
+          "\"write_file\": only_the_plan, \"edit_file\": only_the_plan},",
+          "return (workspace / arguments[\"path\"]).resolve() == workspace / \"plan.md\""
+        ],
+        "Approve": [
+          "return Capabilities(rules, principal=lambda context: context[\"mode\"])"
+        ],
+        "Build": [
+          "\"build\": {tool.name: anything for tool in tools}"
         ]
       },
       "doc": "docs/phase10-planning.md",

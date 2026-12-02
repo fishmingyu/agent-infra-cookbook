@@ -42,27 +42,32 @@ def anything(arguments, context):
     return True
 
 
+def only_the_plan(arguments, context):
+    """Plan mode's rule for write_file and edit_file: the path, links followed, is plan.md and nothing else."""
+    workspace = context["workspace"]
+    return (workspace / arguments["path"]).resolve() == workspace / "plan.md"
+
+
+def plan_mode(tools):
+    """One permission rule keyed by the run's mode: in plan, read anything and write only plan.md; in build, all."""
+    rules = {"plan": {"read_file": anything, "search_files": anything,
+                      "write_file": only_the_plan, "edit_file": only_the_plan},
+             "build": {tool.name: anything for tool in tools}}
+    return Capabilities(rules, principal=lambda context: context["mode"])
+
+
 with tempfile.TemporaryDirectory(prefix="cookbook-plan-mode-") as directory:
     workspace = Path(directory).resolve()
     (workspace / "report_export.py").write_text(EXPORT)
     tools = file_tools(workspace, writable=True)
-
-    def only_the_plan(arguments, context):
-        """Plan mode's rule for write_file and edit_file: the path, links followed, is plan.md and nothing else."""
-        return (workspace / arguments["path"]).resolve() == workspace / "plan.md"
-
-    rules = {"plan": {"read_file": anything, "search_files": anything,
-                      "write_file": only_the_plan, "edit_file": only_the_plan},
-             "build": {tool.name: anything for tool in tools}}
-    modes = Capabilities(rules, principal=lambda context: context["mode"])
-    agent = Agent(model="offline", tools=tools, hooks=[modes], client=ScriptedClient(sequence_chat(STEPS)),
+    agent = Agent(model="offline", tools=tools, hooks=[plan_mode(tools)], client=ScriptedClient(sequence_chat(STEPS)),
                   compact_at=None)
     session = JSONSession()
     turns = [("plan", "total() leaves out the first expense. Plan the fix."),
              ("build", "The plan is approved. Carry it out.")]
     shown_calls = set()  # a run's messages begin with the session's earlier turns
     for mode, task in turns:
-        result = agent.run(task, session=session, context={"mode": mode})
+        result = agent.run(task, session=session, context={"mode": mode, "workspace": workspace})
         replies = {message["tool_call_id"]: message["content"] for message in result.messages
                    if message["role"] == "tool"}
         for call in (call for message in result.messages for call in message.get("tool_calls") or ()

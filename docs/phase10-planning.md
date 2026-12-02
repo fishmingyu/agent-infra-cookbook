@@ -71,18 +71,20 @@ through.
 Plan mode needs no planner and no change to the loop. It is
 [`Capabilities`](phase15-capabilities.md) with the mode in place of a user: the
 rule reads `context["mode"]`, which the application sets for each run, never the
-model.
+model. `anything` returns `True`; the workspace comes from the context too.
 
 ```python
-anything = lambda args, context: True
-only_the_plan = lambda args, context: (workspace / args["path"]).resolve() == workspace / "plan.md"
+def only_the_plan(arguments, context):
+    workspace = context["workspace"]
+    return (workspace / arguments["path"]).resolve() == workspace / "plan.md"
+
 rules = {"plan": {"read_file": anything, "search_files": anything,
                   "write_file": only_the_plan, "edit_file": only_the_plan},
          "build": {tool.name: anything for tool in tools}}
 modes = Capabilities(rules, principal=lambda context: context["mode"])
-agent.run(task, session=session, context={"mode": "plan"})
+agent.run(task, session=session, context={"mode": "plan", "workspace": workspace})
 # The person reads plan.md and approves it.
-agent.run("The plan is approved. Carry it out.", session=session, context={"mode": "build"})
+agent.run("The plan is approved. Carry it out.", session=session, context={"mode": "build", "workspace": workspace})
 ```
 
 The rule resolves the path before it compares, so `./plan.md` passes and a link

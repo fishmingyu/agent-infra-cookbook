@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
-import { flowStages, flowState } from "../book/learn/flow.mjs";
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { HANDOFF_ANSWERS, HANDOFF_ROLES, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 
@@ -25,6 +25,7 @@ const frames = id => lessonDiagrams[id].stages.flatMap(stage => stage.frames);
 const cell = (id, key) => lessonDiagrams[id].cells.find(item => item.id === key);
 // The index of the first printed line that starts with each prefix, in the order given; -1 where none does.
 const lines = printed => printed.split("\n");
+const metricText = (state, key) => state.metrics[key].join(" ").trim();
 const firstAt = (printed, prefix) => lines(printed).findIndex(line => line.startsWith(prefix));
 
 const LESSONS = ["subagents", "swarm", "handoffs", "coordination", "teams", "planning", "durable", "approvals", "steering",
@@ -251,28 +252,55 @@ test("the Plans & Verification figure plays examples/18_planning.py: A fails, th
   assert.equal(states.at(-1).compare.detail, `$${total[1]} each`);
 });
 
-test("Plans & Verification's plan mode table holds examples/72_plan_mode.py's calls and verdicts", skip, () => {
+test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call by call", skip, () => {
   const printed = python(["-m", "examples.72_plan_mode"]);
-  const lesson = course.lessons.find(item => item.id === "planning");
-  const blocks = lesson.resources.flatMap(block => block.blocks ?? [block]);
-  const table = blocks.find(block => block.title === "The same calls in each mode");
-  // Each mode's calls as the example prints them: "plan   edit_file report_export.py: refused: …".
-  const calls = mode => lines(printed).filter(line => new RegExp(`^${mode} +\\w+_file `).test(line)).map(line => {
-    const [, tool, path, verdict] = line.match(/^\w+ +(\w+) (\S+): (allowed|refused)/);
-    return [tool, path, verdict];
+  const figure = flowMarkup("planning");
+  // A thing's words, as the figure draws them.
+  const words = (key) => figure.split(`data-thing="${key}">`)[1].split('<div class="flow-thing"')[0]
+    .split('<div class="figure-foot')[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const states = flowStages("planning").flatMap((stage, s) =>
+    [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState("planning", s, frame) })));
+  const atEnd = (name) => states.filter((state) => state.stage === name).at(-1);
+  // The calls the figure makes, in the order they first show: "plan read_file report_export.py allowed".
+  const made = [];
+  states.forEach((state, n) => {
+    for (const key of ["read", "edit", "write", "rebuild"]) {
+      if (!state.things[key].show || states[n - 1]?.things[key].show) continue;
+      const refused = states.some((later) => later.stage === state.stage && later.things[key].is === "is-stopped");
+      made.push(`${metricText(state, "mode").split(" ")[0]} ${words(key)} ${refused ? "refused" : "allowed"}`);
+    }
   });
-  const verdict = cell => cell.match(/^\*\*(\w+)/)[1].toLowerCase();
-  const rows = table.rows.map(([call, plan, build]) =>
-    [call.match(/^`(\w+)`: (\S+)$/).slice(1), verdict(plan), verdict(build)]);
-  assert.deepEqual(rows.map(([[tool, path], plan]) => [tool, path, plan]), calls("plan"));
-  // Build mode makes the edit plan mode refused.
-  const built = calls("build").find(([tool]) => tool === "edit_file");
-  assert.deepEqual(rows.find(([[tool]]) => tool === "edit_file").at(-1), built[2]);
+  // The example's calls, but for build mode's read of plan.md, which the figure leaves out: the edit is its point.
+  const ran = lines(printed).map((line) => line.match(/^(plan|build) +(\w+_file) (\S+): (allowed|refused)/))
+    .filter(Boolean).map(([, mode, tool, file, verdict]) => `${mode} ${tool} ${file} ${verdict}`)
+    .filter((call) => call !== "build read_file plan.md allowed");
+  assert.deepEqual(made, ran);
   assert.match(printed, /refused: operation exceeds the current capability$/m);
-  // Every line of code the specimen shows is a piece of the rules the example passes to Capabilities.
-  const source = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8");
-  const specimen = blocks.find(block => block.title === "One rule, two modes");
-  for (const line of specimen.parts.flatMap(part => part.code.split("\n"))) assert.ok(source.includes(line), line);
+  assert.equal(words("refused"), "refused");
+  // The read brings back every line of the module.
+  const module = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8")
+    .match(/^EXPORT = '''([\s\S]*?)'''/m)[1];
+  assert.equal(words("lines"), `${module.trimEnd().split("\n").length} lines`);
+  // The mode flips only once the plan is written and approved; the module changes only in build mode.
+  const modes = ["Read", "Refuse", "Write the plan", "Approve", "Build"].map((name) => metricText(atEnd(name), "mode"));
+  assert.deepEqual(modes, ["plan", "plan", "plan", "build ok", "build ok"]);
+  assert.equal(metricText(atEnd("Refuse"), "changed"), "none");
+  assert.equal(metricText(atEnd("Write the plan"), "changed"), "plan.md");
+  assert.equal(metricText(atEnd("Build"), "changed"), "plan.md and report_export.py ok");
+  assert.match(printed, /^total\(\) now: return sum\(expense\["amount"\] for expense in expenses\)$/m);
+  // Approving changes the mode and nothing else: every call, result and file stands as it stood.
+  const approve = states.filter((state) => state.stage === "Approve");
+  const before = states[states.indexOf(approve[0]) - 1];
+  const kept = (state) => Object.fromEntries(Object.entries(state.things)
+    .filter(([key]) => !["plan", "build", "say", "planFile"].includes(key))
+    .map(([key, { at, show }]) => [key, [at, show]]));
+  for (const state of approve) assert.deepEqual(kept(state), kept(before));
+  assert.ok(approve.at(-1).things.build.show && !approve.at(-1).things.plan.show);
+  // The lesson marks the example's rule at each stage the flow plays.
+  const lesson = course.lessons.find((item) => item.id === "planning");
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "flow"]);
+  for (const stage of flowStages("planning")) assert.ok(stage.name in lesson.codeSteps, stage.name);
+  assert.ok(lesson.code.includes("examples/72_plan_mode.py::plan_mode"));
 });
 
 test("the Agent Coordination figure plays examples/22_coordination.py, with the board's task statuses", skip, () => {

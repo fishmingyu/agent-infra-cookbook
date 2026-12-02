@@ -364,6 +364,136 @@ const capabilities = {
   ],
 };
 
+// Plan mode (examples/72_plan_mode.py). The Permissions picture with the files of a workspace in the command's place:
+// the application names the run's mode, and one rule keyed by it decides each call where it arrives. In plan mode
+// the model reads the module, its edit is refused, and it writes plan.md. The user approves the plan and the
+// application switches the mode to build; nothing else in the picture changes, and the same edit goes through.
+// A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
+const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
+const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
+  icon(toolIcon(name), "flow-tool")}${MARK.stop}${name}</span><span class="flow-row">${file}</span></div>`;
+// The mode as the application says it, and what it lets the model change.
+const modeCard = (mode, writes) => `<div class="flow-card"><span class="flow-row"><span class="player-chip actor-you">${
+  mode}</span>mode</span><span class="flow-row">${writes}</span></div>`;
+const PLAN_REST = {
+  read: hidden(SAFE.loop, SAFE.call), edit: hidden(SAFE.loop, SAFE.call), write: hidden(SAFE.loop, SAFE.call),
+  rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  refused: hidden(DOOR.permissions, SAFE.result),
+  created: hidden(PLAN.run, SAFE.result), edited: hidden(PLAN.run, SAFE.result), say: hidden(DOOR.approval, SAFE.say),
+};
+// A call comes from the loop to wait before the gate; a result goes back past it to the loop.
+const toGate = (key) => [{ [key]: { at: [PLAN.wait, SAFE.call], show: true, is: "" } },
+  { [key]: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" }];
+const back = (key) => [{ [key]: { at: [PLAN.wait, SAFE.result] } }, { [key]: hidden(SAFE.loop, SAFE.result) }];
+const planMode = {
+  title: "One Rule, Two Modes",
+  timeline: true,
+  wires: true,
+  frameMs: 1300,
+  size: [1052, 300],
+  metrics: [
+    { id: "mode", label: "Mode", start: "plan" },
+    { id: "changed", label: "Files changed", start: "none" },
+  ],
+  parts: [
+    { id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" },
+    { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
+    { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
+    { id: "tools", label: "Tools", box: [316, 84, 300, 200], top: true, as: "tools" },
+    { id: "workspace", label: "Workspace", box: [700, 84, 210, 200], top: true, outside: true },
+  ],
+  focus: [{ id: "permissions", label: "Permissions", box: [330, 118, 134, 150], labelAt: 136, family: "yours" }],
+  gates: [],
+  lanes: [
+    { label: "tool call", y: SAFE.call, from: 116, to: DOOR.permissions - 67 },
+    { id: "result", label: "result", y: SAFE.result, from: DOOR.permissions - 67, to: 116 },
+    { x: DOOR.permissions, from: 48, to: 118, plain: true },
+    { id: "read", label: "read", y: PLAN.report, from: 616, to: 700 },
+    { id: "write", label: "write", y: PLAN.plan, from: 616, to: 700 },
+  ],
+  things: {
+    plan: modeCard("plan", "writes plan.md"),
+    build: modeCard("build", "writes any file"),
+    report: there("report_export.py"),
+    reportNew: `<span class="flow-pill is-file">${MARK.done}report_export.py</span>`,
+    planFile: `<span class="flow-pill is-file">${MARK.done}plan.md</span>`,
+    read: fileCall("read_file", "report_export.py"),
+    edit: fileCall("edit_file", "report_export.py"),
+    write: fileCall("write_file", "plan.md"),
+    rebuild: fileCall("edit_file", "report_export.py"),
+    lines: `<span class="flow-pill is-result">7 lines</span>`,
+    refused: MOVED.refused,
+    created: `<span class="flow-pill is-result">created plan.md</span>`,
+    edited: `<span class="flow-pill is-result">1 line replaced</span>`,
+    say: MOVED.say,
+  },
+  stages: [
+    {
+      name: "Read",
+      frames: [
+        { caption: "The application starts the run in plan mode.", ...PLAN_REST,
+          plan: { at: [259, 31], show: true, is: "" }, build: hidden(259, 31),
+          report: { at: [PLAN.file, PLAN.report], show: true, is: "" }, reportNew: hidden(PLAN.file, PLAN.report),
+          planFile: hidden(PLAN.file, PLAN.plan), metrics: { mode: "plan", changed: "none" } },
+        { caption: "The model asks to read the module.", ...toGate("read")[0] },
+        { caption: "Plan mode allows every read.", ...toGate("read")[1] },
+        { read: { at: [PLAN.run, SAFE.call] } },
+        { active: ["read"] },
+        { caption: "Its seven lines come back.", read: { show: false }, lines: { show: true }, active: [] },
+        ...back("lines"),
+      ],
+    },
+    {
+      name: "Refuse",
+      frames: [
+        { caption: "It tries to fix the module at once.", ...toGate("edit")[0] },
+        { caption: "In plan mode an edit may reach plan.md alone.", ...toGate("edit")[1] },
+        { caption: "Permissions refuses it, and the module stays as it was.", edit: { is: "is-stopped" },
+          refused: { show: true, is: "is-stopped" }, gate: "permissions" },
+        { edit: { show: false }, ...back("refused")[0] },
+        back("refused")[1],
+      ],
+    },
+    {
+      name: "Write the plan",
+      frames: [
+        { caption: "It writes its plan instead.", ...toGate("write")[0] },
+        { caption: "The rule allows this one file.", ...toGate("write")[1] },
+        { write: { at: [PLAN.run, SAFE.call] } },
+        { active: ["write"] },
+        { caption: "The plan lands in the workspace as plan.md.", write: { show: false },
+          planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
+        { created: { show: true }, planFile: { is: "" }, active: [] },
+        ...back("created"),
+      ],
+    },
+    {
+      name: "Approve",
+      frames: [
+        { caption: "The user reads plan.md and approves it.", say: { show: true, is: "is-yes" },
+          planFile: { is: "is-read" } },
+        { caption: "The application switches the run to build mode.", plan: { show: false },
+          build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
+        { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
+      ],
+    },
+    {
+      name: "Build",
+      frames: [
+        { caption: "The model asks for the same edit.", ...toGate("rebuild")[0] },
+        { caption: "Build mode allows every tool, on every file.", ...toGate("rebuild")[1] },
+        { rebuild: { at: [PLAN.run, SAFE.call] } },
+        { active: ["write"] },
+        { caption: "The module changes, as the approved plan says.", rebuild: { show: false },
+          report: { show: false }, reportNew: { show: true, is: "is-landed" },
+          metrics: { changed: ["plan.md and report_export.py", "ok"] } },
+        { edited: { show: true }, reportNew: { is: "" }, active: [] },
+        ...back("edited"),
+      ],
+    },
+  ],
+};
+
 // Sandbox. The picture now has all three. The command that passes Permissions goes on to Approval, which asks
 // nobody: run_command needs approval only without a sandbox or with the network open (command_tool in
 // agent/tools/shell/command.py), as examples/08_safety.py --sandbox auto shows. It starts inside the sandbox, which
@@ -3512,9 +3642,10 @@ const finalState = {
   ],
 };
 
-const FLOWS = { hooks, safety, mcp, capabilities, sandbox, injection, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
-  testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene, "final-state": finalState };
+const FLOWS = { hooks, safety, mcp, capabilities, planning: planMode, sandbox, injection, output, sessions, branches,
+  compaction, retrieval, memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget,
+  tracing, workspace, testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene,
+  "final-state": finalState };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

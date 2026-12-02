@@ -160,7 +160,9 @@ These lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
 search, Model Context Protocol, Approval, Permissions, Sandbox, Prompt injection, Workspace tools, Edit, test, fix, Commands and
 tests, Checkpoints, Shared budget and Tracing, and among the lessons with resources Agent coordination, Durable
-execution, Durable approvals, Outcomes, Final state, Optimize the prompt and Skills from experience. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+execution, Durable approvals, Outcomes, Final state, Optimize the prompt and Skills from experience. Plans &
+verification plays a flow after its diagram, for plan mode.
+Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -605,7 +607,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 27 · Handoffs | Three requests of one conversation on one scale, and subagent, handoff and team set side by side | The optional film hands the question from triage to policy, and refuses a second transfer in the same reply. |
 | 28 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
 | 29 · Agent teams | The lead, the drafter, the checker and the Board's task list, each member with its mailbox and Session | A message waits in the busy checker's mailbox until its next request; the lead's mailbox gets the drafter's idle notice. |
-| 30 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 30 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. Then a flow figure: in plan mode an edit is refused and plan.md written; approval flips the mode to build, and the same edit passes. |
 | 31 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
 | 32 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
 | 33 · Steering | Three requests on one scale and where a steering input and a follow-up sit in them; steering, follow-up and interrupt side by side | Two inputs typed while the sources are read: the steering joins the next request once the batch is recorded, and the follow-up waits for the answer. |
