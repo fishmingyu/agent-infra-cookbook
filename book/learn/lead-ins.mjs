@@ -1072,7 +1072,6 @@ export function fitStills(root) {
       row.classList.toggle("has-named-under", under);
     }
   };
-  document.fonts?.ready.then(() => { if (root.isConnected) fitNames(); });
   const fit = () => {
     for (const node of pictures) node.style.zoom = "";
     const zooms = pictures.map((node) => {
@@ -1080,12 +1079,15 @@ export function fitStills(root) {
       // A frame as wide as its picture is as wide as its column allows: its own frame's room.
       const room = (box.matches(".lead-figure") ? box.parentElement.clientWidth - parseFloat(frame.borderLeftWidth)
         - parseFloat(frame.borderRightWidth) : box.clientWidth) - parseFloat(frame.paddingLeft) - parseFloat(frame.paddingRight);
-      const width = node.offsetWidth + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
-      return width > room + 0.5 ? room / width : 1;
+      // Its width in fractions of a pixel, and the scale rounded down, so a scaled picture never passes its room.
+      const width = node.getBoundingClientRect().width + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
+      return width > room + 0.5 ? Math.floor(room / width * 1000) / 1000 : 1;
     });
     pictures.forEach((node, index) => { if (zooms[index] < 1) node.style.zoom = String(zooms[index]); });
     fitNames();
   };
+  // The book's fonts can change a picture's width as well as its names' room, so both refit once they have loaded.
+  document.fonts?.ready.then(() => { if (root.isConnected) fit(); });
   let width = -1;
   const column = new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return;
