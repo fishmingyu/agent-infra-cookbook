@@ -343,7 +343,7 @@ class Agent:
         if isinstance(session, ToolCheckpoint):  # its journal guards every run, so no entry point skips it
             options.setdefault("checkpoint", session)
         hooks = list(options.pop("hooks", self.hooks))
-        control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks),
+        control = (_ContextControl(self, session, client, output_tokens(options), defer_tools=bool(hooks),
                                    background=self.compact_while_running and (compact_after_run or
                                                                             self.summary_driver is not None),
                                    cancel=options.get('cancel'))
@@ -883,7 +883,7 @@ class _ContextControl:
             if window is None or window in self.gave_up:
                 return None
             added = (self._calibrated(hooked + definitions - self.definitions)
-                     + _output_tokens(request.params) - self.output)
+                     + output_tokens(request.params) - self.output)
             if (added <= 0 and not narrower) or size + added < self.agent.compact_at * window:
                 return None
             if self.background:
@@ -1521,7 +1521,9 @@ def _client_limits(client: ModelClient, model: str) -> ModelLimits:
         return ModelLimits()
 
 
-def _output_tokens(params: dict) -> int:
+def output_tokens(params: dict) -> int:
+    """The output cap request `params` ask for, max_tokens or max_completion_tokens, else 0: an API counts it toward
+    the context window, so compaction adds it to a request's size."""
     return next((params[key] for key in ("max_tokens", "max_completion_tokens")
                  if type(params.get(key)) is int), 0)
 
