@@ -119,6 +119,29 @@ def test_bwrap_keeps_protected_paths_read_only_in_a_writable_workspace(tmp_path,
     assert "--unshare-net" not in args
 
 
+def test_bwrap_mounts_only_a_protected_name_that_is_a_real_path(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: [])
+    monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: [])
+    ws, host = tmp_path / "ws", tmp_path / "host"
+    (ws / "editor").mkdir(parents=True)
+    (ws / ".idea").mkdir()
+    (ws / ".claude" / "commands").mkdir(parents=True)
+    host.mkdir()
+    (ws / ".vscode").symlink_to(ws / "editor")  # a link is left as a missing name is, inside the workspace or out
+    (ws / ".git").symlink_to(host)
+    os.chmod(ws / ".claude", 0)  # a command can make a parent unreadable: the check must not raise
+    try:
+        args = Bubblewrap().wrap(["true"], Policy(ws, writable=True, network=True), timeout=10)
+    finally:
+        os.chmod(ws / ".claude", 0o755)
+    idea = str(ws / ".idea")
+    assert contains(args, ["--ro-bind", idea, idea])
+    # The read-only mounts of the workspace and the host directory alone: the checkout and its .venv are mounted too.
+    kept = [args[i + 1] for i, arg in enumerate(args)
+            if arg == "--ro-bind" and args[i + 1].startswith((str(ws), str(host)))]
+    assert kept == [idea], kept
+
+
 def test_bwrap_covers_hidden_paths_after_the_workspace(tmp_path, monkeypatch):
     monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: [])
     monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: [])

@@ -3,7 +3,7 @@
 A path the model gives is read relative to the workspace, with symbolic links resolved, and one that leads
 out of it is refused. Writes also refuse the PROTECTED paths that a sandboxed command may not write, such
 as .git and shell profiles, because something outside the workspace runs them, and what a PROTECTED link in
-the workspace leads to, which the sandbox's read-only mount over the link covers too. Paths given as `hidden`,
+the workspace leads to, which is what that something reads through the link. Paths given as `hidden`,
 such as a sandbox Policy's deny_read, are neither read, searched nor changed. An edit replaces one exact
 string, so the model sends only the lines it changes; text that occurs nowhere, or more than once, is
 refused with the number of matches. A write replaces the file whole or not at all. Every result is bounded:
@@ -258,7 +258,7 @@ def protected_path(workspace: Path, file: Path) -> bool:
 
     It is protected when `protected` says so of its path relative to the workspace, or when it is or is under
     where a PROTECTED path of the workspace leads, links followed, such as repo-git/hooks with .git -> repo-git:
-    a sandbox's read-only mount over the link covers what it leads to. Both compare ignoring case.
+    what runs or loads the PROTECTED path reads that through the link. Both compare ignoring case.
     """
     if protected(file.relative_to(workspace).as_posix()):
         return True

@@ -207,6 +207,13 @@ description lists the hidden paths, so that the model knows why they look
 empty. sandbox-runtime also lets `allowRead` re-allow paths inside a hidden
 directory; here a directory is hidden whole.
 
+A hidden path is covered where it was when the policy was made. In a writable
+workspace, one below the top, such as `config/.env`, is a mount point, but its
+parent `config` is not: a command can rename `config`, and then the path no
+longer exists where the next command, or the next container, would cover it, so
+the renamed copy reads in full. Hide a whole directory at the workspace's top,
+or keep the workspace read-only, where hidden paths matter.
+
 ## Domain allowlist
 
 `Policy(workspace, domains=(...))` lets commands reach only the listed hosts.
@@ -377,6 +384,29 @@ would leave empty files in the workspace, so there a command can still create
 a protected path that was missing. sandbox-runtime also looks for these names
 in subdirectories, up to three levels deep; here only the workspace's top
 level is checked.
+
+A mount follows links, so only a protected name that is a real path is
+mounted: it exists, and nothing from the workspace down to it is a link. A link
+at a protected name, or above one, as `.claude` is above `.claude/commands`, is
+left as a missing name is: a command can replace it, as it can create a missing
+one, so what it leads to is not kept read-only either. A name at or under a
+hidden path is left to the mount that hides it, since Docker would mount the
+deeper path last and uncover it. Before this, a command could link a missing
+`.vscode` to `~/.ssh`, or into a hidden directory of the workspace, and stop
+its container with `kill 1`: the next container mounted what the link led to.
+[test_docker_sandbox.py](../../tests/test_docker_sandbox.py) runs both against
+a real container. A name below the top, `.claude/commands` or `.claude/agents`,
+is a mount point, but its parent `.claude` is not: a command can rename `.claude`
+and make a new one, with commands of its own in it. Only a single name at the
+top, as `.agent-output` is, cannot be moved aside.
+
+The check and the mount are two steps. Between them, another command writing
+the same workspace at the same moment, such as one started by an async tool or
+a second sandbox on the same directory, can swap a checked directory for a link,
+and the mount then follows it. Closing that would take mounts made from open
+file descriptors, which neither Docker nor this runtime's bubblewrap arguments
+use. Within one Docker sandbox the container is stopped before a new one
+starts, so its own commands cannot race its restart.
 
 ## Docker
 
