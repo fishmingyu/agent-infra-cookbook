@@ -312,6 +312,28 @@ def test_memory_example_lists_a_saved_fact_in_the_next_conversation_until_it_is_
     assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
 
+
+def test_memory_flush_example_saves_the_fact_before_compaction_replaces_its_turn(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.73_memory_flush"])
+    runpy.run_module("examples.73_memory_flush", run_name="__main__")
+    out = capsys.readouterr().out
+    turns = out.split("you: ")[1:]
+    first, euros = "[1] The user prefers answers in one sentence.", "[2] The July receipts are in euros."
+    assert f"listed: {first}\n" in turns[0] and "answer: Noted." in turns[0]  # said, not saved
+    assert all("reminder:" not in turn for turn in turns[:4])  # under 60% of the window
+    assert turns[4].splitlines()[1:6] == [
+        "  request: 1,323 of 2,000 tokens (66%)", "  reminder: older turns will soon be replaced by a summary",
+        "  request: 1,423 of 2,000 tokens (71%)", "  saved: 'The July receipts are in euros.'",
+        "  answer: Saved. Part checked."]
+    # Past 80%: older turns become a summary, and from then on the saved fact is listed.
+    assert turns[5].splitlines()[1:5] == [
+        "  request: 1,676 of 2,000 tokens (84%)", "  compaction: older turns become a summary",
+        "  request: 645 of 2,000 tokens (32%)", f"  listed: {first} · {euros}"]
+    assert "reminder:" not in turns[5] and out.count("reminder:") == 1
+    assert "compaction, assistant" in out  # the session keeps every message and adds the summary
+    assert turns[6].splitlines()[2:] == [f"  listed: {first} · {euros}", "  answer: I will add it up in euros."]
+
+
 def test_retrieval_example_finds_the_newest_save_of_a_key_or_nothing(monkeypatch, capsys):
     monkeypatch.setattr('sys.argv', ['examples.19_retrieval'])
     runpy.run_module('examples.19_retrieval', run_name='__main__')

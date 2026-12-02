@@ -1288,11 +1288,14 @@ const retrieval = {
 // Each conversation runs with a Session, as examples/14_memory.py's does, so the lines are the Sessions lesson's:
 // the Loop saves what each step adds to Session, Context loads it from there, and the Loop uses Context. Session
 // stands over Context, beside Model Client, and the save line climbs between the two columns.
+// A longer conversation, the last stage's, takes the room of both: by then neither of the first two is running.
 const FACTS = { model: [20, 64, 132, 44], loop: [20, 247, 132, 44], tools: [20, 488, 132, 44],
   session: [220, 54, 132, 64], context: [220, 247, 132, 44], memory: [220, 478, 132, 64],
-  first: [400, 20, 620, 202], second: [400, 236, 620, 222], saved: [400, 472, 620, 82] };
+  first: [400, 20, 620, 202], second: [400, 236, 620, 222], later: [400, 20, 620, 438], saved: [400, 472, 620, 122] };
 const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
 const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
+// A row of the longer conversation, `taller` pixels lower for the rows of several lines above it.
+const inLater = (row, taller = 0, show = true) => ({ at: [710, FACTS.later[1] + 58 + row * 40 + taller], show });
 // The list is one message of two lines, so it and the rows under it stand lower by half a row each.
 const inSecondAfter = (row, show = true) =>
   ({ at: [710, FACTS.second[1] + 58 + row * 40 + Math.min(row, 2) * 10], show });
@@ -1301,14 +1304,23 @@ const faded = (keys, is = "is-faint") => Object.fromEntries(keys.map((key) => [k
 // The fact as examples/14_memory.py saves it, and the heading agent/ext/memory/memory.py lists it under.
 const FACT = "The user prefers answers in one sentence.";
 const HEADING = "What you remember from earlier conversations (…):";
+// The longer conversation is examples/73_memory_flush.py's: the fact it saves before compaction, the reminder that
+// asks for it (FLUSH in agent/ext/memory/memory.py, in parts that fit a row), and the summary the next request
+// carries in place of the older turns (the runtime's SUMMARY_PREFIX, cut, then the example's summary).
+export const FLUSH_FACT = "The July receipts are in euros.";
+export const FLUSH_REMINDER = ["Older turns of this conversation will soon be", "replaced by a summary.",
+  "save it now"];
+export const FLUSH_SUMMARY = ["The earlier part", "was summarized to save space.",
+  "The user is checking the July export in parts."];
+const several = (html, lines) => html.replace('class="flow-line"', `class="flow-line is-${lines}"`);
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 574],
+  size: [1040, 614],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
-  mirrors: { detailFirst: "context", detailSecond: "context", detailMemory: "memory" },
+  mirrors: { detailFirst: "context", detailSecond: "context", detailLater: "context", detailMemory: "memory" },
   parts: [
     { id: "model", label: "Model Client", box: FACTS.model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: FACTS.loop, kind: "node", as: "loop" },
@@ -1318,6 +1330,7 @@ const facts = {
     { id: "memory", label: "Memory", box: FACTS.memory, kind: "store", as: "memory" },
     { id: "detailFirst", label: "Context · Conversation 1", box: FACTS.first, kind: "record", as: "context" },
     { id: "detailSecond", label: "Context · Conversation 2", box: FACTS.second, kind: "record", as: "context" },
+    { id: "detailLater", label: "Context · A longer conversation", box: FACTS.later, kind: "record", as: "context" },
     { id: "detailMemory", label: "Memory", box: FACTS.saved, kind: "record", as: "memory" },
   ],
   focus: [],
@@ -1335,7 +1348,8 @@ const facts = {
     // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
     { d: "M352 247L400 20M352 291L400 222", plain: true, of: "guideFirst" },
     { d: "M352 247L400 236M352 291L400 458", plain: true, of: "guideSecond" },
-    { d: "M352 478L400 472M352 542L400 554", plain: true },
+    { d: "M352 247L400 20M352 291L400 458", plain: true, of: "guideLater" },
+    { d: "M352 478L400 472M352 542L400 594", plain: true },
   ],
   things: {
     system: line("system", "You are a helpful assistant."),
@@ -1352,12 +1366,27 @@ const facts = {
     answer: line("assistant", "The text a model can read at once."),
     notStarted: EMPTY("Not started yet"),
     nothingSaved: EMPTY("Nothing saved yet"),
+    // The longer conversation: it starts as the second did, the user names the currency early, and the export
+    // follows in parts. The request part 4 takes past the mark ends with the reminder; the batch it brings is saved,
+    // the reminder is not. Then older turns become a summary, and the list carries both facts.
+    system3: line("system", "You are a helpful assistant."),
+    listed3: several(line("user", `${HEADING}\n[1] ${FACT}`), "two"),
+    euros: line("user", "The July receipts are all in euros."),
+    parts: EMPTY("Parts 1 to 3 of the July export, and the answers"),
+    part4: line("user", "July export, part 4, 30 lines"),
+    part5: line("user", "July export, part 5, 30 lines"),
+    reminder: several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two"),
+    listed4: several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three"),
+    call3: line("assistant", "Tool call: remember"),
+    result3: line("tool", '{"id": 2, "text": …}'),
+    fact2: passage("fact 2", FLUSH_FACT),
+    summary: several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two"),
   },
   stages: [
     {
       name: "Save a fact",
       off: ["detailSecond"],
-      hide: ["guideSecond"],
+      hide: ["guideSecond", "detailLater", "guideLater"],
       frames: [
         { caption: "A conversation starts from the system prompt.", active: ["context", "detailFirst"], about: ["system"],
           notStarted: { ...inSecond(0), is: "is-faint" }, nothingSaved: inSaved(0),
@@ -1383,7 +1412,7 @@ const facts = {
     {
       name: "New conversation",
       off: ["detailFirst"],
-      hide: ["guideFirst"],
+      hide: ["guideFirst", "detailLater", "guideLater"],
       frames: [
         { caption: "A new conversation starts: its Context has none of those messages.",
           active: ["context", "detailSecond"], ...faded(FIRST_SAID), notStarted: { show: false },
@@ -1399,7 +1428,7 @@ const facts = {
     {
       name: "Use the fact",
       off: ["detailFirst"],
-      hide: ["guideFirst"],
+      hide: ["guideFirst", "detailLater", "guideLater"],
       frames: [
         { caption: "The user asks a question.", active: ["loop", "keep", "session", "load", "context", "detailSecond"],
           listed: { is: "" }, asked: { ...inSecondAfter(2), show: true, is: "is-new" } },
@@ -1410,6 +1439,49 @@ const facts = {
           answer: { show: true, is: "is-new" } },
         { caption: "The fact reached a conversation that never mentioned it.",
           active: ["memory", "detailMemory", "fact", "listed"], answer: { is: "" } },
+      ],
+    },
+    {
+      // examples/73_memory_flush.py: the window fills, the reminder goes out, the fact is saved, and only then do
+      // older turns become a summary.
+      name: "Before compaction",
+      hide: ["detailFirst", "detailSecond", "guideFirst", "guideSecond"],
+      frames: [
+        { caption: "A longer conversation starts, with the saved fact listed.",
+          active: ["context", "detailLater"], about: ["listed3"],
+          ...Object.fromEntries(["system", "said", "call", "result", "system2", "listed", "asked", "answer"]
+            .map((key) => [key, { show: false, is: "" }])),
+          system3: inLater(0), listed3: { ...inLater(1, 10), is: "is-new" }, euros: inLater(2, 20, false),
+          parts: inLater(3, 20, false), part4: inLater(4, 20, false), reminder: inLater(5, 30, false),
+          call3: inLater(5, 20, false), result3: inLater(6, 20, false), fact2: inSaved(1, false),
+          summary: inLater(2, 30, false), listed4: inLater(1, 20, false), part5: inLater(3, 60, false) },
+        { caption: "The user names the currency, then sends the export in parts.",
+          active: ["loop", "keep", "session", "load", "context", "detailLater"], listed3: { is: "" },
+          euros: { show: true, is: "is-new" }, parts: { show: true } },
+        { caption: "Part 4 takes the next request past 60% of the window.",
+          active: ["loop", "keep", "session", "load", "context", "detailLater"], euros: { is: "" },
+          part4: { show: true, is: "is-new" } },
+        { caption: "So that request ends with a reminder to save what is needed.",
+          active: ["context", "detailLater"], part4: { is: "" }, reminder: { show: true, is: "is-new" } },
+        { caption: "Loop sends Context to the model.",
+          active: ["context", "read", "loop", "request", "model", "detailLater"], reminder: { is: "" } },
+        { caption: "The model calls the remember tool.", active: ["model", "reply", "loop"] },
+        { caption: "Tools saves the fact to Memory.",
+          active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], fact2: { show: true, is: "is-new" } },
+        // The reminder was part of one request: the next is built from Session, which never held it.
+        { caption: "Session keeps the call and its result, but not the reminder.",
+          active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailLater"], fact2: { is: "" },
+          reminder: { show: false }, call3: { show: true, is: "is-new" }, result3: { show: true, is: "is-new" } },
+        { caption: "Part 5 would pass 80%, so older turns become a summary.",
+          active: ["context", "session", "detailLater"],
+          ...Object.fromEntries(["euros", "parts", "part4", "call3", "result3"].map((key) => [key, { show: false }])),
+          summary: { show: true, is: "is-new" } },
+        { caption: "The next request lists both facts, and part 5 follows.",
+          active: ["memory", "list", "context", "detailMemory", "detailLater"], listed3: { show: false },
+          listed4: { show: true, is: "is-new" }, summary: { ...inLater(2, 50), is: "" },
+          part5: { show: true, is: "is-new" } },
+        { caption: "The currency outlived the turns that named it.",
+          active: ["memory", "detailMemory", "fact2", "listed4"], listed4: { is: "" }, part5: { is: "" } },
       ],
     },
   ],

@@ -124,6 +124,12 @@ A save or `forget` in those messages shows as its tool call, so the list changes
 only with a new conversation, a compaction, or a change made outside the
 conversation. A fact forgotten in those messages is listed only for the scope
 that forgot it. See [Context engineering](../phase6-context-engineering.md#keep-facts-between-conversations).
+`Memory.flush_reminder(at)` is a hook that ends one request with a reminder to
+save facts: the first that reaches `at` of the model's context window, a number
+in (0, 1), since the conversation started or was last compacted. It keeps
+nothing between requests, notes each reminder in `Run.audit`, and works beside
+the hook or the extension; see
+[Save before compaction](../phase6-context-engineering.md#save-before-compaction).
 The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
 scopes and, once a fact is forgotten, `forgotten`: the ids each scope forgot.
 The counter survives deletion and reload, so a stale `forget(id)` fails

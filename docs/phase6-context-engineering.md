@@ -379,6 +379,74 @@ or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
 save ask first, as `python -m agent --memory memory.json` does. The file is
 plain JSON: read it, and edit it when the agent is not running.
 
+## Save before compaction
+
+A [compaction](phase4-context.md#compact-a-long-conversation) replaces older
+turns with a summary. The summary keeps what this conversation needs to go on,
+not what a later one will need, so a fact said early, such as the currency of a
+set of receipts, can be left out of it. `memory.flush_reminder(at)` gives the
+model one chance to save such a fact first:
+
+```python
+agent = Agent(tools=memory.tools(), hooks=[memory.hook(), memory.flush_reminder(0.6)],
+              context_window=200_000, compact_at=0.8)
+```
+
+The first request that reaches `at` of the model's context window, 60% here,
+ends with one more message:
+
+```text
+user    Older turns of this conversation will soon be replaced by a summary. If they hold a fact a later
+        conversation will need, save it now with remember; if not, carry on.
+```
+
+Run `uv run python -m examples.73_memory_flush`. Memory holds the fact
+`examples/14_memory.py` saved. In a longer conversation the user says the July
+receipts are in euros, and the model only notes it. Then the export arrives in
+parts, in a window of 2,000 tokens:
+
+```text
+you: July export, part 4, 30 lines
+  request: 1,323 of 2,000 tokens (66%)
+  reminder: older turns will soon be replaced by a summary
+  request: 1,423 of 2,000 tokens (71%)
+  saved: 'The July receipts are in euros.'
+  answer: Saved. Part checked.
+you: July export, part 5, 30 lines
+  request: 1,676 of 2,000 tokens (84%)
+  compaction: older turns become a summary
+  request: 645 of 2,000 tokens (32%)
+  listed: [1] The user prefers answers in one sentence. · [2] The July receipts are in euros.
+```
+
+The request past 60% carries the reminder, and the model saves the fact. The
+next one would pass 80%, so older turns become a summary first. The summary
+leaves out the currency, but the saved fact is listed from the first request
+after it, and at the start of the next conversation.
+
+- **Measured as compaction measures.** A request's size is its estimate,
+  corrected by `run.context_ratio` and `run.context_offset`, as the provider's
+  reported tokens set them.
+- **Once between compactions.** A request reaches the mark first when the
+  request before it, its messages without the last answer and what followed it,
+  stayed under. The conversation only grows until a compaction shrinks it, so
+  that happens once in each stretch between compactions, in whichever run it
+  falls, and the hook keeps nothing between requests. Each reminder adds
+  `{"kind": "memory_flush", ...}` to `Run.audit`.
+- **Part of one request.** The reminder goes last, so the prefix a provider
+  caches stays as it was, and it is never stored. A recovery request, which
+  sends nothing, and a model whose window is unknown get none. It works the same
+  beside `memory.hook()` and with `Agent(extensions=[memory])`.
+
+The mark is soft. One addition that takes a conversation past both marks at
+once, such as a long tool result, is compacted before any request carries the
+reminder, so leave room between `at` and `compact_at`. The model may also save
+nothing, or the wrong thing; with `needs_approval` each save still asks first.
+[OpenClaw](https://github.com/openclaw/openclaw) runs the same kind of flush
+before its automatic compaction, as a silent turn of its own rather than a line
+at the end of the next request, and records one per compaction in the session's
+state.
+
 ## Where saved facts sit among memory's layers
 
 Anthropic's [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)
@@ -437,6 +505,7 @@ summarize one conversation's older turns for that same conversation.
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |
 | Facts saved with `remember` | every later conversation of their scope | `Memory` |
+| A reminder to save facts before a compaction | one request | `Memory.flush_reminder` |
 | Summaries of older turns | the history, as a marker | compaction |
 
 Hooks never add entries to the history themselves. An entry the runtime adds

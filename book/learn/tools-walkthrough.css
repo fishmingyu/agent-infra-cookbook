@@ -744,6 +744,8 @@
 .flow[data-flow="sessions"] .flow-line .player-chip { flex-basis: 92px; }
 /* Saved facts lists the facts in one message of two lines: the runtime's heading, then the facts with their ids. */
 .flow[data-flow="memory"] .flow-line.is-two { height: 52px; white-space: pre-line; line-height: 1.3; }
+/* After a compaction it lists two facts under the heading: three lines. */
+.flow[data-flow="memory"] .flow-line.is-three { height: 70px; white-space: pre-line; line-height: 1.3; }
 /* A message of several lines, such as a system prompt the skills catalog has listed its skills in: the chip stands
    by its first line, and only the lines just added take the new fill. */
 .flow-line.is-block,
