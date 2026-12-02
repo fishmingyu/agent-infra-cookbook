@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ANSWERS } from "../book/learn/film-retries.mjs";
 import { TASKS } from "../book/learn/film-loop.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 import { events } from "../book/learn/films.mjs";
 import { readSSE } from "../book/learn/request-model.mjs";
 import { replay } from "../book/learn/stream-replay.mjs";
@@ -113,6 +114,27 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.equal(events("loop", { task: "sum" }).events.at(-1).bars.history.length, conversation.length + 1);
   assert.equal(TASKS.sum.ask, "Compute (2 + 3) + (4 + 5).");
   assert.match(readFileSync(new URL("examples/04_agent_loop.py", root), "utf8"), /agent\.run\("Compute \(2 \+ 3\) \+ \(4 \+ 5\)\."/);
+  // The lesson's picture of one pass shows the same run: the request the example sends first, with the default
+  // system prompt and tools it loads, then the first reply, its results and the answer.
+  const card = (name) => {
+    const at = pass.indexOf(`<h4>${name}</h4>`);
+    assert.ok(at > 0, name);
+    const rows = /<div class="sf-row"><span class="[^"]*">([^<]*)<\/span><span>([^<]*)<\/span>/g;
+    const shown = pass.slice(at, pass.indexOf("</div></div>", at));
+    return [...shown.matchAll(rows)].map(([, role, text]) => `${role} ${text}`);
+  };
+  const pass = leadIn("loop", "before");
+  const system = readFileSync(new URL("config/system.md", root), "utf8");
+  const tools = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8")).map((tool) => tool.name);
+  const [prompt, offered, user] = card("Request #1");
+  assert.ok(prompt.startsWith("system ") && system.startsWith(prompt.slice(7).replace(/…$/, "")), prompt);
+  assert.deepEqual([offered, user], [`tools ${tools.join(", ")}`, `user ${TASKS.sum.ask}`]);
+  const first = asked[0].join(", ");
+  assert.deepEqual(card("Reply"), [`assistant tool_calls: ${first}`]);
+  assert.deepEqual(card("Results"), asked[0].map((call, n) => `tool ${call} → ${results[n]}`));
+  assert.deepEqual(card("Added, for request #2"),
+    [`assistant tool_calls: ${first}`, ...results.slice(0, asked[0].length).map((result) => `tool ${result}`)]);
+  assert.deepEqual(card(`The answer, in request #${turns.length}`), [`assistant ${conversation.at(-1).content}`]);
 });
 
 test("Streaming's panel receives the pieces example 67 prints, and its call only once the stream has ended", { skip: missing }, () => {

@@ -1,3 +1,4 @@
+import { TASKS } from "./film-loop.mjs";
 import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { emphasis } from "./text.mjs";
@@ -192,10 +193,44 @@ const streaming = () => `<div class="sf-stream">
   ${outside("Model")}
   <code class="sf-box sf-joined">${PIECES.map((piece, i) => `<i class="sf-seg-${i}">${escape(piece)}</i>`).join("")}</code>
 </div>`;
-// The four parts a run of the loop passes between stand as a block: the Loop and Tools above, the Model Client
-// and the model below. Every picture of the four uses these places.
-const FOUR = [[0, 0, part("loop", "Loop")], [1, 0, part("tools", "Tools")], [0, 1, part("client", "Model Client")],
-  [1, 1, outside("Model")]];
+// The Agent Loop as examples/04_agent_loop runs it: the steps of Loop.run down the Loop, each joined by a dashed
+// line to what it made on the first pass, and the line back up to ask again. The one check, whether the reply asks
+// for tools, leaves the Loop by a solid line with the answer, which the example has in request #3. A step that
+// another part does carries that part's mark and class color. A step is [part, name, what it made, ...rows];
+// the check has no part. The system prompt is the first line of config/system.md, and the tools are config/tools.json.
+const [FIRST, ...MORE] = TASKS.sum.turns;
+const asked = `tool_calls: ${FIRST.calls.map(([, call]) => call).join(", ")}`;
+const PASS = [
+  ["loop", "Build the request", "Request #1", row("system", "You are a helpful assistant…"),
+    entry("tools", "add, multiply, get_json, get_text"), row("user", TASKS.sum.ask)],
+  ["client", "Ask the model", "Reply", row("assistant", asked)],
+  ["", "Any tool calls?", `The answer, in request #${MORE.length + 1}`, row("assistant", MORE.at(-1).answer)],
+  ["tools", "Run the calls", "Results", ...FIRST.calls.map(([, call, result]) => row("tool", `${call} → ${result}`))],
+  ["loop", "Add to messages", "Added, for request #2", row("assistant", asked),
+    ...FIRST.calls.map(([, , result]) => row("tool", result))],
+];
+// Wide, a card stands right of its step on the step's row; in a narrow column it stands on a row of its own under
+// the step. `--r` is an element's rows in the wide grid and `--n` in the narrow one (lead-ins.css).
+function loopPass() {
+  const at = (wide, narrow) => `style="--r:${wide};--n:${narrow}"`;
+  const last = PASS.length - 1;
+  const steps = PASS.map(([as, name, made, ...items], i) => {
+    const [wide, narrow] = [3 + 2 * i, 3 + 3 * i];
+    return `<span class="sf-pass-step${i === last ? " is-last" : ""}" ${at(wide, narrow)}><span class="sf-pass-box ${
+      as ? `c-${FAMILY[as]}">${partMark(as, 16)}` : 'is-check">'}${escape(name)}</span></span>
+      <span class="sf-pass-lead${as ? "" : " is-exit"}" ${at(wide, narrow + 1)}>${as ? "" : "<small>no</small>"}</span>
+      <div class="sf-pass-card" ${at(wide, narrow + 1)}>${rows(made, ...items)}</div>`;
+  }).join("");
+  const yes = PASS.findIndex(([as]) => !as);
+  return `<div class="sf-pass-room"><div class="sf-pass">
+    <div class="sf-pass-frame"><h4>${partMark("loop", 14)}Loop</h4></div>
+    <span class="sf-pass-spine"></span>
+    <span class="sf-pass-you" ${at(1, 1)}>${outside("You")}</span>
+    <span class="sf-pass-back is-top" ${at(3, 3)}></span><span class="sf-pass-back is-mid"></span>
+    <span class="sf-pass-back is-end" ${at(3 + 2 * last, 3 + 3 * last)}></span>
+    ${steps}<small class="sf-pass-yes" ${at(4 + 2 * yes, 5 + 3 * yes)}>yes</small>
+  </div></div>`;
+}
 // Two or more small pictures side by side, each under a short name, for things to set against each other.
 export const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =>
   `<div class="sf-side"><h4>${escape(title)}</h4>${body}</div>`).join("")}</div>`;
@@ -359,17 +394,15 @@ const LEAD = {
       },
     ],
   },
-  // The Loop is the part most later figures stand around, so the lesson that builds it draws it once, between
-  // the two parts it talks to.
+  // The Loop is the part most later figures stand around, so the lesson that builds it draws one pass of it, step
+  // by step, beside what each step made in the lesson's example.
   loop: {
     before: [
       {
         title: "Loop",
         sub: "The part that runs the calls and asks again",
         figureFirst: true,
-        figure: map(FOUR, [{ from: [0, 0], to: [1, 0], there: "tool call", back: "result" },
-          { from: [0, 0], to: [0, 1], there: "request", back: "response" },
-          { from: [0, 1], to: [1, 1], back: "" }]),
+        figure: loopPass(),
       },
     ],
   },

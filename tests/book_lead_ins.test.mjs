@@ -87,10 +87,18 @@ test("a lesson defines the words its figure uses before the figure", () => {
   const published = leadIn("compaction", "after");
   assert.ok(published.includes("<strong>publication</strong>") && published.includes("<th>Publication</th>"));
   assert.equal(published.split("<th>").length - 1, 2 + 3);
-  // The Loop is drawn once, between the two parts it talks to, in the lesson that builds it.
+  // The lesson that builds the Loop draws one pass of it: the steps of Loop.run down the Loop, in order, each with
+  // the mark of the part that does it but the check, and a card for what each made. Every card hangs on a dashed
+  // line but the check's, which leaves the Loop by a solid line marked "no", with the answer; "yes" goes on down.
   const loop = leadIn("loop", "before");
-  for (const part of ["Tools", "Loop", "Model Client"]) assert.ok(loop.includes(`</svg>${part}</span>`), part);
-  assert.ok(loop.includes(">tool call<") && loop.includes(">result<") && !loop.includes("lead-text"));
+  const steps = [...loop.matchAll(/class="sf-pass-box ([^"]+)">(?:<svg[\s\S]*?<\/svg>)?([^<]+)</g)];
+  assert.deepEqual(steps.map((m) => m[2]), ["Build the request", "Ask the model", "Any tool calls?", "Run the calls",
+    "Add to messages"]);
+  assert.deepEqual(steps.map((m) => m[1]), ["c-runs", "c-reach", "is-check", "c-reach", "c-runs"]);
+  assert.equal(loop.split('class="sf-pass-card"').length - 1, steps.length);
+  assert.equal(loop.split('class="sf-pass-lead is-exit"').length - 1, 1);
+  assert.ok(loop.includes("<small>no</small>") && loop.includes(">yes</small>") && !loop.includes("lead-text"));
+  assert.ok(loop.includes("</svg>Loop</h4>") && loop.includes(">You</span>"));
   // Streaming is a picture that keeps moving: pieces from the model, joined by the Model Client, whole to the
   // Loop. Tools has no place in it, and no arrow is named: the motion says it. The pieces joined are the whole
   // reply, letter for letter, and pieces and whole are one kind of box.
