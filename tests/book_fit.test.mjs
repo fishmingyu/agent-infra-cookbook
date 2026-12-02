@@ -860,6 +860,13 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   // Without motion a piece the picture does not show takes no room, so the frame never scrolls for it.
   assert.match(css, /\.sf-piece:nth-child\(n \+ 4\) \{ display: none; \}/);
   assert.match(read("app.mjs"), /const \[stills, loops\] = \[fitStills\(app\), restLoops\(app\)\];/);
+  // A picture scaled before the book's fonts loaded passed its box by a pixel at 820px wide: the scale was worked
+  // out from a width the fonts then changed, and from a width rounded to a whole pixel. It fits again once the fonts
+  // have loaded, from its width in fractions of a pixel, and the scale is rounded down.
+  const lead = read("lead-ins.mjs");
+  assert.match(lead, /document\.fonts\?\.ready\.then\(\(\) => \{ if \(root\.isConnected\) fit\(\); \}\);/);
+  assert.match(lead, /const width = node\.getBoundingClientRect\(\)\.width \+/);
+  assert.match(lead, /Math\.floor\(room \/ width \* 1000\) \/ 1000/);
 });
 
 test("on a small phone (360px) a card's head, a file, an answer and a map stand inside their card", () => {
