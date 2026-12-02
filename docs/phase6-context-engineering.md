@@ -428,21 +428,26 @@ after it, and at the start of the next conversation.
 
 - **Measured as compaction measures.** A request's size is its estimate,
   corrected by `run.context_ratio` and `run.context_offset`, as the provider's
-  reported tokens set them.
+  reported tokens set them, plus the output cap it asks for with `max_tokens`
+  or `max_completion_tokens`, which the API counts toward the window.
 - **Once between compactions.** A request reaches the mark first when the
   request before it, its messages without the last answer and what followed it,
   stayed under. The conversation only grows until a compaction shrinks it, so
   that happens once in each stretch between compactions, in whichever run it
-  falls, and the hook keeps nothing between requests. Each reminder adds
-  `{"kind": "memory_flush", ...}` to `Run.audit`.
+  falls, and the hook keeps nothing between requests.
 - **Part of one request.** The reminder goes last, so the prefix a provider
   caches stays as it was, and it is never stored. A recovery request, which
   sends nothing, and a model whose window is unknown get none. It works the same
   beside `memory.hook()` and with `Agent(extensions=[memory])`.
+- **It takes a turn.** The model answers the reminder with a call, which counts
+  against `max_turns`: a save on a run's last allowed turn ends the run with
+  `MaxTurnsExceeded`.
 
 The mark is soft. One addition that takes a conversation past both marks at
 once, such as a long tool result, is compacted before any request carries the
-reminder, so leave room between `at` and `compact_at`. The model may also save
+reminder, so leave room between `at` and `compact_at`. And the request before
+is measured with the newest correction: where the provider's reported tokens
+move it across the mark, the reminder is skipped, or comes a second time. The model may also save
 nothing, or the wrong thing; with `needs_approval` each save still asks first.
 OpenClaw runs the same kind of flush once a conversation crosses a soft threshold
 below its compaction threshold, 4,000 tokens below by default, as a silent turn

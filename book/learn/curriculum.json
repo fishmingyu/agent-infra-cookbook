@@ -1763,10 +1763,9 @@
         ],
         "Before compaction": [
           [
-            "mark, size = self.at * window, _input(request, request.messages)",
-            "if size < mark or _input(request, _before_latest(request.messages)) >= mark:"
+            "mark = self.at * window",
+            "if _size(request, request.messages) < mark or _size(request, _before_latest(request.messages)) >= mark:"
           ],
-          "request.run.audit.append({\"kind\": \"memory_flush\", \"input_tokens\": size, \"window\": window})",
           "return replace(request, messages=[*request.messages, {\"role\": \"user\", \"content\": FLUSH}])"
         ]
       },

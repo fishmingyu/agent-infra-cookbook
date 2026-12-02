@@ -23,6 +23,7 @@ from typing import Callable
 from agent.errors import ConfigError
 from agent.loop import Extension, Hook, Request
 from agent.messages import estimate_tokens
+from agent.runtime import output_tokens
 from agent.tools.registry import ToolRequestContext, Tool, run_context
 
 MAX_FACTS = 50  # per scope; remember refuses more until one is forgotten
@@ -128,7 +129,7 @@ class Memory:
         """A hook that ends one request with FLUSH, a reminder to save facts, as the conversation reaches `at` of
         the model's context window: the first request at or above it since the conversation started or was last
         compacted. Pass an `at` below the Agent's `compact_at`, so the model can save before the summary comes;
-        it works beside `hook()` or the extension alike. ValueError unless `at` is a number in (0, 1)."""
+        it works beside `hook()` or the extension alike. ValueError unless 0 < `at` < 1."""
         return _FlushReminder(at)
 
     def _read(self) -> dict[str, list[dict]]:
@@ -234,19 +235,22 @@ def _load(path: Path) -> tuple[dict[str, list[dict]], int, dict[str, list[int]]]
 
 
 class _FlushReminder(Hook):
-    """End the request that first reaches `at` of the window with FLUSH, and note that in `Run.audit`.
+    """End the request that first reaches `at` of the window with FLUSH.
 
     A request is measured as compaction measures one: its estimate, corrected by the run's `context_ratio` and
-    `context_offset`. It reaches the mark first when the request before it, its messages without the last answer
-    and what followed it, stayed under. A conversation only grows until a compaction shrinks it, so that happens
-    once between compactions, in whichever run it falls, and nothing is kept between requests. The reminder is
-    part of this request only and goes last, so the prefix a provider caches stays as it was. A window that is
-    unknown, or a recovery request, which sends nothing, gets none. One addition that crosses both marks at once
-    is compacted before any request carries the reminder.
+    `context_offset`, plus the output cap it asks for. It reaches the mark first when the request before it, its
+    messages without the last answer and what followed it, measured the same way, stayed under. A conversation only
+    grows until a compaction shrinks it, so that happens once between compactions, in whichever run it falls, and
+    nothing is kept between requests. The mark is soft: the request before is measured with the newest correction,
+    so where the provider's reported tokens move the correction across the mark, the reminder is skipped or comes
+    again. One addition that crosses both marks at once is compacted before any request carries it. The reminder
+    is part of this request only and goes last, so the prefix a provider caches stays as it was. A window that is
+    unknown, or a recovery request, which sends nothing, gets none. The model's answer to it takes a turn: a save
+    on a run's last allowed turn ends the run with MaxTurnsExceeded.
     """
 
     def __init__(self, at: float):
-        if type(at) not in (int, float) or not 0 < at < 1:
+        if not 0 < at < 1:
             raise ValueError("at must be a share of the context window, a number in (0, 1)")
         self.at = at
 
@@ -254,18 +258,18 @@ class _FlushReminder(Hook):
         window = request.limits.window
         if request.recovery or not window:
             return request
-        mark, size = self.at * window, _input(request, request.messages)
-        if size < mark or _input(request, _before_latest(request.messages)) >= mark:
+        mark = self.at * window
+        if _size(request, request.messages) < mark or _size(request, _before_latest(request.messages)) >= mark:
             return request
-        request.run.audit.append({"kind": "memory_flush", "input_tokens": size, "window": window})
         return replace(request, messages=[*request.messages, {"role": "user", "content": FLUSH}])
 
 
-def _input(request: Request, messages: list[dict]) -> int:
-    """The request's input in tokens with these `messages`, estimated and corrected as compaction does."""
+def _size(request: Request, messages: list[dict]) -> int:
+    """The request's size in tokens with these `messages`, as compaction measures it: the estimate, corrected, and
+    the output cap the request asks for."""
     system = [{"role": "system", "content": request.system}] if request.system else []
     estimate = estimate_tokens([*system, *messages]) + estimate_tokens(request.tools.definitions())
-    return round(estimate * request.run.context_ratio) + request.run.context_offset
+    return round(estimate * request.run.context_ratio) + request.run.context_offset + output_tokens(request.params)
 
 
 def _before_latest(messages: list[dict]) -> list[dict]:

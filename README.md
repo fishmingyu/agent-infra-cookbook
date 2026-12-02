@@ -107,7 +107,7 @@ lists the core lessons in order.
 |  | [The agent loop](docs/phase3-agent-loop.md) | Feed tool results back until the model stops, under one system prompt | [`04`](examples/04_agent_loop.py) [`05`](examples/05_web_tools.py) [`47`](examples/47_system_prompt.py) |
 |  | [Context engineering](docs/phase6-context-engineering.md) | A final answer that matches a JSON schema | [`13`](examples/13_output.py) |
 | 2. Context and memory | [Context and sessions](docs/phase4-context.md) | Keep sessions, compact them, fork histories and resume saved summaries | [`06`](examples/06_session.py) [`07`](examples/07_observe.py) [`28`](examples/28_compaction.py) [`37`](examples/37_branches.py) [`42`](examples/42_context_recovery.py) |
-|  | [Context engineering](docs/phase6-context-engineering.md) | A prefix the prompt cache can reuse, and facts kept between conversations | [`55`](examples/55_prompt_cache.py) [`14`](examples/14_memory.py) |
+|  | [Context engineering](docs/phase6-context-engineering.md) | A prefix the prompt cache can reuse, and facts kept between conversations | [`55`](examples/55_prompt_cache.py) [`14`](examples/14_memory.py) [`73`](examples/73_memory_flush.py) |
 |  | [Retrieval memory](docs/phase11-retrieval.md) | Scoped search over saved facts and documents, and search indexes | [`19`](examples/19_retrieval.py) [`49`](examples/49_documents.py) [`58`](examples/58_search_index.py) |
 | 3. Extensions | [Context engineering](docs/phase6-context-engineering.md) | Hooks that change one request or tool call, and the request pipeline | [`12`](examples/12_context.py) [`48`](examples/48_request_pipeline.py) |
 |  | [Skills and discovery](docs/phase9-skills.md) | Skills the model reads only when it needs them | [`17`](examples/17_skills.py) |
