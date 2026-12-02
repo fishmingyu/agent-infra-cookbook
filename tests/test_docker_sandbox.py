@@ -83,6 +83,46 @@ def test_a_writable_workspace_keeps_protected_paths_read_only(tmp_path, docker):
     assert "--network" not in args
 
 
+def test_only_a_protected_name_that_is_a_real_path_is_mounted(tmp_path, docker):
+    # A mount follows links, so a name that is a link, or lies under one, is left as a missing name is, wherever
+    # it leads: out of the workspace, inside it, or above .claude/commands.
+    real, host = tmp_path / "real", tmp_path / "host"
+    (real / "config" / "claude" / "commands").mkdir(parents=True)
+    host.mkdir()
+    (real / ".git").mkdir()
+    (real / ".vscode").symlink_to(host)
+    (real / ".idea").symlink_to(real / "config")
+    (real / ".claude").symlink_to(real / "config" / "claude")
+    ws = tmp_path / "ws"
+    ws.symlink_to(real)  # the workspace named by a link: the container mounts it by that name
+    Docker().wrap(["true"], Policy(ws, writable=True), timeout=1)
+    assert [arg for arg in docker.calls[0] if arg.endswith(":ro")] == [f"{ws}/.git:{ws}/.git:ro"]
+
+
+def test_a_protected_name_at_or_under_a_hidden_path_is_left_to_the_mount_that_hides_it(tmp_path, docker):
+    # Docker mounts deeper paths last: a read-only mount of .claude/commands would uncover it under a hidden
+    # .claude, and one of .vscode would stand on the same mount point as the tmpfs that hides it.
+    (tmp_path / ".vscode").mkdir()
+    (tmp_path / ".claude" / "commands").mkdir(parents=True)
+    policy = Policy(tmp_path, writable=True, deny_read=(tmp_path / ".vscode", tmp_path / ".claude"))
+    Docker().wrap(["true"], policy, timeout=1)
+    ws, args = str(tmp_path), docker.calls[0]
+    assert contains(args, ["--tmpfs", f"{ws}/.vscode:ro"]) and contains(args, ["--tmpfs", f"{ws}/.claude:ro"])
+    commands = f"{ws}/.claude/commands"
+    assert f"{ws}/.vscode:{ws}/.vscode:ro" not in args and f"{commands}:{commands}:ro" not in args
+
+
+def test_hidden_paths_in_a_workspace_named_by_a_link_are_covered(tmp_path, docker):
+    real = tmp_path / "real"
+    (real / "secrets").mkdir(parents=True)
+    (real / ".env").write_text("TOKEN=x\n")
+    ws = tmp_path / "ws"
+    ws.symlink_to(real)  # deny_read is resolved, the workspace is not: both name what the container sees by ws
+    Docker().wrap(["true"], Policy(ws, deny_read=(ws / ".env", ws / "secrets")), timeout=1)
+    args = docker.calls[0]
+    assert contains(args, ["-v", f"/dev/null:{ws}/.env:ro"]) and contains(args, ["--tmpfs", f"{ws}/secrets:ro"])
+
+
 def test_hidden_paths_in_the_workspace_are_covered(tmp_path, docker):
     (tmp_path / "secrets").mkdir()
     (tmp_path / ".env").write_text("TOKEN=x\n")
@@ -233,3 +273,27 @@ def test_the_stop_script_kills_only_processes_with_the_marker():
         for process in (marked, other):
             process.kill()
             process.wait()
+
+
+@pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
+def test_links_at_missing_protected_names_reach_nothing_after_a_restart(tmp_path):
+    # A command links missing protected names to a host directory, into a hidden directory and at it, then stops
+    # its container (kill 1 ends docker-init). The next command's container must start and show none of them.
+    host, ws = tmp_path / "host", tmp_path / "ws"
+    host.mkdir()
+    (ws / "secrets" / "sub").mkdir(parents=True)
+    (host / "id_rsa").write_text("host-secret\n")
+    (ws / "secrets" / "sub" / "key").write_text("hidden-secret\n")
+    sandbox, policy = Docker(), Policy(ws, writable=True, deny_read=(ws / "secrets",))
+    try:
+        run(f"ln -s {host} .vscode && ln -s secrets/sub .idea && ln -s secrets .gitmodules && kill 1", sandbox, policy)
+        for _ in range(100):
+            if not sandbox._running():
+                break
+            time.sleep(0.1)
+        assert not sandbox._running()
+        result = run("cat .vscode/id_rsa .idea/key .gitmodules/sub/key 2>/dev/null; echo started", sandbox, policy)
+        assert result["stdout"].split() == ["started"], result
+        assert (ws / ".vscode").is_symlink()  # the links are still there: only mounts through them are refused
+    finally:
+        sandbox.close()

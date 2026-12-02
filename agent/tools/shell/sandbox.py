@@ -141,10 +141,20 @@ def _protected_paths(policy: Policy) -> list[Path]:
 
     Only paths that exist can be mounted over: creating the rest would leave
     empty files in the workspace. Seatbelt refuses them whether or not they exist.
+    A mount follows links, so only a real path is mounted, with no link from the
+    workspace down: through a .vscode a command linked to ~/.ssh before its
+    container restarted, Docker would mount ~/.ssh. A link there is left as a
+    missing name is, since the command can replace it anyway. A path at or under
+    a hidden one is left to the mount that hides it, which a deeper mount would
+    uncover in Docker.
     """
     if not policy.writable:
         return []
-    return [policy.workspace / name for name in PROTECTED if (policy.workspace / name).exists()]
+    root = os.path.realpath(policy.workspace)
+    return [policy.workspace / name for name in PROTECTED
+            if os.path.realpath(policy.workspace / name) == os.path.join(root, name)
+            and os.path.exists(policy.workspace / name)
+            and not any(Path(root, name).is_relative_to(hidden) for hidden in policy.deny_read)]
 
 
 def _deny_read_mounts(policy: Policy) -> list[str]:
@@ -417,11 +427,15 @@ class Docker(Sandbox):
                 "-v", f"{workspace}:{workspace}" + ("" if policy.writable else ":ro"), "-w", workspace]
         for path in _protected_paths(policy):
             args += ["-v", f"{path}:{path}:ro"]
-        for path in policy.deny_read:  # the container sees nothing else of the host
-            if path.is_relative_to(policy.workspace) and path.is_dir():
-                args += ["--tmpfs", f"{path}:ro"]
-            elif path.is_relative_to(policy.workspace) and path.exists():
-                args += ["-v", f"/dev/null:{path}:ro"]
+        root = Path(os.path.realpath(policy.workspace))
+        for path in policy.deny_read:  # resolved; the container sees nothing else of the host
+            if not path.is_relative_to(root):
+                continue
+            inside = policy.workspace / path.relative_to(root)  # where the container, given the workspace, sees it
+            if path.is_dir():
+                args += ["--tmpfs", f"{inside}:ro"]
+            elif path.exists():
+                args += ["-v", f"/dev/null:{inside}:ro"]
         if not policy.network:
             args += ["--network", "none"]
         result = subprocess.run([*args, self.image, "sleep", "infinity"], capture_output=True, text=True,

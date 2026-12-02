@@ -66,7 +66,7 @@ model can read. The tools also refuse:
   [sandbox.py](../agent/tools/shell/sandbox.py). Something outside the workspace runs, loads or
   writes those files, so writing one would reach past it.
   Where a `PROTECTED` path is a link, such as `.git -> repo-git`, what it leads to is
-  refused too, as the sandbox's read-only mount over the link covers it. The names are
+  refused too, since what runs or loads the path reads that through the link. The names are
   compared ignoring case on every system, because macOS and Windows file systems ignore
   it: `.GIT/config` is `.git/config` there;
 - a read or a write of what is not a regular file, such as a named pipe, which would make

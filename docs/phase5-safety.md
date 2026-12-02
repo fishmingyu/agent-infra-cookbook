@@ -168,8 +168,12 @@ so `cat ~/.aws/credentials` reads Kim's keys unless `deny_read` hides them, and
 with `domains` its proxy refuses every other host by name. The
 [Docker](../agent/tools/shell/sandbox.py) backend sees only its image and the
 workspace, so the file is not there, but it has no allowlist: the network is on
-for every host or off for all. The Isolation Levels lesson plays both, beside
-gVisor and a microVM, which this runtime does not have.
+for every host or off for all. The names kept read-only are mounted only where
+they are real paths when the container starts, so a link to `~/.ssh` that a
+command planted there does not bring it into the next container. The
+[safety reference](reference/safety.md#protected-paths) describes the race that
+is still open. The Isolation Levels lesson plays both, beside gVisor and a
+microVM, which this runtime does not have.
 
 The
 [Agent SDK's deployment guide](https://code.claude.com/docs/en/agent-sdk/secure-deployment#isolation-technologies)
