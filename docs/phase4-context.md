@@ -162,6 +162,12 @@ compaction marker, so saving a session preserves its full record.
 See the [observation recipe](recipes/observe-and-store.md) for a run that prints
 the stored entry count and the smaller model context after compaction.
 
+A summary keeps what this conversation needs to go on, so a fact only a later
+conversation needs can drop out of what the model sees. With
+[`Memory`](phase6-context-engineering.md#save-before-compaction), a hook
+reminds the model once, before the window reaches `compact_at`, to save such
+facts with `remember`.
+
 ## Keep working while it compacts
 
 A summary is one more model request, and by default the run waits for it. With

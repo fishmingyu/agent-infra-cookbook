@@ -6,7 +6,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { ANSWER, LIMIT, SCORES, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
+import { ANSWER, FLUSH_FACT, FLUSH_REMINDER, FLUSH_SUMMARY, LIMIT, SCORES, flowMarkup, flowStages, flowState,
+  handbookPassages } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { DAYS, KEYS, searchAt } from "../book/learn/time-axis.mjs";
 
@@ -87,6 +88,33 @@ test("Saved facts lists the fact as examples/14_memory.py does: a user message u
     const shownAt = run.findIndex((state) => state.things.listed.show);
     const { system2, listed: row, asked } = run[shownAt + 1].things;
     assert.ok(system2.at[1] < row.at[1] && row.at[1] < asked.at[1]);
+  });
+
+const flush = example("73_memory_flush");
+test("Saved facts saves before compaction as examples/73_memory_flush.py does: reminder, save, then summary",
+  { skip: skip(flush) }, () => {
+    // The fact the model saves, the reminder that asks for it and the summary are the example's and the runtime's.
+    assert.ok(flush.includes(`saved: '${FLUSH_FACT}'`));
+    assert.equal(text(thing("memory", "fact2")), `fact 2 ${FLUSH_FACT}`);
+    const reminder = JSON.parse(read("agent/ext/memory/memory.py").match(/^FLUSH = \(("[^"]*")\s+("[^"]*")\)$/m)
+      .slice(1).join("").replace('""', ""));
+    assert.ok(FLUSH_REMINDER.every((part) => reminder.includes(part)), reminder);
+    const prefix = read("agent/context/compaction.py").match(/^SUMMARY_PREFIX = \("([^"]*)"/m)[1];
+    assert.ok(prefix.startsWith(FLUSH_SUMMARY[0]) && prefix.includes(FLUSH_SUMMARY[1]), prefix);
+    assert.equal(read("examples/73_memory_flush.py").match(/^SUMMARY = "(.*)"$/m)[1], FLUSH_SUMMARY[2]);
+    assert.ok(text(thing("memory", "part4")).endsWith(flush.match(/you: (July export, part 4, .*)/)[1]));
+    assert.ok(text(thing("memory", "part5")).endsWith(flush.match(/you: (July export, part 5, .*)/)[1]));
+    // In the example and the figure alike: the reminder, then the save, then the summary, then both facts listed.
+    const from = flush.indexOf("part 4");
+    const order = ["reminder:", "saved:", "compaction:", "listed: [1] "].map((word) => flush.indexOf(word, from));
+    assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), order);
+    const run = frames("memory").filter((state) => state.stage === "Before compaction");
+    const at = (key) => run.findIndex((state) => state.things[key].show);
+    assert.ok(at("part4") < at("reminder") && at("reminder") < at("fact2") && at("fact2") < at("summary"));
+    assert.ok(at("summary") <= at("listed4") && text(thing("memory", "listed4")).endsWith(`[2] ${FLUSH_FACT}`));
+    // The reminder is part of one request: the batch the model's call brings is kept, the reminder is not.
+    const kept = at("call3");
+    assert.ok(!run[kept].things.reminder.show && run[kept].things.result3.show && run[kept].active.includes("session"));
   });
 
 const documents = example("49_documents");

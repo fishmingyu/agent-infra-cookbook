@@ -765,7 +765,12 @@
       "summary": "Send a summary in place of old turns before the conversation outgrows the window.",
       "minutes": 6,
       "takeaway": "Before a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "What a summary drops",
+          "text": "A fact only a **later conversation** needs can drop out of the summary. [Saved Facts](#/lesson/memory/0) reminds the model to **save it first**."
+        }
+      ],
       "source": "agent/context/compaction.py",
       "code": [
         "agent/context/compaction.py::marker_from_summary",
@@ -1718,12 +1723,17 @@
         {
           "title": "One of four layers",
           "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. Memory is the notes and that top layer at once: every saved fact is listed, so the list has to stay short."
+        },
+        {
+          "title": "Save before compaction",
+          "text": "A summary keeps what **this conversation** needs, not what a later one will. As the window nears the point where compaction starts, **one request ends with a reminder**, and the model can save a fact first."
         }
       ],
       "source": "agent/ext/memory/memory.py",
       "code": [
         "agent/ext/memory/memory.py::Memory.remember",
-        "agent/ext/memory/memory.py::_ShowFacts.before_request"
+        "agent/ext/memory/memory.py::_ShowFacts.before_request",
+        "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
       "codeSteps": {
         "Save a fact": [
@@ -1737,6 +1747,14 @@
             "listed = _listing(self.memory",
             "return replace(request, messages=[listed, *request.messages])"
           ]
+        ],
+        "Before compaction": [
+          [
+            "mark, size = self.at * window, _input(request, request.messages)",
+            "if size < mark or _input(request, _before_latest(request.messages)) >= mark:"
+          ],
+          "request.run.audit.append({\"kind\": \"memory_flush\", \"input_tokens\": size, \"window\": window})",
+          "return replace(request, messages=[*request.messages, {\"role\": \"user\", \"content\": FLUSH}])"
         ]
       },
       "doc": "docs/phase6-context-engineering.md",

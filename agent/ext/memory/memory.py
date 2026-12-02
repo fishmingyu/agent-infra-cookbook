@@ -7,7 +7,9 @@ sees began: one saved or forgotten in those messages shows as that tool call, no
 the list. So the list stays the same through a conversation, the requests keep one
 prefix, and it changes when a new conversation starts or a compaction replaces the
 start. Facts are kept per scope: one for every run by default, or one per person with
-`scope`, a function of the run's context. See docs/phase6-context-engineering.md.
+`scope`, a function of the run's context. Before a compaction replaces older turns,
+`flush_reminder(at)` asks the model once to save what a later conversation needs from
+them. See docs/phase6-context-engineering.md.
 """
 
 from dataclasses import replace
@@ -20,11 +22,14 @@ from typing import Callable
 
 from agent.errors import ConfigError
 from agent.loop import Extension, Hook, Request
+from agent.messages import estimate_tokens
 from agent.tools.registry import ToolRequestContext, Tool, run_context
 
 MAX_FACTS = 50  # per scope; remember refuses more until one is forgotten
 MAX_FACT_CHARS = 500
 HEADING = "What you remember from earlier conversations (forget a fact by its id when it no longer holds):"
+FLUSH = ("Older turns of this conversation will soon be replaced by a summary. If they hold a fact a later "
+         "conversation will need, save it now with remember; if not, carry on.")
 
 
 class Memory:
@@ -118,6 +123,13 @@ class Memory:
     def hook(self) -> Hook:
         """A hook that lists the facts of the run's scope in a message after the system prompt."""
         return _ShowFacts(self)
+
+    def flush_reminder(self, at: float) -> Hook:
+        """A hook that ends one request with FLUSH, a reminder to save facts, as the conversation reaches `at` of
+        the model's context window: the first request at or above it since the conversation started or was last
+        compacted. Pass an `at` below the Agent's `compact_at`, so the model can save before the summary comes;
+        it works beside `hook()` or the extension alike. ValueError unless `at` is a number in (0, 1)."""
+        return _FlushReminder(at)
 
     def _read(self) -> dict[str, list[dict]]:
         """The scopes as the file holds them now, or as this process keeps them without a path."""
@@ -219,3 +231,46 @@ def _load(path: Path) -> tuple[dict[str, list[dict]], int, dict[str, list[int]]]
         return data["scopes"], next_id, forgotten
     except (OSError, ValueError) as error:
         raise ConfigError(f"cannot load memory {path}: {error}") from error
+
+
+class _FlushReminder(Hook):
+    """End the request that first reaches `at` of the window with FLUSH, and note that in `Run.audit`.
+
+    A request is measured as compaction measures one: its estimate, corrected by the run's `context_ratio` and
+    `context_offset`. It reaches the mark first when the request before it, its messages without the last answer
+    and what followed it, stayed under. A conversation only grows until a compaction shrinks it, so that happens
+    once between compactions, in whichever run it falls, and nothing is kept between requests. The reminder is
+    part of this request only and goes last, so the prefix a provider caches stays as it was. A window that is
+    unknown, or a recovery request, which sends nothing, gets none. One addition that crosses both marks at once
+    is compacted before any request carries the reminder.
+    """
+
+    def __init__(self, at: float):
+        if type(at) not in (int, float) or not 0 < at < 1:
+            raise ValueError("at must be a share of the context window, a number in (0, 1)")
+        self.at = at
+
+    def before_request(self, request: Request) -> Request:
+        window = request.limits.window
+        if request.recovery or not window:
+            return request
+        mark, size = self.at * window, _input(request, request.messages)
+        if size < mark or _input(request, _before_latest(request.messages)) >= mark:
+            return request
+        request.run.audit.append({"kind": "memory_flush", "input_tokens": size, "window": window})
+        return replace(request, messages=[*request.messages, {"role": "user", "content": FLUSH}])
+
+
+def _input(request: Request, messages: list[dict]) -> int:
+    """The request's input in tokens with these `messages`, estimated and corrected as compaction does."""
+    system = [{"role": "system", "content": request.system}] if request.system else []
+    estimate = estimate_tokens([*system, *messages]) + estimate_tokens(request.tools.definitions())
+    return round(estimate * request.run.context_ratio) + request.run.context_offset
+
+
+def _before_latest(messages: list[dict]) -> list[dict]:
+    """The messages of the request before: without the last answer and the messages that followed it."""
+    end = len(messages)
+    while end and messages[end - 1].get("role") != "assistant":
+        end -= 1
+    return messages[:max(end - 1, 0)]

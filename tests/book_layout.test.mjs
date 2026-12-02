@@ -349,7 +349,8 @@ test("on a phone what is wider than the view keeps its start in view, and the na
   assert.equal(stretches[13][0], at(20000));
   assert.equal(stretches[14][1], at(20000));
   // Saved Facts' rows are as wide as their panel: listing the fact in Conversation 2 keeps the panel's left edge, its
-  // role chips and each row's start in view (R09), and so does the last frame, which lights a row in two panels.
+  // role chips and each row's start in view (R09), and so does Use the fact's last frame, which lights a row in two
+  // panels.
   const rows = { said: 560, call: 560, result: 560, listed: 560, copy: 560, fact: 560, asked: 560, answer: 560 };
   for (const [from, to] of [[9, 10], [13, 14]]) {
     const focus = flowFocusAt("memory", from, to, rows);

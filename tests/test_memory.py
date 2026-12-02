@@ -5,9 +5,9 @@ import json
 import pytest
 
 from agent import Agent, ConfigError, JSONSession
-from agent.ext.memory.memory import HEADING, Memory
+from agent.ext.memory.memory import FLUSH, HEADING, Memory
 from agent.loop import Request, Run
-from agent.model.client import ScriptedClient
+from agent.model.client import ModelLimits, ScriptedClient
 from agent.tools.registry import ToolRegistry
 
 
@@ -232,3 +232,106 @@ def test_an_invalid_allocation_counter_is_rejected_at_the_file_boundary(tmp_path
                                 "next_id": next_id}))
     with pytest.raises(ConfigError, match="next_id"):
         Memory(path)
+
+
+# ---- the flush reminder: save before a compaction replaces older turns ----
+
+def flushed(messages, *, window=1_000, at=0.5, recovery=False, system="Help."):
+    """The messages one request sends after the flush reminder, and what it noted in the run's audit."""
+    run = Run(messages=[])
+    request = Request(system, list(messages), ToolRegistry(), "m", {}, run, recovery=recovery,
+                      limits=ModelLimits(window=window))
+    return Memory().flush_reminder(at).before_request(request).messages, run.audit
+
+
+def text(tokens):
+    """A user message of about `tokens` estimated tokens."""
+    return {"role": "user", "content": "x" * (tokens * 3 - 30)}
+
+
+def answer(content="Done."):
+    return {"role": "assistant", "content": content}
+
+
+def test_the_flush_reminder_ends_the_first_request_that_reaches_its_mark():
+    below = [text(200), answer(), text(200)]
+    assert flushed(below)[0] == below  # about 410 of 1,000: under the mark
+    crossing = [*below, answer(), text(200)]
+    sent, audit = flushed(crossing)
+    assert sent == [*crossing, {"role": "user", "content": FLUSH}]  # last, so the cached prefix stays as it was
+    assert audit == [{"kind": "memory_flush", "input_tokens": audit[0]["input_tokens"], "window": 1_000}]
+    assert audit[0]["input_tokens"] >= 500
+    # The requests after it reached the mark already, in the same run's tool loop or in a later run.
+    later = [*crossing, call("c1", "remember", {"text": "A"}), result("c1", {"id": 1, "text": "A"})]
+    assert flushed(later) == (later, [])
+    assert flushed([*crossing, answer(), text(10)]) == ([*crossing, answer(), text(10)], [])
+
+
+def test_the_flush_reminder_comes_again_once_a_compaction_has_shrunk_the_conversation():
+    summary = {"role": "user", "content": "Summary of the conversation so far."}
+    assert flushed([summary, answer(), text(100)]) == ([summary, answer(), text(100)], [])
+    crossing = [summary, answer(), text(100), answer(), text(400)]
+    assert flushed(crossing)[0][-1] == {"role": "user", "content": FLUSH}
+    assert flushed([text(700)])[0][-1] == {"role": "user", "content": FLUSH}  # one message can reach it alone
+
+
+def test_no_flush_reminder_without_a_known_window_or_for_a_recovery_request():
+    crossing = [text(200), answer(), text(400)]
+    assert flushed(crossing, window=None) == (crossing, [])
+    assert flushed(crossing, recovery=True) == (crossing, [])  # it sends nothing to remind
+
+
+@pytest.mark.parametrize("at", [0, 1, 1.5, -0.2, True, "0.5", None, float("nan")])
+def test_the_flush_mark_is_a_share_of_the_window(at):
+    with pytest.raises(ValueError, match="share of the context window"):
+        Memory().flush_reminder(at)
+
+
+def sse(body):
+    """A complete response as one streamed chunk."""
+    choice = json.loads(body)["choices"][0]
+    delta = {key: value for key, value in choice["message"].items() if value is not None}
+    for index, call in enumerate(delta.get("tool_calls", ())):
+        call["index"] = index
+    yield "data: " + json.dumps({"choices": [{"index": 0, "delta": delta, "finish_reason": choice["finish_reason"]}]})
+    yield ""
+    yield "data: [DONE]"
+    yield ""
+
+
+def flush_script(requests):
+    """A model that saves a fact when reminded, and answers each part otherwise."""
+    def respond(messages, **kwargs):
+        requests.append(json.loads(json.dumps(messages)))
+        if messages[-1] == {"role": "user", "content": FLUSH}:
+            return reply(calls=[("remember", {"text": "Receipts are in euros."})])
+        return reply("Checked.")
+    return respond
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_the_hook_and_the_extension_remind_alike_and_streaming_changes_nothing(stream):
+    sent = {}
+    for way in ("hook", "extension"):
+        memory, requests = Memory(), []
+        respond = flush_script(requests)
+        options = ({"tools": memory.tools(), "hooks": [memory.hook(), memory.flush_reminder(0.5)]} if way == "hook"
+                   else {"extensions": [memory], "hooks": [memory.flush_reminder(0.5)]})
+        agent = Agent(model="m", client=ScriptedClient(respond, stream=lambda **kwargs: sse(respond(**kwargs))),
+                      system_prompt="Help.", context_window=2_000, compact_at=None, **options)
+        session, runs = JSONSession(), []
+        for part in range(5):
+            prompt = f"Part {part}: " + "line, taxi, 18.40; " * 40
+            if stream:
+                runs.append(next(event["result"] for event in agent.run_stream(prompt, session=session)
+                                 if event["type"] == "done"))
+            else:
+                runs.append(agent.run(prompt, session=session))
+        reminded = [i for i, request in enumerate(requests) if request[-1] == {"role": "user", "content": FLUSH}]
+        assert len(reminded) == 1  # once, though every later request is past the mark too
+        assert requests[reminded[0] + 1][-1]["role"] == "tool"  # the save, then nothing more
+        assert sum(entry["kind"] == "memory_flush" for run in runs for entry in run.audit) == 1
+        assert not any(FLUSH in json.dumps(item) for item in session.get_items())  # never stored
+        assert memory.facts() == [{"id": 1, "text": "Receipts are in euros."}]
+        sent[way] = requests
+    assert sent["hook"] == sent["extension"]
