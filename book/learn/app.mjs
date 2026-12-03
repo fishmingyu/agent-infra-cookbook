@@ -324,7 +324,7 @@ function home() {
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <h1 id="hero-title">What makes a model an agent?</h1>
+        <h1 id="hero-title">What turns a model into an agent?</h1>
         <p class="hero-description">The runtime around a model, built up from one request</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
