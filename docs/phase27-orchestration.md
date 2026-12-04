@@ -9,7 +9,8 @@ The orchestrator here is not an agent. It is standard-library code that starts
 processes, reads their events and keeps a log. This chapter starts with one
 worker: how to drive a harness for a turn and know how the turn ended. Then
 it runs [several workers on one repository](#several-workers-on-one-repository),
-each in a checkout of its own.
+each in a checkout of its own, and brings their branches together through
+[a merge queue](#a-merge-queue).
 
 ## The question
 
@@ -448,7 +449,178 @@ A worker's own log still decides whether a turn may start: a task whose worker
 has an [unknown turn](#the-log-and-a-turn-whose-end-is-unknown) fails until
 `recover()` closes it.
 
+## A merge queue
+
+Three workers are done, and each left a branch that passes Kim's check. Merged,
+the three count the hotel breakfast twice: meals took it for a meal, lodging
+for a night's cost, and neither branch shows the other's choice. Who merges,
+who notices, and who fixes it?
+
+The orchestrator takes the branches one at a time. Each one is a candidate. It
+is read by a reviewer that has none of its author's conversation, merged into
+a branch of the queue's own, and checked there together with everything
+merged before it. A candidate that is stopped goes back to the worker that
+wrote it, with what stopped it as the prompt.
+
+### Run it offline
+
+```bash
+uv run python -m examples.79_merge_queue
+```
+
+```text
+done, each on a branch of its own: travel-total, lodging-total, meals-total
+check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes
+review travel-total
+back to travel-total, try 2 of 2, from the review: reject: travel_total() skips the refund, a travel row with a negative amount.
+review travel-total
+check travel-total, merged into the queue's worktree
+merged travel-total
+review lodging-total
+check lodging-total, merged into the queue's worktree
+merged lodging-total
+review meals-total
+check meals-total, merged into the queue's worktree
+back to meals-total, try 2 of 2, from the check: AssertionError: the totals count 1100 and the rows hold 1070: a row is counted twice
+review meals-total
+check meals-total, merged into the queue's worktree
+merged meals-total
+on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge branch 'meals-total' into queue
+Kim's checkout, on main, is as she left it: the July report
+after git merge --ff-only queue in her checkout, check.py passes
+meals-total: 2 turns, the second resumes session-3 with the prompt:
+  With your branch merged into the branch queue, `python -B check.py` fails:
+  AssertionError: the totals count 1100 and the rows hold 1070: a row is counted twice
+  The branch queue holds what was merged before yours. Fix your part of it.
+5 reviews, 5 of them in a new session; the first begins:
+  Review the branch travel-total, which is checked out here. Its task was:
+  Fill in travel_total(rows) in travel.py.
+```
+
+The check passed on every branch alone and failed on the third merge. The
+reviewer stopped a branch the check let through: the check only asks that the
+totals count no more than the rows hold, and with the other two totals still
+at 0, a travel total that is 60 too high is far below that. Both workers were sent back once, in the sessions they wrote their branches
+in, and `main` moved only when Kim merged the queue's branch herself.
+
+### Set it up
+
+```python
+from agent.ext.orchestration.harness import ClaudeCode, Codex, Worker
+from agent.ext.orchestration.integrate import integrate
+from agent.ext.orchestration.tasks import read_tasks, run_tasks
+
+tasks = read_tasks("tasks.json")
+
+def worker(task, directory):
+    return Worker(Codex(args=["-s", "workspace-write"]), directory, f"state/{task.name}.jsonl", timeout=1800)
+
+def review(task, directory):  # another harness, which may read and not write
+    return Worker(ClaudeCode(args=["--permission-mode", "plan"]), directory, "state/reviews.jsonl", timeout=900)
+
+done = run_tasks(tasks, "/path/to/repo", "/path/to/worktrees", worker, "state/record.jsonl")
+candidates = [task for task in tasks if done[task.name].status == "done"]
+merged = integrate(candidates, "/path/to/repo", "/path/to/worktrees", worker, "python -m pytest -q", review=review)
+for candidate in merged.values():
+    print(candidate.task, candidate.status, candidate.found, candidate.problem)
+```
+
+`worker` is the function `run_tasks()` was given: a `Worker` on the same log
+resumes the session that wrote the branch. Every review starts a new session,
+also on a log that held one before.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `check` | required | A shell command run in the queue's worktree; exit code 0 passes |
+| `into` | `"queue"` | The queue's branch, and its worktree's directory under `root` |
+| `tries` | `2` | How often one candidate may enter the stations in a call |
+| `review` | `None` | `review(task, directory)` returns the reviewer's `Worker`; without it no candidate is reviewed |
+| `sandbox` | `None` | The [sandbox](phase5-safety.md) the check runs in; without it, none |
+| `timeout` | `60.0` | Seconds the check may run, 120 at most |
+| `on_change` | `None` | Hears a `Candidate` at each station and at its end |
+
+### Three stations
+
+| Station | Where | Passes when | Otherwise the owner is sent |
+| --- | --- | --- | --- |
+| Review | The candidate's worktree, in a new session of the reviewer's harness | The answer's first word is `approve` | The reviewer's answer |
+| Merge | The queue's worktree: `git merge --no-ff --no-commit` | Git merges without a conflict, and the merge changes only paths in the task's `writes` | The paths that conflict, and to merge the queue's branch into its own; or the paths that are not its task's |
+| Check | The queue's worktree, on the merge that is not committed yet | The command exits 0 in time | The command's output |
+
+The reviewer gets the task's prompt and the commit to compare the branch with,
+and nothing of what the owner said or tried. It answers in words, so only the
+first word is read, whatever marks a model sets before it, such as `**`. A
+candidate whose answer begins with neither word fails: nobody can tell which
+was meant, and its owner has nothing to act on. The reviewer is told to change
+no file, and a candidate whose reviewer changed one fails. A commit the
+reviewer made is taken off the task's branch, also when Ctrl+C ends the
+review, so no later call merges it as the owner's work. Its changes stay in
+the worktree, where a person can look at them, and the candidate fails in
+every call until they are gone. A reviewer or an owner that leaves the
+worktree on another branch fails the candidate the same way: only what is on
+the task's branch, checked out in the task's worktree, is a candidate.
+
+The merge also shows which paths the candidate changes on the queue's branch.
+They are held against the task's `writes` at every merge, in every call, as
+`run_tasks()` held them after each turn. A branch that carries another task's
+file, or the check itself, is stopped before the check runs.
+
+The check runs on files no branch holds: the merge of this candidate with
+every one merged before it. The merge is committed only after the check has
+passed, so the queue's branch holds no merge that was not checked, also after a
+call that was stopped in the middle. Before every merge the queue's worktree is
+reset and the files a check left there are removed, except those git ignores.
+
+The check has to pass where the queue starts, at the commit the checkout is
+on. The first call runs it there before any candidate, and raises when it
+fails: a check that fails with nothing merged would stop every candidate, and
+no owner could fix it. A first check that fails, cannot be run or is stopped
+leaves no queue behind, so the next call runs it again.
+
+### Back to the owner
+
+A candidate that a station stops is not repaired by the orchestrator, which has
+no model. Its owner gets one more turn in its own session, where the task, the
+files and its reasons are still in the conversation. After the turn the
+orchestrator commits the owner's worktree, and the candidate enters the
+stations again, review first. A worker that makes the check pass by editing
+the check is stopped at the merge, when the check is not among its task's
+paths. A candidate whose owner's turn did not complete is `failed`. One whose
+owner left its branch with no commit the queue's branch lacks, by giving its
+change up, is `merged`: nothing of it is left to merge.
+
+Each entry into the stations is a try. After `tries` of them the candidate is
+`held`: its branch and worktree stay as its owner left them, the queue's
+branch holds nothing of it, and `problem` is what stopped it last. The queue
+goes on with the next candidate. A task that is `after` another is tried once
+that one is merged, wherever the two stand in the list. While the other is not
+merged it is `waiting` and is not tried, since its branch holds the other's
+commits.
+
+### Git is the record
+
+The queue keeps no file. A branch with no commit the queue's branch lacks is
+merged, and a later call returns it as `merged` without a turn. A candidate
+that was held or failed is tried again from the first station, with `tries`
+tries. One whose worktree holds changes that are not committed fails before any
+turn is spent on it: the branch lacks them, so they would not be merged.
+
+The queue's branch is not `main`. A branch can be checked out in one worktree
+only, and `main` is checked out in Kim's. So the queue merges on a branch of
+its own, in a worktree under `root`, which starts from the commit her checkout
+is on. Once it holds what she wants, `git merge --ff-only queue` in her checkout
+moves `main` there without a merge of its own. On a later call the commit her
+checkout is on is merged into the queue's branch first, so the queue checks
+candidates against what `main` holds by then. That merge is checked as a
+candidate's is, and a call raises when it fails: it has no worker to go back
+to. The
+[reference](reference/merge-queue.md) has the rest.
+
 ## Checked against the CLIs
+
+The merge queue ran with the scripted harness only: no review turn and no
+owner's second turn was run against a real CLI. `--permission-mode plan` in the queue's setup is read from
+`claude --help`.
 
 Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
 codex-cli 0.171.0:
@@ -553,8 +725,26 @@ relying on it.
 - A Ctrl+C in the thread that called `run_tasks()` interrupts the turns that
   run and is raised once they have ended. Their tasks stay `started` in the
   record.
-- A worker that asks the orchestrator a question, merging what workers made,
-  and passing one conversation between harnesses are not built yet.
+- The queue runs one harness and one check at a time, reviews included.
+- A review is a model's reading. Its answer is parsed for one word; nothing
+  checks its reasons, and a reviewer started with write access can change the
+  worktree it reads. The queue notices a changed file and not a command the
+  reviewer ran.
+- The check is whatever command the host gives, run for two minutes at most.
+  The queue sets nothing up in its worktree before it: files git does not
+  track, such as installed packages, are missing there as in any worktree.
+  What a check stages with `git add` becomes part of the merge's commit.
+- An owner sent back for a conflict merges the queue's branch into its own.
+  The commit that follows is made by the orchestrator, with whatever the turn
+  left in the worktree, conflict markers included. The check is what stops
+  those.
+- The queue's worktree and branch are never removed, and nothing moves the
+  branch the repository has checked out. The queue's worktree is the queue's:
+  before every merge, files there that git does not track are removed, ignored
+  ones excepted. A directory in its place that the queue did not make is not
+  reset: the call raises.
+- A worker that asks the orchestrator a question and passing one conversation
+  between harnesses are not built yet.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
 implementation, [76_drive_harness.py](../examples/76_drive_harness.py) for the
@@ -562,4 +752,7 @@ example and [test_harness_driver.py](../tests/test_harness_driver.py) for the
 contract. For the tasks, read
 [tasks.py](../agent/ext/orchestration/tasks.py),
 [77_isolate_workers.py](../examples/77_isolate_workers.py) and
-[test_harness_tasks.py](../tests/test_harness_tasks.py).
+[test_harness_tasks.py](../tests/test_harness_tasks.py). For the merge queue,
+read [integrate.py](../agent/ext/orchestration/integrate.py),
+[79_merge_queue.py](../examples/79_merge_queue.py) and
+[test_harness_integrate.py](../tests/test_harness_integrate.py).

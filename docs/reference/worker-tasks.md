@@ -48,7 +48,7 @@ For each task, in order:
 | Step | With git |
 | --- | --- |
 | Make the worktree and the branch | `git worktree add -b <name> <root>/<name> <commit>` |
-| Merge each task it is `after` | `git merge --no-edit <other>`; on failure the worktree and the branch are removed again |
+| Merge each task it is `after` | `git merge --no-edit refs/heads/<other>`; on failure the worktree and the branch are removed again |
 | Note the starting commit | `git rev-parse HEAD` |
 | Send the prompt | the task's prompt, a blank line, and `You may change only these paths: ...` or `You may change no file.` |
 | After a completed turn, list what changed | `git add --all`, then `git diff --cached --name-only --no-renames -z <starting commit>` |
