@@ -8,7 +8,8 @@ last replays the last. A step with a "type" is printed as one event line, with "
 in its strings, so a script is written in the event shapes of the harness it stands in for. The other steps act
 as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file DIR/name exists, a minute at
 most, {"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr": line} writes to
-standard error, and {"deaf": true} ignores SIGINT and SIGTERM from then on.
+standard error, {"write": path, "content": text} replaces a file under the directory it was started in, as a
+harness that edits files does, and {"deaf": true} ignores SIGINT and SIGTERM from then on.
 
 DIR keeps one file per session, holding the prompts it was sent, replaced whole before the turn's first event.
 New sessions are named session-1, session-2 and so on in the order they start. --resume with an id DIR does not
@@ -83,6 +84,8 @@ def main(argv: list[str]) -> int:
             print(step["text"], flush=True)
         elif "stderr" in step:
             print(step["stderr"], file=sys.stderr, flush=True)
+        elif "write" in step:
+            Path(step["write"]).write_text(step["content"], encoding="utf-8")
         elif "deaf" in step:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, signal.SIG_IGN)

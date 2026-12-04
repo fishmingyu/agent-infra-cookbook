@@ -1,0 +1,289 @@
+"""Tasks for several workers on one git repository: a worktree for each, the files each may change, a few at once.
+
+A `Task` is one change for one worker: a prompt, the paths the worker may write (`writes`) and the tasks it waits
+for (`after`). `run_tasks()` gives each task a worktree of the repository on a branch of the task's name, runs at
+most `cap` harnesses at once, and after every turn compares the paths that differ from the commit the task started
+from with its `writes`:
+
+- Nothing outside `writes` changed: the changes are committed on the task's branch, and the task is `done`.
+- Another path changed: the task goes back to its worker, in the same session, with those paths as the prompt. After
+  `tries` turns it is `refused`, with nothing committed.
+- The turn did not complete: the task is `failed`, with the turn's status and error.
+
+A task that is `after` others starts once they are done, in a worktree that starts from their branches merged, so
+it sees their work. Tasks that write different files merge without conflict; a merge that conflicts fails the task
+before any worker runs.
+
+The orchestrator's own file, `record`, keeps where each task stands. Run again on the same record, a task that is
+done is not run again, and a task that was started goes on in its worktree and its worker's session.
+
+A worktree separates the repository's tracked files and nothing else: a harness can still write outside it, and
+ports, caches and credentials are the host's. `changed()` reads what git sees, so a file git ignores is not
+compared. See docs/phase27-orchestration.md.
+"""
+
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+import contextlib
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from typing import Callable
+
+from agent.errors import ConfigError
+from agent.ext.orchestration.harness import Worker
+
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")  # a task's name, which is also a branch and a directory
+POLL = 0.1  # seconds between interrupts while the turns that still run are stopped
+ALLOWED = "You may change only these paths: {writes}."
+NOTHING = "You may change no file."
+REFUSED = "These paths are outside what this task may change: {paths}. Undo your changes to them."
+
+
+@dataclass(frozen=True)
+class Task:
+    """One change for one worker. `writes` are the paths it may change, as fnmatch patterns, so `tests/*` covers
+    every path under `tests`; `after` names the tasks that must be done before this one starts."""
+
+    name: str
+    prompt: str
+    writes: tuple[str, ...] = ()
+    after: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Result:
+    """Where a task stands.
+
+    `status` is `running` while a turn of it runs, and at the end `done`, `refused` (a path outside `writes` is
+    still changed after the last try), `failed` (a turn did not complete, or git refused a step) or `waiting` (a
+    task it is after did not get done, so it never started). `turns` counts the turns of this call, `refused` holds
+    the paths outside `writes` that the last turn left changed, and `commit` is the branch's commit once `done`.
+    """
+
+    task: str
+    status: str
+    directory: Path | None = None
+    turns: int = 0
+    refused: tuple[str, ...] = ()
+    commit: str | None = None
+    error: str | None = None
+
+
+def read_tasks(file) -> list[Task]:
+    """The tasks of the JSON file `{"tasks": [{"name", "prompt", "writes", "after"}, ...]}`, in its order.
+
+    Raises ConfigError for a file that is not of that shape, a name that could not be a branch and a directory, a
+    name used twice, a path that two tasks may both write, and an `after` that names no task or closes a circle.
+    """
+    try:
+        listed = json.loads(Path(file).read_text(encoding="utf-8"))["tasks"]
+        tasks = [Task(item["name"], item["prompt"], tuple(item.get("writes", ())), tuple(item.get("after", ())))
+                 for item in listed]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ConfigError(f"{file} holds no list of tasks: {error}") from None
+    owners: dict[str, str] = {}
+    for task in tasks:
+        if not isinstance(task.name, str) or not NAME.fullmatch(task.name):
+            raise ConfigError(f"a task's name is a branch and a directory, letters, digits, - and _: {task.name!r}")
+        if not isinstance(task.prompt, str) or not task.prompt.strip():
+            raise ConfigError(f"task {task.name} has no prompt")
+        if not all(isinstance(path, str) and path for path in (*task.writes, *task.after)):
+            raise ConfigError(f"task {task.name}: writes and after are lists of names")
+        for path in task.writes:
+            if owners.setdefault(path, task.name) != task.name:
+                raise ConfigError(f"{path} has two owners, {owners[path]} and {task.name}: give each file one")
+    names = [task.name for task in tasks]
+    if len(set(names)) != len(names):
+        raise ConfigError(f"two tasks share a name in {file}")
+    left = {task.name: set(task.after) for task in tasks}
+    for name, after in left.items():
+        if not after <= set(names):
+            raise ConfigError(f"task {name} is after {sorted(after - set(names))}, which {file} does not hold")
+    while left:  # a task with nothing left to wait for can start; if none can, the rest wait for each other
+        free = [name for name, after in left.items() if not after & set(left)]
+        if not free:
+            raise ConfigError(f"these tasks wait for each other: {sorted(left)}")
+        for name in free:
+            del left[name]
+    return tasks
+
+
+def git(directory, *arguments: str) -> str:
+    """What `git arguments` prints when run in `directory`. Raises OSError with git's own message when it fails."""
+    done = subprocess.run(["git", "-C", str(directory), *arguments], capture_output=True, text=True)
+    if done.returncode:
+        raise OSError(f"git {arguments[0]}: {(done.stderr or done.stdout).strip()}")
+    return done.stdout.strip("\n")
+
+
+def add_worktree(repo, directory, branch: str, start: str, merge: tuple[str, ...] = ()) -> str:
+    """Make `directory` a worktree of `repo` on the new branch `branch` and return the commit it starts from.
+
+    The branch starts at the commit `start`, and the branches `merge` are merged into it one by one. Raises OSError
+    when git refuses, as it does for a branch that exists; when a merge fails, the worktree and the branch are
+    removed again.
+    """
+    git(repo, "worktree", "add", "-b", branch, str(directory), start)
+    try:
+        for other in merge:
+            git(directory, "merge", "--no-edit", other)
+    except OSError:
+        with contextlib.suppress(OSError):
+            git(repo, "worktree", "remove", "--force", str(directory))
+            git(repo, "branch", "-D", branch)
+        raise
+    return git(directory, "rev-parse", "HEAD")
+
+
+def changed(directory, base: str) -> list[str]:
+    """The paths in the worktree `directory` that differ from the commit `base`, sorted: files committed since,
+    edited, added or deleted. A renamed file counts under both names. Everything found is staged."""
+    git(directory, "add", "--all")
+    return sorted(filter(None, git(directory, "diff", "--cached", "--name-only", "--no-renames", "-z", base)
+                         .split("\0")))
+
+
+def outside(paths: list[str], writes: tuple[str, ...]) -> list[str]:
+    """The paths that none of the patterns `writes` covers."""
+    return [path for path in paths if not any(fnmatchcase(path, pattern) for pattern in writes)]
+
+
+def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Worker], record, *, cap: int = 2,
+              tries: int = 2, on_change: Callable[[Result], None] | None = None) -> dict[str, Result]:
+    """Run `tasks` on the git repository `repo`, each in a worktree of its own, `cap` harnesses at a time.
+
+    A task's worktree is the directory `root/<name>`, on a new branch `<name>` that starts from the commit `repo`
+    has checked out, with the branches of the tasks it is `after` merged in. `worker(task, directory)` returns the
+    Worker whose turns run there; give each task a log of its own. The first prompt is the task's, followed by the
+    paths it may change. After a turn that completed, `changed()` is held against `writes`: with nothing outside,
+    the changes are committed and the task is done; otherwise the worker gets the paths outside as its next
+    prompt, `tries` turns in all. Tasks start in the order given, as places under the cap and the tasks they are
+    after allow.
+
+    Returns each task's Result, by name. `on_change` hears a Result when a turn of a task starts and when the task
+    ends, in this thread. `record` is a file this function appends to: on a later call with the same file, a task
+    it shows done is returned as done and not run, and a task it shows started keeps its worktree and the commit it
+    started from, with `tries` turns again.
+
+    Raises ValueError for a `cap` or `tries` below 1 and OSError when `repo` is no git repository or the record
+    cannot be read or written. An error raised here, by `on_change` or by Ctrl+C in this thread interrupts the
+    turns that run, waits for them and is raised then; those tasks stay started in the record. What a worker's
+    `send()` raises, such as ValueError for a log with a turn that never ended, fails its task alone.
+    """
+    if cap < 1 or tries < 1:
+        raise ValueError("cap and tries must be at least 1")
+    journal = _Record(record)
+    results, bases = journal.read({task.name: Path(root) / task.name for task in tasks})
+    head = git(repo, "rev-parse", "HEAD")
+    waiting = [task for task in tasks if task.name not in results]
+    running = {}  # each turn that runs, as a future: its task, worker, directory, base commit and number
+
+    def tell(result: Result) -> None:
+        if on_change is not None:
+            on_change(result)
+
+    def end(task: Task, status: str, **fields) -> None:
+        results[task.name] = Result(task.name, status, **fields)
+        journal.write({"task": task.name, "status": status, "commit": fields.get("commit"),
+                       "error": fields.get("error")})
+        tell(results[task.name])
+
+    def turn(task: Task, on: Worker, directory: Path, base: str, number: int, prompt: str, sent: tuple = ()) -> None:
+        running[pool.submit(on.send, prompt)] = (task, on, directory, base, number)
+        tell(Result(task.name, "running", directory, number, sent))
+
+    def start(task: Task) -> None:
+        directory = Path(root) / task.name
+        try:
+            if task.name not in bases:
+                bases[task.name] = add_worktree(repo, directory, task.name, head, task.after)
+                journal.write({"task": task.name, "status": "started", "base": bases[task.name]})
+        except OSError as error:
+            return end(task, "failed", directory=directory, error=str(error))
+        allowed = ALLOWED.format(writes=", ".join(task.writes)) if task.writes else NOTHING
+        turn(task, worker(task, directory), directory, bases[task.name], 1, f"{task.prompt}\n\n{allowed}")
+
+    def check(future) -> None:
+        task, on, directory, base, number = running.pop(future)
+        refused, commit, error = (), None, None
+        try:
+            ended = future.result()
+            if ended.status != "completed":
+                error = f"turn {number} is {ended.status}: {ended.error}"
+            else:
+                refused = tuple(outside(changed(directory, base), task.writes))
+                if not refused:
+                    if git(directory, "status", "--porcelain"):
+                        git(directory, "commit", "--quiet", "-m", task.name)
+                    commit = git(directory, "rev-parse", "HEAD")
+        except Exception as problem:  # the worker's or git's: this task fails, and the others go on
+            error = str(problem)
+        if refused and number < tries and error is None:
+            return turn(task, on, directory, base, number + 1, REFUSED.format(paths=", ".join(refused)), refused)
+        end(task, "failed" if error else "refused" if refused else "done", directory=directory, turns=number,
+            refused=refused, commit=commit, error=error)
+
+    def finished(name: str) -> bool:
+        return name in results and results[name].status == "done"
+
+    with ThreadPoolExecutor(max_workers=cap) as pool:
+        try:
+            while True:
+                for task in [task for task in waiting if all(map(finished, task.after))]:
+                    if len(running) == cap:
+                        break
+                    waiting.remove(task)
+                    start(task)
+                if not running:
+                    break  # nothing runs: what is left is after a task that did not get done
+                for future in wait(running, return_when=FIRST_COMPLETED).done:
+                    check(future)
+        except BaseException:
+            while wait(running, timeout=POLL).not_done:  # asked again: a turn that has not begun hears no interrupt
+                for _, on, *_ in running.values():
+                    on.interrupt()
+            raise
+    for task in waiting:
+        late = [name for name in task.after if not finished(name)]
+        results[task.name] = Result(task.name, "waiting", error=f"after {', '.join(late)}, not done")
+        tell(results[task.name])
+    return {task.name: results[task.name] for task in tasks}
+
+
+class _Record:
+    """The orchestrator's file: one JSON object on each line, for a task that started and for one that ended."""
+
+    def __init__(self, file):
+        self.file = Path(file)
+
+    def read(self, directories: dict[str, Path]) -> tuple[dict[str, Result], dict[str, str]]:
+        """The tasks of `directories` the file shows done, as Results, and the commit each started task started
+        from. A line that is not a record of one of those tasks is skipped, since a crash can cut the last one."""
+        results, bases = {}, {}
+        try:
+            lines = self.file.read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return results, bases
+        for line in lines:
+            try:
+                entry = json.loads(line)
+                name, status = entry["task"], entry["status"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            if not isinstance(name, str) or name not in directories:
+                continue
+            if status == "started" and isinstance(entry.get("base"), str):
+                bases[name] = entry["base"]
+            elif status == "done" and isinstance(entry.get("commit"), str) and name in bases:
+                results[name] = Result(name, "done", directories[name], commit=entry["commit"])
+        return results, bases
+
+    def write(self, entry: dict) -> None:
+        with open(self.file, "a", encoding="utf-8") as file:
+            file.write(json.dumps(entry) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
