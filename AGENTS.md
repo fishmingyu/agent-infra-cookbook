@@ -44,6 +44,7 @@ agent/
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
     improve/        prompts, skills and programs kept against a grader
+    orchestration/  outside harnesses driven as worker processes
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs
     decisions/      native decisions and their journal

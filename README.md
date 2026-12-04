@@ -140,6 +140,8 @@ lists the core lessons in order.
 examples are [`26`](examples/26_decisions.py) [`30`](examples/30_decision_budget.py)
 [`35`](examples/35_decision_results.py). The learning path lists it with the rest of the
 [runtime the course does not teach](docs/learning-path.md#runtime-the-course-does-not-teach).
+[Orchestration](docs/phase27-orchestration.md), an outside harness such as Claude Code or the Codex CLI driven as a
+worker process, has no lesson yet; its example is [`76`](examples/76_drive_harness.py).
 
 Run an example by its file name, such as `uv run python -m examples.04_agent_loop`. All of them run offline except
 `01_chat` and `02_stream`; `03` to `06`, `09` and `47` take `--offline`, and without it they call the live model.
@@ -165,6 +167,7 @@ agent/
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing
     improve/        prompts, skills and programs kept against a grader
+    orchestration/  outside harnesses driven as worker processes
     scheduling/     durable phase tasks, owned children, swarm dispatch
     recovery/       request and response evidence, model steps, summary jobs
     decisions/      native decisions and their journal

@@ -170,6 +170,14 @@ reference documentation, and a lesson with an authored figure.
 - [x] A run graded by the final state it leaves, with an infeasible task, null baselines and parameters drawn per trial (example 65)
 - [ ] A web task graded by its server's database, and a held-out task set that is refreshed
 
+## [Orchestration](docs/phase27-orchestration.md)
+
+- [x] `drive()` and `Worker`: an outside harness, Claude Code or the Codex CLI, run as one process for each turn, with its events, its own session id resumed, an interrupt, and a log in which a turn with no recorded end is unknown (example 76)
+- [ ] Workers side by side under a cap, each in a git worktree of its own, with writable paths for each task
+- [ ] A worker that calls the orchestrator, ends its turn and is resumed with the answer
+- [ ] A serial merge queue that tests the combined result and sends a conflict back to its owner
+- [ ] One conversation passed between harnesses
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
