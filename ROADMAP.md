@@ -51,6 +51,8 @@ Then, extending those:
 - [x] [MCP protocol 2026-07-28](docs/phase5-mcp.md#what-a-server-goes-through): `server/discover`, metadata on every request, the HTTP headers and `x-mcp-header`, with a fallback to `initialize`
 - [x] [MCP OAuth](docs/phase5-mcp.md#sign-in-with-oauth): sign in in the browser with PKCE, register dynamically or use a client id, refresh tokens, ask for more scope after a 403
 - [x] [Subagents' approvals](docs/phase5-subagents.md#approve-a-childs-calls): a child's call that needs approval waits for the parent's thread to ask the person
+- [x] [MCP loading](docs/phase5-mcp.md#load-servers-eagerly-or-lazily): servers started together, `always_load` per server, `--mcp-tool-search auto` by the definitions' size, and `lazy_start` from a cached tool list that honors `ttlMs` and `cacheScope`
+- [ ] Listing a running server again when its `ttlMs` runs out, and caching resources and prompts
 
 ## [Context engineering](docs/phase6-context-engineering.md)
 
@@ -136,6 +138,13 @@ reference documentation, and a lesson with an authored figure.
 - [x] Mail delivered as notices before a member's next request, or as the input of an idle member's next run, and acknowledged once its Session holds it
 - [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
 - [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
+
+## [Remote agents](docs/phase26-remote-agents.md)
+
+- [x] `A2AServer`: an Agent served over A2A 1.0's JSON-RPC binding, its card at the well-known path, one Session per context, tasks that stream, list, cancel and can be followed
+- [x] `RemoteAgent`: a card read and its interface chosen, the protocol's methods, and a remote agent as a child of `Subagents`, cancelled with `CancelTask`
+- [x] [The other agent protocols](docs/reference/a2a.md#a2a-and-the-other-agent-protocols): MCP, ACP, AG-UI, ANP and AP2, compared and not implemented
+- [ ] The gRPC and HTTP+JSON bindings, push notifications, file parts, served tasks that ask for input, and tasks that survive a restart
 
 ## [Always-on agents](docs/phase22-always-on.md)
 

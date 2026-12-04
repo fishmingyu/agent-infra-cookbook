@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 
 from agent.http import opener  # follows no redirects, so a token is never sent to another host
+from agent.mcp.cache import fingerprint
 from agent.mcp.oauth import LOCAL_HOSTS, Challenge, OAuth, digest
 from agent.mcp.server import (CALL_TIMEOUT, CLOSE_WAIT, META, MODERN_VERSION, POLL, AuthorizationRequired, McpError,
                               McpServer, Pending)
@@ -104,6 +105,15 @@ class HttpServer(McpServer):
         for key in list(self._streams):
             self._shut(key)
         self._fail_pending(f"MCP server {self.name} was closed")
+
+    def fingerprint(self) -> str | None:
+        """The URL, headers and token this server is reached with, hashed. A list the server marks private is
+        not kept when the person signs in with OAuth: the sign-in, not this configuration, decides whose it is."""
+        if self.list_scope == "private" and self.oauth is not None:
+            return None
+        token = os.environ.get(self.bearer_token_env_var) if self.bearer_token_env_var else None
+        return fingerprint({"type": "http", "url": self.url, "headers": self.headers, "token": token,
+                            "oauth": self.oauth is not None})
 
     def _open(self) -> None:
         self._connected = True

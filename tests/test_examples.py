@@ -515,6 +515,34 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
         'Backend reply: DONE\nAnswer: DONE\nSame tools in every request: True\n')
 
 
+def test_mcp_loading_example_starts_a_lazy_server_only_for_the_call_that_needs_it(capsys):
+    runpy.run_module('examples.74_mcp_loading', run_name='__main__')
+    assert capsys.readouterr().out.splitlines() == [
+        'First run, started: expenses, catalog, archive', 'Second run, started: expenses, catalog',
+        'archive waits, offering 2 tools from the cache', 'Every request offers the tools of: expenses',
+        'A search finds the tools of: catalog, archive',
+        'Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool',
+        'Same tools in every request: True', 'archive waiting before each request: [True, True, False]',
+        'Backend reply: Receipt 41: hotel night, 212.40 EUR', 'Answer: Receipt 41 was a hotel night, 212.40 EUR.',
+        'Definitions of catalog and archive: about 8,443 tokens',
+        'auto at 10% of a 200,000-token window loads upfront: expenses, catalog, archive',
+        'auto at 10% of a 32,000-token window loads upfront: expenses']
+
+
+def test_a2a_example_delegates_to_a_remote_agent_and_streams_its_task(capsys):
+    runpy.run_module('examples.75_a2a', run_name='__main__')
+    assert capsys.readouterr().out.splitlines() == [
+        'Agent card: policy - Answers questions about the travel expense policy.', 'Interface: JSONRPC 1.0 /a2a',
+        'Skills: travel-policy',
+        'wait_agent: completed - No. The hotel minibar is not reimbursable under the travel policy.',
+        'Parent answer: No: the travel policy excludes the minibar.',
+        'Task on the server: TASK_STATE_COMPLETED with 2 messages; tool calls stay there',
+        'Streaming a second question:', ' task TASK_STATE_SUBMITTED', ' statusUpdate TASK_STATE_WORKING',
+        ' statusUpdate TASK_STATE_WORKING (Calling read_policy)',
+        ' artifactUpdate Yes. Taxis to and from the airport are reimbursable.',
+        ' statusUpdate TASK_STATE_COMPLETED']
+
+
 def test_decision_example_normalizes_native_responses_and_abstains_before_the_specialist(capsys):
     runpy.run_module('examples.26_decisions', run_name='__main__')
     assert capsys.readouterr().out == (

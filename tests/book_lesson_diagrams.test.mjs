@@ -14,8 +14,8 @@ test("lessons with resources render their readings and diagrams", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   // By id, so a lesson added before them changes nothing here.
   assert.deepEqual(readings.map(lesson => lesson.id),
-    ["retries", "caching", "indexes", "isolation", "program", "async", "subagents", "swarm", "handoffs", "coordination",
-      "teams", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
+    ["retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async", "subagents", "swarm", "handoffs",
+      "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
       "final-state", "optimize", "experience", "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);

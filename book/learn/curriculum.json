@@ -32,14 +32,14 @@
     {
       "id": "tools-at-scale",
       "label": "Tools at Scale",
-      "description": "Offer the tools a search finds, let a program make many calls, and keep working while a slow tool runs.",
+      "description": "Offer the tools a search finds, start a server only for the call that needs it, let a program make many calls, and keep working while a slow tool runs.",
       "milestone": "The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time.",
       "checkpoint": "For one report request, count the tool definitions it sends, the rows that reach the model and the reads it waits for."
     },
     {
       "id": "multi-agent",
       "label": "Multi-Agent",
-      "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, and coordinate a team over shared results.",
+      "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, coordinate a team over shared results, and reach an agent in another process.",
       "milestone": "Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
       "checkpoint": "For one report, say which sections a child can draft from the task its parent sends, what the parent gets back, and how many children a swarm runs at once."
     },
@@ -1953,15 +1953,25 @@
         "agent/mcp/server.py::McpServer._adapt",
         "agent/mcp/server.py::McpServer.call"
       ],
+      "codeFolds": [
+        [
+          "# Made from a cached list, the tool keeps",
+          3
+        ],
+        [
+          "if self.waiting:",
+          7
+        ]
+      ],
       "codeSteps": {
         "Discover": [
           [
             "return Tool(tool_name(self.name, raw, names)",
-            "lambda **arguments: self.call(raw, arguments)"
+            "lambda **arguments: self.call(raw, arguments, cached=cached)"
           ]
         ],
         "Call": [
-          "lambda **arguments: self.call(raw, arguments)",
+          "lambda **arguments: self.call(raw, arguments, cached=cached)",
           [
             "result = self._answered(\"tools/call\"",
             "text = result_text(result)"
@@ -2451,6 +2461,7 @@
     },
     {
       "id": "discovery",
+      "unit": "Tools on Demand",
       "group": "tools-at-scale",
       "title": "Tool Search",
       "short": "Tool Search",
@@ -2524,6 +2535,165 @@
         {
           "example": "uv run python -m examples.25_mcp_discovery",
           "note": "Search an MCP server’s hundred tools"
+        }
+      ]
+    },
+    {
+      "id": "mcp-loading",
+      "parent": "discovery",
+      "group": "tools-at-scale",
+      "title": "MCP Loading",
+      "short": "MCP Loading",
+      "path": "deep-dive",
+      "minutes": 6,
+      "prerequisites": [
+        "discovery",
+        "mcp"
+      ],
+      "summary": "Decide when each MCP server starts, and which servers’ tools every request carries.",
+      "takeaway": "Each server makes **two choices**: when it starts, and whether its definitions ride in **every request** or wait for **a search**. A server with lazy_start offers its **cached list**, and the first call that needs it **starts it**. That call is refused if the live tool differs from the cached one.",
+      "concepts": [
+        {
+          "title": "Decided once",
+          "text": "The split is made at startup. A tool list that changes mid-conversation **restarts the provider’s cache**, so a server added later does not move the line."
+        },
+        {
+          "title": "A cached list is a catalog",
+          "text": "It is never trusted for the call itself: the server starts, lists its tools again, and a tool that changed is **not called**."
+        },
+        {
+          "title": "The server says how fresh",
+          "text": "A server on MCP 2026-07-28 gives `ttlMs` with its list, and **0 when it gives none**: such a list is never reused. An older server’s list is kept a day."
+        }
+      ],
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One file, three ways to load",
+          "parts": [
+            {
+              "label": "The example’s three servers, as .mcp.json",
+              "code": "{\"mcpServers\": {\n \"expenses\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\"],\n  \"always_load\": true},\n \"catalog\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--many-tools\"]},\n \"archive\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--archive\"],\n  \"lazy_start\": true}}}"
+            },
+            {
+              "label": "What the first run kept for archive, its tools cut to their names",
+              "code": "\"archive\": {\n \"fingerprint\": \"ceb6…\",\n \"listed_at\": 1796383741.8,\n \"expires_at\": null,\n \"server_info\": {…},\n \"capabilities\": {…},\n \"tools\": [\n  {\"name\": \"find_receipt\"},\n  {\"name\": \"list_receipts\"}]}"
+            },
+            {
+              "label": "What each request of the second run offers",
+              "code": "find_tools\nmcp__expenses__word_count\nmcp__expenses__shout\ncall_tool"
+            }
+          ]
+        },
+        {
+          "kind": "terms",
+          "title": "The words of loading",
+          "items": [
+            [
+              "Upfront",
+              "**Every request carries its definitions.** A server with always_load true, or every server when the search is off."
+            ],
+            [
+              "On demand",
+              "**A request carries only its group’s name.** A search returns its definitions, and the model calls them through call_tool."
+            ],
+            [
+              "auto:N",
+              "**Upfront while it fits.** The servers left to the mode load upfront while their definitions take at most N% of the context window."
+            ],
+            [
+              "lazy_start",
+              "**Started by the call that needs it.** A later run offers the cached list, and starts the server only for a call."
+            ],
+            [
+              "Fingerprint",
+              "**How the server is started.** Its command, arguments and environment, hashed: a changed configuration misses the cache."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Ways to load MCP tools",
+          "columns": [
+            "Way: who uses it",
+            "What it saves",
+            "What it costs"
+          ],
+          "rows": [
+            [
+              "Every tool upfront: most MCP clients by default",
+              "**Nothing to search.** The model reads every tool from the first request.",
+              "**Every definition, in every request.** A hundred tools can take thousands of tokens."
+            ],
+            [
+              "Tool search: this lesson, Claude Code, the Claude API",
+              "**Definitions until they are needed.** A request carries a group’s name.",
+              "**A search request.** Here a found tool is called through call_tool."
+            ],
+            [
+              "A size threshold: auto:N here, Claude Code’s auto",
+              "**A search only where it pays.** A small set of tools loads upfront.",
+              "**Decided at startup.** The line does not move mid-conversation."
+            ],
+            [
+              "Servers started together: this lesson, Claude Code",
+              "**Startup time.** It takes as long as the slowest server.",
+              "**Sign-ins one at a time.** Two servers that ask cannot share the terminal."
+            ],
+            [
+              "A cached list, then a start on first call: lazy_start here, Claude Code’s discovery cache, Codex’s lazy stdio startup",
+              "**A process until a call needs it.**",
+              "**A list that may be stale.** The call is checked against the live list, and refused when it differs."
+            ]
+          ]
+        }
+      ],
+      "project": "Keep the expense server’s tools in every request, let a search find the catalog’s, and start the receipt archive only when a call needs it.",
+      "source": "agent/mcp/__init__.py",
+      "code": [
+        "agent/mcp/__init__.py::McpServers.start",
+        "agent/mcp/__init__.py::McpServers.split",
+        "agent/mcp/server.py::McpServer.call"
+      ],
+      "codeSteps": {
+        "Start": [
+          [
+            "for server in self.servers:",
+            "server.wait_with(entry)"
+          ],
+          [
+            "threads = [threading.Thread(",
+            "thread.join(POLL)"
+          ]
+        ],
+        "Split": [
+          [
+            "undecided = [server for server",
+            "return loaded, [server for server"
+          ]
+        ],
+        "The first call": [
+          [
+            "if self.waiting:",
+            "\"not called; the next request offers"
+          ]
+        ]
+      },
+      "doc": "docs/phase5-mcp.md",
+      "referenceLabel": "MCP client",
+      "example": "uv run python -m examples.74_mcp_loading",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: tool search and a discovery cache",
+          "note": "Connect Claude Code to tools via MCP",
+          "href": "https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: start stdio servers on first use",
+          "note": "Model Context Protocol",
+          "href": "https://learn.chatgpt.com/docs/extend/mcp?surface=cli"
         }
       ]
     },
@@ -3907,6 +4077,154 @@
       ],
       "project": "Split the July report between a drafter and a checker who message each other over one task list.",
       "referenceLabel": "Agent teams"
+    },
+    {
+      "id": "remote-agents",
+      "group": "multi-agent",
+      "title": "Remote Agents",
+      "short": "Remote Agents",
+      "summary": "Serve an agent over A2A, and reach another one as a child.",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "A card, a message and the task it starts",
+          "parts": [
+            {
+              "label": "The card, at /.well-known/agent-card.json",
+              "code": "{\"name\": \"policy\",\n \"description\": \"Answers…\",\n \"version\": \"1.0.0\",\n \"skills\": [{\n  \"id\": \"travel-policy\", …}],\n \"supportedInterfaces\": [{\n  \"url\": \"http://…/a2a\",\n  \"protocolBinding\": \"JSONRPC\",\n  \"protocolVersion\": \"1.0\"}],\n \"capabilities\": {\n  \"streaming\": true, …}}"
+            },
+            {
+              "label": "SendMessage, with the header A2A-Version: 1.0",
+              "code": "{\"jsonrpc\": \"2.0\", \"id\": 1,\n \"method\": \"SendMessage\",\n \"params\": {\n  \"message\": {\n   \"messageId\": \"917a…\",\n   \"role\": \"ROLE_USER\",\n   \"parts\": [{\"text\":\n    \"Is the minibar…\"}]},\n  \"configuration\": {\n   \"returnImmediately\":\n    true}}}"
+            },
+            {
+              "label": "The task GetTask returns once it is done",
+              "code": "{\"id\": \"6655…\",\n \"contextId\": \"503a…\",\n \"status\": {\"state\":\n  \"TASK_STATE_COMPLETED\"},\n \"artifacts\": [{\n  \"name\": \"answer\",\n  \"parts\": [{\"text\":\n   \"No. The minibar…\"}]}],\n \"history\": [\n  {\"role\": \"ROLE_USER\", …},\n  {\"role\": \"ROLE_AGENT\", …}]}"
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Subagent, remote agent or MCP server",
+          "columns": [
+            "",
+            "Subagent",
+            "Remote agent",
+            "MCP server"
+          ],
+          "rows": [
+            [
+              "What the other side is",
+              "**A run in this process.** Its model, tools and prompt are yours.",
+              "**An agent elsewhere.** Its model, tools and prompt are its own.",
+              "**Tools, resources and prompts.** Your model decides each call."
+            ],
+            [
+              "What the caller sees",
+              "**Its task and answer**, and its Session if you look",
+              "**A card and the task’s answer.** Nothing of how it worked.",
+              "**Each tool’s schema**, and every result"
+            ],
+            [
+              "How long a call lasts",
+              "**One run**, in a thread",
+              "**One task.** It may stream, and can be cancelled.",
+              "**One tool call**, with a timeout"
+            ],
+            [
+              "State between calls",
+              "**Its Session**, while the parent keeps it",
+              "**A context**: the same contextId continues it",
+              "**None**, unless the server keeps some"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A remote agent is found by its **card** and given **tasks**. Only the task’s text and the answer cross: its tools, prompt and Session **stay on its side**. As a child of Subagents it is spawned, waited for and cancelled **like a local one**.",
+      "concepts": [
+        {
+          "title": "One context, one Session",
+          "text": "A later message with the same contextId continues the conversation. A context runs **one task at a time**."
+        },
+        {
+          "title": "The answer is data",
+          "text": "The parent reads what the remote agent says, never how it got there. Treat the answer as **untrusted text**, like any tool result."
+        },
+        {
+          "title": "Version 1.0 only",
+          "text": "Every request carries `A2A-Version: 1.0`. One without it is taken for 0.3, and **refused** with the version error."
+        }
+      ],
+      "source": "agent/ext/agents/a2a.py",
+      "code": [
+        "agent/ext/agents/a2a.py::RemoteAgent.run",
+        "agent/ext/agents/a2a.py::RemoteAgent._wait",
+        "agent/ext/agents/a2a.py::A2AServer._submit",
+        "agent/ext/agents/a2a.py::A2AServer._work"
+      ],
+      "codeFolds": [
+        [
+          "message = params.get(\"message\")",
+          14
+        ]
+      ],
+      "codeSteps": {
+        "Delegate": [
+          "task = self._wait(self.send(text",
+          [
+            "context_id = context_id or str(uuid.uuid4())",
+            "self.tasks[task.id], context.running = task, task.id"
+          ]
+        ],
+        "On the server": [
+          "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
+          "task, pause = self.get_task(task[\"id\"])",
+          [
+            "ran = self.agent.run(text, session=context.session",
+            "hooks=[*self.agent.hooks, _Progress(task)])"
+          ],
+          [
+            "state, note = \"TASK_STATE_COMPLETED\", None",
+            "\"parts\": [{\"text\": answer"
+          ],
+          "task.move(state, note, artifact)"
+        ],
+        "Answer": [
+          "answer = artifact_text(task) or message_text(",
+          [
+            "run.messages.append({\"role\": \"assistant\", \"content\": answer})",
+            "follow = inputs(\"idle\") if inputs is not None else []"
+          ]
+        ],
+        "Cancel": [
+          [
+            "if cancel is not None and cancel.wait(pause):",
+            "raise stopped"
+          ],
+          [
+            "except Cancelled:",
+            "state, note = \"TASK_STATE_CANCELED\""
+          ],
+          "task.move(state, note, artifact)"
+        ]
+      },
+      "doc": "docs/phase26-remote-agents.md",
+      "example": "uv run python -m examples.75_a2a",
+      "reading": [
+        {
+          "source": "LangSmith",
+          "title": "LangSmith: an A2A endpoint per assistant",
+          "note": "A2A endpoint in Agent Server",
+          "href": "https://docs.langchain.com/langsmith/server-a2a"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "subagents"
+      ],
+      "project": "Ask the finance team’s policy agent, which runs on its own server, whether the hotel minibar is reimbursable.",
+      "referenceLabel": "Remote agents"
     },
     {
       "id": "planning",

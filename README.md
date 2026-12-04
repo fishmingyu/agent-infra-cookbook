@@ -76,7 +76,7 @@ a sandbox, under `--sandbox none` or when neither can start, the CLI asks before
 | `--session-id ID` | Reopen a conversation; in the chat, `/session` lists them and `/session ID` switches |
 | `--memory memory.json` | Keep facts between conversations, asking before each save; at 70% of the window, a reminder to save before compaction |
 | `--no-project-instructions` | Leave the workspace's `AGENTS.md` out of the system prompt |
-| `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)) |
+| `--mcp .mcp.json` | Connect MCP servers and load their tool schemas on demand ([how](docs/reference/tool-discovery.md)); `--mcp-tool-search auto` loads them upfront while they fit, and a server with `lazy_start` starts on its first call ([how](docs/phase5-mcp.md#load-servers-eagerly-or-lazily)) |
 
 `OPENROUTER_MODEL` picks the model and `OPENROUTER_BASE_URL` another Chat Completions endpoint; `--help` lists
 every option.
@@ -115,6 +115,7 @@ lists the core lessons in order.
 | 4. Safety and permissions | [Sandbox and safety](docs/phase5-safety.md) | Tool approval, address checks, sandboxed commands and isolation levels | [`08`](examples/08_safety.py) [`70`](examples/70_isolation.py) |
 |  | [Injection and authority](docs/phase15-capabilities.md) | Track untrusted data and check capabilities when a tool runs | [`23`](examples/23_capabilities.py) |
 | 5. Tools at scale | [Skills and discovery](docs/phase9-skills.md) | Tool definitions the model gets only from a search | [`69`](examples/69_tool_search.py) |
+|  | [MCP client](docs/phase5-mcp.md#load-servers-eagerly-or-lazily) | MCP servers whose tools load upfront or by search, and a server started by the call that needs it | [`74`](examples/74_mcp_loading.py) |
 |  | [Programmatic tools](docs/phase12-programmatic.md) | Let bounded code call tools, under the same tool policy | [`20`](examples/20_programmatic.py) |
 |  | [Asynchronous tools](docs/phase7-async-tools.md) | Background tools whose results arrive at the next request | [`15`](examples/15_async_tools.py) |
 | 6. Multi-agent | [Subagents](docs/phase5-subagents.md) | Children that work in the background and report to their parent | [`10`](examples/10_subagents.py) [`56`](examples/56_async_subagents.py) [`32`](examples/32_durable_children.py) |
@@ -122,6 +123,7 @@ lists the core lessons in order.
 |  | [Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles with their own prompts and tools | [`52`](examples/52_handoffs.py) |
 |  | [Agent coordination](docs/phase14-coordination.md) | Dispatch dependent work to persistent worker slots | [`22`](examples/22_coordination.py) [`27`](examples/27_swarm_scheduling.py) [`34`](examples/34_swarm_dispatch.py) |
 |  | [Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates with mail and a shared task list | [`53`](examples/53_agent_team.py) |
+|  | [Remote agents](docs/phase26-remote-agents.md) | Serve an agent over A2A, and reach one as a child | [`75`](examples/75_a2a.py) |
 | 7. Long-running work | [Plans and verification](docs/phase10-planning.md) | A plan the model writes in plan mode, and steps that unlock once their dependencies are verified | [`72`](examples/72_plan_mode.py) [`18`](examples/18_planning.py) |
 |  | [Durable execution](docs/phase8-durable.md) | A journal that lets a run, its children and its summaries survive a restart | [`16`](examples/16_durable.py) [`31`](examples/31_task_phases.py) [`38`](examples/38_interactive_inputs.py) [`39`](examples/39_child_tree.py) [`40`](examples/40_response_records.py) [`41`](examples/41_model_steps.py) [`43`](examples/43_phase_scheduler.py) [`44`](examples/44_compaction_jobs.py) [`45`](examples/45_automatic_summaries.py) [`46`](examples/46_dependency_waits.py) |
 |  | [Durable approvals](docs/phase13-approvals.md) | Save a pending approval, bound to the exact operation it allows | [`21`](examples/21_approvals.py) |
@@ -149,7 +151,7 @@ agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
   tools/      what the model can do: registry, web, workspace files, shell/ with its sandboxes
-  mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
+  mcp/        MCP servers over stdio or HTTP, started together or lazily: their tools, resources and prompts
   context/    what the model sees: sessions and branches, compaction and its publication receipts,
               request configuration, control checkpoints
   loop.py     one run: request, run the tool calls, feed the results back
@@ -158,7 +160,7 @@ agent/
     memory/         saved facts, retrieval and search indexes
     safety/         capabilities, and provenance for untrusted data
     scale/          skills and tool discovery, programs, asynchronous tools
-    agents/         subagents, swarms, handoffs, teams, coordination
+    agents/         subagents, swarms, handoffs, teams, coordination, remote agents over A2A
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing

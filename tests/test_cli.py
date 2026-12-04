@@ -1040,6 +1040,57 @@ def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_wait
     assert '"status": "completed", "answer": "HI"' in out
 
 
+@pytest.mark.parametrize('mode, says, upfront', [('auto:50', 'within 50% of the 10,000-token window: upfront', True),
+                                                 ('auto:1', 'over 1% of the 10,000-token window: on demand', False)])
+def test_auto_tool_search_loads_mcp_tools_upfront_while_they_fit(tmp_path, monkeypatch, capsys, mode, says, upfront):
+    server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
+    offered = []
+    def chat(**kwargs):
+        offered.append({t['function']['name'] for t in kwargs.get('tools', [])})
+        return '{"choices":[{"message":{"role":"assistant","content":"Hi."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello.\n/exit\n"))
+    assert main(["--mcp", str(config), "--mcp-tool-search", mode, "--context-window", "10000"]) == 0
+    assert says in capsys.readouterr().out  # the example server's two tools take about a hundred tokens
+    assert ('mcp__example__word_count' in offered[0]) is upfront and ('find_tools' in offered[0]) is not upfront
+
+
+def test_mcp_servers_choose_how_their_tools_load_and_a_lazy_one_starts_on_its_first_call(tmp_path, monkeypatch,
+                                                                                       capsys):
+    server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {
+        "notes": {"command": sys.executable, "args": [str(server)], "always_load": True},
+        "archive": {"command": sys.executable, "args": [str(server), "--many-tools"], "lazy_start": True,
+                    "trusted": True}}}))
+    options = ["--mcp", str(config), "--mcp-cache", str(tmp_path / "tools.json")]
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(
+        lambda **kwargs: '{"choices":[{"message":{"role":"assistant","content":"Hi."},"finish_reason":"stop"}]}'))
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(options) == 0
+    out = capsys.readouterr().out
+    assert "MCP tool schemas: upfront for notes; on demand for archive; 0 always loaded" in out
+    assert "MCP server archive: 100 tools, 1 resource, 1 prompt" in out  # nothing cached yet: it started
+
+    replies = iter([calling('find_tools', {'query': 'demonstration variant 7'}),
+                    calling('call_tool', {'name': 'mcp__archive__shout_7', 'arguments': {'text': 'late'}}),
+                    '{"choices":[{"message":{"role":"assistant","content":"LATE"},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Shout late.\ny\n/exit\n"))
+    assert main(options) == 0
+    out = capsys.readouterr().out
+    assert "MCP server archive: 100 tools from the cache; it starts on its first call" in out
+    assert "call_tool -> LATE" in out
+
+
+def test_an_unknown_tool_search_mode_is_refused(capsys):
+    with pytest.raises(SystemExit):
+        main(["--mcp-tool-search", "sometimes"])
+    assert "use on, off, auto or auto:N" in capsys.readouterr().err
+
+
 def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"remote": {"type": "sse", "url": "https://example.com/sse"}}}))

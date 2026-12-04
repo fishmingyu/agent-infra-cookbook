@@ -7,6 +7,7 @@ import { film as retriesFilm } from "./film-retries.mjs";
 import { film as planningFilm } from "./film-planning.mjs";
 import { film as cachingFilm } from "./film-caching.mjs";
 import { film as indexesFilm } from "./film-indexes.mjs";
+import { film as mcpLoadingFilm } from "./film-mcp-loading.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
@@ -18,6 +19,7 @@ import { film as swarmFilm } from "./film-swarm.mjs";
 import { film as handoffsFilm } from "./film-handoffs.mjs";
 import { film as coordinationFilm } from "./film-coordination.mjs";
 import { film as teamsFilm } from "./film-teams.mjs";
+import { film as remoteAgentsFilm } from "./film-remote-agents.mjs";
 import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
 import { film as resolvedFilm } from "./film-resolved.mjs";
@@ -40,6 +42,7 @@ export const films = Object.fromEntries(
     planning: planningFilm,
     caching: cachingFilm,
     indexes: indexesFilm,
+    "mcp-loading": mcpLoadingFilm,
     program: programFilm,
     async: asyncFilm,
     durable: durableFilm,
@@ -51,6 +54,7 @@ export const films = Object.fromEntries(
     handoffs: handoffsFilm,
     coordination: coordinationFilm,
     teams: teamsFilm,
+    "remote-agents": remoteAgentsFilm,
     eval: evalFilm,
     trajectory: trajectoryFilm,
     resolved: resolvedFilm,

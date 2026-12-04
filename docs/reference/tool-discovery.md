@@ -27,14 +27,23 @@ The CLI enables MCP tool search by default:
 ```bash
 uv run python -m agent --mcp .mcp.json
 uv run python -m agent --mcp .mcp.json --mcp-always mcp__expenses__read_policy
-uv run python -m agent --mcp .mcp.json --no-mcp-tool-search
+uv run python -m agent --mcp .mcp.json --mcp-tool-search off    # or --no-mcp-tool-search
+uv run python -m agent --mcp .mcp.json --mcp-tool-search auto:5
 uv run python -m examples.25_mcp_discovery
+uv run python -m examples.74_mcp_loading
 ```
 
 Each MCP server is a group: the first request lists the servers whose tools can
 be searched, with the server's title when it gives one, and none of their tools.
-`--mcp-always NAME` is repeatable and uses qualified registry names. It requires
-MCP tool search; a misspelled or unregistered name stops startup. Search changes
+A server's `"always_load": true` in the file offers its tools in every request,
+and `false` keeps them behind search whatever the mode; `--mcp-tool-search` decides
+for the others: `on`, `off`, or `auto`, which offers them upfront while their
+definitions fit in 10% of the context window (`auto:N`, N%) and searches beyond.
+[Load servers eagerly or lazily](../phase5-mcp.md#load-servers-eagerly-or-lazily)
+has `McpServers.split()`, which makes that choice, and `lazy_start`, which leaves a
+server stopped until a call needs it. `--mcp-always NAME` is repeatable and uses
+qualified registry names. It requires MCP tool search; a misspelled or
+unregistered name stops startup, and a tool already offered upfront is skipped. Search changes
 no approval: an untrusted server's tools and resource reads still ask, and a
 trusted server's run without asking. Resources keep
 their two small tools, one to list and one to read; what a resource holds enters
@@ -50,13 +59,14 @@ class Refresh(Hook):
     def before_request(self, request):
         return replace(request, tools=self.servers.update(request.tools))
 
-catalog = Catalog(servers.tools, always=["mcp__expenses__read_policy"])
+loaded, searched = servers.split()  # a server's always_load decides, the rest are searched
+catalog = Catalog(lambda: servers.tools(searched), always=["mcp__expenses__read_policy"])
 agent = Agent(
     tools=[*servers.tools(), catalog.search_tool()],
     hooks=[Refresh(servers), catalog.hook()],
 )
 # A policy hook goes between Refresh(servers) and catalog.hook().
-# A normal function catalog can pass an iterable instead of servers.tools.
+# A normal function catalog can pass an iterable instead of a callable.
 ```
 
 [25_mcp_discovery.py](../../examples/25_mcp_discovery.py) defines this `Refresh` hook; the CLI refreshes through its own hook in [cli.py](../../agent/cli.py).

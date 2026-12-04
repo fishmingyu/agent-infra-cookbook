@@ -11,6 +11,9 @@ FAKE_STRICT   exit when the first request is not initialize, as some older serve
 FAKE_DEAF     never answer server/discover;  FAKE_EMPTY: answer it with an empty result
 FAKE_MODERN   speak 2026-07-28: answer server/discover, not initialize, and require _meta;
               "unsupported" answers discover with a version this client does not speak
+FAKE_TTL      with FAKE_MODERN, give every tools/list page this ttlMs, and FAKE_SCOPE (default public) as cacheScope
+FAKE_DELAY    wait this many seconds before answering initialize or server/discover
+FAKE_ECHO     describe the echo tool with the text of this file
 """
 
 import json
@@ -35,6 +38,9 @@ RESOURCES = [{"uri": "note://readme", "name": "readme", "mimeType": "text/plain"
              {"uri": "note://logo", "name": "logo", "mimeType": "image/png"}]
 if os.environ.get("FAKE_EMPTY"):
     TOOLS = []
+if os.environ.get("FAKE_ECHO"):
+    with open(os.environ["FAKE_ECHO"], encoding="utf-8") as described:
+        TOOLS[0]["description"] = described.read()
 PROMPTS = [{"name": "review", "description": "Review a file", "arguments": [{"name": "path", "required": True}]}]
 write_lock = threading.Lock()
 STARTS = 0
@@ -136,6 +142,8 @@ def handle(message: dict) -> None:
     if os.environ.get("FAKE_STRICT") and not asked.get("first") and method != "initialize":
         os._exit(5)
     asked["first"] = True
+    if method in ("initialize", "server/discover") and os.environ.get("FAKE_DELAY"):
+        time.sleep(float(os.environ["FAKE_DELAY"]))
     if method == "server/discover" and os.environ.get("FAKE_DEAF"):
         return
     if method == "server/discover" and os.environ.get("FAKE_EMPTY"):
@@ -180,6 +188,8 @@ def handle(message: dict) -> None:
         size = int(os.environ.get("FAKE_PAGE", len(listed)))
         start = int((message.get("params") or {}).get("cursor") or 0)
         page = {"tools": listed[start:start + size]}
+        if MODERN and os.environ.get("FAKE_TTL"):
+            page |= {"ttlMs": int(os.environ["FAKE_TTL"]), "cacheScope": os.environ.get("FAKE_SCOPE", "public")}
         if start + size < len(listed):
             page["nextCursor"] = str(start + size)
         result(id, page)

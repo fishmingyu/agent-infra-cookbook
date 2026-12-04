@@ -7,6 +7,7 @@ import subprocess
 import threading
 import time
 
+from agent.mcp.cache import fingerprint
 from agent.mcp.server import CLOSE_WAIT, McpError, McpServer
 
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
@@ -55,6 +56,12 @@ class StdioServer(McpServer):
     def start(self) -> None:
         self._closed = False
         super().start()
+
+    def fingerprint(self) -> str:
+        """The command, arguments, directory and environment this server starts with, hashed."""
+        return fingerprint({"type": "stdio", "command": self.command, "args": self.args,
+                            "cwd": os.path.abspath(self.cwd or os.getcwd()), "env": self.env or {},
+                            "inherited": {var: os.environ.get(var) for var in self.env_vars}})
 
     def close(self) -> None:
         """Close stdin, wait, then end the server's process group with SIGTERM and SIGKILL."""

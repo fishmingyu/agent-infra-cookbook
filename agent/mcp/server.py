@@ -40,6 +40,8 @@ CALL_TIMEOUT = 60  # seconds for one tool call
 CLOSE_WAIT = 2  # seconds to wait for a server to stop, or for a cancel to be sent
 POLL = 0.1  # seconds between checks of the run's cancel event
 NAME_LIMIT = 64  # tool names the chat APIs accept: [A-Za-z0-9_-]{1,64}
+SHOWN = ("name", "title", "description", "inputSchema", "annotations")  # what a registry tool is made from
+SIGN_IN = threading.Lock()  # one person signs in to one server at a time, however many start together
 
 
 class McpError(Exception):
@@ -89,6 +91,13 @@ class McpServer:
     read-only and not destructive then runs without asking. Otherwise every call
     needs approval, since annotations from an unknown server prove nothing.
 
+    `always_load` says how the application offers its tools: True in every
+    request, False only once a search finds them, None as the application decides
+    for servers that do not say; see `McpServers.split()`. `lazy_start` lets
+    `McpServers.start()` leave the server stopped when its `cache` holds a tool list
+    still fresh: the server offers that list and starts on the first request that
+    needs it, which a call makes only if the tool it calls is listed as it was.
+
     `elicit(server, params)` answers a 2026-07-28 server that asks the person to
     fill in a form (`elicitation/create`, form mode) before it can finish a call:
     it returns `{"action": "accept", "content": {...}}`, or `"decline"` or
@@ -106,6 +115,7 @@ class McpServer:
 
     def __init__(self, name: str, *, startup_timeout: float = STARTUP_TIMEOUT, call_timeout: float = CALL_TIMEOUT,
                  trusted: bool = False, enabled_tools: list[str] | None = None, disabled_tools: list[str] = (),
+                 always_load: bool | None = None, lazy_start: bool = False,
                  elicit: Callable[[str, dict], dict] | None = None, sample: Callable[[str, dict], dict] | None = None,
                  roots: list[dict] | None = None):
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
@@ -113,13 +123,21 @@ class McpServer:
         for label, value in (("startup_timeout", startup_timeout), ("call_timeout", call_timeout)):
             if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"MCP server {name} {label} must be a positive number of seconds")
-        if not isinstance(trusted, bool):
-            raise ValueError(f"MCP server {name} trusted must be true or false")
+        for label, value in (("trusted", trusted), ("lazy_start", lazy_start)):
+            if not isinstance(value, bool):
+                raise ValueError(f"MCP server {name} {label} must be true or false")
+        if always_load is not None and not isinstance(always_load, bool):
+            raise ValueError(f"MCP server {name} always_load must be true, false or absent")
         for label, names in (("enabled_tools", enabled_tools or ()), ("disabled_tools", disabled_tools)):
             if not isinstance(names, (list, tuple)) or not all(isinstance(tool, str) for tool in names):
                 raise ValueError(f"MCP server {name} {label} must list tool names")
         self.name, self.startup_timeout, self.call_timeout, self.trusted = name, startup_timeout, call_timeout, trusted
         self.elicit, self.sample, self.roots = elicit, sample, roots
+        self.always_load, self.lazy_start = always_load, lazy_start
+        self.cache = None  # a ToolCache that keeps the tool list of a server with lazy_start
+        self.waiting = False  # offering a cached list, not started: the first request that needs it starts it
+        self.list_ttl_ms: int | None = None  # how long the last tool list holds, as the server said; None: not said
+        self.list_scope: str | None = None  # whose list it is: "public", "private", or None when not said
         self.enabled_tools = None if enabled_tools is None else set(enabled_tools)
         self.disabled_tools = set(disabled_tools)
         self.server_info: dict = {}
@@ -134,6 +152,7 @@ class McpServer:
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
         self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
+        self._waking = threading.Lock()  # held while a waiting server starts, which other requests wait for
         self._listed: list[dict] = []
 
     def start(self) -> None:
@@ -144,7 +163,9 @@ class McpServer:
             try:
                 self._connect(time.monotonic() + self.startup_timeout)
             except AuthorizationRequired as needed:
-                if not self._sign_in(needed):
+                with SIGN_IN:
+                    signed = self._sign_in(needed)
+                if not signed:
                     raise
                 self._connect(time.monotonic() + self.startup_timeout)  # the person's time is not the server's
         except BaseException:
@@ -152,7 +173,45 @@ class McpServer:
             raise
         finally:
             self._starting = False
+        self.waiting = False
         self.started_with = {tool.name for tool in self.tools()}
+        self._remember()
+
+    def wait_with(self, entry: dict) -> None:
+        """Offer a cached tool list without starting: `entry` is what `ToolCache.get()` returned."""
+        self._listed, self.capabilities, self.server_info = list(entry["tools"]), entry["capabilities"], \
+            entry["server_info"]
+        self.waiting = True
+        self.started_with = {tool.name for tool in self.tools()}
+
+    def stop_waiting(self) -> None:
+        """Start for no later request. A start a request has under way finishes first, so a close after this one
+        stops the server it started."""
+        with self._waking:
+            self.waiting = False
+
+    def fingerprint(self) -> str | None:
+        """A hash of how this server is started, for the tool cache; None when its list may not be kept."""
+        return None
+
+    def listed(self) -> list[dict]:
+        """The tools as the server last listed them, before enabled_tools and disabled_tools apply."""
+        return list(self._listed)
+
+    def _wake(self) -> None:
+        """Start a waiting server, once, however many requests need it at the same time. The registry was built
+        from the cached list, so `started_with` stays that list's names: `McpServers.update()` then offers every
+        tool the server lists now. A start that fails leaves it waiting, for the next request to try again."""
+        with self._waking:
+            if self.waiting:
+                kept = self.started_with
+                self.start()
+                self.started_with = kept
+
+    def _remember(self) -> None:
+        """Keep the tool list just fetched, when this server starts lazily and has a cache."""
+        if self.lazy_start and self.cache is not None:
+            self.cache.put(self)
 
     def _sign_in(self, needed: AuthorizationRequired) -> bool:
         """Let the person sign in, as `needed` asks; False when this server cannot."""
@@ -179,7 +238,7 @@ class McpServer:
 
         Returns whether the list was fetched again.
         """
-        if not self.changed:
+        if not self.changed or self.waiting:
             return False
         self.changed = False
         try:
@@ -190,16 +249,19 @@ class McpServer:
         except BaseException:  # Ctrl+C or a cancelled run: the change is still to be fetched
             self.changed = True
             raise
+        self._remember()
         return True
 
     def resources(self) -> list[dict]:
         """The server's resources, `{"uri", "name", ...}` each; none when it offers none."""
         if "resources" not in self.capabilities:
             return []
+        self._wake()
         return self._list_all("resources/list", "resources", time.monotonic() + self.startup_timeout)
 
     def read_resource(self, uri: str) -> str:
         """A resource's contents as text: text as it is, binary contents as short placeholders."""
+        self._wake()
         result = self._answered("resources/read", {"uri": uri})
         return "\n".join(_block_text({"type": "resource", "resource": content})
                          for content in result.get("contents") or [] if isinstance(content, dict))
@@ -208,17 +270,33 @@ class McpServer:
         """The server's prompts, `{"name", "description", "arguments": [...]}` each; none when it offers none."""
         if "prompts" not in self.capabilities:
             return []
+        self._wake()
         return self._list_all("prompts/list", "prompts", time.monotonic() + self.startup_timeout)
 
     def get_prompt(self, name: str, arguments: dict[str, str] | None = None) -> list[dict]:
         """A prompt filled in with `arguments`, as messages `{"role": "user" or "assistant", "content": text}`."""
+        self._wake()
         result = self._answered("prompts/get", {"name": name, "arguments": arguments or {}})
         return [{"role": "assistant" if message.get("role") == "assistant" else "user",
                  "content": _block_text(message.get("content") if isinstance(message.get("content"), dict) else {})}
                 for message in result.get("messages") or [] if isinstance(message, dict)]
 
-    def call(self, tool: str, arguments: dict) -> str:
-        """Call a tool and return its result as text; raise McpToolError when the tool reports one."""
+    def call(self, tool: str, arguments: dict, *, cached: dict | None = None) -> str:
+        """Call a tool and return its result as text; raise McpToolError when the tool reports one.
+
+        A waiting server starts first. `cached` is the definition a registry tool was made from while the server
+        waited, which its approval was decided by; a call on a waiting server without it compares the cached list.
+        If the running server lists `tool` otherwise, or not at all, the call is not sent: McpToolError says so, and
+        the next request offers the tools as they are now. Every call made from a cached definition is checked, not
+        only the one that starts the server.
+        """
+        if self.waiting:
+            if cached is None:
+                cached = self._shown(tool)
+            self._wake()
+        if cached is not None and self._shown(tool) != cached:
+            raise McpToolError(f"{tool} changed since MCP server {self.name}'s tool list was cached, so it was "
+                               "not called; the next request offers the server's current tools")
         result = self._answered("tools/call", {"name": tool, "arguments": arguments})
         text = result_text(result)
         if result.get("isError") is True:
@@ -358,10 +436,19 @@ class McpServer:
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def _list_tools(self, deadline: float) -> list[dict]:
-        return self._list_all("tools/list", "tools", deadline)
+        """Every tool; `list_ttl_ms` and `list_scope` become what the pages said about keeping them."""
+        hints: dict = {}
+        tools = self._list_all("tools/list", "tools", deadline, hints)
+        self.list_ttl_ms, self.list_scope = hints.get("ttl_ms"), hints.get("scope")
+        return tools
 
-    def _list_all(self, method: str, key: str, deadline: float) -> list[dict]:
-        """Every page of a list, such as tools/list: the entries that have a name, or a uri for resources."""
+    def _list_all(self, method: str, key: str, deadline: float, hints: dict | None = None) -> list[dict]:
+        """Every page of a list, such as tools/list: the entries that have a name, or a uri for resources.
+
+        Into `hints`, for a 2026-07-28 server: `ttl_ms`, the shortest `ttlMs` of the pages, a missing or
+        negative one counting as 0, as the protocol says; and `scope`, "private" unless every page says
+        `cacheScope` "public". An older server's pages say neither.
+        """
         entries, cursor, field = [], None, "uri" if key == "resources" else "name"
         while True:
             remaining = deadline - time.monotonic()
@@ -371,6 +458,12 @@ class McpServer:
             for entry in result.get(key) or []:
                 if isinstance(entry, dict) and isinstance(entry.get(field), str):
                     entries.append(entry)
+            if hints is not None and self.modern:
+                ttl = result.get("ttlMs")
+                ttl = int(ttl) if type(ttl) in (int, float) and math.isfinite(ttl) and ttl > 0 else 0
+                hints["ttl_ms"] = min(hints.get("ttl_ms", ttl), ttl)
+                public = result.get("cacheScope") == "public" and hints.get("scope", "public") == "public"
+                hints["scope"] = "public" if public else "private"
             cursor = result.get("nextCursor")
             if not cursor:
                 return entries
@@ -448,6 +541,13 @@ class McpServer:
         for pending in waiting:
             pending.fail(McpError(reason))
 
+    def _shown(self, tool: str) -> dict | None:
+        """The parts of a listed tool its registry tool is made from, or None when it is not listed."""
+        for listed in self._listed:
+            if listed["name"] == tool:
+                return {key: listed.get(key) for key in SHOWN}
+        return None
+
     def _adapt(self, tool: dict, names: set[str]) -> Tool:
         raw = tool["name"]
         schema = tool.get("inputSchema") if isinstance(tool.get("inputSchema"), dict) else {}
@@ -455,8 +555,11 @@ class McpServer:
         description = tool.get("description") or tool.get("title") or raw
         hints = tool.get("annotations") if isinstance(tool.get("annotations"), dict) else {}
         read_only = hints.get("readOnlyHint") is True and hints.get("destructiveHint") is not True
+        # Made from a cached list, the tool keeps the definition its approval came from, so that each of its calls,
+        # however long after the server starts, is checked against what the server lists then.
+        cached = {key: tool.get(key) for key in SHOWN} if self.waiting else None
         return Tool(tool_name(self.name, raw, names), f"{description} (MCP server {self.name})", parameters,
-                    lambda **arguments: self.call(raw, arguments), not (self.trusted and read_only))
+                    lambda **arguments: self.call(raw, arguments, cached=cached), not (self.trusted and read_only))
 
 
 def tool_name(server: str, tool: str, used: set[str]) -> str:

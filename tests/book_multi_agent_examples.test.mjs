@@ -8,6 +8,7 @@ import { events, films } from "../book/learn/films.mjs";
 import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { HANDOFF_ANSWERS, HANDOFF_ROLES, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { REMOTE } from "../book/learn/film-remote-agents.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -28,8 +29,8 @@ const lines = printed => printed.split("\n");
 const metricText = (state, key) => state.metrics[key].join(" ").trim();
 const firstAt = (printed, prefix) => lines(printed).findIndex(line => line.startsWith(prefix));
 
-const LESSONS = ["subagents", "swarm", "handoffs", "coordination", "teams", "planning", "durable", "approvals", "steering",
-  "always-on"];
+const LESSONS = ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "planning", "durable",
+  "approvals", "steering", "always-on"];
 
 test("the text these lessons show uses the book's apostrophe and spelling, and a film's counts read as English", () => {
   const skipped = new Set(["code", "codeSteps", "example", "href", "source", "doc", "id"]);
@@ -227,6 +228,41 @@ test("the Subagents figure plays examples/10_subagents.py and the meals reader o
   assert.match(later.slice(report), /list_agents\(\) -> agent-1 running/);
   assert.ok(later.indexOf("(agent-1 completed: Travel") > later.indexOf("assistant: Meals come to"));
   assert.notEqual(end["talk-a"].tone, "ok");
+});
+
+test("the Remote Agents film plays examples/75_a2a.py: the card, the remote child's answer and the streamed task", skip, () => {
+  const printed = python(["-m", "examples.75_a2a"]);
+  const said = prefix => lines(printed).find(line => line.startsWith(prefix)).slice(prefix.length).trim();
+  assert.equal(said("Agent card:"), REMOTE.card.join(" - "));
+  assert.equal(said("Interface:"), REMOTE.face);
+  assert.equal(said("Skills:"), REMOTE.skill);
+  assert.equal(said("wait_agent:"), `completed - ${REMOTE.answer}`);
+  assert.equal(said("Parent answer:"), REMOTE.parent);
+  assert.match(said("Task on the server:"), /^TASK_STATE_COMPLETED with 2 messages;/);
+  const streamed = lines(printed).slice(firstAt(printed, "Streaming a second question:") + 1).filter(Boolean);
+  assert.deepEqual(streamed.map(line => line.trim()), REMOTE.streamed.map(([kind, text]) => `${kind} ${text}`));
+  // The film says the same, in the same order: the card, the question, the child's answer, the parent's.
+  const run = events("remote-agents");
+  const labels = run.events.map(event => event.label);
+  const at = label => labels.findIndex(text => text.startsWith(label));
+  const order = [`card · ${REMOTE.card[0]} · ${REMOTE.face}`, REMOTE.question, "tool_calls · spawn_agent(policy)",
+    "SendMessage", "tool_calls · wait_agent", "read_policy", "→ completed: ", REMOTE.parent];
+  assert.ok(order.every(label => at(label) >= 0), labels.join("\n"));
+  assert.deepEqual(order.map(at), [...order.map(at)].sort((a, b) => a - b));
+  assert.ok(REMOTE.answer.startsWith(labels[at("→ completed: ")].slice("→ completed: ".length).replace(/…$/, "")));
+  // Its stream plays the updates the client printed, each by its kind and state.
+  const stream = run.phases.find(phase => phase.title === "Stream").events.slice(1);
+  assert.deepEqual(stream.map(event => event.label.split(" · ")[0]), REMOTE.streamed.map(([kind]) => kind));
+  stream.forEach((event, i) => assert.ok(REMOTE.streamed[i][1].replace("TASK_STATE_", "")
+    .startsWith(event.label.split(" · ")[1].replace(/…$/, "")), event.label));
+  // The policy text stays in the policy agent's Session: the parent's history gets only the answer.
+  const end = run.events.at(-1).bars;
+  assert.ok(end.there.some(segment => segment.label === "policy text"));
+  assert.ok(!end.here.some(segment => segment.label === "policy text"));
+  // Cancelled, the server's task ends CANCELED and the parent is told the child was cancelled.
+  const cancelled = events("remote-agents", { parent: "cancels" });
+  assert.equal(cancelled.events.at(-1).counter.value, "CANCELED");
+  assert.match(cancelled.events.at(-1).label, /cancelled$/);
 });
 
 test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
