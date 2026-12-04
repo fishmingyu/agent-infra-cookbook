@@ -16,13 +16,14 @@ from uuid import uuid4
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Extension, Hook, JSONSession,
                    Session,
                    SQLiteSession, ToolRegistry, load_env)
+from agent.messages import estimate_tokens
 from agent.ext.memory.memory import Memory
 from agent.ext.scale.skills import Catalog
 from agent.ext.agents.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
 from agent.runtime import PROJECT_FILE, join_project_instructions, load_system_prompt, project_instructions
 from agent.tools import DEFAULT_TOOLS_PATH
-from agent.mcp import McpError, McpServers
+from agent.mcp import McpError, McpServers, ToolCache
 from agent.tools.shell import command as shell_command
 from agent.tools.shell.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 
@@ -35,6 +36,7 @@ except ImportError:  # unavailable on Windows
 COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/prompt", "/exit")
 LISTED_SESSIONS = 10  # conversations /session lists
 FLUSH_AT = 0.7  # share of the context window at which --memory reminds the model to save, below compact_at
+AUTO_SEARCH_AT = 10  # percent of the context window MCP tool definitions may fill upfront with --mcp-tool-search auto
 
 
 def _command(line: str) -> str | None:
@@ -431,10 +433,17 @@ def _parser() -> argparse.ArgumentParser:
                              "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools, kept current when "
                              "a server's list changes, and their resources; each tool call needs approval unless a "
                              "server is trusted")
-    parser.add_argument("--mcp-tool-search", action=argparse.BooleanOptionalAction, default=True,
-                        help="discover MCP tool schemas on demand (default); --no-mcp-tool-search loads all upfront")
+    parser.add_argument("--mcp-tool-search", type=_search_mode, default="on", metavar="MODE",
+                        help="for MCP servers whose always_load is not set: on (default) finds their tools by "
+                             "search; off loads them all upfront; auto loads them upfront while their definitions "
+                             f"fit in {AUTO_SEARCH_AT}%% of the context window, auto:N in N%%, and searches beyond")
+    parser.add_argument("--no-mcp-tool-search", dest="mcp_tool_search", action="store_const", const="off",
+                        help="the same as --mcp-tool-search off")
     parser.add_argument("--mcp-always", action="append", default=[], metavar="NAME",
                         help="keep this qualified MCP tool name loaded without search; repeatable; requires --mcp")
+    parser.add_argument("--mcp-cache", type=Path, metavar="FILE", default=_cache_home() / "mcp-tools.json",
+                        help="keep the tool lists of MCP servers with lazy_start in FILE, so that next time they "
+                             "start only when a call needs them (default: %(default)s)")
     parser.add_argument("--memory", type=Path, metavar="FILE",
                         help="keep facts between conversations in FILE: the agent saves them with remember, "
                              "after you approve each, drops them with forget, and sees them in every request")
@@ -447,11 +456,23 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _search_mode(text: str) -> str:
+    """on, off, auto or auto:N for N from 0 to 100, as --mcp-tool-search takes it."""
+    if text in ("on", "off", "auto") or re.fullmatch(r"auto:(100|[1-9]?[0-9])", text):
+        return text
+    raise argparse.ArgumentTypeError("use on, off, auto or auto:N, N a percentage from 0 to 100")
+
+
+def _cache_home() -> Path:
+    """Where this program keeps what it may lose: $XDG_CACHE_HOME, else ~/.cache, then its own folder."""
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "agent-infra-cookbook"
+
+
 def _parse(parser: argparse.ArgumentParser, argv: list[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.mcp_always and args.mcp is None:
         parser.error("--mcp-always requires --mcp")
-    if args.mcp_always and not args.mcp_tool_search:
+    if args.mcp_always and args.mcp_tool_search == "off":
         parser.error("--mcp-always requires MCP tool search")
     if args.session is not None and args.session_id is not None:
         parser.error("--session-id cannot be used with --session")
@@ -522,15 +543,26 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     hooks, extensions = [], []
     if args.mcp is not None:
         roots = [{"uri": args.workspace.resolve().as_uri(), "name": "workspace"}]
-        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots).start()
-        extensions.append(_McpTools(setup.mcp, deferred=args.mcp_tool_search))
-        if args.mcp_tool_search:
+        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots,
+                                         cache=ToolCache(args.mcp_cache)).start()
+        loaded, searched = _split_mcp(args, client, setup.mcp)
+        extensions.append(_McpTools(setup.mcp, loaded))
+        if searched:
             # Each server is a group: the model is told which servers have tools to search, not the tools.
-            catalog = Catalog(setup.mcp.tools, always=args.mcp_always, groups={
-                server.name: str((server.server_info or {}).get("title") or "") for server in setup.mcp.servers})
+            upfront = {tool.name for tool in setup.mcp.tools(loaded)}
+            catalog = Catalog(lambda: setup.mcp.tools(searched),
+                              always=[name for name in args.mcp_always if name not in upfront], groups={
+                                  server.name: str((server.server_info or {}).get("title") or "")
+                                  for server in searched})
             extensions.append(catalog)
-            print(f"MCP tool schemas: on demand; {len(catalog.always)} always loaded")
+            print(f"MCP tool schemas: on demand; {len(catalog.always)} always loaded" if not loaded else
+                  f"MCP tool schemas: upfront for {', '.join(s.name for s in loaded)}; on demand for "
+                  f"{', '.join(s.name for s in searched)}; {len(catalog.always)} always loaded")
         for server in setup.mcp.servers:
+            if server.waiting:  # counting its resources and prompts would start it
+                print(f"MCP server {server.name}: {_count(server.tools, 'tool')} from the cache; it starts on its "
+                      "first call" + ("" if server.trusted else "; each tool call needs approval"))
+                continue
             counts = ", ".join(_count(found, kind) for found, kind in (
                 (server.tools, "tool"), (server.resources, "resource"), (server.prompts, "prompt")))
             print(f"MCP server {server.name}: {counts}" + ("" if server.trusted else "; each tool call needs approval"))
@@ -554,21 +586,47 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     return Agent(tools=tools, **settings)
 
 
-class _McpTools(Hook):
-    """Before each request, the MCP servers' current tools: a server may announce a new list."""
+def _split_mcp(args: argparse.Namespace, client: Client, servers: McpServers) -> tuple[list, list]:
+    """The MCP servers whose tools every request offers, and those found by search, as --mcp-tool-search says
+    for servers that do not set always_load. With auto, decided once here from their definitions' size."""
+    mode = args.mcp_tool_search
+    if not mode.startswith("auto"):
+        return servers.split(search=mode == "on")
+    percent = int(mode.partition(":")[2] or AUTO_SEARCH_AT)
+    window = args.context_window
+    if window is None:
+        try:
+            window = client.context_window(args.model)
+        except APIError:
+            window = None
+    if window is None:
+        print(f"MCP tool schemas: the context window of {args.model} is unknown, so auto searches; "
+              "--context-window gives it")
+        return servers.split(search=True)
+    budget = window * percent // 100
+    tokens = estimate_tokens([tool.definition()
+                              for tool in servers.tools([s for s in servers.servers if s.always_load is None])])
+    print(f"MCP tool schemas: {tokens:,} tokens, " + (f"over {percent}% of the {window:,}-token window: on demand"
+          if tokens > budget else f"within {percent}% of the {window:,}-token window: upfront"))
+    return servers.split(budget=budget)
 
-    def __init__(self, servers: McpServers, *, deferred=False):
-        self.servers, self.deferred = servers, deferred
+
+class _McpTools(Hook):
+    """Before each request, the MCP servers' current tools: a server may announce a new list. The extension
+    registers the tools of the `loaded` servers, which every request offers; a Catalog registers the others."""
+
+    def __init__(self, servers: McpServers, loaded: list):
+        self.servers, self.loaded = servers, loaded
 
     def extension(self):
-        servers, deferred = self.servers, self.deferred
+        servers, loaded = self.servers, self.loaded
         class Refresh(Extension):
             name = "mcp"
             order = 10
             def tools(self, view):
                 for server in servers.servers:
                     server.refresh()
-                return [*([] if deferred else servers.tools()), *servers.resource_tools()]
+                return [*servers.tools(loaded), *servers.resource_tools()]
         return Refresh()
 
     def before_request(self, request):

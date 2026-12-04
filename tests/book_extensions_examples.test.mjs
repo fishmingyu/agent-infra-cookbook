@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ANSWER, ASK, ASYNC_RUN, CONTACTS } from "../book/learn/film-async.mjs";
 import { events } from "../book/learn/films.mjs";
+import { LOADING } from "../book/learn/film-mcp-loading.mjs";
 import { CONTROLS, MCP_SERVER, MCP_TOOLS, SKILLS_HEADING, SKILL_FILES, TOOL_SEARCH, flowMarkup, flowStages, flowState,
   mcpName, skillLine } from "../book/learn/flow.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
@@ -109,6 +110,36 @@ test("Async Tools: the contact lookup starts while the page is read, as the exam
   });
 });
 
+test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and with the cache empty its first", (t) => {
+  const out = python(...command("mcp-loading"));
+  if (out === null) return t.skip("python3 is not installed");
+  const said = (prefix) => out.split("\n").find((line) => line.startsWith(prefix)).slice(prefix.length).trim();
+  assert.deepEqual(said("First run, started:").split(", "), LOADING.servers);
+  assert.deepEqual(said("Second run, started:").split(", "), ["expenses", "catalog"]);
+  assert.equal(said("Every request offers the tools of:"), "expenses");
+  assert.equal(said("A search finds the tools of:"), "catalog, archive");
+  assert.deepEqual(said("Offered in every request:").split(", "), LOADING.offered);
+  assert.equal(said("Same tools in every request:"), "True");
+  assert.equal(said("archive waiting before each request:"), "[True, True, False]");
+  assert.equal(said("Backend reply:"), LOADING.reply);
+  assert.equal(said("Answer:"), LOADING.answer);
+  // Before each request the film's archive waits as the example's did, and each offers the same four tools.
+  const kept = events("mcp-loading");
+  const asked = kept.events.filter((event) => event.label.startsWith("request #"));
+  assert.deepEqual(asked.map((event) => event.bars.servers.some((server) => server.pending)), LOADING.waiting);
+  for (const event of asked)
+    assert.deepEqual(event.bars.offered.map((tool) => tool.label), LOADING.offered.map((name) => name.replace("mcp__expenses__", "")));
+  assert.ok(kept.events.some((event) => event.label === LOADING.question && event.seen));
+  assert.ok(kept.events.some((event) => event.label.includes(`find_tools("${LOADING.query}")`)));
+  assert.ok(kept.events.some((event) => event.label.endsWith(LOADING.reply)));
+  assert.equal(kept.events.at(-1).label, LOADING.answer);
+  // With the cache empty, all three start together, as in the first run, and nothing waits.
+  const empty = events("mcp-loading", { cache: "empty" });
+  const started = empty.events.find((event) => event.label.startsWith("start "));
+  assert.deepEqual(started.bars.servers.map((server) => server.label), LOADING.servers);
+  assert.ok(empty.events.every((event) => !event.bars.servers.some((server) => server.pending)));
+});
+
 test("MCP: the figure's server offers the example server's tools, and Tools holds them by the names it prints", (t) => {
   assert.equal(lesson("mcp").source, "agent/mcp/server.py");
   assert.deepEqual(command("mcp"), ["examples.11_mcp"]);
@@ -119,7 +150,8 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   assert.deepEqual(listed, MCP_TOOLS.map(mcpName));
   assert.match(out, new RegExp(`^server: ${MCP_SERVER} `, "m"));
   // The server lists them by its own names, and the figure's server holds those; Tools holds the prefixed names.
-  const server = read("examples/mcp_server.py");
+  // Its default tools, before the flags that add or swap tools for other examples.
+  const server = read("examples/mcp_server.py").split('if "--many-tools" in sys.argv')[0];
   const described = Object.fromEntries([...server.matchAll(/\{"name": "(\w+)", "description": "([^"]+)",\s+"inputSchema"/g)]
     .map((match) => [match[1], match[2]]));
   assert.deepEqual(Object.keys(described), MCP_TOOLS);

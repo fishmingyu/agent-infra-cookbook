@@ -2,6 +2,7 @@
 standard library only.
 
 --many-tools adds 98 uppercase aliases for the large-catalog discovery example.
+--archive offers two read-only receipt tools instead, for the loading example.
 
 It answers `initialize`, `tools/list`, `tools/call`, `resources/list`,
 `resources/read`, `prompts/list` and `prompts/get`, one JSON-RPC message per
@@ -24,6 +25,14 @@ if "--many-tools" in sys.argv:
     TOOLS += [{"name": f"shout_{i}", "description": f"Uppercase text, demonstration variant {i}.",
                "inputSchema": TOOLS[1]["inputSchema"]} for i in range(98)]
 
+RECEIPTS = {41: "hotel night, 212.40 EUR", 42: "train to Lyon, 89.00 EUR"}
+if "--archive" in sys.argv:
+    TOOLS = [{"name": "find_receipt", "description": "Find an archived expense receipt by its number.",
+              "inputSchema": {"type": "object", "properties": {"number": {"type": "integer"}}, "required": ["number"]},
+              "annotations": {"readOnlyHint": True}},
+             {"name": "list_receipts", "description": "List the numbers of the archived receipts.",
+              "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}}]
+
 
 RESOURCES = [{"uri": "note://style", "name": "style", "description": "How answers should read",
               "mimeType": "text/plain"}]
@@ -33,6 +42,12 @@ PROMPTS = [{"name": "count", "description": "Ask for the words of a text to be c
 
 
 def call(name: str, arguments: dict) -> dict:
+    if name == "find_receipt":
+        found = RECEIPTS.get(arguments.get("number"))
+        return {"content": [{"type": "text", "text": f"Receipt {arguments.get('number')}: {found}" if found
+                             else "No archived receipt has that number."}], "isError": found is None}
+    if name == "list_receipts":
+        return {"content": [{"type": "text", "text": ", ".join(map(str, RECEIPTS))}]}
     text = arguments.get("text")
     if not isinstance(text, str):
         return {"content": [{"type": "text", "text": "text must be a string"}], "isError": True}

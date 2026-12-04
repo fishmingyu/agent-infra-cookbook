@@ -59,13 +59,17 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("sandbox")).id, "injection");
   assert.equal(nextLesson(lessons, lesson("injection")).id, "isolation");
   assert.equal(nextLesson(lessons, lesson("isolation")).id, "discovery");
+  // Tools on Demand: Tool Search, then MCP Loading, its second part.
+  assert.equal(nextLesson(lessons, lesson("discovery")).id, "mcp-loading");
+  assert.equal(nextLesson(lessons, lesson("mcp-loading")).id, "program");
   assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
   // Multi-Agent: its two core lessons, Subagents and Agent Swarm, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("subagents")).id, "swarm");
   assert.equal(nextLesson(lessons, lesson("swarm")).id, "handoffs");
   assert.equal(nextLesson(lessons, lesson("handoffs")).id, "coordination");
   assert.equal(nextLesson(lessons, lesson("coordination")).id, "teams");
-  assert.equal(nextLesson(lessons, lesson("teams")).id, "planning");
+  assert.equal(nextLesson(lessons, lesson("teams")).id, "remote-agents");
+  assert.equal(nextLesson(lessons, lesson("remote-agents")).id, "planning");
   // Long-running work's deep dives follow Planning and end on Tracing, which needs Durable Execution; Coding Agents
   // comes before Evaluation and Cost: its two core lessons, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");

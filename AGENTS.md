@@ -30,7 +30,7 @@ agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
   tools/      what the model can do: registry, web, workspace files, shell/ with its sandboxes
-  mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
+  mcp/        MCP servers over stdio or HTTP, started together or lazily: their tools, resources and prompts
   context/    what the model sees: sessions and branches, compaction and its publication receipts,
               request configuration, control checkpoints
   loop.py     one run: request, run the tool calls, feed the results back
@@ -39,7 +39,7 @@ agent/
     memory/         saved facts, retrieval and search indexes
     safety/         capabilities, and provenance for untrusted data
     scale/          skills and tool discovery, programs, asynchronous tools
-    agents/         subagents, swarms, handoffs, teams, coordination
+    agents/         subagents, swarms, handoffs, teams, coordination, remote agents over A2A
     long_running/   durable tools and approvals, steering, plans, always-on agents, tracing
     workspace/      checkpoints and layers
     evaluation/     tasks and trials, coding benchmarks, budgets, routing

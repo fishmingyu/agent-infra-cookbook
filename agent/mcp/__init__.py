@@ -8,24 +8,32 @@ two tools of `resource_tools()`, and its prompts the person, who picks one to se
     stdio    a server this process starts, over its stdin and stdout
     http     a server at a URL, over Streamable HTTP with sessions and resumed streams
     oauth    signing in to an HTTP server: discovery, the browser with PKCE, and its tokens
+    cache    the tool lists of servers that start lazily, kept between processes
 
-`McpServers` starts several from a Claude-style `mcpServers` file and closes them
-together. See docs/phase5-mcp.md.
+`McpServers` starts several from a Claude-style `mcpServers` file, all at once,
+and closes them together. A server with `lazy_start` whose tool list the cache
+holds starts only when a request needs it. `split()` says which servers' tools
+every request offers and which wait for a search. See docs/phase5-mcp.md.
 """
 
 import json
 import os
 from pathlib import Path
 import re
+import threading
 
 from agent.errors import ConfigError
+from agent.messages import estimate_tokens
+from agent.mcp.cache import ToolCache
 from agent.mcp.http import HttpServer
 from agent.mcp.oauth import OAuth
-from agent.mcp.server import AuthorizationRequired, McpError, McpServer, McpToolError, result_text, tool_name
+from agent.mcp.server import (POLL, AuthorizationRequired, McpError, McpServer, McpToolError, result_text,
+                              tool_name)
 from agent.mcp.stdio import StdioServer
 from agent.tools.registry import Tool, ToolRegistry
 
-COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}
+COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools",
+                 "always_load", "lazy_start"}
 SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "env_vars", "cwd", "max_restarts"},
                  "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var", "oauth"}}
 SERVER_TYPES = {"stdio": StdioServer, "http": HttpServer}
@@ -34,16 +42,24 @@ VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
 
 
 class McpServers:
-    """Several servers started and closed together; a `with` block closes them."""
+    """Several servers started and closed together; a `with` block closes them.
 
-    def __init__(self, servers: list[McpServer]):
+    `cache` keeps the tool lists of the servers with `lazy_start` between processes; without one, every
+    server starts in `start()`.
+    """
+
+    def __init__(self, servers: list[McpServer], *, cache: ToolCache | None = None):
         names = [server.name for server in servers]
         if len(set(names)) != len(names):
             raise ValueError("MCP server names must be distinct")
-        self.servers = list(servers)
+        self.servers, self.cache = list(servers), cache
+        self.closed = False
+        for server in self.servers:
+            server.cache = cache
 
     @classmethod
-    def from_file(cls, path: str | Path, *, elicit=None, sample=None, roots=None) -> "McpServers":
+    def from_file(cls, path: str | Path, *, elicit=None, sample=None, roots=None,
+                  cache: ToolCache | None = None) -> "McpServers":
         """Read `{"mcpServers": {name: {command, args, env, ...} or {"type": "http", url, headers, ...}}}`,
         the .mcp.json format, expanding `${VAR}` in command, args, env, cwd, url and headers. `elicit`,
         `sample` and `roots` answer every server's requests for input; see `McpServer`."""
@@ -65,25 +81,64 @@ class McpServers:
                 spec = {key: expand(value, name) if key in EXPANDED_FIELDS else value
                         for key, value in spec.items() if key != "type"}
                 servers.append(SERVER_TYPES[kind](name, **spec, elicit=elicit, sample=sample, roots=roots))
-            return cls(servers)
+            return cls(servers, cache=cache)
         except (OSError, ValueError, TypeError) as error:
             raise ConfigError(f"cannot load MCP servers {path}: {error}") from error
 
     def start(self) -> "McpServers":
-        """Start every server; if one fails, close those already started and raise."""
-        started = []
-        try:
-            for server in self.servers:
+        """Start the servers, each in a thread of its own, so startup takes as long as the slowest. A server with
+        `lazy_start` whose list the cache holds, still fresh, is not started: it offers that list and starts on
+        the first request that needs it. If one fails, or Ctrl+C comes, close them all and raise the error of the
+        first that failed, in the file's order. Two that ask the person to sign in ask one after the other."""
+        self.closed = False
+        for server in self.servers:
+            entry = self.cache.get(server) if server.lazy_start and self.cache is not None else None
+            if entry is not None:
+                server.wait_with(entry)
+        starting = [server for server in self.servers if not server.waiting]
+        failures: dict[str, BaseException] = {}
+
+        def start(server: McpServer) -> None:
+            try:
                 server.start()
-                started.append(server)
+            except BaseException as error:  # reported by the thread that waits for them all
+                failures[server.name] = error
+            else:
+                if self.closed:  # closed while it started, as on Ctrl+C: it does not outlive the close
+                    server.close()
+
+        threads = [threading.Thread(target=start, args=(server,), name=f"mcp-{server.name}-start", daemon=True)
+                   for server in starting]
+        try:
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                while thread.is_alive():
+                    thread.join(POLL)  # in steps, so Ctrl+C reaches this thread
         except BaseException:
-            for server in started:
-                server.close()
+            self.close()
             raise
+        if failures:
+            self.close()
+            raise next(failures[server.name] for server in starting if server.name in failures)
         return self
 
-    def tools(self) -> list[Tool]:
-        return [tool for server in self.servers for tool in server.tools()]
+    def tools(self, servers: list[McpServer] | None = None) -> list[Tool]:
+        """The tools of `servers`, or of all these servers."""
+        return [tool for server in (self.servers if servers is None else servers) for tool in server.tools()]
+
+    def split(self, search: bool = True, *, budget: int | None = None) -> tuple[list[McpServer], list[McpServer]]:
+        """(loaded, searched): the servers whose tools every request offers, and those whose tools wait for a
+        search. A server's `always_load` decides for it. The others follow `search`, or, given `budget`, a number
+        of tokens, are loaded while their tool definitions together fit in it, and searched once they do not.
+        Decide once, at startup: a request's tool list that changes mid-conversation restarts the provider's
+        cache."""
+        undecided = [server for server in self.servers if server.always_load is None]
+        if budget is not None:
+            search = estimate_tokens([tool.definition() for tool in self.tools(undecided)]) > budget
+        loaded = [server for server in self.servers
+                  if server.always_load is True or server.always_load is None and not search]
+        return loaded, [server for server in self.servers if server not in loaded]
 
     def update(self, tools: ToolRegistry) -> ToolRegistry:
         """`tools` with these servers' tools as they are now, after listing again the servers that announced
@@ -154,7 +209,11 @@ class McpServers:
         return by_name[server].get_prompt(name, arguments)
 
     def close(self) -> None:
+        """Close every server. A waiting one starts for no later request; one a request is starting finishes its
+        start first, so that it is closed too."""
+        self.closed = True
         for server in self.servers:
+            server.stop_waiting()
             server.close()
 
     def __enter__(self) -> "McpServers":
@@ -185,4 +244,4 @@ def expand(value, server: str):
 
 
 __all__ = ["AuthorizationRequired", "HttpServer", "McpError", "McpServer", "McpServers", "McpToolError", "OAuth",
-           "StdioServer", "result_text", "tool_name"]
+           "StdioServer", "ToolCache", "result_text", "tool_name"]

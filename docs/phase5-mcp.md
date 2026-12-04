@@ -73,7 +73,8 @@ Each entry takes the fields of its type:
   `bearer_token_env_var`, naming the variable that holds the token so it need not
   be written in the file, or `oauth` to [sign in](#sign-in-with-oauth).
 - **Both**: `startup_timeout` and `call_timeout` in seconds, `trusted`,
-  `enabled_tools` and `disabled_tools`.
+  `enabled_tools` and `disabled_tools`; and `always_load` and `lazy_start`, which
+  [load the server eagerly or lazily](#load-servers-eagerly-or-lazily).
 
 `"type": "sse"`, the deprecated HTTP+SSE transport, another type, or an unknown
 field is rejected rather than ignored. From code, `HttpServer("docs", url)`
@@ -89,15 +90,20 @@ similar list, such as `PATH` and `SYSTEMROOT`). Then come the variables
 `headers` are replaced from this process's environment, so a header can read
 `"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an empty
 value, as in a shell; a variable without a default must be set, or the file is
-rejected. `McpServers.start()` starts the servers in order; if one fails, those
-already started are closed and the error is raised.
+rejected. `McpServers.start()` starts the servers at the same time, each in a
+thread of its own, so startup takes as long as the slowest server rather than
+all of them together. If one fails, or Ctrl+C comes, all are closed and the error
+of the first that failed, in the file's order, is raised. Two servers that ask
+the person to sign in ask one after the other.
 
 `python -m agent --mcp mcp.json` does the same for the CLI and lists each
 server's tools at startup; the servers are closed when the CLI exits. It holds
 every tool's full definition, but by default a request offers a server's tools
 only through tool search, as the next section says.
 `--mcp-always mcp__expenses__read_policy` offers a common tool in every request;
-repeat it for more tools. `--no-mcp-tool-search` offers them all in every request.
+repeat it for more tools. `--mcp-tool-search off`, or `--no-mcp-tool-search`,
+offers them all in every request, and `--mcp-tool-search auto` decides from their
+size; a server's own `always_load` comes first.
 
 ## Keep tool catalogs out of the initial context
 
@@ -125,6 +131,97 @@ There a found tool's definition is expanded inline from a `tool_reference`,
 which Anthropic says keeps its cached prefix. This runtime keeps its Chat
 Completions `tools` array fixed and claims no cache hits. Deferring a tool is the
 client's choice: MCP has no field for it.
+
+## Load servers eagerly or lazily
+
+Loading a server is two decisions. One is when the server starts: with the
+others at startup, or on the first call that needs it. The other is when its
+tools' definitions enter context: in every request, or once a search finds them.
+Each server's entry can make both:
+
+| Entry | Starts | Its tools in a request |
+| --- | --- | --- |
+| `"always_load": true` | at startup | in every request |
+| no field | at startup | as `--mcp-tool-search` says: found by search by default |
+| `"always_load": false` | at startup | once a search finds them |
+| `"lazy_start": true` | on the first call, when the cache holds its list | as the fields above say |
+
+```json
+{"mcpServers": {
+  "expenses": {"command": "expenses-mcp", "always_load": true},
+  "catalog":  {"command": "catalog-mcp"},
+  "archive":  {"command": "archive-mcp", "lazy_start": true, "trusted": true}
+}}
+```
+
+`McpServers.split(search)` returns the servers whose tools every request offers
+and those whose tools wait for a search: a server's `always_load` decides for it,
+and the others follow `search`. Given `budget=` a number of tokens, the others are
+offered upfront while their definitions together fit in it, and searched once they
+do not. `--mcp-tool-search auto` uses 10% of the model's context window as that
+budget, and `auto:N` uses N%; the CLI decides once, at startup, because a tool
+list that changes mid-conversation restarts the provider's prompt cache. The
+window comes from `--context-window` or the model's limits; when neither gives
+one, auto searches. Claude Code's `ENABLE_TOOL_SEARCH=auto:N` and its per-server
+`alwaysLoad` make the same choices.
+
+A server with `lazy_start` needs its tool list before it runs, so the list must
+come from somewhere else: a `ToolCache`, a JSON file that keeps each such server's
+last list. `McpServers(servers, cache=ToolCache(path))`, or `from_file(...,
+cache=)`, gives it one; the CLI keeps it in `~/.cache/agent-infra-cookbook/mcp-tools.json`
+(`$XDG_CACHE_HOME` when set), or where `--mcp-cache FILE` says.
+
+- **The first start.** With nothing cached, the server starts with the others,
+  and its list is written to the cache.
+- **Later starts.** With a list still fresh, `start()` leaves the server stopped.
+  It is `waiting`: its tools are the cached ones, so a search can find them and
+  approval follows their cached annotations.
+- **The first call.** The first request that needs the server starts it: a tool
+  call, a resource read, a prompt. A call made from a cached definition is sent
+  only if the server lists the tool as the cache did: name, description, input
+  schema and annotations. That holds for every such call, not only the one that
+  started the server: the second call of a batch, or a subagent's call, had its
+  approval decided by the cached annotations too. If the server lists the tool
+  otherwise, or not at all, the call fails with `McpToolError`, saying the tool
+  changed, and the next request offers the server's current tools. With tool
+  search, a found tool whose definition changed must be found again.
+
+How long a list holds is the server's to say. Protocol 2026-07-28 gives `ttlMs`
+and `cacheScope` with every tools/list page; the list is fresh for the shortest
+`ttlMs`, so `0`, or a page without one, means it is never reused and the server
+always starts at startup. An older server says neither, and `ToolCache(max_age=)`
+bounds its list, 24 hours by default. A list marked `private` belongs to one
+authorization: it is kept only when that authorization is part of the entry's
+fingerprint, as headers and a token variable are, and never for a server the
+person signs in to with OAuth.
+
+Each entry is keyed by a SHA-256 of how the server starts: command, arguments,
+directory and environment for stdio; URL, headers and token for HTTP. A changed
+configuration finds no entry, and values that may hold secrets reach the file only
+inside that hash. An unreadable file, or an entry of the wrong shape, counts as no
+entry. Only servers with `lazy_start` are written to the file. Codex starts
+optional stdio servers lazily from a cached list in the same way, and Claude Code
+does so for remote servers with `MCP_DISCOVERY_CACHE`.
+
+Run `uv run python -m examples.74_mcp_loading` for three real servers loaded three
+ways. The first run starts all three; the second leaves `archive` waiting, finds
+its receipt tool in the cached list, and starts it for the call:
+
+```text
+First run, started: expenses, catalog, archive
+Second run, started: expenses, catalog
+archive waits, offering 2 tools from the cache
+Every request offers the tools of: expenses
+A search finds the tools of: catalog, archive
+Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool
+Same tools in every request: True
+archive waiting before each request: [True, True, False]
+Backend reply: Receipt 41: hotel night, 212.40 EUR
+```
+
+The CLI prints `MCP server archive: 2 tools from the cache; it starts on its first
+call` for a waiting server, and counts no resources or prompts for it, since
+asking would start it.
 
 ## What a server goes through
 
@@ -404,8 +501,17 @@ A late answer to a cancelled request is ignored.
   `elicitation/create` or `sampling/createMessage` sent outside a result, are
   answered as unsupported.
 - Over HTTP the client does not ask a stream that broke for the request again,
-  and does not retry after a `HeaderMismatch` error. It ignores the `ttlMs`
-  cache hints and lists again only after an announcement.
+  and does not retry after a `HeaderMismatch` error.
+- `ttlMs` and `cacheScope` decide only whether a lazily started server's cached
+  list may be reused. A running server is listed again after it announces a
+  change, not when its `ttlMs` runs out, and resources and prompts are never
+  cached.
+- Processes that share one tool cache file do not lock it. Each reads the file
+  again before it writes, so it keeps what others wrote, but two that write at the
+  same moment can lose one entry. A cache that cannot be written costs a start next
+  time.
+- The fingerprint hashes secret values with SHA-256, which is fast: a secret short
+  enough to guess could be found from the file, which only its owner can read.
 - OAuth registers through RFC 7591 or takes a client id; it does not publish a
   Client ID Metadata Document, which needs an HTTPS address of its own.
 - The client opens a GET stream of its own only to hear an older server
@@ -451,6 +557,20 @@ OAuth follows these, read on 2026-10-30:
   which checks the metadata's `resource` and issuer, the same way.
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp) signs in through the
   browser and offers `--callback-port` for a client registered in advance.
+
+Loading follows these, read on 2026-12-04:
+
+- MCP specification 2026-07-28: [caching](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching),
+  SEP-2549's `ttlMs`, freshness from the time a page arrives and `0` when absent,
+  and `cacheScope` `public` or `private`. Neither the spec nor the SEP says
+  anything about keeping a list across restarts; that is the client's choice.
+- Claude Code: [MCP tool search](https://code.claude.com/docs/en/mcp) with
+  `ENABLE_TOOL_SEARCH` `auto` and `auto:N`, the per-server `alwaysLoad`, servers
+  connected in parallel, and `MCP_DISCOVERY_CACHE`, which serves a remote server's
+  cached tools and connects it on the first call.
+- Codex: [MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli),
+  where `features.mcp_lazy_stdio_startup` starts an optional stdio server on its
+  first tool call when a cached tool list exists.
 
 A stdio server's environment follows these, read on 2026-10-27:
 
