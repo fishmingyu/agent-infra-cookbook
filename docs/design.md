@@ -87,7 +87,7 @@ crossings are where trust changes or an invariant must hold:
 | A tool into the world | Public addresses, sandbox policy, the domain proxy, workspace paths and protected files | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/), [tools/files.py](../agent/tools/files.py) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
 | Other processes and servers | Timeouts, retries, cancellation, unreadable answers; requests an A2A server receives; a harness's events, the session id it reports before that id goes onto a command line, and the first word of a reviewer's answer | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/), [ext/agents/a2a.py](../agent/ext/agents/a2a.py), [ext/orchestration/harness.py](../agent/ext/orchestration/harness.py), [ext/orchestration/integrate.py](../agent/ext/orchestration/integrate.py) |
-| Files and options | tools.json, models.json, .mcp.json, the MCP tool cache, task files, an orchestrator's tasks and its record, CLI options | the loaders that read them |
+| Files and options | tools.json, models.json, .mcp.json, the MCP tool cache, task files, an orchestrator's tasks, its record and its file of asks, CLI options | the loaders that read them |
 
 Arguments from Python code inside these boundaries are not type-checked again;
 type hints document them. A setting is still checked when a wrong value would
@@ -265,7 +265,11 @@ once on threads, and every decision is made in the calling thread: after a
 completed turn it asks git which paths differ from the task's starting commit,
 holds them against the task's `writes`, and commits, sends the task back or
 refuses it. Its record holds a task's start and its end; the turns stay in
-each worker's own log. [`integrate()`](reference/merge-queue.md) then takes the branches of
+each worker's own log. A worker reaches the orchestrator through one command,
+[`ask`](reference/worker-asks.md), which is a file both sides append to: the
+worker's process writes a question and ends its turn, and the calling thread
+parks the task, frees its place, and sends the answer as the next turn's
+prompt. [`integrate()`](reference/merge-queue.md) then takes the branches of
 the tasks that are done, one at a time and in the calling thread: a review by
 another harness in a new session, a merge into a branch of the queue's own
 that is committed only once the paths it changes are the task's `writes` and
@@ -397,6 +401,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Dispatch verified dependent work | `swarm_dispatch.Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Drive an outside harness as a worker | [`Worker(harness, cwd, log)`](phase27-orchestration.md) with `ClaudeCode`, `Codex` or `Scripted`, its `send()`, `interrupt()` and `recover()`; `drive()` for one turn | One process for each turn, the prompt on standard input; only a final event completes a turn; keep the session id the harness reports and resume it; interrupt the whole process group; never start a turn while the end of any turn in the log is unknown |
 | Run tasks on one repository, a worker for each | [`run_tasks(tasks, repo, root, worker, record)`](reference/worker-tasks.md) with `Task` and `read_tasks()`; `on_change` for each turn that starts and each task that ends | A worktree and a branch for each task; after every completed turn, hold the paths that differ from the task's starting commit against its `writes`, and commit only when none is outside; never merge into the branch the repository has checked out; write a task's start and its end to the record before going on |
+| Let a worker ask and go on from the answer | [`Asks(file)`](reference/worker-asks.md) with `mcp()`, `program()` and `env()` for the harness, `answer()` for the host, and `run_tasks(asks=...)` | The worker asks and ends its turn; park the task and free its place; send the answers as the next prompt in the same session; mark an answer delivered only once that turn completed; compare paths only after a turn with nothing asked |
 | Merge the branches of tasks that are done | [`integrate(tasks, repo, root, worker, check)`](reference/merge-queue.md) with `review` for a reviewer's `Worker`; `on_change` for each station and each end | One candidate at a time; run the check on the merge before it is committed, and reset the queue's worktree before each merge; send what stopped a candidate to its owner's session, never repair it; hold the paths each merge changes against the task's `writes`; merge into the queue's branch only, never into the one the repository has checked out; a review starts a new session each time |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 | Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive` or a MAP-Elites `Elites` grid, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files, the lineage and the ledger in `hidden`, under a sandbox that can hide them; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |

@@ -9,8 +9,9 @@ The orchestrator here is not an agent. It is standard-library code that starts
 processes, reads their events and keeps a log. This chapter starts with one
 worker: how to drive a harness for a turn and know how the turn ended. Then
 it runs [several workers on one repository](#several-workers-on-one-repository),
-each in a checkout of its own, and brings their branches together through
-[a merge queue](#a-merge-queue).
+each in a checkout of its own, brings their branches together through
+[a merge queue](#a-merge-queue), and lets [a worker ask](#a-worker-that-asks)
+a question it cannot settle and go on from the answer.
 
 ## The question
 
@@ -377,7 +378,8 @@ results = run_tasks(read_tasks("tasks.json"), "/path/to/repo", "/path/to/worktre
 
 `run_tasks()` returns a `Result` for each task: `done` with the branch's
 commit, `refused` with the paths that are not the task's, `failed` with an
-error, or `waiting` for a task that never started. The
+error, `asked` for one whose worker [waits for an answer](#a-worker-that-asks),
+or `waiting` for a task that never started. The
 [reference](reference/worker-tasks.md) lists every field.
 
 ### What a worktree keeps apart
@@ -397,16 +399,17 @@ main checkout never see them half done.
 
 ### The files a task may write
 
-After a turn that completed, the orchestrator stages everything in the
-task's worktree and asks git which paths differ from the commit the task
-started from. That covers a file the harness edited, added, deleted or
-committed itself. Each path is held against `writes`:
+After a turn that completed, the orchestrator asks git which paths in the
+task's worktree differ from the commit the task started from. That covers a
+file the harness edited, added, deleted or committed itself. Nothing is
+staged for the look, so a worker that is sent back finds its worktree as it
+left it and can undo a change with git. Each path is held against `writes`:
 
 | What changed | The task |
 | --- | --- |
-| Only paths `writes` covers | is committed on its branch and is `done` |
+| Only paths `writes` covers | is committed on its branch and is `done`; a worktree its harness moved to another branch fails the task instead |
 | Another path, and tries are left | goes back to its worker: the next prompt, in the same session, names those paths |
-| Another path, after `tries` turns (2) | is `refused`; nothing is committed, and the worktree stays for a person to read |
+| Another path, after `tries` looks (2) | is `refused`; the orchestrator commits nothing, and the worktree stays for a person to read |
 | Nothing, because the turn did not complete | is `failed`, with the turn's status and error |
 
 The check runs after the turn, so it finds a change and does not prevent one.
@@ -616,6 +619,153 @@ candidate's is, and a call raises when it fails: it has no worker to go back
 to. The
 [reference](reference/merge-queue.md) has the rest.
 
+## A worker that asks
+
+The worker on the travel total does not know which currency the total uses.
+The harness cannot ask Kim: nothing goes in while a turn runs, and Kim may
+answer in three hours. Holding a process open until then keeps a place under
+the cap for a worker that does nothing. How does a worker put a question to
+someone outside its turn, and how does the answer reach it?
+
+The orchestrator offers the worker one command, `ask`. It writes the question
+to a file and tells the model to end its turn. The orchestrator then parks
+the task: no process runs for it, and its place goes to another task. When
+the answer is in the file, the worker's next turn, in the same session, has
+the answer as its prompt.
+
+### Run it offline
+
+```bash
+uv run python -m examples.78_call_orchestrator
+```
+
+```text
+travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell
+first run, one harness at a time:
+  start travel-total
+  travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?
+  start meals-total
+  meals-total asked kim and ended its turn (meals-total-1): Does a tip count as a meal?
+  start lodging-total
+  done lodging-total
+  -> travel-total asked, meals-total asked, lodging-total done
+no harness runs, and asks.jsonl holds what was asked; Kim answers:
+  travel-total-1: US dollars, two decimals.
+  meals-total-1: Yes, a tip is part of the meal.
+second run, on the same record:
+  wake travel-total in its session, with the answer to travel-total-1
+  done travel-total
+  wake meals-total in its session, with the answer to meals-total-1
+  done meals-total
+  -> travel-total done, meals-total done, lodging-total done
+travel-total: 2 turns, the second resumes session-1 with the prompt:
+  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US dollars, two decimals.
+```
+
+One harness runs at a time here. Travel asked and ended its turn, so meals
+started in its place, and lodging in the place meals left. The first run then
+returned: nothing ran, and two questions waited in one file. After Kim's
+answers the second run started no task anew. It sent each parked worker one
+more turn, in the session the worker already had.
+
+### Set it up
+
+```python
+import json
+
+from agent.ext.orchestration.ask import Asks
+from agent.ext.orchestration.harness import Codex, Worker
+from agent.ext.orchestration.tasks import read_tasks, run_tasks
+
+asks = Asks("state/asks.jsonl")
+
+def worker(task, directory):
+    server = asks.mcp(task.name)  # the command and arguments of this worker's MCP server
+    args = ["-s", "workspace-write",
+            "-c", f"mcp_servers.orchestrator.command={json.dumps(server['command'])}",
+            "-c", f"mcp_servers.orchestrator.args={json.dumps(server['args'])}",
+            "-c", 'mcp_servers.orchestrator.default_tools_approval_mode="approve"']
+    return Worker(Codex(args=args), directory, f"state/{task.name}.jsonl", timeout=1800)
+
+def run():
+    return run_tasks(read_tasks("tasks.json"), "/path/to/repo", "/path/to/worktrees", worker,
+                     "state/record.jsonl", asks=asks)
+
+for result in run().values():
+    for ask in result.asks:  # of the tasks that are `asked`
+        if ask.answer is None:  # one answered on an earlier run waits to be sent, and takes no second answer
+            asks.answer(ask.id, input(f"{ask.worker} asks {ask.to}: {ask.question}\n> "))
+run()  # each parked worker goes on from its answer
+```
+
+`run_tasks()` can be called again whenever an answer has arrived. A host that
+can answer at once does it in `on_change`, which hears a task that is parked,
+and the worker goes on in the same call. An answer written from another
+thread or process while the call runs is found within a tenth of a second,
+and wakes its task as soon as a place is free.
+
+Keep the file of asks outside every worktree: a file inside one would be
+listed among the task's changed paths. For the program form, give it a
+directory of its own, since the harness's sandbox must let the model's shell
+write there. That layout was not run against a CLI; the one run had the file
+inside the worker's directory.
+
+### One command, offered two ways
+
+| | As an MCP tool | As a program |
+| --- | --- | --- |
+| The harness is given | a server when it starts: `asks.mcp(name)` | a command line in its prompt or in a skill: `asks.program(name)` |
+| The model learns of it from | the tool's description, in the tool list its harness gives it | what the prompt or the skill says |
+| It runs | as a process the harness starts, outside the sandbox of the model's shell commands | in the model's shell, inside that sandbox, which must let it write the file of asks: its directory is one more writable root |
+| What can stop it | the harness's approval for MCP tools | the harness's rules for shell commands |
+
+Both write the same line to the same file, and both answer the model with the
+same sentence: the question is recorded, end your turn, the answer will be
+your next prompt. The program also reads the file and the worker's name from
+the variables `ORCHESTRATOR_ASKS` and `ORCHESTRATOR_WORKER`, set with
+`env=asks.env(name)`, so that one skill serves every worker. A harness may
+keep its own variables from the commands its model runs; `asks.program(name)`
+carries both as options instead. Everything after the options is the
+question, quoted or not; before it, an option the program does not know is
+refused with exit code 2.
+
+`to` is a name for the host to route by: a person, or another worker whose
+answer the host fetches. `run_tasks()` does not read it.
+
+### Parked, then woken
+
+| When | The task |
+| --- | --- |
+| A turn completes and its worker has an ask whose answer it was not sent | is `asked`: its place is free, and its paths are not compared yet |
+| Every ask of a parked task has an answer | gets a turn before any new task starts, once a place is free; the answers are the prompt |
+| That turn completes | has its answers marked delivered; it is parked again if it asked again, and its paths are compared if not |
+| That turn does not complete | is `failed`; the answers are not delivered |
+| Nothing runs and no parked task has its answers | stays `asked`, and `run_tasks()` returns |
+
+A turn that ends in a question is not a try: `tries` counts the times a task's
+paths were compared. On a later call with the same record and the same file of
+asks, a task that had asked is not sent its prompt again. It is parked from
+the start, which `on_change` hears, and goes on from its answers before any
+new task starts. The record and the file of asks belong together: a call
+whose asks hold a question under the name of a task its record has not started
+raises `ValueError`.
+
+### The file of asks
+
+One JSON line for each question, each answer and each answer delivered:
+
+```json
+{"ask": "travel-total-1", "worker": "travel-total", "to": "kim", "question": "Which currency does the travel total use?"}
+{"ask": "travel-total-1", "answer": "US dollars, two decimals."}
+{"ask": "travel-total-1", "delivered": true}
+```
+
+Workers append to it from their own processes. Each write locks the file
+from its read on, so two commands of one turn that ask at once get a number
+each. An answer is written by whoever calls `asks.answer()`, and a second
+answer to one question is refused. The [reference](reference/worker-asks.md)
+has the rest.
+
 ## Checked against the CLIs
 
 The merge queue ran with the scripted harness only: no review turn and no
@@ -641,6 +791,25 @@ codex-cli 0.171.0:
   `KeyboardInterrupt` with the turn `interrupted` in the log, and a resume
   after that. Only Codex was run this way. What changed in the driver after
   those turns is checked by the offline tests alone.
+- **Codex, asking.** Two turns each way ran through `Worker` on 2026-12-04.
+  With the MCP server given as `-c mcp_servers.orchestrator.command=...` and
+  `...args=[...]` alone, the question did not reach the file: the model
+  reported that the call needed approval and that the session gave none. With
+  `-c mcp_servers.orchestrator.default_tools_approval_mode="approve"` the
+  question reached the file, in the read-only sandbox and to a file outside
+  the worker's directory, and the turn completed. The second turn resumed the
+  same session with the answer as its prompt and used it. As a program with
+  its options, in `-s workspace-write` with the file inside the worker's
+  directory, both turns went the same way. In the read-only sandbox the
+  program could not write the file. On this machine Codex is configured with
+  `shell_environment_policy.inherit = "core"`, and the program run without its
+  options found neither variable in the model's shell. These turns ran
+  before the program locked the file and before it read everything after the
+  options as the question. Both are checked by the offline tests alone.
+- **Claude Code, asking.** `--help` says `--mcp-config` loads MCP servers
+  "from JSON files or strings" and does not give the shape. A project's
+  `.mcp.json` holds each entry under `{"mcpServers": {"orchestrator": ...}}`.
+  Neither that shape for the option nor a turn was checked.
 - **Claude Code.** `claude -p --output-format stream-json --verbose` read the
   prompt from standard input and printed `system`/`init`, `assistant` and
   `result`. Both accounts available in that shell were refused by the API, so
@@ -715,8 +884,9 @@ relying on it.
   write outside it, and ports, caches, databases and credentials are the
   host's. Nothing sets a worktree up: files git does not track are missing.
 - The check of `writes` reads what git sees in the task's worktree, after the
-  turn. A file git ignores is not compared, and a harness that commits to
-  another branch or writes into another worktree is not noticed.
+  turn. A file git ignores is not compared, and a harness that writes into
+  another worktree is not noticed. A commit the harness made itself stays on
+  the task's branch when the task is refused.
 - A task's commit and the merges before it are made with the repository's own
   git identity, configuration and hooks. What git refuses fails the task.
 - Worktrees and branches are never removed, and no branch is merged into the
@@ -724,7 +894,19 @@ relying on it.
 - One orchestrator owns a record. Nothing fences a second one on the same file.
 - A Ctrl+C in the thread that called `run_tasks()` interrupts the turns that
   run and is raised once they have ended. Their tasks stay `started` in the
-  record.
+  record. One that arrives while git makes a worktree can leave a branch the
+  record does not hold; the task then fails with git's message until that
+  branch and its directory are removed.
+- Anything that can write the file of asks can ask under any worker's name or
+  answer, or hold its lock and keep every other writer waiting. The file holds
+  questions and answers as text.
+- Nothing stops a worker that asks in every turn: an ask is not a try, and no
+  count ends the task.
+- Nothing makes a model end its turn after it asked. Work it does in the same
+  turn stays in its worktree and is compared once it ends a turn with nothing
+  asked.
+- An answer is not checked, and nothing routes a question: fetching another
+  worker's answer, or a person's, is the host's.
 - The queue runs one harness and one check at a time, reviews included.
 - A review is a model's reading. Its answer is parsed for one word; nothing
   checks its reasons, and a reviewer started with write access can change the
@@ -743,8 +925,7 @@ relying on it.
   before every merge, files there that git does not track are removed, ignored
   ones excepted. A directory in its place that the queue did not make is not
   reset: the call raises.
-- A worker that asks the orchestrator a question and passing one conversation
-  between harnesses are not built yet.
+- Passing one conversation between harnesses is not built yet.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
 implementation, [76_drive_harness.py](../examples/76_drive_harness.py) for the
@@ -752,7 +933,10 @@ example and [test_harness_driver.py](../tests/test_harness_driver.py) for the
 contract. For the tasks, read
 [tasks.py](../agent/ext/orchestration/tasks.py),
 [77_isolate_workers.py](../examples/77_isolate_workers.py) and
-[test_harness_tasks.py](../tests/test_harness_tasks.py). For the merge queue,
+[test_harness_tasks.py](../tests/test_harness_tasks.py). For a worker's
+questions, read [ask.py](../agent/ext/orchestration/ask.py),
+[78_call_orchestrator.py](../examples/78_call_orchestrator.py) and
+[test_harness_asks.py](../tests/test_harness_asks.py). For the merge queue,
 read [integrate.py](../agent/ext/orchestration/integrate.py),
 [79_merge_queue.py](../examples/79_merge_queue.py) and
 [test_harness_integrate.py](../tests/test_harness_integrate.py).
