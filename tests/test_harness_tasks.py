@@ -301,3 +301,18 @@ def test_add_worktree_refuses_a_branch_that_exists_and_outside_a_repository(tmp_
         add_worktree(repo, tmp_path / "two", "travel", head)
     with pytest.raises(OSError, match="git rev-parse"):
         run_tasks([Task("a", "Go.")], tmp_path, tmp_path / "worktrees", Workers(tmp_path), tmp_path / "r.jsonl")
+
+
+def test_a_tag_with_a_tasks_name_is_not_taken_for_its_branch(tmp_path, repo):
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED]],
+                      export=[[STARTED, writes("export.py"), COMPLETED]])
+
+    def tag(result):  # once the branch travel is there, a tag of its name on the commit main has
+        if (result.task, result.status) == ("travel", "running"):
+            git(repo, "tag", "travel", "main")
+
+    results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
+                                   Task("export", "Add export.py.", ("export.py",), ("travel",))], workers,
+                  on_change=tag)
+    assert [result.status for result in results.values()] == ["done", "done"]
+    assert (tmp_path / "worktrees" / "export" / "travel.py").exists()  # the branch was merged, not the tag
