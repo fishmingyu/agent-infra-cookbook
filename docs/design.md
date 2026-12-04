@@ -87,7 +87,7 @@ crossings are where trust changes or an invariant must hold:
 | A tool into the world | Public addresses, sandbox policy, the domain proxy, workspace paths and protected files | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/), [tools/files.py](../agent/tools/files.py) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
 | Other processes and servers | Timeouts, retries, cancellation, unreadable answers; requests an A2A server receives; a harness's events, and the session id it reports before that id goes onto a command line | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/), [ext/agents/a2a.py](../agent/ext/agents/a2a.py), [ext/orchestration/harness.py](../agent/ext/orchestration/harness.py) |
-| Files and options | tools.json, models.json, .mcp.json, the MCP tool cache, task files, CLI options | the loaders that read them |
+| Files and options | tools.json, models.json, .mcp.json, the MCP tool cache, task files, an orchestrator's tasks and its record, CLI options | the loaders that read them |
 
 Arguments from Python code inside these boundaries are not type-checked again;
 type hints document them. A setting is still checked when a wrong value would
@@ -259,6 +259,14 @@ the host's word, which a turn that recorded no id always needs.
 The log is one worker's transcript: claims, revisions and outboxes stay with the
 Board, the swarm dispatch bridge and the child journal.
 
+[`run_tasks()`](reference/worker-tasks.md) puts several such workers on one git
+repository. Each task gets a worktree and a branch, at most `cap` turns run at
+once on threads, and every decision is made in the calling thread: after a
+completed turn it asks git which paths differ from the task's starting commit,
+holds them against the task's `writes`, and commits, sends the task back or
+refuses it. Its record holds a task's start and its end; the turns stay in
+each worker's own log.
+
 ## Three views of one run
 
 | View | Purpose | Lifetime |
@@ -382,6 +390,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
 | Dispatch verified dependent work | `swarm_dispatch.Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Drive an outside harness as a worker | [`Worker(harness, cwd, log)`](phase27-orchestration.md) with `ClaudeCode`, `Codex` or `Scripted`, its `send()`, `interrupt()` and `recover()`; `drive()` for one turn | One process for each turn, the prompt on standard input; only a final event completes a turn; keep the session id the harness reports and resume it; interrupt the whole process group; never start a turn while the end of any turn in the log is unknown |
+| Run tasks on one repository, a worker for each | [`run_tasks(tasks, repo, root, worker, record)`](reference/worker-tasks.md) with `Task` and `read_tasks()`; `on_change` for each turn that starts and each task that ends | A worktree and a branch for each task; after every completed turn, hold the paths that differ from the task's starting commit against its `writes`, and commit only when none is outside; never merge into the branch the repository has checked out; write a task's start and its end to the record before going on |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 | Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive` or a MAP-Elites `Elites` grid, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files, the lineage and the ledger in `hidden`, under a sandbox that can hide them; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |
 
