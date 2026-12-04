@@ -1574,6 +1574,22 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
 
 
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")
+def test_own_agent_worker_example_runs_this_package_for_two_turns_in_one_session(capsys):
+    from importlib import import_module
+    import_module('examples.81_own_agent_worker').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'turn 1: Compute 2 + 3.',
+        '  tool: add',
+        '  message: 5',
+        '  completed, exit code 0: 5',
+        'turn 2: Add 3 to the previous result.',
+        '  tool: add',
+        '  message: 8',
+        '  completed, exit code 0: 8',
+        'one session for both turns: True']
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs process groups")
 def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_first_one_the_turn_it_missed(capsys):
     from importlib import import_module
     import_module('examples.80_switch_harnesses').main()
