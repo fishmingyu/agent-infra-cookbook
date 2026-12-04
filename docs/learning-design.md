@@ -16,12 +16,12 @@ The Agent Lab helps Python developers build a mental model before following a
 runtime's implementation. Each lesson links to its chapter and code on GitHub;
 neither is a prerequisite to the lesson.
 
-## Ten stages, one report assistant
+## Eleven stages, one report assistant
 
-The [learning path](learning-path.md) lists the course's lessons, its core path and its deep dives, in ten
+The [learning path](learning-path.md) lists the course's lessons, its core path and its deep dives, in eleven
 stages: the basic agent, context and memory, extensions, safety and permissions, tools at scale, multi-agent work,
-long-running work, coding agents, evaluation and cost, and self-improvement. Every core lesson's prerequisites are
-also core lessons and occur earlier in the course. Tools at Scale is the one stage with no core lesson: Tool search,
+long-running work, coding agents, evaluation and cost, orchestration, and self-improvement. Every core lesson's prerequisites are
+also core lessons and occur earlier in the course. Orchestration has only deep dives so far, and Tools at Scale has no core lesson either: Tool search,
 Programmatic tools and Async tools cut what a request carries and how long the model waits, and a reader who skips
 the deep dives goes from Prompt Injection to Subagents.
 Prerequisites set the order of the course; a lesson's page does not list them, and none is an access gate.
@@ -474,7 +474,7 @@ lesson about it, so every lesson has a place on the map; the parts of a unit
 share its number.
 
 The map also grows the way the course does, from one request to the whole
-runtime. An axis on its right, the ten stages as numbered nodes on one line and All at its end, draws it as
+runtime. An axis on its right, the eleven stages as numbered nodes on one line and All at its end, draws it as
 it stands after a stage, and fills the node of every stage reached: the parts added by then, in the places they have on
 the whole map so nothing moves, the lines between them and the tabs of the
 lessons taught by then. A part the stage adds has an accent outline, one it
@@ -587,8 +587,8 @@ identical architecture.
 ### Lessons with resources
 
 These lessons carry `resources`: Retries, Prompt Caching,
-Search Indexes, Isolation Levels, Programmatic Tools, Async Tools, Workspace Layers, every lesson of Multi-Agent and
-of Self-Improvement, those of Long-Running Work but Tracing, and those of Evaluation and Cost but Shared Budget.
+Search Indexes, Isolation Levels, Programmatic Tools, Async Tools, Workspace Layers, every lesson of Multi-Agent, of
+Orchestration and of Self-Improvement, those of Long-Running Work but Tracing, and those of Evaluation and Cost but Shared Budget.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -617,10 +617,24 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 42 · Outcomes | A clean starting folder, the grading rule, six trials, five not passed, told apart by their records, and the token budget's check before a request, with the example's numbers | A flow figure: the answer passes its text check before the grader inspects the folder. |
 | 43 · Resolved | A task as an instance: the issue, the snapshot and the hidden tests; four agents and what each grader made of them; five coding benchmarks, how each grades and what went wrong | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
 | 44 · Final state | The harness, the getter, the evaluator and its checkpoints, named before the figure; the scores of the null agents and a shortcut; OSWorld, τ-bench and AndroidWorld side by side; a checklist for reading a headline score, with the harness and the provider as variables | A flow figure: the trial's amounts drawn, the agent's moves, the folder read back as JSON and checked, and the infeasible task answered without a change. |
-| 46 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorized answer that passes only the search split is rejected on held-out tasks. |
-| 47 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
-| 48 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
-| 49 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
+| 47 · Drive a harness | An orchestrator over two workers, each a harness with its own Loop, Tools and Session; two turns of Codex as two processes, their events, and the log under them; five ways a turn ends on one scale of time, with the example's six turns; four ways to drive a harness side by side | The optional Run trace plays the example's six turns on one session. |
+| 48 · Isolate workers | Four tasks as git draws their branches, each with the file it may write; the four over time in two places; what git lists after a turn beside what the task allows; a lock, a worktree and a container side by side | The optional Run trace starts, sends back and commits the four tasks. |
+| 49 · Call the orchestrator | A question's way from a worker to a person and back, with the example's words; the one command as an MCP tool and as a program, writing one file; three tasks over time in one place, two of them parked | The optional Run trace parks two workers and wakes them with the answers. |
+| 50 · Verify and integrate | July's rows against the three branches' totals, each passing alone and failing merged; what the owner's session holds beside what a reviewer is sent; three candidates at the queue's stations over two tries; what each station sends an owner, with the example's prompt; the queue's branch as git draws it beside main and the tasks' branches | The optional Run trace takes the three branches through the queue: one rejected by the reviewer, one stopped by the check on the merge. |
+| 51 · Switch harnesses | The orchestrator's record of six turns beside the two harnesses' sessions; turn by turn, who was asked, what the prompt carried, its size and each harness's cursor; the three prompts a question can become, with the example's turns | The optional Run trace plays the six turns, and shows what each session holds beside the record. |
+| 52 · Optimize the prompt | What may change and what decides; the lineage file; how others gate a rewritten prompt | A flow figure: a rule the model proposes is kept, and a memorized answer that passes only the search split is rejected on held-out tasks. |
+| 53 · Skills from experience | A SKILL.md drafted from a graded run; what keeps a bad skill out | A flow figure: one skill admitted after a held-out replay and approval, none drafted from a false success, one refused for a regression. |
+| 54 · Evolve a program | AlphaEvolve's four parts in this runtime; a MAP-Elites grid against an open archive on a route past a wall, with the grid's feature map apart from the floor and the same grid on other axes; FunSearch, AlphaEvolve and their kin: what each evolves, how its evaluator earns trust and what it keeps as parents; research agents and what decides what they keep | A time axis: proposals graded in the sandbox, the best kept, the winner checked on held-out instances, and an exploit caught by exact arithmetic. |
+| 55 · An agent that edits itself | Which claims of recursive self-improvement hold up | An archive tree grows: children edit a copy of the agent's tool, and a lookup of the grader's answers and an edit to its task file fail where the sandbox hides it. |
+
+The Orchestration lessons are written as sections with a still picture each, a **sketch**
+(`book/learn/sketches.mjs`): a heading and the line beside it, a sentence or two that leads to the picture, the
+picture, and under a choice what it gives and what it costs. Their subject stands outside the runtime, so a sketch
+has signs the flow figures have none for: a harness under its maker's mark, a process with the lines it prints, a
+file, a git branch, a person. Each section takes the form its content has. Parts that stand over one another are
+boxes and lines, with the orchestrator on top; turns and tasks over time are rows on one scale; choices are numbered
+panels side by side, and the one the lesson builds is marked. Every value in a sketch is its example's, and
+`tests/book_sketches.test.mjs` checks them against the example's pinned output.
 
 A lesson's title is its topic. The line under it, its summary, is one plain
 sentence with its stop, short enough to stand on one line beside the title: what

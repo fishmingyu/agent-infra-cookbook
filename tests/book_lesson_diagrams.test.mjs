@@ -16,11 +16,11 @@ test("lessons with resources render their readings and diagrams", () => {
   assert.deepEqual(readings.map(lesson => lesson.id),
     ["retries", "caching", "indexes", "isolation", "mcp-loading", "program", "async", "subagents", "swarm", "handoffs",
       "coordination", "teams", "remote-agents", "planning", "durable", "approvals", "steering", "always-on", "layers", "eval", "trajectory", "resolved",
-      "final-state", "optimize", "experience", "evolve", "self-edit"]);
+      "final-state", "harness", "workers", "ask", "integrate", "switch", "optimize", "experience", "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
-    if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-specimen"/);
+    if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
     // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
     else {

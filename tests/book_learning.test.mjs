@@ -78,7 +78,12 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("always-on")).id, "tracing");
   assert.equal(nextLesson(lessons, lesson("tracing")).id, "workspace");
   assert.equal(lesson("tracing").group, "long-running");
-  assert.equal(nextLesson(lessons, lesson("budget")).id, "optimize");
+  assert.equal(nextLesson(lessons, lesson("budget")).id, "harness");
+  assert.equal(nextLesson(lessons, lesson("harness")).id, "workers");
+  assert.equal(nextLesson(lessons, lesson("workers")).id, "ask");
+  assert.equal(nextLesson(lessons, lesson("ask")).id, "integrate");
+  assert.equal(nextLesson(lessons, lesson("integrate")).id, "switch");
+  assert.equal(nextLesson(lessons, lesson("switch")).id, "optimize");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");
   assert.equal(nextLesson(lessons, lesson("layers")).id, "eval");
@@ -195,9 +200,9 @@ test("the introduction counts once in progress, including saved completions", ()
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
-test("the ten stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
+test("the eleven stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 10);
+  assert.equal(groups.length, 11);
   assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],

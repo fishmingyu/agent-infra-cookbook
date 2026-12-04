@@ -26,6 +26,11 @@ import { film as resolvedFilm } from "./film-resolved.mjs";
 import { film as finalStateFilm } from "./film-final-state.mjs";
 import { film as isolationFilm } from "./film-isolation.mjs";
 import { film as layersFilm } from "./film-layers.mjs";
+import { film as harnessFilm } from "./film-harness.mjs";
+import { film as workersFilm } from "./film-workers.mjs";
+import { film as askFilm } from "./film-ask.mjs";
+import { film as integrateFilm } from "./film-integrate.mjs";
+import { film as switchFilm } from "./film-switch.mjs";
 import { film as optimizeFilm } from "./film-optimize.mjs";
 import { film as experienceFilm } from "./film-experience.mjs";
 import { film as evolveFilm } from "./film-evolve.mjs";
@@ -61,6 +66,11 @@ export const films = Object.fromEntries(
     "final-state": finalStateFilm,
     isolation: isolationFilm,
     layers: layersFilm,
+    harness: harnessFilm,
+    workers: workersFilm,
+    ask: askFilm,
+    integrate: integrateFilm,
+    switch: switchFilm,
     optimize: optimizeFilm,
     experience: experienceFilm,
     evolve: evolveFilm,

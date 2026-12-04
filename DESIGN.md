@@ -640,6 +640,21 @@ in the configuration column. Status uses text as well as semantic color.
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
   figure leaves out, with or without a figure. No section narrates the animation.
+- **Sketches:** a section of an Orchestration lesson is a heading, the line beside it, a sentence or two and a still
+  picture drawn on the page with no frame (`sketches.css`). A thing is a box filled in the color of its kind, with a
+  hairline of that color: a program with no model in it takes your code's green, a harness the model's blue under its
+  maker's mark, a file or a git branch the session's purple, a way out of the harness (an MCP server, a shell) the
+  tool's orange, and a person or a terminal the outside's gray. Names in a thing are `sm` at 600; the words under a
+  name, a line's name, a key and a row's note are `xs` in `muted`; commands, events, paths and ids are `mono` at
+  `xs`. A line is `wire` with an open arrowhead and its name beside it. Time is a row for each task on one scale: a
+  turn is a bar in the model's fill with a round sign on its end (`ok` committed, `warn` sent back, the session's
+  purple for a question), a wait a dashed hairline, a parked task a dotted one. Choices stand side by side as panels
+  parted by a dashed rule: a numbered name, a small picture on a `band` ground, then one line for what the choice
+  gives (`ok` check) and one for what it costs (`danger` cross); the panel the lesson builds has its number on
+  `accent` and a "Built here" pill on its picture. A verdict is a pill, `ok` with a check or `danger` with a cross,
+  and a station a candidate passed or failed is the same sign alone. A prompt a harness is sent is a card in the
+  model's pale fill with the harness's mark over it, and what it quotes is a `surface` line inside. A turn of a
+  conversation is a numbered square in the model's fill, or an empty outlined one when the prompt left it out.
 - **Lesson pages:** every lesson page has one scale. The title is `2xl`; the line that says what the lesson is
   about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
   only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its

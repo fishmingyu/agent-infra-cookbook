@@ -5,6 +5,7 @@ import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
+import { sketchMarkup } from "./sketches.mjs";
 import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
 import { emphasis, plain } from "./text.mjs";
 
@@ -276,6 +277,9 @@ function resource(block, id) {
     // A search the reader runs: Search Indexes' handbook, a question and an index, every chunk's score.
     case "search":
       return searchDemoMarkup();
+    // A section with a still picture of its own: its heading, a sentence or two, the picture and a note (sketches.mjs).
+    case "sketch":
+      return sketchMarkup(block);
     // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends. Their sizes are
     // the book's, not an example's, and the `note` under them says so.
     case "context":

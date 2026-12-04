@@ -1,0 +1,188 @@
+// The Orchestration lessons are written as sections with a still picture each (book/learn/sketches.mjs). What the
+// pictures draw is checked here against the examples they are taken from: the six turns of
+// examples/76_drive_harness.py, the four tasks of examples/77_isolate_workers.py in two places, the question, the
+// answer and the two runs of examples/78_call_orchestrator.py, the three candidates of examples/79_merge_queue.py and
+// the six turns of examples/80_switch_harnesses.py, in the order tests/test_examples.py pins their output.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import {
+  ASKED, ASK_RUN, BACK_PROMPT, CANDIDATES, CAP_RUN, COUNTED, ENDINGS, HELD, QUEUE_RUN, REJECTED, ROWS, STATIONS, SWITCH,
+  SWITCH_COLD, SWITCH_SESSIONS, TASKS, TRIES, TURNS, running, seen, sketchIds, sketchMarkup, totalOf,
+} from "../book/learn/sketches.mjs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const course = JSON.parse(read("book/learn/curriculum.json"));
+const lesson = (id) => course.lessons.find((entry) => entry.id === id);
+const pinned = read("tests/test_examples.py");
+// The lines a test pins as an example's output, without their quotes.
+const printed = (test) => pinned.slice(pinned.indexOf(`def ${test}`)).split("\n\n\n")[0].split("\n")
+  .map((line) => line.trim().replace(/^\[?['"]|['"],?\]?$/g, "").trim());
+// A schedule's rows as the steps an example prints: a task's first turn starts it and a later one wakes it; a turn
+// ends committed, sent back or with a question. Steps at one time are read ends first, then by row.
+const steps = (rows) => rows.flatMap(([task, segments], row) => {
+  const runs = segments.filter(([, , kind]) => kind === "run");
+  return runs.flatMap(([from, to, , , sign], at) => [[from, 1, row, `${at ? "wake" : "start"} ${task}`],
+    [to, 0, row, `${sign} ${task}`]]);
+}).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map((step) => step[3]);
+
+const LESSONS = ["harness", "workers", "ask", "integrate", "switch"];
+
+test("the five lessons are sections with a picture each, and every picture is used once", () => {
+  const blocks = LESSONS.flatMap((id) => lesson(id).resources);
+  assert.ok(blocks.every((block) => block.kind === "sketch"));
+  assert.deepEqual(blocks.map((block) => block.figure), sketchIds());
+  for (const id of LESSONS) {
+    const markup = lessonResourcesMarkup(lesson(id));
+    assert.doesNotMatch(markup, /\*\*|undefined|<table|<dl>/, id);
+    assert.equal(markup.match(/class="resource-sketch"/g).length, lesson(id).resources.length);
+  }
+  for (const block of blocks) {
+    // A heading, a line beside it, a sentence that leads to the picture, and the picture with words for it.
+    for (const key of ["title", "sub", "text"]) assert.ok(block[key], `${block.figure}: ${key}`);
+    assert.match(sketchMarkup(block), /<div class="sk" data-sketch="[a-z-]+" role="img" aria-label="[^"]{60,}">/);
+  }
+});
+
+test("a turn's five endings are the driver's statuses, and the session strip is the example's log", () => {
+  const driver = read("agent/ext/orchestration/harness.py");
+  assert.deepEqual(ENDINGS, ["completed", "failed", "interrupted", "exited", "unknown"]);
+  for (const status of ENDINGS) assert.ok(driver.includes(`"${status}"`), status);
+  assert.ok(printed("test_drive_harness_example").includes(`turns in the log: ${TURNS.join(", ")}`));
+  // The fifth turn is unknown until its process is gone, and the strip says so.
+  assert.ok(printed("test_drive_harness_example").includes("recover() -> unknown"));
+  const markup = sketchMarkup(lesson("harness").resources[2]);
+  assert.match(markup, /<small>5<\/small>unknown, then exited/);
+  // The commands and events of the turn's picture are the Codex adapter's.
+  const argv = '[self.command, "exec", *self.args, *(["resume", resume] if resume else []), "--json", "-"]';
+  assert.ok(driver.includes(argv));
+  const turn = sketchMarkup(lesson("harness").resources[1]);
+  assert.match(turn, /<code>codex exec --json -<\/code>/);
+  assert.match(turn, /<code>codex exec resume <mark>01a2…<\/mark> --json -<\/code>/);
+  for (const event of ["thread.started", "item.completed", "turn.completed"]) {
+    assert.ok(driver.includes(event) && turn.includes(`<code>${event}</code>`), event);
+  }
+});
+
+test("the branches and the two places are the example's four tasks, started and ended in the order it prints", () => {
+  const example = read("examples/77_isolate_workers.py");
+  const lines = printed("test_isolate_workers_example");
+  for (const task of TASKS) {
+    const after = task.after ? `; after ${task.after.join(", ")}` : "";
+    assert.ok(lines.includes(`task ${task.name}: writes ${task.writes}${after}`), task.name);
+  }
+  assert.match(example, /^CAP = 2\b/m);
+  assert.deepEqual(CAP_RUN.map(([task]) => task), TASKS.map((task) => task.name));
+  const said = lines.flatMap((line) => {
+    const [, verb, task] = line.match(/^(start|done|back to) (\S+?):? /) ?? [];
+    return verb ? [`${verb === "back to" ? "back" : verb} ${task}`] : [];
+  });
+  // A turn sent back goes on at once, and the example prints no line of its own for that.
+  assert.deepEqual(steps(CAP_RUN).filter((step) => !step.startsWith("wake")), said);
+  // Never more harnesses than places, and a task that comes after others starts when the last of them is done.
+  const counts = running(CAP_RUN, 14);
+  assert.deepEqual(counts, [[1, 9, 2], [9, 15, 1]]);
+  const end = (name) => Math.max(...CAP_RUN.find(([task]) => task === name)[1].map(([, to]) => to));
+  const start = CAP_RUN.find(([task]) => task === "export")[1].find(([, , kind]) => kind === "run")[0];
+  assert.equal(start, Math.max(...TASKS.at(-1).after.map(end)));
+  // What the check's picture lists is what the example's worker changed.
+  assert.ok(lines.includes("back to meals-total: it changed FORMAT.md, which is not its file"));
+  assert.ok(lines.includes("in Kim's own checkout, on main: FORMAT.md, report.py"));
+});
+
+test("the question, the answer and the one place are the example's, parked and woken in the order it prints", () => {
+  const example = read("examples/78_call_orchestrator.py");
+  const lines = printed("test_call_orchestrator_example");
+  for (const said of [ASKED.question, ASKED.answer]) assert.ok(example.includes(`"${ASKED.worker}": "${said}"`), said);
+  assert.ok(lines.includes(`${ASKED.worker} asked ${ASKED.to} and ended its turn (${ASKED.id}): ${ASKED.question}`));
+  assert.ok(example.includes("cap=1"));
+  const said = lines.flatMap((line) => {
+    const [, verb, task] = line.match(/^(start|wake|done) (\S+)/) ?? [];
+    if (verb) return [`${verb} ${task}`];
+    const asked = line.match(/^(\S+) asked kim and ended its turn/);
+    return asked ? [`asked ${asked[1]}`] : [];
+  });
+  assert.equal(said.length, 10);
+  assert.deepEqual(steps(ASK_RUN), said);
+  // One harness at a time, and none while Kim answers; a parked task stands between its two turns.
+  assert.deepEqual(running(ASK_RUN, 15), [[1, 10, 1], [10, 12, 0], [12, 16, 1]]);
+  for (const [task, segments] of ASK_RUN.slice(0, 2)) {
+    const kinds = segments.map(([, , kind]) => kind).filter((kind) => kind !== "wait");
+    assert.deepEqual(kinds, ["run", "parked", "run"], task);
+  }
+});
+
+test("the rows, the three candidates and each one's tries are the example's, at the stations it prints", () => {
+  const example = read("examples/79_merge_queue.py");
+  const lines = printed("test_merge_queue_example");
+  for (const row of ROWS) {
+    assert.ok(example.includes(`{"kind": "${row.kind}", "amount": ${row.amount}, "note": "${row.note}"}`), row.note);
+  }
+  assert.equal(example.match(/\{"kind": /g).length, ROWS.length);
+  assert.ok(lines.includes(`done, each on a branch of its own: ${CANDIDATES.join(", ")}`));
+  assert.ok(lines.includes(`check.py on each branch alone: ${CANDIDATES.map((name) => `${name} passes`).join(", ")}`));
+  // Each branch's total counts the rows of its kind; the merged check fails because one row is counted by two.
+  assert.deepEqual(CANDIDATES.map(totalOf), [360, 630, 110]);
+  assert.deepEqual([COUNTED, HELD], [1100, 1070]);
+  assert.deepEqual(ROWS.filter((row) => row.counted.length > 1).map((row) => row.note), ["hotel breakfast"]);
+  assert.ok(example.includes("'breakfast' in row['note']"));
+  // The stations a candidate reached in each try, read from the lines the example prints as the queue moves.
+  const tries = Object.fromEntries(CANDIDATES.map((name) => [name, []]));
+  for (const line of lines) {
+    const [, verb, name, , from] = line.match(/^(review|check|back to|merged) ([a-z-]+)(,.* from the (\w+):)?/) ?? [];
+    if (!verb || !tries[name]) continue;
+    const now = tries[name].at(-1);
+    if (verb === "review") tries[name].push([["review", null]]);
+    else if (verb === "check") now.splice(0, 1, ["review", true], ["merge", true], ["check", null]);
+    else if (verb === "merged") now.at(-1)[1] = true;
+    else {
+      assert.equal(now.at(-1)[0], from, line);
+      now.at(-1)[1] = false;
+    }
+  }
+  assert.deepEqual(QUEUE_RUN, Object.entries(tries));
+  assert.deepEqual(STATIONS, ["review", "merge", "check"]);
+  assert.match(example, new RegExp(`^TRIES = ${TRIES}\\b`, "m"));
+  assert.ok(QUEUE_RUN.every(([, tried]) => tried.length <= TRIES));
+  // What went back: the reviewer's answer for the first candidate, and the check's output in the last one's prompt.
+  assert.ok(lines.join(" ").includes(`back to travel-total, try 2 of ${TRIES}, from the review: ${REJECTED}`));
+  const at = lines.indexOf("meals-total: 2 turns, the second resumes session-3 with the prompt:");
+  assert.deepEqual(lines.slice(at + 1, at + 1 + BACK_PROMPT.length), BACK_PROMPT);
+  // The queue's own branch takes the three in the queue's order, and Kim's checkout moves only when she says so.
+  const merges = CANDIDATES.map((name) => `Merge branch '${name}' into queue`).join("; ");
+  assert.ok(lines.join(" ").replaceAll('"', "").includes(`on the branch queue: ${merges}`));
+  assert.ok(lines.includes("after git merge --ff-only queue in her checkout, check.py passes"));
+  assert.match(sketchMarkup(lesson("integrate").resources[4]), /<code>git merge --ff-only queue<\/code>/);
+});
+
+test("the six turns, what each prompt carried and each harness's cursor are the example's", () => {
+  const example = read("examples/80_switch_harnesses.py");
+  const lines = printed("test_switch_harnesses_example");
+  const listed = (numbers) => `${numbers.length > 1 ? "turns" : "turn"} ${numbers.join(", ")}`;
+  SWITCH.forEach((turn, at) => {
+    assert.ok(example.includes(`("${turn.to}", "${turn.question}")`), turn.question);
+    assert.ok(example.includes(`"${turn.answer}"`), turn.answer);
+    const session = `${seen(turn.to, at) ? "resumes" : "starts"} ${SWITCH_SESSIONS[turn.to]}`;
+    const carries = turn.carried.length
+      ? `${listed(turn.carried)}${turn.cut.length ? `, not ${listed(turn.cut)}` : ""}, then the question` : "the question alone";
+    assert.ok(lines.includes(`turn ${at + 1}, ${turn.to} ${session}: the prompt is ${carries}, ${turn.size} characters`), `turn ${at + 1}`);
+    // A prompt carries only turns after the harness's cursor, and with the ones left out, all of them.
+    const missed = SWITCH.map((_, number) => number + 1).filter((number) => number > seen(turn.to, at) && number <= at);
+    assert.deepEqual([...turn.cut, ...turn.carried], missed, `turn ${at + 1}`);
+  });
+  assert.equal(example.match(/^    \("(claude|codex)", /gm).length, SWITCH.length);
+  assert.ok(lines.includes(`the last turn each has seen: claude ${seen("claude", SWITCH.length)}, codex ${seen("codex", SWITCH.length)}`));
+  assert.ok(lines.includes(`with no session to resume, turn 6 would be ${SWITCH_COLD} characters`));
+  assert.match(example, /^LIMIT = 400\b/m);
+  assert.match(lesson("switch").resources[1].text, /limit of 400 characters/);
+  // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
+  const runtime = read("agent/ext/orchestration/conversation.py");
+  const cases = sketchMarkup(lesson("switch").resources[2]);
+  assert.ok(runtime.includes('CARRIED = "Turns of this conversation that you have not seen{cut}:"'));
+  assert.ok(runtime.includes('CUT = " ({count} earlier left out)"') && runtime.includes('NOW = "Your turn: {question}"'));
+  assert.ok(cases.includes("Turns of this conversation that you have not seen (1 earlier left out):"));
+  assert.ok(cases.includes("Turns of this conversation that you have not seen:"));
+  for (const turn of [5, 6]) assert.ok(cases.includes(`Your turn: ${SWITCH[turn - 1].question}`), `turn ${turn}`);
+  for (const turn of [2, 5, 6]) assert.ok(cases.includes(`turn ${turn} · ${SWITCH[turn - 1].size} characters`), `turn ${turn}`);
+});

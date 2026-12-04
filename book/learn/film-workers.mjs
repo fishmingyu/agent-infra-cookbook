@@ -1,0 +1,102 @@
+import { recorder } from "./film-kit.mjs";
+
+const WORKERS_CODE = [
+  "for task in ready(waiting):  # its `after` is done",
+  "    if len(running) == cap: break",
+  "    add_worktree(repo, directory, task.name)",
+  "    worker.send(task.prompt)",
+  "paths = changed(directory, base)  # git diff",
+  "refused = outside(paths, task.writes)",
+  "if refused: worker.send(REFUSED)  # same session",
+  "else: commit(directory)  # on the task's branch",
+];
+
+// examples/77_isolate_workers.py: four tasks on one repository, two harnesses at a time. Each task has a worktree and
+// a branch of its own and names the file it may write. What each scripted worker says, the file one of them should
+// not have touched and the order the tasks end in are the example's own.
+export const WORKERS = {
+  cap: 2,
+  contract: "FORMAT.md",
+  tasks: [
+    { name: "travel-total", writes: "travel.py", says: ["travel.py has travel_total()."] },
+    { name: "meals-total", writes: "meals.py",
+      says: ["meals.py is written, and FORMAT.md now says cost.", "FORMAT.md is as it was."] },
+    { name: "lodging-total", writes: "lodging.py", says: ["lodging.py has lodging_total()."] },
+    { name: "export", writes: "export.py", says: ["export.py prints the three totals."],
+      after: ["travel-total", "meals-total", "lodging-total"] },
+  ],
+};
+
+function workersFilm() {
+  const places = [];
+  const branches = [];
+  const f = recorder(() => ({
+    value: `${places.length} of ${WORKERS.cap} running`,
+    label: "harnesses at once",
+    detail: `${branches.length} of ${WORKERS.tasks.length} tasks done`,
+  }));
+  Object.assign(f.bars, { places, branches });
+  const [travel, meals, lodging, exported] = WORKERS.tasks;
+  const worktree = (task, note) => f.event("loop", `git worktree add -b ${task.name}`, note, { line: 2 });
+  const start = (task, note) => {
+    places.push(f.segment("tool", task.name, 1));
+    f.event("loop", `start ${task.name} · ${places.length} of ${WORKERS.cap}`, note, { line: 3 });
+  };
+  const says = (task, turn, note) => f.event("model", task.says[turn], note, { seen: true });
+  const diff = (paths, note) => f.event("loop", `git diff → ${paths.join(", ")}`, note, { line: 4 });
+  const done = (task, note) => {
+    places.splice(places.findIndex((place) => place.label === task.name), 1);
+    branches.push(f.segment("session", task.name, 1));
+    f.event("session", `commit on ${task.name} → done`, note, { line: 7, seen: true });
+  };
+
+  f.phase("A worktree each", "Each task gets a checkout and a branch of its own. Two harnesses run, and the third task waits.");
+  f.event("you", "four tasks · each names the file it may write", "Kim wrote them. The export task is after the other three.",
+    { seen: true });
+  worktree(travel, "A second checkout of the repository, on a new branch.");
+  start(travel, `Its prompt ends with the path it may change: ${travel.writes}.`);
+  worktree(meals, "Its files are a copy. What one worker edits, the other does not see.");
+  start(meals, "Both places are taken.");
+  f.event("loop", `${lodging.name} waits for a place`, "The cap is two harnesses at once. Export waits for the three totals.",
+    { line: 1 });
+
+  f.phase("Held against writes", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
+  says(travel, 0, "Its turn completed. That says the turn finished, not which files it changed.");
+  diff([travel.writes], "Every path that differs from the commit the task started from.");
+  done(travel, `${travel.writes} is the task’s file, so the change is committed on its branch.`);
+  start(lodging, "A place is free, so the next task gets its worktree and starts.");
+
+  f.phase("Sent back", "A path that is not the task’s sends it back to its worker, in the same session.");
+  says(meals, 0, "The worker also renamed a column in the file every task reads.");
+  diff([WORKERS.contract, meals.writes], `No task may write ${WORKERS.contract}.`);
+  f.event("error", `${WORKERS.contract} is not its file`, "Nothing is committed. The task has one more try.", { line: 5, seen: true });
+  f.event("loop", `back to ${meals.name}`, "The next prompt names the path, in the session that made the change.", { line: 6 });
+  says(lodging, 0, "Meanwhile the third worker finished its turn.");
+  done(lodging, `git diff listed ${lodging.writes} alone.`);
+  says(meals, 1, "Its second turn: a new process, the same session.");
+  diff([meals.writes], `${WORKERS.contract} no longer differs from the starting commit.`);
+  done(meals, "Two turns, one commit, one file.");
+
+  f.phase("After the others", "A task that needs the others’ files starts from their branches merged.");
+  worktree(exported, "The three tasks it is after are done.");
+  f.event("loop", `git merge ${exported.after.join(" ")}`, "Each branch changed a different file, so the merges do not conflict.",
+    { line: 2 });
+  start(exported, "Its worktree holds travel.py, meals.py and lodging.py.");
+  says(exported, 0, "It imports what the other workers wrote.");
+  diff([exported.writes], "Compared with the commit after the merges: the others’ files are not held against it.");
+  done(exported, "Four branches, one commit each.");
+  f.event("loop", "main is as it was", "Every change is on a task’s branch. Nothing has been merged into main.", { seen: true });
+  return { id: "workers", code: WORKERS_CODE, phases: f.phases };
+}
+
+export const film = {
+  title: "Four Tasks, Two at a Time",
+  source: "agent/ext/orchestration/tasks.py",
+  bars: [
+    { key: "places", label: "places · two harnesses at a time", capacity: 2, unit: "place" },
+    { key: "branches", label: "branches · one for each task done", capacity: 4, unit: "task" },
+  ],
+  controls: [],
+  defaults: {},
+  build: workersFilm,
+};

@@ -65,6 +65,13 @@
       "checkpoint": "For one report task, grade what the run saved, whatever its “Saved.” answer says, and check that the task’s FAIL_TO_PASS tests fail without a fix and pass with the gold one."
     },
     {
+      "id": "orchestration",
+      "label": "Orchestration",
+      "description": "Make whole harnesses that know nothing of each other work on one job, from a program that is not an agent.",
+      "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A worker that needs Kim’s answer asks, and goes on once she has answered. A merge queue brings the branches together under her check, and one conversation can move from one harness to another.",
+      "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its worker asked a question, when its branch fails the check once it is merged with the others, and when the next question goes to another harness."
+    },
+    {
       "id": "self-improvement",
       "label": "Self-Improvement",
       "description": "Let the agent propose changes to its prompt, its skills, a program and one of its own tools, and keep only what a fixed evaluator it cannot reach says is better.",
@@ -6611,6 +6618,727 @@
       ],
       "project": "Give the report job one allowance that the assistant and its workers all draw on.",
       "referenceLabel": "API reference · Shared model budget"
+    },
+    {
+      "id": "harness",
+      "group": "orchestration",
+      "title": "Drive a Harness",
+      "short": "Drive a Harness",
+      "summary": "Start a harness as a process for one turn, and read how the turn ended.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "harness-parts",
+          "title": "Orchestrator",
+          "sub": "One layer above the harness",
+          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** works one layer above: a plain program that runs **whole harnesses that know nothing of each other**, each as a **worker** in one directory, and carries everything that passes between them.",
+          "note": "The two here are Claude Code and the Codex CLI. Any harness that takes a prompt and prints its events can be a worker."
+        },
+        {
+          "kind": "sketch",
+          "figure": "harness-turn",
+          "title": "Turn",
+          "sub": "One prompt in, one process, events out",
+          "text": "The orchestrator starts the harness as a process and writes a prompt to it. The harness prints **one JSON event on each line** and exits. Its first event names its **session**, and the next turn is a new process that resumes it.",
+          "note": "The orchestrator writes the launch to its log before the process starts, and the end after the process is gone."
+        },
+        {
+          "kind": "sketch",
+          "figure": "turn-ends",
+          "title": "How a Turn Ends",
+          "sub": "Only a final event says the work is done",
+          "text": "A process can exit with code 0 and no final event, so an exit says nothing. The orchestrator gives each turn one of **five statuses**, by what it saw."
+        },
+        {
+          "kind": "sketch",
+          "figure": "drive-ways",
+          "title": "Ways to Drive a Harness",
+          "sub": "What each gives, and what it costs",
+          "text": "A process for each turn asks the least of a harness. The other ways keep something running between turns, and get a way in **while a turn runs**."
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A harness runs as **one process for each turn**: a prompt goes in, JSON events come out, and its **session id** lets the next process continue. A turn is finished only when a **final event** says so.",
+      "concepts": [
+        {
+          "title": "Exit is not done",
+          "text": "A process can exit with **code 0** and no final event. Only the harness’s **final event** says the turn finished."
+        },
+        {
+          "title": "The harness names the session",
+          "text": "The session id comes from the **harness’s events**. The orchestrator keeps it in a **log on disk**, so after a restart the next turn resumes the same session."
+        },
+        {
+          "title": "Unknown is not exited",
+          "text": "The launch is written **before the process starts**, the end after it is gone. A launch with no end means the orchestrator stopped first, and the harness **may still be running**."
+        }
+      ],
+      "source": "agent/ext/orchestration/harness.py",
+      "code": [
+        "agent/ext/orchestration/harness.py::drive",
+        "agent/ext/orchestration/harness.py::_Outcome.turn",
+        "agent/ext/orchestration/harness.py::Worker.recover"
+      ],
+      "codeSteps": {
+        "One turn": [
+          [
+            "process = subprocess.Popen(argv",
+            "stderr=errors, start_new_session=True)"
+          ],
+          "for text, whole, events, late in running.lines():",
+          [
+            "turn = outcome.turn(process.pid, running.stopped",
+            "journal.end(turn)"
+          ],
+          [
+            "if self.status is not None:",
+            "return Turn(self.status, self.session"
+          ]
+        ],
+        "Resume": [
+          "argv = harness.argv(resume)"
+        ],
+        "Interrupt": [
+          [
+            "turn = outcome.turn(process.pid, running.stopped",
+            "journal.end(turn)"
+          ],
+          [
+            "if stopped is not None:",
+            "return Turn(\"interrupted\""
+          ]
+        ],
+        "Exit is not done": [
+          [
+            "turn = outcome.turn(process.pid, running.stopped",
+            "journal.end(turn)"
+          ],
+          [
+            "how = \"an exit code that other code collected\"",
+            "f\"; its stderr ends: {stderr}\""
+          ]
+        ],
+        "A turn with no end": [
+          [
+            "journal.write({\"record\": \"launch\"",
+            "\"resume\": resume, \"prompt\": prompt}, sync=True)"
+          ],
+          [
+            "unknown = next((turn for turn in journal.turns",
+            "still be running; stop it and close the turn"
+          ],
+          [
+            "if last is None or (not gone",
+            "return last"
+          ],
+          [
+            "with _Log(self.log, number) as journal:",
+            "last, status=\"exited\""
+          ]
+        ],
+        "Ask what was done": [
+          "argv = harness.argv(resume)",
+          [
+            "if self.status is not None:",
+            "return Turn(self.status, self.session"
+          ]
+        ]
+      },
+      "codeFolds": [
+        [
+          "if not AVAILABLE:",
+          7
+        ],
+        [
+          "except BaseException:  # the line may be in the log all the same",
+          4
+        ],
+        [
+          "if ctrl_c.count:",
+          2
+        ],
+        [
+          "except Exception as error:  # whatever it is, nothing runs",
+          2
+        ],
+        [
+          "except OSError as error:\n    running.fail(error)\nfor text, whole",
+          2
+        ],
+        [
+          "except BaseException as error:  # the caller",
+          2
+        ],
+        [
+          "except BaseException:  # the adapter or the driver itself failed",
+          3
+        ],
+        [
+          "if running.error is not None:",
+          4
+        ]
+      ],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.76_drive_harness",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: one prompt, events as JSON lines",
+          "note": "Run Claude Code programmatically",
+          "href": "https://code.claude.com/docs/en/headless"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: a turn without the terminal UI",
+          "note": "Non-interactive mode",
+          "href": "https://learn.chatgpt.com/docs/non-interactive-mode"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sessions",
+        "subagents"
+      ],
+      "project": "Hand a coding harness the task of adding a travel total to the July report, then a second task in the same session.",
+      "referenceLabel": "Orchestration"
+    },
+    {
+      "id": "workers",
+      "group": "orchestration",
+      "title": "Isolate Workers",
+      "short": "Isolate Workers",
+      "summary": "Give each worker a checkout of its own and the files it may change.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "task-branches",
+          "title": "Task and Worktree",
+          "sub": "One change for one worker, in a checkout of its own",
+          "text": "A **task** is one change for one worker, and it names **the files that worker may write**. Each task gets a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
+          "note": "A task that comes **after** others starts from their commits: `export` reads the three files the other tasks wrote."
+        },
+        {
+          "kind": "sketch",
+          "figure": "worker-cap",
+          "title": "Worker Cap",
+          "sub": "How many harnesses run at once",
+          "text": "The **worker cap** is how many harnesses run at once: that many **places**. A task starts when a place is free and the tasks it comes after are done. The example has **two places**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "turn-check",
+          "title": "After a Turn",
+          "sub": "Git lists what changed, and the task says what was allowed",
+          "text": "A worktree does not stop a worker from editing any file in it. So after each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write."
+        },
+        {
+          "kind": "sketch",
+          "figure": "isolation-tiers",
+          "title": "What a Worktree Keeps Apart",
+          "sub": "Between a lock and a container",
+          "text": "A worktree separates **the repository’s files** and nothing else. A lighter way and a heavier one stand on either side of it.",
+          "note": "A new worktree holds only the files git tracks: no `.env`, no installed packages. Each is set up before its first turn."
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Each task gets **a worktree and a branch**, and names **the files it may write**. The orchestrator runs **a few harnesses at once** and, after each turn, compares what changed with what the task allowed.",
+      "concepts": [
+        {
+          "title": "One owner for each file",
+          "text": "Two tasks that write **the same file** conflict when their branches meet. A task that needs another task’s file **waits for it** and starts from its branch."
+        },
+        {
+          "title": "Shared names come first",
+          "text": "Workers that never touch the same file can still disagree about **what a column is called**. That is written down **before any worker starts**, in a file no task may write."
+        },
+        {
+          "title": "A worktree is not a sandbox",
+          "text": "It separates **the repository’s files** and nothing else. The check runs **after the turn**: it finds a change, it does not prevent one."
+        }
+      ],
+      "source": "agent/ext/orchestration/tasks.py",
+      "code": [
+        "agent/ext/orchestration/tasks.py::add_worktree",
+        "agent/ext/orchestration/tasks.py::changed",
+        "agent/ext/orchestration/tasks.py::outside",
+        "agent/ext/orchestration/tasks.py::run_tasks"
+      ],
+      "codeSteps": {
+        "A worktree each": [
+          "git(repo, \"worktree\", \"add\", \"-b\", branch, str(directory), start)",
+          [
+            "for task in [task for task in waiting if all(map(finished, task.after))]:",
+            "start(task)"
+          ]
+        ],
+        "Held against writes": [
+          [
+            "tracked = git(directory, \"diff\", \"--name-only\", \"--no-renames\", \"-z\", base)",
+            "for path in (tracked + new).split("
+          ],
+          [
+            "refused = tuple(outside(changed(work.directory, work.base), task.writes))",
+            "commit = commit_all(work.directory, task.name)"
+          ]
+        ],
+        "Sent back": [
+          "return [path for path in paths if not any(path == pattern or fnmatchcase(path, pattern)",
+          [
+            "if refused and work.checks < tries and error is None:",
+            "REFUSED.format(paths="
+          ]
+        ],
+        "After the others": [
+          [
+            "for other in merge:",
+            "git(directory, \"merge\", \"--no-edit\", \"-m\","
+          ],
+          [
+            "for task in [task for task in waiting if all(map(finished, task.after))]:",
+            "start(task)"
+          ]
+        ]
+      },
+      "codeFolds": [
+        [
+          "except BaseException:\nwith contextlib.suppress(OSError):",
+          4
+        ],
+        [
+          "if cap < 1 or tries < 1:",
+          2
+        ],
+        [
+          "def tell(result: Result) -> None:",
+          3
+        ],
+        [
+          "def end(task: Task, status: str, **fields) -> None:",
+          5
+        ],
+        [
+          "def turn(work: _Work, prompt: str",
+          4
+        ],
+        [
+          "def park(work: _Work) -> None:",
+          3
+        ],
+        [
+          "for ask in work.answers:",
+          3
+        ],
+        [
+          "if asked:\nreturn park(work)",
+          2
+        ],
+        [
+          "def answers(name: str) -> tuple:",
+          4
+        ],
+        [
+          "if asks is not None:",
+          7
+        ],
+        [
+          "for name in list(parked):",
+          5
+        ],
+        [
+          "except BaseException:\nwhile wait(running, timeout=POLL).not_done:",
+          5
+        ],
+        [
+          "for name, work in parked.items():",
+          2
+        ],
+        [
+          "for task in waiting:\nlate = [name for name in task.after",
+          4
+        ]
+      ],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.77_isolate_workers",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: parallel sessions, a worktree each",
+          "note": "Run parallel sessions with worktrees",
+          "href": "https://code.claude.com/docs/en/worktrees"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: chats in worktrees of their own",
+          "note": "Worktrees",
+          "href": "https://learn.chatgpt.com/docs/environments/git-worktrees"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "harness",
+        "swarm",
+        "layers"
+      ],
+      "project": "Split a change to the July report into four tasks that four harnesses can do without touching each other’s files.",
+      "referenceLabel": "Orchestration"
+    },
+    {
+      "id": "ask",
+      "group": "orchestration",
+      "title": "Call the Orchestrator",
+      "short": "Call the Orchestrator",
+      "summary": "A worker asks a question, ends its turn, and goes on from the answer.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "ask-path",
+          "title": "Ask",
+          "sub": "A question from a worker, for someone the orchestrator can reach",
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question, **ends its turn**, and the answer comes back as the prompt of its next turn."
+        },
+        {
+          "kind": "sketch",
+          "figure": "ask-ways",
+          "title": "One Command, Offered Two Ways",
+          "sub": "As an MCP tool, or as a program in the model’s shell",
+          "text": "The model needs a command it can call from inside its harness. The orchestrator offers the same one twice, and both write **one line to one file**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "ask-places",
+          "title": "Park and Wake",
+          "sub": "A worker that waits holds nothing",
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its place goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one place**.",
+          "note": "With no answer yet and nothing else to run, the orchestrator stops. Run again once Kim has answered, it goes on where it stopped."
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A harness reaches the orchestrator through **one command**, offered as an MCP tool or as a program. A worker that asks **ends its turn**, and the answer **resumes its session** as the next prompt.",
+      "concepts": [
+        {
+          "title": "A waiting worker holds nothing",
+          "text": "A parked task has **no process** and **no place** under the worker cap. What is kept is its worker’s **session** and the **open question**."
+        },
+        {
+          "title": "The answer is a prompt",
+          "text": "Nothing goes into a harness while a turn runs. The orchestrator **starts the next turn**, as in Drive a Harness, and the answer is what it sends."
+        },
+        {
+          "title": "One file, two ways in",
+          "text": "An ask made through the tool and one made through the program are **the same line** in the same file. Whoever answers reads all the questions in **one place**."
+        }
+      ],
+      "source": "agent/ext/orchestration/ask.py",
+      "code": [
+        "agent/ext/orchestration/ask.py::Asks.ask",
+        "agent/ext/orchestration/ask.py::Asks.answer",
+        "agent/ext/orchestration/ask.py::Ask.prompt",
+        "agent/ext/orchestration/tasks.py::run_tasks"
+      ],
+      "codeSteps": {
+        "Ask": [
+          [
+            "with self._held() as file:  # two commands of one turn",
+            "self._write(file, {\"ask\": ask.id, \"worker\": worker, \"to\": ask.to, \"question\": ask.question})"
+          ]
+        ],
+        "Park": [
+          "asked = asks is not None and asks.of(task.name)",
+          [
+            "def park(work: _Work) -> None:",
+            "tell(Result(work.task.name, \"asked\", work.directory, work.turns"
+          ]
+        ],
+        "Answer": [
+          "self._write(file, {\"ask\": id, \"answer\": text})"
+        ],
+        "Wake": [
+          "return ANSWER.format(id=self.id, question=self.question, to=self.to, answer=self.answer)",
+          [
+            "for name in list(parked):",
+            "turn(parked.pop(name), "
+          ]
+        ]
+      },
+      "codeFolds": [
+        [
+          "for name, text in ((\"to\", to), (\"question\", question)):",
+          4
+        ],
+        [
+          "if not isinstance(text, str):\nraise ValueError(\"an answer must be text\")",
+          3
+        ],
+        [
+          "if ask is None:\nraise KeyError(id)",
+          4
+        ],
+        [
+          "if cap < 1 or tries < 1:",
+          2
+        ],
+        [
+          "def tell(result: Result) -> None:",
+          3
+        ],
+        [
+          "def end(task: Task, status: str, **fields) -> None:",
+          5
+        ],
+        [
+          "if task.name not in bases:",
+          7
+        ],
+        [
+          "if refused and work.checks < tries and error is None:",
+          2
+        ],
+        [
+          "def finished(name: str) -> bool:",
+          2
+        ],
+        [
+          "for task in [task for task in waiting if all(map(finished, task.after))]:",
+          5
+        ],
+        [
+          "except BaseException:\nwhile wait(running, timeout=POLL).not_done:",
+          5
+        ],
+        [
+          "for task in waiting:\nlate = [name for name in task.after",
+          4
+        ]
+      ],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.78_call_orchestrator",
+      "reading": [
+        {
+          "source": "Codex",
+          "title": "Codex: MCP servers and their approval",
+          "note": "Model Context Protocol",
+          "href": "https://learn.chatgpt.com/docs/extend/mcp"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: MCP servers for one run",
+          "note": "Run Claude Code programmatically",
+          "href": "https://code.claude.com/docs/en/headless"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workers",
+        "mcp",
+        "skills"
+      ],
+      "project": "Let a worker on the July report ask Kim which currency the travel total uses, and go on once she has answered.",
+      "referenceLabel": "Orchestration"
+    },
+    {
+      "id": "integrate",
+      "group": "orchestration",
+      "title": "Verify and Integrate",
+      "short": "Verify and Integrate",
+      "summary": "A merge queue reviews, merges and checks one branch at a time.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "alone-together",
+          "title": "Candidate",
+          "sub": "A branch that is done, and not merged yet",
+          "text": "Isolate Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
+        },
+        {
+          "kind": "sketch",
+          "figure": "review-context",
+          "title": "Review",
+          "sub": "Another harness reads the branch, in a session of its own",
+          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
+          "note": "The check passes on this branch. A review can stop what the check has no rule for."
+        },
+        {
+          "kind": "sketch",
+          "figure": "queue-run",
+          "title": "Merge Queue",
+          "sub": "One candidate at a time, checked on the merged files",
+          "text": "The orchestrator takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "back-prompt",
+          "title": "Back to the Owner",
+          "sub": "What stopped a candidate is its owner’s next prompt",
+          "text": "The orchestrator has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "queue-branch",
+          "title": "The Queue’s Branch",
+          "sub": "The queue merges on a branch of its own",
+          "text": "`main` is checked out in Kim’s worktree, and git checks a branch out in **one worktree only**. So the queue has its own branch and worktree. `main` moves when Kim takes the queue’s branch into it."
+        }
+      ],
+      "minutes": 9,
+      "takeaway": "A merge queue takes **one candidate at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a candidate is **its owner’s next prompt**, and after the last try **a person decides**.",
+      "concepts": [
+        {
+          "title": "Passing alone is not passing together",
+          "text": "A branch holds **one worker’s change**. Two changes that are each right can be **wrong together**, and only the merge shows it."
+        },
+        {
+          "title": "A reviewer without the author’s reasons",
+          "text": "The owner’s session holds why each line is there. A reviewer in **a new session** reads the task and the diff, as the next reader of the code will."
+        },
+        {
+          "title": "Git is the queue’s record",
+          "text": "A branch with **no commit the queue’s branch lacks** is merged. Run again, the queue tries only the others."
+        }
+      ],
+      "source": "agent/ext/orchestration/integrate.py",
+      "code": [
+        "agent/ext/orchestration/integrate.py::integrate"
+      ],
+      "codeSteps": {
+        "Review": [
+          "turn = review(task, directory).send(prompt, fresh=True)",
+          "return \"\" if word.startswith(\"approve\") else answer"
+        ],
+        "Merge": [
+          "git(queue, \"merge\", \"--no-ff\", \"--no-commit\", \"-m\", message,",
+          "refused = outside(sorted(path for path in paths if path), task.writes)"
+        ],
+        "Check": [
+          "ran = run_command(check, sandbox, Policy(queue, writable=True), timeout=timeout)",
+          [
+            "output = fails()",
+            "git(queue, \"commit\", \"--quiet\", \"--no-edit\")"
+          ]
+        ],
+        "Back": [
+          "turn = owner.send(BACK[found].format(problem=problem, into=into, check=check))",
+          "return Candidate(task.name, \"held\", tries, found, problem)"
+        ]
+      },
+      "codeFolds": [],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.79_merge_queue",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: how a review works",
+          "note": "Code Review",
+          "href": "https://code.claude.com/docs/en/code-review#how-reviews-work"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: review local changes",
+          "note": "Code review",
+          "href": "https://learn.chatgpt.com/docs/code-review#review-local-changes"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workers",
+        "testloop",
+        "resolved"
+      ],
+      "project": "Put the three totals of the July report through a merge queue, with a reviewer and Kim’s check, and take the queue’s branch into main.",
+      "referenceLabel": "Orchestration"
+    },
+    {
+      "id": "switch",
+      "group": "orchestration",
+      "title": "Switch Harnesses",
+      "short": "Switch Harnesses",
+      "summary": "Each harness gets only the turns of the conversation it missed.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "two-records",
+          "title": "Two Records",
+          "sub": "The orchestrator’s record, and each harness’s own session",
+          "text": "Drive a Harness kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator keeps **each question and its answer**, whichever harness was asked.",
+          "note": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them."
+        },
+        {
+          "kind": "sketch",
+          "figure": "cursor-turns",
+          "title": "Cursor",
+          "sub": "The last turn a harness has seen",
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. The example has six turns and a limit of 400 characters of earlier turns."
+        },
+        {
+          "kind": "sketch",
+          "figure": "prompt-cases",
+          "title": "What a Prompt Carries",
+          "sub": "Three cases, by where the harness’s cursor is",
+          "text": "The same rule gives three different prompts. Which one a question becomes depends on **the harness it goes to**."
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "The orchestrator keeps **the conversation** and, for each harness, **a cursor**. A harness with a session is resumed with **only the turns it missed**; one with none gets **the turns so far, up to a limit**.",
+      "concepts": [
+        {
+          "title": "A switch loses detail one way",
+          "text": "The new harness gets **answers, not the work behind them**. Going back loses nothing: the first harness’s session still holds all it did."
+        },
+        {
+          "title": "What is left out is said",
+          "text": "Turns that do not fit the limit are **counted in the prompt**, so the harness knows the conversation is longer than what it was sent."
+        },
+        {
+          "title": "Resuming keeps the beginning",
+          "text": "A resumed session sends the model **the same beginning** as the turn before, which a prompt cache can reuse. A new session starts with a prompt no cache has seen."
+        }
+      ],
+      "source": "agent/ext/orchestration/conversation.py",
+      "code": [
+        "agent/ext/orchestration/conversation.py::Conversation.cursor",
+        "agent/ext/orchestration/conversation.py::Conversation.prompt",
+        "agent/ext/orchestration/conversation.py::Conversation.send"
+      ],
+      "codeSteps": {
+        "Record": [
+          "file.write(start + json.dumps({\"harness\": name, \"question\": question, \"answer\": turn.answer,"
+        ],
+        "Cursor": [
+          "if turn.harness == name and turn.status == \"completed\" and turn.session == held), default=0)"
+        ],
+        "Carry": [
+          "missed = [turn for turn in self.turns() if turn.number > seen and turn.status == \"completed\"]",
+          "if size + len(text) > self.limit:"
+        ],
+        "Resume": [
+          "seen = 0 if fresh else self.cursor(name)",
+          "ended = worker.send(prompt, on_event=on_event, fresh=fresh)"
+        ]
+      },
+      "codeFolds": [],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.80_switch_harnesses",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: what a resumed session restores",
+          "note": "Manage sessions",
+          "href": "https://code.claude.com/docs/en/sessions#what-a-resumed-session-restores"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: resume a non-interactive session",
+          "note": "Non-interactive mode",
+          "href": "https://learn.chatgpt.com/docs/non-interactive-mode#resume-a-non-interactive-session"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "harness",
+        "handoffs",
+        "caching"
+      ],
+      "project": "Ask Codex for a second opinion on the travel total in the middle of a Claude Code conversation, and go back with only what Claude Code missed.",
+      "referenceLabel": "Orchestration"
     },
     {
       "id": "optimize",
