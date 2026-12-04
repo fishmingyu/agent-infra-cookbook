@@ -10,7 +10,9 @@ as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file
 {"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr": line} writes to standard
 error, {"write": path, "content": text} replaces a file under the directory it was started in, making the
 directories of its path, as a harness that edits files does, {"run": [program, argument, ...]} runs a command there
-and waits for it, as a harness's shell tool does, and {"deaf": true} ignores SIGINT and SIGTERM from then on.
+and waits for it, as a harness's shell tool does, {"mcp": [program, argument, ...], "call": tool, "arguments":
+{...}} starts that MCP server over stdio and calls one tool of it, and {"deaf": true} ignores SIGINT and SIGTERM
+from then on.
 
 DIR keeps one file per session, holding the prompts it was sent, replaced whole before the turn's first event.
 New sessions are named session-1, session-2 and so on in the order they start. --resume with an id DIR does not
@@ -55,6 +57,17 @@ def open_session(home: Path, resume: str | None) -> tuple[str, list[str]]:
             number += 1
 
 
+def call_tool(server: list[str], tool: str, arguments: dict) -> None:
+    """Start an MCP server over stdio, call one tool as a harness would, and end it by closing its input."""
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "scripted", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}]
+    subprocess.run(server, input="".join(json.dumps(request) + "\n" for request in requests), text=True,
+                   capture_output=True, timeout=60)
+
+
 def main(argv: list[str]) -> int:
     script, home = Path(argv[0]), Path(argv[argv.index("--home") + 1])
     resume = argv[argv.index("--resume") + 1] if "--resume" in argv else None
@@ -91,6 +104,8 @@ def main(argv: list[str]) -> int:
             Path(step["write"]).write_text(step["content"], encoding="utf-8")
         elif "run" in step:
             subprocess.run(step["run"], capture_output=True, timeout=60)
+        elif "mcp" in step:
+            call_tool(step["mcp"], step["call"], step.get("arguments", {}))
         elif "deaf" in step:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, signal.SIG_IGN)
