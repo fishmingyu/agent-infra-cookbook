@@ -11,7 +11,8 @@ worker: how to drive a harness for a turn and know how the turn ended. Then
 it runs [several workers on one repository](#several-workers-on-one-repository),
 each in a checkout of its own, brings their branches together through
 [a merge queue](#a-merge-queue), and lets [a worker ask](#a-worker-that-asks)
-a question it cannot settle and go on from the answer.
+a question it cannot settle and go on from the answer. Last, it passes
+[one conversation between two harnesses](#one-conversation-two-harnesses).
 
 ## The question
 
@@ -766,10 +767,112 @@ each. An answer is written by whoever calls `asks.answer()`, and a second
 answer to one question is refused. The [reference](reference/worker-asks.md)
 has the rest.
 
+## One conversation, two harnesses
+
+Kim has asked Claude Code four questions about the travel total and wants a
+second opinion from Codex on the fifth. Codex has seen none of the four turns:
+they are in Claude Code's session, which only Claude Code can resume. And when
+the sixth question goes back to Claude Code, its session knows nothing of what
+Codex said. What does each harness have to be sent?
+
+The orchestrator keeps a record of its own: each turn's question and answer,
+whichever harness ran it. For each harness it knows the last turn that harness
+has seen, its cursor. A prompt then carries the turns after the cursor and the
+question.
+
+### Run it offline
+
+```bash
+uv run python -m examples.80_switch_harnesses
+```
+
+```text
+turn 1, claude starts session-1: the prompt is the question alone, 38 characters
+turn 2, claude resumes session-1: the prompt is the question alone, 20 characters
+turn 3, claude resumes session-1: the prompt is the question alone, 40 characters
+turn 4, claude resumes session-1: the prompt is the question alone, 25 characters
+turn 5, codex starts session-2: the prompt is turns 2, 3, 4, not turn 1, then the question, 471 characters
+turn 6, claude resumes session-1: the prompt is turn 5, then the question, 268 characters
+the last turn each has seen: claude 6, codex 5
+the prompt of turn 6:
+  Turns of this conversation that you have not seen:
+  Turn 5, asked of codex: Is 360 the right travel total for July?
+  Turn 5, codex answered: Yes. Both travel rows are counted, and the refund counts as -60.
+  Your turn: Note in report.py that the total was checked twice.
+with no session to resume, turn 6 would be 509 characters
+```
+
+Codex started with three of the four earlier turns: the example's limit is 400
+characters of earlier turns, the oldest turn did not fit, and the prompt said
+that one was left out. Claude Code was sent one turn, the only one it had not
+run itself.
+
+### Set it up
+
+```python
+from agent.ext.orchestration.conversation import Conversation
+from agent.ext.orchestration.harness import ClaudeCode, Codex, Worker
+
+workers = {
+    "claude": Worker(ClaudeCode(), "/path/to/repo", "state/claude.jsonl", timeout=1800),
+    "codex": Worker(Codex(args=["-s", "read-only"]), "/path/to/repo", "state/codex.jsonl", timeout=1800),
+}
+talk = Conversation("state/conversation.jsonl", workers, limit=8000)
+talk.send("claude", "Add the travel total to report.py.")
+turn = talk.send("codex", "Is that total right?")
+print(turn.answer, turn.carried, turn.cut)
+talk.send("claude", "Apply what Codex found.")
+```
+
+Each harness has a `Worker` and a log of its own, as in the first section, and
+both work in the same directory. A `Conversation` made again on the same file
+goes on from it.
+
+### What a prompt carries
+
+| The harness asked | Its prompt carries | Because |
+| --- | --- | --- |
+| ran the turn before | the question | its session holds the rest |
+| has no session | the turns so far, up to the limit, then the question | it has seen nothing |
+| has a session that is behind | the turns after its cursor, up to the limit, then the question | its session holds the earlier ones |
+
+A harness's cursor is the last turn it ran to completion in the session its
+worker holds: that turn's prompt brought what the session had missed until
+then. The record keeps each turn's session id for this. A turn that did not
+complete moves no cursor, so the next prompt to that harness carries the same
+turns again, and its own question and missing answer are carried to no one. A
+worker whose log holds no session has seen nothing, whatever the record says,
+and so has a new session whose first turn failed.
+
+The limit counts the characters of the turns carried. Whole turns are kept from
+the newest back, and the first line of the prompt says how many older ones were
+left out. A turn that is cut is not sent later: the harness's cursor moves past
+it with the turn it answers. The [reference](reference/harness-conversation.md)
+has the prompt's exact text.
+
+### Two records
+
+| | The conversation's record | A harness's session |
+| --- | --- | --- |
+| Kept by | the orchestrator, in one file | the harness, wherever it keeps sessions |
+| Holds | each turn's question and answer, and the harness asked | that harness's own turns: its prompts, tool calls, the files it read, its answers |
+| Read by | the orchestrator, for any harness | that harness alone, when it resumes |
+
+So a switch loses detail in one direction only. Codex gets Claude Code's
+answers and not the files Claude Code read to reach them; it reads them again
+if it needs them. Going back loses nothing: Claude Code's session still holds
+all it did, and gains Codex's answer.
+
+Resuming a session also sends the model the same beginning as the turn before,
+which a [prompt cache](phase6-context-engineering.md#keep-the-prefix-stable) can reuse, while a new session
+starts with a prompt no cache has seen. Whether a given CLI reuses the cache
+when it resumes was not measured here.
+
 ## Checked against the CLIs
 
-The merge queue ran with the scripted harness only: no review turn and no
-owner's second turn was run against a real CLI. `--permission-mode plan` in the queue's setup is read from
+The merge queue and the conversation between harnesses ran with the scripted
+harness only: no review turn, no owner's second turn and no switch was run
+against a real CLI. `--permission-mode plan` in the queue's setup is read from
 `claude --help`.
 
 Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
@@ -925,7 +1028,17 @@ relying on it.
   before every merge, files there that git does not track are removed, ignored
   ones excepted. A directory in its place that the queue did not make is not
   reset: the call raises.
-- Passing one conversation between harnesses is not built yet.
+- A conversation carries questions and answers as text. Tool calls, files and
+  anything else a harness's session holds are not carried, and nothing
+  summarizes the turns the limit leaves out.
+- The limit counts characters, not tokens, and a turn longer than the limit is
+  left out whole.
+- One turn of a conversation runs at a time, and nothing chooses the harness:
+  the host names it for every question. Two `Conversation` objects on one file
+  do not know of each other.
+- A turn stopped by Ctrl+C, and one whose `on_event` raised, is in its worker's
+  log and not in the conversation's record. Its harness's session holds it, and
+  no other harness is sent it.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
 implementation, [76_drive_harness.py](../examples/76_drive_harness.py) for the
@@ -939,4 +1052,8 @@ questions, read [ask.py](../agent/ext/orchestration/ask.py),
 [test_harness_asks.py](../tests/test_harness_asks.py). For the merge queue,
 read [integrate.py](../agent/ext/orchestration/integrate.py),
 [79_merge_queue.py](../examples/79_merge_queue.py) and
-[test_harness_integrate.py](../tests/test_harness_integrate.py).
+[test_harness_integrate.py](../tests/test_harness_integrate.py). For a
+conversation between harnesses, read
+[conversation.py](../agent/ext/orchestration/conversation.py),
+[80_switch_harnesses.py](../examples/80_switch_harnesses.py) and
+[test_harness_conversation.py](../tests/test_harness_conversation.py).

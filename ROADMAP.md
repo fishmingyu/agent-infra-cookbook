@@ -176,7 +176,7 @@ reference documentation, and a lesson with an authored figure.
 - [x] `run_tasks()`: workers side by side under a cap, each in a git worktree and on a branch of its own, with the paths each task may write checked after every turn, tasks that wait for others, and a record that a second run goes on from (example 77)
 - [x] `Asks` and `run_tasks(asks=...)`: a worker that calls the orchestrator through an MCP tool or a program, ends its turn, frees its place and is resumed with the answer (example 78)
 - [x] `integrate()`: a merge queue on a branch of its own, one candidate at a time, with a review by another harness in a new session, the host's check on the merge before it is committed, a stopped candidate sent back to its owner's session, and a cap on tries (example 79)
-- [ ] One conversation passed between harnesses
+- [x] `Conversation`: one conversation passed between harnesses, with the orchestrator's own record of questions and answers, a cursor for each harness, and a prompt that carries only the turns that harness missed, cut to a limit (example 80)
 
 ## Frontier harness and swarm work
 
