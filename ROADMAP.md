@@ -176,6 +176,7 @@ reference documentation, and a lesson with an authored figure.
 - [x] `python -m agent --events` and the `Cookbook` adapter: this cookbook's own agent run as a worker, one request as JSON events with its session id, and an offline example of it; a `Gemini` adapter written from the CLI's documentation
 - [x] `run_tasks()`: workers side by side under a cap, each in a git worktree and on a branch of its own, with the paths each task may write checked after every turn, tasks that wait for others, and a record that a second run goes on from (example 77)
 - [x] `Asks` and `run_tasks(asks=...)`: a worker that calls the orchestrator through an MCP tool or a program, ends its turn, frees its place and is resumed with the answer (example 78)
+- [x] A question from one worker to another: `run_tasks()` sends an ask that names a task that is done to that task's worker, as a turn in its session, and records the answer (example 82)
 - [x] `integrate()`: a merge queue on a branch of its own, one candidate at a time, with a review by another harness in a new session, the host's check on the merge before it is committed, a stopped candidate sent back to its owner's session, and a cap on tries (example 79)
 - [x] `Conversation`: one conversation passed between harnesses, with the orchestrator's own record of questions and answers, a cursor for each harness, and a prompt that carries only the turns that harness missed, cut to a limit (example 80)
 

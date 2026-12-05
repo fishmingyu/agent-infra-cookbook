@@ -812,8 +812,10 @@ carries both as options instead. Everything after the options is the
 question, quoted or not; before it, an option the program does not know is
 refused with exit code 2.
 
-`to` is a name for the host to route by: a person, or another worker whose
-answer the host fetches. `run_tasks()` does not read it.
+`to` is a name. When it names another task of the call, `run_tasks()` carries
+the question to that task's worker, as
+[a question for another worker](#a-question-for-another-worker) shows. Any
+other name is the host's: the ask stays open until `asks.answer()` is called.
 
 ### Parked, then woken
 
@@ -832,6 +834,52 @@ the start, which `on_change` hears, and goes on from its answers before any
 new task starts. The record and the file of asks belong together: a call
 whose asks hold a question under the name of a task its record has not started
 raises `ValueError`.
+
+### A question for another worker
+
+```bash
+uv run python -m examples.82_ask_a_worker
+```
+
+```text
+report is after travel-total and may ask its worker; one call, one harness at a time:
+  start travel-total
+  done travel-total
+  start report
+  report asked travel-total and ended its turn (report-1): Does travel_total() return dollars or cents?
+  send travel-total the question report-1, a turn in its session
+  travel-total answered report-1: Dollars, rounded to two decimals.
+  wake report in its session, with the answer to report-1
+  done report
+  -> travel-total done, report done
+travel-total: 2 turns, the second resumes session-1 with the prompt:
+  The worker report asks you: Does travel_total() return dollars or cents?
+  Answer in your reply. Change no file.
+asks.jsonl:
+  {"ask": "report-1", "worker": "report", "to": "travel-total", "question": "Does travel_total() return dollars or cents?"}
+  {"ask": "report-1", "answer": "Dollars, rounded to two decimals."}
+  {"ask": "report-1", "delivered": true}
+```
+
+No harness talks to another. The report's worker asked under the name of the
+task `travel-total`, and its question is a line in the same file a question
+for Kim would be. That task was done: no process ran for it, and its worker's
+session held what it knew. The orchestrator sent that worker the question as
+one more turn, recorded the turn's answer as the ask's, and woke the report's
+worker with it.
+
+| The task named in `to` | The question |
+| --- | --- |
+| is done, and a place is free | is one turn in its worker's session; what the turn answers is the ask's answer |
+| has not started, runs, is parked or did not get done | stays open: the task that asked stays parked, and the host may answer |
+| is done, and its turn does not complete or says nothing | stays open, and `on_change` hears why; a later call sends it once more |
+
+Only a task that is done is sent a question: its paths are compared and
+committed, so a turn that only answers cannot be taken for its work. Two
+workers that ask each other both stay parked, and `run_tasks()` returns with
+both `asked`. The worker that answers is told to change no file. What it
+changes anyway is neither compared nor committed, and the merge queue stops a
+branch whose worktree holds changes that are not committed.
 
 ### The file of asks
 
@@ -1116,8 +1164,9 @@ prints the session id last, after a turn that succeeded.
 - Nothing makes a model end its turn after it asked. Work it does in the same
   turn stays in its worktree and is compared once it ends a turn with nothing
   asked.
-- An answer is not checked, and nothing routes a question: fetching another
-  worker's answer, or a person's, is the host's.
+- An answer is not checked, a worker's no more than a person's. A question
+  goes to another worker only once that worker's task is done, and only to a
+  task of the same call; fetching any other answer is the host's.
 - The queue runs one harness and one check at a time, reviews included.
 - A review is a model's reading. Its answer is parsed for one word; nothing
   checks its reasons, and a reviewer started with write access can change the
@@ -1157,7 +1206,8 @@ contract. For the tasks, read
 [77_isolate_workers.py](../examples/77_isolate_workers.py) and
 [test_harness_tasks.py](../tests/test_harness_tasks.py). For a worker's
 questions, read [ask.py](../agent/ext/orchestration/ask.py),
-[78_call_orchestrator.py](../examples/78_call_orchestrator.py) and
+[78_call_orchestrator.py](../examples/78_call_orchestrator.py),
+[82_ask_a_worker.py](../examples/82_ask_a_worker.py) and
 [test_harness_asks.py](../tests/test_harness_asks.py). For the merge queue,
 read [integrate.py](../agent/ext/orchestration/integrate.py),
 [79_merge_queue.py](../examples/79_merge_queue.py) and

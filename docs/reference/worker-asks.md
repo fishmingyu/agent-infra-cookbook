@@ -58,7 +58,7 @@ is `The answer to your question <id> (<question>), from <to>: <answer>`.
 | Line | Written by |
 | --- | --- |
 | `{"ask", "worker", "to", "question"}` | the program or the tool, in the worker's process |
-| `{"ask", "answer"}` | `answer()` |
+| `{"ask", "answer"}` | `answer()`, which the host calls, and `run_tasks()` for the answer of [another task's worker](worker-tasks.md#a-question-for-another-tasks-worker) |
 | `{"ask", "delivered": true}` | `deliver()`, which `run_tasks()` calls once the turn that was sent the answer completed |
 
 Each line is appended in one write and synced, on a line of its own even
