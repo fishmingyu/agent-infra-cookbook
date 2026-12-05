@@ -155,10 +155,13 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
   assert.deepEqual(requests.map(({ id }) => states[woken - 1].cells[id].tone !== "idle"), [true, true, false]);
   assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "lazy-start"]]);
-  // Each choice is a group of an eager row over a lazy one.
+  // Each choice is a group of eager rows over a lazy one; the start group has a row for each server the example
+  // starts at startup.
   const { rows, groups } = lessonDiagrams["mcp-loading"];
-  for (const group of groups.filter((item) => typeof item !== "number"))
-    assert.deepEqual(group.rows.map((index) => rows[index].name), ["Eager", "Lazy"], group.name);
+  const [starts, sends] = groups.filter((item) => typeof item !== "number")
+    .map((group) => group.rows.map((index) => rows[index].name));
+  assert.deepEqual(starts, [...said("Second run, started:").split(", ").map(() => "Eager"), "Lazy"]);
+  assert.deepEqual(sends, ["Eager", "Lazy"]);
   // The token figure's totals are the example's, and so is its share for catalog and archive.
   const [each, every] = said("Definitions in each request: about").match(/([\d,]+) tokens, or ([\d,]+) with/).slice(1);
   const sizes = lesson("mcp-loading").resources.find((block) => block.kind === "context");

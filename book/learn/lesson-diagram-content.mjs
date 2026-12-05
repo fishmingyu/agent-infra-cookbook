@@ -1087,8 +1087,8 @@ export const lessonDiagrams = {
   },
   // examples/74_mcp_loading.py, second run: expenses sets always_load, catalog's hundred tools wait for a search, and
   // archive sets lazy_start with its two tools in the cache file the first run wrote. The figure names tools, not
-  // servers. Each choice is a group of two rows, eager over lazy: an eager row is drawn solid from the start, a lazy
-  // row dashed until something needs it. The time units are illustrative: the example's servers start at once. tests/book_extensions_examples.test.mjs compares
+  // servers. Each choice is a group of rows, eager over lazy: an eager row is drawn solid from the start, a lazy row
+  // dashed until something needs it. The time units are illustrative: the example's servers start at once. tests/book_extensions_examples.test.mjs compares
   // the figure with the example's output.
   "mcp-loading": {
     title: "Two Choices, Each Eager or Lazy",
@@ -1098,29 +1098,31 @@ export const lessonDiagrams = {
     columns: 6,
     ticks: ["0", "1", "2", "3", "4", "5", "6"],
     axis: "Time Units",
-    rows: [row("Model"), row("Eager"), row("Lazy"), row("Eager"), row("Lazy")],
-    groups: [0, { name: "When It Starts", part: "mcp", rows: [1, 2] },
-      { name: "When Its Tools Are Sent", part: "tools", rows: [3, 4] }],
+    rows: [row("Model"), row("Eager"), row("Eager"), row("Lazy"), row("Eager"), row("Lazy")],
+    groups: [0, { name: "When It Starts", part: "mcp", rows: [1, 2, 3] },
+      { name: "When Its Tools Are Sent", part: "tools", rows: [4, 5] }],
     cells: [
       bar("request-1", 0, 2, 1, "Request 1"),
       bar("request-2", 0, 3, 1, "Request 2"),
       bar("request-3", 0, 5, 1, "Request 3"),
-      bar("eager-start", 1, 0, 2, "2 servers start"),
-      bar("eager-running", 1, 2, 4, "Running, called or not"),
+      // Each server is named by its tools, as examples/74's expenses, catalog and archive offer them.
+      bar("eager-words", 1, 0, 6, "Server of word_count, shout"),
+      bar("eager-many", 2, 0, 6, "Server of 100 tools"),
       // find_receipt's server waits on a thin dashed line until a call needs it.
-      { ...bar("lazy-cached", 2, 0, 4, "find_receipt’s server: not started"), waiting: true },
-      bar("lazy-start", 2, 4, 2, "find_receipt’s server starts"),
-      bar("eager-tools", 3, 2, 4, "In every request"),
-      { ...bar("lazy-unsent", 4, 2, 1, "Not sent"), waiting: true },
-      bar("lazy-found", 4, 3, 3, "Found by the search"),
+      { ...bar("lazy-cached", 3, 0, 4, "Server of find_receipt: not started"), waiting: true },
+      bar("lazy-start", 3, 4, 2, "Server of find_receipt starts"),
+      bar("eager-tools", 4, 2, 4, "In every request"),
+      { ...bar("lazy-unsent", 5, 2, 1, "Not sent"), waiting: true },
+      bar("lazy-found", 5, 3, 3, "Found by the search"),
     ],
     stages: [
       stage("Start",
-        frame("**Eager start**: two servers start at startup. **Lazy start**: find_receipt’s server sets lazy_start, so it does not start; it offers the tool list cached by the last run.", {
-          "eager-start": state("Starting"), "lazy-cached": state("find_receipt, list_receipts", "quiet"),
-        }, { time: 0, names: ["eager-start", "lazy-cached"] }),
-        frame("Startup lasts as long as **the slowest server**. find_receipt’s server adds nothing to it.", {
-          "eager-start": state("Started", "ok"), "eager-running": state("2 servers"),
+        frame("**Eager start**: two servers start at startup, together. **Lazy start**: the server of find_receipt sets lazy_start and does not start; it offers the tool list cached last run.", {
+          "eager-words": state("Starting"), "eager-many": state("Starting"),
+          "lazy-cached": state("find_receipt, list_receipts", "quiet"),
+        }, { time: 0, names: ["eager-words", "lazy-cached"] }),
+        frame("Startup lasts as long as **the slowest server**, the one with 100 tools. The server of find_receipt adds nothing to it.", {
+          "eager-words": state("Running"), "eager-many": state("Running"),
         }, { time: 2, during: "**Two servers** start." })),
       stage("Tools",
         frame("You ask **what receipt 41 was**. **Eager tools**: word_count and shout are in every request. **Lazy tools**: the other 102 are **not sent**.", {
@@ -1132,7 +1134,7 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
       stage("The First Call",
-        frame("The model calls **find_receipt(41)**, so its server **starts now**.", {
+        frame("The model calls **find_receipt(41)**, so the server of find_receipt **starts now**.", {
           "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
           transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
@@ -1141,7 +1143,8 @@ export const lessonDiagrams = {
         }, { time: 5, during: "The server **starts and lists its tools**.",
           transfers: [move("lazy-start", "request-3", "Receipt 41")] }),
         frame("Request 3 answers. Eager paid **up front**: two servers ran, and neither was called. Lazy paid **when needed**: one search, one start.", {
-          "request-3": state("Answered", "ok"), "eager-running": state("Never called", "quiet"),
+          "request-3": state("Answered", "ok"), "eager-words": state("Never called", "quiet"),
+          "eager-many": state("Never called", "quiet"),
         }, { time: 6, during: "The model **writes its answer**." })),
     ],
   },
