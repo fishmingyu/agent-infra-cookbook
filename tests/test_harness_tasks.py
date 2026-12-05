@@ -406,6 +406,28 @@ def test_an_error_from_the_function_that_makes_workers_is_raised(tmp_path, repo)
         run(tmp_path, repo, [Task("a", "Go.")], none)
 
 
+def test_a_second_call_on_a_record_is_refused_while_one_runs_and_the_record_is_free_once_it_ends(tmp_path, repo):
+    tasks, refused = [Task("a", "Go.", ("a.py",))], []
+    workers = Workers(tmp_path, a=[[STARTED, writes("a.py"), COMPLETED]], b=[[STARTED, COMPLETED]])
+
+    def second(result):  # as a second orchestrator on the same record would call
+        if result.status == "running":
+            with pytest.raises(OSError, match=r"another call of run_tasks\(\) holds the record .*record.jsonl"):
+                run(tmp_path, repo, tasks, workers)
+            refused.append(result.task)
+
+    assert run(tmp_path, repo, tasks, workers, on_change=second)["a"].status == "done"
+    assert refused == ["a"] and len(workers.made["a"].turns()) == 1  # the second call started nothing
+
+    def broken(result):
+        raise RuntimeError("the display broke")
+
+    with pytest.raises(RuntimeError, match="the display broke"):  # a call that an error ends lets the record go
+        run(tmp_path, repo, [*tasks, Task("b", "Go.")], workers, on_change=broken)
+    assert [result.status for result in run(tmp_path, repo, [*tasks, Task("b", "Go.")], workers).values()] == [
+        "done", "done"]
+
+
 def asking(asks, to, question):
     """A scripted step: the harness's model runs the ask program in its shell."""
     return {"run": [*asks.program(), "--to", to, question]}

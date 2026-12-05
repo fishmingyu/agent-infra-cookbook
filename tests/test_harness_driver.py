@@ -1829,6 +1829,26 @@ def test_an_end_that_stands_before_its_turns_process_id_does_not_close_the_turn(
         Worker(harness, repo, log).send("go")
 
 
+def test_a_second_driver_on_a_log_is_refused_while_a_turn_runs_there_and_starts_nothing(tmp_path):
+    harness, repo = scripted(tmp_path, [STARTED, {"until": "go on"}, says("first"), COMPLETED],
+                             [STARTED, says("second"), COMPLETED])
+    log, seen = tmp_path / "log.jsonl", []
+
+    def second(event):  # while the turn runs: another Worker on its log, as a second orchestrator would make
+        if event.kind == "session":
+            other = Worker(harness, repo, log)
+            for call in (lambda: other.send("me too"), lambda: other.recover(gone=True)):
+                with pytest.raises(ValueError, match="a turn is running on the log .*: one driver at a time"):
+                    call()
+            seen.append(other.recover().status)  # not closed either: its process is there
+            (tmp_path / "home" / "go on").touch()
+
+    assert Worker(harness, repo, log).send("go", on_event=second).answer == "first" and seen == ["unknown"]
+    assert [turn.status for turn in read_turns(log)] == ["completed"]  # the second driver wrote nothing
+    again = Worker(harness, repo, log).send("again")  # the turn has ended, and the log is free
+    assert again.answer == "second" and len({turn.session_id for turn in read_turns(log)}) == 1
+
+
 def test_a_turn_with_no_end_anywhere_in_the_log_stops_new_turns_until_it_is_closed(tmp_path):
     harness, repo = scripted(tmp_path, [STARTED, says("first"), COMPLETED])
     log = tmp_path / "worker.jsonl"
