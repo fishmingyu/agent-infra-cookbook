@@ -1946,6 +1946,10 @@
         {
           "title": "Resources and prompts",
           "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the person to pick and fill in. Example 11’s server has one of each, and its model reads the style note before it calls a tool."
+        },
+        {
+          "title": "Loaded when needed",
+          "text": "A server can start on **its first call**, and its tools can wait for **a search**, as [MCP Loading](#/lesson/mcp-loading/0) shows."
         }
       ],
       "source": "agent/mcp/server.py",
@@ -2550,16 +2554,16 @@
         "discovery",
         "mcp"
       ],
-      "summary": "Decide when each MCP server starts, and which servers’ tools every request carries.",
-      "takeaway": "Each server makes **two choices**: when it starts, and whether its definitions ride in **every request** or wait for **a search**. A server with lazy_start offers its **cached list**, and the first call that needs it **starts it**. That call is refused if the live tool differs from the cached one.",
+      "summary": "Load each MCP server eagerly or lazily: when it starts, and when its tools are sent.",
+      "takeaway": "Each server makes **two choices**, each eager or lazy: it starts **at startup** or **on the first call**, and its definitions ride in **every request** or wait for **a search**. A lazy start offers the **cached list**, and the call that starts the server is refused if the live tool differs.",
       "concepts": [
         {
           "title": "Decided once",
-          "text": "The split is made at startup. A tool list that changes mid-conversation **restarts the provider’s cache**, so a server added later does not move the line."
+          "text": "Which tools ride in every request is set at startup: a tool list that changes mid-conversation **restarts the provider’s cache**."
         },
         {
-          "title": "A cached list is a catalog",
-          "text": "It is never trusted for the call itself: the server starts, lists its tools again, and a tool that changed is **not called**."
+          "title": "The cached list is for searching",
+          "text": "A call still starts the server, which lists its tools again, and a tool that changed is **not called**."
         },
         {
           "title": "The server says how fresh",
@@ -2568,48 +2572,71 @@
       ],
       "resources": [
         {
-          "kind": "specimen",
-          "title": "One file, three ways to load",
-          "parts": [
-            {
-              "label": "The example’s three servers, as .mcp.json",
-              "code": "{\"mcpServers\": {\n \"expenses\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\"],\n  \"always_load\": true},\n \"catalog\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--many-tools\"]},\n \"archive\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--archive\"],\n  \"lazy_start\": true}}}"
-            },
-            {
-              "label": "What the first run kept for archive, its tools cut to their names",
-              "code": "\"archive\": {\n \"fingerprint\": \"ceb6…\",\n \"listed_at\": 1796383741.8,\n \"expires_at\": null,\n \"server_info\": {…},\n \"capabilities\": {…},\n \"tools\": [\n  {\"name\": \"find_receipt\"},\n  {\"name\": \"list_receipts\"}]}"
-            },
-            {
-              "label": "What each request of the second run offers",
-              "code": "find_tools\nmcp__expenses__word_count\nmcp__expenses__shout\ncall_tool"
-            }
-          ]
+          "kind": "diagram"
         },
         {
-          "kind": "terms",
-          "title": "The words of loading",
-          "items": [
+          "kind": "context",
+          "title": "What each request’s tool definitions take",
+          "text": "Every request sends its tools’ definitions again. All 104 take 8,602 tokens; word_count and shout, with find_tools and call_tool to search for the rest, take 387.",
+          "groups": [
+            {
+              "label": "Every tool in every request",
+              "rows": [
+                [
+                  "Each request",
+                  [
+                    [
+                      "word_count, shout",
+                      160,
+                      "listed"
+                    ],
+                    [
+                      "the other 102",
+                      8443,
+                      "system"
+                    ]
+                  ],
+                  "8,602 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "As the example runs",
+              "rows": [
+                [
+                  "Each request",
+                  [
+                    [
+                      "",
+                      160,
+                      "listed"
+                    ],
+                    [
+                      "find_tools, call_tool",
+                      229,
+                      "tool"
+                    ]
+                  ],
+                  "387 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
             [
-              "Upfront",
-              "**Every request carries its definitions.** A server with always_load true, or every server when the search is off."
+              "listed",
+              "word_count, shout"
             ],
             [
-              "On demand",
-              "**A request carries only its group’s name.** A search returns its definitions, and the model calls them through call_tool."
+              "system",
+              "the other 102"
             ],
             [
-              "auto:N",
-              "**Upfront while it fits.** The servers left to the mode load upfront while their definitions take at most N% of the context window."
-            ],
-            [
-              "lazy_start",
-              "**Started by the call that needs it.** A later run offers the cached list, and starts the server only for a call."
-            ],
-            [
-              "Fingerprint",
-              "**How the server is started.** Its command, arguments and environment, hashed: a changed configuration misses the cache."
+              "tool",
+              "find_tools, call_tool"
             ]
-          ]
+          ],
+          "note": "Sizes are the example’s estimates, as it prints them."
         },
         {
           "kind": "comparison",
@@ -2621,34 +2648,29 @@
           ],
           "rows": [
             [
-              "Every tool upfront: most MCP clients by default",
-              "**Nothing to search.** The model reads every tool from the first request.",
-              "**Every definition, in every request.** A hundred tools can take thousands of tokens."
-            ],
-            [
-              "Tool search: this lesson, Claude Code, the Claude API",
-              "**Definitions until they are needed.** A request carries a group’s name.",
-              "**A search request.** Here a found tool is called through call_tool."
-            ],
-            [
-              "A size threshold: auto:N here, Claude Code’s auto",
-              "**A search only where it pays.** A small set of tools loads upfront.",
-              "**Decided at startup.** The line does not move mid-conversation."
-            ],
-            [
-              "Servers started together: this lesson, Claude Code",
+              "Eager start, in parallel: this lesson, Claude Code",
               "**Startup time.** It takes as long as the slowest server.",
               "**Sign-ins one at a time.** Two servers that ask cannot share the terminal."
             ],
             [
-              "A cached list, then a start on first call: lazy_start here, Claude Code’s discovery cache, Codex’s lazy stdio startup",
+              "Lazy start from a cached list: lazy_start here, Claude Code’s discovery cache, Codex’s lazy stdio startup",
               "**A process until a call needs it.**",
               "**A list that may be stale.** The call is checked against the live list, and refused when it differs."
+            ],
+            [
+              "Eager tools: most MCP clients by default",
+              "**Nothing to search.** The model reads every tool from the first request.",
+              "**Every definition, in every request.** A hundred tools can take thousands of tokens."
+            ],
+            [
+              "Lazy tools, found by search: this lesson, Claude Code, the Claude API",
+              "**Definitions until they are needed.** A request carries a group’s name.",
+              "**A search request.** Here a found tool is called through call_tool."
             ]
           ]
         }
       ],
-      "project": "Keep the expense server’s tools in every request, let a search find the catalog’s, and start the receipt archive only when a call needs it.",
+      "project": "Send word_count and shout in every request, let a search find the other tools, and start find_receipt’s server only when it is called.",
       "source": "agent/mcp/__init__.py",
       "code": [
         "agent/mcp/__init__.py::McpServers.start",
@@ -2666,13 +2688,13 @@
             "thread.join(POLL)"
           ]
         ],
-        "Split": [
+        "Tools": [
           [
             "undecided = [server for server",
             "return loaded, [server for server"
           ]
         ],
-        "The first call": [
+        "The First Call": [
           [
             "if self.waiting:",
             "\"not called; the next request offers"
@@ -4086,21 +4108,46 @@
       "summary": "Serve an agent over A2A, and reach another one as a child.",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "A card, a message and the task it starts",
-          "parts": [
-            {
-              "label": "The card, at /.well-known/agent-card.json",
-              "code": "{\"name\": \"policy\",\n \"description\": \"Answers…\",\n \"version\": \"1.0.0\",\n \"skills\": [{\n  \"id\": \"travel-policy\", …}],\n \"supportedInterfaces\": [{\n  \"url\": \"http://…/a2a\",\n  \"protocolBinding\": \"JSONRPC\",\n  \"protocolVersion\": \"1.0\"}],\n \"capabilities\": {\n  \"streaming\": true, …}}"
-            },
-            {
-              "label": "SendMessage, with the header A2A-Version: 1.0",
-              "code": "{\"jsonrpc\": \"2.0\", \"id\": 1,\n \"method\": \"SendMessage\",\n \"params\": {\n  \"message\": {\n   \"messageId\": \"917a…\",\n   \"role\": \"ROLE_USER\",\n   \"parts\": [{\"text\":\n    \"Is the minibar…\"}]},\n  \"configuration\": {\n   \"returnImmediately\":\n    true}}}"
-            },
-            {
-              "label": "The task GetTask returns once it is done",
-              "code": "{\"id\": \"6655…\",\n \"contextId\": \"503a…\",\n \"status\": {\"state\":\n  \"TASK_STATE_COMPLETED\"},\n \"artifacts\": [{\n  \"name\": \"answer\",\n  \"parts\": [{\"text\":\n   \"No. The minibar…\"}]}],\n \"history\": [\n  {\"role\": \"ROLE_USER\", …},\n  {\"role\": \"ROLE_AGENT\", …}]}"
-            }
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "A2A, call by call",
+          "columns": [
+            "Call: what it is for",
+            "The client sends",
+            "The server answers"
+          ],
+          "rows": [
+            [
+              "GET /.well-known/agent-card.json: find",
+              "**Only the address.** Nothing is asked yet.",
+              "**The agent card**: policy, which answers travel policy questions; its skill travel-policy; JSON-RPC at /a2a, A2A version 1.0; streaming on."
+            ],
+            [
+              "SendMessage: ask",
+              "**A message**: Is the hotel minibar reimbursable?",
+              "**A task**, at once: its id and its state, SUBMITTED. The work goes on on the server."
+            ],
+            [
+              "GetTask: wait",
+              "**The task’s id**, again and again: after 50 ms, then twice as long each time, up to 1 s.",
+              "**The task as it is now**: WORKING, then COMPLETED, with the answer as its artifact."
+            ],
+            [
+              "SendStreamingMessage: watch",
+              "**A message**, on a connection kept open: Is a taxi to the airport reimbursable?",
+              "**Each change as it happens**: the task, WORKING, Calling read_policy, the artifact, COMPLETED."
+            ],
+            [
+              "CancelTask: stop",
+              "**The task’s id**, when the parent cancels the child.",
+              "**The task, CANCELED**, once the run has stopped."
+            ]
+          ],
+          "footer": [
+            "What never crosses",
+            "read_policy, the policy text and the policy agent’s prompt stay on the server. The client gets the card, task states and the answer."
           ]
         },
         {
@@ -4158,28 +4205,32 @@
       ],
       "source": "agent/ext/agents/a2a.py",
       "code": [
-        "agent/ext/agents/a2a.py::RemoteAgent.run",
         "agent/ext/agents/a2a.py::RemoteAgent._wait",
-        "agent/ext/agents/a2a.py::A2AServer._submit",
         "agent/ext/agents/a2a.py::A2AServer._work"
       ],
       "codeFolds": [
         [
-          "message = params.get(\"message\")",
-          14
+          "if \"message\" in sent:  # the agent answered at once",
+          4
+        ],
+        [
+          "if cancel is not None and cancel.wait(pause):",
+          8
+        ],
+        [
+          "answer = ran.content or \"\"",
+          4
+        ],
+        [
+          "with self._lock:",
+          2
         ]
       ],
       "codeSteps": {
         "Delegate": [
-          "task = self._wait(self.send(text",
-          [
-            "context_id = context_id or str(uuid.uuid4())",
-            "self.tasks[task.id], context.running = task, task.id"
-          ]
+          "task, pause = sent[\"task\"], POLL[0]"
         ],
-        "On the server": [
-          "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
-          "task, pause = self.get_task(task[\"id\"])",
+        "On the Server": [
           [
             "ran = self.agent.run(text, session=context.session",
             "hooks=[*self.agent.hooks, _Progress(task)])"
@@ -4191,22 +4242,8 @@
           "task.move(state, note, artifact)"
         ],
         "Answer": [
-          "answer = artifact_text(task) or message_text(",
-          [
-            "run.messages.append({\"role\": \"assistant\", \"content\": answer})",
-            "follow = inputs(\"idle\") if inputs is not None else []"
-          ]
-        ],
-        "Cancel": [
-          [
-            "if cancel is not None and cancel.wait(pause):",
-            "raise stopped"
-          ],
-          [
-            "except Cancelled:",
-            "state, note = \"TASK_STATE_CANCELED\""
-          ],
-          "task.move(state, note, artifact)"
+          "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
+          "task, pause = self.get_task(task[\"id\"]), min(pause * 2, POLL[1])"
         ]
       },
       "doc": "docs/phase26-remote-agents.md",

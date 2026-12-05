@@ -1085,4 +1085,141 @@ export const lessonDiagrams = {
         }, { time: 12, during: "The audit **reads the diff**." })),
     ],
   },
+  // examples/74_mcp_loading.py, second run: expenses sets always_load, catalog's hundred tools wait for a search, and
+  // archive sets lazy_start with its two tools in the cache file the first run wrote. The figure names tools, not
+  // servers. Each choice is a group of rows, eager over lazy: an eager row is drawn solid from the start, a lazy row
+  // dashed until something needs it. The time units are illustrative: the example's servers start at once. tests/book_extensions_examples.test.mjs compares
+  // the figure with the example's output.
+  "mcp-loading": {
+    title: "Two Choices, Each Eager or Lazy",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 6,
+    ticks: ["0", "1", "2", "3", "4", "5", "6"],
+    axis: "Time Units",
+    rows: [row("Model"), row("Eager"), row("Eager"), row("Lazy"), row("Eager"), row("Lazy")],
+    groups: [0, { name: "When It Starts", part: "mcp", rows: [1, 2, 3] },
+      { name: "When Its Tools Are Sent", part: "tools", rows: [4, 5] }],
+    cells: [
+      bar("request-1", 0, 2, 1, "Request 1"),
+      bar("request-2", 0, 3, 1, "Request 2"),
+      bar("request-3", 0, 5, 1, "Request 3"),
+      // Each server is named by its tools, as examples/74's expenses, catalog and archive offer them.
+      bar("eager-words", 1, 0, 6, "Server of word_count, shout"),
+      bar("eager-many", 2, 0, 6, "Server of 100 tools"),
+      // find_receipt's server waits on a thin dashed line until a call needs it.
+      { ...bar("lazy-cached", 3, 0, 4, "Server of find_receipt: not started"), waiting: true },
+      bar("lazy-start", 3, 4, 2, "Server of find_receipt starts"),
+      bar("eager-tools", 4, 2, 4, "In every request"),
+      { ...bar("lazy-unsent", 5, 2, 1, "Not sent"), waiting: true },
+      bar("lazy-found", 5, 3, 3, "Found by the search"),
+    ],
+    stages: [
+      stage("Start",
+        frame("**Eager start**: two servers start at startup, together. **Lazy start**: the server of find_receipt sets lazy_start and does not start; it offers the tool list cached last run.", {
+          "eager-words": state("Starting"), "eager-many": state("Starting"),
+          "lazy-cached": state("find_receipt, list_receipts", "quiet"),
+        }, { time: 0, names: ["eager-words", "lazy-cached"] }),
+        frame("Startup lasts as long as **the slowest server**, the one with 100 tools. The server of find_receipt adds nothing to it.", {
+          "eager-words": state("Running"), "eager-many": state("Running"),
+        }, { time: 2, during: "**Two servers** start." })),
+      stage("Tools",
+        frame("You ask **what receipt 41 was**. **Eager tools**: word_count and shout are in every request. **Lazy tools**: the other 102 are **not sent**.", {
+          "eager-tools": state("word_count, shout"), "lazy-unsent": state("102 tools", "quiet"), "request-1": state("Sent"),
+        }, { time: 2, names: ["eager-tools", "lazy-unsent"] })),
+      stage("Search",
+        frame("The model searches with **find_tools**. It finds find_receipt in the cached list and gets its definition: **nothing starts**.", {
+          "request-1": state("find_tools", "ok"), "lazy-found": state("find_receipt"), "request-2": state("+ find_receipt"),
+        }, { time: 3, during: "The model **asks for a search**.",
+          transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
+      stage("The First Call",
+        frame("The model calls **find_receipt(41)**, so the server of find_receipt **starts now**.", {
+          "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
+        }, { time: 4, during: "The model **calls find_receipt**.",
+          transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
+        frame("The server lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
+          "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
+        }, { time: 5, during: "The server **starts and lists its tools**.",
+          transfers: [move("lazy-start", "request-3", "Receipt 41")] }),
+        frame("Request 3 answers. Eager paid **up front**: two servers ran, and neither was called. Lazy paid **when needed**: one search, one start.", {
+          "request-3": state("Answered", "ok"), "eager-words": state("Never called", "quiet"),
+          "eager-many": state("Never called", "quiet"),
+        }, { time: 6, during: "The model **writes its answer**." })),
+    ],
+  },
+  // examples/75_a2a.py: a policy agent served by A2AServer on loopback and reached by RemoteAgent, which the parent
+  // spawns as a child of Subagents; then a second question over a stream. The time units are illustrative: the
+  // example's scripted models answer at once. tests/book_multi_agent_examples.test.mjs compares the figure with the
+  // example's output.
+  "remote-agents": {
+    title: "A Policy Question, Sent to an Agent in Another Process",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    axis: "Time Units",
+    rows: [row("Parent"), row("A2A Client"), row("A2A Server"), row("Its Session")],
+    groups: [{ name: "Your Process", part: "multi", rows: [0, 1] }, { name: "Policy Agent", part: "multi", rows: [2, 3] }],
+    cells: [
+      bar("client-card", 1, 0, 1, "GET card"),
+      bar("server-card", 2, 0, 1, "Agent card"),
+      bar("parent-spawn", 0, 1, 1, "spawn_agent"),
+      bar("parent-wait", 0, 2, 4, "wait_agent"),
+      bar("parent-answer", 0, 6, 1, "Answer"),
+      bar("client-send", 1, 2, 1, "SendMessage"),
+      bar("client-poll", 1, 3, 3, "GetTask, polled"),
+      bar("client-stream", 1, 7, 2, "SendStreamingMessage"),
+      bar("task-1", 2, 2, 3, "Task 1"),
+      bar("task-2", 2, 7, 2, "Task 2"),
+      bar("session-1", 3, 3, 2, "read_policy"),
+      bar("session-2", 3, 7, 2, "read_policy"),
+    ],
+    stages: [
+      stage("Find",
+        frame("Before any task, the client reads the **agent card** the server publishes at /.well-known/agent-card.json.", {
+          "client-card": state("Reading"), "server-card": state("Served"),
+        }, { time: 0 }),
+        frame("The card says **who** the agent is, policy; **what** it can do, the skill travel-policy; and **where** to send messages, JSON-RPC at /a2a.", {
+          "client-card": state("policy", "ok"), "server-card": state("Served", "ok"),
+        }, { time: 1, during: "The client **reads the card**.", transfers: [move("server-card", "client-card", "Agent card")] })),
+      stage("Delegate",
+        frame("To the parent model the policy agent is **one more child**, so it calls spawn_agent.", {
+          "parent-spawn": state("Choosing"),
+        }, { time: 1 }),
+        frame("The client sends the question as a **message**, with SendMessage. The server answers at once with a **task**: an id and a state, **SUBMITTED**.", {
+          "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
+          "parent-wait": state("Waiting", "quiet"),
+        }, { time: 2, during: "The parent model **chooses spawn_agent**.",
+          transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")] })),
+      stage("On the Server",
+        frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
+          "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
+        }, { time: 3, during: "The server **starts the task**." }),
+        frame("Its answer becomes the task’s **artifact**, and the task is **COMPLETED**. The policy text **stays in its Session**.", {
+          "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
+        }, { time: 5, during: "The policy agent **reads the policy**." })),
+      stage("Answer",
+        frame("The client asks GetTask with the task’s id until it sees COMPLETED. **Only the artifact crosses**, and wait_agent returns it.", {
+          "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
+        }, { time: 6, during: "The client **polls**, 50 ms doubling to 1 s.", sequence: true,
+          transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
+        frame("The parent answers you: **No: the travel policy excludes the minibar.**", {
+          "parent-answer": state("Answered", "ok"),
+        }, { time: 7, during: "The parent model **writes its answer**." })),
+      stage("Stream",
+        frame("A second question goes with SendStreamingMessage: instead of polling, the client **keeps the connection open**.", {
+          "client-stream": state("Open"), "task-2": state("Submitted"),
+        }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
+        frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {
+          "task-2": state("Working"), "session-2": state("Running"), "client-stream": state("read_policy", "quiet"),
+        }, { time: 8, during: "The server **starts task 2**.", transfers: [move("task-2", "client-stream", "statusUpdate")] }),
+        frame("An **artifactUpdate** carries the answer, a status ends the task **COMPLETED**, and **the stream closes**.", {
+          "task-2": state("Completed", "ok"), "session-2": state("Policy text", "quiet"),
+          "client-stream": state("Closed", "ok"),
+        }, { time: 9, during: "The policy agent **reads the policy**.",
+          transfers: [move("task-2", "client-stream", "artifactUpdate")] })),
+    ],
+  },
 };

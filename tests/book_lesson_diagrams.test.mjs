@@ -46,7 +46,7 @@ test("lessons with resources render their readings and diagrams", () => {
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => id), ["retries", "subagents", "swarm", "planning", "program", "async", "teams",
-    "handoffs", "steering", "always-on", "evolve", "self-edit", "isolation", "resolved"]);
+    "handoffs", "steering", "always-on", "evolve", "self-edit", "isolation", "resolved", "mcp-loading", "remote-agents"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);

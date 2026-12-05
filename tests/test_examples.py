@@ -522,6 +522,7 @@ def test_mcp_loading_example_starts_a_lazy_server_only_for_the_call_that_needs_i
         'archive waits, offering 2 tools from the cache', 'Every request offers the tools of: expenses',
         'A search finds the tools of: catalog, archive',
         'Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool',
+        'Definitions in each request: about 387 tokens, or 8,602 with every tool loaded',
         'Same tools in every request: True', 'archive waiting before each request: [True, True, False]',
         'Backend reply: Receipt 41: hotel night, 212.40 EUR', 'Answer: Receipt 41 was a hotel night, 212.40 EUR.',
         'Definitions of catalog and archive: about 8,443 tokens',

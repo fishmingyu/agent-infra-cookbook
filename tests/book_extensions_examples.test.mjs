@@ -138,6 +138,37 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const started = empty.events.find((event) => event.label.startsWith("start "));
   assert.deepEqual(started.bars.servers.map((server) => server.label), LOADING.servers);
   assert.ok(empty.events.every((event) => !event.bars.servers.some((server) => server.pending)));
+  // The figure plays the second run: archive's cached list waits, with the example's count of tools, through the
+  // requests that find its tool, and the server starts after the request whose call needs it, before the last.
+  const states = lessonDiagrams["mcp-loading"].stages.flatMap((stage) => stage.frames)
+    .map((_, index) => lessonDiagramState("mcp-loading", index));
+  // Its pills name the tools: archive's, as examples/mcp_server.py lists them with --archive and the example counts
+  // them, and expenses', as every request offers them.
+  const archived = [...read("examples/mcp_server.py").split('if "--archive" in sys.argv')[1]
+    .split("\n\n")[0].matchAll(/\{"name": "(\w+)"/g)].map((match) => match[1]);
+  assert.equal(archived.length, Number(said("archive waits, offering").split(" ")[0]));
+  assert.equal(states[0].cells["lazy-cached"].status, archived.join(", "));
+  assert.equal(states.at(-1).cells["eager-tools"].status,
+    LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).map((name) => name.replace("mcp__expenses__", "")).join(", "));
+  const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
+  assert.equal(requests.length, LOADING.waiting.length);
+  const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
+  assert.deepEqual(requests.map(({ id }) => states[woken - 1].cells[id].tone !== "idle"), [true, true, false]);
+  assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "lazy-start"]]);
+  // Each choice is a group of eager rows over a lazy one; the start group has a row for each server the example
+  // starts at startup.
+  const { rows, groups } = lessonDiagrams["mcp-loading"];
+  const [starts, sends] = groups.filter((item) => typeof item !== "number")
+    .map((group) => group.rows.map((index) => rows[index].name));
+  assert.deepEqual(starts, [...said("Second run, started:").split(", ").map(() => "Eager"), "Lazy"]);
+  assert.deepEqual(sends, ["Eager", "Lazy"]);
+  // The token figure's totals are the example's, and so is its share for catalog and archive.
+  const [each, every] = said("Definitions in each request: about").match(/([\d,]+) tokens, or ([\d,]+) with/).slice(1);
+  const sizes = lesson("mcp-loading").resources.find((block) => block.kind === "context");
+  const [eager, lazy] = sizes.groups.map((group) => group.rows[0]);
+  assert.deepEqual([eager[2], lazy[2]], [`${every} tokens`, `${each} tokens`]);
+  assert.equal(eager[1].find(([name]) => name === "the other 102")[1].toLocaleString("en-US"),
+    said("Definitions of catalog and archive: about").split(" ")[0]);
 });
 
 test("MCP: the figure's server offers the example server's tools, and Tools holds them by the names it prints", (t) => {

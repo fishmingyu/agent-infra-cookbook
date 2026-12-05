@@ -52,8 +52,8 @@ function loadingFilm({ cache = "kept" } = {}) {
   };
 
   f.phase("Start", kept
-    ? "Servers start together. archive’s list is in the cache, so it waits, and offers that list."
-    : "Servers start together, archive too: the cache holds no list for it yet.");
+    ? "expenses and catalog start eagerly, together. archive starts lazily: it offers its cached list."
+    : "All three start eagerly, together: the cache holds no list for archive yet.");
   if (kept) {
     f.event("session", "cache · archive: 2 tools, fingerprint matches", "An earlier run kept the list. The fingerprint is the server’s command, arguments and environment.", { line: 1 });
     show();
@@ -67,9 +67,9 @@ function loadingFilm({ cache = "kept" } = {}) {
     f.event("session", "cache · put(archive) · its 2 tools", "Only a server with lazy_start has its list kept, for the next run to start without it.", { line: 4 });
   }
 
-  f.phase("Split", "always_load puts expenses in every request. catalog and archive follow the mode, on: a search finds them.");
+  f.phase("Split", "expenses’ tools load eagerly, in every request. catalog’s and archive’s load lazily: a search finds them.");
   offered.push(...LOADING.offered.map((name) => f.segment(name.includes("__") ? "tool" : "loop", name.replace("mcp__expenses__", ""), 1)));
-  f.event("loop", "split() · upfront: expenses · search: the rest", "Decided once, at startup: a tool list that changes mid-conversation restarts the provider’s cache.", { line: 5 });
+  f.event("loop", "split() · eager: expenses · lazy: the rest", "Decided once, at startup: a tool list that changes mid-conversation restarts the provider’s cache.", { line: 5 });
 
   f.phase("Search", kept
     ? "A search reads archive’s cached list. Finding a tool starts nothing."
