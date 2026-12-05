@@ -1,9 +1,10 @@
-"""Offline: three MCP servers loaded three ways, and the archive server started only by the call that needs it.
+"""Offline: three MCP servers, each started eagerly or lazily, its tools sent eagerly or lazily.
 
 expenses sets always_load, so every request offers its tools; catalog's hundred tools wait for a search; archive
-sets lazy_start. The first run starts all three, at once, and keeps archive's tool list in a cache file. The second
-run starts two: archive offers the list from the cache, a search finds its receipt tool there, and the call starts
-the server. Scripted replies stand in for the model; the servers are real processes.
+sets lazy_start, and its tools wait for a search too. The first run starts all three, at once, and keeps archive's
+tool list in a cache file. The second run starts two: archive offers the list from the cache, a search finds its
+receipt tool there, and the call starts the server. Scripted replies stand in for the model; the servers are real
+processes.
 """
 
 from dataclasses import replace
@@ -55,15 +56,18 @@ with tempfile.TemporaryDirectory() as folder:
                                 'Receipt 41 was a hotel night, 212.40 EUR.'])
 
         def chat(**kwargs):
-            requests.append(([tool['function']['name'] for tool in kwargs.get('tools', [])], archive.waiting))
+            tools = kwargs.get('tools', [])
+            requests.append(([tool['function']['name'] for tool in tools], archive.waiting, estimate_tokens(tools)))
             return script(**kwargs)
 
         agent = Agent(model='offline', tools=[*mcp.tools(), catalog.search_tool()], compact_at=None,
                       hooks=[Refresh(mcp), catalog.hook()], client=ScriptedClient(chat))
         result = agent.run('What was archived receipt 41?')
         print('Offered in every request:', ', '.join(requests[0][0]))
-        print('Same tools in every request:', all(names == requests[0][0] for names, _ in requests))
-        print('archive waiting before each request:', [waiting for _, waiting in requests])
+        everything = estimate_tokens([tool.definition() for tool in mcp.tools()])
+        print(f'Definitions in each request: about {requests[0][2]:,} tokens, or {everything:,} with every tool loaded')
+        print('Same tools in every request:', all(names == requests[0][0] for names, _, _ in requests))
+        print('archive waiting before each request:', [waiting for _, waiting, _ in requests])
         print('Backend reply:', [m['content'] for m in result.messages if m['role'] == 'tool'][-1])
         print('Answer:', result.content)
         undecided = [s for s in mcp.servers if s.always_load is None]

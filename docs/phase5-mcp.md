@@ -203,9 +203,11 @@ entry. Only servers with `lazy_start` are written to the file. Codex starts
 optional stdio servers lazily from a cached list in the same way, and Claude Code
 does so for remote servers with `MCP_DISCOVERY_CACHE`.
 
-Run `uv run python -m examples.74_mcp_loading` for three real servers loaded three
-ways. The first run starts all three; the second leaves `archive` waiting, finds
-its receipt tool in the cached list, and starts it for the call:
+Run `uv run python -m examples.74_mcp_loading` for three real servers, each
+started eagerly or lazily, its tools sent eagerly or lazily. The first run starts
+all three; the second leaves `archive` waiting, finds its receipt tool in the
+cached list, and starts it for the call. Lazy tools keep each request's
+definitions small:
 
 ```text
 First run, started: expenses, catalog, archive
@@ -214,6 +216,7 @@ archive waits, offering 2 tools from the cache
 Every request offers the tools of: expenses
 A search finds the tools of: catalog, archive
 Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool
+Definitions in each request: about 387 tokens, or 8,602 with every tool loaded
 Same tools in every request: True
 archive waiting before each request: [True, True, False]
 Backend reply: Receipt 41: hotel night, 212.40 EUR

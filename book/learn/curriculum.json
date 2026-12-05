@@ -2571,50 +2571,109 @@
           "kind": "diagram"
         },
         {
-          "kind": "specimen",
-          "title": "One file, three ways to load",
-          "parts": [
-            {
-              "label": "The example’s three servers, as .mcp.json",
-              "code": "{\"mcpServers\": {\n \"expenses\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\"],\n  \"always_load\": true},\n \"catalog\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--many-tools\"]},\n \"archive\": {\n  \"command\": \"python\",\n  \"args\": [\"mcp_server.py\",\n    \"--archive\"],\n  \"lazy_start\": true}}}"
-            },
-            {
-              "label": "What the first run kept for archive, its tools cut to their names",
-              "code": "\"archive\": {\n \"fingerprint\": \"ceb6…\",\n \"listed_at\": 1796383741.8,\n \"expires_at\": null,\n \"server_info\": {…},\n \"capabilities\": {…},\n \"tools\": [\n  {\"name\": \"find_receipt\"},\n  {\"name\": \"list_receipts\"}]}"
-            },
-            {
-              "label": "What each request of the second run offers",
-              "code": "find_tools\nmcp__expenses__word_count\nmcp__expenses__shout\ncall_tool"
-            }
+          "kind": "comparison",
+          "title": "Two choices, three servers",
+          "columns": [
+            "Choice: its key",
+            "Eager",
+            "Lazy"
+          ],
+          "rows": [
+            [
+              "When it starts: lazy_start",
+              "**At startup**, in parallel: expenses, catalog. Startup waits for the slowest.",
+              "**On the first call**: archive, which sets lazy_start. Until then it offers its cached list, and the call waits for the start."
+            ],
+            [
+              "When its tools are sent: always_load, or the search",
+              "**In every request**: expenses, which sets always_load. Every definition, every request.",
+              "**After a search**: catalog, archive, left to the search. A found tool is called through call_tool."
+            ]
           ]
+        },
+        {
+          "kind": "context",
+          "title": "What each request’s tool definitions take",
+          "text": "Every request sends its tools’ definitions again. Loaded eagerly, catalog’s hundred and archive’s two ride in **every request**; left to a search, they give way to **find_tools and call_tool**, and a search result brings only the tools it finds.",
+          "groups": [
+            {
+              "label": "Every tool eager",
+              "rows": [
+                [
+                  "Each request",
+                  [
+                    [
+                      "expenses",
+                      160,
+                      "listed"
+                    ],
+                    [
+                      "catalog, archive",
+                      8443,
+                      "system"
+                    ]
+                  ],
+                  "8,602 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "expenses eager, the rest lazy, as the example runs",
+              "rows": [
+                [
+                  "Each request",
+                  [
+                    [
+                      "",
+                      160,
+                      "listed"
+                    ],
+                    [
+                      "find_tools, call_tool",
+                      229,
+                      "tool"
+                    ]
+                  ],
+                  "387 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "listed",
+              "expenses’ definitions"
+            ],
+            [
+              "system",
+              "catalog’s and archive’s"
+            ],
+            [
+              "tool",
+              "find_tools and call_tool"
+            ]
+          ],
+          "note": "Sizes are the example’s estimates of each request’s definitions, as it prints them."
         },
         {
           "kind": "terms",
           "title": "The words of loading",
           "items": [
             [
-              "Eager start",
-              "**At startup, with the others.** Every server without lazy_start, each in a thread of its own."
-            ],
-            [
-              "Lazy start",
-              "**On the first call that needs it.** With lazy_start, a later run offers the cached list, and starts the server only for a call."
-            ],
-            [
-              "Eager tools",
-              "**Every request carries their definitions.** A server with always_load true, or every server when the search is off."
-            ],
-            [
-              "Lazy tools",
-              "**A request carries only their group’s name.** A search returns the definitions, and the model calls them through call_tool."
-            ],
-            [
-              "auto:N",
-              "**Eager while they fit.** The servers left to the mode load eagerly while their definitions take at most N% of the context window."
+              "Cached list",
+              "**What a lazy server offers before it starts.** The tools its last start listed, kept in a file with how fresh they are."
             ],
             [
               "Fingerprint",
               "**How the server is started.** Its command, arguments and environment, hashed: a changed configuration misses the cache."
+            ],
+            [
+              "call_tool",
+              "**How a found tool is called.** Its definition came in a search result, not in the request’s tools, so the model names it to call_tool."
+            ],
+            [
+              "auto:N",
+              "**Eager while they fit.** The servers left to the mode load eagerly while their definitions take at most N% of the context window."
             ]
           ]
         },

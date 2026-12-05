@@ -142,14 +142,25 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   // requests that find its tool, and the server starts after the request whose call needs it, before the last.
   const states = lessonDiagrams["mcp-loading"].stages.flatMap((stage) => stage.frames)
     .map((_, index) => lessonDiagramState("mcp-loading", index));
-  assert.equal(states[0].cells["archive-cached"].status, `${said("archive waits, offering").split(" ")[0]} tools`);
-  assert.equal(states.at(-1).cells["expenses-upfront"].status,
+  assert.equal(states[0].cells["lazy-cached"].status, `${said("archive waits, offering").split(" ")[0]} tools`);
+  assert.equal(states.at(-1).cells["eager-tools"].status,
     `${LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).length} tools`);
   const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
   assert.equal(requests.length, LOADING.waiting.length);
-  const woken = states.findIndex((state) => state.cells["archive-start"].tone !== "idle");
+  const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
   assert.deepEqual(requests.map(({ id }) => states[woken - 1].cells[id].tone !== "idle"), [true, true, false]);
-  assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "archive-start"]]);
+  assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "lazy-start"]]);
+  // Each choice is a group of an eager row over a lazy one.
+  const { rows, groups } = lessonDiagrams["mcp-loading"];
+  for (const group of groups.filter((item) => typeof item !== "number"))
+    assert.deepEqual(group.rows.map((index) => rows[index].name), ["Eager", "Lazy"], group.name);
+  // The token figure's totals are the example's, and so is its share for catalog and archive.
+  const [each, every] = said("Definitions in each request: about").match(/([\d,]+) tokens, or ([\d,]+) with/).slice(1);
+  const sizes = lesson("mcp-loading").resources.find((block) => block.kind === "context");
+  const [eager, lazy] = sizes.groups.map((group) => group.rows[0]);
+  assert.deepEqual([eager[2], lazy[2]], [`${every} tokens`, `${each} tokens`]);
+  assert.equal(eager[1].find(([name]) => name === "catalog, archive")[1].toLocaleString("en-US"),
+    said("Definitions of catalog and archive: about").split(" ")[0]);
 });
 
 test("MCP: the figure's server offers the example server's tools, and Tools holds them by the names it prints", (t) => {
