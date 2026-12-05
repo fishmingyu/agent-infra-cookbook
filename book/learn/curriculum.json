@@ -67,7 +67,7 @@
     {
       "id": "orchestration",
       "label": "Orchestration",
-      "description": "Make whole harnesses that know nothing of each other work on one job, from a program that is not an agent.",
+      "description": "Run whole harnesses as workers on one job, from a program that drives them.",
       "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A worker that needs Kim’s answer asks, and goes on once she has answered. A merge queue brings the branches together under her check, and one conversation can move from one harness to another.",
       "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its worker asked a question, when its branch fails the check once it is merged with the others, and when the next question goes to another harness."
     },
@@ -6622,39 +6622,39 @@
     {
       "id": "harness",
       "group": "orchestration",
-      "title": "Drive a Harness",
-      "short": "Drive a Harness",
-      "summary": "Start a harness as a process for one turn, and read how the turn ended.",
+      "title": "Harness as a Worker",
+      "short": "Harness as a Worker",
+      "summary": "Start a harness as a process for one turn.",
       "resources": [
         {
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
           "sub": "One layer above the harness",
-          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** works one layer above: a plain program that runs **whole harnesses that know nothing of each other**, each as a **worker** in one directory, and carries everything that passes between them.",
-          "note": "The two here are Claude Code and the Codex CLI. Any harness that takes a prompt and prints its events can be a worker."
+          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** works one layer above: it runs **whole harnesses**, each as a **worker** in one directory, and carries everything that passes between them.",
+          "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
           "kind": "sketch",
           "figure": "harness-turn",
           "title": "Turn",
-          "sub": "One prompt in, one process, events out",
-          "text": "The orchestrator starts the harness as a process and writes a prompt to it. The harness prints **one JSON event on each line** and exits. Its first event names its **session**, and the next turn is a new process that resumes it.",
-          "note": "The orchestrator writes the launch to its log before the process starts, and the end after the process is gone."
+          "sub": "One prompt and the harness’s work on it",
+          "text": "A harness **runs only while it answers one prompt**. The next turn starts it again in **the same session**, so it still knows the turns before."
         },
         {
           "kind": "sketch",
           "figure": "turn-ends",
           "title": "How a Turn Ends",
           "sub": "Only a final event says the work is done",
-          "text": "A process can exit with code 0 and no final event, so an exit says nothing. The orchestrator gives each turn one of **five statuses**, by what it saw."
+          "text": "A process can exit with code 0 and no final event, so an exit says nothing. The orchestrator gives each turn one of **five statuses**, by what it saw.",
+          "note": "The orchestrator writes down each launch before it starts the harness, and each end after. A launch with no end is an **unknown** turn."
         },
         {
           "kind": "sketch",
           "figure": "drive-ways",
           "title": "Ways to Drive a Harness",
           "sub": "What each gives, and what it costs",
-          "text": "A process for each turn asks the least of a harness. The other ways keep something running between turns, and get a way in **while a turn runs**."
+          "text": "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between turns, so a message can reach it **mid-turn**."
         }
       ],
       "minutes": 8,
@@ -6805,8 +6805,8 @@
     {
       "id": "workers",
       "group": "orchestration",
-      "title": "Isolate Workers",
-      "short": "Isolate Workers",
+      "title": "Parallel Workers",
+      "short": "Parallel Workers",
       "summary": "Give each worker a checkout of its own and the files it may change.",
       "resources": [
         {
@@ -6985,8 +6985,8 @@
     {
       "id": "ask",
       "group": "orchestration",
-      "title": "Call the Orchestrator",
-      "short": "Call the Orchestrator",
+      "title": "Ask and Wake",
+      "short": "Ask and Wake",
       "summary": "A worker asks a question, ends its turn, and goes on from the answer.",
       "resources": [
         {
@@ -6994,7 +6994,8 @@
           "figure": "ask-path",
           "title": "Ask",
           "sub": "A question from a worker, for someone the orchestrator can reach",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question, **ends its turn**, and the answer comes back as the prompt of its next turn."
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question, **ends its turn**, and the answer comes back as the prompt of its next turn.",
+          "note": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         },
         {
           "kind": "sketch",
@@ -7021,7 +7022,7 @@
         },
         {
           "title": "The answer is a prompt",
-          "text": "Nothing goes into a harness while a turn runs. The orchestrator **starts the next turn**, as in Drive a Harness, and the answer is what it sends."
+          "text": "Nothing goes into a harness while a turn runs. The orchestrator **starts the next turn**, as in Harness as a Worker, and the answer is what it sends."
         },
         {
           "title": "One file, two ways in",
@@ -7138,8 +7139,8 @@
     {
       "id": "integrate",
       "group": "orchestration",
-      "title": "Verify and Integrate",
-      "short": "Verify and Integrate",
+      "title": "Merge Queue",
+      "short": "Merge Queue",
       "summary": "A merge queue reviews, merges and checks one branch at a time.",
       "resources": [
         {
@@ -7147,7 +7148,7 @@
           "figure": "alone-together",
           "title": "Candidate",
           "sub": "A branch that is done, and not merged yet",
-          "text": "Isolate Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
         },
         {
           "kind": "sketch",
@@ -7169,7 +7170,7 @@
           "figure": "back-prompt",
           "title": "Back to the Owner",
           "sub": "What stopped a candidate is its owner’s next prompt",
-          "text": "The orchestrator has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
+          "text": "The orchestrator here has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
         },
         {
           "kind": "sketch",
@@ -7249,8 +7250,8 @@
     {
       "id": "switch",
       "group": "orchestration",
-      "title": "Switch Harnesses",
-      "short": "Switch Harnesses",
+      "title": "Cross-Harness Conversation",
+      "short": "Cross-Harness Conversation",
       "summary": "Each harness gets only the turns of the conversation it missed.",
       "resources": [
         {
@@ -7258,7 +7259,7 @@
           "figure": "two-records",
           "title": "Two Records",
           "sub": "The orchestrator’s record, and each harness’s own session",
-          "text": "Drive a Harness kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator keeps **each question and its answer**, whichever harness was asked.",
+          "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator keeps **each question and its answer**, whichever harness was asked.",
           "note": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them."
         },
         {

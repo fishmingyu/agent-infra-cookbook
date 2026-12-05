@@ -80,7 +80,7 @@ function askFilm() {
   park(meals, "Two workers wait, and no process runs for either.");
   start(lodging, "It needs no answer.");
   says(lodging, 0, "A whole task, done in the place the two parked workers left.");
-  done(lodging, "Its paths were compared and committed, as in Isolate Workers.");
+  done(lodging, "Its paths were compared and committed, as in Parallel Workers.");
   f.event("loop", "nothing runs · two tasks asked", "The orchestrator stops here. Nothing is held open while Kim is away.",
     { line: 4 });
 

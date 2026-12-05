@@ -54,7 +54,7 @@ function switchFilm() {
   f.phase("Record", "The orchestrator writes each question and its answer to a file of its own, whichever harness was asked.");
   asks(1, "Kim’s first question goes to Claude Code.");
   prompt(1, "The record is empty, so there is nothing to carry.");
-  sends(1, "One process for the turn, as in Drive a Harness. Its worker keeps the session id.");
+  sends(1, "One process for the turn, as in Harness as a Worker. Its worker keeps the session id.");
   answers(1, "Its session now also holds the files it read to find this.");
   records(1, "The question, the answer and who was asked. Not the tool calls.");
 

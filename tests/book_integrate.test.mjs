@@ -1,4 +1,4 @@
-// Verify and Integrate plays examples/79_merge_queue.py and Switch Harnesses plays examples/80_switch_harnesses.py.
+// Merge Queue plays examples/79_merge_queue.py and Cross-Harness Conversation plays examples/80_switch_harnesses.py.
 // What the films' reviewer and owners say, and the order of their steps, are checked here against the examples'
 // scripts and against the lines tests/test_examples.py pins as their output.
 import assert from "node:assert/strict";

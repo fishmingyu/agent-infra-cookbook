@@ -1,4 +1,4 @@
-// Call the Orchestrator plays examples/78_call_orchestrator.py: three tasks, one harness at a time, two workers that
+// Ask and Wake plays examples/78_call_orchestrator.py: three tasks, one harness at a time, two workers that
 // ask and are parked. The questions, the answers and what the film's workers say are checked here against the
 // example's script, and the order of its steps against the lines tests/test_examples.py pins as its output.
 import assert from "node:assert/strict";

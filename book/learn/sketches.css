@@ -12,6 +12,7 @@
   flex: none; width: 16px; height: 16px; background: currentColor;
   -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
 }
+.logo-book { --logo: url("mark.svg"); }
 
 /* A thing: its sign, its name, a few quiet words under the name. */
 .sk-node {
@@ -50,8 +51,8 @@
 .sk-pair { display: grid; gap: 8px; }
 .sk-pair.is-upright { grid-auto-flow: column; justify-content: center; gap: 14px; }
 
-/* Drive a Harness: an orchestrator and its workers. */
-.sk-parts { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 24px; }
+/* Harness as a Worker: an orchestrator and its workers. */
+.sk-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; max-width: 960px; }
 .sk-strip {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
   border-radius: var(--radius); background: var(--fig-you-pale);
@@ -61,9 +62,10 @@
 .sk-strip .sk-icon { color: var(--fig-you); }
 .sk-parts-worker { display: grid; gap: 4px; padding-top: 4px; }
 .sk-worker {
-  position: relative; display: grid; padding: 26px 12px 12px;
+  position: relative; display: grid; padding: 26px 8px 8px;
   border: 1px dashed var(--fig-group-line); border-radius: 12px;
 }
+.sk-worker > .sk-node { padding-inline: 10px; }
 .sk-frame-name {
   position: absolute; top: 6px; left: 12px; display: inline-flex; align-items: center; gap: 6px;
   font-size: var(--text-xs); color: var(--muted);
@@ -72,45 +74,55 @@
 .sk-node.is-tall > .sk-logo { margin-top: 2px; }
 .sk-owns { display: flex; gap: 6px; margin-top: 6px; }
 .sk-own {
-  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: var(--radius-sm);
   background: var(--surface); font-size: var(--text-xs); color: var(--muted);
 }
-.sk-own:nth-child(1) .part-mark { color: var(--fig-model); }
-.sk-own:nth-child(2) .part-mark { color: var(--fig-tool); }
-.sk-own:nth-child(3) .part-mark { color: var(--fig-store); }
+.sk-own.is-loop .part-mark { color: var(--fig-model); }
+.sk-own.is-tools .part-mark { color: var(--fig-tool); }
+.sk-own.is-session .part-mark { color: var(--fig-store); }
 
 /* One turn, then the next: the orchestrator over the processes it starts, and its log under them. */
-.sk-turns { display: grid; gap: 0; max-width: 960px; }
-.sk-lane {
-  display: grid; grid-template-columns: 124px minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center;
-  padding: 0 16px; border-radius: var(--radius);
+.sk-turns {
+  display: grid; grid-template-columns: minmax(0, 5fr) 112px minmax(0, 8fr); gap: 12px 0; align-items: start;
+  max-width: 960px;
 }
-.sk-lane.is-program { min-height: 44px; background: var(--fig-you-pale); }
-.sk-lane.is-data { min-height: 44px; margin-top: 10px; background: var(--fig-store-pale); }
-.sk-lane-name { display: inline-flex; align-items: center; gap: 8px; }
-.sk-lane-name b { font-weight: 600; }
-.sk-lane.is-program .sk-icon { color: var(--fig-you); }
-.sk-lane.is-data .sk-lane-name .sk-icon { color: var(--fig-store); }
-.sk-lane-name.is-quiet { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-self: start; padding-top: 12px; }
-.sk-lane-name.is-quiet small { grid-column: 1 / -1; line-height: 1.35; }
-.sk-lane > .sk-pair { padding: 4px 0; }
-.sk-process { border-radius: var(--radius); background: var(--fig-model-pale); overflow: hidden; }
+.sk-turns > .sk-strip { grid-column: auto; }
+.sk-turns > .sk-strip.is-agent { background: var(--fig-model-pale); }
+.sk-turns > .sk-strip.is-agent small { margin-left: 6px; }
+.sk-start { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius); background: var(--fig-you-pale); }
+.sk-start > small { font-weight: 600; color: var(--muted); }
+.sk-said { font-size: var(--text-sm); color: var(--ink); }
+.sk-does { margin-bottom: -4px; font-size: var(--text-xs); color: var(--faint); }
 .sk-command {
-  display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--ink);
-  background: var(--fig-model-active);
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--ink);
+  background: var(--surface);
 }
-.sk-command .sk-icon { color: var(--fig-model); }
-.sk-command code { white-space: nowrap; }
-.sk-events { margin: 0; padding: 8px 14px; list-style: none; display: grid; gap: 4px; }
-.sk-events li { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; gap: 8px; }
-.sk-events li > span { font-size: var(--text-xs); color: var(--muted); }
+.sk-command .sk-icon { flex: none; color: var(--fig-you); }
+.sk-command code { font-size: var(--text-xs); white-space: nowrap; }
+.sk-turns > .sk-pair { padding: 14px 10px 0; gap: 14px; }
+.sk-process { border-radius: var(--radius); background: var(--fig-model-pale); overflow: hidden; }
+.sk-events { margin: 0; padding: 8px 14px 10px; list-style: none; display: grid; gap: 4px; }
+.sk-events li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.sk-events li > small { font-size: var(--text-xs); color: var(--muted); }
+.sk-events li > span { font-size: var(--text-xs); color: var(--ink); }
 .sk-events li.is-final { margin: 2px -8px 0; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--ok-pale); }
 .sk-events li.is-final > span { color: var(--ok); font-weight: 600; }
-.sk-exit { padding: 0 14px 10px; font-size: var(--text-xs); color: var(--faint); }
+.sk-prints { padding: 10px 14px 0; font-size: var(--text-xs); color: var(--faint); }
+.sk-exit {
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px; font-size: var(--text-xs); color: var(--muted);
+  background: var(--fig-model-active);
+}
+.sk-kept {
+  display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: var(--text-xs); color: var(--muted);
+}
+.sk-kept .sk-icon { color: var(--fig-store); }
+.sk-idle { padding: 0 14px; font-size: var(--text-xs); color: var(--faint); }
+.sk-turns > .sk-keys { grid-column: 1 / -1; margin-top: 4px; }
+.sk-lane-name { display: inline-flex; align-items: center; gap: 8px; }
+.sk-lane-name b { font-weight: 600; }
 .sk-carry { align-self: start; padding: 0 10px; margin-top: 4px; }
 .sk-carry .sk-wire { color: var(--fig-store); }
-.sk-entries { display: flex; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: var(--text-xs); color: var(--muted); }
-.sk-entries span { white-space: nowrap; }
+.sk-turns > .sk-keys b { font-weight: 600; color: var(--ink); }
 
 /* How a turn can end: a row for each, on one scale of time. */
 .sk-ends { display: grid; max-width: 960px; }
@@ -143,19 +155,6 @@
   background: repeating-linear-gradient(90deg, var(--actor-model-fill) 0 6px, transparent 6px 11px);
 }
 .sk-end.is-lost .sk-saw { order: 2; }
-.sk-session {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line);
-  font-size: var(--text-xs); color: var(--muted);
-}
-.sk-session > span:first-child { margin-right: 4px; }
-.sk-turn-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: var(--radius-pill);
-  background: var(--stage); color: var(--ink);
-}
-.sk-turn-chip small {
-  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface);
-  color: var(--muted); font-size: 11px; font-weight: 600;
-}
 
 /* Choices side by side: a number and a name, a small picture, what the choice gives and what it costs. */
 .sk-panels { display: grid; grid-template-columns: repeat(var(--panels), minmax(0, 1fr)); grid-template-rows: auto auto auto; }
@@ -187,7 +186,7 @@
 .sk-points li.is-cost .sk-icon { color: var(--danger); }
 .sk-points strong { font-weight: 600; color: var(--ink); }
 
-/* Isolate Workers: a branch and a worktree for each task, as git draws branches. */
+/* Parallel Workers: a branch and a worktree for each task, as git draws branches. */
 .sk-branches {
   display: grid; grid-template-columns: 236px 420px minmax(0, 1fr); grid-template-rows: 30px repeat(var(--rows), 52px);
   align-items: center; max-width: 960px;
@@ -311,7 +310,7 @@
 .sk-file.is-held small { margin-left: auto; }
 .sk-shared { padding: 6px 10px; border-radius: var(--radius); background: var(--stage); font-size: var(--text-xs); color: var(--muted); text-align: center; }
 
-/* Call the Orchestrator: a question's way to a person and back. */
+/* Ask and Wake: a question's way to a person and back. */
 .sk-ask { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(300px, 380px) minmax(130px, 0.8fr) auto; align-items: center; gap: 0 12px; max-width: 1000px; }
 .sk-steps { display: grid; gap: 22px; }
 .sk-step { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 2px 8px; }
@@ -352,7 +351,7 @@
 .sk-one-file > code { justify-self: end; padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .sk-ways-in .sk-points { padding-top: 14px; }
 
-/* Verify and Integrate: the rows of July and the totals that count them, alone and merged. */
+/* Merge Queue: the rows of July and the totals that count them, alone and merged. */
 .sk-verdict-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: var(--radius-pill);
   font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
@@ -459,7 +458,7 @@
 .sk-graph path.is-ahead { stroke: var(--wire); stroke-dasharray: 2 5; }
 .sk-graph circle.is-ahead { fill: var(--paper); stroke: var(--muted); }
 
-/* Switch Harnesses: the orchestrator's record of a conversation beside each harness's own session. */
+/* Cross-Harness Conversation: the orchestrator's record of a conversation beside each harness's own session. */
 .sk-asked {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border-radius: var(--radius-pill);
   background: var(--fig-model-pale); font-size: var(--text-xs); white-space: nowrap;

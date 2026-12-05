@@ -64,7 +64,7 @@ function integrateFilm() {
   const fixes = (task, note) => f.event("model", task.fixed, note, { seen: true });
 
   f.phase("Review", "Another harness reads the branch in a new session. Its answer begins with approve or reject.");
-  f.event("you", "three branches · each passes check.py alone", "Isolate Workers left them. No one has run the check on the three together.",
+  f.event("you", "three branches · each passes check.py alone", "Parallel Workers left them. No one has run the check on the three together.",
     { seen: true });
   review(travel, "The reviewer starts in the candidate’s worktree, with the task’s prompt and the branch’s diff.");
   answers(travel, 0, "The refund is a travel row with a negative amount. Kim’s check has no rule for it.");

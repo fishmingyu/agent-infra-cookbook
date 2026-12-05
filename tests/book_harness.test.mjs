@@ -1,4 +1,4 @@
-// Drive a Harness plays examples/76_drive_harness.py: one worker, six turns, each a process of its own. The film's
+// Harness as a Worker plays examples/76_drive_harness.py: one worker, six turns, each a process of its own. The film's
 // prompts, messages, commands and ends are checked here against the example's script and against the lines
 // tests/test_examples.py pins as its output.
 import assert from "node:assert/strict";

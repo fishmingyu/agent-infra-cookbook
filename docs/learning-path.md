@@ -42,7 +42,7 @@ Every stage but Tools at Scale and Orchestration has at least one core lesson. A
 in Self-Improvement, where each deep dive follows the core lesson of its chapter. Tools at Scale has only deep dives:
 its three cut what a request carries and how long the model waits, and no core lesson relies on them. A stage's core
 lessons end with an ungraded design checkpoint that asks how their contracts apply to the same report assistant; Tools
-at Scale shows its checkpoint after its last lesson. Orchestration has five deep dives and shows its checkpoint after the last, Switch Harnesses.
+at Scale shows its checkpoint after its last lesson. Orchestration has five deep dives and shows its checkpoint after the last, Cross-Harness Conversation.
 
 ## Recommended first pass
 
@@ -114,11 +114,11 @@ Facts and Hooks. A lesson's reference panel names its chapter, and this table li
 | 44. Resolved | Core | [Benchmarks](phase25-benchmarks.md) |
 | 45. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
 | 46. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 47. Drive a Harness | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 48. Isolate Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 49. Call the Orchestrator | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 50. Verify and Integrate | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 51. Switch Harnesses | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 47. Harness as a Worker | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 48. Parallel Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 49. Ask and Wake | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 50. Merge Queue | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 51. Cross-Harness Conversation | Deep dive | [Orchestration](phase27-orchestration.md) |
 | 52. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
 | 53. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
 | 54. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |

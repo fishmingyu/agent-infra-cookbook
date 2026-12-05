@@ -1,4 +1,4 @@
-// Isolate Workers plays examples/77_isolate_workers.py: four tasks, a worktree each, two harnesses at a time. What
+// Parallel Workers plays examples/77_isolate_workers.py: four tasks, a worktree each, two harnesses at a time. What
 // the film's workers say, the file one of them should not have touched and the order the tasks end in are checked
 // here against the example's script and against the lines tests/test_examples.py pins as its output.
 import assert from "node:assert/strict";

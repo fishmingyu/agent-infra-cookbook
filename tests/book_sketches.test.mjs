@@ -45,24 +45,32 @@ test("the five lessons are sections with a picture each, and every picture is us
   }
 });
 
-test("a turn's five endings are the driver's statuses, and the session strip is the example's log", () => {
+test("a turn's five endings are the driver's statuses, and the turn's picture is the Codex adapter's", () => {
   const driver = read("agent/ext/orchestration/harness.py");
   assert.deepEqual(ENDINGS, ["completed", "failed", "interrupted", "exited", "unknown"]);
   for (const status of ENDINGS) assert.ok(driver.includes(`"${status}"`), status);
-  assert.ok(printed("test_drive_harness_example").includes(`turns in the log: ${TURNS.join(", ")}`));
-  // The fifth turn is unknown until its process is gone, and the strip says so.
-  assert.ok(printed("test_drive_harness_example").includes("recover() -> unknown"));
-  const markup = sketchMarkup(lesson("harness").resources[2]);
-  assert.match(markup, /<small>5<\/small>unknown, then exited/);
-  // The commands and events of the turn's picture are the Codex adapter's.
+  // The commands of the turn's picture are the Codex adapter's, and its events are named as the driver names them.
   const argv = '[self.command, "exec", *self.args, *(["resume", resume] if resume else []), "--json", "-"]';
   assert.ok(driver.includes(argv));
   const turn = sketchMarkup(lesson("harness").resources[1]);
   assert.match(turn, /<code>codex exec --json -<\/code>/);
   assert.match(turn, /<code>codex exec resume <mark>01a2…<\/mark> --json -<\/code>/);
-  for (const event of ["thread.started", "item.completed", "turn.completed"]) {
-    assert.ok(driver.includes(event) && turn.includes(`<code>${event}</code>`), event);
+  for (const kind of ["session", "message", "tool"]) {
+    assert.ok(driver.includes(`Event("${kind}"`) && turn.includes(`<small>${kind}</small>`), kind);
   }
+  assert.ok(driver.includes("final event") && turn.includes("<small>final event</small><span>success</span>"));
+  // The two turns are the example's first two: their prompts, and what the harness said and ran in them.
+  const example = read("examples/76_drive_harness.py");
+  const lines = printed("test_drive_harness_example");
+  for (const { prompt, events } of TURNS) {
+    assert.ok(lines.some((line) => line.endsWith(prompt)), prompt);
+    for (const [kind, carried] of events.filter(([kind]) => kind === "message" || kind === "tool")) {
+      assert.ok(example.includes(carried.replace(/^“|”$|<\/?code>/g, "")), `${kind}: ${carried}`);
+    }
+  }
+  // The session id reaches the second turn through the orchestrator, which no line from Codex to Codex skips.
+  assert.match(turn, /keeps the session id <mark>01a2…<\/mark>/);
+  assert.doesNotMatch(turn, /sk-carry|Log/);
 });
 
 test("the branches and the two places are the example's four tasks, started and ended in the order it prints", () => {
