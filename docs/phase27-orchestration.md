@@ -306,8 +306,10 @@ after the signal before it. They work whether or not the harness still
 prints. A turn stopped before any final event is `interrupted` and carries no
 answer; a final event the driver read decides the turn here as anywhere, as
 the end of this section says. The session id is kept, and the next turn can
-resume it and ask what was done. After `cancel`, a `timeout` or
-`worker.interrupt()` the turn is returned.
+resume it and ask what was done. What it answers is the session's account and
+no record: under [Checked against the CLIs](#checked-against-the-clis) a
+session says of a command that ran for five seconds that it never ran. After
+`cancel`, a `timeout` or `worker.interrupt()` the turn is returned.
 
 A Ctrl+C is held back while the turn runs. Python would raise
 `KeyboardInterrupt` between any two instructions of the driver, perhaps with
@@ -820,8 +822,10 @@ orchestrator offers many: each tool of a server is listed in every request,
 used or not, unless the harness
 [keeps its tools out of the request until a search finds them](phase5-mcp.md#keep-tool-catalogs-out-of-the-initial-context),
 while a skill that names ten programs is still one line until a worker needs
-it. What a CLI lists in its requests is its own to decide and was not
-observed here.
+it. What a CLI lists in its requests is its own to decide. In the one turn
+seen with Claude Code, the model looked the tool up with the CLI's tool
+search before it called it, so its first request did not hold the
+definition.
 
 Both write the same line to the same file, and both answer the model with the
 same sentence: the question is recorded, end your turn, the answer will be
@@ -1021,10 +1025,9 @@ when it resumes was not measured here.
 
 ## Checked against the CLIs
 
-The merge queue and the conversation between harnesses ran with the scripted
-harness only: no review turn, no owner's second turn and no switch was run
-against a real CLI. `--permission-mode plan` in the queue's setup is read from
-`claude --help`.
+The conversation between harnesses ran with the scripted harness only: no
+switch was run against a real CLI. The merge queue ran once against one, with
+Claude Code as the owner and as the reviewer, as its entry below says.
 
 Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
 codex-cli 0.171.0:
@@ -1061,9 +1064,28 @@ codex-cli 0.171.0:
   before the program locked the file and before it read everything after the
   options as the question. Both are checked by the offline tests alone.
 - **Claude Code, asking.** `--help` says `--mcp-config` loads MCP servers
-  "from JSON files or strings" and does not give the shape. A project's
-  `.mcp.json` holds each entry under `{"mcpServers": {"orchestrator": ...}}`.
-  Neither that shape for the option nor a turn was checked.
+  "from JSON files or strings" and does not give the shape. With 2.1.337 on
+  2026-12-04, one task ran through
+  `run_tasks()` with these options: `--mcp-config` and the string
+  `{"mcpServers": {"orchestrator": asks.mcp(name)}}` as JSON,
+  `--strict-mcp-config`, `--permission-mode acceptEdits` and
+  `--allowedTools mcp__orchestrator__ask`. The model looked the tool up with
+  the CLI's tool search, called it and ended its turn; the question was in
+  the file and the task was `asked`. After `asks.answer()` a second call
+  resumed the session with the answer as its prompt, the worker wrote its
+  file, and the task was `done`. The program form was not run with Claude
+  Code.
+- **Claude Code, the merge queue.** That task then went through `integrate()`
+  with a check and a reviewer started with `--permission-mode plan`. The
+  reviewer ran `git diff`, `git log` and other commands that read, changed no
+  file, and began its answer with `reject`: nothing on the branch said where
+  the rounding came from. The owner's session was resumed with that answer
+  and changed its file; a second review, in a new session, began with
+  `approve`, the check passed and the branch was merged. Plan mode kept the
+  reviewer from writing and did not keep it in the worktree: the second
+  review read the orchestrator's file of asks and the worker's log in another
+  directory. In the owner's second turn one shell command was refused for
+  want of an approval, and the turn completed.
 - **Claude Code.** `claude -p --output-format stream-json --verbose` read the
   prompt from standard input and printed `system`/`init`, `assistant` and
   `result`. With 2.1.317 both accounts available in that shell were refused by
@@ -1081,8 +1103,11 @@ codex-cli 0.171.0:
   `result` of a task notification that [Exit is not done](#exit-is-not-done)
   describes. While the adapter read it as a final event, a turn that took 12
   seconds was stopped and ended `completed` with no answer; read as `other`,
-  the same turn took 16 seconds and ended with its answer. An interrupt in
-  the middle of a command was not run.
+  the same turn took 16 seconds and ended with its answer. An interrupt five
+  seconds into a command the model was told to wait for ended as the first
+  one did, and nothing of the command was left running. The session, resumed,
+  said the command had never run: the CLI had recorded the call as one the
+  user rejected.
 
 - **This cookbook's agent.** The offline tests start `python -m agent --events`
   as a process through `Worker`, against a local server that stands in for
