@@ -753,6 +753,27 @@ const LEAD = {
       },
     ],
   },
+  // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event and the clock ticks,
+  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes to the application. The
+  // parts are those of Anthropic's "Building always-on agents"; the table under the figure says where each is here.
+  "always-on": {
+    before: [
+      {
+        title: "What an always-on agent is made of",
+        sub: "Three things wake it, one turn runs, and the answer goes to your app",
+        text: "Nothing runs until something wakes it: a **webhook** or a **finished child** puts an event, or **the "
+          + "clock** reaches the hourly tick. **AlwaysOn** keeps what waits and runs the **agent** one turn at a time on "
+          + "one **Session**. Each turn’s answer goes to **your app** through on_run.",
+        figure: map([[0, 1, outside("Webhook, child")], [1, 0, outside("Clock")], [1, 1, part("interface", "AlwaysOn")],
+          [2, 0, outside("Your app")], [2, 1, part("loop", "Agent")], [3, 1, part("session", "Session")]],
+        [{ from: [0, 1], to: [1, 1], there: "put()" }, { from: [1, 0], to: [1, 1], there: "tick, hourly" },
+          { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "wake notices", back: "history" },
+          { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
+        note: "These are the parts of Anthropic’s [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents): "
+          + "an event inbox, timers, memory, permissions and an outbox. The table under the figure says where each one is in this runtime.",
+      },
+    ],
+  },
   // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
   // runs whose outcome passes the task's check.
   eval: {

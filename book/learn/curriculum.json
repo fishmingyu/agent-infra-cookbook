@@ -4902,6 +4902,51 @@
         },
         {
           "kind": "comparison",
+          "title": "The article’s parts, in this runtime",
+          "columns": [
+            "Part: in the article",
+            "In this runtime",
+            "What it lacks"
+          ],
+          "rows": [
+            [
+              "Event inbox: where every source sends its events",
+              "**The waiting events**, in AlwaysOn. put() adds one, and a turn takes all that wait, up to 20.",
+              "**A durable table.** An event not yet stored is lost with the process, and one put twice runs twice."
+            ],
+            [
+              "Worker: one at a time per inbox",
+              "**serve() and step()**: one turn at a time. An event that arrives during a turn waits for the next.",
+              "**Nothing**: the turn lock is the article’s single worker."
+            ],
+            [
+              "Timers: schedules and follow-ups",
+              "**The schedule**: a tick every hour by the clock. Ticks missed during a long turn wake it once.",
+              "**Follow-ups.** The agent cannot set its own next wake."
+            ],
+            [
+              "Memory: what carries over between runs",
+              "**One Session**, kept between turns, so each turn reads what the last one did.",
+              "**A store of its own.** A long Session is compacted; facts worth keeping need [Saved Facts](#/lesson/memory/0)."
+            ],
+            [
+              "Permissions: what a run may do alone",
+              "**approve**, as in any run. A turn paused for a person’s decision is finished at the next wake, before new events.",
+              "**A credential proxy**, which keeps keys out of the agent’s reach."
+            ],
+            [
+              "Outbox: what the agent sends out",
+              "**on_run(record)**: your app gets each turn’s answer, and runs records what woke it and how it ended.",
+              "**Delivery.** Pacing and retrying a message are your app’s."
+            ]
+          ],
+          "footer": [
+            "Source",
+            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: an inbox, timers, memory, permissions and an outbox"
+          ]
+        },
+        {
+          "kind": "comparison",
           "title": "With no one at the keyboard",
           "columns": [
             "",
@@ -4997,6 +5042,12 @@
       "doc": "docs/phase22-always-on.md",
       "example": "uv run python -m examples.57_always_on",
       "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: inbox, timers, memory, permissions, outbox",
+          "note": "Building always-on agents",
+          "href": "https://claude.com/resources/articles/building-always-on-agents"
+        },
         {
           "source": "Claude Code",
           "title": "Claude Code: a due prompt waits its turn",
