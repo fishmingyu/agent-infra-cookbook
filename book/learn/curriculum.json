@@ -2550,8 +2550,8 @@
         "discovery",
         "mcp"
       ],
-      "summary": "Decide when each MCP server starts, and which servers’ tools every request carries.",
-      "takeaway": "Each server makes **two choices**: when it starts, and whether its definitions ride in **every request** or wait for **a search**. A server with lazy_start offers its **cached list**, and the first call that needs it **starts it**. That call is refused if the live tool differs from the cached one.",
+      "summary": "Load each MCP server eagerly or lazily: when it starts, and when its tools are sent.",
+      "takeaway": "Each server makes **two choices**, each eager or lazy: it starts **at startup** or **on the first call**, and its definitions ride in **every request** or wait for **a search**. A lazy start offers the **cached list**, and the call that starts the server is refused if the live tool differs.",
       "concepts": [
         {
           "title": "Decided once",
@@ -2593,20 +2593,24 @@
           "title": "The words of loading",
           "items": [
             [
-              "Upfront",
-              "**Every request carries its definitions.** A server with always_load true, or every server when the search is off."
+              "Eager start",
+              "**At startup, with the others.** Every server without lazy_start, each in a thread of its own."
             ],
             [
-              "On demand",
-              "**A request carries only its group’s name.** A search returns its definitions, and the model calls them through call_tool."
+              "Lazy start",
+              "**On the first call that needs it.** With lazy_start, a later run offers the cached list, and starts the server only for a call."
+            ],
+            [
+              "Eager tools",
+              "**Every request carries their definitions.** A server with always_load true, or every server when the search is off."
+            ],
+            [
+              "Lazy tools",
+              "**A request carries only their group’s name.** A search returns the definitions, and the model calls them through call_tool."
             ],
             [
               "auto:N",
-              "**Upfront while it fits.** The servers left to the mode load upfront while their definitions take at most N% of the context window."
-            ],
-            [
-              "lazy_start",
-              "**Started by the call that needs it.** A later run offers the cached list, and starts the server only for a call."
+              "**Eager while they fit.** The servers left to the mode load eagerly while their definitions take at most N% of the context window."
             ],
             [
               "Fingerprint",
@@ -2624,34 +2628,34 @@
           ],
           "rows": [
             [
-              "Every tool upfront: most MCP clients by default",
-              "**Nothing to search.** The model reads every tool from the first request.",
-              "**Every definition, in every request.** A hundred tools can take thousands of tokens."
-            ],
-            [
-              "Tool search: this lesson, Claude Code, the Claude API",
-              "**Definitions until they are needed.** A request carries a group’s name.",
-              "**A search request.** Here a found tool is called through call_tool."
-            ],
-            [
-              "A size threshold: auto:N here, Claude Code’s auto",
-              "**A search only where it pays.** A small set of tools loads upfront.",
-              "**Decided at startup.** The line does not move mid-conversation."
-            ],
-            [
-              "Servers started together: this lesson, Claude Code",
+              "Eager start, in parallel: this lesson, Claude Code",
               "**Startup time.** It takes as long as the slowest server.",
               "**Sign-ins one at a time.** Two servers that ask cannot share the terminal."
             ],
             [
-              "A cached list, then a start on first call: lazy_start here, Claude Code’s discovery cache, Codex’s lazy stdio startup",
+              "Lazy start from a cached list: lazy_start here, Claude Code’s discovery cache, Codex’s lazy stdio startup",
               "**A process until a call needs it.**",
               "**A list that may be stale.** The call is checked against the live list, and refused when it differs."
+            ],
+            [
+              "Eager tools: most MCP clients by default",
+              "**Nothing to search.** The model reads every tool from the first request.",
+              "**Every definition, in every request.** A hundred tools can take thousands of tokens."
+            ],
+            [
+              "Lazy tools, found by search: this lesson, Claude Code, the Claude API",
+              "**Definitions until they are needed.** A request carries a group’s name.",
+              "**A search request.** Here a found tool is called through call_tool."
+            ],
+            [
+              "Eager while they fit: auto:N here, Claude Code’s auto",
+              "**A search only where it pays.** A small set of tools loads upfront.",
+              "**Decided at startup.** The line does not move mid-conversation."
             ]
           ]
         }
       ],
-      "project": "Keep the expense server’s tools in every request, let a search find the catalog’s, and start the receipt archive only when a call needs it.",
+      "project": "Load the expense server’s tools eagerly, let a search find the catalog’s lazily, and start the receipt archive lazily, on the call that needs it.",
       "source": "agent/mcp/__init__.py",
       "code": [
         "agent/mcp/__init__.py::McpServers.start",

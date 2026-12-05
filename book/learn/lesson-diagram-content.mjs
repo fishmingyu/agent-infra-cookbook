@@ -1090,7 +1090,7 @@ export const lessonDiagrams = {
   // illustrative: the example's servers start at once. tests/book_extensions_examples.test.mjs compares the figure with
   // the example's output.
   "mcp-loading": {
-    title: "Three MCP Servers, Started Together or on Their First Call",
+    title: "Three MCP Servers, Loaded Eagerly or Lazily",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -1103,17 +1103,17 @@ export const lessonDiagrams = {
       bar("request-1", 0, 2, 1, "Request 1"),
       bar("request-2", 0, 3, 1, "Request 2"),
       bar("request-3", 0, 5, 1, "Request 3"),
-      bar("expenses-start", 1, 0, 1, "Start"),
-      bar("expenses-upfront", 1, 2, 4, "In every request"),
-      bar("catalog-start", 2, 0, 2, "Start"),
-      bar("catalog-searched", 2, 2, 4, "Found by a search"),
+      bar("expenses-start", 1, 0, 1, "Eager start"),
+      bar("expenses-upfront", 1, 2, 4, "Eager tools: in every request"),
+      bar("catalog-start", 2, 0, 2, "Eager start"),
+      bar("catalog-searched", 2, 2, 4, "Lazy tools: found by a search"),
       // archive's cached list waits on a thin dashed line until a call needs the server.
-      { ...bar("archive-cached", 3, 0, 4, "Cached list"), waiting: true },
-      bar("archive-start", 3, 4, 1, "Start"),
+      { ...bar("archive-cached", 3, 0, 4, "Cached list, no process"), waiting: true },
+      bar("archive-start", 3, 4, 1, "Lazy start"),
     ],
     stages: [
       stage("Start",
-        frame("The servers start **together**, each in a thread. archive’s list is in the cache, so **nothing starts for it**.", {
+        frame("expenses and catalog **start eagerly**, together, each in a thread. archive sets lazy_start and its list is cached, so **nothing starts for it**.", {
           "expenses-start": state("Starting"), "catalog-start": state("Starting"),
           "archive-cached": state("2 tools", "quiet"),
         }, { time: 0 }),
@@ -1121,7 +1121,7 @@ export const lessonDiagrams = {
           "expenses-start": state("Running", "ok"), "catalog-start": state("Running", "ok"),
         }, { time: 2, during: "**expenses and catalog** start." })),
       stage("Split",
-        frame("**always_load** puts expenses’ tools in every request. catalog and archive **wait for a search**.", {
+        frame("expenses’ tools load **eagerly**: always_load puts them in every request. catalog’s and archive’s load **lazily**, when a search finds them.", {
           "expenses-upfront": state("2 tools"), "catalog-searched": state("Searched", "quiet"),
           "request-1": state("4 tools"),
         }, { time: 2, names: ["expenses-upfront", "request-1"] })),
@@ -1131,7 +1131,7 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("archive-cached", "request-2", "find_receipt")] })),
       stage("The First Call",
-        frame("Request 2 calls find_receipt through call_tool, so **archive starts now**.", {
+        frame("Request 2 calls find_receipt through call_tool, so archive **starts lazily, now**, for that call.", {
           "request-2": state("call_tool", "ok"), "archive-cached": state("Woken", "quiet"),
           "archive-start": state("Starting"),
         }, { time: 4, during: "The model **calls the found tool**.",
