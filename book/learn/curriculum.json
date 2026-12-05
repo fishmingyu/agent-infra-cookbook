@@ -6804,7 +6804,7 @@
     },
     {
       "id": "workers",
-      "unit": "Shared Repository",
+      "unit": "Split and Merge",
       "group": "orchestration",
       "title": "Parallel Workers",
       "short": "Parallel Workers",
