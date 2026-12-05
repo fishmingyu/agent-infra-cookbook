@@ -153,6 +153,33 @@ an answer was reached, only what it says. Treat what a remote agent answers as
 untrusted data, as any tool result is; [Injection and authority](phase15-capabilities.md)
 marks and limits what such text may make the parent do.
 
+## What A2A leaves to the application
+
+Take away the word "agent" and A2A is an RPC protocol for long-running tasks,
+with a description of what the server can do: a card to find it, a task with
+states, a stream of updates, and push notifications for clients that cannot hold
+a stream open. It says nothing about what the tasks mean. Three questions stay
+with the application:
+
+- **How the work is split.** The client decides what each task asks; the
+  protocol carries the text. Here the parent model writes it, as it writes a
+  [swarm](phase19-agent-swarm.md)'s template.
+- **How shared state stays consistent.** Only text crosses the wire. A contextId
+  groups tasks, and what it holds is up to the server: here, one Session. Two
+  remote agents cannot see each other's work, and neither can claim a task on the
+  parent's [Board](phase14-coordination.md) or publish against its revision.
+- **How conflicting answers are settled.** Two remote agents that disagree return
+  two artifacts, and A2A does not compare them. Here the parent reads both as
+  untrusted text and decides.
+
+In this runtime a remote agent is only ever a child, of `Subagents` or of a
+swarm: the parent splits the work, merges the answers and decides between them,
+and the A2A server runs what it is given. It cannot work as a
+[teammate](phase21-agent-teams.md), since a teammate's mailbox and Board tools
+run in the teammate's own loop, and a remote agent's loop is on the other side. Peers that
+publish to shared state across processes would need that state, and its revision
+checks, served outside the protocol.
+
 ## Remote agents or MCP
 
 | | [MCP](phase5-mcp.md) | A2A |
@@ -163,10 +190,13 @@ marks and limits what such text may make the parent do.
 | How long one call lasts | one tool call, with a timeout | a task, which may run long, stream, be cancelled |
 | State | none between calls, unless the server keeps some | a context the remote agent continues |
 
-Use MCP to give the agent a capability, A2A to give it a colleague. A served A2A
-agent may itself use MCP servers for its tools.
+Use MCP when your model should drive each step, A2A when another system should
+run the whole task. A served A2A agent may itself use MCP servers for its tools.
 
 ## Boundaries
+
+What this server and client leave out of A2A 1.0, beside
+[what the protocol itself leaves to the application](#what-a2a-leaves-to-the-application):
 
 - Only the JSON-RPC binding of A2A 1.0. No gRPC or HTTP+JSON binding, and no 0.3
   methods such as `message/send`; a 0.3 client is refused.

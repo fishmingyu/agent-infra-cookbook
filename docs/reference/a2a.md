@@ -168,8 +168,11 @@ complementary more than competing:
 | [AP2](https://ap2-protocol.org/) | an agent and a payment: signed mandates that a person authorized a purchase | active, v0.2; moving to the FIDO Alliance; works as an extension of A2A or MCP |
 
 In this runtime MCP gives the agent tools ([MCP client](../phase5-mcp.md)) and
-A2A gives it other agents (this page). An agent served over A2A may use MCP
-servers itself. The rest are described here only. AG-UI standardizes what this
+A2A gives it other agents (this page). A2A carries tasks between agents; how they
+split the work, keep shared state consistent and settle conflicting answers is left
+to the application, as [Remote agents](../phase26-remote-agents.md#what-a2a-leaves-to-the-application)
+explains. An agent served over A2A may use MCP servers itself. The rest are
+described here only. AG-UI standardizes what this
 runtime's [stream events](agent-loop.md) carry to an interface: text as it
 arrives, tool calls and their results. ANP replaces a card at a well-known URL
 with decentralized identity. AP2 adds proof of a person's consent to a payment,

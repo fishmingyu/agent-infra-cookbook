@@ -4192,11 +4192,15 @@
       "concepts": [
         {
           "title": "One context, one Session",
-          "text": "A later message with the same contextId continues the conversation. A context runs **one task at a time**."
+          "text": "A2A only says a contextId groups tasks; here it is **one Session**, so a later message with the same contextId continues the conversation. A context runs **one task at a time**."
         },
         {
           "title": "The answer is data",
           "text": "The parent reads what the remote agent says, never how it got there. Treat the answer as **untrusted text**, like any tool result."
+        },
+        {
+          "title": "Transport, not coordination",
+          "text": "A2A carries tasks and answers. **Splitting the work**, keeping **shared state** consistent and **settling conflicting answers** stay with the application: here, the parent."
         },
         {
           "title": "Version 1.0 only",
