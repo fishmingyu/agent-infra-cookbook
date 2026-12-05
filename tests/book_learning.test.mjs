@@ -250,9 +250,11 @@ test("every lesson names one to five pages from elsewhere: whose it is, its poin
   // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
   // huggingface.co holds one post: how an agentic evaluation is built, its grader checked and its rollouts clustered,
   // which Evaluation reads. blog.cloudflare.com holds the post that named Code Mode, which Programmatic Tools reads.
+  // claude.com holds Anthropic's article on the parts around the loop that keep an agent on, which Always-On Agents
+  // reads and sets beside this runtime.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
-    "huggingface.co", "blog.cloudflare.com"];
+    "huggingface.co", "blog.cloudflare.com", "claude.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg. LangSmith, LangChain's platform, takes its mark.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
     "OpenAI Agents SDK": "openai", OpenAI: "openai", Pi: "pi",

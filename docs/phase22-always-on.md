@@ -228,6 +228,15 @@ These pages were read on 2026-11-26:
 thread does, and treats a run that comes due during another as `enqueue` does,
 joining the events that waited into one turn.
 
+Anthropic's [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents),
+read on 2026-12-04, builds the same agent from five parts around the loop: a
+durable event inbox read by one worker at a time, timers that put events in it,
+memory, permissions, and an outbox. `AlwaysOn` holds the inbox and the timer in
+memory, and its turn lock is the single worker; the Session is what carries over,
+`approve` and a paused tool batch are the permissions, and `on_run` stands where
+the outbox would. It has no durable inbox, no follow-up timer the agent sets for
+itself, and no outbox that paces or retries delivery.
+
 ## Boundaries
 
 - One process, one runner per session. Two runners on one session would store

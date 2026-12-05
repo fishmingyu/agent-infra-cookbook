@@ -9,6 +9,7 @@ import { events, films } from "../book/learn/films.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 import { PART_LESSONS } from "../book/learn/engineering.mjs";
 
@@ -168,4 +169,24 @@ test("the lesson stands after Steering on the course, on the Interface, with a f
     for (const { from, to } of frame.transfers) assert.ok(targets.has(from) && targets.has(to));
   }
   assert.equal(diagram.ticks.length, diagram.columns + 1);
+});
+
+test("the lesson opens on the parts of an always-on agent, and sets the article's parts beside this runtime's", () => {
+  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, and the
+  // answer on_run hands the application.
+  const [opening] = leadSections("always-on");
+  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "Your app"])
+    assert.ok(opening.figure.includes(`${name}</span>`), name);
+  for (const name of ["put()", "tick, hourly", "one turn", "wake notices", "history", "answer, on_run"])
+    assert.ok(opening.figure.includes(`>${name}</small>`), name);
+  const source = read("agent/ext/long_running/always_on.py");
+  assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
+  assert.ok(source.includes("self.on_run(record)"));
+  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults.
+  const ARTICLE = "https://claude.com/resources/articles/building-always-on-agents";
+  const table = lesson.resources.find((block) => block.title === "The article’s parts, in this runtime");
+  assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
+    ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
+  assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
+  assert.ok(table.footer[1].includes(ARTICLE) && lesson.reading.some(({ href }) => href === ARTICLE));
 });
