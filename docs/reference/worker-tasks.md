@@ -62,7 +62,7 @@ What it raises:
 | Raised | When |
 | --- | --- |
 | `ValueError` | `cap` or `tries` is below 1; `asks` hold a question under the name of a task the record has not started: the file is another record's, or a worker asked under another task's name. Give the record a file of asks of its own, or take that line out |
-| `OSError` | `repo` is not a git repository; the record cannot be read or written, which is found before any worktree is made |
+| `OSError` | `repo` is not a git repository; the record cannot be read or written, or another call holds it, which is found before any worktree is made |
 | whatever `on_change` or `worker` raises, and `KeyboardInterrupt` | at once in the calling thread; the turns that run are interrupted first and waited for |
 
 What a worker's `send()` raises, and what git refuses for one task, fails that
@@ -129,7 +129,9 @@ is skipped, and the next line is written on a line of its own. A task that is
 `waiting` has no line, and `asked` is not written: the file of asks shows it.
 
 The record is opened for appending when the call begins, so it exists from
-then on.
+then on. It is locked with `flock` from then until the call returns or
+raises: a second call on the same file raises `OSError`. The lock ends with
+its process. On a file system that has no locks the record is not locked.
 
 ## changed, outside and add_worktree
 

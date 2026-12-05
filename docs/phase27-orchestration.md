@@ -373,6 +373,16 @@ This is the rule of [durable execution](phase8-durable.md), applied to a
 process: record the intent before the effect, and treat work whose end was not
 recorded as unknown, not as done and not as never started.
 
+Two things keep a second driver off a session that a turn may be running in:
+
+| The first driver | What stops a second one on its log |
+| --- | --- |
+| is running its turn | the log is locked from before its turns are read until the end is written: `send()` raises `ValueError` and starts nothing |
+| is gone, and its harness may not be | the lock went with its process, and the turn it left is `unknown`: `send()` raises until `recover()` finds the harness gone |
+
+The lock is the system's own, on the file, so nothing is left to clean up
+after a driver that was killed.
+
 ## Several workers on one repository
 
 The July report now needs three totals and an export, and four harnesses could
@@ -525,6 +535,11 @@ commit it started from, and one when it ends. Run again on the same record:
 A worker's own log still decides whether a turn may start: a task whose worker
 has an [unknown turn](#the-log-and-a-turn-whose-end-is-unknown) fails until
 `recover()` closes it.
+
+The record is locked for as long as a call runs. A second `run_tasks()` on the
+same file, in this program or another, raises `OSError` before it starts a
+worktree or a harness; once the first has returned, or its process is gone,
+the next call goes on from what the record shows.
 
 ## A merge queue
 
@@ -1077,8 +1092,9 @@ prints the session id last, after a turn that succeeded.
 
 ## Boundaries
 
-- One turn at a time for each worker, and one process that owns its log.
-  Nothing fences a second orchestrator writing the same log.
+- One turn at a time for each worker, and one driver at a time on its log. The
+  lock that keeps a second one off is the file system's: where it has none,
+  nothing does.
 - Nothing goes in during a turn. A question the harness would ask a person gets
   no answer; what a call that needs permission may do is set by the harness's
   own options, passed in `args`.
@@ -1150,7 +1166,9 @@ prints the session id last, after a turn that succeeded.
   git identity, configuration and hooks. What git refuses fails the task.
 - Worktrees and branches are never removed, and no branch is merged into the
   one the repository has checked out.
-- One orchestrator owns a record. Nothing fences a second one on the same file.
+- One call at a time owns a record, by a lock on the file; on a file system
+  with no locks nothing keeps a second one off. Nothing locks the merge
+  queue: two calls of `integrate()` on one queue are the host's to prevent.
 - A Ctrl+C in the thread that called `run_tasks()` interrupts the turns that
   run and is raised once they have ended. Their tasks stay `started` in the
   record. One that arrives while git makes a worktree can leave a branch the

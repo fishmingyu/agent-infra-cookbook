@@ -328,11 +328,18 @@ directory and a log.
 | --- | --- |
 | `turns()` | `read_turns(log)` |
 | `session_id` | the newest session id in the log, or `None` |
-| `send(prompt, on_event=None, fresh=False)` | one `drive()` that resumes `session_id`, or with `fresh=True` starts a new session; raises `ValueError` at once while a turn runs on this worker, so of calls that come at the same moment one runs its turn, or while any turn in the log is `unknown` |
+| `send(prompt, on_event=None, fresh=False)` | one `drive()` that resumes `session_id`, or with `fresh=True` starts a new session; raises `ValueError` at once while a turn runs on this worker, so of calls that come at the same moment one runs its turn, while another driver holds the log, or while any turn in the log is `unknown` |
 | `interrupt()` | sets the running turn's cancel event, from any thread; `False` when no turn runs here |
-| `recover(gone=False)` | `None` when every turn has its end or one runs here; the newest `unknown` turn, unchanged, while a process or a process group with its `pid` exists or no `pid` was recorded; otherwise, or with `gone=True`, appends an `end` record with the status `exited` and no exit code, and returns that turn |
+| `recover(gone=False)` | `None` when every turn has its end or one runs here; the newest `unknown` turn, unchanged, while a process or a process group with its `pid` exists or no `pid` was recorded; otherwise, or with `gone=True`, appends an `end` record with the status `exited` and no exit code, and returns that turn; raises `ValueError` when it would close a turn while another driver holds the log |
 
 `recover()` never signals a process. A process id read from a file may belong to
 another process by now, so stopping it is left to the host, which then calls
 `recover()` again or passes `gone=True`. A `send()` that comes while
 `recover()` reads and writes the log waits for it.
+
+A driver locks the log with `flock` before it reads the turns and until the
+turn's `end` is written, and so does `recover()` for its write. A second
+driver on the same log, on another `Worker` or in another program, raises
+`ValueError` and writes nothing. The lock ends with its process, so a driver
+that was killed leaves the log free and its turn `unknown`. On a file system
+that has no locks the log is driven unlocked.
