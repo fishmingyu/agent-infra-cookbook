@@ -2555,7 +2555,7 @@
       "concepts": [
         {
           "title": "Decided once",
-          "text": "The split is made at startup. A tool list that changes mid-conversation **restarts the provider’s cache**, so a server added later does not move the line."
+          "text": "Which tools ride in every request is set at startup: a tool list that changes mid-conversation **restarts the provider’s cache**."
         },
         {
           "title": "A cached list is a catalog",
@@ -2569,6 +2569,41 @@
       "resources": [
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "terms",
+          "title": "The servers and tools the figure names",
+          "text": "examples/74 starts its test server three times, under three names, each time with other tools.",
+          "items": [
+            [
+              "expenses",
+              "**Two small tools, word_count and shout.** It sets always_load, so both ride in every request."
+            ],
+            [
+              "catalog",
+              "**A hundred tools.** word_count, shout and 98 variants of shout: too many for every request, so they wait for a search."
+            ],
+            [
+              "archive",
+              "**Two receipt tools, find_receipt and list_receipts.** Rarely needed, so it sets lazy_start, and its tools wait for a search too."
+            ],
+            [
+              "find_receipt",
+              "**Looks up an archived receipt by its number.** archive’s tool: find_receipt(41) answers Receipt 41: hotel night, 212.40 EUR."
+            ],
+            [
+              "find_tools, call_tool",
+              "**The search, and the call of what it finds.** find_tools returns the definitions that match a query; call_tool calls a found tool by its name."
+            ],
+            [
+              "Cached list",
+              "**The tools a server listed when it last started.** Kept in a file under a hash of how the server is started: archive offers them without starting, and a changed configuration misses them."
+            ],
+            [
+              "Matches the cache",
+              "**The check before a cached tool is called.** The started server lists its tools again, and the call is sent only if the tool is listed as the cache had it."
+            ]
+          ]
         },
         {
           "kind": "comparison",
@@ -2656,28 +2691,6 @@
           "note": "Sizes are the example’s estimates of each request’s definitions, as it prints them."
         },
         {
-          "kind": "terms",
-          "title": "The words of loading",
-          "items": [
-            [
-              "Cached list",
-              "**What a lazy server offers before it starts.** The tools its last start listed, kept in a file with how fresh they are."
-            ],
-            [
-              "Fingerprint",
-              "**How the server is started.** Its command, arguments and environment, hashed: a changed configuration misses the cache."
-            ],
-            [
-              "call_tool",
-              "**How a found tool is called.** Its definition came in a search result, not in the request’s tools, so the model names it to call_tool."
-            ],
-            [
-              "auto:N",
-              "**Eager while they fit.** The servers left to the mode load eagerly while their definitions take at most N% of the context window."
-            ]
-          ]
-        },
-        {
           "kind": "comparison",
           "title": "Ways to load MCP tools",
           "columns": [
@@ -2705,11 +2718,6 @@
               "Lazy tools, found by search: this lesson, Claude Code, the Claude API",
               "**Definitions until they are needed.** A request carries a group’s name.",
               "**A search request.** Here a found tool is called through call_tool."
-            ],
-            [
-              "Eager while they fit: auto:N here, Claude Code’s auto",
-              "**A search only where it pays.** A small set of tools loads upfront.",
-              "**Decided at startup.** The line does not move mid-conversation."
             ]
           ]
         }
@@ -2732,7 +2740,7 @@
             "thread.join(POLL)"
           ]
         ],
-        "Split": [
+        "Tools": [
           [
             "undecided = [server for server",
             "return loaded, [server for server"

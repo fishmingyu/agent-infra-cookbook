@@ -142,9 +142,14 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   // requests that find its tool, and the server starts after the request whose call needs it, before the last.
   const states = lessonDiagrams["mcp-loading"].stages.flatMap((stage) => stage.frames)
     .map((_, index) => lessonDiagramState("mcp-loading", index));
-  assert.equal(states[0].cells["lazy-cached"].status, `${said("archive waits, offering").split(" ")[0]} tools`);
+  // Its pills name the tools: archive's, as examples/mcp_server.py lists them with --archive and the example counts
+  // them, and expenses', as every request offers them.
+  const archived = [...read("examples/mcp_server.py").split('if "--archive" in sys.argv')[1]
+    .split("\n\n")[0].matchAll(/\{"name": "(\w+)"/g)].map((match) => match[1]);
+  assert.equal(archived.length, Number(said("archive waits, offering").split(" ")[0]));
+  assert.equal(states[0].cells["lazy-cached"].status, archived.join(", "));
   assert.equal(states.at(-1).cells["eager-tools"].status,
-    `${LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).length} tools`);
+    LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).map((name) => name.replace("mcp__expenses__", "")).join(", "));
   const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
   assert.equal(requests.length, LOADING.waiting.length);
   const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
