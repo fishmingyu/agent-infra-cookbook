@@ -2558,8 +2558,8 @@
           "text": "Which tools ride in every request is set at startup: a tool list that changes mid-conversation **restarts the provider’s cache**."
         },
         {
-          "title": "A cached list is a catalog",
-          "text": "It is never trusted for the call itself: the server starts, lists its tools again, and a tool that changed is **not called**."
+          "title": "The cached list is for searching",
+          "text": "A call still starts the server, which lists its tools again, and a tool that changed is **not called**."
         },
         {
           "title": "The server says how fresh",
@@ -2571,79 +2571,23 @@
           "kind": "diagram"
         },
         {
-          "kind": "terms",
-          "title": "The servers and tools the figure names",
-          "text": "examples/74 starts its test server three times, under three names, each time with other tools.",
-          "items": [
-            [
-              "expenses",
-              "**Two small tools, word_count and shout.** It sets always_load, so both ride in every request."
-            ],
-            [
-              "catalog",
-              "**A hundred tools.** word_count, shout and 98 variants of shout: too many for every request, so they wait for a search."
-            ],
-            [
-              "archive",
-              "**Two receipt tools, find_receipt and list_receipts.** Rarely needed, so it sets lazy_start, and its tools wait for a search too."
-            ],
-            [
-              "find_receipt",
-              "**Looks up an archived receipt by its number.** archive’s tool: find_receipt(41) answers Receipt 41: hotel night, 212.40 EUR."
-            ],
-            [
-              "find_tools, call_tool",
-              "**The search, and the call of what it finds.** find_tools returns the definitions that match a query; call_tool calls a found tool by its name."
-            ],
-            [
-              "Cached list",
-              "**The tools a server listed when it last started.** Kept in a file under a hash of how the server is started: archive offers them without starting, and a changed configuration misses them."
-            ],
-            [
-              "Matches the cache",
-              "**The check before a cached tool is called.** The started server lists its tools again, and the call is sent only if the tool is listed as the cache had it."
-            ]
-          ]
-        },
-        {
-          "kind": "comparison",
-          "title": "Two choices, three servers",
-          "columns": [
-            "Choice: its key",
-            "Eager",
-            "Lazy"
-          ],
-          "rows": [
-            [
-              "When it starts: lazy_start",
-              "**At startup**, in parallel: expenses, catalog. Startup waits for the slowest.",
-              "**On the first call**: archive, which sets lazy_start. Until then it offers its cached list, and the call waits for the start."
-            ],
-            [
-              "When its tools are sent: always_load, or the search",
-              "**In every request**: expenses, which sets always_load. Every definition, every request.",
-              "**After a search**: catalog, archive, left to the search. A found tool is called through call_tool."
-            ]
-          ]
-        },
-        {
           "kind": "context",
           "title": "What each request’s tool definitions take",
-          "text": "Every request sends its tools’ definitions again. Loaded eagerly, catalog’s hundred and archive’s two ride in **every request**; left to a search, they give way to **find_tools and call_tool**, and a search result brings only the tools it finds.",
+          "text": "Every request sends its tools’ definitions again. All 104 take 8,602 tokens; word_count and shout, with find_tools and call_tool to search for the rest, take 387.",
           "groups": [
             {
-              "label": "Every tool eager",
+              "label": "Every tool in every request",
               "rows": [
                 [
                   "Each request",
                   [
                     [
-                      "expenses",
+                      "word_count, shout",
                       160,
                       "listed"
                     ],
                     [
-                      "catalog, archive",
+                      "the other 102",
                       8443,
                       "system"
                     ]
@@ -2653,7 +2597,7 @@
               ]
             },
             {
-              "label": "expenses eager, the rest lazy, as the example runs",
+              "label": "As the example runs",
               "rows": [
                 [
                   "Each request",
@@ -2677,18 +2621,18 @@
           "legend": [
             [
               "listed",
-              "expenses’ definitions"
+              "word_count, shout"
             ],
             [
               "system",
-              "catalog’s and archive’s"
+              "the other 102"
             ],
             [
               "tool",
-              "find_tools and call_tool"
+              "find_tools, call_tool"
             ]
           ],
-          "note": "Sizes are the example’s estimates of each request’s definitions, as it prints them."
+          "note": "Sizes are the example’s estimates, as it prints them."
         },
         {
           "kind": "comparison",
@@ -2722,7 +2666,7 @@
           ]
         }
       ],
-      "project": "Load the expense server’s tools eagerly, let a search find the catalog’s lazily, and start the receipt archive lazily, on the call that needs it.",
+      "project": "Send word_count and shout in every request, let a search find the other tools, and start find_receipt’s server only when it is called.",
       "source": "agent/mcp/__init__.py",
       "code": [
         "agent/mcp/__init__.py::McpServers.start",

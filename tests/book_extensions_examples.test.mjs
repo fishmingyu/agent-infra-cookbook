@@ -164,7 +164,7 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const sizes = lesson("mcp-loading").resources.find((block) => block.kind === "context");
   const [eager, lazy] = sizes.groups.map((group) => group.rows[0]);
   assert.deepEqual([eager[2], lazy[2]], [`${every} tokens`, `${each} tokens`]);
-  assert.equal(eager[1].find(([name]) => name === "catalog, archive")[1].toLocaleString("en-US"),
+  assert.equal(eager[1].find(([name]) => name === "the other 102")[1].toLocaleString("en-US"),
     said("Definitions of catalog and archive: about").split(" ")[0]);
 });
 
