@@ -159,7 +159,7 @@ The adapter's `parse` turns each event into `Event`s of six kinds:
 | `message` | a `text` block of an `assistant` message | `item.completed` with an `agent_message` |
 | `tool` | a `tool_use` block of an `assistant` message | `item.started` |
 | `done` | `result` with `is_error` false and the subtype `success`; its `result` is the answer | `turn.completed`; the answer is the last `agent_message` |
-| `failed` | any other `result` | `turn.failed` |
+| `failed` | any other `result`, but one whose `origin` is a task notification, which is `other` | `turn.failed` |
 | `other` | everything else | everything else |
 
 | Kind | Gemini CLI | `python -m agent --events` |
@@ -276,6 +276,12 @@ crashed between two events or lost its connection. The reverse also happens. On
 with a `result` event whose `subtype` was `success` and whose `is_error` was
 true, and exited with code 1. So the adapter reads a `result` as done only when
 `is_error` is false and the subtype is `success`.
+
+One `result` ends no turn. A turn can leave a command running in the
+background, and the next turn on that session starts with a `result` for it:
+`origin` is `{"kind": "task-notification"}`, the answer is empty, and the
+prompt has not been read yet. Read as a final event it would give the harness
+`LINGER` seconds for all of its work, so the adapter reads it as `other`.
 
 A final event is not the end of the process either. A harness that is still
 running `LINGER` seconds (10) after its last final event is stopped, and the
@@ -1060,11 +1066,23 @@ codex-cli 0.171.0:
   Neither that shape for the option nor a turn was checked.
 - **Claude Code.** `claude -p --output-format stream-json --verbose` read the
   prompt from standard input and printed `system`/`init`, `assistant` and
-  `result`. Both accounts available in that shell were refused by the API, so
-  the only turns seen were failed ones, in the shape described under
-  [Exit is not done](#exit-is-not-done). A successful turn, a tool call,
-  `--resume` and an interrupt were not run, so the adapter's reading of those
-  is not checked against the CLI.
+  `result`. With 2.1.317 both accounts available in that shell were refused by
+  the API, so the only turns seen were failed ones, in the shape described
+  under [Exit is not done](#exit-is-not-done). With Claude Code 2.1.337 and
+  `--allowedTools Bash`, turns ran through `Worker` on 2026-12-04: a send that ran a command, with a
+  `tool` event `Bash` and the answer in the `result`; a resume under the same
+  session id; an interrupt while the answer was being written, after which
+  the CLI printed a `result` with the subtype `error_during_execution` and
+  exited with code 0, and the turn was `interrupted`; and a resume after it,
+  which said where it had been stopped. Asked to wait for `sleep 60`, the
+  model started it in the background and ended its turn. The process stayed
+  until the driver stopped it `LINGER` seconds after the `result`, and the
+  turn stayed `completed`. The next turn on that session began with the
+  `result` of a task notification that [Exit is not done](#exit-is-not-done)
+  describes. While the adapter read it as a final event, a turn that took 12
+  seconds was stopped and ended `completed` with no answer; read as `other`,
+  the same turn took 16 seconds and ended with its answer. An interrupt in
+  the middle of a command was not run.
 
 - **This cookbook's agent.** The offline tests start `python -m agent --events`
   as a process through `Worker`, against a local server that stands in for
