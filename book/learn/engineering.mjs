@@ -359,7 +359,7 @@ const ORDER = [
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
-  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "ask", "integrate", "switch"],
+  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "integrate", "ask", "switch"],
   loop: ["loop", "planning", "testloop", "steering"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],

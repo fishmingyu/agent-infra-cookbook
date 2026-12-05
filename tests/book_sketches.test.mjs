@@ -27,7 +27,7 @@ const steps = (rows) => rows.flatMap(([task, segments], row) => {
     [to, 0, row, `${sign} ${task}`]]);
 }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map((step) => step[3]);
 
-const LESSONS = ["harness", "workers", "ask", "integrate", "switch"];
+const LESSONS = ["harness", "workers", "integrate", "ask", "switch"];
 
 test("the five lessons are sections with a picture each, and every picture is used once", () => {
   const blocks = LESSONS.flatMap((id) => lesson(id).resources);

@@ -5,7 +5,7 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The book is one course of 55 lessons in eleven stages, read in order and numbered 01 to 55. A lesson taught in parts
+The book is one course of 54 lessons in eleven stages, read in order and numbered 01 to 54. A lesson taught in parts
 keeps one number and gives each part a letter, as 02-a and 02-b do; the reader marks each part, and the lesson counts
 as completed when all its parts are. The book counts lessons from its curriculum, and `tests/test_book.py` checks
 the counts on this page against it. There are two kinds of lesson:
@@ -15,7 +15,7 @@ the counts on this page against it. There are two kinds of lesson:
   injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes to
   its own prompt and to a program that a fixed evaluator must accept.
-- **Optional deep dives:** 34 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
+- **Optional deep dives:** 33 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
   reader may skip any of them.
 
 The course starts with **Talk to an LLM**, where the reader composes a request to a scripted model and inspects it.
@@ -35,14 +35,14 @@ reader marks each lesson complete; nothing is graded.
 | 7. Long-running work | The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing. |
 | 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
 | 9. Evaluation and cost | The assistant is scored over repeated trials by the report it saves, its export fix by hidden tests on a fresh copy and its July folder by the state it leaves, and the report job draws on one token allowance. |
-| 10. Orchestration | A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A worker that needs Kim's answer asks, and goes on once she has answered. A merge queue brings the branches together under her check, and one conversation can move from one harness to another. |
+| 10. Orchestration | A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A merge queue brings the branches together under Kim's check. A worker that needs her answer asks, and goes on once she has answered, and one conversation can move from one harness to another. |
 | 11. Self-improvement | The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on. |
 
 Every stage but Tools at Scale and Orchestration has at least one core lesson. A stage's deep dives come after its core lessons, except
 in Self-Improvement, where each deep dive follows the core lesson of its chapter. Tools at Scale has only deep dives:
 its three cut what a request carries and how long the model waits, and no core lesson relies on them. A stage's core
 lessons end with an ungraded design checkpoint that asks how their contracts apply to the same report assistant; Tools
-at Scale shows its checkpoint after its last lesson. Orchestration has five deep dives and shows its checkpoint after the last, Cross-Harness Conversation.
+at Scale shows its checkpoint after its last lesson. Orchestration has four deep dives, one of them in two parts, and shows its checkpoint after the last, Cross-Harness Conversation.
 
 ## Recommended first pass
 
@@ -115,14 +115,14 @@ Facts and Hooks. A lesson's reference panel names its chapter, and this table li
 | 45. Final State | Deep dive | [Benchmarks](phase25-benchmarks.md) |
 | 46. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
 | 47. Harness as a Worker | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 48. Parallel Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 48-a. Parallel Workers | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 48-b. Merge Queue | Deep dive | [Orchestration](phase27-orchestration.md) |
 | 49. Ask and Wake | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 50. Merge Queue | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 51. Cross-Harness Conversation | Deep dive | [Orchestration](phase27-orchestration.md) |
-| 52. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 53. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
-| 54. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
-| 55. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 50. Cross-Harness Conversation | Deep dive | [Orchestration](phase27-orchestration.md) |
+| 51. Optimize the Prompt | Core | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 52. Skills From Experience | Deep dive | [Prompts and skills from experience](phase23-prompts-and-skills.md) |
+| 53. Evolve a Program | Core | [Evolve programs and tools](phase24-evolve-programs.md) |
+| 54. An Agent That Edits Itself | Deep dive | [Evolve programs and tools](phase24-evolve-programs.md) |
 
 Use the chapters and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

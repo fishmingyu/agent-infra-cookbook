@@ -68,8 +68,8 @@
       "id": "orchestration",
       "label": "Orchestration",
       "description": "Run whole harnesses as workers on one job, from a program that drives them.",
-      "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A worker that needs Kim’s answer asks, and goes on once she has answered. A merge queue brings the branches together under her check, and one conversation can move from one harness to another.",
-      "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its worker asked a question, when its branch fails the check once it is merged with the others, and when the next question goes to another harness."
+      "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A merge queue brings the branches together under Kim’s check. A worker that needs her answer asks, and goes on once she has answered, and one conversation can move from one harness to another.",
+      "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its branch fails the check once it is merged with the others, when its worker asked a question, and when the next question goes to another harness."
     },
     {
       "id": "self-improvement",
@@ -6804,6 +6804,7 @@
     },
     {
       "id": "workers",
+      "unit": "Shared Repository",
       "group": "orchestration",
       "title": "Parallel Workers",
       "short": "Parallel Workers",
@@ -6815,7 +6816,7 @@
           "title": "Task and Worktree",
           "sub": "One change for one worker, in a checkout of its own",
           "text": "A **task** is one change for one worker, and it names **the files that worker may write**. Each task gets a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
-          "note": "A task that comes **after** others starts from their commits: `export` reads the three files the other tasks wrote."
+          "note": "`export` comes **after** the other three and starts from their commits. `main` is unchanged: the next part, Merge Queue, **brings the branches together**."
         },
         {
           "kind": "sketch",
@@ -6983,6 +6984,118 @@
       "referenceLabel": "Orchestration"
     },
     {
+      "id": "integrate",
+      "parent": "workers",
+      "group": "orchestration",
+      "title": "Merge Queue",
+      "short": "Merge Queue",
+      "summary": "A merge queue reviews, merges and checks one branch at a time.",
+      "resources": [
+        {
+          "kind": "sketch",
+          "figure": "alone-together",
+          "title": "Candidate",
+          "sub": "A branch that is done, and not merged yet",
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
+        },
+        {
+          "kind": "sketch",
+          "figure": "review-context",
+          "title": "Review",
+          "sub": "Another harness reads the branch, in a session of its own",
+          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
+          "note": "The check passes on this branch. A review can stop what the check has no rule for."
+        },
+        {
+          "kind": "sketch",
+          "figure": "queue-run",
+          "title": "Merge Queue",
+          "sub": "One candidate at a time, checked on the merged files",
+          "text": "The orchestrator takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "back-prompt",
+          "title": "Back to the Owner",
+          "sub": "What stopped a candidate is its owner’s next prompt",
+          "text": "The orchestrator here has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
+        },
+        {
+          "kind": "sketch",
+          "figure": "queue-branch",
+          "title": "The Queue’s Branch",
+          "sub": "The queue merges on a branch of its own",
+          "text": "`main` is checked out in Kim’s worktree, and git checks a branch out in **one worktree only**. So the queue has its own branch and worktree. `main` moves when Kim takes the queue’s branch into it."
+        }
+      ],
+      "minutes": 9,
+      "takeaway": "A merge queue takes **one candidate at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a candidate is **its owner’s next prompt**, and after the last try **a person decides**.",
+      "concepts": [
+        {
+          "title": "Passing alone is not passing together",
+          "text": "A branch holds **one worker’s change**. Two changes that are each right can be **wrong together**, and only the merge shows it."
+        },
+        {
+          "title": "A reviewer without the author’s reasons",
+          "text": "The owner’s session holds why each line is there. A reviewer in **a new session** reads the task and the diff, as the next reader of the code will."
+        },
+        {
+          "title": "Git is the queue’s record",
+          "text": "A branch with **no commit the queue’s branch lacks** is merged. Run again, the queue tries only the others."
+        }
+      ],
+      "source": "agent/ext/orchestration/integrate.py",
+      "code": [
+        "agent/ext/orchestration/integrate.py::integrate"
+      ],
+      "codeSteps": {
+        "Review": [
+          "turn = review(task, directory).send(prompt, fresh=True)",
+          "return \"\" if word.startswith(\"approve\") else answer"
+        ],
+        "Merge": [
+          "git(queue, \"merge\", \"--no-ff\", \"--no-commit\", \"-m\", message,",
+          "refused = outside(sorted(path for path in paths if path), task.writes)"
+        ],
+        "Check": [
+          "ran = run_command(check, sandbox, Policy(queue, writable=True), timeout=timeout)",
+          [
+            "output = fails()",
+            "git(queue, \"commit\", \"--quiet\", \"--no-edit\")"
+          ]
+        ],
+        "Back": [
+          "turn = owner.send(BACK[found].format(problem=problem, into=into, check=check))",
+          "return Candidate(task.name, \"held\", tries, found, problem)"
+        ]
+      },
+      "codeFolds": [],
+      "doc": "docs/phase27-orchestration.md",
+      "example": "uv run python -m examples.79_merge_queue",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: how a review works",
+          "note": "Code Review",
+          "href": "https://code.claude.com/docs/en/code-review#how-reviews-work"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: review local changes",
+          "note": "Code review",
+          "href": "https://learn.chatgpt.com/docs/code-review#review-local-changes"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workers",
+        "testloop",
+        "resolved"
+      ],
+      "project": "Put the three totals of the July report through a merge queue, with a reviewer and Kim’s check, and take the queue’s branch into main.",
+      "referenceLabel": "Orchestration"
+    },
+    {
       "id": "ask",
       "group": "orchestration",
       "title": "Ask and Wake",
@@ -7134,117 +7247,6 @@
         "skills"
       ],
       "project": "Let a worker on the July report ask Kim which currency the travel total uses, and go on once she has answered.",
-      "referenceLabel": "Orchestration"
-    },
-    {
-      "id": "integrate",
-      "group": "orchestration",
-      "title": "Merge Queue",
-      "short": "Merge Queue",
-      "summary": "A merge queue reviews, merges and checks one branch at a time.",
-      "resources": [
-        {
-          "kind": "sketch",
-          "figure": "alone-together",
-          "title": "Candidate",
-          "sub": "A branch that is done, and not merged yet",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
-        },
-        {
-          "kind": "sketch",
-          "figure": "review-context",
-          "title": "Review",
-          "sub": "Another harness reads the branch, in a session of its own",
-          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
-          "note": "The check passes on this branch. A review can stop what the check has no rule for."
-        },
-        {
-          "kind": "sketch",
-          "figure": "queue-run",
-          "title": "Merge Queue",
-          "sub": "One candidate at a time, checked on the merged files",
-          "text": "The orchestrator takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
-        },
-        {
-          "kind": "sketch",
-          "figure": "back-prompt",
-          "title": "Back to the Owner",
-          "sub": "What stopped a candidate is its owner’s next prompt",
-          "text": "The orchestrator here has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
-        },
-        {
-          "kind": "sketch",
-          "figure": "queue-branch",
-          "title": "The Queue’s Branch",
-          "sub": "The queue merges on a branch of its own",
-          "text": "`main` is checked out in Kim’s worktree, and git checks a branch out in **one worktree only**. So the queue has its own branch and worktree. `main` moves when Kim takes the queue’s branch into it."
-        }
-      ],
-      "minutes": 9,
-      "takeaway": "A merge queue takes **one candidate at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a candidate is **its owner’s next prompt**, and after the last try **a person decides**.",
-      "concepts": [
-        {
-          "title": "Passing alone is not passing together",
-          "text": "A branch holds **one worker’s change**. Two changes that are each right can be **wrong together**, and only the merge shows it."
-        },
-        {
-          "title": "A reviewer without the author’s reasons",
-          "text": "The owner’s session holds why each line is there. A reviewer in **a new session** reads the task and the diff, as the next reader of the code will."
-        },
-        {
-          "title": "Git is the queue’s record",
-          "text": "A branch with **no commit the queue’s branch lacks** is merged. Run again, the queue tries only the others."
-        }
-      ],
-      "source": "agent/ext/orchestration/integrate.py",
-      "code": [
-        "agent/ext/orchestration/integrate.py::integrate"
-      ],
-      "codeSteps": {
-        "Review": [
-          "turn = review(task, directory).send(prompt, fresh=True)",
-          "return \"\" if word.startswith(\"approve\") else answer"
-        ],
-        "Merge": [
-          "git(queue, \"merge\", \"--no-ff\", \"--no-commit\", \"-m\", message,",
-          "refused = outside(sorted(path for path in paths if path), task.writes)"
-        ],
-        "Check": [
-          "ran = run_command(check, sandbox, Policy(queue, writable=True), timeout=timeout)",
-          [
-            "output = fails()",
-            "git(queue, \"commit\", \"--quiet\", \"--no-edit\")"
-          ]
-        ],
-        "Back": [
-          "turn = owner.send(BACK[found].format(problem=problem, into=into, check=check))",
-          "return Candidate(task.name, \"held\", tries, found, problem)"
-        ]
-      },
-      "codeFolds": [],
-      "doc": "docs/phase27-orchestration.md",
-      "example": "uv run python -m examples.79_merge_queue",
-      "reading": [
-        {
-          "source": "Claude Code",
-          "title": "Claude Code: how a review works",
-          "note": "Code Review",
-          "href": "https://code.claude.com/docs/en/code-review#how-reviews-work"
-        },
-        {
-          "source": "Codex",
-          "title": "Codex: review local changes",
-          "note": "Code review",
-          "href": "https://learn.chatgpt.com/docs/code-review#review-local-changes"
-        }
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "workers",
-        "testloop",
-        "resolved"
-      ],
-      "project": "Put the three totals of the July report through a merge queue, with a reviewer and Kim’s check, and take the queue’s branch into main.",
       "referenceLabel": "Orchestration"
     },
     {

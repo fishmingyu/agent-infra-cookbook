@@ -80,9 +80,9 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(lesson("tracing").group, "long-running");
   assert.equal(nextLesson(lessons, lesson("budget")).id, "harness");
   assert.equal(nextLesson(lessons, lesson("harness")).id, "workers");
-  assert.equal(nextLesson(lessons, lesson("workers")).id, "ask");
-  assert.equal(nextLesson(lessons, lesson("ask")).id, "integrate");
-  assert.equal(nextLesson(lessons, lesson("integrate")).id, "switch");
+  assert.equal(nextLesson(lessons, lesson("workers")).id, "integrate");
+  assert.equal(nextLesson(lessons, lesson("integrate")).id, "ask");
+  assert.equal(nextLesson(lessons, lesson("ask")).id, "switch");
   assert.equal(nextLesson(lessons, lesson("switch")).id, "optimize");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");

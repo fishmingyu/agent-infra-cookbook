@@ -158,7 +158,8 @@ export const TASKS = [
   { name: "export", writes: "export.py", after: ["travel-total", "meals-total", "lodging-total"] },
 ];
 // The branches as git draws them: every task's branch leaves Kim's commit on main, and the branch of a task that
-// comes after others takes their commits in before its worker starts. A row is 52px; the graph is 420px wide.
+// comes after others starts from their commits, on lines drawn lighter than a branch's own. Main runs on to the
+// right with nothing taken in. A row is 52px; the graph is 420px wide.
 const ROW = 52, AT = { fork: 40, commit: 170, bus: 262, merge: 310, last: 380 };
 const laneY = (row) => ROW / 2 + ROW * row;
 function branchGraph() {
@@ -166,17 +167,17 @@ function branchGraph() {
   const leave = (row, to) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
     laneY(row)}H${to}"/>`;
   // A task's commit runs into the branch that takes it in, on a line of its own.
-  const join = (row) => `<path d="M${AT.commit} ${laneY(row)}C${AT.bus} ${laneY(row)} ${AT.bus} ${laneY(last)} ${
+  const join = (row) => `<path class="is-read" d="M${AT.commit} ${laneY(row)}C${AT.bus} ${laneY(row)} ${AT.bus} ${laneY(last)} ${
     AT.merge} ${laneY(last)}"/>`;
   const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
   // What a dot is, said once for each kind, over the first of its kind.
   const said = (x, row, words, under = false) => `<text x="${x}" y="${laneY(row) + (under ? 23 : -13)}">${words}</text>`;
   return `<svg class="sk-graph" width="420" height="${ROW * (last + 1)}" viewBox="0 0 420 ${ROW * (last + 1)}" aria-hidden="true">
-    <path class="is-main" d="M8 ${laneY(0)}H${AT.fork}"/>
+    <path class="is-main" d="M8 ${laneY(0)}H412"/>
     ${first.map((_, at) => leave(at + 1, AT.commit) + join(at + 1)).join("")}${leave(last, AT.last)}
     ${dot(AT.fork, 0, "is-main")}${first.map((_, at) => dot(AT.commit, at + 1)).join("")}${
     dot(AT.merge, last, "is-merge")}${dot(AT.last, last)}
-    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}${said(AT.merge, last, "takes in the three", true)}</svg>`;
+    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}${said(AT.merge, last, "starts from the three", true)}${said(AT.merge + 20, 0, "nothing merged into main")}</svg>`;
 }
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
   under}</small></span></span>`;
@@ -513,8 +514,8 @@ const SKETCHES = {
     + "process; the Agent Client Protocol; and a terminal.", driveWays],
   "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
     + "them. Each task has a branch and a worktree of its name: travel-total may write travel.py, meals-total meals.py "
-    + "and lodging-total lodging.py. The branch export takes in the commits of those three before its worker writes "
-    + "export.py.", taskBranches],
+    + "and lodging-total lodging.py. The branch export starts from the commits of those three, and its worker then writes "
+    + "export.py. Nothing is merged into main.", taskBranches],
   "worker-cap": ["Four tasks with two places. travel-total and meals-total start; lodging-total waits for a place and "
     + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn; "
     + "export waits for the other three. Two harnesses run until lodging-total is committed, then one.", workerCap],
@@ -524,15 +525,6 @@ const SKETCHES = {
     + "has failed.", turnCheck],
   "isolation-tiers": ["Three ways to keep workers apart: one checkout with locked paths; a worktree each, which this "
     + "lesson builds; and a container each.", isolationTiers],
-  "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
-    + "file of asks; Kim reads it and answers; the orchestrator wakes the worker with a next turn whose prompt is the "
-    + "answer.", askPath],
-  "ask-ways": ["Two ways the model reaches the file of asks. As an MCP tool, the model calls ask and a server the "
-    + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "
-    + "the same line.", askWays],
-  "ask-places": ["Three tasks with one place. travel-total asks in its first turn and is parked; meals-total then "
-    + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
-    + "travel-total, then meals-total, and both are committed.", askPlaces],
   "alone-together": ["Five rows of July and the three totals that count them. check.py passes on each branch alone. "
     + "With the three merged it fails: the totals count 1100 and the rows hold 1070, because both lodging-total and "
     + "meals-total count the hotel breakfast.", aloneTogether],
@@ -549,6 +541,15 @@ const SKETCHES = {
   "queue-branch": ["Five branches. Kim’s checkout stays on main at her commit. The branch queue leaves that commit "
     + "and takes in travel-total, lodging-total and meals-total, one merge each; travel-total and meals-total have a "
     + "second commit, their fix. main moves later, when Kim fast-forwards it to the queue’s branch.", queueBranch],
+  "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
+    + "file of asks; Kim reads it and answers; the orchestrator wakes the worker with a next turn whose prompt is the "
+    + "answer.", askPath],
+  "ask-ways": ["Two ways the model reaches the file of asks. As an MCP tool, the model calls ask and a server the "
+    + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "
+    + "the same line.", askWays],
+  "ask-places": ["Three tasks with one place. travel-total asks in its first turn and is parked; meals-total then "
+    + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
+    + "travel-total, then meals-total, and both are committed.", askPlaces],
   "two-records": ["The orchestrator’s record of the conversation holds six questions and their answers: turns 1 to 4 "
     + "and 6 were asked of Claude Code, turn 5 of Codex. Claude Code’s session holds the five turns it ran, its tool "
     + "calls and the files it read; Codex’s session holds turn 5 and its own.", twoRecords],
