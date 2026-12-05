@@ -1946,6 +1946,10 @@
         {
           "title": "Resources and prompts",
           "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the person to pick and fill in. Example 11’s server has one of each, and its model reads the style note before it calls a tool."
+        },
+        {
+          "title": "Loaded when needed",
+          "text": "A server can start on **its first call**, and its tools can wait for **a search**, as [MCP Loading](#/lesson/mcp-loading/0) shows."
         }
       ],
       "source": "agent/mcp/server.py",
@@ -4107,21 +4111,43 @@
           "kind": "diagram"
         },
         {
-          "kind": "specimen",
-          "title": "A card, a message and the task it starts",
-          "parts": [
-            {
-              "label": "The card, at /.well-known/agent-card.json",
-              "code": "{\"name\": \"policy\",\n \"description\": \"Answers…\",\n \"version\": \"1.0.0\",\n \"skills\": [{\n  \"id\": \"travel-policy\", …}],\n \"supportedInterfaces\": [{\n  \"url\": \"http://…/a2a\",\n  \"protocolBinding\": \"JSONRPC\",\n  \"protocolVersion\": \"1.0\"}],\n \"capabilities\": {\n  \"streaming\": true, …}}"
-            },
-            {
-              "label": "SendMessage, with the header A2A-Version: 1.0",
-              "code": "{\"jsonrpc\": \"2.0\", \"id\": 1,\n \"method\": \"SendMessage\",\n \"params\": {\n  \"message\": {\n   \"messageId\": \"917a…\",\n   \"role\": \"ROLE_USER\",\n   \"parts\": [{\"text\":\n    \"Is the minibar…\"}]},\n  \"configuration\": {\n   \"returnImmediately\":\n    true}}}"
-            },
-            {
-              "label": "The task GetTask returns once it is done",
-              "code": "{\"id\": \"6655…\",\n \"contextId\": \"503a…\",\n \"status\": {\"state\":\n  \"TASK_STATE_COMPLETED\"},\n \"artifacts\": [{\n  \"name\": \"answer\",\n  \"parts\": [{\"text\":\n   \"No. The minibar…\"}]}],\n \"history\": [\n  {\"role\": \"ROLE_USER\", …},\n  {\"role\": \"ROLE_AGENT\", …}]}"
-            }
+          "kind": "comparison",
+          "title": "A2A, call by call",
+          "columns": [
+            "Call: what it is for",
+            "The client sends",
+            "The server answers"
+          ],
+          "rows": [
+            [
+              "GET /.well-known/agent-card.json: find",
+              "**Only the address.** Nothing is asked yet.",
+              "**The agent card**: policy, which answers travel policy questions; its skill travel-policy; JSON-RPC at /a2a, A2A version 1.0; streaming on."
+            ],
+            [
+              "SendMessage: ask",
+              "**A message**: Is the hotel minibar reimbursable?",
+              "**A task**, at once: its id and its state, SUBMITTED. The work goes on on the server."
+            ],
+            [
+              "GetTask: wait",
+              "**The task’s id**, again and again: after 50 ms, then twice as long each time, up to 1 s.",
+              "**The task as it is now**: WORKING, then COMPLETED, with the answer as its artifact."
+            ],
+            [
+              "SendStreamingMessage: watch",
+              "**A message**, on a connection kept open: Is a taxi to the airport reimbursable?",
+              "**Each change as it happens**: the task, WORKING, Calling read_policy, the artifact, COMPLETED."
+            ],
+            [
+              "CancelTask: stop",
+              "**The task’s id**, when the parent cancels the child.",
+              "**The task, CANCELED**, once the run has stopped."
+            ]
+          ],
+          "footer": [
+            "What never crosses",
+            "read_policy, the policy text and the policy agent’s prompt stay on the server. The client gets the card, task states and the answer."
           ]
         },
         {

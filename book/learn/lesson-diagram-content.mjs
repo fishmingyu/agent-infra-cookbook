@@ -1157,59 +1157,68 @@ export const lessonDiagrams = {
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
-    columns: 8,
-    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
     axis: "Time Units",
-    rows: [row("Parent"), row("RemoteAgent"), row("A2AServer"), row("Its Session")],
+    rows: [row("Parent"), row("A2A Client"), row("A2A Server"), row("Its Session")],
     groups: [{ name: "Your Process", part: "multi", rows: [0, 1] }, { name: "Policy Agent", part: "multi", rows: [2, 3] }],
     cells: [
-      bar("parent-spawn", 0, 0, 1, "spawn_agent"),
-      bar("parent-wait", 0, 1, 4, "wait_agent"),
-      bar("parent-answer", 0, 5, 1, "Answer"),
-      bar("client-send", 1, 1, 1, "Send"),
-      bar("client-poll", 1, 2, 3, "Poll GetTask"),
-      bar("client-stream", 1, 6, 2, "Stream"),
-      bar("task-1", 2, 1, 3, "Task 1"),
-      bar("task-2", 2, 6, 2, "Task 2"),
-      bar("session-1", 3, 2, 2, "read_policy"),
-      bar("session-2", 3, 6, 2, "read_policy"),
+      bar("client-card", 1, 0, 1, "GET card"),
+      bar("server-card", 2, 0, 1, "Agent card"),
+      bar("parent-spawn", 0, 1, 1, "spawn_agent"),
+      bar("parent-wait", 0, 2, 4, "wait_agent"),
+      bar("parent-answer", 0, 6, 1, "Answer"),
+      bar("client-send", 1, 2, 1, "SendMessage"),
+      bar("client-poll", 1, 3, 3, "GetTask, polled"),
+      bar("client-stream", 1, 7, 2, "SendStreamingMessage"),
+      bar("task-1", 2, 2, 3, "Task 1"),
+      bar("task-2", 2, 7, 2, "Task 2"),
+      bar("session-1", 3, 3, 2, "read_policy"),
+      bar("session-2", 3, 7, 2, "read_policy"),
     ],
     stages: [
-      stage("Delegate",
-        frame("RemoteAgent has read the policy agent’s **card**, so the parent sees **one more child** and calls spawn_agent.", {
-          "parent-spawn": state("Choosing"),
+      stage("Find",
+        frame("Before any task, the client reads the **agent card** the server publishes at /.well-known/agent-card.json.", {
+          "client-card": state("Reading"), "server-card": state("Served"),
         }, { time: 0 }),
-        frame("run() sends the task with **SendMessage**. The server answers at once: a task, **SUBMITTED**.", {
+        frame("The card says **who** the agent is, policy; **what** it can do, the skill travel-policy; and **where** to send messages, JSON-RPC at /a2a.", {
+          "client-card": state("policy", "ok"), "server-card": state("Served", "ok"),
+        }, { time: 1, during: "The client **reads the card**.", transfers: [move("server-card", "client-card", "Agent card")] })),
+      stage("Delegate",
+        frame("To the parent model the policy agent is **one more child**, so it calls spawn_agent.", {
+          "parent-spawn": state("Choosing"),
+        }, { time: 1 }),
+        frame("The client sends the question as a **message**, with SendMessage. The server answers at once with a **task**: an id and a state, **SUBMITTED**.", {
           "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
           "parent-wait": state("Waiting", "quiet"),
-        }, { time: 1, during: "The parent model **chooses spawn_agent**.",
+        }, { time: 2, during: "The parent model **chooses spawn_agent**.",
           transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")] })),
       stage("On the Server",
-        frame("The policy agent runs on **the Session of its context**, and calls read_policy there.", {
+        frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
           "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
-        }, { time: 2, during: "The server **starts the task**." }),
-        frame("Its answer becomes the task’s **artifact**: **COMPLETED**. The policy text **stays in its Session**.", {
+        }, { time: 3, during: "The server **starts the task**." }),
+        frame("Its answer becomes the task’s **artifact**, and the task is **COMPLETED**. The policy text **stays in its Session**.", {
           "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
-        }, { time: 4, during: "The policy agent **reads the policy**." })),
+        }, { time: 5, during: "The policy agent **reads the policy**." })),
       stage("Answer",
-        frame("The next GetTask sees the task end. **Only the answer crosses**, and wait_agent returns it.", {
+        frame("The client asks GetTask with the task’s id until it sees COMPLETED. **Only the artifact crosses**, and wait_agent returns it.", {
           "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
-        }, { time: 5, during: "RemoteAgent **polls**, 50 ms doubling to 1 s.", sequence: true,
+        }, { time: 6, during: "The client **polls**, 50 ms doubling to 1 s.", sequence: true,
           transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
         frame("The parent answers you: **No: the travel policy excludes the minibar.**", {
           "parent-answer": state("Answered", "ok"),
-        }, { time: 6, during: "The parent model **writes its answer**." })),
+        }, { time: 7, during: "The parent model **writes its answer**." })),
       stage("Stream",
-        frame("A second question goes with **SendStreamingMessage**, and the connection stays open.", {
+        frame("A second question goes with SendStreamingMessage: instead of polling, the client **keeps the connection open**.", {
           "client-stream": state("Open"), "task-2": state("Submitted"),
-        }, { time: 6, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
-        frame("Each change comes back as it happens: **WORKING**, then a status that names the tool call.", {
+        }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
+        frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {
           "task-2": state("Working"), "session-2": state("Running"), "client-stream": state("read_policy", "quiet"),
-        }, { time: 7, during: "The server **starts task 2**.", transfers: [move("task-2", "client-stream", "statusUpdate")] }),
+        }, { time: 8, during: "The server **starts task 2**.", transfers: [move("task-2", "client-stream", "statusUpdate")] }),
         frame("An **artifactUpdate** carries the answer, a status ends the task **COMPLETED**, and **the stream closes**.", {
           "task-2": state("Completed", "ok"), "session-2": state("Policy text", "quiet"),
           "client-stream": state("Closed", "ok"),
-        }, { time: 8, during: "The policy agent **reads the policy**.",
+        }, { time: 9, during: "The policy agent **reads the policy**.",
           transfers: [move("task-2", "client-stream", "artifactUpdate")] })),
     ],
   },
