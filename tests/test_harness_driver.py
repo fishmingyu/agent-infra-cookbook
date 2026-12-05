@@ -295,6 +295,23 @@ def test_the_answer_is_fixed_at_the_final_event_and_of_several_final_events_the_
     assert (third.status, third.answer, third.error) == ("failed", None, "stream disconnected")
 
 
+def test_a_claude_code_result_for_a_background_task_of_the_turn_before_ends_no_turn(tmp_path):
+    # The shape Claude Code 2.1.337 printed on 2026-12-04 at the start of a resumed turn, before it read the prompt.
+    left = {"type": "result", "subtype": "success", "is_error": False, "result": "", "num_turns": 0,
+            "origin": {"kind": "task-notification"}, "session_id": "$session"}
+    said = {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Not done."}]}}
+    done = {"type": "result", "subtype": "success", "is_error": False, "result": "Not done.", "session_id": "$session"}
+    init = {"type": "system", "subtype": "init", "session_id": "$session"}
+    harness, repo = scripted(tmp_path, [init, left, init, said, done], like=ClaudeCode())
+    events = []
+    turn = drive(harness, "Did it finish?", cwd=repo, on_event=events.append)
+    assert [(event.kind, event.text) for event in events] == [
+        ("session", "session-1"), ("other", ""), ("session", "session-1"), ("message", "Not done."),
+        ("done", "Not done.")]
+    assert (turn.status, turn.answer) == ("completed", "Not done.")
+    assert [event.kind for event in ClaudeCode().parse({**left, "origin": "task-notification"})] == ["done"]
+
+
 def test_a_claude_code_tool_call_with_no_name_is_no_tool_event():
     for name in (7, "", None):
         call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name}]}}
