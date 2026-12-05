@@ -321,6 +321,8 @@ const scenes = {
   "self-edit": versionTree,
   isolation: isolationScene,
   resolved: schedule,
+  "mcp-loading": schedule,
+  "remote-agents": schedule,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {

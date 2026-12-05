@@ -1085,4 +1085,129 @@ export const lessonDiagrams = {
         }, { time: 12, during: "The audit **reads the diff**." })),
     ],
   },
+  // examples/74_mcp_loading.py, second run: expenses sets always_load, catalog's hundred tools wait for a search, and
+  // archive sets lazy_start with its two tools in the cache file the first run wrote. The time units are
+  // illustrative: the example's servers start at once. tests/book_extensions_examples.test.mjs compares the figure with
+  // the example's output.
+  "mcp-loading": {
+    title: "Three MCP Servers, Started Together or on Their First Call",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 6,
+    ticks: ["0", "1", "2", "3", "4", "5", "6"],
+    axis: "Time Units",
+    rows: [row("Model"), row("expenses"), row("catalog"), row("archive")],
+    groups: [0, { name: "MCP Servers", part: "mcp", rows: [1, 2, 3] }],
+    cells: [
+      bar("request-1", 0, 2, 1, "Request 1"),
+      bar("request-2", 0, 3, 1, "Request 2"),
+      bar("request-3", 0, 5, 1, "Request 3"),
+      bar("expenses-start", 1, 0, 1, "Start"),
+      bar("expenses-upfront", 1, 2, 4, "In every request"),
+      bar("catalog-start", 2, 0, 2, "Start"),
+      bar("catalog-searched", 2, 2, 4, "Found by a search"),
+      // archive's cached list waits on a thin dashed line until a call needs the server.
+      { ...bar("archive-cached", 3, 0, 4, "Cached list"), waiting: true },
+      bar("archive-start", 3, 4, 1, "Start"),
+    ],
+    stages: [
+      stage("Start",
+        frame("The servers start **together**, each in a thread. archive’s list is in the cache, so **nothing starts for it**.", {
+          "expenses-start": state("Starting"), "catalog-start": state("Starting"),
+          "archive-cached": state("2 tools", "quiet"),
+        }, { time: 0 }),
+        frame("Startup takes **as long as the slowest server**: catalog, with its hundred tools.", {
+          "expenses-start": state("Running", "ok"), "catalog-start": state("Running", "ok"),
+        }, { time: 2, during: "**expenses and catalog** start." })),
+      stage("Split",
+        frame("**always_load** puts expenses’ tools in every request. catalog and archive **wait for a search**.", {
+          "expenses-upfront": state("2 tools"), "catalog-searched": state("Searched", "quiet"),
+          "request-1": state("4 tools"),
+        }, { time: 2, names: ["expenses-upfront", "request-1"] })),
+      stage("Search",
+        frame("Request 1 calls **find_tools**, which finds find_receipt in archive’s **cached list**. Finding it starts nothing.", {
+          "request-1": state("find_tools", "ok"), "request-2": state("+ find_receipt"),
+        }, { time: 3, during: "The model **asks for a search**.",
+          transfers: [move("archive-cached", "request-2", "find_receipt")] })),
+      stage("The First Call",
+        frame("Request 2 calls find_receipt through call_tool, so **archive starts now**.", {
+          "request-2": state("call_tool", "ok"), "archive-cached": state("Woken", "quiet"),
+          "archive-start": state("Starting"),
+        }, { time: 4, during: "The model **calls the found tool**.",
+          transfers: [move("request-2", "archive-start", "find_receipt(41)")] }),
+        frame("Its live definition **matches the cached one**, so the call is sent, and the reply joins request 3.", {
+          "archive-start": state("Same definition", "ok"), "request-3": state("+ reply"),
+        }, { time: 5, during: "archive **starts and lists its tools**.",
+          transfers: [move("archive-start", "request-3", "Receipt 41")] }),
+        frame("Request 3 answers. **Each request offered the same four tools**, and archive started for the call alone.", {
+          "request-3": state("Answered", "ok"),
+        }, { time: 6, during: "The model **writes its answer**." })),
+    ],
+  },
+  // examples/75_a2a.py: a policy agent served by A2AServer on loopback and reached by RemoteAgent, which the parent
+  // spawns as a child of Subagents; then a second question over a stream. The time units are illustrative: the
+  // example's scripted models answer at once. tests/book_multi_agent_examples.test.mjs compares the figure with the
+  // example's output.
+  "remote-agents": {
+    title: "A Policy Question, Sent to an Agent in Another Process",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 8,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+    axis: "Time Units",
+    rows: [row("Parent"), row("RemoteAgent"), row("A2AServer"), row("Its Session")],
+    groups: [{ name: "Your Process", part: "multi", rows: [0, 1] }, { name: "Policy Agent", part: "multi", rows: [2, 3] }],
+    cells: [
+      bar("parent-spawn", 0, 0, 1, "spawn_agent"),
+      bar("parent-wait", 0, 1, 4, "wait_agent"),
+      bar("parent-answer", 0, 5, 1, "Answer"),
+      bar("client-send", 1, 1, 1, "Send"),
+      bar("client-poll", 1, 2, 3, "Poll GetTask"),
+      bar("client-stream", 1, 6, 2, "Stream"),
+      bar("task-1", 2, 1, 3, "Task 1"),
+      bar("task-2", 2, 6, 2, "Task 2"),
+      bar("session-1", 3, 2, 2, "read_policy"),
+      bar("session-2", 3, 6, 2, "read_policy"),
+    ],
+    stages: [
+      stage("Delegate",
+        frame("RemoteAgent has read the policy agent’s **card**, so the parent sees **one more child** and calls spawn_agent.", {
+          "parent-spawn": state("Choosing"),
+        }, { time: 0 }),
+        frame("run() sends the task with **SendMessage**. The server answers at once: a task, **SUBMITTED**.", {
+          "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
+          "parent-wait": state("Waiting", "quiet"),
+        }, { time: 1, during: "The parent model **chooses spawn_agent**.",
+          transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")] })),
+      stage("On the Server",
+        frame("The policy agent runs on **the Session of its context**, and calls read_policy there.", {
+          "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
+        }, { time: 2, during: "The server **starts the task**." }),
+        frame("Its answer becomes the task’s **artifact**: **COMPLETED**. The policy text **stays in its Session**.", {
+          "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
+        }, { time: 4, during: "The policy agent **reads the policy**." })),
+      stage("Answer",
+        frame("The next GetTask sees the task end. **Only the answer crosses**, and wait_agent returns it.", {
+          "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
+        }, { time: 5, during: "RemoteAgent **polls**, 50 ms doubling to 1 s.", sequence: true,
+          transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
+        frame("The parent answers you: **No: the travel policy excludes the minibar.**", {
+          "parent-answer": state("Answered", "ok"),
+        }, { time: 6, during: "The parent model **writes its answer**." })),
+      stage("Stream",
+        frame("A second question goes with **SendStreamingMessage**, and the connection stays open.", {
+          "client-stream": state("Open"), "task-2": state("Submitted"),
+        }, { time: 6, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
+        frame("Each change comes back as it happens: **WORKING**, then a status that names the tool call.", {
+          "task-2": state("Working"), "session-2": state("Running"), "client-stream": state("read_policy", "quiet"),
+        }, { time: 7, during: "The server **starts task 2**.", transfers: [move("task-2", "client-stream", "statusUpdate")] }),
+        frame("An **artifactUpdate** carries the answer, a status ends the task **COMPLETED**, and **the stream closes**.", {
+          "task-2": state("Completed", "ok"), "session-2": state("Policy text", "quiet"),
+          "client-stream": state("Closed", "ok"),
+        }, { time: 8, during: "The policy agent **reads the policy**.",
+          transfers: [move("task-2", "client-stream", "artifactUpdate")] })),
+    ],
+  },
 };

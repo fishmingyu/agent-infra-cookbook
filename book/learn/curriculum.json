@@ -2568,6 +2568,9 @@
       ],
       "resources": [
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "specimen",
           "title": "One file, three ways to load",
           "parts": [
@@ -2672,7 +2675,7 @@
             "return loaded, [server for server"
           ]
         ],
-        "The first call": [
+        "The First Call": [
           [
             "if self.waiting:",
             "\"not called; the next request offers"
@@ -4086,6 +4089,9 @@
       "summary": "Serve an agent over A2A, and reach another one as a child.",
       "resources": [
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "specimen",
           "title": "A card, a message and the task it starts",
           "parts": [
@@ -4158,28 +4164,32 @@
       ],
       "source": "agent/ext/agents/a2a.py",
       "code": [
-        "agent/ext/agents/a2a.py::RemoteAgent.run",
         "agent/ext/agents/a2a.py::RemoteAgent._wait",
-        "agent/ext/agents/a2a.py::A2AServer._submit",
         "agent/ext/agents/a2a.py::A2AServer._work"
       ],
       "codeFolds": [
         [
-          "message = params.get(\"message\")",
-          14
+          "if \"message\" in sent:  # the agent answered at once",
+          4
+        ],
+        [
+          "if cancel is not None and cancel.wait(pause):",
+          8
+        ],
+        [
+          "answer = ran.content or \"\"",
+          4
+        ],
+        [
+          "with self._lock:",
+          2
         ]
       ],
       "codeSteps": {
         "Delegate": [
-          "task = self._wait(self.send(text",
-          [
-            "context_id = context_id or str(uuid.uuid4())",
-            "self.tasks[task.id], context.running = task, task.id"
-          ]
+          "task, pause = sent[\"task\"], POLL[0]"
         ],
-        "On the server": [
-          "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
-          "task, pause = self.get_task(task[\"id\"])",
+        "On the Server": [
           [
             "ran = self.agent.run(text, session=context.session",
             "hooks=[*self.agent.hooks, _Progress(task)])"
@@ -4191,22 +4201,8 @@
           "task.move(state, note, artifact)"
         ],
         "Answer": [
-          "answer = artifact_text(task) or message_text(",
-          [
-            "run.messages.append({\"role\": \"assistant\", \"content\": answer})",
-            "follow = inputs(\"idle\") if inputs is not None else []"
-          ]
-        ],
-        "Cancel": [
-          [
-            "if cancel is not None and cancel.wait(pause):",
-            "raise stopped"
-          ],
-          [
-            "except Cancelled:",
-            "state, note = \"TASK_STATE_CANCELED\""
-          ],
-          "task.move(state, note, artifact)"
+          "while task[\"status\"][\"state\"] not in TERMINAL | INTERRUPTED:",
+          "task, pause = self.get_task(task[\"id\"]), min(pause * 2, POLL[1])"
         ]
       },
       "doc": "docs/phase26-remote-agents.md",

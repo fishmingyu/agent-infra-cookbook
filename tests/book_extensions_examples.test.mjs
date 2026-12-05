@@ -138,6 +138,18 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const started = empty.events.find((event) => event.label.startsWith("start "));
   assert.deepEqual(started.bars.servers.map((server) => server.label), LOADING.servers);
   assert.ok(empty.events.every((event) => !event.bars.servers.some((server) => server.pending)));
+  // The figure plays the second run: archive's cached list waits, with the example's count of tools, through the
+  // requests that find its tool, and the server starts after the request whose call needs it, before the last.
+  const states = lessonDiagrams["mcp-loading"].stages.flatMap((stage) => stage.frames)
+    .map((_, index) => lessonDiagramState("mcp-loading", index));
+  assert.equal(states[0].cells["archive-cached"].status, `${said("archive waits, offering").split(" ")[0]} tools`);
+  assert.equal(states.at(-1).cells["expenses-upfront"].status,
+    `${LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).length} tools`);
+  const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
+  assert.equal(requests.length, LOADING.waiting.length);
+  const woken = states.findIndex((state) => state.cells["archive-start"].tone !== "idle");
+  assert.deepEqual(requests.map(({ id }) => states[woken - 1].cells[id].tone !== "idle"), [true, true, false]);
+  assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "archive-start"]]);
 });
 
 test("MCP: the figure's server offers the example server's tools, and Tools holds them by the names it prints", (t) => {

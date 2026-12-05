@@ -263,6 +263,16 @@ test("the Remote Agents film plays examples/75_a2a.py: the card, the remote chil
   const cancelled = events("remote-agents", { parent: "cancels" });
   assert.equal(cancelled.events.at(-1).counter.value, "CANCELED");
   assert.match(cancelled.events.at(-1).label, /cancelled$/);
+  // The figure plays the same run: the parent's answer, then a stream whose updates come back in the client's order.
+  const captions = frames("remote-agents").map(frame => frame.caption);
+  assert.ok(captions.some(caption => caption.includes(`**${REMOTE.parent}**`)));
+  const updates = frames("remote-agents").flatMap(frame => frame.transfers)
+    .filter(({ from, to }) => from === "task-2" && to === "client-stream").map(({ text }) => text);
+  assert.deepEqual(updates, [...new Set(REMOTE.streamed.slice(1).map(([kind]) => kind))]);
+  // Only the answer crosses to the parent: the policy text the agent read is in its Session at the end, never here.
+  const last = lessonDiagramState("remote-agents", frames("remote-agents").length - 1).cells;
+  assert.equal(last["session-1"].status, "Policy text");
+  assert.ok(!["parent-spawn", "parent-wait", "parent-answer"].some(key => last[key].status === "Policy text"));
 });
 
 test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
