@@ -1,6 +1,7 @@
 """Tasks for several workers on one repository: worktrees, the files a task may write, the cap, the record, and
 a worker that asks the orchestrator and is parked until the answer."""
 
+from dataclasses import replace
 import json
 import os
 import shutil
@@ -11,7 +12,7 @@ import pytest
 
 from agent.errors import ConfigError
 from agent.ext.orchestration import tasks as runner
-from agent.ext.orchestration.ask import Asks
+from agent.ext.orchestration.ask import Ask, Asks
 from agent.ext.orchestration.harness import Codex, Scripted, Worker
 from agent.ext.orchestration.tasks import Result, Task, add_worktree, changed, git, outside, read_tasks, run_tasks
 
@@ -657,6 +658,133 @@ def test_a_question_written_after_the_look_at_a_parked_task_is_for_the_turn_afte
     woken = workers.prompts("travel")[1]
     assert "US dollars." in woken and "How many decimals?" not in woken  # one read: what it saw is what it sends
     assert result.status == "asked" and [ask.question for ask in result.asks] == ["How many decimals?"]
+
+
+def test_a_question_to_a_done_task_is_a_turn_in_its_workers_session_and_its_answer_wakes_the_asker(tmp_path, repo):
+    asks, directory = Asks(tmp_path / "asks.jsonl"), tmp_path / "worktrees"
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",))]
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED],
+                                        [STARTED, says("Dollars, two decimals."), COMPLETED]],
+                      report=[[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED],
+                              [STARTED, writes("report.py"), COMPLETED]])
+    workers.asks, heard = asks, []
+    done = run(tmp_path, repo, tasks, workers, cap=1, asks=asks, on_change=heard.append)
+    [ask] = asks.all()
+    assert (ask.to, ask.answer, ask.delivered) == ("travel", "Dollars, two decimals.", True)
+    assert [(result.task, result.status) for result in heard] == [
+        ("travel", "running"), ("travel", "done"), ("report", "running"), ("report", "asked"),
+        ("travel", "answering"), ("travel", "done"), ("report", "running"), ("report", "done")]
+    open = Ask("report-1", "report", "travel", "Dollars or cents?")
+    assert heard[4] == Result("travel", "answering", directory / "travel", asks=(open,))
+    assert heard[5] == Result("travel", "done", directory / "travel", 1, commit=done["travel"].commit,
+                              asks=(replace(open, answer="Dollars, two decimals."),))
+    assert done["travel"] == heard[1] and done["report"].status == "done" and workers.most == 1
+    assert workers.prompts("travel")[1] == ("The worker report asks you: Dollars or cents?\n\n"
+                                            "Answer in your reply. Change no file.")
+    turns = workers.made["travel"].turns()
+    assert len(turns) == 2 and len({turn.session_id for turn in turns}) == 1
+    assert workers.prompts("report")[1] == ("The answer to your question report-1 (Dollars or cents?), from "
+                                            "travel: Dollars, two decimals.")
+
+
+def test_a_question_to_a_task_that_is_not_done_waits_and_one_to_no_task_is_the_hosts(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)), Task("meals", "Add meals.py.", ("meals.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",))]
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "report", "Which columns?"), COMPLETED]],
+                      meals=[[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED]])
+    workers.asks, heard = asks, []
+    ended = run(tmp_path, repo, tasks, workers, asks=asks, on_change=heard.append)
+    assert [ended[name].status for name in ("travel", "meals", "report")] == ["asked", "asked", "waiting"]
+    assert all(ask.answer is None for ask in asks.all()) and "answering" not in [result.status for result in heard]
+    assert len(workers.made["travel"].turns()) == 1  # parked, and sent no question
+
+
+def test_a_turn_that_leaves_no_answer_is_heard_and_the_question_is_sent_again_only_by_a_later_call(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",))]
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED], [STARTED, COMPLETED],
+                                        [STARTED, {"exit": 3}], [STARTED, says("Dollars."), COMPLETED]],
+                      report=[[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED],
+                              [STARTED, writes("report.py"), COMPLETED]])
+    workers.asks = asks
+    for why in ("its turn said nothing", "its turn is exited: "):
+        heard = []
+        ended = run(tmp_path, repo, tasks, workers, asks=asks, on_change=heard.append)
+        assert (ended["travel"].status, ended["travel"].error, ended["report"].status) == ("done", None, "asked")
+        told = [result for result in heard if result.task == "travel"]
+        assert [result.status for result in told][-2:] == ["answering", "done"]  # one turn, not one after another
+        assert told[-1].error.startswith(f"no answer to report-1 from its turn: {why}")
+        assert told[-1].asks == (Ask("report-1", "report", "travel", "Dollars or cents?"),)
+    last = run(tmp_path, repo, tasks, workers, asks=asks)
+    assert last["report"].status == "done" and asks.all()[0].answer == "Dollars."
+    assert len(workers.made["travel"].turns()) == 4
+
+
+def test_an_answer_the_host_gave_first_stands_and_the_workers_is_dropped(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",))]
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED],
+                                        [STARTED, says("Cents."), COMPLETED]],
+                      report=[[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED],
+                              [STARTED, writes("report.py"), COMPLETED]])
+    workers.asks, heard = asks, []
+
+    def host(result):
+        heard.append(result)
+        if result.status == "answering":
+            asks.answer(result.asks[0].id, "Dollars, says Kim.")
+
+    assert run(tmp_path, repo, tasks, workers, asks=asks, on_change=host)["report"].status == "done"
+    told = next(result for result in heard if result.task == "travel" and result.asks and result.status == "done")
+    assert told.error == "no answer to report-1 from its turn: report-1 is answered already"
+    assert told.asks[0].answer == "Dollars, says Kim." == asks.all()[0].answer
+    assert workers.prompts("report")[1].endswith("from travel: Dollars, says Kim.")
+
+
+def test_a_question_for_a_worker_is_not_sent_while_every_place_is_taken(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",)),
+             Task("export", "Export it.", ("export.py",), ("travel",))]
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED],
+                                        [STARTED, says("Dollars."), COMPLETED]],
+                      report=[[STARTED, asking(asks, "kim", "Which columns?"), COMPLETED],
+                              [STARTED, {"wait": 0.3}, writes("report.py"), COMPLETED]],
+                      export=[[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED],
+                              [STARTED, writes("export.py"), COMPLETED]])
+    workers.asks, heard = asks, []
+
+    def host(result):  # Kim answers when the second task is parked: the first is woken into the one place
+        heard.append((result.task, result.status))
+        if (result.task, result.status) == ("export", "asked"):
+            asks.answer("report-1", "All of them.")
+
+    ended = run(tmp_path, repo, tasks, workers, cap=1, asks=asks, on_change=host)
+    assert [result.status for result in ended.values()] == ["done", "done", "done"] and workers.most == 1
+    assert heard.index(("travel", "answering")) > heard.index(("report", "done"))
+
+
+def test_a_question_for_a_worker_waits_for_a_place_and_is_no_second_turn_on_that_worker(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)),
+             Task("report", "Print the total.", ("report.py",), ("travel",)),
+             Task("export", "Export it.", ("export.py",), ("travel",))]
+    asked = [[STARTED, asking(asks, "travel", "Dollars or cents?"), COMPLETED]]
+    workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED],
+                                        [STARTED, {"wait": 0.3}, says("Dollars."), COMPLETED]],
+                      report=[*asked, [STARTED, writes("report.py"), COMPLETED]],
+                      export=[*asked, [STARTED, writes("export.py"), COMPLETED]])
+    workers.asks, heard = asks, []
+    ended = run(tmp_path, repo, tasks, workers, cap=2, asks=asks, on_change=heard.append)
+    assert [result.status for result in ended.values()] == ["done", "done", "done"]
+    assert [ask.answer for ask in asks.all()] == ["Dollars.", "Dollars."]
+    order = [result.status for result in heard if result.task == "travel"]
+    assert order == ["running", "done", "answering", "done", "answering", "done"]  # one question at a time
+    assert len(workers.made["travel"].turns()) == 3 and workers.most <= 2
 
 
 def test_the_asked_result_of_a_later_call_holds_the_ask_that_was_answered_between_the_calls(tmp_path, repo):
