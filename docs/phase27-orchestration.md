@@ -792,6 +792,15 @@ inside the worker's directory.
 | The model learns of it from | the tool's description, in the tool list its harness gives it | what the prompt or the skill says |
 | It runs | as a process the harness starts, outside the sandbox of the model's shell commands | in the model's shell, inside that sandbox, which must let it write the file of asks: its directory is one more writable root |
 | What can stop it | the harness's approval for MCP tools | the harness's rules for shell commands |
+| The model's context holds | the tool's name, description and schema, under 500 characters as JSON, in the tool list of every request, asked or not | the sentence that gives the command line, in the prompt that holds it and in the requests after it; from a skill, the skill's one line until the model reads the skill |
+
+For this one command the two cost about the same. They part when an
+orchestrator offers many: each tool of a server is listed in every request,
+used or not, unless the harness
+[keeps its tools out of the request until a search finds them](phase5-mcp.md#keep-tool-catalogs-out-of-the-initial-context),
+while a skill that names ten programs is still one line until a worker needs
+it. What a CLI lists in its requests is its own to decide and was not
+observed here.
 
 Both write the same line to the same file, and both answer the model with the
 same sentence: the question is recorded, end your turn, the answer will be
