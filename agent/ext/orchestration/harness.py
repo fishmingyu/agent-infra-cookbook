@@ -16,12 +16,14 @@ for the agent this package builds, and `Scripted` for tests. Four rules hold for
   id may be another's. A Ctrl+C is held back until the turn's end is logged, and raised then.
 - With `log=`, the launch is on disk before the process starts and the end after nothing is left of its group.
   A turn the log shows launched and not ended is `unknown`: its process may still be running, and no other turn
-  starts on that log.
+  starts on that log. The log is locked while a turn runs, so a second driver on it, in this program or in
+  another, raises ValueError and starts nothing.
 
 `Worker(harness, cwd, log)` is one harness in one directory with such a log. `send()` resumes the newest session
 id the log holds, also after a restart, and `recover()` closes an `unknown` turn once neither a process nor a
-process group is found under its process id. One Worker in one process owns a log; nothing fences a second
-writer. The harness inherits this process's environment unless `env` is given, credentials included. Prompts,
+process group is found under its process id. One driver at a time owns a log: the lock refuses a second one
+while its owner lives, and the `unknown` turn refuses it once the owner is gone and its harness may not be. The
+harness inherits this process's environment unless `env` is given, credentials included. Prompts,
 events and answers are stored in the log as text. POSIX only. See docs/phase27-orchestration.md.
 """
 
@@ -41,6 +43,11 @@ import tempfile
 import threading
 import time
 from typing import Callable, Iterator
+
+try:
+    import fcntl
+except ImportError:  # not POSIX, where no harness is driven either
+    fcntl = None
 
 AVAILABLE = os.name == "posix"  # process groups and their signals
 INTERRUPT_WAIT = 5  # seconds a harness gets after each signal of an interrupt
@@ -308,15 +315,14 @@ def drive(harness, prompt: str, *, cwd, resume: str | None = None, on_event: Cal
                       "process id is free while the driver still signals it; set SIGCHLD to its default")
     if timeout is not None and math.isnan(timeout):
         raise ValueError("timeout must be a number of seconds, or None for no timeout")
-    turns = [] if log is None else read_turns(log)
-    unknown = next((turn for turn in turns if turn.status == "unknown"), None)
-    if unknown is not None:
-        raise ValueError(f"a turn in the log never recorded its end and its process (pid {unknown.pid}) may "
-                         "still be running; stop it and close the turn with Worker.recover()")
     argv = harness.argv(resume)
     # The prompt and stderr go through files, so the output is the one pipe there is to serve.
-    with (_CtrlC() as ctrl_c, _Log(log, len(turns) + 1) as journal, tempfile.TemporaryFile() as given,
+    with (_CtrlC() as ctrl_c, _Log(log) as journal, tempfile.TemporaryFile() as given,
           tempfile.TemporaryFile() as errors):
+        unknown = next((turn for turn in journal.turns if turn.status == "unknown"), None)
+        if unknown is not None:
+            raise ValueError(f"a turn in the log never recorded its end and its process (pid {unknown.pid}) may "
+                             "still be running; stop it and close the turn with Worker.recover()")
         given.write(prompt.encode("utf-8"))  # raises before anything is logged: what is logged is what was sent
         given.seek(0)
         try:
@@ -527,6 +533,9 @@ class Worker:
         yourself, since the id may by now belong to another one, and pass `gone=True` when you know that nothing
         of its group runs. A harness this program started and never collected stays listed after it is killed,
         until the program collects it or exits.
+
+        Raises ValueError when the turn would be closed while a driver holds the log: its turn is running, in
+        another program or on another Worker.
         """
         with self._taking:  # no turn starts while the log is read and written: a send() waits for this
             if self._cancel is not None:
@@ -801,22 +810,34 @@ class _CtrlC:
 
 
 class _Log:
-    """Appends the records of turn `number`, one JSON object per line, each naming that turn.
+    """Holds a log as one driver's own and appends the records of turn `number`, one JSON object per line, each
+    naming that turn. With no number it is the turn after those the log holds, which are `turns`.
 
-    A record written with `sync` is on disk before the driver goes on. A record never starts in the middle of a
-    line: not after a line a crash cut, and not after a write that failed. Leaving the `with` block closes the
-    file.
+    The file is locked before its turns are read and until the `with` block is left, so a second driver on the
+    same log raises ValueError: its turn would resume the session a turn is running in. The lock goes with its
+    process, also one that is killed. A record written with `sync` is on disk before the driver goes on. A
+    record never starts in the middle of a line: not after a line a crash cut, and not after a write that failed.
+    Leaving the `with` block closes the file.
     """
 
-    def __init__(self, path, number: int):
-        self.file, self.number, self.torn = None, number, False
+    def __init__(self, path, number: int | None = None):
+        self.file, self.turns, self.torn = None, [], False
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a+b")
+            try:
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                self.file.close()
+                raise ValueError(f"a turn is running on the log {path}: one driver at a time owns a log") from None
+            except OSError:
+                pass  # a file system with no locks: nothing fences a second driver there
+            self.turns = read_turns(path)
             if self.file.seek(0, os.SEEK_END):
                 self.file.seek(-1, os.SEEK_END)
                 if self.file.read(1) != b"\n":
                     self.file.write(b"\n")  # a crash cut the last line: the next record starts on its own
+        self.number = number or len(self.turns) + 1
 
     def __enter__(self):
         return self

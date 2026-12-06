@@ -37,11 +37,11 @@ returns `{name: Result}` in the order of `tasks`.
 | `tasks` | | the tasks, in the order they start as places and `after` allow |
 | `repo` | | a git repository; each task starts from the commit it has checked out when the call begins |
 | `root` | | the directory under which each task's worktree is made, as `root/<name>`; a relative one is read from the directory of the call |
-| `worker` | | `worker(task, directory)` returns the `Worker` for a task; called once for a task, in the calling thread |
+| `worker` | | `worker(task, directory)` returns the `Worker` for a task; called once for a task, and once more for each question its worker is sent, in the calling thread |
 | `record` | | the orchestrator's file, appended to; see [The record](#the-record) |
 | `cap` | `2` | how many turns run at once, each on a thread of its own |
 | `tries` | `2` | how many times a task's paths are compared before a path outside `writes` refuses it |
-| `asks` | `None` | an [`Asks`](worker-asks.md); with it a task whose worker asked is parked until its answers are there. While a task is parked the file is read again every 0.1 seconds |
+| `asks` | `None` | an [`Asks`](worker-asks.md); with it a task whose worker asked is parked until its answers are there, and an ask whose `to` names a task that is done is sent to that task's worker. While a task is parked the file is read again every 0.1 seconds |
 | `on_change` | `None` | called with a `Result` when a turn of a task starts, when a task is parked and when it ends, in the calling thread. The `asks` of an `asked` Result can hold one that is answered and not yet sent: answer those whose `answer` is `None` |
 
 For each task, in order:
@@ -62,7 +62,7 @@ What it raises:
 | Raised | When |
 | --- | --- |
 | `ValueError` | `cap` or `tries` is below 1; `asks` hold a question under the name of a task the record has not started: the file is another record's, or a worker asked under another task's name. Give the record a file of asks of its own, or take that line out |
-| `OSError` | `repo` is not a git repository; the record cannot be read or written, which is found before any worktree is made |
+| `OSError` | `repo` is not a git repository; the record cannot be read or written, or another call holds it, which is found before any worktree is made |
 | whatever `on_change` or `worker` raises, and `KeyboardInterrupt` | at once in the calling thread; the turns that run are interrupted first and waited for |
 
 What a worker's `send()` raises, and what git refuses for one task, fails that
@@ -73,13 +73,13 @@ task and no other.
 | Field | Meaning |
 | --- | --- |
 | `task` | the task's name |
-| `status` | `running`, heard by `on_change` alone; `done`, `refused`, `failed`, `asked` or `waiting` |
+| `status` | `running` or `answering`, heard by `on_change` alone; `done`, `refused`, `failed`, `asked` or `waiting` |
 | `directory` | the task's worktree; `None` for a task that is `waiting` |
 | `turns` | the turns it took in this call; 0 for a task the record showed done |
 | `refused` | the paths outside `writes` that its last turn left changed; with `running`, the paths its worker was sent back for |
 | `commit` | the commit on its branch once `done` |
-| `error` | why it `failed`, or which tasks a `waiting` one is after |
-| `asks` | the asks an `asked` task waits for; with `running`, the asks whose answers the turn was sent |
+| `error` | why it `failed`, or which tasks a `waiting` one is after; on the `done` that `on_change` hears after `answering`, why the turn left the question without an answer |
+| `asks` | the asks an `asked` task waits for; with `running`, the asks whose answers the turn was sent; with `answering`, the question its worker is sent, and on the `done` after it the same question as it then stands |
 
 | Status | When |
 | --- | --- |
@@ -88,6 +88,25 @@ task and no other.
 | `failed` | a turn ended as anything but `completed`; `send()` raised; git refused the worktree, a merge, the look or the commit; the worktree is on another branch |
 | `asked` | its worker asked a question that has no answer, and nothing else can run; see [Worker asks](worker-asks.md) |
 | `waiting` | a task it is `after` did not get done, so it never started and has no worktree |
+
+## A question for another task's worker
+
+With `asks`, an open ask of a parked task whose `to` is the name of a task
+that is done is sent to that task's worker when a place is free, before a new
+task starts: the prompt is `The worker <worker> asks you: <question>`,
+followed by `Answer in your reply. Change no file.`, and the turn resumes the
+worker's session. One question is one turn, and a worker answers one at a
+time.
+
+| The turn | Then |
+| --- | --- |
+| completes with an answer | `asks.answer()` records it, and the task that asked wakes as from any answer |
+| completes with no text, ends as anything else, or `send()` raises | the ask stays open; `on_change` hears the task as `done` with `error` |
+| completes after someone else answered | the first answer stands, and `error` says so |
+
+An ask is sent once in a call; a later call sends an open one again. The
+turn counts in neither task's `turns`. Nothing compares or commits what it
+changes, and the returned `Result` of the task that answered is unchanged.
 
 ## The record
 
@@ -110,7 +129,9 @@ is skipped, and the next line is written on a line of its own. A task that is
 `waiting` has no line, and `asked` is not written: the file of asks shows it.
 
 The record is opened for appending when the call begins, so it exists from
-then on.
+then on. It is locked with `flock` from then until the call returns or
+raises: a second call on the same file raises `OSError`. The lock ends with
+its process. On a file system that has no locks the record is not locked.
 
 ## changed, outside and add_worktree
 

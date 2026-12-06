@@ -241,6 +241,7 @@ def test_the_mcp_server_offers_one_tool_and_a_call_writes_the_same_record_as_the
     client, asks = server
     [tool] = client.tools()
     assert tool.name == "mcp__orchestrator__ask" and "end your turn" in tool.description
+    assert len(json.dumps(command.TOOL)) < 500  # what a request's tool list holds for it, as the chapter says
     assert client.protocol_version in command.VERSIONS
     said = client.call("ask", {"to": "kim", "question": "Which currency does the total use?"})
     assert said == "Your question is recorded as travel-1. End your turn now: the answer will be your next prompt."

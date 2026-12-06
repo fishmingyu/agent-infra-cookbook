@@ -16,10 +16,13 @@ before any worker runs.
 
 A worker can ask the orchestrator a question and end its turn (`asks`, see ask.py). Its task is then `asked`: no
 process runs for it, its place under the cap goes to another task, and its paths are not compared yet. Once every
-question it asked has an answer, the answers are the prompt of its next turn, in the same session.
+question it asked has an answer, the answers are the prompt of its next turn, in the same session. A question
+to another task of the call goes to that task's worker once the task is done: one turn in its session, whose
+answer is recorded as the answer.
 
 The orchestrator's own file, `record`, keeps where each task stands. Run again on the same record, a task that is
-done is not run again, and a task that was started goes on in its worktree and its worker's session.
+done is not run again, and a task that was started goes on in its worktree and its worker's session. One call at
+a time owns a record: it is locked while a call runs, and a second call on it raises OSError.
 
 A worktree separates the repository's tracked files and nothing else: a harness can still write outside it, and
 ports, caches and credentials are the host's. `changed()` reads what git sees, so a file git ignores is not
@@ -28,7 +31,7 @@ compared. See docs/phase27-orchestration.md.
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import contextlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 import json
 import os
@@ -36,6 +39,11 @@ from pathlib import Path
 import re
 import subprocess
 from typing import Callable
+
+try:
+    import fcntl
+except ImportError:  # not POSIX, where no harness is driven either
+    fcntl = None
 
 from agent.errors import ConfigError
 from agent.ext.orchestration.ask import Ask, Asks
@@ -46,6 +54,7 @@ POLL = 0.1  # seconds between looks at the asks while a task is parked, and betw
 ALLOWED = "You may change only these paths: {writes}."
 NOTHING = "You may change no file."
 REFUSED = "These paths are outside what this task may change: {paths}. Undo your changes to them."
+QUESTION = "The worker {worker} asks you: {question}\n\nAnswer in your reply. Change no file."
 
 
 @dataclass(frozen=True)
@@ -69,6 +78,10 @@ class Result:
     started). `turns` counts the turns of this call, `refused` holds the paths outside `writes` that the last turn
     left changed, and `commit` is the branch's commit once `done`. `asks` holds the questions an `asked` task waits
     for and, on a `running` one, the asks whose answers its turn was sent.
+
+    `on_change` also hears a done task as `answering` while its worker is sent another worker's question, which is
+    its `asks`, and as `done` again when that turn has ended: `asks` is then the question as it stands, and `error`
+    says why the turn left it without an answer, if it did.
     """
 
     task: str
@@ -193,6 +206,7 @@ class _Work:
     turns: int = 0
     checks: int = 0  # how often its paths were held against `writes`
     answers: tuple[Ask, ...] = ()  # the asks whose answers the turn that runs was sent
+    question: Ask | None = None  # another worker's ask, when the turn that runs is sent to answer it
 
 
 def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Worker], record, *, cap: int = 2,
@@ -216,6 +230,12 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
     process wakes its task while other turns run. When nothing runs and no parked task has its answers, the call
     returns, with those tasks `asked`; answer them and call again on the same record and the same asks.
 
+    An open ask whose `to` is the name of another task is answered by that task's worker, once the task is done
+    and a place is free: `worker(task, directory)` is called for it again, and the question is one turn in its
+    session. What that turn answers is recorded as the ask's answer, and wakes the task that asked as any answer
+    does. A turn that does not complete or says nothing records none; the ask stays open for the host, and is
+    sent again only by a later call. Nothing compares or commits what such a turn changes.
+
     Returns each task's Result, by name. `on_change` hears a Result when a turn of a task starts, when a task is
     parked and when it ends, in this thread, so it may answer an ask: of the `asks` of an `asked` Result, those
     whose `answer` is None. `record` is a file this function appends to:
@@ -227,20 +247,22 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
     Raises ValueError for a `cap` or `tries` below 1, or for asks that hold a question under the name of a task
     the record has not started: the file is another record's, or a worker asked under another task's name. Give
     the record a file of asks of its own, or take that line out of the file. Raises OSError when `repo` is no
-    git repository or the record cannot be read or written. An error raised here, by `worker`, by `on_change` or
-    by Ctrl+C in this thread interrupts the turns that run, waits for them and is raised then; those tasks stay
-    started in the record. What a worker's `send()` raises, such as ValueError for a log with a turn that never
-    ended, fails its task alone.
+    git repository, the record cannot be read or written, or another call of this function holds the record. An
+    error raised here, by `worker`, by `on_change` or by Ctrl+C in this thread interrupts the turns that run,
+    waits for them and is raised then; those tasks stay started in the record. What a worker's `send()` raises,
+    such as ValueError for a log with a turn that never ended, fails its task alone.
     """
     if cap < 1 or tries < 1:
         raise ValueError("cap and tries must be at least 1")
     root = Path(root).resolve()
-    journal = _Record(record)
-    results, bases = journal.read({task.name: root / task.name for task in tasks})
     head = git(repo, "rev-parse", "HEAD")
+    journal = _Record(record)
+    results, bases = journal.read({task.name: root / task.name for task in tasks})  # and holds it, until the end
     waiting = [task for task in tasks if task.name not in results]
     running: dict = {}  # each turn that runs, as a future, and the work it is a turn of
     parked: dict[str, _Work] = {}  # by task, the work whose worker asked and ended its turn
+    named = {task.name: task for task in tasks}
+    sent: set[str] = set()  # the asks this call has sent to another task's worker
 
     def tell(result: Result) -> None:
         if on_change is not None:
@@ -276,6 +298,8 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
 
     def check(future) -> None:
         work = running.pop(future)
+        if work.question is not None:
+            return answered(work, future)
         task, asked, refused, commit, error = work.task, False, (), None, None
         try:
             ended = future.result()
@@ -307,15 +331,43 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
     def finished(name: str) -> bool:
         return name in results and results[name].status == "done"
 
-    if asks is not None:
-        before = [task for task in waiting if asks.of(task.name)]
-        if new := [task.name for task in before if task.name not in bases]:
-            raise ValueError(f"the asks hold a question under the name of {', '.join(new)}, which the record has "
-                             "not started: give the record a file of asks of its own, or take that line out")
-        for task in before:  # it asked in an earlier call: it is parked, and goes on from the answers
-            waiting.remove(task)
-            park(_Work(task, worker(task, root / task.name), root / task.name, bases[task.name]))
-    with ThreadPoolExecutor(max_workers=cap) as pool:
+    def route() -> None:
+        """Send each open ask that names a task that is done to that task's worker: one turn for one ask."""
+        for ask in [ask for name in parked for ask in asks.of(name) if ask.answer is None and ask.id not in sent]:
+            if len(running) == cap:
+                return
+            if finished(ask.to) and all(work.task.name != ask.to for work in running.values()):
+                sent.add(ask.id)
+                to, directory = named[ask.to], root / ask.to
+                work = _Work(to, worker(to, directory), directory, bases[to.name], question=ask)
+                running[pool.submit(work.on.send, QUESTION.format(worker=ask.worker, question=ask.question))] = work
+                tell(Result(to.name, "answering", directory, asks=(ask,)))
+
+    def answered(work: _Work, future) -> None:
+        """Record what a done task's worker answered to the ask it was sent; with no answer, say why."""
+        id, why = work.question.id, None
+        try:
+            ended = future.result()
+            if ended.status != "completed":
+                why = f"its turn is {ended.status}: {ended.error}"
+            elif not (ended.answer or "").strip():
+                why = "its turn said nothing"
+            else:
+                asks.answer(id, ended.answer)
+        except Exception as problem:  # the worker's, or an answer someone else gave first
+            why = str(problem) or type(problem).__name__
+        now = tuple(ask for ask in asks.all() if ask.id == id)
+        tell(replace(results[work.task.name], asks=now, error=why and f"no answer to {id} from its turn: {why}"))
+
+    with journal, ThreadPoolExecutor(max_workers=cap) as pool:
+        if asks is not None:
+            before = [task for task in waiting if asks.of(task.name)]
+            if new := [task.name for task in before if task.name not in bases]:
+                raise ValueError(f"the asks hold a question under the name of {', '.join(new)}, which the record "
+                                 "has not started: give the record a file of asks of its own, or take that line out")
+            for task in before:  # it asked in an earlier call: it is parked, and goes on from the answers
+                waiting.remove(task)
+                park(_Work(task, worker(task, root / task.name), root / task.name, bases[task.name]))
         try:
             while True:
                 for name in list(parked):
@@ -323,6 +375,8 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
                         break
                     if ready := answers(name):
                         turn(parked.pop(name), "\n\n".join(ask.prompt() for ask in ready), answers=ready)
+                if parked:
+                    route()
                 for task in [task for task in waiting if all(map(finished, task.after))]:
                     if len(running) == cap:
                         break
@@ -347,18 +401,36 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
 
 
 class _Record:
-    """The orchestrator's file: one JSON object on each line, for a task that started and for one that ended."""
+    """The orchestrator's file: one JSON object on each line, for a task that started and for one that ended.
+
+    `read()` locks the file as this call's own, and leaving the `with` block lets it go. The lock goes with its
+    process, also one that is killed.
+    """
 
     def __init__(self, file):
-        self.file, self.cut = Path(file), False
+        self.file, self.cut, self.held = Path(file), False, None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, error, trace) -> None:
+        self.held.close()  # which lets the lock go
 
     def read(self, directories: dict[str, Path]) -> tuple[dict[str, Result], dict[str, str]]:
         """The tasks of `directories` the file shows done, as Results, and the commit each started task started
         from. A line that is not a record of one of those tasks is skipped, since a crash can cut the last one."""
         results, bases = {}, {}
-        with open(self.file, "a+", encoding="utf-8") as file:  # made now: a record that cannot be written stops
-            file.seek(0)                                       # the call before it makes a worktree
-            text = file.read()
+        self.held = open(self.file, "a+", encoding="utf-8")  # made now: a record that cannot be written stops the
+        try:                                                 # call before it makes a worktree
+            if fcntl is not None:
+                fcntl.flock(self.held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.held.close()
+            raise OSError(f"another call of run_tasks() holds the record {self.file}") from None
+        except OSError:
+            pass  # a file system with no locks: nothing fences a second call there
+        self.held.seek(0)
+        text = self.held.read()
         self.cut = bool(text) and not text.endswith("\n")
         for line in text.splitlines():
             try:

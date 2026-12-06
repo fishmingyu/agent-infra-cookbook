@@ -1589,6 +1589,31 @@ def test_own_agent_worker_example_runs_this_package_for_two_turns_in_one_session
         'one session for both turns: True']
 
 
+@pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
+def test_ask_a_worker_example_sends_a_question_to_the_worker_of_a_done_task_and_wakes_the_asker(capsys):
+    from importlib import import_module
+    import_module('examples.82_ask_a_worker').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'report is after travel-total and may ask its worker; one call, one harness at a time:',
+        '  start travel-total',
+        '  done travel-total',
+        '  start report',
+        '  report asked travel-total and ended its turn (report-1): Does travel_total() return dollars or cents?',
+        '  send travel-total the question report-1, a turn in its session',
+        '  travel-total answered report-1: Dollars, rounded to two decimals.',
+        '  wake report in its session, with the answer to report-1',
+        '  done report',
+        '  -> travel-total done, report done',
+        'travel-total: 2 turns, the second resumes session-1 with the prompt:',
+        '  The worker report asks you: Does travel_total() return dollars or cents?',
+        '  Answer in your reply. Change no file.',
+        'asks.jsonl:',
+        '  {"ask": "report-1", "worker": "report", "to": "travel-total", "question": "Does travel_total() return '
+        'dollars or cents?"}',
+        '  {"ask": "report-1", "answer": "Dollars, rounded to two decimals."}',
+        '  {"ask": "report-1", "delivered": true}']
+
+
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")
 def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_first_one_the_turn_it_missed(capsys):
     from importlib import import_module
