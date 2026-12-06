@@ -1571,3 +1571,23 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         '5 reviews, 5 of them in a new session; the first begins:',
         '  Review the branch travel-total, which is checked out here. Its task was:',
         '  Fill in travel_total(rows) in travel.py.']
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs process groups")
+def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_first_one_the_turn_it_missed(capsys):
+    from importlib import import_module
+    import_module('examples.80_switch_harnesses').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'turn 1, claude starts session-1: the prompt is the question alone, 38 characters',
+        'turn 2, claude resumes session-1: the prompt is the question alone, 20 characters',
+        'turn 3, claude resumes session-1: the prompt is the question alone, 40 characters',
+        'turn 4, claude resumes session-1: the prompt is the question alone, 25 characters',
+        'turn 5, codex starts session-2: the prompt is turns 2, 3, 4, not turn 1, then the question, 471 characters',
+        'turn 6, claude resumes session-1: the prompt is turn 5, then the question, 268 characters',
+        'the last turn each has seen: claude 6, codex 5',
+        'the prompt of turn 6:',
+        '  Turns of this conversation that you have not seen:',
+        '  Turn 5, asked of codex: Is 360 the right travel total for July?',
+        '  Turn 5, codex answered: Yes. Both travel rows are counted, and the refund counts as -60.',
+        '  Your turn: Note in report.py that the total was checked twice.',
+        'with no session to resume, turn 6 would be 509 characters']

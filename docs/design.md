@@ -276,6 +276,11 @@ that is committed only once the paths it changes are the task's `writes` and
 the host's check has passed on it, and, for a candidate that is stopped, one
 more turn of its owner with what stopped it.
 It keeps no file: a branch with no commit the queue's branch lacks is merged.
+A [`Conversation`](reference/harness-conversation.md) is the orchestrator's
+own record of questions and answers across several workers. Each harness's
+session stays with that harness; the conversation sends a worker the turns
+after the last one its session completed, and all of them to a worker with no
+session.
 
 ## Three views of one run
 
@@ -403,6 +408,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Run tasks on one repository, a worker for each | [`run_tasks(tasks, repo, root, worker, record)`](reference/worker-tasks.md) with `Task` and `read_tasks()`; `on_change` for each turn that starts and each task that ends | A worktree and a branch for each task; after every completed turn, hold the paths that differ from the task's starting commit against its `writes`, and commit only when none is outside; never merge into the branch the repository has checked out; write a task's start and its end to the record before going on |
 | Let a worker ask and go on from the answer | [`Asks(file)`](reference/worker-asks.md) with `mcp()`, `program()` and `env()` for the harness, `answer()` for the host, and `run_tasks(asks=...)` | The worker asks and ends its turn; park the task and free its place; send the answers as the next prompt in the same session; mark an answer delivered only once that turn completed; compare paths only after a turn with nothing asked |
 | Merge the branches of tasks that are done | [`integrate(tasks, repo, root, worker, check)`](reference/merge-queue.md) with `review` for a reviewer's `Worker`; `on_change` for each station and each end | One candidate at a time; run the check on the merge before it is committed, and reset the queue's worktree before each merge; send what stopped a candidate to its owner's session, never repair it; hold the paths each merge changes against the task's `writes`; merge into the queue's branch only, never into the one the repository has checked out; a review starts a new session each time |
+| Pass one conversation between harnesses | [`Conversation(file, workers)`](reference/harness-conversation.md) with `send(name, question)`, `prompt()` and `cursor()` | Record a turn after it has ended, whichever harness ran it; carry only completed turns, and only those after the last turn the worker's session completed; a worker with no session has seen nothing; bound what is carried and say how many turns were left out; one turn at a time |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 | Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive` or a MAP-Elites `Elites` grid, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files, the lineage and the ledger in `hidden`, under a sandbox that can hide them; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |
 
