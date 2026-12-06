@@ -105,6 +105,8 @@ class ClaudeCode:
 
     The `system` event with subtype `init` carries the session id, and the `result` event ends a turn. It is done
     only with `is_error` false and the subtype `success`, since a failed turn's subtype can read `success` too.
+    A `result` whose `origin` is a `task-notification` ends no turn: a resumed session prints one, with no answer,
+    for a background command the turn before left, and goes on to the prompt.
     `args` are more options, such as `["--model", "sonnet"]`. No one is at a terminal to answer a permission
     prompt, so what a call that would ask may do is set there too, with `--permission-mode` or `--allowedTools`.
     """
@@ -122,6 +124,9 @@ class ClaudeCode:
         kind, subtype = event.get("type"), _text(event.get("subtype"))
         if kind == "system" and subtype == "init":
             return [Event("session", _text(event.get("session_id")), event)]
+        origin = event.get("origin")
+        if kind == "result" and isinstance(origin, dict) and origin.get("kind") == "task-notification":
+            return [Event("other", raw=event)]
         if kind == "result" and event.get("is_error") is False and subtype == "success":
             return [Event("done", _text(event.get("result")), event)]
         if kind == "result":
