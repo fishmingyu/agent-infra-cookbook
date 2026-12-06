@@ -6,10 +6,11 @@ It stands in for `claude` or `codex` the way ScriptedClient stands in for the mo
 `{"turns": [[step, ...], ...]}`: the steps of a session's first turn, of its second, and so on; a turn past the
 last replays the last. A step with a "type" is printed as one event line, with "$session" and "$prompt" replaced
 in its strings, so a script is written in the event shapes of the harness it stands in for. The other steps act
-as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file DIR/name exists, a minute at
-most, {"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr": line} writes to
-standard error, {"write": path, "content": text} replaces a file under the directory it was started in, as a
-harness that edits files does, and {"deaf": true} ignores SIGINT and SIGTERM from then on.
+as a process can: {"wait": seconds} sleeps, {"until": name} waits until the file DIR/name exists, a minute at most,
+{"exit": code} exits at once, {"text": line} prints a line that is not JSON, {"stderr": line} writes to standard
+error, {"write": path, "content": text} replaces a file under the directory it was started in, making the
+directories of its path, as a harness that edits files does, {"run": [program, argument, ...]} runs a command there
+and waits for it, as a harness's shell tool does, and {"deaf": true} ignores SIGINT and SIGTERM from then on.
 
 DIR keeps one file per session, holding the prompts it was sent, replaced whole before the turn's first event.
 New sessions are named session-1, session-2 and so on in the order they start. --resume with an id DIR does not
@@ -21,6 +22,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import time
 
@@ -85,7 +87,10 @@ def main(argv: list[str]) -> int:
         elif "stderr" in step:
             print(step["stderr"], file=sys.stderr, flush=True)
         elif "write" in step:
+            Path(step["write"]).parent.mkdir(parents=True, exist_ok=True)
             Path(step["write"]).write_text(step["content"], encoding="utf-8")
+        elif "run" in step:
+            subprocess.run(step["run"], capture_output=True, timeout=60)
         elif "deaf" in step:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, signal.SIG_IGN)

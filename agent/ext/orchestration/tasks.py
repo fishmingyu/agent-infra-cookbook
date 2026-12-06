@@ -129,8 +129,8 @@ def add_worktree(repo, directory, branch: str, start: str, merge: tuple[str, ...
     """
     git(repo, "worktree", "add", "-b", branch, str(directory), start)
     try:
-        for other in merge:
-            git(directory, "merge", "--no-edit", other)
+        for other in merge:  # by its full name: a tag may have the short one, and git would take the tag
+            git(directory, "merge", "--no-edit", "-m", f"Merge branch '{other}' into {branch}", f"refs/heads/{other}")
     except OSError:
         with contextlib.suppress(OSError):
             git(repo, "worktree", "remove", "--force", str(directory))
@@ -150,6 +150,23 @@ def changed(directory, base: str) -> list[str]:
 def outside(paths: list[str], writes: tuple[str, ...]) -> list[str]:
     """The paths that none of the patterns `writes` covers."""
     return [path for path in paths if not any(fnmatchcase(path, pattern) for pattern in writes)]
+
+
+def branch_of(directory) -> str:
+    """The branch the worktree `directory` has checked out, or `HEAD` when it is on a commit and no branch."""
+    return git(directory, "rev-parse", "--symbolic-full-name", "HEAD").removeprefix("refs/heads/")
+
+
+def commit_all(directory, branch: str) -> str:
+    """Commit what the worktree `directory` holds on `branch`, when anything changed, and return the branch's commit.
+    Raises OSError when the worktree is no longer on `branch`, as after a harness that checked out another."""
+    on = branch_of(directory)
+    if on != branch:
+        raise OSError(f"the worktree is on {on}, not on the branch {branch}")
+    git(directory, "add", "--all")
+    if git(directory, "status", "--porcelain"):
+        git(directory, "commit", "--quiet", "-m", branch)
+    return git(directory, "rev-parse", "HEAD")
 
 
 def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Worker], record, *, cap: int = 2,
@@ -217,9 +234,7 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
             else:
                 refused = tuple(outside(changed(directory, base), task.writes))
                 if not refused:
-                    if git(directory, "status", "--porcelain"):
-                        git(directory, "commit", "--quiet", "-m", task.name)
-                    commit = git(directory, "rev-parse", "HEAD")
+                    commit = commit_all(directory, task.name)
         except Exception as problem:  # the worker's or git's: this task fails, and the others go on
             error = str(problem)
         if refused and number < tries and error is None:

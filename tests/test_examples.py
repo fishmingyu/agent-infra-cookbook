@@ -1507,3 +1507,39 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
         "in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py",
         "in Kim's own checkout, on main: FORMAT.md, report.py",
         'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']
+
+
+@pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
+def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_and_merges_all_three(capsys):
+    from importlib import import_module
+    import_module('examples.79_merge_queue').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'done, each on a branch of its own: travel-total, lodging-total, meals-total',
+        'check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes',
+        'review travel-total',
+        'back to travel-total, try 2 of 2, from the review: reject: travel_total() skips the refund, a travel row '
+        'with a negative amount.',
+        'review travel-total',
+        "check travel-total, merged into the queue's worktree",
+        'merged travel-total',
+        'review lodging-total',
+        "check lodging-total, merged into the queue's worktree",
+        'merged lodging-total',
+        'review meals-total',
+        "check meals-total, merged into the queue's worktree",
+        'back to meals-total, try 2 of 2, from the check: AssertionError: the totals count 1100 and the rows hold '
+        '1070: a row is counted twice',
+        'review meals-total',
+        "check meals-total, merged into the queue's worktree",
+        'merged meals-total',
+        "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; "
+        "Merge branch 'meals-total' into queue",
+        "Kim's checkout, on main, is as she left it: the July report",
+        'after git merge --ff-only queue in her checkout, check.py passes',
+        'meals-total: 2 turns, the second resumes session-3 with the prompt:',
+        '  With your branch merged into the branch queue, `python -B check.py` fails:',
+        '  AssertionError: the totals count 1100 and the rows hold 1070: a row is counted twice',
+        '  The branch queue holds what was merged before yours. Fix your part of it.',
+        '5 reviews, 5 of them in a new session; the first begins:',
+        '  Review the branch travel-total, which is checked out here. Its task was:',
+        '  Fill in travel_total(rows) in travel.py.']

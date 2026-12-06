@@ -1,0 +1,165 @@
+"""Orchestration, offline: three branches go through a merge queue, reviewed, merged and checked one at a time.
+
+Three workers each filled in one total of the July report, on a branch of its own. Kim's check, check.py, passes on
+every branch alone. The orchestrator is this program: it takes the branches one at a time, has another harness
+review each in a new session, merges it into a branch of the queue's own and runs the check on the merged files. The
+reviewer rejects the first branch, and the check fails once the third is merged with the second, because both count
+the hotel breakfast. Each of the two goes back to the worker that wrote it, with the reviewer's answer or the
+check's output as the prompt, and passes on its second try. Kim's checkout is left alone until she takes the
+queue's branch into it. A scripted harness stands in for the Codex CLI and for the reviewer.
+"""
+
+import json
+from pathlib import Path
+import shlex
+import sys
+from tempfile import TemporaryDirectory
+
+from agent.ext.orchestration.harness import Scripted, Worker
+from agent.ext.orchestration.integrate import integrate
+from agent.ext.orchestration.tasks import git, read_tasks, run_tasks
+from agent.tools.shell.command import run as run_command
+from agent.tools.shell.sandbox import Policy, Sandbox
+
+TRIES = 2
+REPORT = """ROWS = [
+    {"kind": "travel", "amount": 420, "note": "train to the fair"},
+    {"kind": "travel", "amount": -60, "note": "refund for the seat upgrade"},
+    {"kind": "meals", "amount": 80, "note": "team dinner"},
+    {"kind": "lodging", "amount": 600, "note": "three nights"},
+    {"kind": "lodging", "amount": 30, "note": "hotel breakfast"},
+]
+"""
+CHECK = """from lodging import lodging_total
+from meals import meals_total
+from report import ROWS
+from travel import travel_total
+
+counted = travel_total(ROWS) + meals_total(ROWS) + lodging_total(ROWS)
+held = sum(row["amount"] for row in ROWS)
+assert counted <= held, f"the totals count {counted} and the rows hold {held}: a row is counted twice"
+"""
+TASKS = [
+    {"name": "travel-total", "prompt": "Fill in travel_total(rows) in travel.py.", "writes": ["travel.py"]},
+    {"name": "lodging-total", "prompt": "Fill in lodging_total(rows) in lodging.py.", "writes": ["lodging.py"]},
+    {"name": "meals-total", "prompt": "Fill in meals_total(rows) in meals.py.", "writes": ["meals.py"]},
+]
+STARTED = {"type": "thread.started", "thread_id": "$session"}
+COMPLETED = {"type": "turn.completed", "usage": {"input_tokens": 0, "output_tokens": 0}}
+
+
+def says(text: str) -> dict:
+    return {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
+
+
+def total(kind: str, rows: str = "") -> dict:
+    """A step that writes `kind`.py: the total of the rows of that kind, or of the rows `rows` picks."""
+    rows = rows or f"row['kind'] == '{kind}'"
+    return {"write": f"{kind}.py", "content": f"def {kind}_total(rows):\n"
+            f"    return sum(row['amount'] for row in rows if {rows})\n"}
+
+
+# Each worker's turns: the one that wrote its branch and, for two of them, the one it is sent back for.
+OWNERS = {
+    "travel-total": [
+        [STARTED, total("travel", "row['kind'] == 'travel' and row['amount'] > 0"), says("travel.py is filled in."),
+         COMPLETED],
+        [STARTED, total("travel"), says("travel_total() counts the refund now."), COMPLETED]],
+    "lodging-total": [[STARTED, total("lodging"), says("lodging.py is filled in."), COMPLETED]],
+    "meals-total": [
+        [STARTED, total("meals", "row['kind'] == 'meals' or 'breakfast' in row['note']"),
+         says("meals.py is filled in; a breakfast counts as a meal."), COMPLETED],
+        [STARTED, total("meals"), says("meals_total() leaves the hotel breakfast to lodging."), COMPLETED]],
+}
+# What the reviewer answers each time it reads a task's branch.
+REVIEWS = {
+    "travel-total": ["reject: travel_total() skips the refund, a travel row with a negative amount.",
+                     "approve: every travel row is counted."],
+    "lodging-total": ["approve: every lodging row is counted."],
+    "meals-total": ["approve: the meals rows are counted.", "approve: only the meals rows are counted."],
+}
+
+
+def repository(directory: Path) -> Path:
+    """Kim's repository: the rows of July, a total for each kind that still returns 0, and her check."""
+    repo = directory / "july"
+    repo.mkdir()
+    git(repo, "init", "--quiet", "--initial-branch", "main")
+    for name, value in (("user.name", "Kim"), ("user.email", "kim@example.com"), ("commit.gpgsign", "false")):
+        git(repo, "config", name, value)
+    (repo / "report.py").write_text(REPORT, encoding="utf-8")
+    (repo / "check.py").write_text(CHECK, encoding="utf-8")
+    for kind in ("travel", "meals", "lodging"):
+        (repo / f"{kind}.py").write_text(f"def {kind}_total(rows):\n    return 0\n", encoding="utf-8")
+    git(repo, "add", "--all")
+    git(repo, "commit", "--quiet", "-m", "the July report")
+    return repo
+
+
+def main():
+    with TemporaryDirectory() as directory:
+        directory = Path(directory).resolve()
+        repo, sessions, worktrees = repository(directory), directory / "sessions", directory / "worktrees"
+        sessions.mkdir()
+        (directory / "tasks.json").write_text(json.dumps({"tasks": TASKS}), encoding="utf-8")
+        for name, turns in OWNERS.items():
+            (directory / f"{name}.script.json").write_text(json.dumps({"turns": turns}), encoding="utf-8")
+        tasks = read_tasks(directory / "tasks.json")
+        python = shlex.quote(sys.executable)
+        check = f"{python} -B check.py"  # -B: the check leaves no file behind
+
+        def worker(task, worktree):
+            return Worker(Scripted(directory / f"{task.name}.script.json", sessions), worktree,
+                          directory / f"{task.name}.jsonl")
+
+        done = run_tasks(tasks, repo, worktrees, worker, directory / "record.jsonl")
+        print("done, each on a branch of its own:", ", ".join(name for name in done if done[name].status == "done"))
+        alone = [run_command(check, Sandbox(), Policy(worktrees / task.name, writable=True)) for task in tasks]
+        print("check.py on each branch alone:", ", ".join(
+            f"{task.name} {'passes' if ran['exit_code'] == 0 else 'fails'}" for task, ran in zip(tasks, alone)))
+
+        reviewed = {task.name: 0 for task in tasks}
+
+        def review(task, worktree):
+            answer = REVIEWS[task.name][reviewed[task.name]]
+            reviewed[task.name] += 1
+            script = directory / f"{task.name}.review-{reviewed[task.name]}.json"
+            script.write_text(json.dumps({"turns": [[STARTED, says(answer), COMPLETED]]}), encoding="utf-8")
+            return Worker(Scripted(script, sessions), worktree, directory / "reviews.jsonl")
+
+        def show(candidate):
+            if candidate.status == "reviewing":
+                print(f"review {candidate.task}")
+            elif candidate.status == "checking":
+                print(f"check {candidate.task}, merged into the queue's worktree")
+            elif candidate.status == "back":
+                print(f"back to {candidate.task}, try {candidate.tries} of {TRIES}, from the {candidate.found}: "
+                      f"{candidate.problem.splitlines()[-1]}")
+            else:
+                print(f"{candidate.status} {candidate.task}" + (f": {candidate.error}" if candidate.error else ""))
+
+        integrate(tasks, repo, worktrees, worker, check, tries=TRIES, review=review, on_change=show)
+
+        print("on the branch queue:", git(repo, "log", "--merges", "--reverse", "--format=%s", "queue").replace(
+            "\n", "; "))
+        print("Kim's checkout, on main, is as she left it:", git(repo, "log", "--format=%s", "main"))
+        git(repo, "merge", "--ff-only", "queue")
+        ran = run_command(check, Sandbox(), Policy(repo, writable=True))
+        print("after git merge --ff-only queue in her checkout, check.py",
+              "passes" if ran["exit_code"] == 0 else "fails")
+        launches = [json.loads(line) for line in (directory / "meals-total.jsonl").read_text("utf-8").splitlines()]
+        second = [record for record in launches if record["record"] == "launch"][1]
+        print(f"meals-total: 2 turns, the second resumes {second['resume']} with the prompt:")
+        for line in second["prompt"].replace(python, "python").splitlines():
+            if line and not line.startswith(("Traceback", "  ")):
+                print(" ", line)
+        reviews = [json.loads(line) for line in (directory / "reviews.jsonl").read_text("utf-8").splitlines()]
+        reviews = [record for record in reviews if record["record"] == "launch"]
+        new = sum(record["resume"] is None for record in reviews)
+        print(f"{len(reviews)} reviews, {new} of them in a new session; the first begins:")
+        for line in [line for line in reviews[0]["prompt"].splitlines() if line][:2]:
+            print(" ", line)
+
+
+if __name__ == "__main__":
+    main()
