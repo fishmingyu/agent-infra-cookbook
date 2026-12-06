@@ -1,10 +1,10 @@
-"""Drive an outside harness, such as Claude Code or the Codex CLI, as a worker: one process for each turn.
+"""Drive a harness, such as Claude Code or the Codex CLI, as a worker: one process for each turn.
 
-A harness is a whole agent program with its own loop, tools and stored sessions; none of this package runs inside
-it. `drive(harness, prompt, cwd=...)` starts it for one turn with the prompt as its standard input, reads the
-events it prints as JSON lines and returns a `Turn`. An adapter (`ClaudeCode`, `Codex`, or `Scripted` for tests)
-builds the command line and reads each raw event as `Event`s of six kinds, so the driver treats every harness
-alike. Four rules hold for all of them:
+A harness is a whole agent program with its own loop, tools and stored sessions, run as a process of its own.
+`drive(harness, prompt, cwd=...)` starts it for one turn with the prompt as its standard input, reads the
+events it prints as JSON lines and returns a `Turn`. An adapter builds the command line and reads each raw event
+as `Event`s of six kinds, so the driver treats every harness alike: `ClaudeCode`, `Codex`, `Gemini`, `Cookbook`
+for the agent this package builds, and `Scripted` for tests. Four rules hold for all of them:
 
 - The harness names its session. The driver keeps the newest id the events report, and `resume=` sends the next
   turn to that session in a new process. An id that a command line could read as an option is not kept.
@@ -162,6 +162,91 @@ class Codex:
         if kind == "turn.failed":
             error = event.get("error")
             return [Event("failed", _text(error.get("message")) if isinstance(error, dict) else "", event)]
+        return [Event("other", raw=event)]
+
+
+class Gemini:
+    """Gemini CLI without its terminal: `gemini --output-format stream-json`, the prompt on standard input.
+
+    `init` carries the session id, and `result` ends a turn: one that succeeded when its `status` is `success`,
+    one that failed otherwise. The model's text comes in pieces, the assistant's `message` events. The adapter
+    joins them: into one message before each tool call, and into the answer at the result. It holds the pieces
+    between events, so each worker needs an adapter of its own. `args` are more options, such as
+    `["--approval-mode", "yolo"]`, or `["--skip-trust"]` for a directory the CLI was not told to trust, as a new
+    worktree is.
+
+    Written from the documentation and source on the CLI's main branch at commit 8ba1fdb, read on 2026-12-04,
+    when the latest release was 0.72.0. No turn was run.
+    """
+
+    name = "gemini"
+
+    def __init__(self, *, command: str = "gemini", args: list[str] = ()):
+        self.command, self.args, self._pieces = command, list(args), []
+
+    def argv(self, resume: str | None = None) -> list[str]:
+        self._pieces = []  # a new turn: nothing of one that ended with no result is left
+        return [self.command, "--output-format", "stream-json", *(["--resume", resume] if resume else []),
+                *self.args]
+
+    def parse(self, event: dict) -> list[Event]:
+        kind = event.get("type")
+        if kind == "init":
+            self._pieces = []
+            return [Event("session", _text(event.get("session_id")), event)]
+        if kind == "message" and event.get("role") == "assistant":
+            self._pieces.append(_text(event.get("content")))
+        elif kind == "tool_use" and _text(event.get("tool_name")):
+            return [*self._said(event), Event("tool", event["tool_name"], event)]
+        elif kind == "result":
+            said = self._said(event)
+            if event.get("status") == "success":
+                return [*said, Event("done", said[0].text if said else "", event)]
+            error = event.get("error")
+            return [*said, Event("failed", _text(error.get("message")) if isinstance(error, dict) else "", event)]
+        return [Event("other", raw=event)]
+
+    def _said(self, event: dict) -> list[Event]:
+        """The pieces held, as one message, when they hold any text."""
+        text, self._pieces = "".join(self._pieces), []
+        return [Event("message", text, event)] if text.strip() else []
+
+
+class Cookbook:
+    """The agent this package builds, without its chat: `python -m agent --events`, the prompt on standard input.
+
+    The `session` event carries the session id, and the `result` event ends a turn: `completed` with the answer,
+    or `failed` with the error. `sessions` is the SQLite file its conversations are kept in; name one outside
+    the worker's directory, where it would count among the files the worker changed. `args` are more options of
+    the command line, such as `["--model", "openai/gpt-5.5", "--write"]`. No one is at a terminal, so a tool
+    call that needs approval is rejected. The command reads its settings, the API key among them, from the
+    environment the worker gives it and from no `.env`. The package that runs is this one: Python starts
+    isolated (`-I`), so neither the worker's directory nor `PYTHONPATH` is on its import path.
+    """
+
+    name = "cookbook"
+    RUN = "import sys; sys.path.insert(0, sys.argv.pop(1)); from agent.cli import main; raise SystemExit(main())"
+
+    def __init__(self, sessions, *, args: list[str] = ()):
+        self.sessions, self.args = str(Path(sessions).resolve()), list(args)
+
+    def argv(self, resume: str | None = None) -> list[str]:
+        root = str(Path(__file__).parents[3])  # where this package is: the first argument of RUN
+        return [sys.executable, "-I", "-c", self.RUN, root, "--events", "--session-db", self.sessions,
+                *(["--session-id", resume] if resume else []), *self.args]
+
+    def parse(self, event: dict) -> list[Event]:
+        kind = event.get("type")
+        if kind == "session":
+            return [Event("session", _text(event.get("session_id")), event)]
+        if kind == "message" and isinstance(event.get("text"), str):
+            return [Event("message", event["text"], event)]
+        if kind == "tool_call" and _text(event.get("name")):
+            return [Event("tool", event["name"], event)]
+        if kind == "result" and event.get("status") == "completed":
+            return [Event("done", _text(event.get("answer")), event)]
+        if kind == "result":
+            return [Event("failed", _text(event.get("error")), event)]
         return [Event("other", raw=event)]
 
 

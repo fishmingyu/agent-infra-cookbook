@@ -2,8 +2,9 @@
 
 An orchestrator is a program that gives work to other agent programs and
 collects what they did. Each of those programs is a harness, such as Claude
-Code or the Codex CLI: it has its own loop, tools and stored sessions, and the
-orchestrator drives it from outside as a worker process.
+Code, the Codex CLI, Gemini CLI or the agent this cookbook builds: it has its
+own loop, tools and stored sessions, and the orchestrator drives it from
+outside as a worker process.
 
 The orchestrator here is not an agent. It is standard-library code that starts
 processes, reads their events and keeps a log. This chapter starts with one
@@ -86,16 +87,19 @@ if turn.status == "completed":
     turn = worker.send("Add a changelog line for it.")   # the same session, a new process
 ```
 
-`ClaudeCode()` drives Claude Code the same way. Each needs its CLI installed and
-signed in, as `01_chat` needs an API key. `Scripted(script, home)` needs
-neither: it runs [scripted.py](../agent/ext/orchestration/scripted.py), a
-process that replays a JSON script, as `ScriptedClient` replays a model.
+`ClaudeCode()` drives Claude Code the same way, and `Gemini()` Gemini CLI. Each
+needs its CLI installed and signed in, as `01_chat` needs an API key.
+`Cookbook(sessions)` drives [the agent this cookbook builds](#this-cookbooks-agent-as-a-worker),
+which needs only the API key, in the environment of the orchestrator or in the
+worker's `env=`. `Scripted(script, home)` needs none of it: it runs
+[scripted.py](../agent/ext/orchestration/scripted.py), a process that replays a
+JSON script, as `ScriptedClient` replays a model.
 
 `Worker(harness, cwd, log)` takes:
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
-| `harness` | required | The adapter: `ClaudeCode`, `Codex` or `Scripted` |
+| `harness` | required | The adapter: `ClaudeCode`, `Codex`, `Gemini`, `Cookbook` or `Scripted` |
 | `cwd` | required | The directory the harness works in |
 | `log` | required | The file that remembers this worker's turns and its session id |
 | `timeout` | `None` | Seconds one turn may take before it is interrupted |
@@ -158,6 +162,15 @@ The adapter's `parse` turns each event into `Event`s of six kinds:
 | `failed` | any other `result` | `turn.failed` |
 | `other` | everything else | everything else |
 
+| Kind | Gemini CLI | `python -m agent --events` |
+| --- | --- | --- |
+| `session` | `init`: `session_id` | `session`: `session_id` |
+| `message` | the assistant's `message` pieces, joined at the next tool call or at the result | `message` |
+| `tool` | `tool_use` | `tool_call` |
+| `done` | `result` with the status `success`; the answer is the text since the last tool call, or the last message before it when there is none | `result` with the status `completed`; its `answer` |
+| `failed` | any other `result` | any other `result` |
+| `other` | everything else | everything else |
+
 A line that is not a JSON object is an `other` event with the line as its text.
 So is a line JSON does not allow, though Python would read it: one that holds
 `NaN`, an infinity or the same field twice.
@@ -166,6 +179,66 @@ event too: no piece of it is read as JSON. So is a last line with no newline,
 unless the output ended after it: while something still holds the output open,
 more of that line may come. And so is a line with bytes that are not UTF-8:
 a damaged line is kept as text and never repaired into an event.
+
+### This cookbook's agent as a worker
+
+The agent of the earlier chapters is a harness too, once it can be started
+without its chat. `python -m agent --events` runs one request: the prompt is
+standard input, and standard output holds one JSON event on each line. The
+lines of a request with one tool call have this shape; the ids are made up
+here.
+
+```text
+{"type": "session", "session_id": "3f2a9c0e5b7d4e1a8c6f0d2b4a697e31"}
+{"type": "tool_call", "id": "call_1", "name": "add", "arguments": "{\"a\": 2, \"b\": 3}"}
+{"type": "tool_result", "id": "call_1", "content": "5"}
+{"type": "message", "text": "5"}
+{"type": "result", "status": "completed", "answer": "5"}
+```
+
+The lines the chat prints at its start go to standard error. `--session-id`
+with the id of the `session` event continues that conversation in a new
+process. An id the file of sessions does not hold fails the request: started
+as a new conversation, the worker would go on with nothing remembered and
+still complete its turn. No one is asked anything: a tool call that needs
+approval is rejected, which without a sandbox is every command. A request that
+fails ends with `{"type": "result", "status": "failed", "error": ...}` and
+exit code 1, and the steps it completed stay in the session.
+
+```python
+from agent import load_env
+from agent.ext.orchestration.harness import Cookbook, Worker
+
+load_env()  # the API key, from the orchestrator's own .env
+worker = Worker(Cookbook("state/sessions.db", args=["--write"]), "/path/to/repo", "state/worker-2.jsonl")
+```
+
+`Cookbook(sessions)` keeps the worker's conversations in the SQLite file
+`sessions`, and starts the package it was imported from, whatever the worker's
+directory holds. The worker's directory is the agent's workspace, and nothing
+more: the command reads no `.env` there, so the files a worker can write do
+not choose where its next request is sent. The API key and every other setting
+come from the environment the worker passes on.
+
+```bash
+uv run python -m examples.81_own_agent_worker
+```
+
+```text
+turn 1: Compute 2 + 3.
+  tool: add
+  message: 5
+  completed, exit code 0: 5
+turn 2: Add 3 to the previous result.
+  tool: add
+  message: 8
+  completed, exit code 0: 8
+one session for both turns: True
+```
+
+The example starts the command twice through `Cookbook`, with a server on this
+machine in the model's place. The second process adds to the 5 the first one
+left in the session.
 
 ### The session is the harness's
 
@@ -921,8 +994,29 @@ codex-cli 0.171.0:
   `--resume` and an interrupt were not run, so the adapter's reading of those
   is not checked against the CLI.
 
-Both CLIs change. Run each adapter once against the installed version before
-relying on it.
+- **This cookbook's agent.** The offline tests start `python -m agent --events`
+  as a process through `Worker`, against a local server that stands in for
+  the model: a turn with a tool call, and a second turn that resumes its
+  session. No turn was run against a real model.
+- **Gemini CLI.** Not installed here and not run. The adapter is written from
+  the documentation and source on the CLI's main branch at commit `8ba1fdb`,
+  read on 2026-12-04, when the latest release was 0.72.0: the headless page,
+  the event types and the code that prints them. That `--resume ID` works
+  together with a prompt on standard input is inferred from the source; no
+  page says it. The pages also say that the CLI exits in a directory it was
+  not told to trust, as a new worktree is, unless it is given `--skip-trust`.
+
+Every CLI here changes. Run each adapter once against the installed version
+before relying on it.
+
+A harness can be driven this way when it reads the prompt from standard input,
+prints an event that ends the turn, and reports a session id that a later
+process can resume. Two more CLIs were read for this on 2026-12-04, from their
+source and not run, and have no adapter. `opencode run --format json` (1.2.10)
+prints no event for the end of a turn: its output stops after the last model
+step, and a failed turn can leave the exit code at 0. `kimi -p PROMPT
+--output-format stream-json` (0.18.0) takes the prompt only as an argument, and
+prints the session id last, after a turn that succeeded.
 
 ## Boundaries
 
@@ -931,6 +1025,11 @@ relying on it.
 - Nothing goes in during a turn. A question the harness would ask a person gets
   no answer; what a call that needs permission may do is set by the harness's
   own options, passed in `args`.
+- `Cookbook` saves a command's long output under `.agent-output` in the
+  worker's directory. In a repository that does not ignore that directory, the
+  files there count among [the files a task wrote](#the-files-a-task-may-write).
+- `Gemini` holds the pieces of a message between events, so an adapter object
+  serves one worker. The other adapters keep nothing.
 - The harness inherits the orchestrator's environment unless `env` is given.
   An API key variable there can decide which account a harness uses.
 - The harness inherits the signals the orchestrator ignores. Under a shell's
@@ -1041,8 +1140,9 @@ relying on it.
   no other harness is sent it.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
-implementation, [76_drive_harness.py](../examples/76_drive_harness.py) for the
-example and [test_harness_driver.py](../tests/test_harness_driver.py) for the
+implementation, [76_drive_harness.py](../examples/76_drive_harness.py) and
+[81_own_agent_worker.py](../examples/81_own_agent_worker.py) for the
+examples and [test_harness_driver.py](../tests/test_harness_driver.py) for the
 contract. For the tasks, read
 [tasks.py](../agent/ext/orchestration/tasks.py),
 [77_isolate_workers.py](../examples/77_isolate_workers.py) and

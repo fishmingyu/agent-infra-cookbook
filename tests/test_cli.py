@@ -2,13 +2,14 @@
 
 from copy import deepcopy
 import importlib.util
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 import json
 import os
 from pathlib import Path
 import re
 import select
 import shlex
+import sqlite3
 import subprocess
 import sys
 import time
@@ -395,6 +396,122 @@ def test_conflicting_storage_options_are_rejected(argv, capsys):
     with pytest.raises(SystemExit) as caught:
         main(argv)
     assert caught.value.code == 2
+
+
+def events(monkeypatch, capsys, prompt, *argv):
+    """One `--events` run: its exit code, the events it printed, and what went to standard error."""
+    given = prompt if isinstance(prompt, bytes) else prompt.encode("utf-8")
+    monkeypatch.setattr("sys.stdin", TextIOWrapper(BytesIO(given), encoding="latin-1"))  # a locale that is not UTF-8
+    code = main(["--events", "--session-db", "sessions.db", *argv])
+    output = capsys.readouterr()
+    return code, [json.loads(line) for line in output.out.splitlines()], output.err
+
+
+def test_events_prints_one_request_as_json_lines_and_its_session_id_continues_it(monkeypatch, capsys):
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
+    code, first, errors = events(monkeypatch, capsys, "Compute 2 + 3.\n")
+    session = first[0]["session_id"]
+    assert code == 0 and first == [
+        {"type": "session", "session_id": session},
+        {"type": "tool_call", "id": "first", "name": "add", "arguments": '{"a": 2, "b": 3}'},
+        {"type": "tool_result", "id": "first", "content": "5"},
+        {"type": "message", "text": "5"},
+        {"type": "result", "status": "completed", "answer": "5"}]
+    assert "Commands run without a sandbox" in errors  # what the chat prints is kept off standard output
+    code, second, _ = events(monkeypatch, capsys, "Add 3 to the previous result.", "--session-id", session)
+    assert code == 0 and second[0] == first[0] and second[-1] == {"type": "result", "status": "completed",
+                                                                  "answer": "8"}
+
+
+def test_events_ends_a_failed_request_with_its_error_and_the_next_prompt_goes_on_from_its_steps(monkeypatch, capsys):
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat(fail_after_tool=True)))
+    code, first, _ = events(monkeypatch, capsys, "Compute 2 + 3.")
+    assert code == 1 and [event["type"] for event in first] == ["session", "tool_call", "tool_result", "result"]
+    assert first[-1] == {"type": "result", "status": "failed", "error": "simulated failure after the tool completed"}
+    code, second, _ = events(monkeypatch, capsys, "Add 3 to the previous result.", "--session-id",
+                             first[0]["session_id"])
+    assert code == 0 and second[-1]["answer"] == "8"  # the 5 it adds to is the result the failed request kept
+
+
+def test_events_rejects_a_call_that_needs_approval_and_asks_no_one(monkeypatch, capsys):
+    call = {"tool_calls": [{"index": 0, "id": "c1", "type": "function",
+                            "function": {"name": "run_command", "arguments": '{"command": "echo hi"}'}}]}
+    replies = iter([chunks({"content": "I will run it."}, call, finish="tool_calls"),
+                    chunks({"content": "It was rejected."})])
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
+    code, printed, _ = events(monkeypatch, capsys, "Say hi from the shell.", "--sandbox", "none")
+    assert code == 0 and [event["type"] for event in printed] == [
+        "session", "message", "tool_call", "tool_result", "message", "result"]
+    assert printed[1] == {"type": "message", "text": "I will run it."}
+    assert json.loads(printed[3]["content"])["error"]["type"] == "Rejected"
+    assert printed[-1]["answer"] == "It was rejected."
+
+
+def test_events_fails_before_any_session_with_no_prompt_an_unknown_session_or_an_agent_that_cannot_be_made(
+        tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: pytest.fail("no request is sent"))
+
+    def failed(error):
+        return [{"type": "result", "status": "failed", "error": error}]
+
+    assert events(monkeypatch, capsys, " \n")[:2] == (1, failed("no prompt on standard input"))
+    assert events(monkeypatch, capsys, b"caf\xe9")[1][0]["error"].startswith("'utf-8' codec can't decode")
+    # A session that is not in the file is not started in silence: its worker would go on with nothing remembered.
+    assert events(monkeypatch, capsys, "Hello", "--session-id", "7f3a")[:2] == (
+        1, failed("no session 7f3a in sessions.db"))
+    code, printed, _ = events(monkeypatch, capsys, "Hello", "--tools", str(tmp_path / "missing.json"))
+    assert code == 1 and [event["type"] for event in printed] == ["result"] and printed[0]["status"] == "failed"
+
+
+def test_events_reads_the_prompt_as_utf_8_and_no_env_file_of_the_directory_it_runs_in(monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr("agent.cli.load_env", lambda *path: pytest.fail("a worker's directory gives no settings"))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: asked.append(kwargs["messages"]) or iter(
+        chunks({"content": "Bonjour."})))
+    code, printed, _ = events(monkeypatch, capsys, "Dis bonjour au café ✓")
+    assert code == 0 and printed[-1]["answer"] == "Bonjour."
+    assert asked[0][-1] == {"role": "user", "content": "Dis bonjour au café ✓"}
+
+
+def test_events_ends_an_interrupted_request_with_130_and_no_result(monkeypatch, capsys):
+    def interrupted(**kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("agent.model.client.chat_stream", interrupted)
+    code, printed, _ = events(monkeypatch, capsys, "Compute 2 + 3.")
+    assert code == 130 and [event["type"] for event in printed] == ["session"]
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
+    code, printed, _ = events(monkeypatch, capsys, "Compute 2 + 3.", "--session-id", printed[0]["session_id"])
+    assert code == 0 and printed[-1]["answer"] == "5"  # the session holds the request it was stopped in
+
+
+def test_events_ends_quietly_with_1_when_its_reader_is_gone(monkeypatch):
+    class Closed(StringIO):
+        def write(self, text):
+            raise BrokenPipeError
+
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: pytest.fail("no request is sent"))
+    monkeypatch.setattr("sys.stdin", TextIOWrapper(BytesIO(b"Hello")))
+    monkeypatch.setattr("sys.stdout", Closed())
+    assert main(["--events", "--session-db", "sessions.db"]) == 1
+
+
+def test_events_completes_a_request_whose_summary_could_not_be_saved_after_the_answer(monkeypatch, capsys):
+    def locked(self, session, **options):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.runtime.Agent.apply_pending_compaction", locked)
+    code, printed, errors = events(monkeypatch, capsys, "Compute 2 + 3.")
+    assert code == 0 and printed[-1] == {"type": "result", "status": "completed", "answer": "5"}
+    assert "a summary was not saved: database is locked" in errors
+
+
+@pytest.mark.parametrize("argv", [["--events", "--session", "a.json"], ["--events", "--subagents"]])
+def test_events_refuses_a_json_session_and_subagents(argv, capsys):
+    with pytest.raises(SystemExit) as caught:
+        main(argv)
+    assert caught.value.code == 2 and "--events cannot be used with" in capsys.readouterr().err
 
 
 def test_invalid_database_fails_before_input(tmp_path, monkeypatch, capsys):

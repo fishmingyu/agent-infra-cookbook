@@ -1,6 +1,8 @@
-"""The interactive command line, `python -m agent`: it assembles an agent from its options and chats."""
+"""The command line, `python -m agent`: it assembles an agent from its options and chats, or with `--events`
+runs one request for a program that drives it."""
 
 import argparse
+import contextlib
 from dataclasses import dataclass, replace
 import json
 import os
@@ -339,6 +341,8 @@ def _open_session(args):
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = _parse(parser, argv)
+    if args.events:
+        return _events(args)
     setup = _Setup()
     try:
         load_env()
@@ -357,6 +361,84 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if setup.close():  # last, so it stays on screen
             print(f"To return to this conversation, run: {_reopen_command(args)}")
+
+
+def _events(args: argparse.Namespace) -> int:
+    """Run one request for a program that drives this agent: the prompt is standard input, and standard output
+    holds one JSON event on each line.
+
+        {"type": "session", "session_id": ...}                    first; `--session-id` with it continues the session
+        {"type": "message", "text": ...}                          what the model said before a tool call or the end
+        {"type": "tool_call", "id": ..., "name": ..., "arguments": ...}
+        {"type": "tool_result", "id": ..., "content": ...}
+        {"type": "result", "status": "completed", "answer": ...}  last, or "failed" with "error"
+
+    No one is asked anything: a tool call that needs approval is rejected. What the chat would print goes to
+    standard error. The prompt is read as UTF-8, whatever the locale. Settings come from the environment alone:
+    the directory the command runs in is a worker's, and its `.env` is not read.
+
+    Returns 0 when completed and 1 when failed: for a model or tool error, for no prompt, for a `--session-id`
+    that the file of sessions does not hold, both before any `session` event, and when the reader closed
+    standard output. An interrupt ends with 130 and no result event, and the steps completed by then stay in
+    the session.
+    """
+    events, setup, said = sys.stdout, _Setup(), []
+
+    def emit(**event) -> None:
+        print(json.dumps(event), file=events, flush=True)
+
+    def message() -> None:
+        if text := "".join(said).strip():
+            emit(type="message", text=text)
+        said.clear()
+
+    try:
+        return _run_events(args, setup, emit, message, said)
+    except BrokenPipeError:  # the reader is gone: no event reaches it, and the exit must not write once more
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), events.fileno())
+        return 1
+
+
+def _run_events(args: argparse.Namespace, setup: "_Setup", emit, message, said: list) -> int:
+    """The one request of `_events`, with standard output kept for its events."""
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            agent = _assemble(args, setup)
+            prompt = sys.stdin.buffer.read().decode("utf-8").strip()  # as the driver wrote it
+            if not prompt:
+                raise ValueError("no prompt on standard input")
+            setup.session = session = _open_session(args)
+            if args.continues and not session.get_log():  # nothing to go on from: not a new conversation in silence
+                raise ValueError(f"no session {args.session_id} in {args.session_db}")
+            emit(type="session", session_id=session.session_id)
+            for event in agent.run_stream(prompt, session=session, max_turns=args.max_turns,
+                                          approve=lambda call: False):
+                if event["type"] == "content":
+                    said.append(event["text"])
+                elif event["type"] == "tool_call":
+                    message()
+                    function = event["call"]["function"]
+                    emit(type="tool_call", id=event["call"]["id"], name=function["name"],
+                         arguments=function["arguments"])
+                elif event["type"] == "tool_result":
+                    emit(type="tool_result", id=event["message"]["tool_call_id"], content=event["message"]["content"])
+                elif event["type"] == "done":
+                    message()
+                    answer = event["result"].content
+            emit(type="result", status="completed", answer=answer)
+            try:
+                agent.apply_pending_compaction(session)
+            except (AgentError, OSError, sqlite3.Error) as error:  # the answer is out: the request did not fail
+                print(f"Warning: a summary was not saved: {error}", file=sys.stderr)
+            return 0
+        except KeyboardInterrupt:
+            return 130
+        except (APIError, AgentError, McpError, OSError, ValueError, sqlite3.Error) as error:
+            emit(type="result", status="failed", error=str(error))
+            return 1
+        finally:
+            setup.close()
 
 
 # ---- startup: options, then the agent they describe ----
@@ -399,6 +481,9 @@ def _parser() -> argparse.ArgumentParser:
                          help="store each completed step in this SQLite database (default: sessions.db)")
     parser.add_argument("--session-id",
                         help="conversation to reopen in the database (default: a new ID each start)")
+    parser.add_argument("--events", action="store_true",
+                        help="run one request, read from standard input, and print it as JSON events, one on each "
+                             "line, for a program that drives this agent; a tool call that needs approval is rejected")
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
     parser.add_argument("--models", type=Path, metavar="FILE",
@@ -476,6 +561,9 @@ def _parse(parser: argparse.ArgumentParser, argv: list[str] | None) -> argparse.
         parser.error("--mcp-always requires MCP tool search")
     if args.session is not None and args.session_id is not None:
         parser.error("--session-id cannot be used with --session")
+    if args.events and (args.session is not None or args.subagents):
+        parser.error("--events cannot be used with --session or --subagents")
+    args.continues = args.session_id is not None  # a session the caller names, not one made here
     if args.session is None:
         if args.session_db is None:
             args.session_db = Path("sessions.db")

@@ -1,5 +1,6 @@
 """The harness driver: one process per turn, its events, its session id, an interrupt, and a log that survives."""
 
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,10 @@ import time
 import pytest
 
 from agent.ext.orchestration import harness as driver
-from agent.ext.orchestration.harness import ClaudeCode, Codex, Event, Scripted, Turn, Worker, drive, read_turns
+from agent.ext.orchestration.harness import (ClaudeCode, Codex, Cookbook, Event, Gemini, Scripted, Turn, Worker,
+                                             drive, read_turns)
+from examples._offline import session_chat
+from test_cli import streamed
 
 pytestmark = pytest.mark.skipif(not driver.AVAILABLE, reason="driving a harness needs process groups")
 
@@ -331,6 +335,121 @@ def test_the_adapters_build_the_command_lines_and_read_a_field_of_another_type_a
         ("failed", "error_max_turns")]
 
 
+def test_the_cookbook_adapter_starts_this_package_and_reads_the_events_of_its_command_line(tmp_path):
+    harness = Cookbook(tmp_path / "sessions.db", args=["--model", "test/model"])
+    start = [sys.executable, "-I", "-c", Cookbook.RUN, str(ROOT), "--events", "--session-db",
+             str(tmp_path / "sessions.db")]
+    assert harness.argv() == [*start, "--model", "test/model"]
+    # A relative file is named from where the adapter is made, not from the worker's directory.
+    assert Cookbook("state/sessions.db").argv()[-1] == str(Path("state/sessions.db").resolve())
+    assert harness.argv("7f3a") == [*start, "--session-id", "7f3a", "--model", "test/model"]
+    printed = [{"type": "session", "session_id": "7f3a"}, {"type": "message", "text": "I will add them."},
+               {"type": "tool_call", "id": "c1", "name": "add", "arguments": "{}"},
+               {"type": "tool_result", "id": "c1", "content": "5"},
+               {"type": "result", "status": "completed", "answer": "5"},
+               {"type": "result", "status": "failed", "error": "HTTP 502"}, {"type": "result"},
+               {"type": "tool_call", "name": 3}, {"type": "session", "session_id": 3}]
+    assert [(event.kind, event.text) for line in printed for event in harness.parse(line)] == [
+        ("session", "7f3a"), ("message", "I will add them."), ("tool", "add"), ("other", ""), ("done", "5"),
+        ("failed", "HTTP 502"), ("failed", ""), ("other", ""), ("session", "")]
+
+
+def test_gemini_events_give_a_turn_whose_text_is_joined_from_its_pieces(tmp_path):
+    # Shapes of the event types in gemini-cli's source and its test fixtures at commit 8ba1fdb; no turn was run.
+    def piece(text):
+        return {"type": "message", "role": "assistant", "content": text, "delta": True}
+    init = {"type": "init", "session_id": "$session", "model": "gemini-3-pro"}
+    asked = {"type": "message", "role": "user", "content": "$prompt"}
+    done = [init, asked, piece("I will run "), piece("the tests."),
+            {"type": "tool_use", "tool_name": "run_shell_command", "tool_id": "t1", "parameters": {}},
+            {"type": "tool_result", "tool_id": "t1", "status": "success", "output": "12 passed"},
+            piece("All 12 "), piece("tests pass."), {"type": "result", "status": "success", "stats": {}}]
+    refused = [init, piece("I cannot"), {"type": "error", "severity": "error", "message": "quota"},
+               {"type": "result", "status": "error", "error": {"type": "Error", "message": "quota exceeded"}}]
+    harness, repo = scripted(tmp_path, done, refused, [init, {"type": "result", "status": "success"}],
+                             [init, piece("Half a "), {"exit": 3}],
+                             [init, piece("Whole."), {"type": "result", "status": "success"}], like=Gemini())
+    heard = []
+    first = drive(harness, "run the tests", cwd=repo, on_event=heard.append)
+    second = drive(harness, "again", cwd=repo, resume=first.session_id)
+    third = drive(harness, "again", cwd=repo, resume=first.session_id)
+    cut = drive(harness, "again", cwd=repo, resume=first.session_id)
+    after = drive(harness, "again", cwd=repo, resume=first.session_id)
+
+    assert [(event.kind, event.text) for event in heard] == [
+        ("session", "session-1"), ("other", ""), ("other", ""), ("other", ""), ("message", "I will run the tests."),
+        ("tool", "run_shell_command"), ("other", ""), ("other", ""), ("other", ""),
+        ("message", "All 12 tests pass."), ("done", "All 12 tests pass.")]
+    assert (first.status, first.answer) == ("completed", "All 12 tests pass.")
+    assert (second.status, second.answer, second.error) == ("failed", None, "quota exceeded")
+    assert (third.status, third.answer) == ("completed", None)
+    assert (cut.status, after.status, after.answer) == ("exited", "completed", "Whole.")  # no piece is left over
+    stale = Gemini()
+    stale.parse(piece("Left by a turn that printed no result."))
+    stale.argv()  # the next turn's command line
+    assert [(event.kind, event.text) for event in stale.parse({"type": "result", "status": "success"})] == [
+        ("done", "")]
+    assert Gemini().argv() == ["gemini", "--output-format", "stream-json"]
+    assert Gemini(args=["--approval-mode", "yolo"]).argv("7f3a") == [
+        "gemini", "--output-format", "stream-json", "--resume", "7f3a", "--approval-mode", "yolo"]
+    assert [event.kind for line in ({"type": "tool_use"}, {"type": "message", "role": "assistant", "content": 3},
+                                    {"type": "result", "status": "error", "error": "text"}, {"type": "result"},
+                                    {"type": "result", "status": "cancelled"})
+            for event in Gemini().parse(line)] == ["other", "other", "failed", "failed", "failed"]
+
+
+@pytest.fixture
+def model():
+    """A local server that answers chat requests as examples/_offline.py scripts them; its base URL."""
+    respond = streamed(session_chat())
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body = "\n".join(respond(messages=request["messages"])).encode() + b"\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):  # the list of models: this API has none
+            self.send_error(404)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def test_this_package_s_own_agent_is_driven_as_a_worker_and_its_session_resumed(tmp_path, model):
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "repo" / "json.py").write_text("raise SystemExit('the worker ran a file of its directory')\n")
+    (tmp_path / "repo" / ".env").write_text("OPENROUTER_BASE_URL=http://127.0.0.1:9\n")  # not read: no settings
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "XDG_CACHE_HOME": str(tmp_path / "cache"),
+           "OPENROUTER_API_KEY": "test", "OPENROUTER_BASE_URL": model, "PYTHONPATH": "."}  # nor is its path
+    worker = Worker(Cookbook(tmp_path / "sessions.db", args=["--model", "test/model", "--sandbox", "none"]),
+                    tmp_path / "repo", tmp_path / "log.jsonl", env=env)
+    heard = []
+    first = worker.send("Compute 2 + 3.", on_event=heard.append)
+    second = worker.send("Add 3 to the previous result.")
+
+    assert (first.status, first.answer, first.exit_code) == ("completed", "5", 0), first.error
+    assert [event.kind for event in heard] == ["session", "tool", "other", "message", "done"]
+    assert (second.status, second.answer, second.session_id) == ("completed", "8", first.session_id)
+    assert [turn.answer for turn in read_turns(tmp_path / "log.jsonl")] == ["5", "8"]
+    assert sorted(path.name for path in (tmp_path / "repo").rglob("*") if path.is_file()) == [".env", "json.py"]
+
+
+@pytest.mark.parametrize("exit_is", ["prompt", "late"])
 def test_an_interrupt_stops_the_process_group_and_the_session_can_be_resumed(tmp_path, exit_is):
     harness, repo = scripted(tmp_path, [STARTED, SLEEP, {"wait": 30}, COMPLETED],
                              [STARTED, says("stopped"), COMPLETED])

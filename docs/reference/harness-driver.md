@@ -208,6 +208,8 @@ has reported no final event.
 | --- | --- | --- |
 | `ClaudeCode(command="claude", args=())` | `claude -p --output-format stream-json --verbose ARGS` | `claude -p --output-format stream-json --verbose --resume ID ARGS` |
 | `Codex(command="codex", args=())` | `codex exec ARGS --json -` | `codex exec ARGS resume ID --json -` |
+| `Gemini(command="gemini", args=())` | `gemini --output-format stream-json ARGS` | `gemini --output-format stream-json --resume ID ARGS` |
+| `Cookbook(sessions, args=())` | `python -I -c RUN ROOT --events --session-db SESSIONS ARGS` | `… --session-db SESSIONS --session-id ID ARGS` |
 | `Scripted(script, home, like=None)` | `python scripted.py SCRIPT --home HOME` | `… --resume ID` |
 
 `args` are options of the harness's own, such as a model, a sandbox mode or
@@ -215,6 +217,37 @@ allowed tools; nothing here checks them. `Scripted` reads events with
 `like.parse`, a `Codex` by default. The
 [chapter](../phase27-orchestration.md#one-process-for-each-turn) has the table
 of which raw event becomes which kind.
+
+`Cookbook` runs `python -m agent --events`, the command line of this package:
+`RUN` puts `ROOT`, the directory this package was imported from, on the import
+path, and `-I` starts Python isolated, with neither the worker's directory nor
+`PYTHONPATH` on that path, so no file of the worker's directory is imported.
+`sessions` is made absolute when the adapter is made.
+`Gemini` joins the assistant's `message` pieces and so holds state between
+events: give each worker an adapter of its own. The pieces are dropped when a
+turn's command line is built and at `init`, so a turn that ended with no
+`result` leaves none to the next. `Turn.usage` is `None` for both, since
+neither final event has a `usage` field.
+
+`python -m agent --events` prints these events, each a JSON object on one line:
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `session` | `session_id` | first, once the prompt is read and the session is open |
+| `message` | `text` | what the model said, before each tool call and before the result |
+| `tool_call` | `id`, `name`, `arguments` (a JSON string) | a call the model made |
+| `tool_result` | `id`, `content` | what that call returned, also when it was rejected |
+| `result` | `status`: `completed` with `answer`, or `failed` with `error` | last |
+
+It exits with 0 when completed and 1 when failed. A request also fails, with
+`result` as its only event, for an empty prompt, a prompt that is not UTF-8,
+a `--session-id` the file of sessions holds nothing under, and options the
+agent cannot be made from. It exits with 1 and prints nothing more once its
+reader has closed standard output. An interrupt ends it with 130 and no
+`result`. A summary that cannot be saved after the answer is a warning on
+standard error, and the request is still completed. The prompt is read as
+UTF-8 whatever the locale, and no `.env` is read: settings come from the
+environment. `--events` cannot be used with `--session` or `--subagents`.
 
 Any object with `name`, `argv(resume) -> list[str]` and
 `parse(event: dict) -> list[Event]` is an adapter. `parse` receives only JSON
