@@ -1448,3 +1448,38 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
         line.append(at)
         at = parent[at]
     assert sorted(floor['map']['line']) == sorted(line)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="driving a harness needs process groups")
+def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driver_died(capsys):
+    from importlib import import_module
+    import_module('examples.76_drive_harness').main()
+    printed = capsys.readouterr().out.splitlines()
+    expected = [
+        'turn 1: Add a travel total to report.py.',
+        '  session: session-1',
+        '  message: I will add a travel total to report.py.',
+        '  tool: python -m pytest -q',
+        '  message: Added travel_total() to report.py; 12 tests pass.',
+        '  done',
+        '  -> completed, session session-1: Added travel_total() to report.py; 12 tests pass.',
+        'turn 2: Add a changelog line for it.',
+        '  -> completed, session session-1 again, in a new process: CHANGELOG.md has a line for the travel total.',
+        'turn 3: Preview the report in a browser.',
+        '  -> interrupted (cancelled), answer None; session session-1 is kept',
+        # Exit code 0 and no final event: the process ended, and nothing says the turn did.
+        'turn 4: Run the full test suite.',
+        '  -> exited, exit code 0, answer None: scripted exited with code 0 and no final event',
+        'turn 5: Run the full test suite again. The driver is killed while the harness runs it.',
+        '  the log shows: unknown, session session-1; its process still exists: True',
+        '  send() refuses: the old process may still be running',
+        '  recover() -> unknown',
+        '  the host stops the old process and waits until it is no longer listed',
+        '  recover() -> exited',
+        'turn 6: What did you finish?',
+        '  -> completed, session session-1: The full suite passed before the stop: 12 tests.',
+        'turns in the log: completed, completed, interrupted, exited, exited, completed']
+    stops = '  the old process is still listed, so the turn stays unknown and the example stops here'
+    if printed[-1] == stops:  # on a host that collects no orphaned process the example ends after turn 5
+        expected[-4:] = ['  recover() -> unknown', stops]
+    assert printed == expected

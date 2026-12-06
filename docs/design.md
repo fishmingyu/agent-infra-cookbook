@@ -21,7 +21,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: memory, safety, scale, agents, long_running, workspace, evaluation, improve, scheduling, recovery, decisions]
+    CLI[cli: python -m agent] --> Ext[ext: memory, safety, scale, agents, long_running, workspace, evaluation, improve, orchestration, scheduling, recovery, decisions]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -50,7 +50,7 @@ about subagents only through its tools and its `inbox`.
 | Context | Validated conversation storage and typed configuration records, immutable branch ancestry, source-bound handoffs, control checkpoints, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; agents served and reached over A2A; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy. One package for each kind of work: `memory`, `safety`, `scale`, `agents`, `long_running`, `workspace`, `evaluation`, `improve`, and the untaught `scheduling`, `recovery` and `decisions` | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; agents served and reached over A2A; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers, workspace checkpoints and layers; search indexes; always-on agents; prompts and skills kept from scored runs, and code evolved against a grader out of its reach; coding tasks validated before their trials, with each patch graded on a fresh copy; outside harnesses driven as worker processes. One package for each kind of work: `memory`, `safety`, `scale`, `agents`, `long_running`, `workspace`, `evaluation`, `improve`, `orchestration`, and the untaught `scheduling`, `recovery` and `decisions` | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -86,7 +86,7 @@ crossings are where trust changes or an invariant must hold:
 | Model into a tool | Tool name, JSON arguments, approval; each handler checks its own values | [tools/registry.py](../agent/tools/registry.py) |
 | A tool into the world | Public addresses, sandbox policy, the domain proxy, workspace paths and protected files | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/), [tools/files.py](../agent/tools/files.py) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
-| Other processes and servers | Timeouts, retries, cancellation, unreadable answers; requests an A2A server receives | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/), [ext/agents/a2a.py](../agent/ext/agents/a2a.py) |
+| Other processes and servers | Timeouts, retries, cancellation, unreadable answers; requests an A2A server receives; a harness's events, and the session id it reports before that id goes onto a command line | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/), [ext/agents/a2a.py](../agent/ext/agents/a2a.py), [ext/orchestration/harness.py](../agent/ext/orchestration/harness.py) |
 | Files and options | tools.json, models.json, .mcp.json, the MCP tool cache, task files, CLI options | the loaders that read them |
 
 Arguments from Python code inside these boundaries are not type-checked again;
@@ -246,6 +246,19 @@ finished child through `Subagents(on_finish=...)` stores a `notice` with a
 and runtime are unchanged; the runner owns its queue and clock, and the session
 owns everything that survives.
 
+The [harness driver](reference/harness-driver.md) runs no loop of this package.
+It starts an outside harness in a process group of its own for one turn, reads
+its JSON events through an adapter and returns a `Turn` whose status comes from
+those events, never from the exit code. The harness owns its conversation; the
+driver keeps only the session id the harness reports, checked before it is
+passed back to resume. A worker's log holds the launch before the process and
+the end after it, so a turn with no end reads as unknown, and no other turn
+starts on that log until `recover()` has closed it. It does once neither a
+process nor a process group is found under the id the old turn recorded, or on
+the host's word, which a turn that recorded no id always needs.
+The log is one worker's transcript: claims, revisions and outboxes stay with the
+Board, the swarm dispatch bridge and the child journal.
+
 ## Three views of one run
 
 | View | Purpose | Lifetime |
@@ -368,6 +381,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
 | Dispatch verified dependent work | `swarm_dispatch.Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
+| Drive an outside harness as a worker | [`Worker(harness, cwd, log)`](phase27-orchestration.md) with `ClaudeCode`, `Codex` or `Scripted`, its `send()`, `interrupt()` and `recover()`; `drive()` for one turn | One process for each turn, the prompt on standard input; only a final event completes a turn; keep the session id the harness reports and resume it; interrupt the whole process group; never start a turn while the end of any turn in the log is unknown |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 | Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive` or a MAP-Elites `Elites` grid, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files, the lineage and the ledger in `hidden`, under a sandbox that can hide them; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |
 
@@ -584,7 +598,7 @@ compares multi-agent features at the commits read on 2026-11-25.
 
 The [gap audit](frontier-harnesses.md) compares the runtime on `main` at
 `640024a` (2026-11-05) with Pi, Pi Durable and DSH sources pinned on 2026-11-04.
-It lists what is present, partial or absent, and has no rows for phases 18 to 25.
+It lists what is present, partial or absent, and has no rows for phases 18 to 27.
 
 A new capability should identify its owning layer, inputs, outputs, state and
 failure behavior. Its example should run offline, show an expected result, and
