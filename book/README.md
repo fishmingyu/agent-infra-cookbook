@@ -1,6 +1,6 @@
 # The Agent Lab
 
-The entry page is an interactive course in English, in ten stages, from a model request to an agent that improves
+The entry page is an interactive course in English, in eleven stages, from a model request to an agent that improves
 itself against a fixed evaluator. The [learning path](../docs/learning-path.md) lists its lessons, with the core path
 and the optional deep dives. Each lesson is one page: a figure, a film or a walkthrough of a concrete task, the
 idea to keep and further reading.
@@ -31,7 +31,7 @@ preference stay in the current browser. No account is needed.
 The book is the course alone. Each lesson links to its chapter in `docs/` and
 to the code behind it on GitHub. A chapter's file name keeps a phase number,
 which records the order the code was built in; the
-[learning path](../docs/learning-path.md) maps each lesson of the ten stages to its chapter.
+[learning path](../docs/learning-path.md) maps each lesson of the eleven stages to its chapter.
 
 The build needs only Python 3.10 or later. From the repository root:
 

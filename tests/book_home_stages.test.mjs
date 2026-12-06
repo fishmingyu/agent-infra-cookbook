@@ -59,7 +59,7 @@ test("the map at a stage shows the parts, lines and tabs up to it, in the places
   // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
   // which adds Tools to the MCP Client and the MCP Client to its servers.
   const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
-  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
   // The key under the map has the same cells at every stage, so choosing one never moves it: only which of them are
   // seen changes.
   const cells = (stage) => [...renderRuntimeMap(pages, { groups: curriculum.groups, stage })

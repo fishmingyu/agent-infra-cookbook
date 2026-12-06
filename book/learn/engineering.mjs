@@ -359,7 +359,7 @@ const ORDER = [
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing", "always-on", "optimize", "evolve", "resolved", "final-state"],
-  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents"],
+  multi: ["subagents", "swarm", "handoffs", "coordination", "teams", "remote-agents", "harness", "workers", "integrate", "ask", "switch"],
   loop: ["loop", "planning", "testloop", "steering"],
   context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
@@ -397,6 +397,9 @@ export const STAGE_CHANGES = {
   evaluation: { line: "Many runs from outside, scored by what they did and held to one allowance.", adds: [],
     changes: [["interface", "trials, graders and a score"],
       ["client", "each request reserved in an allowance shared by every run"]] },
+  orchestration: { line: "No new part: whole agent programs run as processes that a program starts and reads.",
+    adds: [], changes: [["multi", "harnesses driven as workers, each in a checkout of its own, with one command to ask through,"
+      + " a queue that merges their branches and one conversation passed between them"]] },
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
     changes: [["interface", "a fixed eval out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],

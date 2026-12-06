@@ -201,7 +201,7 @@ def test_the_learning_path_guide_lists_the_reorganized_course():
     core = [page for page in numbered if page['path'] != 'deep-dive']
     minutes = round(sum(page['minutes'] for page in pages if page['path'] != 'deep-dive'), -1)
     assert numbers[pages[-1]['id']][:2] == f"{len(numbered):02}"
-    assert f"one course of {len(numbered)} lessons in ten stages, read in order and numbered 01 to {len(numbered)}." \
+    assert f"one course of {len(numbered)} lessons in eleven stages, read in order and numbered 01 to {len(numbered)}." \
         in guide
     assert f"**Core lessons:** {len(core)} lessons, the introduction and {len(core) - 1} more, about {minutes}" in guide
     assert f"**Optional deep dives:** {len(numbered) - len(core)} lessons" in guide
