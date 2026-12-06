@@ -88,9 +88,9 @@ def main():
         running = set()
 
         def show(result):
-            where = result.directory.relative_to(directory)
             if result.status == "running" and result.turns == 1:
                 running.add(result.task)
+                where = result.directory.relative_to(directory)
                 print(f"start {result.task} in {where}, on branch {result.task}: {len(running)} of {CAP} running")
             elif result.status == "running":
                 print(f"back to {result.task}: it changed {', '.join(result.refused)}, which is not its file")

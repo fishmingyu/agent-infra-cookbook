@@ -1510,6 +1510,34 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
+def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_with_the_answers(capsys):
+    from importlib import import_module
+    import_module('examples.78_call_orchestrator').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell',
+        'first run, one harness at a time:',
+        '  start travel-total',
+        '  travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?',
+        '  start meals-total',
+        '  meals-total asked kim and ended its turn (meals-total-1): Does a tip count as a meal?',
+        '  start lodging-total',
+        '  done lodging-total',
+        '  -> travel-total asked, meals-total asked, lodging-total done',
+        'no harness runs, and asks.jsonl holds what was asked; Kim answers:',
+        '  travel-total-1: US dollars, two decimals.',
+        '  meals-total-1: Yes, a tip is part of the meal.',
+        'second run, on the same record:',
+        '  wake travel-total in its session, with the answer to travel-total-1',
+        '  done travel-total',
+        '  wake meals-total in its session, with the answer to meals-total-1',
+        '  done meals-total',
+        '  -> travel-total done, meals-total done, lodging-total done',
+        'travel-total: 2 turns, the second resumes session-1 with the prompt:',
+        '  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: '
+        'US dollars, two decimals.']
+
+
+@pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
 def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_and_merges_all_three(capsys):
     from importlib import import_module
     import_module('examples.79_merge_queue').main()

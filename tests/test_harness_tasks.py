@@ -1,13 +1,17 @@
-"""Tasks for several workers on one repository: worktrees, the files a task may write, the cap, and the record."""
+"""Tasks for several workers on one repository: worktrees, the files a task may write, the cap, the record, and
+a worker that asks the orchestrator and is parked until the answer."""
 
 import json
 import os
 import shutil
 import threading
+import time
 
 import pytest
 
 from agent.errors import ConfigError
+from agent.ext.orchestration import tasks as runner
+from agent.ext.orchestration.ask import Asks
 from agent.ext.orchestration.harness import Codex, Scripted, Worker
 from agent.ext.orchestration.tasks import Result, Task, add_worktree, changed, git, outside, read_tasks, run_tasks
 
@@ -45,7 +49,7 @@ class Workers:
     """Makes each task's Worker: a scripted harness that plays the turns given for the task's name."""
 
     def __init__(self, tmp_path, **turns):
-        self.tmp_path, self.made = tmp_path, {}
+        self.tmp_path, self.made, self.asks = tmp_path, {}, None  # with `asks`, a worker's harness can ask
         self.most, self.now, self.lock = 0, 0, threading.Lock()
         for name, played in turns.items():
             (tmp_path / f"{name}.json").write_text(json.dumps({"turns": played}), encoding="utf-8")
@@ -65,7 +69,8 @@ class Workers:
                         counted.now -= 1
 
         self.made[task.name] = Counted(Scripted(self.tmp_path / f"{name}.json", self.tmp_path / "home"), directory,
-                                       self.tmp_path / f"{name}.jsonl")
+                                       self.tmp_path / f"{name}.jsonl",
+                                       env=self.asks.env(task.name) if self.asks else None)
         return self.made[task.name]
 
     def prompts(self, name):
@@ -97,6 +102,8 @@ def test_read_tasks_returns_the_tasks_of_a_file_in_its_order(tmp_path):
     ([{"name": "-b", "prompt": "go"}], "a branch and a directory"),
     ([{"name": "a", "prompt": " "}], "has no prompt"),
     ([{"name": "a", "prompt": "go", "writes": [1]}], "lists of names"),
+    ([{"name": "a", "prompt": "go", "writes": "src/*"}], "lists of names"),
+    ([{"name": "a", "prompt": "go"}, {"name": "b", "prompt": "go", "after": "a"}], "lists of names"),
     ([{"name": "a", "prompt": "go"}, {"name": "a", "prompt": "go"}], "share a name"),
     ([{"name": "a", "prompt": "go", "writes": ["x.py"]}, {"name": "b", "prompt": "go", "writes": ["x.py"]}],
      "x.py has two owners, a and b"),
@@ -128,6 +135,8 @@ def test_changed_lists_what_differs_from_the_base_whether_committed_edited_added
     assert changed(repo, base) == ["FORMAT.md", "july.py", "meals.py", "report.py", "travel.py"]
     assert outside(changed(repo, base), ("*.py",)) == ["FORMAT.md"]
     assert outside(["tests/unit/test_a.py", "a.py"], ("tests/*",)) == ["a.py"]
+    assert outside(["app/[id]/page.tsx", "app/i/page.tsx"], ("app/[id]/page.tsx",)) == []  # by name, and as a pattern
+    assert git(repo, "diff", "--cached", "--name-only") == ""  # the look staged nothing
 
 
 def test_each_task_gets_a_worktree_and_a_branch_and_its_change_is_committed_there(tmp_path, repo):
@@ -219,9 +228,12 @@ def test_a_task_waits_for_the_tasks_it_is_after_and_starts_from_their_branches(t
 
 def test_a_task_after_one_that_did_not_get_done_never_starts(tmp_path, repo):
     workers = Workers(tmp_path, travel=[[STARTED, {"exit": 1}]], export=[[STARTED, COMPLETED]])
+    heard = []
     results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
-                                   Task("export", "Add export.py.", ("export.py",), ("travel",))], workers)
+                                   Task("export", "Add export.py.", ("export.py",), ("travel",))], workers,
+                  on_change=heard.append)
     assert (results["export"].status, results["export"].error) == ("waiting", "after travel, not done")
+    assert heard[-1] == results["export"] and heard[-1].directory is None
     assert "export" not in workers.made and not (tmp_path / "worktrees" / "export").exists()
 
 
@@ -266,6 +278,8 @@ def test_run_again_on_the_same_record_a_done_task_is_not_run_and_a_started_one_g
         "travel", "done", tmp_path / "worktrees" / "travel", commit=first["travel"].commit)
     assert again["meals"].status == "done" and len(workers.made["meals"].turns()) == 2  # in its session, as before
     assert not (tmp_path / "worktrees" / "meals" / "later.py").exists()  # and from the commit it started from
+    third = run(tmp_path, repo, tasks, Workers(tmp_path))  # its end is read back, though it follows the cut line
+    assert [result.status for result in third.values()] == ["done", "done"]
 
 
 def test_an_error_from_on_change_interrupts_the_turns_that_run_and_is_raised(tmp_path, repo):
@@ -303,6 +317,28 @@ def test_add_worktree_refuses_a_branch_that_exists_and_outside_a_repository(tmp_
         run_tasks([Task("a", "Go.")], tmp_path, tmp_path / "worktrees", Workers(tmp_path), tmp_path / "r.jsonl")
 
 
+def test_an_error_with_no_message_still_fails_its_task(tmp_path, repo):
+    class Silent(Worker):
+        def send(self, prompt, **options):
+            raise NotImplementedError
+
+    results = run(tmp_path, repo, [Task("a", "Go."), Task("b", "Go.", (), ("a",))],
+                  lambda task, directory: Silent(Codex(), directory, tmp_path / f"{task.name}.jsonl"))
+    assert (results["a"].status, results["a"].error, results["a"].commit) == ("failed", "NotImplementedError", None)
+    assert results["b"].status == "waiting"
+
+
+def test_a_worker_sent_back_can_undo_with_git_because_the_look_staged_nothing(tmp_path, repo):
+    workers = Workers(tmp_path, meals=[
+        [STARTED, writes("meals.py"), writes("FORMAT.md", "cost\n"), writes("notes/new.md"), COMPLETED],
+        [STARTED, {"run": ["git", "checkout", "--", "FORMAT.md"]}, {"run": ["git", "clean", "-fdq", "notes"]},
+         COMPLETED]])
+    results = run(tmp_path, repo, [Task("meals", "Add meals.py.", ("meals.py",))], workers)
+    assert (results["meals"].status, results["meals"].turns) == ("done", 2)
+    assert "FORMAT.md, notes/new.md" in workers.prompts("meals")[1]
+    assert git(repo, "show", "--name-only", "--format=", "meals") == "meals.py"
+
+
 def test_a_tag_with_a_tasks_name_is_not_taken_for_its_branch(tmp_path, repo):
     workers = Workers(tmp_path, travel=[[STARTED, writes("travel.py"), COMPLETED]],
                       export=[[STARTED, writes("export.py"), COMPLETED]])
@@ -316,3 +352,323 @@ def test_a_tag_with_a_tasks_name_is_not_taken_for_its_branch(tmp_path, repo):
                   on_change=tag)
     assert [result.status for result in results.values()] == ["done", "done"]
     assert (tmp_path / "worktrees" / "export" / "travel.py").exists()  # the branch was merged, not the tag
+
+
+def test_a_worktree_its_harness_moved_to_another_branch_fails_the_task(tmp_path, repo):
+    workers = Workers(tmp_path, travel=[[STARTED, {"run": ["git", "checkout", "--quiet", "-b", "mine"]},
+                                         writes("travel.py"), COMPLETED]], export=[[STARTED, COMPLETED]])
+    results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
+                                   Task("export", "Add export.py.", ("export.py",), ("travel",))], workers)
+    assert results["travel"].status == "failed" and results["travel"].commit is None
+    assert results["travel"].error == "the worktree is on mine, not on the branch travel"
+    assert results["export"].status == "waiting"
+
+
+def test_a_relative_root_is_read_from_the_directory_of_the_call_not_from_the_repository(tmp_path, repo, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    workers = Workers(tmp_path, a=[[STARTED, writes("tests/a.py"), COMPLETED]])
+    results = run_tasks([Task("a", "Add a test.", ("tests/*",))], repo, "worktrees", workers, "record.jsonl")
+    assert results["a"].status == "done" and results["a"].directory == tmp_path.resolve() / "worktrees" / "a"
+    assert (tmp_path / "worktrees" / "a" / "tests" / "a.py").exists() and not (repo / "worktrees").exists()
+
+
+def test_a_start_stopped_during_a_merge_leaves_no_branch_so_the_next_run_starts_the_task(tmp_path, repo, monkeypatch):
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)), Task("export", "Add export.py.", ("export.py",),
+                                                                    ("travel",))]
+    turns = dict(travel=[[STARTED, writes("travel.py"), COMPLETED]], export=[[STARTED, writes("export.py"), COMPLETED]])
+
+    def stopped_at_the_merge(directory, *arguments):
+        if arguments[0] == "merge":
+            raise KeyboardInterrupt
+        return git(directory, *arguments)
+
+    monkeypatch.setattr(runner, "git", stopped_at_the_merge)
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path, repo, tasks, Workers(tmp_path, **turns))
+    monkeypatch.undo()
+    assert not (tmp_path / "worktrees" / "export").exists() and git(repo, "branch", "--list", "export") == ""
+    again = run(tmp_path, repo, tasks, Workers(tmp_path, **turns))
+    assert [result.status for result in again.values()] == ["done", "done"]
+
+
+def test_a_record_that_cannot_be_written_stops_the_call_before_a_worktree_is_made(tmp_path, repo):
+    with pytest.raises(OSError):
+        run_tasks([Task("a", "Go.")], repo, tmp_path / "worktrees", Workers(tmp_path), tmp_path / "none" / "r.jsonl")
+    assert not (tmp_path / "worktrees").exists() and git(repo, "branch", "--list", "a") == ""
+
+
+def test_an_error_from_the_function_that_makes_workers_is_raised(tmp_path, repo):
+    def none(task, directory):
+        raise RuntimeError("no harness installed")
+
+    with pytest.raises(RuntimeError, match="no harness installed"):
+        run(tmp_path, repo, [Task("a", "Go.")], none)
+
+
+def asking(asks, to, question):
+    """A scripted step: the harness's model runs the ask program in its shell."""
+    return {"run": [*asks.program(), "--to", to, question]}
+
+
+def test_a_worker_that_asked_is_parked_its_place_goes_to_the_next_task_and_the_answer_wakes_it(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",)), Task("meals", "Add meals.py.", ("meals.py",))]
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, writes("travel.py"), COMPLETED]],
+                      meals=[[STARTED, writes("meals.py"), COMPLETED]])
+    workers.asks, heard = asks, []
+    first = run(tmp_path, repo, tasks, workers, cap=1, asks=asks, on_change=heard.append)
+    [ask] = asks.all()
+    assert first["travel"] == Result("travel", "asked", tmp_path / "worktrees" / "travel", 1, asks=(ask,))
+    assert first["meals"].status == "done" and workers.most == 1  # in the place the parked task left
+    assert [(result.task, result.status) for result in heard] == [
+        ("travel", "running"), ("travel", "asked"), ("meals", "running"), ("meals", "done")]
+    assert changed(tmp_path / "worktrees" / "travel", git(repo, "rev-parse", "main")) == []
+
+    still = run(tmp_path, repo, tasks, workers, cap=1, asks=asks)  # no answer yet: no turn is sent
+    assert (still["travel"].status, still["travel"].turns, still["travel"].asks) == ("asked", 0, (ask,))
+    assert len(workers.made["travel"].turns()) == 1
+
+    answer = asks.answer(ask.id, "US dollars.")
+    heard.clear()
+    last = run(tmp_path, repo, tasks, workers, cap=1, asks=asks, on_change=heard.append)
+    assert (last["travel"].status, last["meals"].status) == ("done", "done")
+    assert heard[:2] == [Result("travel", "asked", tmp_path / "worktrees" / "travel", asks=(answer,)),
+                         Result("travel", "running", tmp_path / "worktrees" / "travel", 1, asks=(answer,))]
+    assert workers.prompts("travel")[1] == ("The answer to your question travel-1 (Which currency?), from kim: "
+                                            "US dollars.")
+    turns = workers.made["travel"].turns()
+    assert len(turns) == 2 and len({turn.session_id for turn in turns}) == 1
+    assert asks.all()[0].delivered and asks.of("travel") == []
+
+
+def test_an_answer_given_from_on_change_wakes_the_worker_in_the_same_call_before_a_new_task_starts(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    entry = asks.mcp("travel")
+    by_tool = {"mcp": [entry["command"], *entry["args"]], "call": "ask"}
+    workers = Workers(tmp_path, travel=[
+        [STARTED, {**by_tool, "arguments": {"to": "kim", "question": "Which currency?"}},
+         {**by_tool, "arguments": {"to": "kim", "question": "How many decimals?"}}, COMPLETED],
+        [STARTED, writes("travel.py"), COMPLETED]], meals=[[STARTED, writes("meals.py"), COMPLETED]])
+    workers.asks, order = asks, []
+
+    def answer(result):
+        order.append((result.task, result.status))
+        for ask in (ask for ask in result.asks if result.status == "asked" and ask.answer is None):
+            asks.answer(ask.id, "Dollars." if "currency" in ask.question else "Two.")
+
+    results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
+                                   Task("meals", "Add meals.py.", ("meals.py",))], workers, cap=1, asks=asks,
+                  on_change=answer)
+    assert {result.status for result in results.values()} == {"done"} and results["travel"].turns == 2
+    assert order == [("travel", "running"), ("travel", "asked"), ("travel", "running"), ("travel", "done"),
+                     ("meals", "running"), ("meals", "done")]
+    assert workers.prompts("travel")[1] == (
+        "The answer to your question travel-1 (Which currency?), from kim: Dollars.\n\n"
+        "The answer to your question travel-2 (How many decimals?), from kim: Two.")
+    assert [ask.delivered for ask in asks.all()] == [True, True]
+
+
+def test_the_paths_of_a_parked_task_are_compared_once_it_ends_a_turn_with_nothing_asked(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, meals=[
+        [STARTED, writes("FORMAT.md", "cost\n"), asking(asks, "kim", "Is a tip a meal?"), COMPLETED],
+        [STARTED, writes("meals.py"), COMPLETED],  # the answer's turn leaves FORMAT.md changed
+        [STARTED, writes("FORMAT.md", "amount\n"), COMPLETED]])
+    workers.asks, heard = asks, []
+
+    def answer(result):
+        heard.append((result.status, result.turns, result.refused))
+        for ask in (ask for ask in result.asks if result.status == "asked" and ask.answer is None):
+            asks.answer(ask.id, "Yes.")
+
+    results = run(tmp_path, repo, [Task("meals", "Add meals.py.", ("meals.py",))], workers, asks=asks, tries=2,
+                  on_change=answer)
+    assert heard == [("running", 1, ()), ("asked", 1, ()), ("running", 2, ()), ("running", 3, ("FORMAT.md",)),
+                     ("done", 3, ())]  # two looks at its paths in three turns: an ask is not a try
+    assert results["meals"].status == "done"
+
+
+def test_an_answer_whose_turn_failed_is_not_delivered(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, {"exit": 1}]])
+    workers.asks = asks
+    tasks = [Task("travel", "Add travel.py.", ("travel.py",))]
+    assert run(tmp_path, repo, tasks, workers, asks=asks)["travel"].status == "asked"
+    asks.answer("travel-1", "US dollars.")
+    results = run(tmp_path, repo, tasks, workers, asks=asks)
+    assert results["travel"].status == "failed" and "turn 1 is exited" in results["travel"].error
+    assert [ask.id for ask in asks.of("travel")] == ["travel-1"] and not asks.all()[0].delivered
+
+
+def test_a_task_parked_by_an_earlier_call_is_heard_as_asked_and_goes_on_before_a_new_task_starts(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    travel, meals = Task("travel", "Add travel.py.", ("travel.py",)), Task("meals", "Add meals.py.", ("meals.py",))
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, writes("travel.py"), COMPLETED]],
+                      meals=[[STARTED, writes("meals.py"), COMPLETED]])
+    workers.asks, order = asks, []
+    assert run(tmp_path, repo, [travel], workers, asks=asks)["travel"].status == "asked"
+
+    def answer(result):
+        order.append((result.task, result.status, result.turns))
+        for ask in (ask for ask in result.asks if result.status == "asked" and ask.answer is None):
+            asks.answer(ask.id, "US dollars.")
+
+    results = run(tmp_path, repo, [meals, travel], workers, cap=1, asks=asks, on_change=answer)
+    assert order == [("travel", "asked", 0), ("travel", "running", 1), ("travel", "done", 1),
+                     ("meals", "running", 1), ("meals", "done", 1)]
+    assert {result.status for result in results.values()} == {"done"}
+
+
+def test_a_task_with_two_asks_stays_parked_until_both_have_answers(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, travel=[
+        [STARTED, asking(asks, "kim", "Which currency?"), asking(asks, "kim", "How many decimals?"), COMPLETED],
+        [STARTED, writes("travel.py"), COMPLETED]])
+    workers.asks, tasks = asks, [Task("travel", "Add travel.py.", ("travel.py",))]
+    assert run(tmp_path, repo, tasks, workers, asks=asks)["travel"].status == "asked"
+    asks.answer("travel-1", "US dollars.")
+    half = run(tmp_path, repo, tasks, workers, asks=asks)
+    assert (half["travel"].status, half["travel"].turns) == ("asked", 0)
+    assert [ask.answer for ask in half["travel"].asks] == ["US dollars.", None]
+    assert len(workers.made["travel"].turns()) == 1  # no turn was sent with half of the answers
+    asks.answer("travel-2", "Two.")
+    assert run(tmp_path, repo, tasks, workers, asks=asks)["travel"].status == "done"
+
+
+def test_a_parked_task_whose_answer_is_there_waits_for_a_place_under_the_cap(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, writes("travel.py"), COMPLETED]],
+                      meals=[[STARTED, {"wait": 0.5}, writes("meals.py"), COMPLETED]])
+    workers.asks, order = asks, []
+
+    def answer(result):
+        order.append((result.task, result.status))
+        if order[-1] == ("meals", "running"):  # the one place is taken when the answer is written
+            asks.answer("travel-1", "US dollars.")
+
+    results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
+                                   Task("meals", "Add meals.py.", ("meals.py",))], workers, cap=1, asks=asks,
+                  on_change=answer)
+    assert order == [("travel", "running"), ("travel", "asked"), ("meals", "running"), ("meals", "done"),
+                     ("travel", "running"), ("travel", "done")]
+    assert {result.status for result in results.values()} == {"done"} and workers.most == 1
+
+
+def test_an_answer_written_from_another_thread_wakes_its_task_while_another_turn_runs(tmp_path, repo):
+    asks, go = Asks(tmp_path / "asks.jsonl"), tmp_path / "home" / "go"
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, writes("travel.py"), COMPLETED]],
+                      meals=[[STARTED, {"until": "go"}, writes("meals.py"), COMPLETED]])
+    workers.asks, order, timers, times = asks, [], [], []
+
+    def heard(result):
+        order.append((result.task, result.status))
+        if order[-2:] == [("travel", "asked"), ("travel", "running")]:
+            times.append(time.monotonic())
+        if order[-1] == ("travel", "asked"):  # answered later, as by a person at another window
+            timers.append(threading.Timer(0.3, lambda: (asks.answer("travel-1", "US dollars."),
+                                                        times.append(time.monotonic()))))
+            timers.append(threading.Timer(15, go.touch))  # a call that waits for meals fails here, and soon
+            for timer in timers:
+                timer.start()
+        if order[-1] == ("travel", "done"):
+            go.touch()  # the turn of meals ends only now
+
+    try:
+        results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
+                                       Task("meals", "Add meals.py.", ("meals.py",))], workers, cap=2, asks=asks,
+                      on_change=heard)
+    finally:
+        for timer in timers:
+            timer.cancel()
+    assert order.index(("travel", "done")) < order.index(("meals", "done"))
+    assert times[1] - times[0] < 2  # found at the next look at the file, a tenth of a second apart
+    assert {result.status for result in results.values()} == {"done"}
+
+
+def test_a_turn_that_asked_again_is_sent_that_answer_next_though_it_was_written_before_the_turn_ended(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, travel=[
+        [STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+        [STARTED, asking(asks, "kim", "How many decimals?"), {"until": "go"}, COMPLETED],
+        [STARTED, writes("travel.py"), COMPLETED]])
+    workers.asks, threads = asks, []
+
+    def second():  # answered while the turn that asked it still runs
+        deadline = time.monotonic() + 20
+        while len(asks.all()) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        asks.answer("travel-2", "Two.")
+        (tmp_path / "home" / "go").touch()
+
+    def answer(result):
+        for ask in result.asks if result.status == "asked" else ():
+            if ask.answer is None:
+                asks.answer(ask.id, "US dollars.")
+        if (result.status, result.turns) == ("running", 2):
+            threads.append(threading.Thread(target=second))
+            threads[0].start()
+
+    results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",))], workers, asks=asks,
+                  on_change=answer)
+    threads[0].join()
+    assert (results["travel"].status, results["travel"].turns) == ("done", 3)
+    assert workers.prompts("travel")[1:] == [
+        "The answer to your question travel-1 (Which currency?), from kim: US dollars.",
+        "The answer to your question travel-2 (How many decimals?), from kim: Two."]
+    assert [ask.delivered for ask in asks.all()] == [True, True]
+
+
+def test_asks_that_hold_a_question_of_a_task_the_record_has_not_started_are_refused(tmp_path, repo):
+    asks = Asks(tmp_path / "asks.jsonl")
+    asks.ask("travel", "kim", "Which currency?")  # left by a run on another record
+    with pytest.raises(ValueError, match="under the name of travel, which the record has not started"):
+        run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",))],
+            Workers(tmp_path, travel=[[STARTED, COMPLETED]]), asks=asks)
+    assert not (tmp_path / "worktrees" / "travel").exists()
+
+
+def test_a_question_written_after_the_look_at_a_parked_task_is_for_the_turn_after(tmp_path, repo):
+    class Late(Asks):
+        """The worker asks once more just after the orchestrator read its first question as answered."""
+
+        def of(self, worker):
+            held = super().of(worker)
+            if held and all(ask.answer is not None for ask in held) and len(self.all()) == 1:
+                self.ask(worker, "kim", "How many decimals?")
+            return held
+
+    asks = Late(tmp_path / "asks.jsonl")
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, COMPLETED]])
+    workers.asks = asks
+
+    def answer(result):
+        for ask in result.asks:
+            if result.status == "asked" and ask.answer is None and "currency" in ask.question:
+                asks.answer(ask.id, "US dollars.")
+
+    result = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",))], workers, asks=asks,
+                 on_change=answer)["travel"]
+    woken = workers.prompts("travel")[1]
+    assert "US dollars." in woken and "How many decimals?" not in woken  # one read: what it saw is what it sends
+    assert result.status == "asked" and [ask.question for ask in result.asks] == ["How many decimals?"]
+
+
+def test_the_asked_result_of_a_later_call_holds_the_ask_that_was_answered_between_the_calls(tmp_path, repo):
+    asks, heard = Asks(tmp_path / "asks.jsonl"), []
+    workers = Workers(tmp_path, travel=[[STARTED, asking(asks, "kim", "Which currency?"), COMPLETED],
+                                        [STARTED, writes("travel.py"), COMPLETED]])
+    workers.asks, tasks = asks, [Task("travel", "Add travel.py.", ("travel.py",))]
+    assert run(tmp_path, repo, tasks, workers, asks=asks)["travel"].status == "asked"
+    asks.answer("travel-1", "US dollars.")
+
+    def hear(result):
+        heard.extend((result.status, ask.answer) for ask in result.asks)
+
+    assert run(tmp_path, repo, tasks, workers, asks=asks, on_change=hear)["travel"].status == "done"
+    assert heard == [("asked", "US dollars."), ("running", "US dollars.")]

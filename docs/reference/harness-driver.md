@@ -237,6 +237,9 @@ the last.
 | `{"exit": code}` | exits at once with that code |
 | `{"text": line}` | prints a line as it is |
 | `{"stderr": line}` | writes a line to standard error |
+| `{"write": path, "content": text}` | replaces a file under the directory it was started in, making the directories of its path |
+| `{"run": [program, argument, …]}` | runs a command in that directory and waits for it, a minute at most |
+| `{"mcp": [program, argument, …], "call": tool, "arguments": {…}}` | starts that MCP server over stdio and calls one tool of it |
 | `{"deaf": true}` | ignores SIGINT and SIGTERM from then on |
 
 `DIR` holds one file per session with the prompts it was sent, replaced whole
