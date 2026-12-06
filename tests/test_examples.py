@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 
 import pytest
 
@@ -1483,3 +1484,26 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
     if printed[-1] == stops:  # on a host that collects no orphaned process the example ends after turn 5
         expected[-4:] = ['  recover() -> unknown', stops]
     assert printed == expected
+
+
+@pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
+def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_for_the_last(capsys):
+    from importlib import import_module
+    import_module('examples.77_isolate_workers').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'task travel-total: writes travel.py',
+        'task meals-total: writes meals.py',
+        'task lodging-total: writes lodging.py',
+        'task export: writes export.py; after travel-total, meals-total, lodging-total',
+        'start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running',
+        'start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running',
+        'done travel-total in 1 turn: travel.py committed on its branch',
+        'start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 running',
+        'back to meals-total: it changed FORMAT.md, which is not its file',
+        'done lodging-total in 1 turn: lodging.py committed on its branch',
+        'done meals-total in 2 turns: meals.py committed on its branch',
+        'start export in worktrees/export, on branch export: 1 of 2 running',
+        'done export in 1 turn: export.py committed on its branch',
+        "in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py",
+        "in Kim's own checkout, on main: FORMAT.md, report.py",
+        'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']

@@ -173,7 +173,7 @@ reference documentation, and a lesson with an authored figure.
 ## [Orchestration](docs/phase27-orchestration.md)
 
 - [x] `drive()` and `Worker`: an outside harness, Claude Code or the Codex CLI, run as one process for each turn, with its events, its own session id resumed, an interrupt, and a log in which a turn with no recorded end is unknown (example 76)
-- [ ] Workers side by side under a cap, each in a git worktree of its own, with writable paths for each task
+- [x] `run_tasks()`: workers side by side under a cap, each in a git worktree and on a branch of its own, with the paths each task may write checked after every turn, tasks that wait for others, and a record that a second run goes on from (example 77)
 - [ ] A worker that calls the orchestrator, ends its turn and is resumed with the answer
 - [ ] A serial merge queue that tests the combined result and sends a conflict back to its owner
 - [ ] One conversation passed between harnesses

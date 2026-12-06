@@ -7,7 +7,9 @@ orchestrator drives it from outside as a worker process.
 
 The orchestrator here is not an agent. It is standard-library code that starts
 processes, reads their events and keeps a log. This chapter starts with one
-worker: how to drive a harness for a turn and know how the turn ended.
+worker: how to drive a harness for a turn and know how the turn ended. Then
+it runs [several workers on one repository](#several-workers-on-one-repository),
+each in a checkout of its own.
 
 ## The question
 
@@ -295,6 +297,157 @@ This is the rule of [durable execution](phase8-durable.md), applied to a
 process: record the intent before the effect, and treat work whose end was not
 recorded as unknown, not as done and not as never started.
 
+## Several workers on one repository
+
+The July report now needs three totals and an export, and four harnesses could
+write them at the same time. In one checkout they would edit each other's
+files, and one worker's tests would run on another's half-written change. What
+does each worker get to work in, and who says which files are its own?
+
+Each task gets a [git worktree](https://git-scm.com/docs/git-worktree): a
+second checkout of the same repository, with its own files and its own branch.
+A task names the files its worker may write, and the orchestrator compares
+what changed with that list after every turn.
+
+### Run it offline
+
+```bash
+uv run python -m examples.77_isolate_workers
+```
+
+The example needs git. A scripted harness stands in for the Codex CLI again,
+and each scripted worker waits for a file the example makes when another task
+gets that far, so the lines come in the same order on every run.
+
+```text
+task travel-total: writes travel.py
+task meals-total: writes meals.py
+task lodging-total: writes lodging.py
+task export: writes export.py; after travel-total, meals-total, lodging-total
+start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running
+start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running
+done travel-total in 1 turn: travel.py committed on its branch
+start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 running
+back to meals-total: it changed FORMAT.md, which is not its file
+done lodging-total in 1 turn: lodging.py committed on its branch
+done meals-total in 2 turns: meals.py committed on its branch
+start export in worktrees/export, on branch export: 1 of 2 running
+done export in 1 turn: export.py committed on its branch
+in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py
+in Kim's own checkout, on main: FORMAT.md, report.py
+run again on the same record: travel-total done, meals-total done, lodging-total done, export done
+```
+
+Lodging waits for a place: two harnesses run at a time. Meals also rewrote
+`FORMAT.md`, the column names every task reads and none may write, so the
+task went back to its worker, in the same session, and was done on the second
+turn. Export started after the other three, from their branches merged, and
+its worktree holds their files. Kim's own checkout still holds what it held:
+every change is on a task's branch. The last line runs the same tasks on the
+same record, and no harness starts.
+
+### Set it up
+
+```json
+{"tasks": [
+  {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
+  {"name": "export", "prompt": "Add export.py, which prints the totals.", "writes": ["export.py"],
+   "after": ["travel-total"]}
+]}
+```
+
+```python
+from agent.ext.orchestration.harness import Codex, Worker
+from agent.ext.orchestration.tasks import read_tasks, run_tasks
+
+def worker(task, directory):
+    return Worker(Codex(args=["-s", "workspace-write"]), directory, f"state/{task.name}.jsonl", timeout=1800)
+
+results = run_tasks(read_tasks("tasks.json"), "/path/to/repo", "/path/to/worktrees", worker,
+                    "state/record.jsonl", cap=2, on_change=print)
+```
+
+| In a task | Meaning |
+| --- | --- |
+| `name` | The task's name, and the name of its branch and of its worktree's directory |
+| `prompt` | What its worker is asked; the paths it may change are added as a last line |
+| `writes` | The paths the worker may change, as `fnmatch` patterns: `tests/*` covers every path under `tests` |
+| `after` | The tasks that must be done before this one starts |
+
+`run_tasks()` returns a `Result` for each task: `done` with the branch's
+commit, `refused` with the paths that are not the task's, `failed` with an
+error, or `waiting` for a task that never started. The
+[reference](reference/worker-tasks.md) lists every field.
+
+### What a worktree keeps apart
+
+| Thing | In a worktree | So |
+| --- | --- | --- |
+| Tracked files | A copy for each worker | Two workers can edit the same file without seeing each other |
+| The branch | One for each worker | Git refuses to check out one branch in two worktrees |
+| History | Shared | A commit made in one is there for all |
+| Files git does not track, such as `.env` or installed packages | Missing | Each worktree is set up before its first turn |
+| Ports, databases, caches | The host's, shared | Two test servers on port 8000 collide |
+| Credentials in the home directory | Shared | A worktree bounds nothing; a [sandbox](phase5-safety.md) does |
+
+A worktree separates the files of the repository and nothing else. It is the
+place a worker's changes land, so that a second worker and the person at the
+main checkout never see them half done.
+
+### The files a task may write
+
+After a turn that completed, the orchestrator stages everything in the
+task's worktree and asks git which paths differ from the commit the task
+started from. That covers a file the harness edited, added, deleted or
+committed itself. Each path is held against `writes`:
+
+| What changed | The task |
+| --- | --- |
+| Only paths `writes` covers | is committed on its branch and is `done` |
+| Another path, and tries are left | goes back to its worker: the next prompt, in the same session, names those paths |
+| Another path, after `tries` turns (2) | is `refused`; nothing is committed, and the worktree stays for a person to read |
+| Nothing, because the turn did not complete | is `failed`, with the turn's status and error |
+
+The check runs after the turn, so it finds a change and does not prevent one.
+What a harness can touch while it runs is set by its own permissions and by a
+sandbox around it.
+
+Two tasks that may write the same file would conflict when their branches
+meet, so `read_tasks()` refuses a path with two owners. Workers that never
+touch the same file can still disagree about what a column is called. A file
+that says so, here `FORMAT.md`, is written before any worker starts and is in
+no task's `writes`.
+
+### A cap, and tasks that wait
+
+At most `cap` harnesses run at once (2). A task starts when a place is free
+and every task it is `after` is done; tasks start in the order they are given.
+
+A task that is `after` others needs their work. Its branch starts from the
+commit the repository has checked out, and the branches of those tasks are
+merged into it before its worker starts. With one owner for each file these
+merges do not conflict; one that does fails the task before any harness runs.
+What the others wrote is not held against the task: its starting commit is the
+one after the merges.
+
+Nothing here merges a branch into the one the repository has checked out. The
+branches wait there for a check of the combined result.
+
+### The record
+
+The orchestrator's own file holds one JSON line when a task starts, with the
+commit it started from, and one when it ends. Run again on the same record:
+
+| The record shows | On the next run |
+| --- | --- |
+| `done` | The task is returned as done and no harness starts |
+| `started` and no `done` | The task goes on in its worktree, from the same starting commit, and its worker resumes its session |
+| Nothing | The task starts as new |
+
+A worker's own log still decides whether a turn may start: a task whose worker
+has an [unknown turn](#the-log-and-a-turn-whose-end-is-unknown) fails until
+`recover()` closes it.
+
 ## Checked against the CLIs
 
 Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
@@ -386,11 +539,27 @@ relying on it.
 - `usage` is the harness's own record in its own field names. Nothing here adds
   usage across turns or harnesses.
 - POSIX only: process groups and their signals.
-- Workers that run side by side, each in a worktree of its own, a worker that
-  asks the orchestrator a question, merging what workers made, and passing one
-  conversation between harnesses are not built yet.
+- A worktree separates the repository's tracked files. A harness can still
+  write outside it, and ports, caches, databases and credentials are the
+  host's. Nothing sets a worktree up: files git does not track are missing.
+- The check of `writes` reads what git sees in the task's worktree, after the
+  turn. A file git ignores is not compared, and a harness that commits to
+  another branch or writes into another worktree is not noticed.
+- A task's commit and the merges before it are made with the repository's own
+  git identity, configuration and hooks. What git refuses fails the task.
+- Worktrees and branches are never removed, and no branch is merged into the
+  one the repository has checked out.
+- One orchestrator owns a record. Nothing fences a second one on the same file.
+- A Ctrl+C in the thread that called `run_tasks()` interrupts the turns that
+  run and is raised once they have ended. Their tasks stay `started` in the
+  record.
+- A worker that asks the orchestrator a question, merging what workers made,
+  and passing one conversation between harnesses are not built yet.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
 implementation, [76_drive_harness.py](../examples/76_drive_harness.py) for the
 example and [test_harness_driver.py](../tests/test_harness_driver.py) for the
-contract.
+contract. For the tasks, read
+[tasks.py](../agent/ext/orchestration/tasks.py),
+[77_isolate_workers.py](../examples/77_isolate_workers.py) and
+[test_harness_tasks.py](../tests/test_harness_tasks.py).
