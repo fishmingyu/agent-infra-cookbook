@@ -110,6 +110,48 @@ A root inbox acknowledges only matching tree/target notice metadata already
 saved in that recipient. An inherited marker in another branch cannot
 acknowledge A's delivery. Unsaved reads are never acknowledgment evidence.
 
+## Is the tree one database?
+
+No. The tree is a table of members in `tree.sqlite`, and each child's
+conversation is a separate file that never forks. With the file names from the
+code above, after the root spawns `reviewer` and the reviewer spawns `checker`,
+as example 39 does:
+
+```text
+root-branches.sqlite              BranchJournal: the root conversation and its forks
+tree.sqlite                       catalog: tree_members, tree_inputs, tree_slots, tree_outbox, tree_events
+tree.sqlite.children/
+  <root>.sqlite                   ChildJournal of the root's direct children
+  <root>.sqlite.children/
+    <reviewer>.sqlite             DurableSession: the reviewer's conversation
+  <reviewer>.sqlite               ChildJournal of the reviewer's children
+  <reviewer>.sqlite.children/
+    <checker>.sqlite              DurableSession: the checker's conversation
+```
+
+Each name in angle brackets is a 32-character hexadecimal id; the root's is the
+tree's journal id.
+
+- Ancestry is the `parent` column of `tree_members`, one row per member, with
+  `path` and `depth` beside it. Example 39 stores `lead`, `reviewer` and
+  `reviewer/checker` at depths 0, 1 and 2; the root's `parent` is NULL.
+- A member gets a ChildJournal file of its own when its first child is
+  admitted. These files sit side by side in `tree.sqlite.children/` at every
+  depth: the reviewer's journal sits next to the root's, not inside it.
+- A child's conversation is a DurableSession file in its creator's journal
+  directory, whose `durable_messages` rows run in `seq` order. A child that
+  creates children therefore has two files: its conversation and its journal.
+- Each row of `tree_inputs` names that input's reply destination: `target_kind`
+  `branch` with a root branch id, or `member` with a member id. The result
+  reaches that destination's session as a `notice`, so a reply to the root is
+  stored as messages on that root branch.
+
+The BranchJournal holds the only tree of messages. Each row of `branch_nodes`
+stores one message and the id of the message before it, so forks share their
+common prefix. It stores the root's conversation alone: no child's message
+becomes a node in it. Protect `tree.sqlite`, its `.children` directory and the
+BranchJournal together; they hold full prompts and tool results.
+
 ## Interrupted ownership and stopped capacity
 
 `members`, `get`, `inputs`, `slots`, `events`, `history` and `deliveries` inspect
