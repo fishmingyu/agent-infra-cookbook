@@ -1489,16 +1489,15 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
-def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_for_the_last(capsys):
+def test_isolate_workers_example_runs_two_at_a_time_and_sends_one_back(capsys):
     from importlib import import_module
     import_module('examples.77_isolate_workers').main()
     assert capsys.readouterr().out.splitlines() == [
-        'Kim: Add totals for travel, meals and lodging, and an export.',
-        'the agent calls run_tasks with 4 tasks:',
+        'Kim: Add totals for travel, meals and lodging.',
+        'the agent calls run_tasks with 3 tasks:',
         'task travel-total: writes travel/*, tests/test_travel.py',
         'task meals-total: writes meals/*, tests/test_meals.py',
         'task lodging-total: writes lodging/*, tests/test_lodging.py',
-        'task export: writes export/*, tests/test_export.py; after travel-total, meals-total, lodging-total',
         'start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running',
         'start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running',
         'done travel-total in 1 turn: tests/test_travel.py, travel/total.py committed on its branch',
@@ -1506,15 +1505,11 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
         'back to meals-total: it changed FORMAT.md, outside what its task may write',
         'done lodging-total in 1 turn: lodging/total.py, tests/test_lodging.py committed on its branch',
         'done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch',
-        'start export in worktrees/export, on branch export: 1 of 2 running',
-        'done export in 1 turn: export/totals.py, tests/test_export.py committed on its branch',
-        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, '
-        'lodging-total done in 1 turn, export done in 1 turn',
-        'the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, '
+        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn',
+        'the agent: The three tasks are done, each on a branch of its own. meals-total took two turns, '
         'the others one.',
-        "in export's worktree: FORMAT.md, export/, lodging/, meals/, report.py, tests/, travel/",
         "in Kim's own checkout, on main: FORMAT.md, report.py",
-        'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']
+        'run again on the same record: travel-total done, meals-total done, lodging-total done']
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")

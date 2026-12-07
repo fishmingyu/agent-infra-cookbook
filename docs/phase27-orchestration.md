@@ -428,8 +428,8 @@ after a driver that was killed.
 
 ## Several workers on one repository
 
-The July report now needs three totals and an export, and four harnesses could
-write them at the same time. In one checkout they would edit each other's
+The July report now needs three totals, and three harnesses could write them
+at the same time. In one checkout they would edit each other's
 files, and one worker's tests would run on another's half-written change. What
 does each worker get to work in, and who says which files are its own?
 
@@ -445,18 +445,17 @@ uv run python -m examples.77_isolate_workers
 ```
 
 The example needs git. A scripted model stands in for the agent's model: it
-writes the four tasks and calls `run_tasks` with them. A scripted harness
+writes the three tasks and calls `run_tasks` with them. A scripted harness
 stands in for the Codex CLI again, and each scripted worker waits for a file
 the example makes when another task gets that far, so the lines come in the
 same order on every run.
 
 ```text
-Kim: Add totals for travel, meals and lodging, and an export.
-the agent calls run_tasks with 4 tasks:
+Kim: Add totals for travel, meals and lodging.
+the agent calls run_tasks with 3 tasks:
 task travel-total: writes travel/*, tests/test_travel.py
 task meals-total: writes meals/*, tests/test_meals.py
 task lodging-total: writes lodging/*, tests/test_lodging.py
-task export: writes export/*, tests/test_export.py; after travel-total, meals-total, lodging-total
 start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running
 start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running
 done travel-total in 1 turn: tests/test_travel.py, travel/total.py committed on its branch
@@ -464,24 +463,19 @@ start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 
 back to meals-total: it changed FORMAT.md, outside what its task may write
 done lodging-total in 1 turn: lodging/total.py, tests/test_lodging.py committed on its branch
 done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch
-start export in worktrees/export, on branch export: 1 of 2 running
-done export in 1 turn: export/totals.py, tests/test_export.py committed on its branch
-run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn, export done in 1 turn
-the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, the others one.
-in export's worktree: FORMAT.md, export/, lodging/, meals/, report.py, tests/, travel/
+run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn
+the agent: The three tasks are done, each on a branch of its own. meals-total took two turns, the others one.
 in Kim's own checkout, on main: FORMAT.md, report.py
-run again on the same record: travel-total done, meals-total done, lodging-total done, export done
+run again on the same record: travel-total done, meals-total done, lodging-total done
 ```
 
-The agent wrote the four tasks; everything between its call and what the call
-returned is the tool's code, with no model in it. Lodging waits for a slot: two harnesses run at a
-time. Each task may write a
-directory and its tests, as `travel/*` and `tests/test_travel.py`; a pattern
-covers every path under the directory. Meals also rewrote
-`FORMAT.md`, the column names every task reads and none may write, so the
-task went back to its worker, in the same session, and was done on the second
-turn. Export started after the other three, from their branches merged, and
-its worktree holds their files. Kim's own checkout still holds what it held:
+The agent wrote the three tasks; everything between its call and what the call
+returned is the tool's code, with no model in it. Lodging waits for a slot: two
+harnesses run at a time. Each task may write a directory and its tests, as
+`travel/*` and `tests/test_travel.py`; a pattern covers every path under the
+directory. Meals also rewrote `FORMAT.md`, the column names every task reads
+and none may write, so the task went back to its worker, in the same session,
+and was done on the second turn. Kim's own checkout still holds what it held:
 every change is on a task's branch. The last line runs the list the agent
 wrote, which the orchestrator kept in a file, on the same record, and no
 harness starts.

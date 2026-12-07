@@ -1,14 +1,13 @@
-"""Orchestration, offline: Kim asks in one sentence, and the orchestrator turns it into four tasks, each for
+"""Orchestration, offline: Kim asks in one sentence, and the orchestrator turns it into three tasks, each for
 a worker in a worktree of its own, two workers at a time.
 
-Kim wants three totals and an export added to the July report. The orchestrator is an agent, an `Agent` of this
-cookbook: it writes the four tasks, each naming the paths its worker may write, a directory and its tests, and calls
-its tool `run_tasks` with them. The tool is code with no model in it. It does the rest, and decides nothing: it gives
-each task a git worktree on a branch of its own, starts at most two harnesses at once, and after each turn compares
-the files that changed with the paths the task allowed. One worker also edits FORMAT.md and gets the task back; the last task waits for the
-other three and starts from their branches merged. The agent reads where each task stands and tells Kim. A scripted
-model stands in for the agent's model and a scripted harness for the Codex CLI, so the example needs git and
-nothing else, and prints the same lines every time.
+Kim wants three totals added to the July report. The orchestrator is an agent, an `Agent` of this cookbook: it
+writes the three tasks, each naming the paths its worker may write, a directory and its tests, and calls its tool
+`run_tasks` with them. The tool is code with no model in it. It does the rest, and decides nothing: it gives each
+task a git worktree on a branch of its own, starts at most two harnesses at once, and after each turn compares the
+files that changed with the paths the task allowed. One worker also edits FORMAT.md and gets the task back. The
+agent reads where each task stands and tells Kim. A scripted model stands in for the agent's model and a scripted
+harness for the Codex CLI, so the example needs git and nothing else, and prints the same lines every time.
 """
 
 import json
@@ -23,17 +22,14 @@ from agent.loop import Hook
 from examples._offline import sequence_chat
 
 CAP = 2
-SAID = "Add totals for travel, meals and lodging, and an export."
+SAID = "Add totals for travel, meals and lodging."
 FORMAT = "| column | holds |\n| --- | --- |\n| amount | dollars, two decimals |\n| kind | travel, meals or lodging |\n"
 TASKS = [
     {"name": f"{kind}-total", "prompt": f"Add {kind}_total(rows) in {kind}/, with its tests.",
      "writes": [f"{kind}/*", f"tests/test_{kind}.py"]} for kind in ("travel", "meals", "lodging")
-] + [
-    {"name": "export", "prompt": "Add export/, which prints the three totals, with its tests.",
-     "writes": ["export/*", "tests/test_export.py"], "after": ["travel-total", "meals-total", "lodging-total"]},
 ]
 # What the scripted model answers once run_tasks has returned: no more than the tool's result says.
-TOLD = "The four tasks are done, each on a branch of its own. meals-total took two turns, the others one."
+TOLD = "The three tasks are done, each on a branch of its own. meals-total took two turns, the others one."
 STARTED = {"type": "thread.started", "thread_id": "$session"}
 COMPLETED = {"type": "turn.completed", "usage": {"input_tokens": 0, "output_tokens": 0}}
 
@@ -53,7 +49,7 @@ def test(kind: str) -> dict:
 
 
 # What each task's scripted harness does, turn by turn. An "until" step waits for a file the example makes when
-# another task gets that far, so the four run in the same order every time.
+# another task gets that far, so the three run in the same order every time.
 SCRIPTS = {
     "travel-total": [[STARTED, total("travel"), test("travel"), says("travel/ has travel_total(), with its test."),
                       COMPLETED]],
@@ -65,9 +61,6 @@ SCRIPTS = {
          says("FORMAT.md is as it was."), COMPLETED]],
     "lodging-total": [[STARTED, {"until": "meals-total.back"}, total("lodging"), test("lodging"),
                        says("lodging/ has lodging_total(), with its test."), COMPLETED]],
-    "export": [[STARTED, {"write": "export/totals.py", "content": "from travel.total import travel_total\n"},
-                {"write": "tests/test_export.py", "content": "from export.totals import travel_total\n"},
-                says("export/ prints the three totals, with its test."), COMPLETED]],
 }
 
 
@@ -77,8 +70,7 @@ class Trace(Hook):
     def before_tool(self, name, arguments, request):
         print(f"the agent calls {name} with {len(arguments['tasks'])} tasks:")
         for task in arguments["tasks"]:
-            print(f"task {task['name']}: writes {', '.join(task['writes'])}"
-                  + (f"; after {', '.join(task['after'])}" if task.get("after") else ""))
+            print(f"task {task['name']}: writes {', '.join(task['writes'])}")
 
     def after_tool(self, call, message, request):
         returned = [f"{task['task']} {task['status']} in {task['turns']} turn{'s' if task['turns'] > 1 else ''}"
@@ -146,7 +138,6 @@ def main():
             return ", ".join(sorted(path.name + ("/" if path.is_dir() else "") for path in checkout.iterdir()
                                     if path.name != ".git"))
 
-        print("in export's worktree:", files(directory / "worktrees" / "export"))
         print("in Kim's own checkout, on main:", files(repo))
 
         def none_starts(task, worktree):

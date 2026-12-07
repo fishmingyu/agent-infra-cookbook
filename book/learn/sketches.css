@@ -222,10 +222,8 @@
 .sk-graph { display: block; }
 .sk-graph path { fill: none; stroke: var(--fig-store); stroke-width: 2; stroke-linecap: round; }
 .sk-graph path.is-main { stroke: var(--wire); }
-.sk-graph path.is-read { stroke-width: 1.5; opacity: 0.5; }
 .sk-graph circle { fill: var(--fig-store); stroke: var(--paper); stroke-width: 2; }
 .sk-graph circle.is-main { fill: var(--muted); }
-.sk-graph circle.is-merge { fill: var(--paper); stroke: var(--fig-store); }
 .sk-graph text { fill: var(--muted); font: 400 var(--text-xs) / 1 var(--sans); text-anchor: middle; }
 
 /* Tasks over time: a row for each, a turn as a bar, a wait as a dashed line, a parked task as dots. */

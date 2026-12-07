@@ -158,35 +158,28 @@ const driveWays = () => panels("ways", [
 
 // ---- Parallel Workers -------------------------------------------------------------------------------------------
 
-// The four tasks of examples/77_isolate_workers.py: the paths each may write, a directory and its tests, and the
-// tasks it comes after.
+// The three tasks of examples/77_isolate_workers.py: the paths each may write, a directory and its tests.
 const owns = (name) => [`${name}/*`, `tests/test_${name}.py`];
 export const TASKS = [
   { name: "travel-total", writes: owns("travel") },
   { name: "meals-total", writes: owns("meals") },
   { name: "lodging-total", writes: owns("lodging") },
-  { name: "export", writes: owns("export"), after: ["travel-total", "meals-total", "lodging-total"] },
 ];
-// The branches as git draws them: every task's branch leaves Kim's commit on main, and the branch of a task that
-// comes after others starts from their commits, on lines drawn lighter than a branch's own. Main runs on to the
-// right with nothing taken in. A row is 52px; the graph is 420px wide.
-const ROW = 52, AT = { fork: 40, commit: 170, bus: 262, merge: 310, last: 380 };
+// The branches as git draws them: every task's branch leaves Kim's commit on main and ends on the task's commit.
+// A row is 52px; the graph is 420px wide.
+const ROW = 52, AT = { fork: 40, commit: 300 };
 const laneY = (row) => ROW / 2 + ROW * row;
 function branchGraph() {
-  const first = TASKS.filter((task) => !task.after), last = TASKS.length;
-  const leave = (row, to) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
-    laneY(row)}H${to}"/>`;
-  // A task's commit runs into the branch that takes it in, on a line of its own.
-  const join = (row) => `<path class="is-read" d="M${AT.commit} ${laneY(row)}C${AT.bus} ${laneY(row)} ${AT.bus} ${laneY(last)} ${
-    AT.merge} ${laneY(last)}"/>`;
+  const rows = TASKS.length + 1;
+  const leave = (row) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
+    laneY(row)}H${AT.commit}"/>`;
   const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
   // What a dot is, said once for each kind, over the first of its kind.
-  const said = (x, row, words, under = false) => `<text x="${x}" y="${laneY(row) + (under ? 23 : -13)}">${words}</text>`;
-  return `<svg class="sk-graph" width="420" height="${ROW * (last + 1)}" viewBox="0 0 420 ${ROW * (last + 1)}" aria-hidden="true">
+  const said = (x, row, words) => `<text x="${x}" y="${laneY(row) - 13}">${words}</text>`;
+  return `<svg class="sk-graph" width="420" height="${ROW * rows}" viewBox="0 0 420 ${ROW * rows}" aria-hidden="true">
     <path class="is-main" d="M8 ${laneY(0)}H412"/>
-    ${first.map((_, at) => leave(at + 1, AT.commit) + join(at + 1)).join("")}${leave(last, AT.last)}
-    ${dot(AT.fork, 0, "is-main")}${first.map((_, at) => dot(AT.commit, at + 1)).join("")}${
-    dot(AT.merge, last, "is-merge")}${dot(AT.last, last)}
+    ${TASKS.map((_, at) => leave(at + 1)).join("")}
+    ${dot(AT.fork, 0, "is-main")}${TASKS.map((_, at) => dot(AT.commit, at + 1)).join("")}
     ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}</svg>`;
 }
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
@@ -233,9 +226,8 @@ export const CAP_RUN = [
   ["travel-total", [[1, 5, "run", "turn 1", "done"]]],
   ["meals-total", [[1, 7, "run", "turn 1", "back"], [7, 11, "run", "turn 2", "done"]]],
   ["lodging-total", [[1, 5, "wait", "no slot free"], [5, 9, "run", "turn 1", "done"]]],
-  ["export", [[1, 11, "wait", "comes after the three above"], [11, 15, "run", "turn 1", "done"]]],
 ];
-const workerCap = () => schedule("cap", 14, CAP_RUN, null, [
+const workerCap = () => schedule("cap", 10, CAP_RUN, null, [
   ["run", "a turn: one harness at work"], ["wait", "no harness yet"], ["run", "committed on its branch", "done"],
   ["run", "sent back, in the same session", "back"]]);
 
@@ -437,14 +429,14 @@ const SKETCHES = {
     + "orchestrator saw and what it may do next.", turnEnds],
   "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; a native SDK or app "
     + "server; the Agent Client Protocol; and a terminal.", driveWays],
-  "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
-    + "them. Each task has a branch and a worktree of its name, and may write a directory and its test: travel-total "
-    + "travel/ and tests/test_travel.py, and meals-total and lodging-total the same for theirs. The branch export starts "
-    + "from the commits of those three, and its worker then writes export/ and its test.",
+  "task-branches": ["Four branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
+    + "them. Each task has a branch and a worktree of its name, leaves Kim’s commit and ends on its own commit, and may "
+    + "write a directory and its test: travel-total travel/ and tests/test_travel.py, and meals-total and lodging-total "
+    + "the same for theirs.",
   taskBranches],
-  "worker-cap": ["Four tasks with two slots. travel-total and meals-total start; lodging-total waits for a slot and "
-    + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn; "
-    + "export waits for the other three. Two harnesses run until lodging-total is committed, then one.", workerCap],
+  "worker-cap": ["Three tasks with two slots. travel-total and meals-total start; lodging-total waits for a slot and "
+    + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn. Two "
+    + "harnesses run until lodging-total is committed, then one.", workerCap],
   "turn-check": ["The task meals-total may write meals/ and tests/test_meals.py. After its first turn git lists "
     + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
     + "two paths alone: the task is done and they are committed.", turnCheck],

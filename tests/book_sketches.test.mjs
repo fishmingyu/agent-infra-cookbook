@@ -1,6 +1,6 @@
 // The Orchestration lessons are written as sections with a still picture each (book/learn/sketches.mjs). What the
 // pictures draw is checked here against the examples they are taken from: the six turns of
-// examples/76_drive_harness.py, the four tasks of examples/77_isolate_workers.py in two slots, the question, the
+// examples/76_drive_harness.py, the three tasks of examples/77_isolate_workers.py in two slots, the question, the
 // answer and the two runs of examples/79_call_orchestrator.py, the three candidates of examples/78_merge_queue.py and
 // the six turns of examples/81_switch_harnesses.py, in the order tests/test_examples.py pins their output.
 import assert from "node:assert/strict";
@@ -85,13 +85,10 @@ test("a turn's five endings are the driver's statuses, and the turns' pictures a
   assert.doesNotMatch(turn, /sk-carry|Log/);
 });
 
-test("the branches and the two slots are the example's four tasks, started and ended in the order it prints", () => {
+test("the branches and the two slots are the example's three tasks, started and ended in the order it prints", () => {
   const example = read("examples/77_isolate_workers.py");
   const lines = printed("test_isolate_workers_example");
-  for (const task of TASKS) {
-    const after = task.after ? `; after ${task.after.join(", ")}` : "";
-    assert.ok(lines.includes(`task ${task.name}: writes ${task.writes.join(", ")}${after}`), task.name);
-  }
+  for (const task of TASKS) assert.ok(lines.includes(`task ${task.name}: writes ${task.writes.join(", ")}`), task.name);
   assert.match(example, /^CAP = 2\b/m);
   assert.deepEqual(CAP_RUN.map(([task]) => task), TASKS.map((task) => task.name));
   const said = lines.flatMap((line) => {
@@ -100,12 +97,8 @@ test("the branches and the two slots are the example's four tasks, started and e
   });
   // A turn sent back goes on at once, and the example prints no line of its own for that.
   assert.deepEqual(steps(CAP_RUN).filter((step) => !step.startsWith("wake")), said);
-  // Never more harnesses than slots, and a task that comes after others starts when the last of them is done.
-  const counts = running(CAP_RUN, 14);
-  assert.deepEqual(counts, [[1, 9, 2], [9, 15, 1]]);
-  const end = (name) => Math.max(...CAP_RUN.find(([task]) => task === name)[1].map(([, to]) => to));
-  const start = CAP_RUN.find(([task]) => task === "export")[1].find(([, , kind]) => kind === "run")[0];
-  assert.equal(start, Math.max(...TASKS.at(-1).after.map(end)));
+  // Never more harnesses than slots.
+  assert.deepEqual(running(CAP_RUN, 10), [[1, 9, 2], [9, 11, 1]]);
   // What the check's picture lists is what the example's worker changed.
   assert.ok(lines.includes("back to meals-total: it changed FORMAT.md, outside what its task may write"));
   assert.ok(lines.includes("done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch"));

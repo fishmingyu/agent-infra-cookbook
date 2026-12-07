@@ -6830,13 +6830,13 @@
           "kind": "sketch",
           "figure": "task-branches",
           "title": "What Each Worker Gets",
-          "text": "The orchestrator splits a request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own. A task can come **after** others, as `export` does: it starts from their commits."
+          "text": "The orchestrator splits a request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own."
         },
         {
           "kind": "sketch",
           "figure": "worker-cap",
           "title": "Worker Cap",
-          "text": "The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free and the tasks it comes after are done. The example has **two slots**."
+          "text": "The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free. The example has **two slots**."
         },
         {
           "kind": "sketch",
@@ -6850,7 +6850,7 @@
       "concepts": [
         {
           "title": "One owner for each file",
-          "text": "Two tasks that write **the same file** conflict when their branches meet. A task that needs another task’s file **waits for it** and starts from its branch."
+          "text": "Two tasks that write **the same file** conflict when their branches meet."
         },
         {
           "title": "Shared names come first",
@@ -6887,16 +6887,6 @@
           [
             "if refused and work.checks < tries and error is None:",
             "REFUSED.format(paths="
-          ]
-        ],
-        "After the others": [
-          [
-            "for other in merge:",
-            "git(directory, \"merge\", \"--no-edit\", \"-m\","
-          ],
-          [
-            "for task in [task for task in waiting if all(map(finished, task.after))]:",
-            "start(task)"
           ]
         ]
       },
@@ -6992,7 +6982,7 @@
         "swarm",
         "layers"
       ],
-      "project": "Split a change to the July report into four tasks that four harnesses can do without touching each other’s files.",
+      "project": "Split a change to the July report into three tasks that three harnesses can do without touching each other’s files.",
       "referenceLabel": "Orchestration"
     },
     {
