@@ -429,7 +429,7 @@ the example makes when another task gets that far, so the lines come in the
 same order on every run.
 
 ```text
-Kim: Add a total for travel, for meals and for lodging to the July report, and an export that prints the three.
+Kim: Add totals for travel, meals and lodging, and an export.
 the agent calls run_tasks with 4 tasks:
 task travel-total: writes travel.py
 task meals-total: writes meals.py
@@ -613,7 +613,7 @@ review meals-total
 check meals-total, merged into the queue's worktree
 merged meals-total
 merge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2
-the agent: The three branches are merged on the branch queue, and the check passes there. travel-total and meals-total each went back to its worker once. Your own branch is as you left it.
+the agent: The three branches are merged on the branch queue. The check passes there. travel-total and meals-total each went back to its worker once. Your own branch is as you left it.
 on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge branch 'meals-total' into queue
 Kim's checkout, on main, is as she left it: the July report
 after git merge --ff-only queue in her checkout, check.py passes
@@ -771,7 +771,7 @@ uv run python -m examples.79_call_orchestrator
 
 ```text
 travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell
-Kim: Add a total for travel, for meals and for lodging to the July report.
+Kim: Add totals for travel, meals and lodging to the July report.
 the agent calls run_tasks with 3 tasks, one harness at a time:
   start travel-total
   travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?
@@ -782,7 +782,7 @@ the agent calls run_tasks with 3 tasks, one harness at a time:
   -> travel-total asked, meals-total asked, lodging-total done
 the agent: lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the travel total use? meals-total: Does a tip count as a meal?
 no harness runs, and asks.jsonl holds what was asked; Kim answers:
-Kim: US dollars, with two decimals. And yes, a tip is part of the meal.
+Kim: US dollars, two decimals. And yes, a tip is part of a meal.
 the agent calls answer for travel-total-1: US dollars, two decimals.
 the agent calls answer for meals-total-1: Yes, a tip is part of the meal.
 the agent calls run_tasks again, with no new task:

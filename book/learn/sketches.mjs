@@ -13,6 +13,8 @@ const escape = (value) => String(value).replace(/[&<>"']/g,
 // ISC license in lucide-LICENSE.txt; the comment names each icon.
 const ICONS = {
   bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>', // bot
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>', // play
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>', // list
   terminal: '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>', // terminal
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', // file-text
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>', // folder
@@ -66,7 +68,9 @@ const worker = (maker) => `<div class="sk-worker"><span class="sk-frame-name">${
 // are the row the lines to the workers leave.
 const orchestratorParts = () => `<div class="sk-orchestrator">
   <div class="sk-orchestrator-head">${icon("bot")}<b>Orchestrator</b><small>an agent</small></div>
-  <div class="sk-orchestrator-tools">${partMark("tools", 16)}<b>Tools</b><small>code with no model: start the workers, read their events, keep the record</small></div></div>`;
+  <div class="sk-orchestrator-tools">${partMark("tools", 16)}<b>Tools</b>
+    ${[["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the record"]].map(([sign, does]) =>
+    `<span class="sk-does">${icon(sign, 14)}${does}</span>`).join("")}</div></div>`;
 const harnessParts = () => `<div class="sk-parts">
   <div class="sk-parts-you">${node("outside", icon("person"), "You")}<div class="sk-pair is-upright">${
     wire("down", "request")}${wire("up", "answer")}</div></div>
@@ -284,7 +288,7 @@ const askPath = () => `<div class="sk-ask">
     <div class="sk-asks"><span class="sk-frame-name">${icon("file", 14)}its file of asks</span>
       <p><small>${ASKED.id} · to ${ASKED.to}</small>${escape(ASKED.question)}</p>
       <p class="is-answer"><small>answer</small>${escape(ASKED.answer)}</p></div></div>
-  <div class="sk-steps">${step(2, "right", "Kim reads the question")}${step(3, "left", "Kim **answers**")}</div>
+  <div class="sk-steps">${step(2, "right", "it **tells** Kim")}${step(3, "left", "Kim **answers**")}</div>
   <div class="sk-ask-end">${node("outside", icon("person"), "Kim", "a person")}</div></div>`;
 
 const way = (title, wrote, through, points) => `<div class="sk-way"><h3>${title}</h3>
@@ -507,8 +511,8 @@ const promptCases = () => `<div class="sk-cases">
 // Each sketch: what it shows, in words, for a reader who cannot see it, and its markup.
 const SKETCHES = {
   "harness-parts": ["You send a request to an orchestrator and read its answer. The orchestrator is an agent. "
-    + "Its tools are code with no model: they send a prompt to each of three workers and read the "
-    + "events each prints. A worker is one harness in one directory. The three here "
+    + "Its tools start a worker, read its events and keep the record: they send a prompt to each of three workers "
+    + "and read the events each prints. A worker is one harness in one directory. The three here "
     + "are Claude Code, Codex and our agent.", harnessParts],
   "harness-turn": ["Two turns of Codex, from top to bottom. For the first, the orchestrator starts a process with "
     + "the prompt. The process reports its events: its session id, 01a2…, messages, a tool call and a final event "
@@ -548,7 +552,7 @@ const SKETCHES = {
     + "and takes in travel-total, lodging-total and meals-total, one merge each; travel-total and meals-total have a "
     + "second commit, their fix. main moves later, when Kim fast-forwards it to the queue’s branch.", queueBranch],
   "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
-    + "file of asks; Kim reads it and answers; the orchestrator wakes the worker with a next turn whose prompt is the "
+    + "file of asks; the orchestrator tells Kim, and she answers; the orchestrator wakes the worker with a next turn whose prompt is the "
     + "answer.", askPath],
   "ask-ways": ["Two ways the model reaches the file of asks. As an MCP tool, the model calls ask and a server the "
     + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "

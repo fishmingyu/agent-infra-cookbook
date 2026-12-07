@@ -23,7 +23,7 @@ from agent.loop import Hook
 from examples._offline import sequence_chat
 
 CAP = 2
-SAID = "Add a total for travel, for meals and for lodging to the July report, and an export that prints the three."
+SAID = "Add totals for travel, meals and lodging, and an export."
 FORMAT = "| column | holds |\n| --- | --- |\n| amount | dollars, two decimals |\n| kind | travel, meals or lodging |\n"
 TASKS = [
     {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},

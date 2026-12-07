@@ -27,6 +27,15 @@ test("the film's tasks, their questions, the answers and what their workers say 
   // One asks through the MCP tool and one through the program, as the example's first line says.
   assert.ok(pinned.includes("'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell'"));
   assert.deepEqual(asking.map((task) => task.way), ["tool", "program"]);
+  // What Kim says, what the orchestrator passes to her, what she replies and what it tells her at the end.
+  for (const [name, text] of [["SAID", ASK.said], ["REPLIED", ASK.replied], ["TOLD", ASK.told]]) {
+    assert.ok(example.includes(`${name} = "${text}"`), name);
+  }
+  assert.ok(example.includes(`PASSED = ("${ASK.passed} `));
+  const labels = events("ask").events.map((event) => event.label);
+  const at = [ASK.said, "tool_calls · run_tasks · 3 tasks", ASK.passed, ASK.replied, "tool_calls · answer ×2",
+    "tool_calls · run_tasks · no new task", ASK.told].map((label) => labels.indexOf(label));
+  assert.ok(at[0] === 0 && at.every((index, i) => !i || index > at[i - 1]) && at.at(-1) === labels.length - 1, at.join(" "));
 });
 
 test("the film starts, parks, wakes and ends the tasks in the order the example prints", () => {
@@ -50,7 +59,7 @@ test("a parked task holds no place, and every task ends on a branch of its own",
   const run = events("ask");
   for (const event of run.events) assert.ok(event.bars.places.length <= ASK.cap, event.label);
   // While both workers wait for Kim, nothing runs, and the third task is already done.
-  const waiting = run.events.find((event) => event.label.startsWith("nothing runs"));
+  const waiting = run.events.find((event) => event.label === "→ 2 tasks asked · 1 done");
   assert.deepEqual(waiting.bars.places, []);
   assert.deepEqual(waiting.bars.parked.map((part) => part.label), asking.map((task) => task.name));
   assert.deepEqual(waiting.bars.branches.map((part) => part.label), ["lodging-total"]);

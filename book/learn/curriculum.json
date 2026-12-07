@@ -6833,7 +6833,7 @@
           "figure": "task-branches",
           "title": "Task and Worktree",
           "sub": "One change for one worker, in a checkout of its own",
-          "text": "A **task** is one change for one worker, and it names **the files that worker may write**. Each task gets a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
+          "text": "The orchestrator turns a request into **tasks**: each is one change for one worker, and names **the files that worker may write**. Its tools give each task a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
           "note": "`export` comes **after** the other three and starts from their commits. `main` is unchanged: the next part, Merge Queue, **brings the branches together**."
         },
         {
@@ -7041,14 +7041,14 @@
           "figure": "queue-run",
           "title": "Merge Queue",
           "sub": "One candidate at a time, checked on the merged files",
-          "text": "The orchestrator takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
+          "text": "The **merge queue** is a tool of the orchestrator, and takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
         },
         {
           "kind": "sketch",
           "figure": "back-prompt",
           "title": "Back to the Owner",
           "sub": "What stopped a candidate is its owner’s next prompt",
-          "text": "The orchestrator here has no model, so it repairs nothing. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
+          "text": "The queue repairs nothing itself. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
         },
         {
           "kind": "sketch",
@@ -7165,7 +7165,7 @@
           "title": "Park and Wake",
           "sub": "A worker that waits holds nothing",
           "text": "A task whose worker asked is **parked**: no process runs for it, and its place goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one place**.",
-          "note": "With no answer yet and nothing else to run, the orchestrator stops. Run again once Kim has answered, it goes on where it stopped."
+          "note": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
         }
       ],
       "minutes": 8,
@@ -7321,7 +7321,7 @@
           "figure": "two-records",
           "title": "Two Records",
           "sub": "The orchestrator’s record, and each harness’s own session",
-          "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator keeps **each question and its answer**, whichever harness was asked.",
+          "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator sends a question to the harness you name and keeps **each question and its answer**, whichever harness was asked.",
           "note": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them."
         },
         {

@@ -31,8 +31,8 @@ TRIES = 2
 # What Kim says, and what the scripted model answers once each tool has returned.
 SAID = ["Fill in the three totals of the July report.", "Merge them."]
 TOLD = ["The three totals are filled in, each on a branch of its own.",
-        "The three branches are merged on the branch queue, and the check passes there. travel-total and meals-total "
-        "each went back to its worker once. Your own branch is as you left it."]
+        "The three branches are merged on the branch queue. The check passes there. travel-total and meals-total each "
+        "went back to its worker once. Your own branch is as you left it."]
 REPORT = """ROWS = [
     {"kind": "travel", "amount": 420, "note": "train to the fair"},
     {"kind": "travel", "amount": -60, "note": "refund for the seat upgrade"},

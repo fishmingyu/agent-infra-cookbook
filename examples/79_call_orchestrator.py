@@ -25,7 +25,7 @@ from agent.ext.orchestration.tasks import git
 from agent.loop import Hook
 from examples._offline import sequence_chat
 
-SAID = "Add a total for travel, for meals and for lodging to the July report."
+SAID = "Add totals for travel, meals and lodging to the July report."
 
 TASKS = [
     {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
@@ -35,7 +35,7 @@ TASKS = [
 QUESTIONS = {"travel-total": "Which currency does the travel total use?", "meals-total": "Does a tip count as a meal?"}
 ANSWERS = {"travel-total": "US dollars, two decimals.", "meals-total": "Yes, a tip is part of the meal."}
 # What Kim replies, and what the scripted model says to her at the end of its two runs.
-REPLIED = "US dollars, with two decimals. And yes, a tip is part of the meal."
+REPLIED = "US dollars, two decimals. And yes, a tip is part of a meal."
 PASSED = ("lodging-total is done. Two workers wait for your answer. travel-total: " + QUESTIONS["travel-total"]
           + " meals-total: " + QUESTIONS["meals-total"])
 TOLD = "The three tasks are done, each on a branch of its own."

@@ -1491,8 +1491,7 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
     from importlib import import_module
     import_module('examples.77_isolate_workers').main()
     assert capsys.readouterr().out.splitlines() == [
-        'Kim: Add a total for travel, for meals and for lodging to the July report, and an export that prints the '
-        'three.',
+        'Kim: Add totals for travel, meals and lodging, and an export.',
         'the agent calls run_tasks with 4 tasks:',
         'task travel-total: writes travel.py',
         'task meals-total: writes meals.py',
@@ -1521,7 +1520,7 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
     import_module('examples.79_call_orchestrator').main()
     assert capsys.readouterr().out.splitlines() == [
         'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell',
-        'Kim: Add a total for travel, for meals and for lodging to the July report.',
+        'Kim: Add totals for travel, meals and lodging to the July report.',
         'the agent calls run_tasks with 3 tasks, one harness at a time:',
         '  start travel-total',
         '  travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?',
@@ -1533,7 +1532,7 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
         'the agent: lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the '
         'travel total use? meals-total: Does a tip count as a meal?',
         'no harness runs, and asks.jsonl holds what was asked; Kim answers:',
-        'Kim: US dollars, with two decimals. And yes, a tip is part of the meal.',
+        'Kim: US dollars, two decimals. And yes, a tip is part of a meal.',
         'the agent calls answer for travel-total-1: US dollars, two decimals.',
         'the agent calls answer for meals-total-1: Yes, a tip is part of the meal.',
         'the agent calls run_tasks again, with no new task:',
@@ -1577,7 +1576,7 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         "check meals-total, merged into the queue's worktree",
         'merged meals-total',
         'merge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2',
-        'the agent: The three branches are merged on the branch queue, and the check passes there. travel-total and '
+        'the agent: The three branches are merged on the branch queue. The check passes there. travel-total and '
         'meals-total each went back to its worker once. Your own branch is as you left it.',
         "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge "
         "branch 'meals-total' into queue",

@@ -1,4 +1,4 @@
-import { recorder } from "./film-kit.mjs";
+import { call, recorder } from "./film-kit.mjs";
 
 const WORKERS_CODE = [
   "for task in ready(waiting):  # its `after` is done",
@@ -11,11 +11,14 @@ const WORKERS_CODE = [
   "else: commit(directory)  # on the task's branch",
 ];
 
-// examples/77_isolate_workers.py: four tasks on one repository, two harnesses at a time. Each task has a worktree and
-// a branch of its own and names the file it may write. What each scripted worker says, the file one of them should
-// not have touched and the order the tasks end in are the example's own.
+// examples/77_isolate_workers.py: Kim asks the orchestrator for a change, and it calls its tool with four tasks on
+// one repository, two harnesses at a time. Each task has a worktree and a branch of its own and names the file it
+// may write. What Kim says, what the orchestrator answers, what each scripted worker says, the file one of them
+// should not have touched and the order the tasks end in are the example's own.
 export const WORKERS = {
   cap: 2,
+  said: "Add totals for travel, meals and lodging, and an export.",
+  told: "The four tasks are done, each on a branch of its own.",
   contract: "FORMAT.md",
   tasks: [
     { name: "travel-total", writes: "travel.py", says: ["travel.py has travel_total()."] },
@@ -42,7 +45,7 @@ function workersFilm() {
     places.push(f.segment("tool", task.name, 1));
     f.event("loop", `start ${task.name} · ${places.length} of ${WORKERS.cap}`, note, { line: 3 });
   };
-  const says = (task, turn, note) => f.event("model", task.says[turn], note, { seen: true });
+  const says = (task, turn, note) => f.event("model", task.says[turn], note);
   const diff = (paths, note) => f.event("loop", `git diff → ${paths.join(", ")}`, note, { line: 4 });
   const done = (task, note) => {
     places.splice(places.findIndex((place) => place.label === task.name), 1);
@@ -51,9 +54,10 @@ function workersFilm() {
   };
 
   f.phase("A worktree each", "Each task gets a checkout and a branch of its own. Two harnesses run, and the third task waits.");
-  f.event("you", "four tasks · each names the file it may write", "Kim wrote them. The export task is after the other three.",
-    { seen: true });
-  worktree(travel, "A second checkout of the repository, on a new branch.");
+  f.event("you", WORKERS.said, "Kim says what she wants. She names no task and no file.", { seen: true });
+  f.event("model", `tool_calls · run_tasks · ${WORKERS.tasks.length} tasks`,
+    "The orchestrator writes the tasks: for each a prompt, the file it may write, and the tasks it comes after.");
+  worktree(travel, "From here the tool runs. A second checkout of the repository, on a new branch.");
   start(travel, `Its prompt ends with the path it may change: ${travel.writes}.`);
   worktree(meals, "Its files are a copy. What one worker edits, the other does not see.");
   start(meals, "Both places are taken.");
@@ -85,7 +89,9 @@ function workersFilm() {
   says(exported, 0, "It imports what the other workers wrote.");
   diff([exported.writes], "Compared with the commit after the merges: the others’ files are not held against it.");
   done(exported, "Four branches, one commit each.");
-  f.event("loop", "main is as it was", "Every change is on a task’s branch. Nothing has been merged into main.", { seen: true });
+  f.event("tool", "→ 4 tasks done · meals-total in 2 turns", "The tool returns how each task ended, and in how many turns.",
+    call("run_tasks"));
+  f.event("model", WORKERS.told, "The orchestrator’s answer to Kim. Nothing has been merged into main.", { seen: true });
   return { id: "workers", code: WORKERS_CODE, phases: f.phases };
 }
 

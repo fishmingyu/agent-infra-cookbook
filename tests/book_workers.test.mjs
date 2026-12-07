@@ -19,6 +19,10 @@ test("the film's tasks, their files and what their workers say are the example's
     for (const text of task.says) assert.ok(example.includes(`says("${text}")`), text);
   }
   assert.ok(pinned.includes(`'back to meals-total: it changed ${WORKERS.contract}, which is not its file'`));
+  // The run starts from what Kim says and ends with the first sentence the orchestrator answers her.
+  assert.ok(example.includes(`SAID = "${WORKERS.said}"`) && example.includes(`TOLD = "${WORKERS.told} `));
+  const run = events("workers").events;
+  assert.deepEqual([run[0].label, run[1].label, run.at(-1).label], [WORKERS.said, "tool_calls · run_tasks · 4 tasks", WORKERS.told]);
 });
 
 test("the film starts, sends back and ends the tasks in the order the example prints", () => {
