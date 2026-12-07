@@ -33,8 +33,9 @@ const ICONS = {
 export const icon = (name, size = 16) => `<svg class="sk-icon" width="${size}" height="${size}" viewBox="0 0 24 24"
   fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
   aria-hidden="true">${ICONS[name]}</svg>`;
-// A harness's maker's mark, in the text color: the marks the book's reading lists already carry (styles.css).
-const logo = (name) => `<i class="sk-logo logo-${name}" aria-hidden="true"></i>`;
+// A harness's maker's mark, in the text color: the marks the book's reading lists already carry (styles.css). The
+// book's own agent has no maker's mark and takes the sign of an agent.
+const logo = (name) => (name === "book" ? icon("bot") : `<i class="sk-logo logo-${name}" aria-hidden="true"></i>`);
 
 // A thing in a picture: its sign, its name and, under the name, a few quiet words. Its `tone` is what kind of thing
 // it is: a `program` with no model in it, an `agent` that has one, `data` on disk, a `reach` to outside the harness,
@@ -65,12 +66,12 @@ const panels = (name, items) => `<div class="sk-panels sk-${name}" style="--pane
 const worker = (maker) => `<div class="sk-worker"><span class="sk-frame-name">${icon("folder", 14)}Worker</span>
   ${harness(maker)}</div>`;
 // The orchestrator is an agent. Of its parts only the tools are drawn: the workers are driven from there, so they
-// are the row the lines to the workers leave.
+// are the row the lines to the workers leave. The name sits in the figure's left margin, each job over a worker.
 const orchestratorParts = () => `<div class="sk-orchestrator">
   <div class="sk-orchestrator-head">${icon("bot")}<b>Orchestrator</b><small>an agent</small></div>
-  <div class="sk-orchestrator-tools">${partMark("tools", 16)}<b>Tools</b>
-    ${[["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the record"]].map(([sign, does]) =>
-    `<span class="sk-does">${icon(sign, 14)}${does}</span>`).join("")}</div></div>`;
+  <div class="sk-orchestrator-tools"><span class="sk-tools-name">${partMark("tools", 14)}<b>Tools</b></span>${
+    [["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the record"]].map(
+    ([sign, does]) => `<span class="sk-job">${icon(sign, 14)}${does}</span>`).join("")}</div></div>`;
 const harnessParts = () => `<div class="sk-parts">
   <div class="sk-parts-you">${node("outside", icon("person"), "You")}<div class="sk-pair is-upright">${
     wire("down", "request")}${wire("up", "answer")}</div></div>
@@ -78,39 +79,38 @@ const harnessParts = () => `<div class="sk-parts">
   ${["claude", "openai", "book"].map((maker) => `<div class="sk-parts-worker"><div class="sk-pair is-upright">${
     wire("down", "prompt")}${wire("up", "events")}</div>${worker(maker)}</div>`).join("")}</div>`;
 
-// One event a harness reported: what kind it is, in the driver's words, and what it carried.
-const event = (kind, carried, final = false) => `<li${final ? ' class="is-final"' : ""}><small>${kind}</small><span>${
-  carried}</span></li>`;
-const SESSION = `<mark>01a2…</mark>`;
-// The two turns examples/76_drive_harness.py starts with: the prompt, the command the Codex adapter makes for it,
-// and the events of that turn.
+// One event a harness printed: its type, as Codex names it, and what it carried. A row of "…" stands for lines
+// left out.
+const event = (kind, carried = "") => (kind === "…" ? `<li class="is-more">…</li>`
+  : `<li><small>${kind}</small><span>${carried}</span></li>`);
+// The start of the thread id of the real Codex turn the picture shows (docs/phase27-orchestration.md).
+const SESSION_ID = "01a24f61-528d…";
+const SESSION = `<mark>${SESSION_ID}</mark>`;
+// The two turns examples/76_drive_harness.py starts with: the prompt and the command the Codex adapter makes for it,
+// and for the first the events of that turn, a real one with its reading commands and checks left out. The second
+// turn's command is the note under the picture.
+const ARGS = "-s workspace-write";
 export const TURNS = [
-  { prompt: "Add a travel total to report.py.", command: "codex exec --json -", events: [
-    ["session", SESSION], ["message", "“I will add a travel total to report.py.”"], ["tool", "<code>python -m pytest -q</code>"],
-    ["message", "“Added travel_total() to report.py; 12 tests pass.”"], ["final event", "success", true]] },
-  { prompt: "Add a changelog line for it.", command: `codex exec resume ${SESSION} --json -`, events: [
-    ["session", SESSION], ["message", "“CHANGELOG.md has a line for the travel total.”"],
-    ["final event", "success", true]] },
+  { prompt: "Add a travel total to report.py.", command: `codex exec ${ARGS} --json -`, events: [
+    ["thread.started", SESSION],
+    ["agent_message", "“I’ll check how report.py calculates totals, then add the travel total and run the project tests.”"],
+    ["…"], ["file_change", "<code>report.py</code>"], ["…"],
+    ["command_execution", "<code>.venv/bin/python -m pytest -q</code>"],
+    ["agent_message", "“Added travel_total() to report.py. … All 3 project tests passed.”"], ["turn.completed"]] },
+  { prompt: "Add a changelog line for it.", command: `codex exec ${ARGS} resume ${SESSION} --json -` },
 ];
-// What the orchestrator does for a turn, in its own lane: the prompt it has, and the command it starts Codex with.
-const turnStart = ({ prompt, command }, at) => `<div class="sk-start"><small>Turn ${at + 1}</small>
-  <span class="sk-said">“${escape(prompt)}”</span>
-  <span class="sk-does">starts Codex with</span>
-  <span class="sk-command">${icon("terminal", 14)}<code>${command}</code></span></div>`;
-// One process of Codex, in Codex's lane: the events it reports while it runs, and then its end.
-const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prints">Events it reports in this turn</div>
+// What the orchestrator has for a turn: the prompt, and the command it starts Codex with.
+const turnStart = ({ prompt, command }) => `<div class="sk-start"><span class="sk-said">“${escape(prompt)}”</span>
+  <span class="sk-does">starts Codex with</span><span class="sk-command">${icon("terminal", 14)}<code>${command}</code></span></div>`;
+// One process of Codex, in Codex's lane: the events it reports while it runs, in order, and then its end.
+const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prints">Events it reports</div>
   <ol class="sk-events">${events.map((item) => event(...item)).join("")}</ol>
-  <div class="sk-exit">${icon("stop", 12)}the process ends</div></div>`;
+  <div class="sk-exit">then the process ends</div></div>`;
 const turnWires = () => `<div class="sk-pair">${wire("right", "prompt")}${wire("left", "events")}</div>`;
 const harnessTurn = () => `<div class="sk-turns">
   <div class="sk-strip is-program">${icon("bot")}<b>Orchestrator</b></div><span></span>
-  <div class="sk-strip is-agent">${logo("openai")}<b>Codex</b><small>a new process for each turn</small></div>
-  ${turnStart(TURNS[0], 0)}${turnWires()}${turnProcess(TURNS[0])}
-  <div class="sk-kept">${icon("file", 14)}keeps the session id ${SESSION}</div><span></span>
-  <div class="sk-idle">no process between turns</div>
-  ${turnStart(TURNS[1], 1)}${turnWires()}${turnProcess(TURNS[1])}
-  <div class="sk-keys"><span><b>session</b> the id of its session</span><span><b>message</b> what the model says</span>
-    <span><b>tool</b> a call it starts</span><span><b>final event</b> success or an error</span></div></div>`;
+  <div class="sk-strip is-agent">${logo("openai")}<b>Codex</b><small>one process for the turn</small></div>
+  ${turnStart(TURNS[0])}${turnWires()}${turnProcess(TURNS[0])}</div>`;
 
 // How a turn can end, one row each, drawn on one scale of time: the process as a bar from its launch, what ended it
 // as a sign where it ended, and what the orchestrator may do next. `run` is how far the bar reaches, in hundredths.
@@ -140,11 +140,11 @@ const driveWays = () => panels("ways", [
     picture: stack(orchestrator(), both("prompt", "events"), harness("openai", "exits after the turn")),
     gain: "**Nothing to keep alive.** A turn is a command line and the lines it prints.",
     cost: "**Nothing goes in mid-turn.** A question the harness would ask a person gets no reply." },
-  { title: "One long-lived process",
-    picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "its own protocol")}</div>`,
+  { title: "Native SDK / App Server",
+    picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "native protocol")}</div>`,
       harness("openai", "stays running")),
     gain: "**More can be sent** while the turn runs.",
-    cost: "**A protocol for each harness.** Claude Code and Codex each have their own." },
+    cost: "**A client for each harness.** Claude Code and Codex each speak a different protocol." },
   { title: "Agent Client Protocol",
     picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "one protocol")}</div>`,
       `<span class="sk-adapter">adapter</span>`, harness("openai")),
@@ -514,14 +514,13 @@ const SKETCHES = {
     + "Its tools start a worker, read its events and keep the record: they send a prompt to each of three workers "
     + "and read the events each prints. A worker is one harness in one directory. The three here "
     + "are Claude Code, Codex and our agent.", harnessParts],
-  "harness-turn": ["Two turns of Codex, from top to bottom. For the first, the orchestrator starts a process with "
-    + "the prompt. The process reports its events: its session id, 01a2…, messages, a tool call and a final event "
-    + "that says success. Then the process ends. The orchestrator keeps the session id and starts the second turn's "
-    + "process with it and the next prompt.", harnessTurn],
+  "harness-turn": ["One turn of Codex. The orchestrator starts a process with the prompt. The process reports its "
+    + "events: its session id, " + SESSION_ID + ", messages, a file change, a test command and the event that completes "
+    + "the turn. Then the process ends.", harnessTurn],
   "turn-ends": ["Five ways a turn ends: completed, failed, interrupted, exited and unknown, each with what the "
     + "orchestrator saw and what it may do next.", turnEnds],
-  "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; one long-lived "
-    + "process; the Agent Client Protocol; and a terminal.", driveWays],
+  "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; a native SDK or app "
+    + "server; the Agent Client Protocol; and a terminal.", driveWays],
   "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
     + "them. Each task has a branch and a worktree of its name: travel-total may write travel.py, meals-total meals.py "
     + "and lodging-total lodging.py. The branch export starts from the commits of those three, and its worker then writes "

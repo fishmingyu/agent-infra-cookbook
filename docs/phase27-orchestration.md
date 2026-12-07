@@ -61,11 +61,13 @@ stopped process stays listed, and the example says so and ends after turn 5.
 ```text
 turn 1: Add a travel total to report.py.
   session: session-1
-  message: I will add a travel total to report.py.
-  tool: python -m pytest -q
-  message: Added travel_total() to report.py; 12 tests pass.
+  message: I’ll check how report.py calculates totals, then add the travel total and run the project tests.
+  tool: cat report.py
+  tool: file_change
+  tool: .venv/bin/python -m pytest -q
+  message: Added travel_total() to report.py. All 3 tests passed.
   done
-  -> completed, session session-1: Added travel_total() to report.py; 12 tests pass.
+  -> completed, session session-1: Added travel_total() to report.py. All 3 tests passed.
 turn 2: Add a changelog line for it.
   -> completed, session session-1 again, in a new process: CHANGELOG.md has a line for the travel total.
 turn 3: Preview the report in a browser.
@@ -79,7 +81,7 @@ turn 5: Run the full test suite again. The driver is killed while the harness ru
   the host stops the old process and waits until it is no longer listed
   recover() -> exited
 turn 6: What did you finish?
-  -> completed, session session-1: The full suite passed before the stop: 12 tests.
+  -> completed, session session-1: The full suite passed before the stop: 3 tests.
 turns in the log: completed, completed, interrupted, exited, exited, completed
 ```
 
@@ -132,7 +134,7 @@ worker: the same arguments, with `resume=` and `log=` given by the caller. The
 | Way | The orchestrator talks to | During a turn | The cost |
 | --- | --- | --- | --- |
 | A process for each turn | `claude -p --output-format stream-json`, `codex exec --json` | Nothing goes in: the prompt is the input, events come out, and a new message is a new turn | No one answers a question the harness would ask a person |
-| One long-lived process, a protocol both ways | `claude -p --input-format stream-json`, `codex app-server` | The orchestrator can send more while the turn runs | A protocol of its own for each harness |
+| A native SDK or app server: one long-lived process, a protocol both ways | `claude -p --input-format stream-json`, `codex app-server` | The orchestrator can send more while the turn runs | A client for each harness, since each speaks a different protocol |
 | The Agent Client Protocol | An adapter for the harness | The same, through one protocol | An adapter for each harness, and only what it implements |
 | A terminal | The harness's own interactive screen | Typed in, as a person would | No events: the orchestrator reads a screen, and whether the harness is idle is a guess |
 
@@ -163,6 +165,26 @@ as codex-cli 0.171.0 printed it on 2026-12-04, asked to reply with one word:
 {"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"ok"}}
 {"type":"turn.completed","usage":{"input_tokens":25293,"cached_input_tokens":15232,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}
 ```
+
+A turn that changes a file has more lines. This one is codex-cli 0.171.0 on
+2026-12-07, started as `codex exec -s workspace-write --json -` with "Add a
+travel total to report.py." in a repository whose `AGENTS.md` names the test
+command. Of its 24 lines, the five reading commands, a second message and two
+checks are left out here, and so are the `id`, `status` and output fields; the
+lesson's picture and `examples/76_drive_harness.py` follow it:
+
+```json
+{"type":"thread.started","thread_id":"01a24f61-528d-7552-9231-74e645bbb732"}
+{"type":"item.completed","item":{"type":"agent_message","text":"I’ll check how report.py calculates totals, then add the travel total and run the project tests."}}
+{"type":"item.started","item":{"type":"file_change","changes":[{"path":".../report.py","kind":"update"}]}}
+{"type":"item.started","item":{"type":"command_execution","command":"/bin/zsh -lc '.venv/bin/python -m pytest -q'"}}
+{"type":"item.completed","item":{"type":"command_execution","command":"/bin/zsh -lc '.venv/bin/python -m pytest -q'","exit_code":0}}
+{"type":"item.completed","item":{"type":"agent_message","text":"Added `travel_total()` to report.py ... All 3 project tests passed. ..."}}
+{"type":"turn.completed","usage":{"input_tokens":131742,"cached_input_tokens":108416,"cache_write_input_tokens":0,"output_tokens":524,"reasoning_output_tokens":24}}
+```
+
+A file change has no command, so the adapter names its `tool` event by the
+item's type, `file_change`.
 
 The adapter's `parse` turns each event into `Event`s of six kinds:
 

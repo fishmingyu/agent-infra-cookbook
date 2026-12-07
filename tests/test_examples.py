@@ -1459,11 +1459,13 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
     expected = [
         'turn 1: Add a travel total to report.py.',
         '  session: session-1',
-        '  message: I will add a travel total to report.py.',
-        '  tool: python -m pytest -q',
-        '  message: Added travel_total() to report.py; 12 tests pass.',
+        '  message: I’ll check how report.py calculates totals, then add the travel total and run the project tests.',
+        '  tool: cat report.py',
+        '  tool: file_change',
+        '  tool: .venv/bin/python -m pytest -q',
+        '  message: Added travel_total() to report.py. All 3 tests passed.',
         '  done',
-        '  -> completed, session session-1: Added travel_total() to report.py; 12 tests pass.',
+        '  -> completed, session session-1: Added travel_total() to report.py. All 3 tests passed.',
         'turn 2: Add a changelog line for it.',
         '  -> completed, session session-1 again, in a new process: CHANGELOG.md has a line for the travel total.',
         'turn 3: Preview the report in a browser.',
@@ -1478,7 +1480,7 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
         '  the host stops the old process and waits until it is no longer listed',
         '  recover() -> exited',
         'turn 6: What did you finish?',
-        '  -> completed, session session-1: The full suite passed before the stop: 12 tests.',
+        '  -> completed, session session-1: The full suite passed before the stop: 3 tests.',
         'turns in the log: completed, completed, interrupted, exited, exited, completed']
     stops = '  the old process is still listed, so the turn stays unknown and the example stops here'
     if printed[-1] == stops:  # on a host that collects no orphaned process the example ends after turn 5

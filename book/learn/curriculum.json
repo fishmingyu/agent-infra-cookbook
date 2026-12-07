@@ -6637,17 +6637,16 @@
         {
           "kind": "sketch",
           "figure": "harness-turn",
-          "title": "Turn",
-          "sub": "One prompt and the harness’s work on it",
-          "text": "A harness **runs only while it answers one prompt**. The next turn starts it again in **the same session**, so it still knows the turns before."
+          "title": "Non-Interactive Mode",
+          "sub": "A harness with no one at its terminal",
+          "text": "The orchestrator starts the harness with **one prompt**, and the harness prints each step as a **JSON event**. When the turn is done the process ends, and the next turn **resumes the session** by its id.",
+          "note": "The next turn: `codex exec -s workspace-write resume 01a24f61-528d… --json -`."
         },
         {
           "kind": "sketch",
           "figure": "turn-ends",
           "title": "How a Turn Ends",
-          "sub": "Only a final event says the work is done",
-          "text": "A process can exit with code 0 and no final event, so an exit says nothing. The orchestrator gives each turn one of **five statuses**, by what it saw.",
-          "note": "The orchestrator writes down each launch before it starts the harness, and each end after. A launch with no end is an **unknown** turn."
+          "text": "Only a **final event** says the work is done; a process can exit with code 0 without one. The orchestrator gives each turn one of **five statuses**, by what it saw. It records each turn’s start before launching it, so a start with no end means the orchestrator itself was stopped mid-turn, and the turn is **unknown**."
         },
         {
           "kind": "sketch",
@@ -6826,13 +6825,13 @@
       "group": "orchestration",
       "title": "Parallel Workers",
       "short": "Parallel Workers",
-      "summary": "Give each worker a checkout of its own and the files it may change.",
+      "summary": "Several harnesses changing one repository at once.",
       "resources": [
         {
           "kind": "sketch",
           "figure": "task-branches",
           "title": "Task and Worktree",
-          "sub": "One change for one worker, in a checkout of its own",
+          "sub": "What one worker is given",
           "text": "The orchestrator turns a request into **tasks**: each is one change for one worker, and names **the files that worker may write**. Its tools give each task a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
           "note": "`export` comes **after** the other three and starts from their commits. `main` is unchanged: the next part, Merge Queue, **brings the branches together**."
         },
@@ -6847,7 +6846,7 @@
           "kind": "sketch",
           "figure": "turn-check",
           "title": "After a Turn",
-          "sub": "Git lists what changed, and the task says what was allowed",
+          "sub": "Checking what a worker changed",
           "text": "A worktree does not stop a worker from editing any file in it. So after each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write."
         },
         {
@@ -7032,29 +7031,29 @@
           "kind": "sketch",
           "figure": "review-context",
           "title": "Review",
-          "sub": "Another harness reads the branch, in a session of its own",
-          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
+          "sub": "A second reading of a branch",
+          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** is another harness, in a session of its own: it starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
           "note": "The check passes on this branch. A review can stop what the check has no rule for."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
           "title": "Merge Queue",
-          "sub": "One candidate at a time, checked on the merged files",
+          "sub": "How the candidates are merged",
           "text": "The **merge queue** is a tool of the orchestrator, and takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
         },
         {
           "kind": "sketch",
           "figure": "back-prompt",
           "title": "Back to the Owner",
-          "sub": "What stopped a candidate is its owner’s next prompt",
-          "text": "The queue repairs nothing itself. A candidate that a station stops goes back to **the worker that wrote it**, in the same session, and then enters the stations again. The example allows **two tries**."
+          "sub": "When a station stops a candidate",
+          "text": "The queue repairs nothing itself. A candidate that a station stops goes back to **the worker that wrote it**: what stopped it is that worker’s next prompt, in the same session. Then it enters the stations again, up to **two tries** in the example."
         },
         {
           "kind": "sketch",
           "figure": "queue-branch",
           "title": "The Queue’s Branch",
-          "sub": "The queue merges on a branch of its own",
+          "sub": "Where the queue merges",
           "text": "`main` is checked out in Kim’s worktree, and git checks a branch out in **one worktree only**. So the queue has its own branch and worktree. `main` moves when Kim takes the queue’s branch into it."
         }
       ],
@@ -7163,7 +7162,7 @@
           "kind": "sketch",
           "figure": "ask-places",
           "title": "Park and Wake",
-          "sub": "A worker that waits holds nothing",
+          "sub": "When a worker waits for an answer",
           "text": "A task whose worker asked is **parked**: no process runs for it, and its place goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one place**.",
           "note": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
         }

@@ -12,7 +12,6 @@
   flex: none; width: 16px; height: 16px; background: currentColor;
   -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
 }
-.logo-book { --logo: url("mark.svg"); }
 
 /* A thing: its sign, its name, a few quiet words under the name. */
 .sk-node {
@@ -52,7 +51,13 @@
 .sk-pair.is-upright { grid-auto-flow: column; justify-content: center; gap: 14px; }
 
 /* Harness as a Worker: an orchestrator and its workers. */
-.sk-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; max-width: 640px; }
+/* A margin on the left holds the name of the row inside the orchestrator; the workers sit right of it. On the right
+   the orchestrator reaches past the last worker by its own inset, the border and padding round its tools. */
+.sk-parts {
+  --between: 12px; --margin: 80px; --inset: 19px; display: grid; gap: 0 var(--between); max-width: 728px;
+  grid-template-columns: var(--margin) repeat(3, minmax(0, 1fr)) calc(var(--inset) - var(--between));
+}
+.sk-orchestrator + .sk-parts-worker { grid-column-start: 2; }
 .sk-strip {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
   border-radius: var(--radius); background: var(--fig-you-pale);
@@ -62,20 +67,23 @@
 .sk-strip .sk-icon { color: var(--fig-you); }
 .sk-parts-you { grid-column: 1 / -1; display: grid; justify-items: center; gap: 4px; padding-bottom: 4px; }
 .sk-orchestrator {
-  grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px;
+  grid-column: 1 / -1; display: grid; gap: 6px; padding: 6px 10px 10px;
   border: 1px solid var(--fig-you-line); border-radius: var(--radius); background: var(--fig-you-pale);
 }
-.sk-orchestrator-head { display: flex; align-items: center; gap: 8px; padding: 0 6px; min-height: 28px; }
-.sk-orchestrator-head b, .sk-orchestrator-tools b { font-weight: 600; }
+.sk-orchestrator-head { display: flex; align-items: center; gap: 8px; padding: 0 6px; min-height: 24px; }
+.sk-tools-name { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.sk-orchestrator-head b, .sk-tools-name b { font-weight: 600; }
 .sk-orchestrator-head > .sk-icon { color: var(--fig-you); }
+/* The jobs line up with the workers: the name's column is the figure's margin less the two insets beside it, the
+   orchestrator's border and padding and this row's padding. */
 .sk-orchestrator-tools {
-  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 8px 8px 12px;
-  border-radius: var(--radius-sm); background: var(--fig-tool-pale);
+  display: grid; gap: var(--between); padding: 6px 8px; border-radius: var(--radius-sm);
+  grid-template-columns: calc(var(--margin) - var(--inset)) repeat(3, minmax(0, 1fr)); background: var(--fig-tool-pale);
 }
-.sk-orchestrator-tools > b { margin-right: auto; }
 .sk-orchestrator-tools :is(.part-mark, .sk-icon) { color: var(--fig-tool); }
-.sk-does {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+/* A job is as wide as its words, centred over its worker. */
+.sk-job {
+  justify-self: center; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
   border-radius: var(--radius-sm); background: var(--surface); font-size: var(--text-xs); white-space: nowrap;
 }
 .sk-parts-worker { display: grid; gap: 4px; padding-top: 4px; }
@@ -89,9 +97,9 @@
   font-size: var(--text-xs); color: var(--muted);
 }
 
-/* One turn, then the next: the orchestrator over the processes it starts, and its log under them. */
+/* One turn: what the orchestrator starts Codex with, and the events the process reports. */
 .sk-turns {
-  display: grid; grid-template-columns: minmax(0, 5fr) 112px minmax(0, 8fr); gap: 12px 0; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 6fr) 112px minmax(0, 7fr); gap: 12px 0; align-items: start;
   max-width: 960px;
 }
 .sk-turns > .sk-strip { grid-column: auto; }
@@ -109,28 +117,21 @@
 .sk-command code { font-size: var(--text-xs); white-space: nowrap; }
 .sk-turns > .sk-pair { padding: 14px 10px 0; gap: 14px; }
 .sk-process { border-radius: var(--radius); background: var(--fig-model-pale); overflow: hidden; }
-.sk-events { margin: 0; padding: 8px 14px 10px; list-style: none; display: grid; gap: 4px; }
-.sk-events li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 8px; }
-.sk-events li > small { font-size: var(--text-xs); color: var(--muted); }
+/* One bar for each event, in the order the harness printed them. */
+.sk-events { margin: 0; padding: 8px 12px 10px; list-style: none; display: grid; gap: 6px; }
+.sk-events li {
+  display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 32px;
+  padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface);
+}
+.sk-events li > small { font-family: var(--mono); font-size: var(--text-xs); color: var(--muted); }
+.sk-events li.is-more { display: block; min-height: 0; padding: 0 10px; background: none; color: var(--faint); line-height: 1; }
 .sk-events li > span { font-size: var(--text-xs); color: var(--ink); }
-.sk-events li.is-final { margin: 2px -8px 0; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--ok-pale); }
-.sk-events li.is-final > span { color: var(--ok); font-weight: 600; }
 .sk-prints { padding: 10px 14px 0; font-size: var(--text-xs); color: var(--faint); }
-.sk-exit {
-  display: flex; align-items: center; gap: 8px; padding: 7px 14px; font-size: var(--text-xs); color: var(--muted);
-  background: var(--fig-model-active);
-}
-.sk-kept {
-  display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: var(--text-xs); color: var(--muted);
-}
-.sk-kept .sk-icon { color: var(--fig-store); }
-.sk-idle { padding: 0 14px; font-size: var(--text-xs); color: var(--faint); }
-.sk-turns > .sk-keys { grid-column: 1 / -1; margin-top: 4px; }
+.sk-exit { padding: 0 14px 10px; font-size: var(--text-xs); color: var(--muted); }
 .sk-lane-name { display: inline-flex; align-items: center; gap: 8px; }
 .sk-lane-name b { font-weight: 600; }
 .sk-carry { align-self: start; padding: 0 10px; margin-top: 4px; }
 .sk-carry .sk-wire { color: var(--fig-store); }
-.sk-turns > .sk-keys b { font-weight: 600; color: var(--ink); }
 
 /* How a turn can end: a row for each, on one scale of time. */
 .sk-ends { display: grid; max-width: 960px; }

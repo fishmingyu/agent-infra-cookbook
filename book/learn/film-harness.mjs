@@ -17,15 +17,15 @@ export const HARNESS = {
   session: "session-1",
   turns: [
     { prompt: "Add a travel total to report.py.", status: "completed",
-      says: ["Added travel_total() to report.py; 12 tests pass."],
-      tool: "python -m pytest -q" },
+      says: ["Added travel_total() to report.py. All 3 tests passed."],
+      tool: ".venv/bin/python -m pytest -q" },
     { prompt: "Add a changelog line for it.", status: "completed",
       says: ["CHANGELOG.md has a line for the travel total."] },
     { prompt: "Preview the report in a browser.", status: "interrupted", tool: "python -m http.server 8000" },
     { prompt: "Run the full test suite.", status: "exited" },
     { prompt: "Run the full test suite again.", status: "unknown", tool: "python -m pytest", closed: "exited" },
     { prompt: "What did you finish?", status: "completed",
-      says: ["The full suite passed before the stop: 12 tests."] },
+      says: ["The full suite passed before the stop: 3 tests."] },
   ],
 };
 

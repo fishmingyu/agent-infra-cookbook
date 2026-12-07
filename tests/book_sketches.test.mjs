@@ -39,39 +39,47 @@ test("the five lessons are sections with a picture each, and every picture is us
     assert.equal(markup.match(/class="resource-sketch"/g).length, lesson(id).resources.length);
   }
   for (const block of blocks) {
-    // A heading, a line beside it, a sentence that leads to the picture, and the picture with words for it.
-    for (const key of ["title", "sub", "text"]) assert.ok(block[key], `${block.figure}: ${key}`);
+    // A heading, a sentence that leads to the picture, and the picture with words for it. The line beside the heading
+    // is left out when all it could say is what the sentence says.
+    for (const key of ["title", "text"]) assert.ok(block[key], `${block.figure}: ${key}`);
     assert.match(sketchMarkup(block), /<div class="sk" data-sketch="[a-z-]+" role="img" aria-label="[^"]{60,}">/);
   }
 });
 
-test("a turn's five endings are the driver's statuses, and the turn's picture is the Codex adapter's", () => {
+test("a turn's five endings are the driver's statuses, and the turns' pictures are the Codex adapter's", () => {
   const driver = read("agent/ext/orchestration/harness.py");
   assert.deepEqual(ENDINGS, ["completed", "failed", "interrupted", "exited", "unknown"]);
   for (const status of ENDINGS) assert.ok(driver.includes(`"${status}"`), status);
   // The commands of the turn's picture are the Codex adapter's, and its events are named as the driver names them.
   const argv = '[self.command, "exec", *self.args, *(["resume", resume] if resume else []), "--json", "-"]';
   assert.ok(driver.includes(argv));
-  const turn = sketchMarkup(lesson("harness").resources[1]);
-  assert.match(turn, /<code>codex exec --json -<\/code>/);
-  assert.match(turn, /<code>codex exec resume <mark>01a2…<\/mark> --json -<\/code>/);
-  for (const kind of ["session", "message", "tool"]) {
-    assert.ok(driver.includes(`Event("${kind}"`) && turn.includes(`<small>${kind}</small>`), kind);
-  }
-  assert.ok(driver.includes("final event") && turn.includes("<small>final event</small><span>success</span>"));
-  // The two turns are the example's first two: their prompts, and what the harness said and ran in them.
+  const section = lesson("harness").resources[1];
+  const turn = sketchMarkup(section);
+  assert.match(turn, /<code>codex exec -s workspace-write --json -<\/code>/);
+  assert.match(turn, /<small>thread\.started<\/small><span><mark>01a24f61-528d…<\/mark><\/span>/);
+  // The next turn resumes the session by the id the first one reported, in the note under the picture.
+  assert.ok(section.note.includes("`codex exec -s workspace-write resume 01a24f61-528d… --json -`"));
+  assert.ok(TURNS[1].command.includes("codex exec -s workspace-write resume <mark>01a24f61-528d…</mark> --json -"));
+  // The events are named as Codex names them: the types the adapter reads, and the items the example prints.
   const example = read("examples/76_drive_harness.py");
+  for (const kind of ["thread.started", "agent_message", "turn.completed"]) {
+    assert.ok(driver.includes(`"${kind}"`) && turn.includes(`<small>${kind}</small>`), kind);
+  }
+  for (const kind of ["command_execution", "file_change"]) {
+    assert.ok(example.includes(`"${kind}"`) && turn.includes(`<small>${kind}</small>`), kind);
+  }
+  // The two turns are the example's first two: their prompts, and what the harness said and ran in them.
   // The lesson also lists the example whose worker is this book's own agent.
   assert.deepEqual(lesson("harness").moreExamples.map((more) => more.example), ["uv run python -m examples.82_own_agent_worker"]);
   const lines = printed("test_drive_harness_example");
-  for (const { prompt, events } of TURNS) {
+  for (const { prompt, events = [] } of TURNS) {
     assert.ok(lines.some((line) => line.endsWith(prompt)), prompt);
-    for (const [kind, carried] of events.filter(([kind]) => kind === "message" || kind === "tool")) {
-      assert.ok(example.includes(carried.replace(/^“|”$|<\/?code>/g, "")), `${kind}: ${carried}`);
+    for (const [kind, carried] of events.filter(([kind]) => kind === "agent_message" || kind === "command_execution")) {
+      // A message cut short with "…" is checked up to the cut.
+      const said = carried.replace(/^“|”$|<\/?code>/g, "").split(" … ")[0];
+      assert.ok(example.includes(said), `${kind}: ${said}`);
     }
   }
-  // The session id reaches the second turn through the orchestrator, which no line from Codex to Codex skips.
-  assert.match(turn, /keeps the session id <mark>01a2…<\/mark>/);
   assert.doesNotMatch(turn, /sk-carry|Log/);
 });
 
