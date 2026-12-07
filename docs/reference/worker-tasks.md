@@ -25,7 +25,10 @@ relative to the repository's root with `/` between parts. `*` also crosses
 `/`, so `tests/*` covers `tests/unit/test_a.py`. Two patterns that cover the
 same file are not found; only the same entry in two tasks is.
 
-Tasks made in Python are not checked.
+`listed_tasks(listed, file)` makes the same checks on a list that is already
+read, such as the one a model wrote as a
+[tool's arguments](orchestrator-agent.md#run_tasks); `file` names the list in the
+errors. Tasks made in Python are not checked.
 
 ## run_tasks
 
@@ -34,7 +37,7 @@ returns `{name: Result}` in the order of `tasks`.
 
 | Argument | Default | Contract |
 | --- | --- | --- |
-| `tasks` | | the tasks, in the order they start as places and `after` allow |
+| `tasks` | | the tasks, in the order they start as slots and `after` allow |
 | `repo` | | a git repository; each task starts from the commit it has checked out when the call begins |
 | `root` | | the directory under which each task's worktree is made, as `root/<name>`; a relative one is read from the directory of the call |
 | `worker` | | `worker(task, directory)` returns the `Worker` for a task; called once for a task, and once more for each question its worker is sent, in the calling thread |
@@ -92,7 +95,7 @@ task and no other.
 ## A question for another task's worker
 
 With `asks`, an open ask of a parked task whose `to` is the name of a task
-that is done is sent to that task's worker when a place is free, before a new
+that is done is sent to that task's worker when a slot is free, before a new
 task starts: the prompt is `The worker <worker> asks you: <question>`,
 followed by `Answer in your reply. Change no file.`, and the turn resumes the
 worker's session. One question is one turn, and a worker answers one at a
