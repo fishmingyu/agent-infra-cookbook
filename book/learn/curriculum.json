@@ -7095,7 +7095,7 @@
       },
       "codeFolds": [],
       "doc": "docs/phase27-orchestration.md",
-      "example": "uv run python -m examples.79_merge_queue",
+      "example": "uv run python -m examples.78_merge_queue",
       "reading": [
         {
           "source": "X",
@@ -7261,7 +7261,7 @@
         ]
       ],
       "doc": "docs/phase27-orchestration.md",
-      "example": "uv run python -m examples.78_call_orchestrator",
+      "example": "uv run python -m examples.79_call_orchestrator",
       "reading": [
         {
           "source": "Orca",
@@ -7367,7 +7367,7 @@
       },
       "codeFolds": [],
       "doc": "docs/phase27-orchestration.md",
-      "example": "uv run python -m examples.80_switch_harnesses",
+      "example": "uv run python -m examples.81_switch_harnesses",
       "reading": [
         {
           "source": "T3 Code",

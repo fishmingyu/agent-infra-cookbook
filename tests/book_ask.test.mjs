@@ -1,4 +1,4 @@
-// Ask and Wake plays examples/78_call_orchestrator.py: three tasks, one harness at a time, two workers that
+// Ask and Wake plays examples/79_call_orchestrator.py: three tasks, one harness at a time, two workers that
 // ask and are parked. The questions, the answers and what the film's workers say are checked here against the
 // example's script, and the order of its steps against the lines tests/test_examples.py pins as its output.
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { ASK } from "../book/learn/film-ask.mjs";
 import { events } from "../book/learn/films.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const example = read("examples/78_call_orchestrator.py");
+const example = read("examples/79_call_orchestrator.py");
 const pinned = read("tests/test_examples.py");
 const asking = ASK.tasks.filter((task) => task.question);
 

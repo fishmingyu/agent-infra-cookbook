@@ -10,7 +10,7 @@ const SWITCH_CODE = [
   "record.append(question, turn.answer)",
 ];
 
-// examples/80_switch_harnesses.py: six questions in one conversation, the fifth put to another harness. The
+// examples/81_switch_harnesses.py: six questions in one conversation, the fifth put to another harness. The
 // questions, the answers, what each prompt carried and its size are the example's own (SWITCH in sketches.mjs).
 const NAME = { claude: "Claude Code", codex: "Codex" };
 export const LIMIT = 400;

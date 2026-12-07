@@ -11,7 +11,7 @@ const INTEGRATE_CODE = [
   "    # after `tries` entries: held",
 ];
 
-// examples/79_merge_queue.py: three branches that each pass Kim's check alone, taken through a merge queue with a
+// examples/78_merge_queue.py: three branches that each pass Kim's check alone, taken through a merge queue with a
 // reviewer. What the reviewer answers, what each owner says in its second turn, the check's output and the order of
 // the steps are the example's own.
 export const QUEUE = {

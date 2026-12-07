@@ -221,7 +221,7 @@ not choose where its next request is sent. The API key and every other setting
 come from the environment the worker passes on.
 
 ```bash
-uv run python -m examples.81_own_agent_worker
+uv run python -m examples.82_own_agent_worker
 ```
 
 ```text
@@ -565,7 +565,7 @@ wrote it, with what stopped it as the prompt.
 ### Run it offline
 
 ```bash
-uv run python -m examples.79_merge_queue
+uv run python -m examples.78_merge_queue
 ```
 
 ```text
@@ -733,7 +733,7 @@ the answer as its prompt.
 ### Run it offline
 
 ```bash
-uv run python -m examples.78_call_orchestrator
+uv run python -m examples.79_call_orchestrator
 ```
 
 ```text
@@ -863,7 +863,7 @@ raises `ValueError`.
 ### A question for another worker
 
 ```bash
-uv run python -m examples.82_ask_a_worker
+uv run python -m examples.80_ask_a_worker
 ```
 
 ```text
@@ -938,7 +938,7 @@ question.
 ### Run it offline
 
 ```bash
-uv run python -m examples.80_switch_harnesses
+uv run python -m examples.81_switch_harnesses
 ```
 
 ```text
@@ -1260,20 +1260,20 @@ prints the session id last, after a turn that succeeded.
 
 Read [harness.py](../agent/ext/orchestration/harness.py) for the
 implementation, [76_drive_harness.py](../examples/76_drive_harness.py) and
-[81_own_agent_worker.py](../examples/81_own_agent_worker.py) for the
+[82_own_agent_worker.py](../examples/82_own_agent_worker.py) for the
 examples and [test_harness_driver.py](../tests/test_harness_driver.py) for the
 contract. For the tasks, read
 [tasks.py](../agent/ext/orchestration/tasks.py),
 [77_isolate_workers.py](../examples/77_isolate_workers.py) and
 [test_harness_tasks.py](../tests/test_harness_tasks.py). For a worker's
 questions, read [ask.py](../agent/ext/orchestration/ask.py),
-[78_call_orchestrator.py](../examples/78_call_orchestrator.py),
-[82_ask_a_worker.py](../examples/82_ask_a_worker.py) and
+[79_call_orchestrator.py](../examples/79_call_orchestrator.py),
+[80_ask_a_worker.py](../examples/80_ask_a_worker.py) and
 [test_harness_asks.py](../tests/test_harness_asks.py). For the merge queue,
 read [integrate.py](../agent/ext/orchestration/integrate.py),
-[79_merge_queue.py](../examples/79_merge_queue.py) and
+[78_merge_queue.py](../examples/78_merge_queue.py) and
 [test_harness_integrate.py](../tests/test_harness_integrate.py). For a
 conversation between harnesses, read
 [conversation.py](../agent/ext/orchestration/conversation.py),
-[80_switch_harnesses.py](../examples/80_switch_harnesses.py) and
+[81_switch_harnesses.py](../examples/81_switch_harnesses.py) and
 [test_harness_conversation.py](../tests/test_harness_conversation.py).

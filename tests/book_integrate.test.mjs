@@ -1,4 +1,4 @@
-// Merge Queue plays examples/79_merge_queue.py and Cross-Harness Conversation plays examples/80_switch_harnesses.py.
+// Merge Queue plays examples/78_merge_queue.py and Cross-Harness Conversation plays examples/81_switch_harnesses.py.
 // What the films' reviewer and owners say, and the order of their steps, are checked here against the examples'
 // scripts and against the lines tests/test_examples.py pins as their output.
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ const printed = (name) => pinned.slice(pinned.indexOf(`def ${name}`)).split("\n\
   .map((line) => line.trim().replace(/^\[?['"]|['"],?\]?$/g, "").trim());
 
 test("the queue's film says what the example's reviewer and owners say, and moves in the order it prints", () => {
-  const example = read("examples/79_merge_queue.py");
+  const example = read("examples/78_merge_queue.py");
   assert.match(example, new RegExp(`^TRIES = ${QUEUE.tries}\\b`, "m"));
   assert.ok(example.includes(`-B check.py`) && QUEUE.check === "python -B check.py");
   for (const task of QUEUE.candidates) {
@@ -72,7 +72,7 @@ test("the conversation's film sends each harness what the example sends it, and 
       && line.includes(carries.replace(", then the question", ""))), `turn ${number}`);
   }
   assert.ok(labels.includes("missed: turns 1, 2, 3, 4 · kept: turns 2, 3, 4"));
-  assert.ok(read("examples/80_switch_harnesses.py").includes(`LIMIT = ${LIMIT}`));
+  assert.ok(read("examples/81_switch_harnesses.py").includes(`LIMIT = ${LIMIT}`));
   assert.ok(run.events.some((event) => event.note.includes(`${SWITCH_COLD} characters`)));
   for (const [label, verb] of [["Claude Code starts session-1", "claude starts session-1"], ["Codex starts session-2", "codex starts session-2"],
     ["Claude Code resumes session-1", "claude resumes session-1"]]) {
