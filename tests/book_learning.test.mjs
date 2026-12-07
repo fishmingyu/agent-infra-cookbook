@@ -259,13 +259,18 @@ test("every lesson names one to five pages from elsewhere: whose it is, its poin
   // reads and sets beside this runtime.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com",
-    "huggingface.co", "blog.cloudflare.com", "claude.com"];
+    "huggingface.co", "blog.cloudflare.com", "claude.com",
+    // Posts by people who build orchestrators. A post cannot be pinned to a version, so its link is the post.
+    "x.com", "www.reddit.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg. LangSmith, LangChain's platform, takes its mark.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
     "OpenAI Agents SDK": "openai", OpenAI: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
     LangGraph: "langgraph", LangSmith: "langchain", "Claude API": "claude", "OpenAI API": "openai",
-    "Hugging Face": "huggingface", Cloudflare: "cloudflare" };
+    "Hugging Face": "huggingface", Cloudflare: "cloudflare", Symphony: "openai",
+    // A project known by its repository takes the GitHub mark; a post takes its site's.
+    "Agent Client Protocol": "github", "Gas Town": "github", "Orchestrator.inc": "github", Orca: "github", Paseo: "github",
+    "T3 Code": "github", X: "x", Reddit: "reddit" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);

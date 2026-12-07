@@ -531,11 +531,21 @@ const LOGO = {
   LangSmith: "langchain",
   "Hugging Face": "huggingface",
   Cloudflare: "cloudflare",
+  Symphony: "openai",
+  "Agent Client Protocol": "github",
+  "Gas Town": "github",
+  "Orchestrator.inc": "github",
+  Orca: "github",
+  Paseo: "github",
+  "T3 Code": "github",
+  X: "x",
+  Reddit: "reddit",
 };
 
-// One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
-// starts with that agent's mark. The title's last word and the link's icon never part, so a title that wraps ends
-// on its icon and never leaves it alone at the line's end.
+// One thing to go on to: its title is the link, and one line under it says what it is. A page starts with its
+// source's mark: an agent's or a provider's, GitHub's for a project known by its repository, the site's for a post.
+// The title's last word and the link's icon never part, so a title that wraps ends on its icon and never leaves it
+// alone at the line's end.
 const moreEntry = (href, title, note, source = "") => {
   const words = title.split(" ");
   const last = words.pop();

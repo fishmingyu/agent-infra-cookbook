@@ -1299,6 +1299,15 @@ button.lesson-step:hover { background: var(--hover); }
 .logo-cloudflare {
   --logo: url("logo-cloudflare.svg");
 }
+.logo-github {
+  --logo: url("logo-github.svg");
+}
+.logo-x {
+  --logo: url("logo-x.svg");
+}
+.logo-reddit {
+  --logo: url("logo-reddit.svg");
+}
 .more-list span {
   font-size: var(--text-sm);
   line-height: 1.45;
