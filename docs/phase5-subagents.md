@@ -353,6 +353,20 @@ given when the input was accepted and the consent configured now; current
 guards and approval of the exact call still apply. Closing a subtree does not
 prove that its external effects stopped.
 
+## Where a child's history is stored
+
+| | The child's own history | What the parent's history holds | Which children exist |
+| --- | --- | --- | --- |
+| `Subagents` | An in-memory `JSONSession`, copied into its record in `delivered` once reported; lost when the process exits | The `wait_agent` or `check_agent` result, or a `notice` | In memory only |
+| `ChildJournal` | One `DurableSession` file per child, in the journal's `.children` directory | A `notice` whose `child_event` metadata names the outbox entry | `child_members` and `child_inputs` in the journal's database |
+| `ChildTree` | The same, under the ChildJournal of the member that created it | A `notice`, in the session that `tree_inputs` names for that input | `tree_members` in `tree.sqlite`, with a `parent` column |
+
+Every child's history is linear. The only stored tree of messages is the root's
+[BranchJournal](reference/branches.md), whose forks share a prefix, and no
+child's message becomes a node in it. The child tree's
+[files on disk](reference/child-tree.md#is-the-tree-one-database) show where
+each part lives after example 39.
+
 ## Boundaries
 
 - Children are threads in one process. A request in progress cannot be stopped,
