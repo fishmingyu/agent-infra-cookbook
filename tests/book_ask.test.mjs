@@ -14,8 +14,11 @@ const asking = ASK.tasks.filter((task) => task.question);
 
 test("the film's tasks, their questions, the answers and what their workers say are the example's", () => {
   assert.ok(example.includes(`cap=${ASK.cap},`));
+  // Each task may write its directory and its tests, in the order the film's tasks come.
+  assert.ok(example.includes('"writes": [f"{kind}/*", f"tests/test_{kind}.py"]'));
+  const kinds = ASK.tasks.map((task) => `"${task.name.replace("-total", "")}"`).join(", ");
+  assert.ok(example.includes(`for kind in (${kinds})]`), kinds);
   for (const task of ASK.tasks) {
-    assert.ok(example.includes(`"name": "${task.name}"`) && example.includes(`"writes": ["${task.writes}"]`), task.name);
     for (const text of task.says) assert.ok(example.includes(`says("${text}")`), text);
   }
   assert.deepEqual(asking.map((task) => task.name), ["travel-total", "meals-total"]);

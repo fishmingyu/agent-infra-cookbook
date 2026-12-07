@@ -158,12 +158,14 @@ const driveWays = () => panels("ways", [
 
 // ---- Parallel Workers -------------------------------------------------------------------------------------------
 
-// The four tasks of examples/77_isolate_workers.py: the file each may write, and the tasks it comes after.
+// The four tasks of examples/77_isolate_workers.py: the paths each may write, a directory and its tests, and the
+// tasks it comes after.
+const owns = (name) => [`${name}/*`, `tests/test_${name}.py`];
 export const TASKS = [
-  { name: "travel-total", writes: "travel.py" },
-  { name: "meals-total", writes: "meals.py" },
-  { name: "lodging-total", writes: "lodging.py" },
-  { name: "export", writes: "export.py", after: ["travel-total", "meals-total", "lodging-total"] },
+  { name: "travel-total", writes: owns("travel") },
+  { name: "meals-total", writes: owns("meals") },
+  { name: "lodging-total", writes: owns("lodging") },
+  { name: "export", writes: owns("export"), after: ["travel-total", "meals-total", "lodging-total"] },
 ];
 // The branches as git draws them: every task's branch leaves Kim's commit on main, and the branch of a task that
 // comes after others starts from their commits, on lines drawn lighter than a branch's own. Main runs on to the
@@ -189,14 +191,16 @@ function branchGraph() {
 }
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
   under}</small></span></span>`;
-const fileName = (name, tone = "") => `<span class="sk-file${tone ? ` is-${tone}` : ""}">${icon("file", 14)}<code>${name}</code></span>`;
+// A file, or a directory when the name ends in a slash or a pattern for what is in one.
+const fileName = (name, tone = "") => `<span class="sk-file${tone ? ` is-${tone}` : ""}">${
+  icon(/\/\*?$/.test(name) ? "folder" : "file", 14)}<code>${name}</code></span>`;
 const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.length + 1}">
   <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Its task may write</span>
   ${branchName("main", "Kim’s own checkout")}
   <div class="sk-graph-cell">${branchGraph()}</div>
   <span class="sk-writes">${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task</small></span>
   ${TASKS.map((task) => `${branchName(task.name, `<code>worktrees/${task.name}</code>`)}
-  <span class="sk-writes">${fileName(task.writes)}${task.after ? `<small>after the three above</small>` : ""}</span>`).join("")}
+  <span class="sk-writes">${task.writes.map((path) => fileName(path)).join("")}</span>`).join("")}
 </div>`;
 
 // Tasks over time, a row each. A segment is [from, to, kind, words, sign]: a `run` is a turn, a harness at work; a
@@ -237,17 +241,19 @@ const workerCap = () => schedule("cap", 14, CAP_RUN, null, [
 
 // What git lists after a turn, each path beside the verdict the task's `writes` gives it, and what follows.
 const changedPath = (name, allowed) => `<li class="is-${allowed ? "ok" : "bad"}">${icon(allowed ? "check" : "cross", 12)}<code>${
-  name}</code><span>${allowed ? "its file" : "not its file"}</span></li>`;
+  name}</code><span>${allowed ? "it may write" : "it may not write"}</span></li>`;
 const checked = (turn, paths, tone, verdict, follows) => `<div class="sk-checked">
   <h3>After turn ${turn}, git lists</h3><ul>${paths.map(([name, allowed]) => changedPath(name, allowed)).join("")}</ul>
   ${wire("down")}<div class="sk-verdict is-${tone}"><b>${verdict}</b><span>${emphasis(follows)}</span></div></div>`;
 const turnCheck = () => `<div class="sk-check">
-  <div class="sk-allowed"><h3>The task</h3><span class="sk-task"><b>meals-total</b><small>may write</small>${fileName("meals.py")}</span>
+  <div class="sk-allowed"><h3>The task</h3><span class="sk-task"><b>meals-total</b><small>may write</small>${
+    TASKS[1].writes.map((path) => fileName(path)).join("")}</span>
     <p>${emphasis("Its worker also edits `FORMAT.md` in its first turn.")}</p></div>
-  ${checked(1, [["FORMAT.md", false], ["meals.py", true]], "back", "sent back",
+  ${checked(1, [["FORMAT.md", false], ["meals/total.py", true], ["tests/test_meals.py", true]], "back", "sent back",
     "The next prompt names `FORMAT.md`, in the same session.")}
   <span class="sk-carry">${wire("right", "turn 2")}</span>
-  ${checked(2, [["meals.py", true]], "ok", "done", "`meals.py` is committed on the branch `meals-total`.")}
+  ${checked(2, [["meals/total.py", true], ["tests/test_meals.py", true]], "ok", "done",
+    "Both are committed on the branch `meals-total`.")}
   <div class="sk-others"><span><b>refused</b> A path outside, and no try left: nothing is committed, and a person reads the worktree.</span>
     <span><b>failed</b> The turn did not complete: no paths are compared.</span></div></div>`;
 
@@ -258,19 +264,19 @@ const shared = (words) => `<span class="sk-shared">${words}</span>`;
 const isolationTiers = () => panels("tiers", [
   { title: "One checkout, paths locked",
     picture: `<div class="sk-tier"><div class="sk-minis">${mini("A")}${mini("B")}</div>
-      <div class="sk-checkout"><span class="sk-frame-name">${icon("folder", 14)}one checkout</span>${held("travel.py", "A")}${
-      held("meals.py", "B")}</div></div>`,
+      <div class="sk-checkout"><span class="sk-frame-name">${icon("folder", 14)}one checkout</span>${held("travel/", "A")}${
+      held("meals/", "B")}</div></div>`,
     gain: "**Nothing to copy.** A lock keeps two workers off one file.",
     cost: "**Every file is shared.** One worker’s tests read the other’s half-made change." },
   { title: "A worktree each", built: true,
-    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A", fileName("travel.py"), `<small>${icon("branch", 12)}travel-total</small>`)}${
-      mini("B", fileName("meals.py"), `<small>${icon("branch", 12)}meals-total</small>`)}</div>${
+    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A", fileName("travel/"), `<small>${icon("branch", 12)}travel-total</small>`)}${
+      mini("B", fileName("meals/"), `<small>${icon("branch", 12)}meals-total</small>`)}</div>${
       shared("one host: ports · caches · credentials")}</div>`,
     gain: "**Files and a branch for each worker**, in one history.",
     cost: "**The host is shared:** ports, databases, caches, the credentials in the home directory." },
   { title: "A container each",
-    picture: `<div class="sk-tier"><div class="sk-minis is-boxed">${mini("A", fileName("travel.py"), `<small>its own ports</small>`)}${
-      mini("B", fileName("meals.py"), `<small>its own ports</small>`)}</div>${shared("one host")}</div>`,
+    picture: `<div class="sk-tier"><div class="sk-minis is-boxed">${mini("A", fileName("travel/"), `<small>its own ports</small>`)}${
+      mini("B", fileName("meals/"), `<small>its own ports</small>`)}</div>${shared("one host")}</div>`,
     gain: "**Processes and ports apart too.** A worker breaks only its own.",
     cost: "**An image to build and start** for each worker." },
 ]);
@@ -360,7 +366,7 @@ const reviewContext = () => `<div class="sk-review">
     ${holds("Its session holds", ["the task", "the files it read", "what it tried", "its own answer"])}</div>
   <div class="sk-review-wire">${wire("right", "wrote")}</div>
   <div class="sk-review-branch"><span class="sk-rows-branch">${icon("branch", 14)}<b>travel-total</b></span>
-    <div class="sk-code">${fileName("travel.py")}<code>sum(row['amount'] for row in rows</code>
+    <div class="sk-code">${fileName("travel/total.py")}<code>sum(row['amount'] for row in rows</code>
       <code>    if row['kind'] == 'travel' <mark class="is-bad">and row['amount'] &gt; 0</mark>)</code></div>
     <span class="sk-review-check">${verdict(true, "check.py passes")}<small>420 is not above ${HELD}</small></span></div>
   <div class="sk-review-wire">${wire("right", "reads")}</div>
@@ -522,15 +528,16 @@ const SKETCHES = {
   "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; a native SDK or app "
     + "server; the Agent Client Protocol; and a terminal.", driveWays],
   "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
-    + "them. Each task has a branch and a worktree of its name: travel-total may write travel.py, meals-total meals.py "
-    + "and lodging-total lodging.py. The branch export starts from the commits of those three, and its worker then writes "
-    + "export.py. Nothing is merged into main.", taskBranches],
+    + "them. Each task has a branch and a worktree of its name, and may write a directory and its test: travel-total "
+    + "travel/ and tests/test_travel.py, and meals-total and lodging-total the same for theirs. The branch export starts "
+    + "from the commits of those three, and its worker then writes export/ and its test. Nothing is merged into main.",
+  taskBranches],
   "worker-cap": ["Four tasks with two places. travel-total and meals-total start; lodging-total waits for a place and "
     + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn; "
     + "export waits for the other three. Two harnesses run until lodging-total is committed, then one.", workerCap],
-  "turn-check": ["The task meals-total may write meals.py. After its first turn git lists FORMAT.md, which is not its "
-    + "file, and meals.py: the task is sent back. After its second turn git lists meals.py alone: the task is done and "
-    + "the file committed. A task with a path outside and no try left is refused; one whose turn did not complete "
+  "turn-check": ["The task meals-total may write meals/ and tests/test_meals.py. After its first turn git lists "
+    + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
+    + "two paths alone: the task is done and they are committed. A task with a path outside and no try left is refused; one whose turn did not complete "
     + "has failed.", turnCheck],
   "isolation-tiers": ["Three ways to keep workers apart: one checkout with locked paths; a worktree each, which this "
     + "lesson builds; and a container each.", isolationTiers],

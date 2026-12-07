@@ -453,29 +453,31 @@ same order on every run.
 ```text
 Kim: Add totals for travel, meals and lodging, and an export.
 the agent calls run_tasks with 4 tasks:
-task travel-total: writes travel.py
-task meals-total: writes meals.py
-task lodging-total: writes lodging.py
-task export: writes export.py; after travel-total, meals-total, lodging-total
+task travel-total: writes travel/*, tests/test_travel.py
+task meals-total: writes meals/*, tests/test_meals.py
+task lodging-total: writes lodging/*, tests/test_lodging.py
+task export: writes export/*, tests/test_export.py; after travel-total, meals-total, lodging-total
 start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running
 start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running
-done travel-total in 1 turn: travel.py committed on its branch
+done travel-total in 1 turn: tests/test_travel.py, travel/total.py committed on its branch
 start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 running
-back to meals-total: it changed FORMAT.md, which is not its file
-done lodging-total in 1 turn: lodging.py committed on its branch
-done meals-total in 2 turns: meals.py committed on its branch
+back to meals-total: it changed FORMAT.md, outside what its task may write
+done lodging-total in 1 turn: lodging/total.py, tests/test_lodging.py committed on its branch
+done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch
 start export in worktrees/export, on branch export: 1 of 2 running
-done export in 1 turn: export.py committed on its branch
+done export in 1 turn: export/totals.py, tests/test_export.py committed on its branch
 run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn, export done in 1 turn
 the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, the others one.
-in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py
+in export's worktree: FORMAT.md, export/, lodging/, meals/, report.py, tests/, travel/
 in Kim's own checkout, on main: FORMAT.md, report.py
 run again on the same record: travel-total done, meals-total done, lodging-total done, export done
 ```
 
 The agent wrote the four tasks; everything between its call and what the call
 returned is the tool's code, with no model in it. Lodging waits for a place: two harnesses run at a
-time. Meals also rewrote
+time. Each task may write a
+directory and its tests, as `travel/*` and `tests/test_travel.py`; a pattern
+covers every path under the directory. Meals also rewrote
 `FORMAT.md`, the column names every task reads and none may write, so the
 task went back to its worker, in the same session, and was done on the second
 turn. Export started after the other three, from their branches merged, and
@@ -488,9 +490,10 @@ harness starts.
 
 ```json
 {"tasks": [
-  {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
-  {"name": "export", "prompt": "Add export.py, which prints the totals.", "writes": ["export.py"],
-   "after": ["travel-total"]}
+  {"name": "travel-total", "prompt": "Add travel_total(rows) in travel/, with its tests.",
+   "writes": ["travel/*", "tests/test_travel.py"]},
+  {"name": "export", "prompt": "Add export/, which prints the totals, with its tests.",
+   "writes": ["export/*", "tests/test_export.py"], "after": ["travel-total"]}
 ]}
 ```
 
@@ -645,7 +648,7 @@ meals-total: 2 turns, the second resumes session-3 with the prompt:
   The branch queue holds what was merged before yours. Fix your part of it.
 5 reviews, 5 of them in a new session; the first begins:
   Review the branch travel-total, which is checked out here. Its task was:
-  Fill in travel_total(rows) in travel.py.
+  Fill in travel_total(rows) in travel/, with its tests.
 ```
 
 Kim spoke twice, and the agent called one tool each time: `run_tasks` for the

@@ -22,11 +22,11 @@ export const QUEUE = {
   check: "python -B check.py",
   failure: "the totals count 1100 and the rows hold 1070",
   candidates: [
-    { name: "travel-total", writes: "travel.py", fixed: "travel_total() counts the refund now.",
+    { name: "travel-total", fixed: "travel_total() counts the refund now.",
       reviews: ["reject: travel_total() skips the refund, a travel row with a negative amount.",
         "approve: every travel row is counted."] },
-    { name: "lodging-total", writes: "lodging.py", reviews: ["approve: every lodging row is counted."] },
-    { name: "meals-total", writes: "meals.py", fixed: "meals_total() leaves the hotel breakfast to lodging.",
+    { name: "lodging-total", reviews: ["approve: every lodging row is counted."] },
+    { name: "meals-total", fixed: "meals_total() leaves the hotel breakfast to lodging.",
       reviews: ["approve: the meals rows are counted.", "approve: only the meals rows are counted."] },
   ],
 };
@@ -97,7 +97,7 @@ function integrateFilm() {
   f.event("loop", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
 
   f.phase("Back", "What stopped a candidate is its owner’s next prompt. After the last try, a person decides.");
-  back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals.py.");
+  back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals/.");
   fixes(meals, "The owner knows why it counted the breakfast, and takes it out.");
   review(meals, "Its turn is committed on its branch, and it enters the stations again, from the first.");
   answers(meals, 1, "Approved.");

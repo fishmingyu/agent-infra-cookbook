@@ -1,6 +1,7 @@
 // Parallel Workers plays examples/77_isolate_workers.py: four tasks, a worktree each, two harnesses at a time. What
-// the film's workers say, the file one of them should not have touched and the order the tasks end in are checked
-// here against the example's script and against the lines tests/test_examples.py pins as its output.
+// the film's workers say, the paths they may write and change, the file one of them should not have touched and the
+// order the tasks end in are checked here against the example's script and against the lines tests/test_examples.py
+// pins as its output.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,10 +16,11 @@ test("the film's tasks, their files and what their workers say are the example's
   assert.ok(example.includes(`CAP = ${WORKERS.cap}`));
   for (const task of WORKERS.tasks) {
     const after = task.after ? `; after ${task.after.join(", ")}` : "";
-    assert.ok(pinned.includes(`'task ${task.name}: writes ${task.writes}${after}'`), task.name);
+    assert.ok(pinned.includes(`'task ${task.name}: writes ${task.writes.join(", ")}${after}'`), task.name);
+    assert.ok(pinned.includes(`: ${task.changed.join(", ")} committed on its branch'`), task.name);
     for (const text of task.says) assert.ok(example.includes(`says("${text}")`), text);
   }
-  assert.ok(pinned.includes(`'back to meals-total: it changed ${WORKERS.contract}, which is not its file'`));
+  assert.ok(pinned.includes(`'back to meals-total: it changed ${WORKERS.contract}, outside what its task may write'`));
   // The run starts from what Kim says and ends with the first sentence the orchestrator answers her.
   assert.ok(example.includes(`SAID = "${WORKERS.said}"`) && example.includes(`TOLD = "${WORKERS.told} `));
   const run = events("workers").events;

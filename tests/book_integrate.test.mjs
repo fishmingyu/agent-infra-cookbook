@@ -18,8 +18,11 @@ test("the queue's film says what the example's reviewer and owners say, and move
   const example = read("examples/78_merge_queue.py");
   assert.match(example, new RegExp(`^TRIES = ${QUEUE.tries}\\b`, "m"));
   assert.ok(example.includes(`-B check.py`) && QUEUE.check === "python -B check.py");
+  // Each task may write its directory and its tests, in the order the candidates come.
+  assert.ok(example.includes('"writes": [f"{kind}/*", f"tests/test_{kind}.py"]'));
+  const kinds = QUEUE.candidates.map((task) => `"${task.name.replace("-total", "")}"`).join(", ");
+  assert.ok(example.includes(`for kind in (${kinds})]`), kinds);
   for (const task of QUEUE.candidates) {
-    assert.ok(example.includes(`{"name": "${task.name}"`) && example.includes(`"writes": ["${task.writes}"]`), task.name);
     for (const answer of task.reviews) assert.ok(example.includes(`"${answer}"`), answer);
     if (task.fixed) assert.ok(example.includes(`says("${task.fixed}")`), task.fixed);
   }

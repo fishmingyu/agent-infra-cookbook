@@ -22,13 +22,13 @@ export const ASK = {
   replied: "US dollars, two decimals. And yes, a tip is part of a meal.",
   told: "The three tasks are done, each on a branch of its own.",
   tasks: [
-    { name: "travel-total", writes: "travel.py", way: "tool", question: "Which currency does the travel total use?",
+    { name: "travel-total", way: "tool", question: "Which currency does the travel total use?",
       answer: "US dollars, two decimals.",
-      says: ["I asked Kim which currency the total uses.", "travel.py has travel_total(), in dollars with two decimals."] },
-    { name: "meals-total", writes: "meals.py", way: "program", question: "Does a tip count as a meal?",
+      says: ["I asked Kim which currency the total uses.", "travel/ has travel_total(), in dollars with two decimals."] },
+    { name: "meals-total", way: "program", question: "Does a tip count as a meal?",
       answer: "Yes, a tip is part of the meal.",
-      says: ["I asked Kim whether a tip is a meal.", "meals.py has meals_total(), tips included."] },
-    { name: "lodging-total", writes: "lodging.py", says: ["lodging.py has lodging_total()."] },
+      says: ["I asked Kim whether a tip is a meal.", "meals/ has meals_total(), tips included."] },
+    { name: "lodging-total", says: ["lodging/ has lodging_total()."] },
   ],
 };
 

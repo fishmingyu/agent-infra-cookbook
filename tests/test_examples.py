@@ -1495,23 +1495,24 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
     assert capsys.readouterr().out.splitlines() == [
         'Kim: Add totals for travel, meals and lodging, and an export.',
         'the agent calls run_tasks with 4 tasks:',
-        'task travel-total: writes travel.py',
-        'task meals-total: writes meals.py',
-        'task lodging-total: writes lodging.py',
-        'task export: writes export.py; after travel-total, meals-total, lodging-total',
+        'task travel-total: writes travel/*, tests/test_travel.py',
+        'task meals-total: writes meals/*, tests/test_meals.py',
+        'task lodging-total: writes lodging/*, tests/test_lodging.py',
+        'task export: writes export/*, tests/test_export.py; after travel-total, meals-total, lodging-total',
         'start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running',
         'start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running',
-        'done travel-total in 1 turn: travel.py committed on its branch',
+        'done travel-total in 1 turn: tests/test_travel.py, travel/total.py committed on its branch',
         'start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 running',
-        'back to meals-total: it changed FORMAT.md, which is not its file',
-        'done lodging-total in 1 turn: lodging.py committed on its branch',
-        'done meals-total in 2 turns: meals.py committed on its branch',
+        'back to meals-total: it changed FORMAT.md, outside what its task may write',
+        'done lodging-total in 1 turn: lodging/total.py, tests/test_lodging.py committed on its branch',
+        'done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch',
         'start export in worktrees/export, on branch export: 1 of 2 running',
-        'done export in 1 turn: export.py committed on its branch',
-        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn, '
-        'export done in 1 turn',
-        'the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, the others one.',
-        "in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py",
+        'done export in 1 turn: export/totals.py, tests/test_export.py committed on its branch',
+        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, '
+        'lodging-total done in 1 turn, export done in 1 turn',
+        'the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, '
+        'the others one.',
+        "in export's worktree: FORMAT.md, export/, lodging/, meals/, report.py, tests/, travel/",
         "in Kim's own checkout, on main: FORMAT.md, report.py",
         'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']
 
@@ -1590,7 +1591,7 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         '  The branch queue holds what was merged before yours. Fix your part of it.',
         '5 reviews, 5 of them in a new session; the first begins:',
         '  Review the branch travel-total, which is checked out here. Its task was:',
-        '  Fill in travel_total(rows) in travel.py.']
+        '  Fill in travel_total(rows) in travel/, with its tests.']
 
 
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")

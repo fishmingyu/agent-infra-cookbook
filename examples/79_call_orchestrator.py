@@ -27,11 +27,9 @@ from examples._offline import sequence_chat
 
 SAID = "Add totals for travel, meals and lodging to the July report."
 
-TASKS = [
-    {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
-    {"name": "meals-total", "prompt": "Add meals_total(rows) to meals.py.", "writes": ["meals.py"]},
-    {"name": "lodging-total", "prompt": "Add lodging_total(rows) to lodging.py.", "writes": ["lodging.py"]},
-]
+# Each task may write its directory and its tests.
+TASKS = [{"name": f"{kind}-total", "prompt": f"Add {kind}_total(rows) in {kind}/, with its tests.",
+          "writes": [f"{kind}/*", f"tests/test_{kind}.py"]} for kind in ("travel", "meals", "lodging")]
 QUESTIONS = {"travel-total": "Which currency does the travel total use?", "meals-total": "Does a tip count as a meal?"}
 ANSWERS = {"travel-total": "US dollars, two decimals.", "meals-total": "Yes, a tip is part of the meal."}
 # What Kim replies, and what the scripted model says to her at the end of its two runs.
@@ -49,7 +47,12 @@ def says(text: str) -> dict:
 
 
 def total(kind: str) -> dict:
-    return {"write": f"{kind}.py", "content": f"def {kind}_total(rows):\n    return round(sum(rows), 2)\n"}
+    return {"write": f"{kind}/total.py", "content": f"def {kind}_total(rows):\n    return round(sum(rows), 2)\n"}
+
+
+def test(kind: str) -> dict:
+    return {"write": f"tests/test_{kind}.py", "content": f"from {kind}.total import {kind}_total\n\n\n"
+            f"def test_{kind}_total():\n    assert {kind}_total([1.5, 2.25]) == 3.75\n"}
 
 
 def scripts(asks: Asks) -> dict:
@@ -60,12 +63,14 @@ def scripts(asks: Asks) -> dict:
             [STARTED, {"mcp": [tool["command"], *tool["args"]], "call": "ask",
                        "arguments": {"to": "kim", "question": QUESTIONS["travel-total"]}},
              says("I asked Kim which currency the total uses."), COMPLETED],
-            [STARTED, total("travel"), says("travel.py has travel_total(), in dollars with two decimals."), COMPLETED]],
+            [STARTED, total("travel"), test("travel"),
+             says("travel/ has travel_total(), in dollars with two decimals."), COMPLETED]],
         "meals-total": [
             [STARTED, {"run": [*asks.program("meals-total"), "--to", "kim", QUESTIONS["meals-total"]]},
              says("I asked Kim whether a tip is a meal."), COMPLETED],
-            [STARTED, total("meals"), says("meals.py has meals_total(), tips included."), COMPLETED]],
-        "lodging-total": [[STARTED, total("lodging"), says("lodging.py has lodging_total()."), COMPLETED]],
+            [STARTED, total("meals"), test("meals"), says("meals/ has meals_total(), tips included."), COMPLETED]],
+        "lodging-total": [[STARTED, total("lodging"), test("lodging"), says("lodging/ has lodging_total()."),
+                           COMPLETED]],
     }
 
 

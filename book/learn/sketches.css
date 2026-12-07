@@ -197,14 +197,14 @@
 
 /* Parallel Workers: a branch and a worktree for each task, as git draws branches. */
 .sk-branches {
-  display: grid; grid-template-columns: 236px 420px minmax(0, 1fr); grid-template-rows: 30px repeat(var(--rows), 52px);
+  display: grid; grid-template-columns: 216px 420px minmax(0, 1fr); grid-template-rows: 30px repeat(var(--rows), 52px);
   align-items: center; max-width: 960px;
 }
 .sk-head { align-self: start; font-size: var(--text-xs); color: var(--muted); }
 .sk-branches > .sk-head:nth-child(2) { padding-left: 8px; }
 .sk-graph-cell { grid-column: 2; grid-row: 2 / -1; align-self: start; }
 .sk-branches > .sk-branch { grid-column: 1; }
-.sk-branches > .sk-writes { grid-column: 3; }
+.sk-branches > .sk-writes { grid-column: 3; flex-wrap: nowrap; }
 .sk-branch { display: inline-flex; align-items: center; gap: 10px; }
 .sk-branch > .sk-icon { color: var(--fig-store); }
 .sk-branch:first-of-type > .sk-icon { color: var(--muted); }

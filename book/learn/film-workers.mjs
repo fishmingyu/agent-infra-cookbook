@@ -12,21 +12,24 @@ const WORKERS_CODE = [
 ];
 
 // examples/77_isolate_workers.py: Kim asks the orchestrator for a change, and it calls its tool with four tasks on
-// one repository, two harnesses at a time. Each task has a worktree and a branch of its own and names the file it
-// may write. What Kim says, what the orchestrator answers, what each scripted worker says, the file one of them
-// should not have touched and the order the tasks end in are the example's own.
+// one repository, two harnesses at a time. Each task has a worktree and a branch of its own and names the paths it
+// may write: a directory and its tests. What Kim says, what the orchestrator answers, what each scripted worker says,
+// the paths each changed, the file one of them should not have touched and the order the tasks end in are the
+// example's own.
 export const WORKERS = {
   cap: 2,
   said: "Add totals for travel, meals and lodging, and an export.",
   told: "The four tasks are done, each on a branch of its own.",
   contract: "FORMAT.md",
   tasks: [
-    { name: "travel-total", writes: "travel.py", says: ["travel.py has travel_total()."] },
-    { name: "meals-total", writes: "meals.py",
-      says: ["meals.py is written, and FORMAT.md now says cost.", "FORMAT.md is as it was."] },
-    { name: "lodging-total", writes: "lodging.py", says: ["lodging.py has lodging_total()."] },
-    { name: "export", writes: "export.py", says: ["export.py prints the three totals."],
-      after: ["travel-total", "meals-total", "lodging-total"] },
+    { name: "travel-total", writes: ["travel/*", "tests/test_travel.py"], changed: ["tests/test_travel.py", "travel/total.py"],
+      says: ["travel/ has travel_total(), with its test."] },
+    { name: "meals-total", writes: ["meals/*", "tests/test_meals.py"], changed: ["meals/total.py", "tests/test_meals.py"],
+      says: ["meals/ is written, and FORMAT.md now says cost.", "FORMAT.md is as it was."] },
+    { name: "lodging-total", writes: ["lodging/*", "tests/test_lodging.py"], changed: ["lodging/total.py", "tests/test_lodging.py"],
+      says: ["lodging/ has lodging_total(), with its test."] },
+    { name: "export", writes: ["export/*", "tests/test_export.py"], changed: ["export/totals.py", "tests/test_export.py"],
+      says: ["export/ prints the three totals, with its test."], after: ["travel-total", "meals-total", "lodging-total"] },
   ],
 };
 
@@ -56,9 +59,9 @@ function workersFilm() {
   f.phase("A worktree each", "Each task gets a checkout and a branch of its own. Two harnesses run, and the third task waits.");
   f.event("you", WORKERS.said, "Kim says what she wants. She names no task and no file.", { seen: true });
   f.event("model", `tool_calls · run_tasks · ${WORKERS.tasks.length} tasks`,
-    "The orchestrator writes the tasks: for each a prompt, the file it may write, and the tasks it comes after.");
+    "The orchestrator writes the tasks: for each a prompt, the paths it may write, and the tasks it comes after.");
   worktree(travel, "From here the tool runs. A second checkout of the repository, on a new branch.");
-  start(travel, `Its prompt ends with the path it may change: ${travel.writes}.`);
+  start(travel, `Its prompt ends with the paths it may change: its directory and its test, ${travel.writes.join(", ")}.`);
   worktree(meals, "Its files are a copy. What one worker edits, the other does not see.");
   start(meals, "Both places are taken.");
   f.event("loop", `${lodging.name} waits for a place`, "The cap is two harnesses at once. Export waits for the three totals.",
@@ -66,28 +69,28 @@ function workersFilm() {
 
   f.phase("Held against writes", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
   says(travel, 0, "Its turn completed. That says the turn finished, not which files it changed.");
-  diff([travel.writes], "Every path that differs from the commit the task started from.");
-  done(travel, `${travel.writes} is the task’s file, so the change is committed on its branch.`);
+  diff(travel.changed, "Every path that differs from the commit the task started from.");
+  done(travel, "Both paths are the task’s to write, so the change is committed on its branch.");
   start(lodging, "A place is free, so the next task gets its worktree and starts.");
 
   f.phase("Sent back", "A path that is not the task’s sends it back to its worker, in the same session.");
   says(meals, 0, "The worker also renamed a column in the file every task reads.");
-  diff([WORKERS.contract, meals.writes], `No task may write ${WORKERS.contract}.`);
-  f.event("error", `${WORKERS.contract} is not its file`, "Nothing is committed. The task has one more try.", { line: 5, seen: true });
+  diff([WORKERS.contract, ...meals.changed], `No task may write ${WORKERS.contract}.`);
+  f.event("error", `${WORKERS.contract} is outside its writes`, "Nothing is committed. The task has one more try.", { line: 5, seen: true });
   f.event("loop", `back to ${meals.name}`, "The next prompt names the path, in the session that made the change.", { line: 6 });
   says(lodging, 0, "Meanwhile the third worker finished its turn.");
-  done(lodging, `git diff listed ${lodging.writes} alone.`);
+  done(lodging, "git diff listed its own two paths and nothing else.");
   says(meals, 1, "Its second turn: a new process, the same session.");
-  diff([meals.writes], `${WORKERS.contract} no longer differs from the starting commit.`);
-  done(meals, "Two turns, one commit, one file.");
+  diff(meals.changed, `${WORKERS.contract} no longer differs from the starting commit.`);
+  done(meals, "Two turns, one commit.");
 
   f.phase("After the others", "A task that needs the others’ files starts from their branches merged.");
   worktree(exported, "The three tasks it is after are done.");
-  f.event("loop", `git merge ${exported.after.join(" ")}`, "Each branch changed a different file, so the merges do not conflict.",
+  f.event("loop", `git merge ${exported.after.join(" ")}`, "Each branch changed its own directory and test, so the merges do not conflict.",
     { line: 2 });
-  start(exported, "Its worktree holds travel.py, meals.py and lodging.py.");
+  start(exported, "Its worktree holds travel/, meals/ and lodging/.");
   says(exported, 0, "It imports what the other workers wrote.");
-  diff([exported.writes], "Compared with the commit after the merges: the others’ files are not held against it.");
+  diff(exported.changed, "Compared with the commit after the merges: the others’ files are not held against it.");
   done(exported, "Four branches, one commit each.");
   f.event("tool", "→ 4 tasks done · meals-total in 2 turns", "The tool returns how each task ended, and in how many turns.",
     call("run_tasks"));

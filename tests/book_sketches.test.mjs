@@ -88,7 +88,7 @@ test("the branches and the two places are the example's four tasks, started and 
   const lines = printed("test_isolate_workers_example");
   for (const task of TASKS) {
     const after = task.after ? `; after ${task.after.join(", ")}` : "";
-    assert.ok(lines.includes(`task ${task.name}: writes ${task.writes}${after}`), task.name);
+    assert.ok(lines.includes(`task ${task.name}: writes ${task.writes.join(", ")}${after}`), task.name);
   }
   assert.match(example, /^CAP = 2\b/m);
   assert.deepEqual(CAP_RUN.map(([task]) => task), TASKS.map((task) => task.name));
@@ -105,7 +105,8 @@ test("the branches and the two places are the example's four tasks, started and 
   const start = CAP_RUN.find(([task]) => task === "export")[1].find(([, , kind]) => kind === "run")[0];
   assert.equal(start, Math.max(...TASKS.at(-1).after.map(end)));
   // What the check's picture lists is what the example's worker changed.
-  assert.ok(lines.includes("back to meals-total: it changed FORMAT.md, which is not its file"));
+  assert.ok(lines.includes("back to meals-total: it changed FORMAT.md, outside what its task may write"));
+  assert.ok(lines.includes("done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch"));
   assert.ok(lines.includes("in Kim's own checkout, on main: FORMAT.md, report.py"));
 });
 

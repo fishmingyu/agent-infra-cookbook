@@ -16,8 +16,9 @@ from agent.ext.orchestration.harness import Scripted, Worker
 from agent.ext.orchestration.tasks import git, read_tasks, run_tasks
 
 TASKS = [
-    {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
-    {"name": "report", "prompt": "Print the travel total in report.py. travel.py is the worker travel-total's.",
+    {"name": "travel-total", "prompt": "Add travel_total(rows) in travel/, with its tests.",
+     "writes": ["travel/*", "tests/test_travel.py"]},
+    {"name": "report", "prompt": "Print the travel total in report.py. travel/ is the worker travel-total's.",
      "writes": ["report.py"], "after": ["travel-total"]},
 ]
 QUESTION = "Does travel_total() return dollars or cents?"
@@ -34,14 +35,18 @@ def scripts(asks: Asks) -> dict:
     tool = asks.mcp("report")  # the entry its harness would be started with
     return {
         "travel-total": [
-            [STARTED, {"write": "travel.py", "content": "def travel_total(rows):\n    return round(sum(rows), 2)\n"},
-             says("travel.py has travel_total()."), COMPLETED],
+            [STARTED, {"write": "travel/total.py",
+                       "content": "def travel_total(rows):\n    return round(sum(rows), 2)\n"},
+             {"write": "tests/test_travel.py", "content": "from travel.total import travel_total\n\n\n"
+                                                         "def test_travel_total():\n"
+                                                         "    assert travel_total([1.5, 2]) == 3.5\n"},
+             says("travel/ has travel_total(), with its test."), COMPLETED],
             [STARTED, says("Dollars, rounded to two decimals."), COMPLETED]],
         "report": [
             [STARTED, {"mcp": [tool["command"], *tool["args"]], "call": "ask",
                        "arguments": {"to": "travel-total", "question": QUESTION}},
              says("I asked travel-total what its total returns."), COMPLETED],
-            [STARTED, {"write": "report.py", "content": "from travel import travel_total\n\nROWS = []\n"
+            [STARTED, {"write": "report.py", "content": "from travel.total import travel_total\n\nROWS = []\n"
                                                         "print(f\"${travel_total(ROWS):.2f}\")\n"},
              says("report.py prints the total in dollars."), COMPLETED]],
     }

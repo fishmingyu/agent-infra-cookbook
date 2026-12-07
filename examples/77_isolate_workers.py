@@ -2,10 +2,10 @@
 a worker in a worktree of its own, two workers at a time.
 
 Kim wants three totals and an export added to the July report. The orchestrator is an agent, an `Agent` of this
-cookbook: it writes the four tasks, each naming the file its worker may write, and calls its tool `run_tasks` with
-them. The tool is code with no model in it. It does the rest, and decides nothing: it gives each task a git worktree on
-a branch of its own, starts at most two harnesses at once, and after each turn compares the files that changed with
-the ones the task allowed. One worker also edits FORMAT.md and gets the task back; the last task waits for the
+cookbook: it writes the four tasks, each naming the paths its worker may write, a directory and its tests, and calls
+its tool `run_tasks` with them. The tool is code with no model in it. It does the rest, and decides nothing: it gives
+each task a git worktree on a branch of its own, starts at most two harnesses at once, and after each turn compares
+the files that changed with the paths the task allowed. One worker also edits FORMAT.md and gets the task back; the last task waits for the
 other three and starts from their branches merged. The agent reads where each task stands and tells Kim. A scripted
 model stands in for the agent's model and a scripted harness for the Codex CLI, so the example needs git and
 nothing else, and prints the same lines every time.
@@ -26,11 +26,11 @@ CAP = 2
 SAID = "Add totals for travel, meals and lodging, and an export."
 FORMAT = "| column | holds |\n| --- | --- |\n| amount | dollars, two decimals |\n| kind | travel, meals or lodging |\n"
 TASKS = [
-    {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
-    {"name": "meals-total", "prompt": "Add meals_total(rows) to meals.py.", "writes": ["meals.py"]},
-    {"name": "lodging-total", "prompt": "Add lodging_total(rows) to lodging.py.", "writes": ["lodging.py"]},
-    {"name": "export", "prompt": "Add export.py, which prints the three totals.", "writes": ["export.py"],
-     "after": ["travel-total", "meals-total", "lodging-total"]},
+    {"name": f"{kind}-total", "prompt": f"Add {kind}_total(rows) in {kind}/, with its tests.",
+     "writes": [f"{kind}/*", f"tests/test_{kind}.py"]} for kind in ("travel", "meals", "lodging")
+] + [
+    {"name": "export", "prompt": "Add export/, which prints the three totals, with its tests.",
+     "writes": ["export/*", "tests/test_export.py"], "after": ["travel-total", "meals-total", "lodging-total"]},
 ]
 # What the scripted model answers once run_tasks has returned: no more than the tool's result says.
 TOLD = "The four tasks are done, each on a branch of its own. meals-total took two turns, the others one."
@@ -43,24 +43,31 @@ def says(text: str) -> dict:
 
 
 def total(kind: str) -> dict:
-    return {"write": f"{kind}.py", "content": f"def {kind}_total(rows):\n"
+    return {"write": f"{kind}/total.py", "content": f"def {kind}_total(rows):\n"
             f"    return sum(row['amount'] for row in rows if row['kind'] == '{kind}')\n"}
+
+
+def test(kind: str) -> dict:
+    return {"write": f"tests/test_{kind}.py", "content": f"from {kind}.total import {kind}_total\n\n\n"
+            f"def test_{kind}_total():\n    assert {kind}_total([{{'kind': '{kind}', 'amount': 2}}]) == 2\n"}
 
 
 # What each task's scripted harness does, turn by turn. An "until" step waits for a file the example makes when
 # another task gets that far, so the four run in the same order every time.
 SCRIPTS = {
-    "travel-total": [[STARTED, total("travel"), says("travel.py has travel_total()."), COMPLETED]],
+    "travel-total": [[STARTED, total("travel"), test("travel"), says("travel/ has travel_total(), with its test."),
+                      COMPLETED]],
     "meals-total": [
-        [STARTED, {"until": "travel-total.done"}, total("meals"),
+        [STARTED, {"until": "travel-total.done"}, total("meals"), test("meals"),
          {"write": "FORMAT.md", "content": FORMAT.replace("amount", "cost")},  # not its file
-         says("meals.py is written, and FORMAT.md now says cost."), COMPLETED],
+         says("meals/ is written, and FORMAT.md now says cost."), COMPLETED],
         [STARTED, {"until": "lodging-total.done"}, {"write": "FORMAT.md", "content": FORMAT},
          says("FORMAT.md is as it was."), COMPLETED]],
-    "lodging-total": [[STARTED, {"until": "meals-total.back"}, total("lodging"),
-                       says("lodging.py has lodging_total()."), COMPLETED]],
-    "export": [[STARTED, {"write": "export.py", "content": "from travel import travel_total\n"},
-                says("export.py prints the three totals."), COMPLETED]],
+    "lodging-total": [[STARTED, {"until": "meals-total.back"}, total("lodging"), test("lodging"),
+                       says("lodging/ has lodging_total(), with its test."), COMPLETED]],
+    "export": [[STARTED, {"write": "export/totals.py", "content": "from travel.total import travel_total\n"},
+                {"write": "tests/test_export.py", "content": "from export.totals import travel_total\n"},
+                says("export/ prints the three totals, with its test."), COMPLETED]],
 }
 
 
@@ -114,7 +121,7 @@ def main():
                 where = result.directory.relative_to(directory)
                 print(f"start {result.task} in {where}, on branch {result.task}: {len(running)} of {CAP} running")
             elif result.status == "running":
-                print(f"back to {result.task}: it changed {', '.join(result.refused)}, which is not its file")
+                print(f"back to {result.task}: it changed {', '.join(result.refused)}, outside what its task may write")
                 (sessions / f"{result.task}.back").touch()
             elif result.status == "done":
                 running.discard(result.task)
@@ -136,7 +143,8 @@ def main():
         print("the agent:", answer)
 
         def files(checkout: Path) -> str:
-            return ", ".join(sorted(path.name for path in checkout.iterdir() if path.name != ".git"))
+            return ", ".join(sorted(path.name + ("/" if path.is_dir() else "") for path in checkout.iterdir()
+                                    if path.name != ".git"))
 
         print("in export's worktree:", files(directory / "worktrees" / "export"))
         print("in Kim's own checkout, on main:", files(repo))
