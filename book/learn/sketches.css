@@ -60,6 +60,19 @@
 .sk-strip b { font-weight: 600; }
 .sk-strip small { margin-left: 6px; }
 .sk-strip .sk-icon { color: var(--fig-you); }
+.sk-parts-you { grid-column: 1 / -1; display: grid; justify-items: center; gap: 4px; padding-bottom: 4px; }
+.sk-orchestrator {
+  grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px;
+  border: 1px solid var(--fig-you-line); border-radius: var(--radius); background: var(--fig-you-pale);
+}
+.sk-orchestrator-head { display: flex; align-items: center; gap: 8px; padding: 0 6px; min-height: 28px; }
+.sk-orchestrator-head b, .sk-orchestrator-tools b { font-weight: 600; }
+.sk-orchestrator-head > .sk-icon { color: var(--fig-you); }
+.sk-orchestrator-tools {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
+  border-radius: var(--radius-sm); background: var(--surface);
+}
+.sk-orchestrator-tools .part-mark { color: var(--fig-tool); }
 .sk-parts-worker { display: grid; gap: 4px; padding-top: 4px; }
 .sk-worker {
   position: relative; display: grid; padding: 26px 8px 8px;
@@ -70,16 +83,6 @@
   position: absolute; top: 6px; left: 12px; display: inline-flex; align-items: center; gap: 6px;
   font-size: var(--text-xs); color: var(--muted);
 }
-.sk-node.is-tall { align-items: flex-start; padding-block: 10px; }
-.sk-node.is-tall > .sk-logo { margin-top: 2px; }
-.sk-owns { display: flex; gap: 6px; margin-top: 6px; }
-.sk-own {
-  display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: var(--radius-sm);
-  background: var(--surface); font-size: var(--text-xs); color: var(--muted);
-}
-.sk-own.is-loop .part-mark { color: var(--fig-model); }
-.sk-own.is-tools .part-mark { color: var(--fig-tool); }
-.sk-own.is-session .part-mark { color: var(--fig-store); }
 
 /* One turn, then the next: the orchestrator over the processes it starts, and its log under them. */
 .sk-turns {

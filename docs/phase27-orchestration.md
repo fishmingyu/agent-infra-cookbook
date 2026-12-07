@@ -1,19 +1,32 @@
 # Orchestration
 
-An orchestrator is a program that gives work to other agent programs and
-collects what they did. Each of those programs is a harness, such as Claude
-Code, the Codex CLI, Gemini CLI or the agent this cookbook builds: it has its
-own loop, tools and stored sessions, and the orchestrator drives it from
-outside as a worker process.
+An orchestrator gives work to other agent programs and collects what they
+did. Each of those programs is a harness, such as Claude Code, the Codex CLI,
+Gemini CLI or the agent this cookbook builds: it has its own loop, tools and
+stored sessions, and the orchestrator drives it from outside as a worker
+process.
 
-The orchestrator here is not an agent. It is standard-library code that starts
-processes, reads their events and keeps a log. This chapter starts with one
-worker: how to drive a harness for a turn and know how the turn ended. Then
-it runs [several workers on one repository](#several-workers-on-one-repository),
+The orchestrator is itself an agent, and the one a person talks to. It decides
+what the tasks are, answers a worker's question or passes it to the person,
+and reads what a merge stopped on. It does all of that through its tools, and
+the tools are standard-library code with no model in it: they start processes,
+read their events, keep the logs and queue the merges.
+
+This chapter starts with one worker: how to drive a harness for a turn and
+know how the turn ended. Then it runs
+[several workers on one repository](#several-workers-on-one-repository),
 each in a checkout of its own, brings their branches together through
 [a merge queue](#a-merge-queue), and lets [a worker ask](#a-worker-that-asks)
-a question it cannot settle and go on from the answer. Last, it passes
+a question it cannot settle and go on from the answer. It passes
 [one conversation between two harnesses](#one-conversation-two-harnesses).
+
+From the second section on, each example starts from a sentence Kim says to
+the orchestrator, and prints its tool calls among the lines of what the tool
+does. A scripted model stands in for the orchestrator's model, so the examples
+run offline. Each section then explains the code behind the tool, and its
+"Set it up" calls that function directly, as code with no model would.
+[The orchestrator as an agent](#the-orchestrator-as-an-agent) comes last: what its
+tools are, and what holds whatever the model writes.
 
 ## The question
 
@@ -409,11 +422,15 @@ what changed with that list after every turn.
 uv run python -m examples.77_isolate_workers
 ```
 
-The example needs git. A scripted harness stands in for the Codex CLI again,
-and each scripted worker waits for a file the example makes when another task
-gets that far, so the lines come in the same order on every run.
+The example needs git. A scripted model stands in for the agent's model: it
+writes the four tasks and calls `run_tasks` with them. A scripted harness
+stands in for the Codex CLI again, and each scripted worker waits for a file
+the example makes when another task gets that far, so the lines come in the
+same order on every run.
 
 ```text
+Kim: Add a total for travel, for meals and for lodging to the July report, and an export that prints the three.
+the agent calls run_tasks with 4 tasks:
 task travel-total: writes travel.py
 task meals-total: writes meals.py
 task lodging-total: writes lodging.py
@@ -427,18 +444,23 @@ done lodging-total in 1 turn: lodging.py committed on its branch
 done meals-total in 2 turns: meals.py committed on its branch
 start export in worktrees/export, on branch export: 1 of 2 running
 done export in 1 turn: export.py committed on its branch
+run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn, export done in 1 turn
+the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, the others one.
 in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py
 in Kim's own checkout, on main: FORMAT.md, report.py
 run again on the same record: travel-total done, meals-total done, lodging-total done, export done
 ```
 
-Lodging waits for a place: two harnesses run at a time. Meals also rewrote
+The agent wrote the four tasks; everything between its call and what the call
+returned is the tool's code, with no model in it. Lodging waits for a place: two harnesses run at a
+time. Meals also rewrote
 `FORMAT.md`, the column names every task reads and none may write, so the
 task went back to its worker, in the same session, and was done on the second
 turn. Export started after the other three, from their branches merged, and
 its worktree holds their files. Kim's own checkout still holds what it held:
-every change is on a task's branch. The last line runs the same tasks on the
-same record, and no harness starts.
+every change is on a task's branch. The last line runs the list the agent
+wrote, which the orchestrator kept in a file, on the same record, and no
+harness starts.
 
 ### Set it up
 
@@ -569,8 +591,13 @@ uv run python -m examples.78_merge_queue
 ```
 
 ```text
-done, each on a branch of its own: travel-total, lodging-total, meals-total
+Kim: Fill in the three totals of the July report.
+the agent calls run_tasks with 3 tasks
+run_tasks returns: travel-total done, lodging-total done, meals-total done
+the agent: The three totals are filled in, each on a branch of its own.
 check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes
+Kim: Merge them.
+the agent calls merge
 review travel-total
 back to travel-total, try 2 of 2, from the review: reject: travel_total() skips the refund, a travel row with a negative amount.
 review travel-total
@@ -585,6 +612,8 @@ back to meals-total, try 2 of 2, from the check: AssertionError: the totals coun
 review meals-total
 check meals-total, merged into the queue's worktree
 merged meals-total
+merge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2
+the agent: The three branches are merged on the branch queue, and the check passes there. travel-total and meals-total each went back to its worker once. Your own branch is as you left it.
 on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge branch 'meals-total' into queue
 Kim's checkout, on main, is as she left it: the July report
 after git merge --ff-only queue in her checkout, check.py passes
@@ -597,11 +626,15 @@ meals-total: 2 turns, the second resumes session-3 with the prompt:
   Fill in travel_total(rows) in travel.py.
 ```
 
-The check passed on every branch alone and failed on the third merge. The
+Kim spoke twice, and the agent called one tool each time: `run_tasks` for the
+three totals, `merge` for the queue. The check passed on every branch alone
+and failed on the third merge. The
 reviewer stopped a branch the check let through: the check only asks that the
 totals count no more than the rows hold, and with the other two totals still
-at 0, a travel total that is 60 too high is far below that. Both workers were sent back once, in the sessions they wrote their branches
-in, and `main` moved only when Kim merged the queue's branch herself.
+at 0, a travel total that is 60 too high is far below that. Both workers were
+sent back once, in the sessions they wrote their branches in. `merge` returned
+each branch's status and the try it was merged at, and `main` moved only when
+Kim merged the queue's branch herself.
 
 ### Set it up
 
@@ -738,7 +771,8 @@ uv run python -m examples.79_call_orchestrator
 
 ```text
 travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell
-first run, one harness at a time:
+Kim: Add a total for travel, for meals and for lodging to the July report.
+the agent calls run_tasks with 3 tasks, one harness at a time:
   start travel-total
   travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?
   start meals-total
@@ -746,24 +780,30 @@ first run, one harness at a time:
   start lodging-total
   done lodging-total
   -> travel-total asked, meals-total asked, lodging-total done
+the agent: lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the travel total use? meals-total: Does a tip count as a meal?
 no harness runs, and asks.jsonl holds what was asked; Kim answers:
-  travel-total-1: US dollars, two decimals.
-  meals-total-1: Yes, a tip is part of the meal.
-second run, on the same record:
+Kim: US dollars, with two decimals. And yes, a tip is part of the meal.
+the agent calls answer for travel-total-1: US dollars, two decimals.
+the agent calls answer for meals-total-1: Yes, a tip is part of the meal.
+the agent calls run_tasks again, with no new task:
   wake travel-total in its session, with the answer to travel-total-1
   done travel-total
   wake meals-total in its session, with the answer to meals-total-1
   done meals-total
   -> travel-total done, meals-total done, lodging-total done
+the agent: The three tasks are done, each on a branch of its own.
 travel-total: 2 turns, the second resumes session-1 with the prompt:
   The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US dollars, two decimals.
 ```
 
 One harness runs at a time here. Travel asked and ended its turn, so meals
-started in its place, and lodging in the place meals left. The first run then
-returned: nothing ran, and two questions waited in one file. After Kim's
-answers the second run started no task anew. It sent each parked worker one
-more turn, in the session the worker already had.
+started in its place, and lodging in the place meals left. `run_tasks` then
+returned the two questions to the agent. Nothing Kim had said answers them, so
+the agent ended its run with them: nothing ran, and two questions waited in
+one file. Kim's reply was the agent's next run. It called `answer` once for
+each question, by its id, and `run_tasks` again, which started no task anew:
+it sent each parked worker one more turn, in the session the worker already
+had.
 
 ### Set it up
 
@@ -942,12 +982,24 @@ uv run python -m examples.81_switch_harnesses
 ```
 
 ```text
+Kim: Where does the travel total come from?
 turn 1, claude starts session-1: the prompt is the question alone, 38 characters
+the agent: travel_total() in travel.py adds up the travel rows of ROWS.
+Kim: What is it for July?
 turn 2, claude resumes session-1: the prompt is the question alone, 20 characters
+the agent: 360: the train to the fair, 420, less the refund of 60.
+Kim: Print it with two decimals in export.py.
 turn 3, claude resumes session-1: the prompt is the question alone, 40 characters
+the agent: export.py prints 360.00 now.
+Kim: Does check.py still pass?
 turn 4, claude resumes session-1: the prompt is the question alone, 25 characters
+the agent: Yes, check.py passes.
+Kim: Get a second opinion on that total from Codex.
 turn 5, codex starts session-2: the prompt is turns 2, 3, 4, not turn 1, then the question, 471 characters
+the agent: Yes. Both travel rows are counted, and the refund counts as -60.
+Kim: Note in report.py that the total was checked twice.
 turn 6, claude resumes session-1: the prompt is turn 5, then the question, 268 characters
+the agent: report.py says so now, and names both checks.
 the last turn each has seen: claude 6, codex 5
 the prompt of turn 6:
   Turns of this conversation that you have not seen:
@@ -957,7 +1009,10 @@ the prompt of turn 6:
 with no session to resume, turn 6 would be 509 characters
 ```
 
-Codex started with three of the four earlier turns: the example's limit is 400
+Kim never names a session or says what a prompt carries. The agent chose the
+harness for each thing she said with its tool `send_worker`, and for the fifth
+wrote out the question her "that total" stood for. Codex started with three of
+the four earlier turns: the example's limit is 400
 characters of earlier turns, the oldest turn did not fit, and the prompt said
 that one was left out. Claude Code was sent one turn, the only one it had not
 run itself.
@@ -1023,9 +1078,87 @@ which a [prompt cache](phase6-context-engineering.md#keep-the-prefix-stable) can
 starts with a prompt no cache has seen. Whether a given CLI reuses the cache
 when it resumes was not measured here.
 
+## The orchestrator as an agent
+
+Every section so far has a decision that the calling code made: which tasks
+there are, what the answer to a worker's question is, what happens to a
+candidate the queue holds, which harness is asked next. A person who wants
+the July report changed writes none of that. They say what they want, and an
+agent turns it into those calls.
+
+[`Orchestrator`](reference/orchestrator-agent.md) is that step. It holds what
+the functions above need and returns them as tools for an
+[`Agent`](phase4-context.md) of this cookbook:
+
+```python
+from agent import Agent, JSONSession
+from agent.ext.orchestration.ask import Asks
+from agent.ext.orchestration.harness import Codex, Worker
+from agent.ext.orchestration.orchestrator import Orchestrator
+
+asks = Asks("state/asks.jsonl")
+
+def worker(task, directory):
+    return Worker(Codex(args=["-s", "workspace-write"]), directory, f"state/{task.name}.jsonl",
+                  timeout=1800, env=asks.env(task.name))
+
+orchestrator = Orchestrator("july", "worktrees", worker, "state/tasks.json", "state/record.jsonl",
+                            asks=asks, check="python -m pytest -q")
+lead, session = Agent(tools=orchestrator.tools()), JSONSession()
+lead.run("Add a travel total and a meals total to the July report, then merge them.", session=session)
+```
+
+| Tool | The model writes | It calls | The model reads |
+| --- | --- | --- | --- |
+| `run_tasks` | the tasks: for each a name, a prompt, the paths it may change and the tasks it is after | [`run_tasks()`](#several-workers-on-one-repository) | each task's status, and the questions of a task that is parked |
+| `answer` | an ask's id and the answer | [`Asks.answer()`](#a-worker-that-asks) | the task that asked |
+| `merge` | nothing | [`integrate()`](#a-merge-queue), on the tasks that are done | each candidate's status, and for one that is held, the station and what it found |
+| `send_worker` | a worker's name and the next question | [`Conversation.send()`](#one-conversation-two-harnesses) | the turn's status and its answer |
+
+A tool is offered only when the `Orchestrator` was given what it needs:
+`run_tasks` with `worker`, `answer` with `asks`, `merge` with `check`,
+`send_worker` with `talk`. The model reads a call's result only when the call
+returns. What moves in the meantime, such as a worker that starts, reaches the
+calling code through `on_task` and `on_candidate`, and that is how the
+examples above print it.
+
+### What the agent decides, and what it cannot
+
+The tools decide nothing. Each checks what the model wrote, calls the function
+that was there before, and returns its result as JSON. So everything the
+program held still holds, whatever the model writes: a worker that changes a
+path outside its task's `writes` is sent back, a merge is committed only after
+the check passed on it, and nothing reaches the branch the person has checked
+out.
+
+The task list the model writes is kept in a file, in the form
+[`read_tasks()`](reference/worker-tasks.md) reads. A later `run_tasks` call
+adds tasks to it or goes on with it as it is, and a task that is done is not
+run again. A list the runner would refuse, such as two tasks that may write
+one path, comes back to the model as the tool's error, and no worker is
+started.
+
+### The person
+
+No tool reaches the person. The agent reaches them the way any agent of this
+cookbook does, by ending its run: a question it cannot answer is its answer,
+and the person's reply is its next run on the same
+[Session](phase4-context.md).
+
+1. The person asks for a travel module. The agent calls `run_tasks`; the travel
+   task comes back `asked`, with the worker's question: which currency?
+2. Nothing the agent was told says. It ends its run with the question.
+3. The person answers "Euros." In its next run the agent calls `answer`, then
+   `run_tasks` again, and the worker goes on from the answer in its own
+   session.
+
+Between the two runs no process runs for the task, as before: the worker's
+turn ended when it asked.
+
 ## Checked against the CLIs
 
-The conversation between harnesses ran with the scripted harness only: no
+The orchestrator ran as an agent with a scripted model and the scripted harness
+only. The conversation between harnesses ran with the scripted harness only: no
 switch was run against a real CLI. The merge queue ran once against one, with
 Claude Code as the owner and as the reviewer, as its entry below says.
 
@@ -1135,6 +1268,14 @@ prints the session id last, after a turn that succeeded.
 
 ## Boundaries
 
+- A `run_tasks` or `merge` call of the orchestrator lasts as long as
+  the turns it starts, and the agent's run waits in it. A cancel of that run
+  is not passed to the workers; Ctrl+C in the calling thread is, as before.
+- `merge` queues the tasks the last `run_tasks` call of this `Orchestrator`
+  returned as done. One made again after a restart has none until `run_tasks`
+  is called.
+- None of the four tools asks for approval. A host that wants a person to see
+  the task list before workers start replaces the tool's `needs_approval`.
 - One turn at a time for each worker, and one driver at a time on its log. The
   lock that keeps a second one off is the file system's: where it has none,
   nothing does.

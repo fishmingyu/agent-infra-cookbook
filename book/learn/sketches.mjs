@@ -12,7 +12,7 @@ const escape = (value) => String(value).replace(/[&<>"']/g,
 // Signs for things outside the runtime. The drawings are icons of Lucide (https://lucide.dev), unchanged, under the
 // ISC license in lucide-LICENSE.txt; the comment names each icon.
 const ICONS = {
-  program: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>', // workflow
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>', // bot
   terminal: '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>', // terminal
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', // file-text
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>', // folder
@@ -39,7 +39,7 @@ const logo = (name) => `<i class="sk-logo logo-${name}" aria-hidden="true"></i>`
 // or someone or something `outside` all of them.
 const node = (tone, sign, name, under = "") => `<span class="sk-node is-${tone}">${sign}<span class="sk-name"><b>${
   escape(name)}</b>${under ? `<small>${emphasis(under)}</small>` : ""}</span></span>`;
-const orchestrator = (under = "") => node("program", icon("program"), "Orchestrator", under);
+const orchestrator = (under = "") => node("program", icon("bot"), "Orchestrator", under);
 const HARNESS = { claude: "Claude Code", openai: "Codex", book: "Our agent" };
 const harness = (maker, under = "") => node("agent", logo(maker), HARNESS[maker], under);
 
@@ -60,13 +60,17 @@ const panels = (name, items) => `<div class="sk-panels sk-${name}" style="--pane
 
 // ---- Harness as a Worker -------------------------------------------------------------------------------------------
 
-// A part of the runtime, small: a harness has its own.
-const own = (part, name) => `<span class="sk-own is-${part}">${partMark(part, 14)}${name}</span>`;
 const worker = (maker) => `<div class="sk-worker"><span class="sk-frame-name">${icon("folder", 14)}Worker</span>
-  <span class="sk-node is-agent is-tall">${logo(maker)}<span class="sk-name"><b>${HARNESS[maker]}</b>
-    <span class="sk-owns">${own("tools", "Tools")}${own("loop", "Loop")}${own("session", "Session")}</span></span></span></div>`;
+  ${harness(maker)}</div>`;
+// The orchestrator is an agent. Of its parts only the tools are drawn: the workers are driven from there, so they
+// are the row the lines to the workers leave.
+const orchestratorParts = () => `<div class="sk-orchestrator">
+  <div class="sk-orchestrator-head">${icon("bot")}<b>Orchestrator</b><small>an agent</small></div>
+  <div class="sk-orchestrator-tools">${partMark("tools", 16)}<b>Tools</b><small>code with no model: start the workers, read their events, keep the record</small></div></div>`;
 const harnessParts = () => `<div class="sk-parts">
-  <div class="sk-strip is-program">${icon("program")}<b>Orchestrator</b><small>here, a plain program</small></div>
+  <div class="sk-parts-you">${node("outside", icon("person"), "You")}<div class="sk-pair is-upright">${
+    wire("down", "request")}${wire("up", "answer")}</div></div>
+  ${orchestratorParts()}
   ${["claude", "openai", "book"].map((maker) => `<div class="sk-parts-worker"><div class="sk-pair is-upright">${
     wire("down", "prompt")}${wire("up", "events")}</div>${worker(maker)}</div>`).join("")}</div>`;
 
@@ -95,7 +99,7 @@ const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prin
   <div class="sk-exit">${icon("stop", 12)}the process ends</div></div>`;
 const turnWires = () => `<div class="sk-pair">${wire("right", "prompt")}${wire("left", "events")}</div>`;
 const harnessTurn = () => `<div class="sk-turns">
-  <div class="sk-strip is-program">${icon("program")}<b>Orchestrator</b></div><span></span>
+  <div class="sk-strip is-program">${icon("bot")}<b>Orchestrator</b></div><span></span>
   <div class="sk-strip is-agent">${logo("openai")}<b>Codex</b><small>a new process for each turn</small></div>
   ${turnStart(TURNS[0], 0)}${turnWires()}${turnProcess(TURNS[0])}
   <div class="sk-kept">${icon("file", 14)}keeps the session id ${SESSION}</div><span></span>
@@ -276,7 +280,7 @@ const step = (count, way, words) => `<span class="sk-step is-${way}"><b>${count}
 const askPath = () => `<div class="sk-ask">
   <div class="sk-ask-end">${node("agent", logo("openai"), "Worker", ASKED.worker)}</div>
   <div class="sk-steps">${step(1, "right", "**ask**, then end the turn")}${step(4, "left", "**wake**: the next turn, the answer as its prompt")}</div>
-  <div class="sk-ask-middle"><span class="sk-lane-name">${icon("program")}<b>Orchestrator</b></span>
+  <div class="sk-ask-middle"><span class="sk-lane-name">${icon("bot")}<b>Orchestrator</b></span>
     <div class="sk-asks"><span class="sk-frame-name">${icon("file", 14)}its file of asks</span>
       <p><small>${ASKED.id} · to ${ASKED.to}</small>${escape(ASKED.question)}</p>
       <p class="is-answer"><small>answer</small>${escape(ASKED.answer)}</p></div></div>
@@ -464,7 +468,7 @@ const session = (to) => `<div class="sk-session-card">${node("agent", logo(MAKER
     <span>the turns it ran ${ran(to).map((number) => turnChip(number)).join("")}</span>
     <span>its tool calls and the files it read</span></div></div>`;
 const twoRecords = () => `<div class="sk-records">
-  <div class="sk-conversation"><span class="sk-lane-name">${icon("program")}<b>Orchestrator</b></span>
+  <div class="sk-conversation"><span class="sk-lane-name">${icon("bot")}<b>Orchestrator</b></span>
     <div class="sk-asks"><span class="sk-frame-name">${icon("file", 14)}its record of the conversation</span>
       ${SWITCH.map((turn, at) => `<p>${turnChip(at + 1)}${asked(turn.to)}<span>${escape(turn.question)}</span></p>`).join("")}
       <small>and the answer to each</small></div></div>
@@ -502,8 +506,10 @@ const promptCases = () => `<div class="sk-cases">
 
 // Each sketch: what it shows, in words, for a reader who cannot see it, and its markup.
 const SKETCHES = {
-  "harness-parts": ["An orchestrator sends a prompt to each of three workers and reads the events each prints. A worker is "
-    + "one harness in one directory, with its own Tools, Loop and Session. The three here are Claude Code, Codex and our agent.", harnessParts],
+  "harness-parts": ["You send a request to an orchestrator and read its answer. The orchestrator is an agent. "
+    + "Its tools are code with no model: they send a prompt to each of three workers and read the "
+    + "events each prints. A worker is one harness in one directory. The three here "
+    + "are Claude Code, Codex and our agent.", harnessParts],
   "harness-turn": ["Two turns of Codex, from top to bottom. For the first, the orchestrator starts a process with "
     + "the prompt. The process reports its events: its session id, 01a2…, messages, a tool call and a final event "
     + "that says success. Then the process ends. The orchestrator keeps the session id and starts the second turn's "

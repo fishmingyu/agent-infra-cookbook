@@ -642,8 +642,8 @@ in the configuration column. Status uses text as well as semantic color.
   figure leaves out, with or without a figure. No section narrates the animation.
 - **Sketches:** a section of an Orchestration lesson is a heading, the line beside it, a sentence or two and a still
   picture drawn on the page with no frame (`sketches.css`). A thing is a box filled in the color of its kind, with a
-  hairline of that color: a program with no model in it takes your code's green, a harness the model's blue under its
-  maker's mark, a file or a git branch the session's purple, a way out of the harness (an MCP server, a shell) the
+  hairline of that color: the orchestrator, the agent this chapter builds, takes your code's green under a robot's
+  head, a harness it drives the model's blue under its maker's mark, a file or a git branch the session's purple, a way out of the harness (an MCP server, a shell) the
   tool's orange, and a person or a terminal the outside's gray. Names in a thing are `sm` at 600; the words under a
   name, a line's name, a key and a row's note are `xs` in `muted`; commands, events, paths and ids are `mono` at
   `xs`. A line is `wire` with an open arrowhead and its name beside it. Time is a row for each task on one scale: a

@@ -61,6 +61,8 @@ test("a turn's five endings are the driver's statuses, and the turn's picture is
   assert.ok(driver.includes("final event") && turn.includes("<small>final event</small><span>success</span>"));
   // The two turns are the example's first two: their prompts, and what the harness said and ran in them.
   const example = read("examples/76_drive_harness.py");
+  // The lesson also lists the example whose worker is this book's own agent.
+  assert.deepEqual(lesson("harness").moreExamples.map((more) => more.example), ["uv run python -m examples.82_own_agent_worker"]);
   const lines = printed("test_drive_harness_example");
   for (const { prompt, events } of TURNS) {
     assert.ok(lines.some((line) => line.endsWith(prompt)), prompt);
@@ -102,6 +104,9 @@ test("the branches and the two places are the example's four tasks, started and 
 test("the question, the answer and the one place are the example's, parked and woken in the order it prints", () => {
   const example = read("examples/79_call_orchestrator.py");
   const lines = printed("test_call_orchestrator_example");
+  // The note on asking another worker has an example of its own, listed with the lesson's.
+  assert.deepEqual(lesson("ask").moreExamples.map((more) => more.example), ["uv run python -m examples.80_ask_a_worker"]);
+  assert.ok(read("examples/80_ask_a_worker.py").length > 0);
   for (const said of [ASKED.question, ASKED.answer]) assert.ok(example.includes(`"${ASKED.worker}": "${said}"`), said);
   assert.ok(lines.includes(`${ASKED.worker} asked ${ASKED.to} and ended its turn (${ASKED.id}): ${ASKED.question}`));
   assert.ok(example.includes("cap=1"));
@@ -128,7 +133,7 @@ test("the rows, the three candidates and each one's tries are the example's, at 
     assert.ok(example.includes(`{"kind": "${row.kind}", "amount": ${row.amount}, "note": "${row.note}"}`), row.note);
   }
   assert.equal(example.match(/\{"kind": /g).length, ROWS.length);
-  assert.ok(lines.includes(`done, each on a branch of its own: ${CANDIDATES.join(", ")}`));
+  assert.ok(lines.includes(`run_tasks returns: ${CANDIDATES.map((name) => `${name} done`).join(", ")}`));
   assert.ok(lines.includes(`check.py on each branch alone: ${CANDIDATES.map((name) => `${name} passes`).join(", ")}`));
   // Each branch's total counts the rows of its kind; the merged check fails because one row is counted by two.
   assert.deepEqual(CANDIDATES.map(totalOf), [360, 630, 110]);

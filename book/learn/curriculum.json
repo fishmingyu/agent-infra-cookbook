@@ -6631,7 +6631,7 @@
           "figure": "harness-parts",
           "title": "Orchestrator",
           "sub": "One layer above the harness",
-          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** works one layer above: it runs **whole harnesses**, each as a **worker** in one directory, and carries everything that passes between them.",
+          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** is an agent one layer above: its **tools run whole harnesses**, each as a **worker** in one directory, and carry everything that passes between them.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
@@ -6780,6 +6780,12 @@
       ],
       "doc": "docs/phase27-orchestration.md",
       "example": "uv run python -m examples.76_drive_harness",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.82_own_agent_worker",
+          "note": "The worker is the agent this book builds: two turns in one session"
+        }
+      ],
       "reading": [
         {
           "source": "Claude Code",
@@ -7262,6 +7268,12 @@
       ],
       "doc": "docs/phase27-orchestration.md",
       "example": "uv run python -m examples.79_call_orchestrator",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.80_ask_a_worker",
+          "note": "A worker asks another task’s worker, and the orchestrator carries the question and the answer"
+        }
+      ],
       "reading": [
         {
           "source": "Orca",

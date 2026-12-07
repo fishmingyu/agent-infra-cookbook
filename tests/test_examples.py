@@ -1491,6 +1491,9 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
     from importlib import import_module
     import_module('examples.77_isolate_workers').main()
     assert capsys.readouterr().out.splitlines() == [
+        'Kim: Add a total for travel, for meals and for lodging to the July report, and an export that prints the '
+        'three.',
+        'the agent calls run_tasks with 4 tasks:',
         'task travel-total: writes travel.py',
         'task meals-total: writes meals.py',
         'task lodging-total: writes lodging.py',
@@ -1504,6 +1507,9 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
         'done meals-total in 2 turns: meals.py committed on its branch',
         'start export in worktrees/export, on branch export: 1 of 2 running',
         'done export in 1 turn: export.py committed on its branch',
+        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn, '
+        'export done in 1 turn',
+        'the agent: The four tasks are done, each on a branch of its own. meals-total took two turns, the others one.',
         "in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py",
         "in Kim's own checkout, on main: FORMAT.md, report.py",
         'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']
@@ -1515,7 +1521,8 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
     import_module('examples.79_call_orchestrator').main()
     assert capsys.readouterr().out.splitlines() == [
         'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell',
-        'first run, one harness at a time:',
+        'Kim: Add a total for travel, for meals and for lodging to the July report.',
+        'the agent calls run_tasks with 3 tasks, one harness at a time:',
         '  start travel-total',
         '  travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?',
         '  start meals-total',
@@ -1523,18 +1530,22 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
         '  start lodging-total',
         '  done lodging-total',
         '  -> travel-total asked, meals-total asked, lodging-total done',
+        'the agent: lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the '
+        'travel total use? meals-total: Does a tip count as a meal?',
         'no harness runs, and asks.jsonl holds what was asked; Kim answers:',
-        '  travel-total-1: US dollars, two decimals.',
-        '  meals-total-1: Yes, a tip is part of the meal.',
-        'second run, on the same record:',
+        'Kim: US dollars, with two decimals. And yes, a tip is part of the meal.',
+        'the agent calls answer for travel-total-1: US dollars, two decimals.',
+        'the agent calls answer for meals-total-1: Yes, a tip is part of the meal.',
+        'the agent calls run_tasks again, with no new task:',
         '  wake travel-total in its session, with the answer to travel-total-1',
         '  done travel-total',
         '  wake meals-total in its session, with the answer to meals-total-1',
         '  done meals-total',
         '  -> travel-total done, meals-total done, lodging-total done',
+        'the agent: The three tasks are done, each on a branch of its own.',
         'travel-total: 2 turns, the second resumes session-1 with the prompt:',
-        '  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: '
-        'US dollars, two decimals.']
+        '  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US '
+        'dollars, two decimals.']
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
@@ -1542,8 +1553,13 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
     from importlib import import_module
     import_module('examples.78_merge_queue').main()
     assert capsys.readouterr().out.splitlines() == [
-        'done, each on a branch of its own: travel-total, lodging-total, meals-total',
+        'Kim: Fill in the three totals of the July report.',
+        'the agent calls run_tasks with 3 tasks',
+        'run_tasks returns: travel-total done, lodging-total done, meals-total done',
+        'the agent: The three totals are filled in, each on a branch of its own.',
         'check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes',
+        'Kim: Merge them.',
+        'the agent calls merge',
         'review travel-total',
         'back to travel-total, try 2 of 2, from the review: reject: travel_total() skips the refund, a travel row '
         'with a negative amount.',
@@ -1560,8 +1576,11 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         'review meals-total',
         "check meals-total, merged into the queue's worktree",
         'merged meals-total',
-        "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; "
-        "Merge branch 'meals-total' into queue",
+        'merge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2',
+        'the agent: The three branches are merged on the branch queue, and the check passes there. travel-total and '
+        'meals-total each went back to its worker once. Your own branch is as you left it.',
+        "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge "
+        "branch 'meals-total' into queue",
         "Kim's checkout, on main, is as she left it: the July report",
         'after git merge --ff-only queue in her checkout, check.py passes',
         'meals-total: 2 turns, the second resumes session-3 with the prompt:',
@@ -1619,12 +1638,24 @@ def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_f
     from importlib import import_module
     import_module('examples.81_switch_harnesses').main()
     assert capsys.readouterr().out.splitlines() == [
+        'Kim: Where does the travel total come from?',
         'turn 1, claude starts session-1: the prompt is the question alone, 38 characters',
+        'the agent: travel_total() in travel.py adds up the travel rows of ROWS.',
+        'Kim: What is it for July?',
         'turn 2, claude resumes session-1: the prompt is the question alone, 20 characters',
+        'the agent: 360: the train to the fair, 420, less the refund of 60.',
+        'Kim: Print it with two decimals in export.py.',
         'turn 3, claude resumes session-1: the prompt is the question alone, 40 characters',
+        'the agent: export.py prints 360.00 now.',
+        'Kim: Does check.py still pass?',
         'turn 4, claude resumes session-1: the prompt is the question alone, 25 characters',
+        'the agent: Yes, check.py passes.',
+        'Kim: Get a second opinion on that total from Codex.',
         'turn 5, codex starts session-2: the prompt is turns 2, 3, 4, not turn 1, then the question, 471 characters',
+        'the agent: Yes. Both travel rows are counted, and the refund counts as -60.',
+        'Kim: Note in report.py that the total was checked twice.',
         'turn 6, claude resumes session-1: the prompt is turn 5, then the question, 268 characters',
+        'the agent: report.py says so now, and names both checks.',
         'the last turn each has seen: claude 6, codex 5',
         'the prompt of turn 6:',
         '  Turns of this conversation that you have not seen:',

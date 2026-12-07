@@ -1,21 +1,29 @@
-"""Orchestration, offline: four tasks on one repository, a worktree for each worker, two workers at a time.
+"""Orchestration, offline: Kim asks in one sentence, and the orchestrator turns it into four tasks, each for
+a worker in a worktree of its own, two workers at a time.
 
-Kim splits a change to the July report into four tasks. Each names the file its worker may write; all of them read
-FORMAT.md, the report's column names, and none may write it. The orchestrator is this program: it gives each task
-a git worktree on a branch of its own, starts at most two harnesses at once, and after each turn compares the
-files that changed with the ones the task allowed. One worker also edits FORMAT.md and gets the task back; the
-last task waits for the other three and starts from their branches merged. A scripted harness stands in for the
-Codex CLI, so the example needs git and nothing else, and prints the same lines every time.
+Kim wants three totals and an export added to the July report. The orchestrator is an agent, an `Agent` of this
+cookbook: it writes the four tasks, each naming the file its worker may write, and calls its tool `run_tasks` with
+them. The tool is code with no model in it. It does the rest, and decides nothing: it gives each task a git worktree on
+a branch of its own, starts at most two harnesses at once, and after each turn compares the files that changed with
+the ones the task allowed. One worker also edits FORMAT.md and gets the task back; the last task waits for the
+other three and starts from their branches merged. The agent reads where each task stands and tells Kim. A scripted
+model stands in for the agent's model and a scripted harness for the Codex CLI, so the example needs git and
+nothing else, and prints the same lines every time.
 """
 
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from agent import Agent, ScriptedClient
 from agent.ext.orchestration.harness import Scripted, Worker
+from agent.ext.orchestration.orchestrator import Orchestrator
 from agent.ext.orchestration.tasks import git, read_tasks, run_tasks
+from agent.loop import Hook
+from examples._offline import sequence_chat
 
 CAP = 2
+SAID = "Add a total for travel, for meals and for lodging to the July report, and an export that prints the three."
 FORMAT = "| column | holds |\n| --- | --- |\n| amount | dollars, two decimals |\n| kind | travel, meals or lodging |\n"
 TASKS = [
     {"name": "travel-total", "prompt": "Add travel_total(rows) to travel.py.", "writes": ["travel.py"]},
@@ -24,6 +32,8 @@ TASKS = [
     {"name": "export", "prompt": "Add export.py, which prints the three totals.", "writes": ["export.py"],
      "after": ["travel-total", "meals-total", "lodging-total"]},
 ]
+# What the scripted model answers once run_tasks has returned: no more than the tool's result says.
+TOLD = "The four tasks are done, each on a branch of its own. meals-total took two turns, the others one."
 STARTED = {"type": "thread.started", "thread_id": "$session"}
 COMPLETED = {"type": "turn.completed", "usage": {"input_tokens": 0, "output_tokens": 0}}
 
@@ -54,6 +64,22 @@ SCRIPTS = {
 }
 
 
+class Trace(Hook):
+    """Prints the agent's call of run_tasks, and what the tool returns to it."""
+
+    def before_tool(self, name, arguments, request):
+        print(f"the agent calls {name} with {len(arguments['tasks'])} tasks:")
+        for task in arguments["tasks"]:
+            print(f"task {task['name']}: writes {', '.join(task['writes'])}"
+                  + (f"; after {', '.join(task['after'])}" if task.get("after") else ""))
+
+    def after_tool(self, call, message, request):
+        returned = [f"{task['task']} {task['status']} in {task['turns']} turn{'s' if task['turns'] > 1 else ''}"
+                    for task in json.loads(message["content"])]
+        print(f"{call['function']['name']} returns:", ", ".join(returned))
+        return message
+
+
 def repository(directory: Path) -> Path:
     """Kim's repository: the report, and the contract every task reads."""
     repo = directory / "july"
@@ -73,13 +99,8 @@ def main():
         directory = Path(directory).resolve()
         repo, sessions = repository(directory), directory / "sessions"
         sessions.mkdir()
-        (directory / "tasks.json").write_text(json.dumps({"tasks": TASKS}), encoding="utf-8")
         for name, turns in SCRIPTS.items():
             (directory / f"{name}.script.json").write_text(json.dumps({"turns": turns}), encoding="utf-8")
-        tasks = read_tasks(directory / "tasks.json")
-        for task in tasks:
-            print(f"task {task.name}: writes {', '.join(task.writes)}"
-                  + (f"; after {', '.join(task.after)}" if task.after else ""))
 
         def worker(task, worktree):
             return Worker(Scripted(directory / f"{task.name}.script.json", sessions), worktree,
@@ -105,7 +126,14 @@ def main():
                 running.discard(result.task)
                 print(f"{result.status} {result.task}: {result.error or ', '.join(result.refused)}")
 
-        run_tasks(tasks, repo, directory / "worktrees", worker, directory / "record.jsonl", cap=CAP, on_change=show)
+        # The orchestrator: an agent whose tools are the functions that run the workers.
+        orchestrator = Orchestrator(repo, directory / "worktrees", worker, directory / "tasks.json",
+                                    directory / "record.jsonl", cap=CAP, on_task=show)
+        model = ScriptedClient(sequence_chat([[("run_tasks", {"tasks": TASKS})], TOLD]))
+        lead = Agent(model="offline", client=model, tools=orchestrator.tools(), hooks=[Trace()], compact_at=None)
+        print("Kim:", SAID)
+        answer = lead.run(SAID).content
+        print("the agent:", answer)
 
         def files(checkout: Path) -> str:
             return ", ".join(sorted(path.name for path in checkout.iterdir() if path.name != ".git"))
@@ -116,6 +144,7 @@ def main():
         def none_starts(task, worktree):
             raise SystemExit(f"{task.name} started again")
 
+        tasks = read_tasks(directory / "tasks.json")  # the list the agent wrote, which the orchestrator kept
         again = run_tasks(tasks, repo, directory / "worktrees", none_starts, directory / "record.jsonl", cap=CAP)
         print("run again on the same record:", ", ".join(f"{name} {result.status}" for name, result in again.items()))
 

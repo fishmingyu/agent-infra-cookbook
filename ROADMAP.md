@@ -180,6 +180,7 @@ reference documentation, and a lesson with an authored figure.
 - [x] A question from one worker to another: `run_tasks()` sends an ask that names a task that is done to that task's worker, as a turn in its session, and records the answer (example 80)
 - [x] `integrate()`: a merge queue on a branch of its own, one candidate at a time, with a review by another harness in a new session, the host's check on the merge before it is committed, a stopped candidate sent back to its owner's session, and a cap on tries (example 78)
 - [x] `Conversation`: one conversation passed between harnesses, with the orchestrator's own record of questions and answers, a cursor for each harness, and a prompt that carries only the turns that harness missed, cut to a limit (example 81)
+- [x] `Orchestrator`: the orchestrator as an agent, an `Agent` whose tools write the task list for `run_tasks()`, answer a worker's ask, put the done tasks through `integrate()` and ask a harness the next question of a `Conversation`
 
 ## Frontier harness and swarm work
 
