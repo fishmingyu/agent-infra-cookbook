@@ -6829,34 +6829,22 @@
         {
           "kind": "sketch",
           "figure": "task-branches",
-          "title": "What Each Worker Gets",
-          "text": "The orchestrator splits a request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own."
+          "title": "From Request to Branches",
+          "text": "The orchestrator splits a request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own.",
+          "after": "No two tasks write **the same file**, or their branches would conflict when they meet. What every task relies on, such as what a column is called, is written down **before any worker starts**, in `FORMAT.md`, which no task may write."
         },
         {
           "kind": "sketch",
           "figure": "worker-cap",
-          "title": "Worker Cap",
-          "text": "The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free. The example has **two slots**."
+          "text": "The tasks do not all start at once. The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free. The example has **two slots**, so lodging-total waits until travel-total is done."
         },
         {
           "kind": "sketch",
           "figure": "turn-check",
-          "title": "After a Turn",
           "text": "After each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write. Otherwise it sends the task back to its worker, and after **two tries** it **refuses** the task and commits nothing."
         }
       ],
       "minutes": 8,
-      "takeaway": "Each task gets **a worktree and a branch**, and names **the files it may write**. The orchestrator runs **a few harnesses at once** and, after each turn, compares what changed with what the task allowed.",
-      "concepts": [
-        {
-          "title": "One owner for each file",
-          "text": "Two tasks that write **the same file** conflict when their branches meet."
-        },
-        {
-          "title": "Shared names come first",
-          "text": "Workers that never touch the same file can still disagree about **what a column is called**. That is written down **before any worker starts**, in a file no task may write."
-        }
-      ],
       "source": "agent/ext/orchestration/tasks.py",
       "code": [
         "agent/ext/orchestration/tasks.py::add_worktree",
@@ -7009,18 +6997,12 @@
           ],
           "after": [
             "A branch that is stopped goes back to **the worker that wrote it**, in the same session: the reviewer’s answer, the paths that conflict or the check’s output is its next prompt. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
-            "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`."
+            "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`.",
+            "The queue keeps no list of its own. A branch with **no commit the queue’s branch lacks** is merged, so run again, the queue tries only the others."
           ]
         }
       ],
       "minutes": 9,
-      "takeaway": "A merge queue takes **one branch at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a branch is **its owner’s next prompt**, and after the last try **a person decides**.",
-      "concepts": [
-        {
-          "title": "Git is the queue’s record",
-          "text": "A branch with **no commit the queue’s branch lacks** is merged. Run again, the queue tries only the others."
-        }
-      ],
       "source": "agent/ext/orchestration/integrate.py",
       "code": [
         "agent/ext/orchestration/integrate.py::integrate"
@@ -7095,41 +7077,22 @@
           "kind": "sketch",
           "figure": "ask-path",
           "title": "Ask",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach, **ends its turn**, and the answer comes back as the prompt of its next turn.",
-          "note": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn.",
+          "after": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         },
         {
           "kind": "sketch",
           "figure": "ask-ways",
-          "title": "One Command, Offered Two Ways",
-          "sub": "As an MCP tool, or as a program in the model’s shell",
-          "text": "The model needs a command it can call from inside its harness. The orchestrator offers the same one twice, and both write **one line to one file**."
+          "text": "The model needs a command it can call from inside its harness. The orchestrator offers the same one two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line to one file**, where whoever answers finds every question."
         },
         {
           "kind": "sketch",
           "figure": "ask-places",
-          "title": "Park and Wake",
-          "sub": "When a worker waits for an answer",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one slot**.",
-          "note": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one slot**.",
+          "after": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
         }
       ],
       "minutes": 8,
-      "takeaway": "A harness reaches the orchestrator through **one command**, offered as an MCP tool or as a program. A worker that asks **ends its turn**, and the answer **resumes its session** as the next prompt.",
-      "concepts": [
-        {
-          "title": "A waiting worker holds nothing",
-          "text": "A parked task has **no process** and **no slot** under the worker cap. What is kept is its worker’s **session** and the **open question**."
-        },
-        {
-          "title": "The answer is a prompt",
-          "text": "Nothing goes into a harness while a turn runs. The orchestrator **starts the next turn**, as in Harness as a Worker, and the answer is what it sends."
-        },
-        {
-          "title": "One file, two ways in",
-          "text": "An ask made through the tool and one made through the program are **the same line** in the same file. Whoever answers reads all the questions in **one place**."
-        }
-      ],
       "source": "agent/ext/orchestration/ask.py",
       "code": [
         "agent/ext/orchestration/ask.py::Asks.ask",
@@ -7266,40 +7229,22 @@
           "kind": "sketch",
           "figure": "two-records",
           "title": "Two Records",
-          "sub": "The orchestrator’s record, and each harness’s own session",
           "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator sends a question to the harness you name and keeps **each question and its answer**, whichever harness was asked.",
-          "note": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them."
+          "after": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them. Going back loses nothing: Claude Code’s session still holds all it did."
         },
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "title": "Cursor",
           "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. The example has six turns and a limit of 400 characters of earlier turns."
         },
         {
           "kind": "sketch",
           "figure": "prompt-cases",
-          "title": "What a Prompt Carries",
-          "sub": "Three cases, by where the harness’s cursor is",
-          "text": "The same rule gives three different prompts. Which one a question becomes depends on **the harness it goes to**."
+          "text": "The same rule gives three different prompts. Which one a question becomes depends on **the harness it goes to**.",
+          "after": "A resumed session sends the model **the same beginning** as the turn before, which a prompt cache can reuse. A new session starts with a prompt no cache has seen."
         }
       ],
       "minutes": 7,
-      "takeaway": "The orchestrator keeps **the conversation** and, for each harness, **a cursor**. A harness with a session is resumed with **only the turns it missed**; one with none gets **the turns so far, up to a limit**.",
-      "concepts": [
-        {
-          "title": "A switch loses detail one way",
-          "text": "The new harness gets **answers, not the work behind them**. Going back loses nothing: the first harness’s session still holds all it did."
-        },
-        {
-          "title": "What is left out is said",
-          "text": "Turns that do not fit the limit are **counted in the prompt**, so the harness knows the conversation is longer than what it was sent."
-        },
-        {
-          "title": "Resuming keeps the beginning",
-          "text": "A resumed session sends the model **the same beginning** as the turn before, which a prompt cache can reuse. A new session starts with a prompt no cache has seen."
-        }
-      ],
       "source": "agent/ext/orchestration/conversation.py",
       "code": [
         "agent/ext/orchestration/conversation.py::Conversation.cursor",

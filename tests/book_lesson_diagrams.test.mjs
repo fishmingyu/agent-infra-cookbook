@@ -21,9 +21,10 @@ test("lessons with resources render their readings and diagrams", () => {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
     if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
-    // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points.
+    // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points. A
+    // lesson told as one text has neither.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
-    else {
+    else if ("takeaway" in lesson) {
       assert.match(lesson.takeaway, /\*\*.+\*\*/);
       assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
     }
