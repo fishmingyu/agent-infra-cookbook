@@ -41,7 +41,7 @@ const find = (id, pattern, settings) => {
 // The film's words for something the example prints, with the film's ellipsis taken as "and the rest".
 const opening = label => label.replace(/\s*….*$/, "");
 
-test("Subagents' trace plays examples/10_subagents.py: its question, waits, notice, refusal and answer", skip, () => {
+test("Subagents' trace plays examples/10_subagents.py: its question, waits, notice, refusal, answer and where each history is kept", skip, () => {
   const out = run("10_subagents");
   const film = events("subagents").events;
   assert.equal(film[0].label, after(out, "you: "));
@@ -58,7 +58,18 @@ test("Subagents' trace plays examples/10_subagents.py: its question, waits, noti
   // The parent's last request carries every entry of its history but the answer.
   const history = after(out, "parent's history: ").split(", ");
   assert.equal(find("subagents", /^request #3/).label, `request #3 → parent · ${history.length - 1} messages`);
-  assert.equal(film.at(-1).label, after(out, "assistant: "));
+  // The answer is the last thing the reader of the program sees; the last phase then says where each history is kept.
+  assert.equal(film.findLast(event => event.seen).label, after(out, "assistant: "));
+  for (const id of ["agent-1", "agent-2"]) {
+    const roles = after(out, `${id}: `).split("; its history: ")[1];
+    const kept = film.find(event => event.tag?.replace("⁠", "") === id && event.label.startsWith("its history · "));
+    assert.equal(kept?.label, `its history · ${roles}`, id);
+  }
+  const counts = {};
+  for (const role of history) counts[role] = (counts[role] ?? 0) + 1;
+  assert.equal(find("subagents", /^parent’s history · /).label,
+    `parent’s history · ${Object.entries(counts).map(([role, n]) => `${n} ${role}`).join(", ")}`);
+  assert.equal(after(out, "license text in the parent's history: "), "False");
   // With max_running = 1 the second spawn is refused with the runtime's words.
   const refused = find("subagents", /^ValueError/, { maxRunning: 1 }).label.replace("ValueError: ", "");
   assert.ok(after(out, "  the second spawn is refused: ").startsWith(refused), refused);

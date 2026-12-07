@@ -16,13 +16,15 @@ const READS = [
   { id: "agent-2", read: "read requests", time: 3, answer: "requests: Apache-2.0" },
 ];
 const COMPARE = 2;
+// A reader's run, as its record keeps it: its system prompt, its task, the read and its answer.
+const CHILD_HISTORY = ["system", "user", "assistant", "tool", "assistant"];
 // A word joiner after the hyphen keeps "agent-1" on one line in its chip.
 const chip = (id) => id.replace("-", "-⁠");
 
 function subagentsFilm({ maxRunning = 2 } = {}) {
   let t = 0;
   let requests = 0;
-  let messages = 0;
+  const history = []; // the roles of the parent's messages, in order
   const ends = {};
   const running = new Set();
   const reported = new Set();
@@ -39,11 +41,11 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
 
   const request = (note) => {
     requests += 1;
-    f.event("loop", `request #${requests} → parent · ${plural(messages, "message")}`, note);
+    f.event("loop", `request #${requests} → parent · ${plural(history.length, "message")}`, note);
   };
   const inbox = (note) => f.event("loop", "inbox → finished() → []", note, { line: 5 });
   const commit = (results, note) => {
-    messages += results + 1;
+    history.push("assistant", ...Array(results).fill("tool"));
     f.event("session", `commit · assistant + ${plural(results, "result")}`, note, { size: `+${results + 1} msgs` });
   };
   // A child starts on its own thread; its lane shows the read in flight until it stops.
@@ -70,7 +72,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   };
 
   f.phase("You ask", "The parent’s model decides how to split the work. The reads are independent; the comparison needs both.");
-  messages = 1;
+  history.push("user");
   f.event("you", "Compare the licenses of httpx and requests.", "One question, two sources to read, one comparison at the end.", {
     size: "+1 msg",
     seen: true,
@@ -150,7 +152,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   const unreported = READS.filter((child) => !reported.has(child.id));
   if (unreported.length) {
     for (const child of unreported) reported.add(child.id);
-    messages += 1;
+    history.push("notice");
     f.event("loop", `inbox → [Subagent finished] ${unreported[0].id}`, "agent-1 stopped unwaited, so it is reported now, as a notice: its own role, not a tool result.", {
       line: 6,
       size: "+1 msg",
@@ -165,12 +167,33 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   });
   t += COMPARE;
   delete parent.at(-1).pending;
-  messages += 1;
+  history.push("assistant");
   f.event("model", "httpx: BSD-3-Clause. requests: Apache-2.0.", `The answer you see, at t=${t}, after ${plural(requests, "parent request")} and two children.`, {
     tag: "parent",
     size: "+1 msg",
     seen: true,
   });
+
+  f.phase("Where each history is kept", "Each child’s history stays in its own Session, in memory. The parent’s holds the answers and none of the license text.");
+  f.event("session", `its history · ${CHILD_HISTORY.join(", ")}`, "Its run’s messages, from its own in-memory JSONSession. The httpx license is its tool message.", {
+    tag: chip(a.id),
+    size: `${CHILD_HISTORY.length} msgs`,
+    line: 2,
+  });
+  f.event("session", `its history · ${CHILD_HISTORY.join(", ")}`, "The requests license is its tool message. Neither child saw the other’s history or the parent’s.", {
+    tag: chip(b.id),
+    size: `${CHILD_HISTORY.length} msgs`,
+    line: 2,
+  });
+  const counts = Object.entries(history.reduce((n, role) => ({ ...n, [role]: (n[role] || 0) + 1 }), {}));
+  const answers = unreported.length
+    ? "Two answers: requests’ from wait_agent, httpx’s as a notice. The license text stayed in the children."
+    : "Both answers came from wait_agent. The license text stayed in the children.";
+  f.event("session", `parent’s history · ${counts.map(([role, n]) => `${n} ${role}`).join(", ")}`, answers, {
+    tag: "parent",
+    size: `${history.length} msgs`,
+  });
+  f.event("runtime", "process exits → no child history is left", "Only the answers are in the parent’s Session, kept as it keeps them. A ChildJournal gives each child’s history a file of its own.");
   return { id: "subagents", code: SUBAGENTS_CODE, phases: f.phases };
 }
 
