@@ -154,7 +154,7 @@ const WORDED = {
   evolve: ["The grader one writes first, and the one that holds", "Three systems, and how their graders earn trust"],
   "self-edit": ["What the claims of recursive self-improvement rest on"],
   isolation: ["What each level shares with the host"],
-  subagents: ["Anthropic’s research lead and this runtime"],
+  subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
   optimize: ["What may change, and what decides", "How others keep a prompt change"],
   swarm: ["Subagents or a swarm"],
