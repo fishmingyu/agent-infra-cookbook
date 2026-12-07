@@ -474,7 +474,7 @@ run again on the same record: travel-total done, meals-total done, lodging-total
 ```
 
 The agent wrote the four tasks; everything between its call and what the call
-returned is the tool's code, with no model in it. Lodging waits for a place: two harnesses run at a
+returned is the tool's code, with no model in it. Lodging waits for a slot: two harnesses run at a
 time. Each task may write a
 directory and its tests, as `travel/*` and `tests/test_travel.py`; a pattern
 covers every path under the directory. Meals also rewrote
@@ -563,7 +563,7 @@ no task's `writes`.
 
 ### A cap, and tasks that wait
 
-At most `cap` harnesses run at once (2). A task starts when a place is free
+At most `cap` harnesses run at once (2). A task starts when a slot is free
 and every task it is `after` is done; tasks start in the order they are given.
 
 A task that is `after` others needs their work. Its branch starts from the
@@ -778,13 +778,13 @@ to. The
 
 The worker on the travel total does not know which currency the total uses.
 The harness cannot ask Kim: nothing goes in while a turn runs, and Kim may
-answer in three hours. Holding a process open until then keeps a place under
+answer in three hours. Holding a process open until then keeps a slot under
 the cap for a worker that does nothing. How does a worker put a question to
 someone outside its turn, and how does the answer reach it?
 
 The orchestrator offers the worker one command, `ask`. It writes the question
 to a file and tells the model to end its turn. The orchestrator then parks
-the task: no process runs for it, and its place goes to another task. When
+the task: no process runs for it, and its slot goes to another task. When
 the answer is in the file, the worker's next turn, in the same session, has
 the answer as its prompt.
 
@@ -822,7 +822,7 @@ travel-total: 2 turns, the second resumes session-1 with the prompt:
 ```
 
 One harness runs at a time here. Travel asked and ended its turn, so meals
-started in its place, and lodging in the place meals left. `run_tasks` then
+started in its slot, and lodging in the slot meals left. `run_tasks` then
 returned the two questions to the agent. Nothing Kim had said answers them, so
 the agent ended its run with them: nothing ran, and two questions waited in
 one file. Kim's reply was the agent's next run. It called `answer` once for
@@ -864,7 +864,7 @@ run()  # each parked worker goes on from its answer
 can answer at once does it in `on_change`, which hears a task that is parked,
 and the worker goes on in the same call. An answer written from another
 thread or process while the call runs is found within a tenth of a second,
-and wakes its task as soon as a place is free.
+and wakes its task as soon as a slot is free.
 
 Keep the file of asks outside every worktree: a file inside one would be
 listed among the task's changed paths. For the program form, give it a
@@ -911,8 +911,8 @@ other name is the host's: the ask stays open until `asks.answer()` is called.
 
 | When | The task |
 | --- | --- |
-| A turn completes and its worker has an ask whose answer it was not sent | is `asked`: its place is free, and its paths are not compared yet |
-| Every ask of a parked task has an answer | gets a turn before any new task starts, once a place is free; the answers are the prompt |
+| A turn completes and its worker has an ask whose answer it was not sent | is `asked`: its slot is free, and its paths are not compared yet |
+| Every ask of a parked task has an answer | gets a turn before any new task starts, once a slot is free; the answers are the prompt |
 | That turn completes | has its answers marked delivered; it is parked again if it asked again, and its paths are compared if not |
 | That turn does not complete | is `failed`; the answers are not delivered |
 | Nothing runs and no parked task has its answers | stays `asked`, and `run_tasks()` returns |
@@ -960,7 +960,7 @@ worker with it.
 
 | The task named in `to` | The question |
 | --- | --- |
-| is done, and a place is free | is one turn in its worker's session; what the turn answers is the ask's answer |
+| is done, and a slot is free | is one turn in its worker's session; what the turn answers is the ask's answer |
 | has not started, runs, is parked or did not get done | stays open: the task that asked stays parked, and the host may answer |
 | is done, and its turn does not complete or says nothing | stays open, and `on_change` hears why; a later call sends it once more |
 

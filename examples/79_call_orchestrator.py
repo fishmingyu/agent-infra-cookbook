@@ -4,8 +4,8 @@ her answer resumes the worker.
 Kim asks for three totals in one sentence, and the orchestrator, an agent, writes three tasks and calls `run_tasks`,
 one harness at a time. The first worker does not know which currency the travel total uses. It asks Kim through the
 orchestrator's `ask` tool, an MCP server its harness was started with, and ends its turn: its process is gone and
-its place is free, so the second task starts. That worker asks too, through the same command as a program in its
-shell, and the third task runs to its end in the place the two left. `run_tasks` returns the two questions to the
+its slot is free, so the second task starts. That worker asks too, through the same command as a program in its
+shell, and the third task runs to its end in the slot the two left. `run_tasks` returns the two questions to the
 agent. Nothing it was told answers them, so it ends its run with them, and no process runs while Kim reads. Her
 reply is the agent's next run on the same Session: it calls `answer` for each question and `run_tasks` again, and
 each worker is woken in its own session with the answer as the prompt. A scripted model stands in for the agent's

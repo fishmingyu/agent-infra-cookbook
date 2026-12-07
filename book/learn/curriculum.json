@@ -6630,7 +6630,6 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "sub": "One layer above the harness",
           "text": "The agents of Subagents and Agent Teams all ran inside **one harness**. An **orchestrator** is an agent one layer above: its **tools run whole harnesses**, each as a **worker** in one directory, and carry everything that passes between them.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
@@ -6825,37 +6824,25 @@
       "group": "orchestration",
       "title": "Parallel Workers",
       "short": "Parallel Workers",
-      "summary": "Several harnesses changing one repository at once.",
+      "summary": "Several agents working at once.",
       "resources": [
         {
           "kind": "sketch",
           "figure": "task-branches",
-          "title": "Task and Worktree",
-          "sub": "What one worker is given",
-          "text": "The orchestrator turns a request into **tasks**: each is one change for one worker, and names **the files that worker may write**. Its tools give each task a **worktree**: a second checkout of the same repository, with its own files and its own branch.",
-          "note": "`export` comes **after** the other three and starts from their commits. `main` is unchanged: the next part, Merge Queue, **brings the branches together**."
+          "title": "What Each Worker Gets",
+          "text": "The orchestrator splits a request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own. A task can come **after** others, as `export` does: it starts from their commits."
         },
         {
           "kind": "sketch",
           "figure": "worker-cap",
           "title": "Worker Cap",
-          "sub": "How many harnesses run at once",
-          "text": "The **worker cap** is how many harnesses run at once: that many **places**. A task starts when a place is free and the tasks it comes after are done. The example has **two places**."
+          "text": "The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free and the tasks it comes after are done. The example has **two slots**."
         },
         {
           "kind": "sketch",
           "figure": "turn-check",
           "title": "After a Turn",
-          "sub": "Checking what a worker changed",
-          "text": "A worktree does not stop a worker from editing any file in it. So after each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write."
-        },
-        {
-          "kind": "sketch",
-          "figure": "isolation-tiers",
-          "title": "What a Worktree Keeps Apart",
-          "sub": "Between a lock and a container",
-          "text": "A worktree separates **the repository’s files** and nothing else. A lighter way and a heavier one stand on either side of it.",
-          "note": "A new worktree holds only the files git tracks: no `.env`, no installed packages. Each is set up before its first turn."
+          "text": "After each turn the orchestrator asks git **which paths changed**, and commits only when every one of them is the task’s to write. Otherwise it sends the task back to its worker, and after **two tries** it **refuses** the task and commits nothing."
         }
       ],
       "minutes": 8,
@@ -6868,10 +6855,6 @@
         {
           "title": "Shared names come first",
           "text": "Workers that never touch the same file can still disagree about **what a column is called**. That is written down **before any worker starts**, in a file no task may write."
-        },
-        {
-          "title": "A worktree is not a sandbox",
-          "text": "It separates **the repository’s files** and nothing else. The check runs **after the turn**: it finds a change, it does not prevent one."
         }
       ],
       "source": "agent/ext/orchestration/tasks.py",
@@ -7023,51 +7006,26 @@
         {
           "kind": "sketch",
           "figure": "alone-together",
-          "title": "Candidate",
-          "sub": "A branch that is done, and not merged yet",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. A branch offered for merging is a **candidate**. Kim’s check passes on each of the three branches, and fails on the three together."
-        },
-        {
-          "kind": "sketch",
-          "figure": "review-context",
-          "title": "Review",
-          "sub": "A second reading of a branch",
-          "text": "The worker that wrote a branch has its whole task in its session, and with it the reasons for every choice. A **reviewer** is another harness, in a session of its own: it starts with the task’s prompt and the branch’s diff. Its answer begins with **approve** or **reject**.",
-          "note": "The check passes on this branch. A review can stop what the check has no rule for."
+          "title": "From Branches to Main",
+          "text": "Parallel Workers left each task’s work on **a branch of its own**, and Kim’s check passes on each. Merged, the three **fail** it: lodging-total and meals-total both count the hotel breakfast."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
-          "title": "Merge Queue",
-          "sub": "How the candidates are merged",
-          "text": "The **merge queue** is a tool of the orchestrator, and takes the candidates **one at a time**. Each passes three stations, and the check runs on **the merge**: this candidate together with every one merged before it. The merge is **committed only when the check passes**."
-        },
-        {
-          "kind": "sketch",
-          "figure": "back-prompt",
-          "title": "Back to the Owner",
-          "sub": "When a station stops a candidate",
-          "text": "The queue repairs nothing itself. A candidate that a station stops goes back to **the worker that wrote it**: what stopped it is that worker’s next prompt, in the same session. Then it enters the stations again, up to **two tries** in the example."
-        },
-        {
-          "kind": "sketch",
-          "figure": "queue-branch",
-          "title": "The Queue’s Branch",
-          "sub": "Where the queue merges",
-          "text": "`main` is checked out in Kim’s worktree, and git checks a branch out in **one worktree only**. So the queue has its own branch and worktree. `main` moves when Kim takes the queue’s branch into it."
+          "text": [
+            "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
+            "First a **reviewer** reads the branch: another harness, in a new session, sent the task’s prompt and the branch’s diff but none of the owner’s reasons. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund, which the check has no rule for.",
+            "Then the branch is **merged** onto the queue’s own branch, and Kim’s **check** runs on everything merged so far. Only when it passes is the merge committed. meals-total fails here, once lodging-total is in."
+          ],
+          "after": [
+            "A branch that is stopped goes back to **the worker that wrote it**, in the same session: the reviewer’s answer, the paths that conflict or the check’s output is its next prompt. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
+            "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`."
+          ]
         }
       ],
       "minutes": 9,
-      "takeaway": "A merge queue takes **one candidate at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a candidate is **its owner’s next prompt**, and after the last try **a person decides**.",
+      "takeaway": "A merge queue takes **one branch at a time**: a review by another harness, a merge, and the check on **the merged files**. What stops a branch is **its owner’s next prompt**, and after the last try **a person decides**.",
       "concepts": [
-        {
-          "title": "Passing alone is not passing together",
-          "text": "A branch holds **one worker’s change**. Two changes that are each right can be **wrong together**, and only the merge shows it."
-        },
-        {
-          "title": "A reviewer without the author’s reasons",
-          "text": "The owner’s session holds why each line is there. A reviewer in **a new session** reads the task and the diff, as the next reader of the code will."
-        },
         {
           "title": "Git is the queue’s record",
           "text": "A branch with **no commit the queue’s branch lacks** is merged. Run again, the queue tries only the others."
@@ -7147,8 +7105,7 @@
           "kind": "sketch",
           "figure": "ask-path",
           "title": "Ask",
-          "sub": "A question from a worker, for someone the orchestrator can reach",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question, **ends its turn**, and the answer comes back as the prompt of its next turn.",
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads events. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach, **ends its turn**, and the answer comes back as the prompt of its next turn.",
           "note": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         },
         {
@@ -7163,7 +7120,7 @@
           "figure": "ask-places",
           "title": "Park and Wake",
           "sub": "When a worker waits for an answer",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its place goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one place**.",
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one slot**.",
           "note": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
         }
       ],
@@ -7172,7 +7129,7 @@
       "concepts": [
         {
           "title": "A waiting worker holds nothing",
-          "text": "A parked task has **no process** and **no place** under the worker cap. What is kept is its worker’s **session** and the **open question**."
+          "text": "A parked task has **no process** and **no slot** under the worker cap. What is kept is its worker’s **session** and the **open question**."
         },
         {
           "title": "The answer is a prompt",
@@ -7327,7 +7284,6 @@
           "kind": "sketch",
           "figure": "cursor-turns",
           "title": "Cursor",
-          "sub": "The last turn a harness has seen",
           "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. The example has six turns and a limit of 400 characters of earlier turns."
         },
         {

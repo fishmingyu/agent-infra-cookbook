@@ -63,15 +63,15 @@ function workersFilm() {
   worktree(travel, "From here the tool runs. A second checkout of the repository, on a new branch.");
   start(travel, `Its prompt ends with the paths it may change: its directory and its test, ${travel.writes.join(", ")}.`);
   worktree(meals, "Its files are a copy. What one worker edits, the other does not see.");
-  start(meals, "Both places are taken.");
-  f.event("loop", `${lodging.name} waits for a place`, "The cap is two harnesses at once. Export waits for the three totals.",
+  start(meals, "Both slots are taken.");
+  f.event("loop", `${lodging.name} waits for a slot`, "The cap is two harnesses at once. Export waits for the three totals.",
     { line: 1 });
 
   f.phase("Held against writes", "After a turn, git says which paths changed. A task is done when every one of them is its own.");
   says(travel, 0, "Its turn completed. That says the turn finished, not which files it changed.");
   diff(travel.changed, "Every path that differs from the commit the task started from.");
   done(travel, "Both paths are the task’s to write, so the change is committed on its branch.");
-  start(lodging, "A place is free, so the next task gets its worktree and starts.");
+  start(lodging, "A slot is free, so the next task gets its worktree and starts.");
 
   f.phase("Sent back", "A path that is not the task’s sends it back to its worker, in the same session.");
   says(meals, 0, "The worker also renamed a column in the file every task reads.");
@@ -102,7 +102,7 @@ export const film = {
   title: "Four Tasks, Two at a Time",
   source: "agent/ext/orchestration/tasks.py",
   bars: [
-    { key: "places", label: "places · two harnesses at a time", capacity: 2, unit: "place" },
+    { key: "places", label: "slots · two harnesses at a time", capacity: 2, unit: "slot" },
     { key: "branches", label: "branches · one for each task done", capacity: 4, unit: "task" },
   ],
   controls: [],

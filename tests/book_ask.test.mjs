@@ -58,7 +58,7 @@ test("the film starts, parks, wakes and ends the tasks in the order the example 
     `${steps.join("\n")}\n\n${labels.join("\n")}`);
 });
 
-test("a parked task holds no place, and every task ends on a branch of its own", () => {
+test("a parked task holds no slot, and every task ends on a branch of its own", () => {
   const run = events("ask");
   for (const event of run.events) assert.ok(event.bars.places.length <= ASK.cap, event.label);
   // While both workers wait for Kim, nothing runs, and the third task is already done.

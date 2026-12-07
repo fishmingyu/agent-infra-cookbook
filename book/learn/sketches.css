@@ -1,7 +1,10 @@
 /* A sketch (sketches.mjs): a still picture for one section of a lesson, drawn on the page with no frame of its own.
    Its things are boxes filled in the color of their kind; lines and names are quiet. */
 .resource-sketch + .resource-sketch { padding-top: 28px; border-top: 1px solid var(--line); }
+.resource-sketch + .resource-sketch.is-continued { padding-top: 22px; border-top: 0; }
+.resource-sketch > .lead-text + .lead-text { margin-top: 12px; }
 .resource-sketch > .lead-text + .sk { margin-top: 22px; }
+.resource-sketch > .sk + .lead-text { margin-top: 22px; }
 .resource-sketch > .lead-heading + .sk { margin-top: 14px; }
 .sk { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
 .sk code, .sk mark { font-family: var(--mono); font-size: var(--text-xs); white-space: nowrap; }
@@ -293,32 +296,6 @@
 .sk-verdict.is-back b { color: var(--warn); }
 .sk-check > .sk-carry { margin-top: 44px; padding: 0; }
 .sk-check > .sk-carry .sk-wire { color: var(--wire); }
-.sk-others {
-  grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin-top: 18px; padding-top: 12px;
-  border-top: 1px solid var(--line); font-size: var(--text-xs); line-height: 1.5; color: var(--muted);
-}
-.sk-others b { margin-right: 6px; color: var(--ink); font-weight: 600; }
-
-/* Three ways to keep workers apart, small. */
-.sk-tier { display: grid; gap: 8px; width: 100%; max-width: 250px; }
-.sk-minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sk-mini {
-  display: grid; justify-items: start; align-content: start; gap: 5px; padding: 8px 10px; border-radius: var(--radius);
-  background: var(--fig-model-pale); border: 1px solid var(--fig-model-line);
-}
-.sk-mini-name { font-size: var(--text-xs); font-weight: 600; }
-.sk-mini small { display: inline-flex; align-items: center; gap: 4px; }
-.sk-mini .sk-file { background: var(--surface); padding: 2px 8px 2px 6px; }
-.sk-minis.is-boxed .sk-mini { outline: 1.5px solid var(--boundary); outline-offset: 2px; }
-.sk-minis.is-boxed { gap: 12px; padding: 2px; }
-.sk-checkout {
-  position: relative; display: grid; gap: 6px; padding: 26px 10px 10px; border-radius: var(--radius);
-  background: var(--fig-store-pale);
-}
-.sk-file.is-held { justify-content: flex-start; background: var(--surface); }
-.sk-file.is-held .sk-icon { color: var(--warn); }
-.sk-file.is-held small { margin-left: auto; }
-.sk-shared { padding: 6px 10px; border-radius: var(--radius); background: var(--stage); font-size: var(--text-xs); color: var(--muted); text-align: center; }
 
 /* Ask and Wake: a question's way to a person and back. */
 .sk-ask { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(300px, 380px) minmax(130px, 0.8fr) auto; align-items: center; gap: 0 12px; max-width: 1000px; }
@@ -396,27 +373,12 @@
 .sk-rows-what { white-space: nowrap; }
 .sk-rows-merged strong { font-weight: 600; color: var(--ink); }
 
-/* A review: what the owner's session holds, the branch, and what the reviewer is sent. */
-.sk-review {
-  display: grid; grid-template-columns: auto 72px minmax(320px, 1fr) 72px auto; align-items: start; gap: 12px 10px;
-  max-width: 1000px;
-}
-.sk-review-side { display: grid; gap: 10px; }
+/* What a session holds, as a short list (Cross-Harness Conversation). */
 .sk-holds { display: grid; gap: 4px; padding-left: 4px; }
 .sk-holds > span { position: relative; padding-left: 14px; font-size: var(--text-xs); color: var(--muted); }
 .sk-holds > span::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
-.sk-review-wire { padding-top: 12px; }
-.sk-review-branch { display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: var(--fig-store-pale); }
-.sk-code { display: grid; justify-items: start; gap: 3px; padding: 8px 10px 10px; border-radius: var(--radius-sm); background: var(--surface); }
-.sk-code .sk-file { padding: 0 0 4px; background: none; }
-.sk-code code { white-space: pre; }
-.sk mark.is-bad { padding: 1px 3px; background: var(--danger-pale); color: var(--danger); }
-.sk-review-check { display: inline-flex; align-items: center; gap: 8px; }
-.sk-review-answer { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-.sk-review-answer p { order: 1; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px 8px 8px; border-radius: var(--radius); background: var(--fig-model-pale); }
-.sk-review-back .sk-wire { color: var(--accent); }
 
-/* The queue: a row for each candidate, a mark for each station it reached. */
+/* The queue: a row for each branch, a mark for each station it reached. */
 .sk-queue {
   display: grid; grid-template-columns: 236px repeat(3, 72px) 132px repeat(3, 72px) minmax(96px, 1fr); align-items: center;
   max-width: 960px;
@@ -442,31 +404,10 @@
 .sk-queue-where b { margin-right: 6px; color: var(--ink); font-weight: 600; }
 .sk-queue-where strong { font-weight: 600; color: var(--ink); }
 
-/* Back to the owner: what it is sent, one such prompt, and what follows the last try. */
-.sk-back { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px 32px; align-items: start; max-width: 960px; }
-.sk-back-sent { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; align-items: center; }
-.sk-back-sent h3 { margin: 0 0 6px; font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
-.sk-back-sent > :is(b, span) { min-height: 36px; display: flex; align-items: center; border-top: 1px solid var(--line); }
-.sk-back-sent b { font-weight: 600; }
+/* A prompt as a harness is sent it. */
 .sk-prompt { position: relative; display: grid; gap: 6px; padding: 32px 14px 14px; border-radius: 12px; background: var(--fig-model-pale); }
 .sk-prompt .sk-frame-name { color: var(--ink); }
 .sk-prompt p { margin: 0; line-height: 1.45; }
-.sk-prompt p.is-output { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface); font: 400 var(--text-xs) / 1.5 var(--mono); }
-.sk-back-tries { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
-.sk-try { padding: 4px 12px; border-radius: var(--radius-pill); background: var(--stage); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
-.sk-back-fork { display: grid; gap: 8px; }
-.sk-back-fork > span { display: flex; align-items: center; gap: 12px; }
-.sk-back-fork .sk-wire { min-width: 104px; }
-.sk-held { display: inline-flex; align-items: center; gap: 8px; }
-.sk-held b { font-weight: 600; }
-.sk-held .sk-icon { color: var(--muted); }
-.sk-back-writes { grid-column: 1 / -1; margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--muted); }
-
-/* The queue's branch beside main and the candidates' branches. */
-.sk-branches.is-queue > .sk-writes { color: var(--muted); }
-.sk-branches.is-queue > .sk-writes strong { font-weight: 600; color: var(--ink); }
-.sk-graph path.is-ahead { stroke: var(--wire); stroke-dasharray: 2 5; }
-.sk-graph circle.is-ahead { fill: var(--paper); stroke: var(--muted); }
 
 /* Cross-Harness Conversation: the orchestrator's record of a conversation beside each harness's own session. */
 .sk-asked {

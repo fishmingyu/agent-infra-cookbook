@@ -187,7 +187,7 @@ function branchGraph() {
     ${first.map((_, at) => leave(at + 1, AT.commit) + join(at + 1)).join("")}${leave(last, AT.last)}
     ${dot(AT.fork, 0, "is-main")}${first.map((_, at) => dot(AT.commit, at + 1)).join("")}${
     dot(AT.merge, last, "is-merge")}${dot(AT.last, last)}
-    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}${said(AT.merge, last, "starts from the three", true)}${said(AT.merge + 20, 0, "nothing merged into main")}</svg>`;
+    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}</svg>`;
 }
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
   under}</small></span></span>`;
@@ -204,7 +204,7 @@ const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.lengt
 </div>`;
 
 // Tasks over time, a row each. A segment is [from, to, kind, words, sign]: a `run` is a turn, a harness at work; a
-// `wait` is a task with no harness yet; a `parked` task has asked and holds no place. `sign` is how a turn ended.
+// `wait` is a task with no harness yet; a `parked` task has asked and holds no slot. `sign` is how a turn ended.
 const SIGNS = { done: "check", back: "back", asked: "question" };
 const segment = ([from, to, kind, words = "", sign = ""]) => `<span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""}"
   style="grid-column:${from + 1} / ${to + 1}">${kind === "parked" ? icon("pause", 12) : ""}<span>${words}</span>${
@@ -228,11 +228,11 @@ const schedule = (name, units, rows, spans, keys) => `<div class="sk-schedule sk
     `<span class="sk-running${count ? "" : " is-none"}" style="grid-column:${from + 1} / ${to + 1}">${count}</span>`).join("")}</div>
   <div class="sk-keys">${keys.map(([kind, words, sign]) => `<span><span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""} is-key">${
     kind === "parked" ? icon("pause", 12) : ""}${sign ? `<i>${icon(SIGNS[sign], 12)}</i>` : ""}</span>${words}</span>`).join("")}</div></div>`;
-// examples/77_isolate_workers.py with two places: its starts, the turn sent back and its ends, in the order it prints.
+// examples/77_isolate_workers.py with two slots: its starts, the turn sent back and its ends, in the order it prints.
 export const CAP_RUN = [
   ["travel-total", [[1, 5, "run", "turn 1", "done"]]],
   ["meals-total", [[1, 7, "run", "turn 1", "back"], [7, 11, "run", "turn 2", "done"]]],
-  ["lodging-total", [[1, 5, "wait", "no place free"], [5, 9, "run", "turn 1", "done"]]],
+  ["lodging-total", [[1, 5, "wait", "no slot free"], [5, 9, "run", "turn 1", "done"]]],
   ["export", [[1, 11, "wait", "comes after the three above"], [11, 15, "run", "turn 1", "done"]]],
 ];
 const workerCap = () => schedule("cap", 14, CAP_RUN, null, [
@@ -253,33 +253,7 @@ const turnCheck = () => `<div class="sk-check">
     "The next prompt names `FORMAT.md`, in the same session.")}
   <span class="sk-carry">${wire("right", "turn 2")}</span>
   ${checked(2, [["meals/total.py", true], ["tests/test_meals.py", true]], "ok", "done",
-    "Both are committed on the branch `meals-total`.")}
-  <div class="sk-others"><span><b>refused</b> A path outside, and no try left: nothing is committed, and a person reads the worktree.</span>
-    <span><b>failed</b> The turn did not complete: no paths are compared.</span></div></div>`;
-
-// Two workers and what stands between them, small, for a panel.
-const mini = (letter, ...inside) => `<div class="sk-mini"><span class="sk-mini-name">Worker ${letter}</span>${inside.join("")}</div>`;
-const held = (name, by) => `<span class="sk-file is-held">${icon("lock", 12)}<code>${name}</code><small>${by}</small></span>`;
-const shared = (words) => `<span class="sk-shared">${words}</span>`;
-const isolationTiers = () => panels("tiers", [
-  { title: "One checkout, paths locked",
-    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A")}${mini("B")}</div>
-      <div class="sk-checkout"><span class="sk-frame-name">${icon("folder", 14)}one checkout</span>${held("travel/", "A")}${
-      held("meals/", "B")}</div></div>`,
-    gain: "**Nothing to copy.** A lock keeps two workers off one file.",
-    cost: "**Every file is shared.** One worker’s tests read the other’s half-made change." },
-  { title: "A worktree each", built: true,
-    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A", fileName("travel/"), `<small>${icon("branch", 12)}travel-total</small>`)}${
-      mini("B", fileName("meals/"), `<small>${icon("branch", 12)}meals-total</small>`)}</div>${
-      shared("one host: ports · caches · credentials")}</div>`,
-    gain: "**Files and a branch for each worker**, in one history.",
-    cost: "**The host is shared:** ports, databases, caches, the credentials in the home directory." },
-  { title: "A container each",
-    picture: `<div class="sk-tier"><div class="sk-minis is-boxed">${mini("A", fileName("travel/"), `<small>its own ports</small>`)}${
-      mini("B", fileName("meals/"), `<small>its own ports</small>`)}</div>${shared("one host")}</div>`,
-    gain: "**Processes and ports apart too.** A worker breaks only its own.",
-    cost: "**An image to build and start** for each worker." },
-]);
+    "Both are committed on the branch `meals-total`.")}</div>`;
 
 // ---- Ask and Wake -------------------------------------------------------------------------------------
 
@@ -314,7 +288,7 @@ const askWays = () => `<div class="sk-ways-in">
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>{"ask": "${ASKED.id}", "to": "${ASKED.to}", "question": "Which currency…?"}</code></div></div>`;
 
-// examples/79_call_orchestrator.py with one place: two workers ask and are parked, the third task runs, Kim answers,
+// examples/79_call_orchestrator.py with one slot: two workers ask and are parked, the third task runs, Kim answers,
 // and a second run wakes the two in the order they asked.
 export const ASK_RUN = [
   ["travel-total", [[1, 4, "run", "turn 1", "asked"], [4, 12, "parked", "parked"], [12, 14, "run", "turn 2", "done"]]],
@@ -323,8 +297,8 @@ export const ASK_RUN = [
 ];
 const askPlaces = () => schedule("places", 15, ASK_RUN,
   [[1, 10, "The first run"], [10, 12, "Kim answers", "outside"], [12, 16, "The second run"]], [
-    ["run", "a turn"], ["run", "asked, and ended its turn", "asked"], ["parked", "parked: no process, no place"],
-    ["wait", "no place free"], ["run", "committed on its branch", "done"]]);
+    ["run", "a turn"], ["run", "asked, and ended its turn", "asked"], ["parked", "parked: no process, no slot"],
+    ["wait", "no slot free"], ["run", "committed on its branch", "done"]]);
 
 // ---- Merge Queue --------------------------------------------------------------------------------------
 
@@ -358,23 +332,6 @@ const aloneTogether = () => `<div class="sk-rows" style="--totals:${CANDIDATES.l
   <div class="sk-rows-merged"><span class="sk-rows-what">${emphasis("The three merged, `check.py`")}</span>${verdict(false, "fails")}
     <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the hotel breakfast is counted twice`)}</span></div></div>`;
 
-// What each side of a review holds. The owner's session has every turn of its task; the reviewer starts with two things.
-const holds = (title, items) => `<div class="sk-holds"><small>${title}</small>${items.map((item) => `<span>${emphasis(item)}</span>`).join("")}</div>`;
-export const REJECTED = "reject: travel_total() skips the refund, a travel row with a negative amount.";
-const reviewContext = () => `<div class="sk-review">
-  <div class="sk-review-side">${node("agent", logo("openai"), "The owner", "the worker of travel-total")}
-    ${holds("Its session holds", ["the task", "the files it read", "what it tried", "its own answer"])}</div>
-  <div class="sk-review-wire">${wire("right", "wrote")}</div>
-  <div class="sk-review-branch"><span class="sk-rows-branch">${icon("branch", 14)}<b>travel-total</b></span>
-    <div class="sk-code">${fileName("travel/total.py")}<code>sum(row['amount'] for row in rows</code>
-      <code>    if row['kind'] == 'travel' <mark class="is-bad">and row['amount'] &gt; 0</mark>)</code></div>
-    <span class="sk-review-check">${verdict(true, "check.py passes")}<small>420 is not above ${HELD}</small></span></div>
-  <div class="sk-review-wire">${wire("right", "reads")}</div>
-  <div class="sk-review-side">${node("agent", logo("claude"), "The reviewer", "another harness, a new session")}
-    ${holds("It is sent", ["the task’s prompt", "`git diff` of the branch"])}</div>
-  <div class="sk-review-answer"><span class="sk-review-back">${wire("left", "its answer is the owner’s next prompt")}</span>
-    <p>${verdict(false, "reject")}<span>${escape(REJECTED.replace("reject: ", ""))}</span></p></div></div>`;
-
 // examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
 export const STATIONS = ["review", "merge", "check"];
 export const QUEUE_RUN = [
@@ -388,7 +345,7 @@ const station = (reached) => !reached ? `<span class="sk-station is-none"></span
 const attempt = (stations) => STATIONS.map((name) => station(stations?.find(([reached]) => reached === name))).join("");
 const queueRun = () => `<div class="sk-queue">
   <span></span>${[...Array(TRIES)].map((_, at) => `<span class="sk-queue-try">Try ${at + 1}</span>${at + 1 < TRIES ? "<span></span>" : ""}`).join("")}<span></span>
-  <span class="sk-head">Candidate, in the queue’s order</span>
+  <span class="sk-head">Branch, in the queue’s order</span>
   ${[...Array(TRIES)].map((_, at) => STATIONS.map((name) => `<span class="sk-head is-station">${name}</span>`).join("")
     + (at + 1 < TRIES ? `<span class="sk-head is-station">back to its owner</span>` : "")).join("")}
   <span class="sk-head">Then</span>
@@ -396,56 +353,9 @@ const queueRun = () => `<div class="sk-queue">
     ${[...Array(TRIES)].map((_, at) => attempt(tries[at]) + (at + 1 < TRIES ? `<span class="sk-queue-back">${
       tries[at + 1] ? wire("right") : ""}</span>` : "")).join("")}
     <span class="sk-queue-end">${verdict(true, "merged")}</span>`).join("")}
-  <div class="sk-queue-where"><span><b>review</b>${emphasis("in the candidate’s worktree, by another harness")}</span>
+  <div class="sk-queue-where"><span><b>review</b>${emphasis("in the branch’s worktree, by another harness")}</span>
     <span><b>merge</b>${emphasis("into the queue’s worktree, **not committed yet**")}</span>
-    <span><b>check</b>${emphasis("`check.py` there, on this candidate **and every one merged before it**")}</span></div></div>`;
-
-// The second prompt of meals-total in examples/78_merge_queue.py, and what each station sends an owner.
-export const BACK_PROMPT = ["With your branch merged into the branch queue, `python -B check.py` fails:",
-  `AssertionError: the totals count ${COUNTED} and the rows hold ${HELD}: a row is counted twice`,
-  "The branch queue holds what was merged before yours. Fix your part of it."];
-const SENT = [["review", "the reviewer’s answer"], ["merge", "the paths that conflict"], ["check", "the check’s output"]];
-const backPrompt = () => `<div class="sk-back">
-  <div class="sk-back-sent"><h3>Stopped at</h3><h3>Its owner is sent</h3>
-    ${SENT.map(([name, sent]) => `<b>${name}</b><span>${sent}</span>`).join("")}</div>
-  <div class="sk-prompt"><span class="sk-frame-name">${logo("openai")}meals-total · turn 2 · resumes its session</span>
-    ${BACK_PROMPT.map((line, at) => `<p${at === 1 ? ' class="is-output"' : ""}>${at === 1 ? escape(line) : emphasis(line)}</p>`).join("")}</div>
-  <div class="sk-back-tries"><span class="sk-try">try 1</span>${wire("right", "stopped")}<span class="sk-try">try ${TRIES} of ${TRIES}</span>
-    <span class="sk-back-fork"><span>${wire("right", "passes")}${verdict(true, "merged")}</span>
-      <span>${wire("right", "stopped again")}<span class="sk-held">${icon("person", 14)}<b>held</b><small>its branch stays, and Kim decides</small></span></span></span></div>
-  <p class="sk-back-writes">${emphasis("At every merge, the paths a candidate changes are held against its task’s `writes`. `check.py` is not among them, so a worker cannot pass the check by editing it.")}</p></div>`;
-
-// The queue's branch as git draws it: it leaves Kim's commit as the tasks' branches did, and takes them in one at a
-// time. A branch nearer the queue's ends earlier, so no line crosses another. main moves when Kim fast-forwards it.
-const QUEUE_AT = { fork: 40, first: 104, merges: [222, 282, 342], ends: [150, 210, 270], main: 392 };
-function queueGraph() {
-  const rows = CANDIDATES.length + 2, top = laneY(1);
-  const leave = (row, to) => `<path d="M${QUEUE_AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${QUEUE_AT.fork} ${laneY(row)} ${
-    QUEUE_AT.fork + 8} ${laneY(row)}H${to}"/>`;
-  const join = (at) => { const end = QUEUE_AT.ends[at], to = QUEUE_AT.merges[at], y = laneY(at + 2);
-    return `<path d="M${end} ${y}C${to} ${y} ${to} ${y} ${to} ${top + 6}"/>`; };
-  const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
-  const said = (x, row, words, under = false) => `<text x="${x}" y="${laneY(row) + (under ? 23 : -13)}">${words}</text>`;
-  const fixed = QUEUE_RUN.map(([, tries]) => tries.length > 1);
-  return `<svg class="sk-graph" width="420" height="${ROW * rows}" viewBox="0 0 420 ${ROW * rows}" aria-hidden="true">
-    <path class="is-main" d="M8 ${laneY(0)}H${QUEUE_AT.fork}"/>
-    <path class="is-ahead" d="M${QUEUE_AT.fork} ${laneY(0)}H${QUEUE_AT.main}"/>
-    <path class="is-ahead" d="M${QUEUE_AT.merges.at(-1)} ${top}C${QUEUE_AT.main} ${top} ${QUEUE_AT.main} ${top} ${QUEUE_AT.main} ${laneY(0) + 6}"/>
-    ${leave(1, QUEUE_AT.merges.at(-1))}${CANDIDATES.map((_, at) => leave(at + 2, QUEUE_AT.ends[at]) + join(at)).join("")}
-    ${dot(QUEUE_AT.fork, 0, "is-main")}${dot(QUEUE_AT.main, 0, "is-ahead")}
-    ${CANDIDATES.map((_, at) => dot(QUEUE_AT.first, at + 2) + (fixed[at] ? dot(QUEUE_AT.ends[at] - 8, at + 2) : "")
-      + dot(QUEUE_AT.merges[at], 1, "is-merge")).join("")}
-    ${said(QUEUE_AT.fork + 44, 0, "Kim’s commit")}${said(QUEUE_AT.main - 30, 0, "Kim, later")}
-    ${said(QUEUE_AT.first + 20, CANDIDATES.length + 1, "first try, then the fix", true)}</svg>`;
-}
-const MOVES = [["main", "Kim’s own checkout", "**Kim**, with `git merge --ff-only queue`"],
-  ["queue", "<code>worktrees/queue</code>", "**The orchestrator**, one merge for each check that passed"]];
-const queueBranch = () => `<div class="sk-branches is-queue" style="--rows:${CANDIDATES.length + 2}">
-  <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Who moves it</span>
-  <div class="sk-graph-cell">${queueGraph()}</div>
-  ${MOVES.map(([name, under, who]) => `${branchName(name, under)}<span class="sk-writes"><span>${emphasis(who)}</span></span>`).join("")}
-  ${CANDIDATES.map((name) => `${branchName(name, `<code>worktrees/${name}</code>`)}
-    <span class="sk-writes"><span>${emphasis("**Its owner’s turns**, committed by the orchestrator")}</span></span>`).join("")}</div>`;
+    <span><b>check</b>${emphasis("`check.py` there, on this branch **and every one merged before it**")}</span></div></div>`;
 
 // ---- Cross-Harness Conversation ------------------------------------------------------------------------------------------
 
@@ -530,40 +440,28 @@ const SKETCHES = {
   "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
     + "them. Each task has a branch and a worktree of its name, and may write a directory and its test: travel-total "
     + "travel/ and tests/test_travel.py, and meals-total and lodging-total the same for theirs. The branch export starts "
-    + "from the commits of those three, and its worker then writes export/ and its test. Nothing is merged into main.",
+    + "from the commits of those three, and its worker then writes export/ and its test.",
   taskBranches],
-  "worker-cap": ["Four tasks with two places. travel-total and meals-total start; lodging-total waits for a place and "
+  "worker-cap": ["Four tasks with two slots. travel-total and meals-total start; lodging-total waits for a slot and "
     + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn; "
     + "export waits for the other three. Two harnesses run until lodging-total is committed, then one.", workerCap],
   "turn-check": ["The task meals-total may write meals/ and tests/test_meals.py. After its first turn git lists "
     + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
-    + "two paths alone: the task is done and they are committed. A task with a path outside and no try left is refused; one whose turn did not complete "
-    + "has failed.", turnCheck],
-  "isolation-tiers": ["Three ways to keep workers apart: one checkout with locked paths; a worktree each, which this "
-    + "lesson builds; and a container each.", isolationTiers],
+    + "two paths alone: the task is done and they are committed.", turnCheck],
   "alone-together": ["Five rows of July and the three totals that count them. check.py passes on each branch alone. "
     + "With the three merged it fails: the totals count 1100 and the rows hold 1070, because both lodging-total and "
     + "meals-total count the hotel breakfast.", aloneTogether],
-  "review-context": ["The owner of travel-total wrote a branch whose total skips rows with a negative amount, and "
-    + "check.py passes on it. The reviewer, another harness in a new session, is sent the task’s prompt and the "
-    + "branch’s diff, and rejects it for skipping the refund. Its answer is the owner’s next prompt.", reviewContext],
-  "queue-run": ["Three candidates in the queue’s order, each through review, merge and check. travel-total is rejected "
+  "queue-run": ["Three branches in the queue’s order, each through review, merge and check. travel-total is rejected "
     + "by the review, goes back to its owner and passes on its second try. lodging-total passes on its first. "
     + "meals-total passes the review and the merge, fails the check, goes back and passes on its second try. All "
     + "three are merged.", queueRun],
-  "back-prompt": ["What an owner is sent: the reviewer’s answer, the paths that conflict or the check’s output. The "
-    + "second prompt of meals-total carries the check’s output. A candidate stopped on its last try is held, and Kim "
-    + "decides.", backPrompt],
-  "queue-branch": ["Five branches. Kim’s checkout stays on main at her commit. The branch queue leaves that commit "
-    + "and takes in travel-total, lodging-total and meals-total, one merge each; travel-total and meals-total have a "
-    + "second commit, their fix. main moves later, when Kim fast-forwards it to the queue’s branch.", queueBranch],
   "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
     + "file of asks; the orchestrator tells Kim, and she answers; the orchestrator wakes the worker with a next turn whose prompt is the "
     + "answer.", askPath],
   "ask-ways": ["Two ways the model reaches the file of asks. As an MCP tool, the model calls ask and a server the "
     + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "
     + "the same line.", askWays],
-  "ask-places": ["Three tasks with one place. travel-total asks in its first turn and is parked; meals-total then "
+  "ask-places": ["Three tasks with one slot. travel-total asks in its first turn and is parked; meals-total then "
     + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
     + "travel-total, then meals-total, and both are committed.", askPlaces],
   "two-records": ["The orchestrator’s record of the conversation holds six questions and their answers: turns 1 to 4 "
@@ -581,11 +479,14 @@ const SKETCHES = {
 export const sketchIds = () => Object.keys(SKETCHES);
 // A section of a lesson with a sketch in it: `title` and the line beside it (`sub`), `text` before the picture and
 // a quiet `note` after it.
-export function sketchMarkup({ figure, title, sub, text, note }) {
+// `text` and `after` are a paragraph or a list of them, before the picture and after it. A section with no title goes
+// on from the one before it, as the next paragraphs of the same text.
+export function sketchMarkup({ figure, title, sub, text, after, note }) {
   const [label, draw] = SKETCHES[figure];
-  return `<section class="resource-sketch">
-    <div class="lead-heading"><h2>${emphasis(title)}</h2>${sub ? `<p>${emphasis(sub)}</p>` : ""}</div>
-    ${text ? `<p class="lead-text">${emphasis(text)}</p>` : ""}
+  const paragraphs = (words) => [words ?? []].flat().map((one) => `<p class="lead-text">${emphasis(one)}</p>`).join("");
+  return `<section class="resource-sketch${title ? "" : " is-continued"}">
+    ${title ? `<div class="lead-heading"><h2>${emphasis(title)}</h2>${sub ? `<p>${emphasis(sub)}</p>` : ""}</div>` : ""}
+    ${paragraphs(text)}
     <div class="sk" data-sketch="${figure}" role="img" aria-label="${escape(plain(label))}">${draw()}</div>
-    ${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
+    ${paragraphs(after)}${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
 }

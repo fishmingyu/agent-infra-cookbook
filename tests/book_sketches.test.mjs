@@ -1,6 +1,6 @@
 // The Orchestration lessons are written as sections with a still picture each (book/learn/sketches.mjs). What the
 // pictures draw is checked here against the examples they are taken from: the six turns of
-// examples/76_drive_harness.py, the four tasks of examples/77_isolate_workers.py in two places, the question, the
+// examples/76_drive_harness.py, the four tasks of examples/77_isolate_workers.py in two slots, the question, the
 // answer and the two runs of examples/79_call_orchestrator.py, the three candidates of examples/78_merge_queue.py and
 // the six turns of examples/81_switch_harnesses.py, in the order tests/test_examples.py pins their output.
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import {
-  ASKED, ASK_RUN, BACK_PROMPT, CANDIDATES, CAP_RUN, COUNTED, ENDINGS, HELD, QUEUE_RUN, REJECTED, ROWS, STATIONS, SWITCH,
+  ASKED, ASK_RUN, CANDIDATES, CAP_RUN, COUNTED, ENDINGS, HELD, QUEUE_RUN, ROWS, STATIONS, SWITCH,
   SWITCH_COLD, SWITCH_SESSIONS, TASKS, TRIES, TURNS, running, seen, sketchIds, sketchMarkup, totalOf,
 } from "../book/learn/sketches.mjs";
 
@@ -36,13 +36,15 @@ test("the five lessons are sections with a picture each, and every picture is us
   for (const id of LESSONS) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.doesNotMatch(markup, /\*\*|undefined|<table|<dl>/, id);
-    assert.equal(markup.match(/class="resource-sketch"/g).length, lesson(id).resources.length);
+    assert.equal(markup.match(/class="resource-sketch[" ]/g).length, lesson(id).resources.length);
   }
+  for (const id of LESSONS) assert.ok(lesson(id).resources[0].title, id);
   for (const block of blocks) {
-    // A heading, a sentence that leads to the picture, and the picture with words for it. The line beside the heading
-    // is left out when all it could say is what the sentence says.
-    for (const key of ["title", "text"]) assert.ok(block[key], `${block.figure}: ${key}`);
+    // A sentence that leads to the picture, and the picture with words for it. A section with no heading goes on from
+    // the one before it; the line beside a heading is left out when all it could say is what the sentence says.
+    assert.ok(block.text, `${block.figure}: text`);
     assert.match(sketchMarkup(block), /<div class="sk" data-sketch="[a-z-]+" role="img" aria-label="[^"]{60,}">/);
+    if (!block.title) assert.match(sketchMarkup(block), /class="resource-sketch is-continued"/);
   }
 });
 
@@ -83,7 +85,7 @@ test("a turn's five endings are the driver's statuses, and the turns' pictures a
   assert.doesNotMatch(turn, /sk-carry|Log/);
 });
 
-test("the branches and the two places are the example's four tasks, started and ended in the order it prints", () => {
+test("the branches and the two slots are the example's four tasks, started and ended in the order it prints", () => {
   const example = read("examples/77_isolate_workers.py");
   const lines = printed("test_isolate_workers_example");
   for (const task of TASKS) {
@@ -98,7 +100,7 @@ test("the branches and the two places are the example's four tasks, started and 
   });
   // A turn sent back goes on at once, and the example prints no line of its own for that.
   assert.deepEqual(steps(CAP_RUN).filter((step) => !step.startsWith("wake")), said);
-  // Never more harnesses than places, and a task that comes after others starts when the last of them is done.
+  // Never more harnesses than slots, and a task that comes after others starts when the last of them is done.
   const counts = running(CAP_RUN, 14);
   assert.deepEqual(counts, [[1, 9, 2], [9, 15, 1]]);
   const end = (name) => Math.max(...CAP_RUN.find(([task]) => task === name)[1].map(([, to]) => to));
@@ -110,7 +112,7 @@ test("the branches and the two places are the example's four tasks, started and 
   assert.ok(lines.includes("in Kim's own checkout, on main: FORMAT.md, report.py"));
 });
 
-test("the question, the answer and the one place are the example's, parked and woken in the order it prints", () => {
+test("the question, the answer and the one slot are the example's, parked and woken in the order it prints", () => {
   const example = read("examples/79_call_orchestrator.py");
   const lines = printed("test_call_orchestrator_example");
   // The note on asking another worker has an example of its own, listed with the lesson's.
@@ -167,15 +169,17 @@ test("the rows, the three candidates and each one's tries are the example's, at 
   assert.deepEqual(STATIONS, ["review", "merge", "check"]);
   assert.match(example, new RegExp(`^TRIES = ${TRIES}\\b`, "m"));
   assert.ok(QUEUE_RUN.every(([, tried]) => tried.length <= TRIES));
-  // What went back: the reviewer's answer for the first candidate, and the check's output in the last one's prompt.
-  assert.ok(lines.join(" ").includes(`back to travel-total, try 2 of ${TRIES}, from the review: ${REJECTED}`));
-  const at = lines.indexOf("meals-total: 2 turns, the second resumes session-3 with the prompt:");
-  assert.deepEqual(lines.slice(at + 1, at + 1 + BACK_PROMPT.length), BACK_PROMPT);
+  // What the text says went back: the reviewer's answer for the first branch, the check's output for the last.
+  const told = lesson("integrate").resources.flatMap((block) => [block.text, block.after].flat()).join(" ");
+  assert.ok(lines.join(" ").includes(`back to travel-total, try 2 of ${TRIES}, from the review: reject: travel_total() skips the refund`));
+  assert.ok(told.includes("It rejects travel-total, whose total skips the refund"));
+  assert.ok(lines.some((line) => line.startsWith(`back to meals-total, try 2 of ${TRIES}, from the check:`)));
+  assert.ok(told.includes("meals-total fails here") && told.includes("up to **two tries**"));
   // The queue's own branch takes the three in the queue's order, and Kim's checkout moves only when she says so.
   const merges = CANDIDATES.map((name) => `Merge branch '${name}' into queue`).join("; ");
   assert.ok(lines.join(" ").replaceAll('"', "").includes(`on the branch queue: ${merges}`));
   assert.ok(lines.includes("after git merge --ff-only queue in her checkout, check.py passes"));
-  assert.match(sketchMarkup(lesson("integrate").resources[4]), /<code>git merge --ff-only queue<\/code>/);
+  assert.match(sketchMarkup(lesson("integrate").resources[1]), /<code>git merge --ff-only queue<\/code>/);
 });
 
 test("the six turns, what each prompt carried and each harness's cursor are the example's", () => {

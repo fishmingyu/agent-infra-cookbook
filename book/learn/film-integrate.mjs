@@ -1,7 +1,7 @@
 import { recorder } from "./film-kit.mjs";
 
 const INTEGRATE_CODE = [
-  "for task in tasks:  # one candidate at a time",
+  "for task in tasks:  # one branch at a time",
   "    answer = reviewer.send(REVIEW, fresh=True)",
   "    git(queue, \"merge\", \"--no-commit\", task.name)",
   "    ran = run_command(check)  # on the merge",
@@ -39,7 +39,7 @@ function integrateFilm() {
   const f = recorder(() => ({
     value: `${queue.length} of ${QUEUE.candidates.length} merged`,
     label: "on the queue’s branch",
-    detail: station.length || owner.length ? `try ${tried} of ${QUEUE.tries}` : "no candidate in the stations",
+    detail: station.length || owner.length ? `try ${tried} of ${QUEUE.tries}` : "no branch in the stations",
   }));
   Object.assign(f.bars, { station, owner, queue });
   const [travel, lodging, meals] = QUEUE.candidates;
@@ -69,41 +69,41 @@ function integrateFilm() {
   f.phase("Review", "Another harness reads the branch in a new session. Its answer begins with approve or reject.");
   f.event("you", QUEUE.said, "Parallel Workers left three branches. Each passes check.py alone, and no one has run it on the three together.",
     { seen: true });
-  f.event("model", "tool_calls · merge", "One call. The queue behind it takes the candidates in the order of the tasks.");
-  review(travel, "The reviewer starts in the candidate’s worktree, with the task’s prompt and the branch’s diff.");
+  f.event("model", "tool_calls · merge", "One call. The queue behind it takes the branches in the order of the tasks.");
+  review(travel, "The reviewer starts in the branch’s worktree, with the task’s prompt and the branch’s diff.");
   answers(travel, 0, "The refund is a travel row with a negative amount. Kim’s check has no rule for it.");
   back(travel, "The reviewer’s answer is the owner’s next prompt, in the session that wrote the branch.");
   fixes(travel, "The owner’s second turn. Its change is committed on its branch.");
   review(travel, "A new session again: this reviewer has not seen the first answer.");
-  answers(travel, 1, "An answer that begins with approve lets the candidate on.");
+  answers(travel, 1, "An answer that begins with approve lets the branch on.");
 
   f.phase("Merge", "The branch is merged in the queue’s worktree, and the merge is committed only when the check passes.");
   merge(travel, "On the queue’s branch, in a worktree of its own. Kim’s checkout is on main and is not touched.");
-  check(travel, `${QUEUE.check} runs on the merged files. So far those are one candidate’s.`);
+  check(travel, `${QUEUE.check} runs on the merged files. So far those are one branch’s.`);
   merged(travel, "Exit code 0, so the merge is committed on the queue’s branch.");
-  review(lodging, "The next candidate, in the order the tasks were given.");
+  review(lodging, "The next branch, in the order the tasks were given.");
   answers(lodging, 0, "Approved at its first try.");
   merge(lodging, "It changed another file, so nothing conflicts.");
-  check(lodging, "Two candidates’ files together now.");
+  check(lodging, "Two branches’ files together now.");
   merged(lodging, "The queue’s branch holds two merges, each one checked.");
 
   f.phase("Check", "The check runs on the merge, so it finds what no branch shows alone.");
   review(meals, "The reviewer reads one branch.");
   answers(meals, 0, "The fault is between two branches, and it sees one.");
   merge(meals, "No conflict here either: each branch wrote a file of its own.");
-  check(meals, "This candidate, together with the two merged before it.");
+  check(meals, "This branch, together with the two merged before it.");
   f.event("error", QUEUE.failure, "meals_total() counts the hotel breakfast, and so does lodging_total(). Each branch passed alone.",
     { line: 3, seen: true });
   f.event("loop", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
 
-  f.phase("Back", "What stopped a candidate is its owner’s next prompt. After the last try, a person decides.");
+  f.phase("Back", "What stopped a branch is its owner’s next prompt. After the last try, a person decides.");
   back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals/.");
   fixes(meals, "The owner knows why it counted the breakfast, and takes it out.");
   review(meals, "Its turn is committed on its branch, and it enters the stations again, from the first.");
   answers(meals, 1, "Approved.");
   merge(meals, "The same merge, with the owner’s new commit.");
   check(meals, "1070 counted, 1070 held.");
-  merged(meals, "Three merges on the queue’s branch. A candidate stopped at its last try would be held for Kim instead.");
+  merged(meals, "Three merges on the queue’s branch. A branch stopped at its last try would be held for Kim instead.");
   f.event("model", QUEUE.told, "The orchestrator tells Kim what the tool returned. main moves when she takes the queue’s branch into it.",
     { seen: true });
   return { id: "integrate", code: INTEGRATE_CODE, phases: f.phases };
@@ -113,9 +113,9 @@ export const film = {
   title: "Three Branches Through a Merge Queue",
   source: "agent/ext/orchestration/integrate.py",
   bars: [
-    { key: "station", label: "stations · one candidate at a time", capacity: 1, unit: "candidate" },
-    { key: "owner", label: "back with its owner", capacity: 1, unit: "candidate" },
-    { key: "queue", label: "queue’s branch · merged and checked", capacity: 3, unit: "candidate" },
+    { key: "station", label: "stations · one branch at a time", capacity: 1, unit: "branch" },
+    { key: "owner", label: "back with its owner", capacity: 1, unit: "branch" },
+    { key: "queue", label: "queue’s branch · merged and checked", capacity: 3, unit: "branch" },
   ],
   controls: [],
   defaults: {},

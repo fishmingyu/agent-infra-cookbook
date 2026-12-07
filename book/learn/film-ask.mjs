@@ -3,7 +3,7 @@ import { call, recorder } from "./film-kit.mjs";
 const ASK_CODE = [
   "ended = worker.send(prompt)",
   "if asks.of(task.name):  # it asked a question",
-  "    parked[task.name] = work  # its place is free",
+  "    parked[task.name] = work  # its slot is free",
   "for name in parked:",
   "    if answered(name):  # every ask of it",
   "        answers = asks.of(name)",
@@ -76,15 +76,15 @@ function askFilm() {
   written(travel, "One line in the orchestrator’s file: who asked, whom, and the question.");
   says(travel, 0, "The tool’s result told it to end its turn. The turn completed.");
 
-  f.phase("Park", "A parked task has no process. Its place goes to the next task.");
+  f.phase("Park", "A parked task has no process. Its slot goes to the next task.");
   park(travel, "The turn completed with a question open. The files it changed are not compared yet.");
-  start(meals, "The one place is free. This harness has no MCP server.");
+  start(meals, "The one slot is free. This harness has no MCP server.");
   asked(meals, "Its prompt named the same command as a program, and the model runs it in its shell.");
   written(meals, "The same file, the same kind of line.");
   says(meals, 0, "The program printed what the tool returned: end your turn.");
   park(meals, "Two workers wait, and no process runs for either.");
   start(lodging, "It needs no answer.");
-  says(lodging, 0, "A whole task, done in the place the two parked workers left.");
+  says(lodging, 0, "A whole task, done in the slot the two parked workers left.");
   done(lodging, "Its paths were compared and committed, as in Parallel Workers.");
   f.event("tool", "→ 2 tasks asked · 1 done", "Nothing is left to run, so the tool returns. Nothing is held open while Kim is away.",
     { ...call("run_tasks"), line: 4 });
@@ -114,7 +114,7 @@ export const film = {
   title: "Ask, End the Turn, Wake With the Answer",
   source: "agent/ext/orchestration/tasks.py",
   bars: [
-    { key: "places", label: "place · one harness at a time", capacity: 1, unit: "place" },
+    { key: "places", label: "slot · one harness at a time", capacity: 1, unit: "slot" },
     { key: "parked", label: "parked · asked, no process", capacity: 2, unit: "task" },
     { key: "branches", label: "branches · one for each task done", capacity: 3, unit: "task" },
   ],
