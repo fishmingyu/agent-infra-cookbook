@@ -269,7 +269,7 @@ const isolationTiers = () => panels("tiers", [
 
 // ---- Ask and Wake -------------------------------------------------------------------------------------
 
-// The first question of examples/78_call_orchestrator.py, and Kim's answer.
+// The first question of examples/79_call_orchestrator.py, and Kim's answer.
 export const ASKED = { id: "travel-total-1", worker: "travel-total", to: "kim",
   question: "Which currency does the travel total use?", answer: "US dollars, two decimals." };
 const step = (count, way, words) => `<span class="sk-step is-${way}"><b>${count}</b>${wire(way)}<small>${emphasis(words)}</small></span>`;
@@ -300,7 +300,7 @@ const askWays = () => `<div class="sk-ways-in">
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>{"ask": "${ASKED.id}", "to": "${ASKED.to}", "question": "Which currency…?"}</code></div></div>`;
 
-// examples/78_call_orchestrator.py with one place: two workers ask and are parked, the third task runs, Kim answers,
+// examples/79_call_orchestrator.py with one place: two workers ask and are parked, the third task runs, Kim answers,
 // and a second run wakes the two in the order they asked.
 export const ASK_RUN = [
   ["travel-total", [[1, 4, "run", "turn 1", "asked"], [4, 12, "parked", "parked"], [12, 14, "run", "turn 2", "done"]]],
@@ -314,7 +314,7 @@ const askPlaces = () => schedule("places", 15, ASK_RUN,
 
 // ---- Merge Queue --------------------------------------------------------------------------------------
 
-// The rows of examples/79_merge_queue.py and, once the three branches are merged, the totals that count each row.
+// The rows of examples/78_merge_queue.py and, once the three branches are merged, the totals that count each row.
 export const ROWS = [
   { note: "train to the fair", kind: "travel", amount: 420, counted: ["travel"] },
   { note: "refund for the seat upgrade", kind: "travel", amount: -60, counted: ["travel"] },
@@ -361,7 +361,7 @@ const reviewContext = () => `<div class="sk-review">
   <div class="sk-review-answer"><span class="sk-review-back">${wire("left", "its answer is the owner’s next prompt")}</span>
     <p>${verdict(false, "reject")}<span>${escape(REJECTED.replace("reject: ", ""))}</span></p></div></div>`;
 
-// examples/79_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
+// examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
 export const STATIONS = ["review", "merge", "check"];
 export const QUEUE_RUN = [
   ["travel-total", [[["review", false]], [["review", true], ["merge", true], ["check", true]]]],
@@ -386,7 +386,7 @@ const queueRun = () => `<div class="sk-queue">
     <span><b>merge</b>${emphasis("into the queue’s worktree, **not committed yet**")}</span>
     <span><b>check</b>${emphasis("`check.py` there, on this candidate **and every one merged before it**")}</span></div></div>`;
 
-// The second prompt of meals-total in examples/79_merge_queue.py, and what each station sends an owner.
+// The second prompt of meals-total in examples/78_merge_queue.py, and what each station sends an owner.
 export const BACK_PROMPT = ["With your branch merged into the branch queue, `python -B check.py` fails:",
   `AssertionError: the totals count ${COUNTED} and the rows hold ${HELD}: a row is counted twice`,
   "The branch queue holds what was merged before yours. Fix your part of it."];
@@ -435,7 +435,7 @@ const queueBranch = () => `<div class="sk-branches is-queue" style="--rows:${CAN
 
 // ---- Cross-Harness Conversation ------------------------------------------------------------------------------------------
 
-// examples/80_switch_harnesses.py: the harness each question went to, its answer, the earlier turns its prompt
+// examples/81_switch_harnesses.py: the harness each question went to, its answer, the earlier turns its prompt
 // carried and left out, and the prompt's size in characters.
 export const SWITCH = [
   { to: "claude", question: "Where does the travel total come from?",

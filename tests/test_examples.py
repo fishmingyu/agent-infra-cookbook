@@ -1512,7 +1512,7 @@ def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_fo
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
 def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_with_the_answers(capsys):
     from importlib import import_module
-    import_module('examples.78_call_orchestrator').main()
+    import_module('examples.79_call_orchestrator').main()
     assert capsys.readouterr().out.splitlines() == [
         'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell',
         'first run, one harness at a time:',
@@ -1540,7 +1540,7 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
 def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_and_merges_all_three(capsys):
     from importlib import import_module
-    import_module('examples.79_merge_queue').main()
+    import_module('examples.78_merge_queue').main()
     assert capsys.readouterr().out.splitlines() == [
         'done, each on a branch of its own: travel-total, lodging-total, meals-total',
         'check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes',
@@ -1576,7 +1576,7 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")
 def test_own_agent_worker_example_runs_this_package_for_two_turns_in_one_session(capsys):
     from importlib import import_module
-    import_module('examples.81_own_agent_worker').main()
+    import_module('examples.82_own_agent_worker').main()
     assert capsys.readouterr().out.splitlines() == [
         'turn 1: Compute 2 + 3.',
         '  tool: add',
@@ -1592,7 +1592,7 @@ def test_own_agent_worker_example_runs_this_package_for_two_turns_in_one_session
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
 def test_ask_a_worker_example_sends_a_question_to_the_worker_of_a_done_task_and_wakes_the_asker(capsys):
     from importlib import import_module
-    import_module('examples.82_ask_a_worker').main()
+    import_module('examples.80_ask_a_worker').main()
     assert capsys.readouterr().out.splitlines() == [
         'report is after travel-total and may ask its worker; one call, one harness at a time:',
         '  start travel-total',
@@ -1617,7 +1617,7 @@ def test_ask_a_worker_example_sends_a_question_to_the_worker_of_a_done_task_and_
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")
 def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_first_one_the_turn_it_missed(capsys):
     from importlib import import_module
-    import_module('examples.80_switch_harnesses').main()
+    import_module('examples.81_switch_harnesses').main()
     assert capsys.readouterr().out.splitlines() == [
         'turn 1, claude starts session-1: the prompt is the question alone, 38 characters',
         'turn 2, claude resumes session-1: the prompt is the question alone, 20 characters',

@@ -1,8 +1,8 @@
 // The Orchestration lessons are written as sections with a still picture each (book/learn/sketches.mjs). What the
 // pictures draw is checked here against the examples they are taken from: the six turns of
 // examples/76_drive_harness.py, the four tasks of examples/77_isolate_workers.py in two places, the question, the
-// answer and the two runs of examples/78_call_orchestrator.py, the three candidates of examples/79_merge_queue.py and
-// the six turns of examples/80_switch_harnesses.py, in the order tests/test_examples.py pins their output.
+// answer and the two runs of examples/79_call_orchestrator.py, the three candidates of examples/78_merge_queue.py and
+// the six turns of examples/81_switch_harnesses.py, in the order tests/test_examples.py pins their output.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -100,7 +100,7 @@ test("the branches and the two places are the example's four tasks, started and 
 });
 
 test("the question, the answer and the one place are the example's, parked and woken in the order it prints", () => {
-  const example = read("examples/78_call_orchestrator.py");
+  const example = read("examples/79_call_orchestrator.py");
   const lines = printed("test_call_orchestrator_example");
   for (const said of [ASKED.question, ASKED.answer]) assert.ok(example.includes(`"${ASKED.worker}": "${said}"`), said);
   assert.ok(lines.includes(`${ASKED.worker} asked ${ASKED.to} and ended its turn (${ASKED.id}): ${ASKED.question}`));
@@ -122,7 +122,7 @@ test("the question, the answer and the one place are the example's, parked and w
 });
 
 test("the rows, the three candidates and each one's tries are the example's, at the stations it prints", () => {
-  const example = read("examples/79_merge_queue.py");
+  const example = read("examples/78_merge_queue.py");
   const lines = printed("test_merge_queue_example");
   for (const row of ROWS) {
     assert.ok(example.includes(`{"kind": "${row.kind}", "amount": ${row.amount}, "note": "${row.note}"}`), row.note);
@@ -165,7 +165,7 @@ test("the rows, the three candidates and each one's tries are the example's, at 
 });
 
 test("the six turns, what each prompt carried and each harness's cursor are the example's", () => {
-  const example = read("examples/80_switch_harnesses.py");
+  const example = read("examples/81_switch_harnesses.py");
   const lines = printed("test_switch_harnesses_example");
   const listed = (numbers) => `${numbers.length > 1 ? "turns" : "turn"} ${numbers.join(", ")}`;
   SWITCH.forEach((turn, at) => {

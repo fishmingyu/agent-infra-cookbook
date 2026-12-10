@@ -11,7 +11,7 @@ const ASK_CODE = [
   "        # completed: asks.deliver(ask.id)",
 ];
 
-// examples/78_call_orchestrator.py: three tasks on one repository, one harness at a time. Two workers ask Kim a
+// examples/79_call_orchestrator.py: three tasks on one repository, one harness at a time. Two workers ask Kim a
 // question, one through the MCP tool and one through the program, and end their turns. The questions, the answers,
 // what each scripted worker says and the order of the steps are the example's own.
 export const ASK = {
