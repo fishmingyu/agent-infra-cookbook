@@ -3238,6 +3238,24 @@
           "note": "Sizes are illustrative; the example prints none. The parent’s request ends as its example records it: requests’ answer from wait_agent, then httpx’s as a notice."
         },
         {
+          "kind": "terms",
+          "title": "Where each history is kept",
+          "items": [
+            [
+              "A child’s history",
+              "**Its own Session.** In memory, seen by no other model, and gone when the process exits."
+            ],
+            [
+              "The parent’s history",
+              "**Only the answers.** A wait_agent result, or a notice for a child it never waited for."
+            ],
+            [
+              "Children kept on disk",
+              "**A SQLite file each.** A ChildJournal keeps each child’s Session apart; none is a branch of the parent’s."
+            ]
+          ]
+        },
+        {
           "kind": "diagram"
         },
         {
