@@ -268,7 +268,7 @@ refuses it. Its record holds a task's start and its end; the turns stay in
 each worker's own log. A worker reaches the orchestrator through one command,
 [`ask`](reference/worker-asks.md), which is a file both sides append to: the
 worker's process writes a question and ends its turn, and the calling thread
-parks the task, frees its place, and sends the answer as the next turn's
+parks the task, frees its slot, and sends the answer as the next turn's
 prompt. A question for another task goes to that task's worker once it is
 done, as a turn in its session. [`integrate()`](reference/merge-queue.md) then takes the branches of
 the tasks that are done, one at a time and in the calling thread: a review by
@@ -281,7 +281,10 @@ A [`Conversation`](reference/harness-conversation.md) is the orchestrator's
 own record of questions and answers across several workers. Each harness's
 session stays with that harness; the conversation sends a worker the turns
 after the last one its session completed, and all of them to a worker with no
-session.
+session. [`Orchestrator`](reference/orchestrator-agent.md) returns these four as
+tools for an `Agent`, the one a person talks to. A tool checks what the model
+wrote and calls the function; the task list the model writes is kept in a
+file in the form `read_tasks()` reads.
 
 ## Three views of one run
 
@@ -410,6 +413,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Let a worker ask and go on from the answer | [`Asks(file)`](reference/worker-asks.md) with `mcp()`, `program()` and `env()` for the harness, `answer()` for the host, and `run_tasks(asks=...)` | The worker asks and ends its turn; park the task and free its place; send the answers as the next prompt in the same session; mark an answer delivered only once that turn completed; compare paths only after a turn with nothing asked; send a question for another task only to a worker whose task is done |
 | Merge the branches of tasks that are done | [`integrate(tasks, repo, root, worker, check)`](reference/merge-queue.md) with `review` for a reviewer's `Worker`; `on_change` for each station and each end | One candidate at a time; run the check on the merge before it is committed, and reset the queue's worktree before each merge; send what stopped a candidate to its owner's session, never repair it; hold the paths each merge changes against the task's `writes`; merge into the queue's branch only, never into the one the repository has checked out; a review starts a new session each time |
 | Pass one conversation between harnesses | [`Conversation(file, workers)`](reference/harness-conversation.md) with `send(name, question)`, `prompt()` and `cursor()` | Record a turn after it has ended, whichever harness ran it; carry only completed turns, and only those after the last turn the worker's session completed; a worker with no session has seen nothing; bound what is carried and say how many turns were left out; one turn at a time |
+| Let an agent decide what the workers do | [`Orchestrator(repo, root, worker, tasks, record)`](reference/orchestrator-agent.md) with `asks`, `check`, `review` and `talk`; its `tools()` for the lead `Agent` | The tools decide nothing: each checks the model's arguments, calls `run_tasks()`, `Asks.answer()`, `integrate()` or `Conversation.send()` and returns the result; keep the task list in a file; offer a tool only when what it needs was given; reach the person by ending the run |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 | Evolve code against a fixed grader | [`Search`](phase24-evolve-programs.md) over an `Archive` or a MAP-Elites `Elites` grid, with an `Evaluator`, its `Stage`s and `apply_diff`; `run(ledger=...)` for an allowance | Run every candidate in its own directory under a sandbox; grade in the host process from what the run printed, never from a file it wrote; keep the grader's files, the lineage and the ledger in `hidden`, under a sandbox that can hide them; record every child in the lineage; compare searches at equal tokens; a fixture tests the harness, not a model |
 

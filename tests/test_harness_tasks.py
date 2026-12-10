@@ -254,7 +254,7 @@ def test_no_more_harnesses_run_at_once_than_the_cap(tmp_path, repo):
                                    for name in names})
     told, most = set(), []
 
-    def count(result):  # a task is told as running only once it has a place under the cap
+    def count(result):  # a task is told as running only once it has a slot under the cap
         (told.add if result.status == "running" else told.discard)(result.task)
         most.append(len(told))
 
@@ -443,7 +443,7 @@ def test_a_worker_that_asked_is_parked_its_place_goes_to_the_next_task_and_the_a
     first = run(tmp_path, repo, tasks, workers, cap=1, asks=asks, on_change=heard.append)
     [ask] = asks.all()
     assert first["travel"] == Result("travel", "asked", tmp_path / "worktrees" / "travel", 1, asks=(ask,))
-    assert first["meals"].status == "done" and workers.most == 1  # in the place the parked task left
+    assert first["meals"].status == "done" and workers.most == 1  # in the slot the parked task left
     assert [(result.task, result.status) for result in heard] == [
         ("travel", "running"), ("travel", "asked"), ("meals", "running"), ("meals", "done")]
     assert changed(tmp_path / "worktrees" / "travel", git(repo, "rev-parse", "main")) == []
@@ -570,7 +570,7 @@ def test_a_parked_task_whose_answer_is_there_waits_for_a_place_under_the_cap(tmp
 
     def answer(result):
         order.append((result.task, result.status))
-        if order[-1] == ("meals", "running"):  # the one place is taken when the answer is written
+        if order[-1] == ("meals", "running"):  # the one slot is taken when the answer is written
             asks.answer("travel-1", "US dollars.")
 
     results = run(tmp_path, repo, [Task("travel", "Add travel.py.", ("travel.py",)),
@@ -780,7 +780,7 @@ def test_a_question_for_a_worker_is_not_sent_while_every_place_is_taken(tmp_path
                               [STARTED, writes("export.py"), COMPLETED]])
     workers.asks, heard = asks, []
 
-    def host(result):  # Kim answers when the second task is parked: the first is woken into the one place
+    def host(result):  # Kim answers when the second task is parked: the first is woken into the one slot
         heard.append((result.task, result.status))
         if (result.task, result.status) == ("export", "asked"):
             asks.answer("report-1", "All of them.")

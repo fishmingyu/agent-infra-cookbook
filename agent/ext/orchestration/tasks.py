@@ -15,7 +15,7 @@ it sees their work. Tasks that write different files merge without conflict; a m
 before any worker runs.
 
 A worker can ask the orchestrator a question and end its turn (`asks`, see ask.py). Its task is then `asked`: no
-process runs for it, its place under the cap goes to another task, and its paths are not compared yet. Once every
+process runs for it, its slot under the cap goes to another task, and its paths are not compared yet. Once every
 question it asked has an answer, the answers are the prompt of its next turn, in the same session. A question
 to another task of the call goes to that task's worker once the task is done: one turn in its session, whose
 answer is recorded as the answer.
@@ -97,14 +97,26 @@ class Result:
 def read_tasks(file) -> list[Task]:
     """The tasks of the JSON file `{"tasks": [{"name", "prompt", "writes", "after"}, ...]}`, in its order.
 
-    Raises ConfigError for a file that is not of that shape, a name that could not be a branch and a directory, a
-    name used twice, a path that two tasks may both write, and an `after` that names no task or closes a circle.
+    Raises ConfigError for a file that is not of that shape, and what `listed_tasks()` raises for its list.
     """
     try:
         listed = json.loads(Path(file).read_text(encoding="utf-8"))["tasks"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ConfigError(f"{file} holds no list of tasks: {error}") from None
+    return listed_tasks(listed, file)
+
+
+def listed_tasks(listed, file="the list") -> list[Task]:
+    """The tasks of `listed`, a list of `{"name", "prompt", "writes", "after"}` as JSON holds it, in its order.
+    `file` names where the list came from, for the errors.
+
+    Raises ConfigError for a list that is not of that shape, a name that could not be a branch and a directory, a
+    name used twice, a path that two tasks may both write, and an `after` that names no task or closes a circle.
+    """
+    try:
         tasks = [Task(item["name"], item["prompt"], item.get("writes", []), item.get("after", []))
                  for item in listed]
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (KeyError, TypeError) as error:
         raise ConfigError(f"{file} holds no list of tasks: {error}") from None
     owners: dict[str, str] = {}
     for at, task in enumerate(tasks):
@@ -219,11 +231,11 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
     Worker whose turns run there; give each task a log of its own. The first prompt is the task's, followed by the
     paths it may change. After a turn that completed, `changed()` is held against `writes`: with nothing outside,
     the changes are committed and the task is done; otherwise the worker gets the paths outside as its next
-    prompt, and after `tries` such checks the task is refused. Tasks start in the order given, as places under the
+    prompt, and after `tries` such checks the task is refused. Tasks start in the order given, as slots under the
     cap and the tasks they are after allow.
 
     With `asks`, a task whose worker has asked a question when its turn completes is parked instead: it is `asked`,
-    its place is free, and nothing is compared. The worker of a task asks under the task's name, so start it with
+    its slot is free, and nothing is compared. The worker of a task asks under the task's name, so start it with
     `asks.env(task.name)` or `asks.mcp(task.name)`. A parked task goes on, before a new one starts, once all its
     asks have answers: they are its next prompt, and they count as delivered when that turn completes. The asks
     are read again every POLL seconds while a task is parked, so an answer written from another thread or
@@ -231,7 +243,7 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
     returns, with those tasks `asked`; answer them and call again on the same record and the same asks.
 
     An open ask whose `to` is the name of another task is answered by that task's worker, once the task is done
-    and a place is free: `worker(task, directory)` is called for it again, and the question is one turn in its
+    and a slot is free: `worker(task, directory)` is called for it again, and the question is one turn in its
     session. What that turn answers is recorded as the ask's answer, and wakes the task that asked as any answer
     does. A turn that does not complete or says nothing records none; the ask stays open for the host, and is
     sent again only by a later call. Nothing compares or commits what such a turn changes.
@@ -292,7 +304,7 @@ def run_tasks(tasks: list[Task], repo, root, worker: Callable[[Task, Path], Work
         allowed = ALLOWED.format(writes=", ".join(task.writes)) if task.writes else NOTHING
         turn(work, f"{task.prompt}\n\n{allowed}")
 
-    def park(work: _Work) -> None:  # no process runs for it now, so its place is free
+    def park(work: _Work) -> None:  # no process runs for it now, so its slot is free
         parked[work.task.name] = work
         tell(Result(work.task.name, "asked", work.directory, work.turns, asks=tuple(asks.of(work.task.name))))
 
