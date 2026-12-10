@@ -1,7 +1,10 @@
 /* A sketch (sketches.mjs): a still picture for one section of a lesson, drawn on the page with no frame of its own.
    Its things are boxes filled in the color of their kind; lines and names are quiet. */
 .resource-sketch + .resource-sketch { padding-top: 28px; border-top: 1px solid var(--line); }
+.resource-sketch + .resource-sketch.is-continued { padding-top: 22px; border-top: 0; }
+.resource-sketch > .lead-text + .lead-text { margin-top: 12px; }
 .resource-sketch > .lead-text + .sk { margin-top: 22px; }
+.resource-sketch > .sk + .lead-text { margin-top: 22px; }
 .resource-sketch > .lead-heading + .sk { margin-top: 14px; }
 .sk { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
 .sk code, .sk mark { font-family: var(--mono); font-size: var(--text-xs); white-space: nowrap; }
@@ -12,7 +15,6 @@
   flex: none; width: 16px; height: 16px; background: currentColor;
   -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
 }
-.logo-book { --logo: url("mark.svg"); }
 
 /* A thing: its sign, its name, a few quiet words under the name. */
 .sk-node {
@@ -52,7 +54,13 @@
 .sk-pair.is-upright { grid-auto-flow: column; justify-content: center; gap: 14px; }
 
 /* Harness as a Worker: an orchestrator and its workers. */
-.sk-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; max-width: 960px; }
+/* A margin on the left holds the name of the row inside the orchestrator; the workers sit right of it. On the right
+   the orchestrator reaches past the last worker by its own inset, the border and padding round its tools. */
+.sk-parts {
+  --between: 12px; --margin: 80px; --inset: 19px; display: grid; gap: 0 var(--between); max-width: 728px;
+  grid-template-columns: var(--margin) repeat(3, minmax(0, 1fr)) calc(var(--inset) - var(--between));
+}
+.sk-orchestrator + .sk-parts-worker { grid-column-start: 2; }
 .sk-strip {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
   border-radius: var(--radius); background: var(--fig-you-pale);
@@ -60,6 +68,27 @@
 .sk-strip b { font-weight: 600; }
 .sk-strip small { margin-left: 6px; }
 .sk-strip .sk-icon { color: var(--fig-you); }
+.sk-parts-you { grid-column: 1 / -1; display: grid; justify-items: center; gap: 4px; padding-bottom: 4px; }
+.sk-orchestrator {
+  grid-column: 1 / -1; display: grid; gap: 6px; padding: 6px 10px 10px;
+  border: 1px solid var(--fig-you-line); border-radius: var(--radius); background: var(--fig-you-pale);
+}
+.sk-orchestrator-head { display: flex; align-items: center; gap: 8px; padding: 0 6px; min-height: 24px; }
+.sk-tools-name { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.sk-orchestrator-head b, .sk-tools-name b { font-weight: 600; }
+.sk-orchestrator-head > .sk-icon { color: var(--fig-you); }
+/* The jobs line up with the workers: the name's column is the figure's margin less the two insets beside it, the
+   orchestrator's border and padding and this row's padding. */
+.sk-orchestrator-tools {
+  display: grid; gap: var(--between); padding: 6px 8px; border-radius: var(--radius-sm);
+  grid-template-columns: calc(var(--margin) - var(--inset)) repeat(3, minmax(0, 1fr)); background: var(--fig-tool-pale);
+}
+.sk-orchestrator-tools :is(.part-mark, .sk-icon) { color: var(--fig-tool); }
+/* A job is as wide as its words, centred over its worker. */
+.sk-job {
+  justify-self: center; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border-radius: var(--radius-sm); background: var(--surface); font-size: var(--text-xs); white-space: nowrap;
+}
 .sk-parts-worker { display: grid; gap: 4px; padding-top: 4px; }
 .sk-worker {
   position: relative; display: grid; padding: 26px 8px 8px;
@@ -70,20 +99,10 @@
   position: absolute; top: 6px; left: 12px; display: inline-flex; align-items: center; gap: 6px;
   font-size: var(--text-xs); color: var(--muted);
 }
-.sk-node.is-tall { align-items: flex-start; padding-block: 10px; }
-.sk-node.is-tall > .sk-logo { margin-top: 2px; }
-.sk-owns { display: flex; gap: 6px; margin-top: 6px; }
-.sk-own {
-  display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: var(--radius-sm);
-  background: var(--surface); font-size: var(--text-xs); color: var(--muted);
-}
-.sk-own.is-loop .part-mark { color: var(--fig-model); }
-.sk-own.is-tools .part-mark { color: var(--fig-tool); }
-.sk-own.is-session .part-mark { color: var(--fig-store); }
 
-/* One turn, then the next: the orchestrator over the processes it starts, and its log under them. */
+/* One turn: what the orchestrator starts Codex with, and the events the process reports. */
 .sk-turns {
-  display: grid; grid-template-columns: minmax(0, 5fr) 112px minmax(0, 8fr); gap: 12px 0; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 6fr) 112px minmax(0, 7fr); gap: 12px 0; align-items: start;
   max-width: 960px;
 }
 .sk-turns > .sk-strip { grid-column: auto; }
@@ -101,28 +120,21 @@
 .sk-command code { font-size: var(--text-xs); white-space: nowrap; }
 .sk-turns > .sk-pair { padding: 14px 10px 0; gap: 14px; }
 .sk-process { border-radius: var(--radius); background: var(--fig-model-pale); overflow: hidden; }
-.sk-events { margin: 0; padding: 8px 14px 10px; list-style: none; display: grid; gap: 4px; }
-.sk-events li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 8px; }
-.sk-events li > small { font-size: var(--text-xs); color: var(--muted); }
+/* One bar for each event, in the order the harness printed them. */
+.sk-events { margin: 0; padding: 8px 12px 10px; list-style: none; display: grid; gap: 6px; }
+.sk-events li {
+  display: grid; grid-template-columns: 136px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 32px;
+  padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface);
+}
+.sk-events li > small { font-family: var(--mono); font-size: var(--text-xs); color: var(--muted); }
+.sk-events li.is-more { display: block; min-height: 0; padding: 0 10px; background: none; color: var(--faint); line-height: 1; }
 .sk-events li > span { font-size: var(--text-xs); color: var(--ink); }
-.sk-events li.is-final { margin: 2px -8px 0; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--ok-pale); }
-.sk-events li.is-final > span { color: var(--ok); font-weight: 600; }
 .sk-prints { padding: 10px 14px 0; font-size: var(--text-xs); color: var(--faint); }
-.sk-exit {
-  display: flex; align-items: center; gap: 8px; padding: 7px 14px; font-size: var(--text-xs); color: var(--muted);
-  background: var(--fig-model-active);
-}
-.sk-kept {
-  display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: var(--text-xs); color: var(--muted);
-}
-.sk-kept .sk-icon { color: var(--fig-store); }
-.sk-idle { padding: 0 14px; font-size: var(--text-xs); color: var(--faint); }
-.sk-turns > .sk-keys { grid-column: 1 / -1; margin-top: 4px; }
+.sk-exit { padding: 0 14px 10px; font-size: var(--text-xs); color: var(--muted); }
 .sk-lane-name { display: inline-flex; align-items: center; gap: 8px; }
 .sk-lane-name b { font-weight: 600; }
 .sk-carry { align-self: start; padding: 0 10px; margin-top: 4px; }
 .sk-carry .sk-wire { color: var(--fig-store); }
-.sk-turns > .sk-keys b { font-weight: 600; color: var(--ink); }
 
 /* How a turn can end: a row for each, on one scale of time. */
 .sk-ends { display: grid; max-width: 960px; }
@@ -188,14 +200,14 @@
 
 /* Parallel Workers: a branch and a worktree for each task, as git draws branches. */
 .sk-branches {
-  display: grid; grid-template-columns: 236px 420px minmax(0, 1fr); grid-template-rows: 30px repeat(var(--rows), 52px);
+  display: grid; grid-template-columns: 216px 420px minmax(0, 1fr); grid-template-rows: 30px repeat(var(--rows), 52px);
   align-items: center; max-width: 960px;
 }
 .sk-head { align-self: start; font-size: var(--text-xs); color: var(--muted); }
 .sk-branches > .sk-head:nth-child(2) { padding-left: 8px; }
 .sk-graph-cell { grid-column: 2; grid-row: 2 / -1; align-self: start; }
 .sk-branches > .sk-branch { grid-column: 1; }
-.sk-branches > .sk-writes { grid-column: 3; }
+.sk-branches > .sk-writes { grid-column: 3; flex-wrap: nowrap; }
 .sk-branch { display: inline-flex; align-items: center; gap: 10px; }
 .sk-branch > .sk-icon { color: var(--fig-store); }
 .sk-branch:first-of-type > .sk-icon { color: var(--muted); }
@@ -210,10 +222,8 @@
 .sk-graph { display: block; }
 .sk-graph path { fill: none; stroke: var(--fig-store); stroke-width: 2; stroke-linecap: round; }
 .sk-graph path.is-main { stroke: var(--wire); }
-.sk-graph path.is-read { stroke-width: 1.5; opacity: 0.5; }
 .sk-graph circle { fill: var(--fig-store); stroke: var(--paper); stroke-width: 2; }
 .sk-graph circle.is-main { fill: var(--muted); }
-.sk-graph circle.is-merge { fill: var(--paper); stroke: var(--fig-store); }
 .sk-graph text { fill: var(--muted); font: 400 var(--text-xs) / 1 var(--sans); text-anchor: middle; }
 
 /* Tasks over time: a row for each, a turn as a bar, a wait as a dashed line, a parked task as dots. */
@@ -284,32 +294,6 @@
 .sk-verdict.is-back b { color: var(--warn); }
 .sk-check > .sk-carry { margin-top: 44px; padding: 0; }
 .sk-check > .sk-carry .sk-wire { color: var(--wire); }
-.sk-others {
-  grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin-top: 18px; padding-top: 12px;
-  border-top: 1px solid var(--line); font-size: var(--text-xs); line-height: 1.5; color: var(--muted);
-}
-.sk-others b { margin-right: 6px; color: var(--ink); font-weight: 600; }
-
-/* Three ways to keep workers apart, small. */
-.sk-tier { display: grid; gap: 8px; width: 100%; max-width: 250px; }
-.sk-minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sk-mini {
-  display: grid; justify-items: start; align-content: start; gap: 5px; padding: 8px 10px; border-radius: var(--radius);
-  background: var(--fig-model-pale); border: 1px solid var(--fig-model-line);
-}
-.sk-mini-name { font-size: var(--text-xs); font-weight: 600; }
-.sk-mini small { display: inline-flex; align-items: center; gap: 4px; }
-.sk-mini .sk-file { background: var(--surface); padding: 2px 8px 2px 6px; }
-.sk-minis.is-boxed .sk-mini { outline: 1.5px solid var(--boundary); outline-offset: 2px; }
-.sk-minis.is-boxed { gap: 12px; padding: 2px; }
-.sk-checkout {
-  position: relative; display: grid; gap: 6px; padding: 26px 10px 10px; border-radius: var(--radius);
-  background: var(--fig-store-pale);
-}
-.sk-file.is-held { justify-content: flex-start; background: var(--surface); }
-.sk-file.is-held .sk-icon { color: var(--warn); }
-.sk-file.is-held small { margin-left: auto; }
-.sk-shared { padding: 6px 10px; border-radius: var(--radius); background: var(--stage); font-size: var(--text-xs); color: var(--muted); text-align: center; }
 
 /* Ask and Wake: a question's way to a person and back. */
 .sk-ask { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(300px, 380px) minmax(130px, 0.8fr) auto; align-items: center; gap: 0 12px; max-width: 1000px; }
@@ -387,27 +371,12 @@
 .sk-rows-what { white-space: nowrap; }
 .sk-rows-merged strong { font-weight: 600; color: var(--ink); }
 
-/* A review: what the owner's session holds, the branch, and what the reviewer is sent. */
-.sk-review {
-  display: grid; grid-template-columns: auto 72px minmax(320px, 1fr) 72px auto; align-items: start; gap: 12px 10px;
-  max-width: 1000px;
-}
-.sk-review-side { display: grid; gap: 10px; }
+/* What a session holds, as a short list (Cross-Harness Conversation). */
 .sk-holds { display: grid; gap: 4px; padding-left: 4px; }
 .sk-holds > span { position: relative; padding-left: 14px; font-size: var(--text-xs); color: var(--muted); }
 .sk-holds > span::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
-.sk-review-wire { padding-top: 12px; }
-.sk-review-branch { display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: var(--fig-store-pale); }
-.sk-code { display: grid; justify-items: start; gap: 3px; padding: 8px 10px 10px; border-radius: var(--radius-sm); background: var(--surface); }
-.sk-code .sk-file { padding: 0 0 4px; background: none; }
-.sk-code code { white-space: pre; }
-.sk mark.is-bad { padding: 1px 3px; background: var(--danger-pale); color: var(--danger); }
-.sk-review-check { display: inline-flex; align-items: center; gap: 8px; }
-.sk-review-answer { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-.sk-review-answer p { order: 1; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px 8px 8px; border-radius: var(--radius); background: var(--fig-model-pale); }
-.sk-review-back .sk-wire { color: var(--accent); }
 
-/* The queue: a row for each candidate, a mark for each station it reached. */
+/* The queue: a row for each branch, a mark for each station it reached. */
 .sk-queue {
   display: grid; grid-template-columns: 236px repeat(3, 72px) 132px repeat(3, 72px) minmax(96px, 1fr); align-items: center;
   max-width: 960px;
@@ -433,31 +402,10 @@
 .sk-queue-where b { margin-right: 6px; color: var(--ink); font-weight: 600; }
 .sk-queue-where strong { font-weight: 600; color: var(--ink); }
 
-/* Back to the owner: what it is sent, one such prompt, and what follows the last try. */
-.sk-back { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px 32px; align-items: start; max-width: 960px; }
-.sk-back-sent { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; align-items: center; }
-.sk-back-sent h3 { margin: 0 0 6px; font: 400 var(--text-xs) / 1.4 var(--sans); color: var(--muted); }
-.sk-back-sent > :is(b, span) { min-height: 36px; display: flex; align-items: center; border-top: 1px solid var(--line); }
-.sk-back-sent b { font-weight: 600; }
+/* A prompt as a harness is sent it. */
 .sk-prompt { position: relative; display: grid; gap: 6px; padding: 32px 14px 14px; border-radius: 12px; background: var(--fig-model-pale); }
 .sk-prompt .sk-frame-name { color: var(--ink); }
 .sk-prompt p { margin: 0; line-height: 1.45; }
-.sk-prompt p.is-output { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface); font: 400 var(--text-xs) / 1.5 var(--mono); }
-.sk-back-tries { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
-.sk-try { padding: 4px 12px; border-radius: var(--radius-pill); background: var(--stage); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
-.sk-back-fork { display: grid; gap: 8px; }
-.sk-back-fork > span { display: flex; align-items: center; gap: 12px; }
-.sk-back-fork .sk-wire { min-width: 104px; }
-.sk-held { display: inline-flex; align-items: center; gap: 8px; }
-.sk-held b { font-weight: 600; }
-.sk-held .sk-icon { color: var(--muted); }
-.sk-back-writes { grid-column: 1 / -1; margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--muted); }
-
-/* The queue's branch beside main and the candidates' branches. */
-.sk-branches.is-queue > .sk-writes { color: var(--muted); }
-.sk-branches.is-queue > .sk-writes strong { font-weight: 600; color: var(--ink); }
-.sk-graph path.is-ahead { stroke: var(--wire); stroke-dasharray: 2 5; }
-.sk-graph circle.is-ahead { fill: var(--paper); stroke: var(--muted); }
 
 /* Cross-Harness Conversation: the orchestrator's record of a conversation beside each harness's own session. */
 .sk-asked {

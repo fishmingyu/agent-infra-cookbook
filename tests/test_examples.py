@@ -1459,11 +1459,13 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
     expected = [
         'turn 1: Add a travel total to report.py.',
         '  session: session-1',
-        '  message: I will add a travel total to report.py.',
-        '  tool: python -m pytest -q',
-        '  message: Added travel_total() to report.py; 12 tests pass.',
+        '  message: I’ll check how report.py calculates totals, then add the travel total and run the project tests.',
+        '  tool: cat report.py',
+        '  tool: file_change',
+        '  tool: .venv/bin/python -m pytest -q',
+        '  message: Added travel_total() to report.py. All 3 tests passed.',
         '  done',
-        '  -> completed, session session-1: Added travel_total() to report.py; 12 tests pass.',
+        '  -> completed, session session-1: Added travel_total() to report.py. All 3 tests passed.',
         'turn 2: Add a changelog line for it.',
         '  -> completed, session session-1 again, in a new process: CHANGELOG.md has a line for the travel total.',
         'turn 3: Preview the report in a browser.',
@@ -1478,7 +1480,7 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
         '  the host stops the old process and waits until it is no longer listed',
         '  recover() -> exited',
         'turn 6: What did you finish?',
-        '  -> completed, session session-1: The full suite passed before the stop: 12 tests.',
+        '  -> completed, session session-1: The full suite passed before the stop: 3 tests.',
         'turns in the log: completed, completed, interrupted, exited, exited, completed']
     stops = '  the old process is still listed, so the turn stays unknown and the example stops here'
     if printed[-1] == stops:  # on a host that collects no orphaned process the example ends after turn 5
@@ -1487,26 +1489,27 @@ def test_drive_harness_example_resumes_interrupts_and_recovers_a_turn_whose_driv
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
-def test_isolate_workers_example_runs_two_at_a_time_sends_one_back_and_merges_for_the_last(capsys):
+def test_isolate_workers_example_runs_two_at_a_time_and_sends_one_back(capsys):
     from importlib import import_module
     import_module('examples.77_isolate_workers').main()
     assert capsys.readouterr().out.splitlines() == [
-        'task travel-total: writes travel.py',
-        'task meals-total: writes meals.py',
-        'task lodging-total: writes lodging.py',
-        'task export: writes export.py; after travel-total, meals-total, lodging-total',
+        'Kim: Add totals for travel, meals and lodging.',
+        'the agent calls run_tasks with 3 tasks:',
+        'task travel-total: writes travel/*, tests/test_travel.py',
+        'task meals-total: writes meals/*, tests/test_meals.py',
+        'task lodging-total: writes lodging/*, tests/test_lodging.py',
         'start travel-total in worktrees/travel-total, on branch travel-total: 1 of 2 running',
         'start meals-total in worktrees/meals-total, on branch meals-total: 2 of 2 running',
-        'done travel-total in 1 turn: travel.py committed on its branch',
+        'done travel-total in 1 turn: tests/test_travel.py, travel/total.py committed on its branch',
         'start lodging-total in worktrees/lodging-total, on branch lodging-total: 2 of 2 running',
-        'back to meals-total: it changed FORMAT.md, which is not its file',
-        'done lodging-total in 1 turn: lodging.py committed on its branch',
-        'done meals-total in 2 turns: meals.py committed on its branch',
-        'start export in worktrees/export, on branch export: 1 of 2 running',
-        'done export in 1 turn: export.py committed on its branch',
-        "in export's worktree: FORMAT.md, export.py, lodging.py, meals.py, report.py, travel.py",
+        'back to meals-total: it changed FORMAT.md, outside what its task may write',
+        'done lodging-total in 1 turn: lodging/total.py, tests/test_lodging.py committed on its branch',
+        'done meals-total in 2 turns: meals/total.py, tests/test_meals.py committed on its branch',
+        'run_tasks returns: travel-total done in 1 turn, meals-total done in 2 turns, lodging-total done in 1 turn',
+        'the agent: The three tasks are done, each on a branch of its own. meals-total took two turns, '
+        'the others one.',
         "in Kim's own checkout, on main: FORMAT.md, report.py",
-        'run again on the same record: travel-total done, meals-total done, lodging-total done, export done']
+        'run again on the same record: travel-total done, meals-total done, lodging-total done']
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
@@ -1515,7 +1518,8 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
     import_module('examples.79_call_orchestrator').main()
     assert capsys.readouterr().out.splitlines() == [
         'travel-total can call the MCP tool ask; meals-total can run the program ask.py in its shell',
-        'first run, one harness at a time:',
+        'Kim: Add totals for travel, meals and lodging to the July report.',
+        'the agent calls run_tasks with 3 tasks, one harness at a time:',
         '  start travel-total',
         '  travel-total asked kim and ended its turn (travel-total-1): Which currency does the travel total use?',
         '  start meals-total',
@@ -1523,18 +1527,22 @@ def test_call_orchestrator_example_parks_two_workers_that_asked_and_wakes_them_w
         '  start lodging-total',
         '  done lodging-total',
         '  -> travel-total asked, meals-total asked, lodging-total done',
+        'the agent: lodging-total is done. Two workers wait for your answer. travel-total: Which currency does the '
+        'travel total use? meals-total: Does a tip count as a meal?',
         'no harness runs, and asks.jsonl holds what was asked; Kim answers:',
-        '  travel-total-1: US dollars, two decimals.',
-        '  meals-total-1: Yes, a tip is part of the meal.',
-        'second run, on the same record:',
+        'Kim: US dollars, two decimals. And yes, a tip is part of a meal.',
+        'the agent calls answer for travel-total-1: US dollars, two decimals.',
+        'the agent calls answer for meals-total-1: Yes, a tip is part of the meal.',
+        'the agent calls run_tasks again, with no new task:',
         '  wake travel-total in its session, with the answer to travel-total-1',
         '  done travel-total',
         '  wake meals-total in its session, with the answer to meals-total-1',
         '  done meals-total',
         '  -> travel-total done, meals-total done, lodging-total done',
+        'the agent: The three tasks are done, each on a branch of its own.',
         'travel-total: 2 turns, the second resumes session-1 with the prompt:',
-        '  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: '
-        'US dollars, two decimals.']
+        '  The answer to your question travel-total-1 (Which currency does the travel total use?), from kim: US '
+        'dollars, two decimals.']
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("git") is None, reason="needs process groups and git")
@@ -1542,8 +1550,13 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
     from importlib import import_module
     import_module('examples.78_merge_queue').main()
     assert capsys.readouterr().out.splitlines() == [
-        'done, each on a branch of its own: travel-total, lodging-total, meals-total',
+        'Kim: Fill in the three totals of the July report.',
+        'the agent calls run_tasks with 3 tasks',
+        'run_tasks returns: travel-total done, lodging-total done, meals-total done',
+        'the agent: The three totals are filled in, each on a branch of its own.',
         'check.py on each branch alone: travel-total passes, lodging-total passes, meals-total passes',
+        'Kim: Merge them.',
+        'the agent calls merge',
         'review travel-total',
         'back to travel-total, try 2 of 2, from the review: reject: travel_total() skips the refund, a travel row '
         'with a negative amount.',
@@ -1560,8 +1573,11 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         'review meals-total',
         "check meals-total, merged into the queue's worktree",
         'merged meals-total',
-        "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; "
-        "Merge branch 'meals-total' into queue",
+        'merge returns: travel-total merged at try 2, lodging-total merged at try 1, meals-total merged at try 2',
+        'the agent: The three branches are merged on the branch queue. The check passes there. travel-total and '
+        'meals-total each went back to its worker once. Your own branch is as you left it.',
+        "on the branch queue: Merge branch 'travel-total' into queue; Merge branch 'lodging-total' into queue; Merge "
+        "branch 'meals-total' into queue",
         "Kim's checkout, on main, is as she left it: the July report",
         'after git merge --ff-only queue in her checkout, check.py passes',
         'meals-total: 2 turns, the second resumes session-3 with the prompt:',
@@ -1570,7 +1586,7 @@ def test_merge_queue_example_sends_a_rejected_branch_and_a_failing_merge_back_an
         '  The branch queue holds what was merged before yours. Fix your part of it.',
         '5 reviews, 5 of them in a new session; the first begins:',
         '  Review the branch travel-total, which is checked out here. Its task was:',
-        '  Fill in travel_total(rows) in travel.py.']
+        '  Fill in travel_total(rows) in travel/, with its tests.']
 
 
 @pytest.mark.skipif(os.name != "posix", reason="needs process groups")
@@ -1619,12 +1635,24 @@ def test_switch_harnesses_example_sends_a_new_harness_the_turns_so_far_and_the_f
     from importlib import import_module
     import_module('examples.81_switch_harnesses').main()
     assert capsys.readouterr().out.splitlines() == [
+        'Kim: Where does the travel total come from?',
         'turn 1, claude starts session-1: the prompt is the question alone, 38 characters',
+        'the agent: travel_total() in travel.py adds up the travel rows of ROWS.',
+        'Kim: What is it for July?',
         'turn 2, claude resumes session-1: the prompt is the question alone, 20 characters',
+        'the agent: 360: the train to the fair, 420, less the refund of 60.',
+        'Kim: Print it with two decimals in export.py.',
         'turn 3, claude resumes session-1: the prompt is the question alone, 40 characters',
+        'the agent: export.py prints 360.00 now.',
+        'Kim: Does check.py still pass?',
         'turn 4, claude resumes session-1: the prompt is the question alone, 25 characters',
+        'the agent: Yes, check.py passes.',
+        'Kim: Get a second opinion on that total from Codex.',
         'turn 5, codex starts session-2: the prompt is turns 2, 3, 4, not turn 1, then the question, 471 characters',
+        'the agent: Yes. Both travel rows are counted, and the refund counts as -60.',
+        'Kim: Note in report.py that the total was checked twice.',
         'turn 6, claude resumes session-1: the prompt is turn 5, then the question, 268 characters',
+        'the agent: report.py says so now, and names both checks.',
         'the last turn each has seen: claude 6, codex 5',
         'the prompt of turn 6:',
         '  Turns of this conversation that you have not seen:',

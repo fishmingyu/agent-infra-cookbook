@@ -10,9 +10,11 @@ const SWITCH_CODE = [
   "record.append(question, turn.answer)",
 ];
 
-// examples/81_switch_harnesses.py: six questions in one conversation, the fifth put to another harness. The
-// questions, the answers, what each prompt carried and its size are the example's own (SWITCH in sketches.mjs).
+// examples/81_switch_harnesses.py: six questions in one conversation, the fifth put to another harness. Kim talks
+// to the orchestrator, which sends each question on. The questions, the answers, what each prompt carried and its
+// size are the example's own (SWITCH in sketches.mjs), and so is what Kim says fifth.
 const NAME = { claude: "Claude Code", codex: "Codex" };
+export const SECOND = "Get a second opinion on that total from Codex.";
 export const LIMIT = 400;
 const listed = (numbers) => `${numbers.length > 1 ? "turns" : "turn"} ${numbers.join(", ")}`;
 // An answer as a row of the log shows it: whole, or up to its first comma when it is longer than the row.
@@ -52,17 +54,16 @@ function switchFilm() {
   };
 
   f.phase("Record", "The orchestrator writes each question and its answer to a file of its own, whichever harness was asked.");
-  asks(1, "Kim’s first question goes to Claude Code.");
+  asks(1, "Kim asks the orchestrator, which sends her questions to Claude Code until she names another harness.");
   prompt(1, "The record is empty, so there is nothing to carry.");
   sends(1, "One process for the turn, as in Harness as a Worker. Its worker keeps the session id.");
-  answers(1, "Its session now also holds the files it read to find this.");
+  answers(1, "The tool returns the answer, and the orchestrator tells Kim. Claude Code’s session also holds the files it read.");
   records(1, "The question, the answer and who was asked. Not the tool calls.");
 
   f.phase("Cursor", "A harness’s cursor is the last turn it ran. With no turn after it, the prompt is the question alone.");
   asks(2, "The same harness again.");
   cursor(2, "Turn 1 was its own, and no turn came after it.");
   prompt(2, "Its session holds turn 1, so the record adds nothing.");
-  sends(2, "A new process, the same session.");
   answers(2, "It answers from what it already read.");
   records(2, "Claude Code’s cursor moves to 2.");
   for (const number of [3, 4]) {
@@ -72,7 +73,8 @@ function switchFilm() {
   }
 
   f.phase("Carry", "A harness with no session is sent the turns so far, from the newest back, up to a limit.");
-  asks(5, "Kim wants a second opinion, and puts this question to Codex.");
+  f.event("you", SECOND, "Kim names the harness. “That total” is in the orchestrator’s session, and in no file.", { seen: true });
+  f.event("model", turn(5).question, "The orchestrator picks Codex and writes the question out for it, as its tool’s argument.");
   cursor(5, "Codex has no session. It has seen nothing of this conversation.");
   f.event("loop", `missed: ${listed([...turn(5).cut, ...turn(5).carried])} · kept: ${listed(turn(5).carried)}`,
     `Whole turns, from the newest back, while they fit in ${LIMIT} characters. Turn 1 does not.`, { line: 2 });
@@ -82,7 +84,7 @@ function switchFilm() {
   records(5, "Codex’s cursor is 5. Claude Code’s is still 4.");
 
   f.phase("Resume", "A harness whose session is behind is sent only the turns after its cursor.");
-  asks(6, "Back to Claude Code.");
+  asks(6, "Kim names no harness, so the question goes back to Claude Code.");
   cursor(6, "Its session holds turns 1 to 4. One turn went to the other harness since.");
   prompt(6, `With no session to resume, this prompt would be ${SWITCH_COLD} characters.`);
   sends(6, "The session it had, with Codex’s question and answer added.");

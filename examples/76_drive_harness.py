@@ -31,15 +31,20 @@ def runs(command: str) -> dict:
     return {"type": "item.started", "item": {"type": "command_execution", "command": command}}
 
 
-# What the scripted harness prints in each turn of its session, in the Codex CLI's event shapes.
+def changes(path: str) -> dict:
+    return {"type": "item.started", "item": {"type": "file_change", "changes": [{"path": path, "kind": "update"}]}}
+
+
+# What the scripted harness prints in each turn of its session, in the Codex CLI's event shapes. The first turn is a
+# real one of codex-cli 0.171.0 with its reading commands and checks left out (docs/phase27-orchestration.md).
 TURNS = [
-    [STARTED, says("I will add a travel total to report.py."), runs("python -m pytest -q"),
-     says("Added travel_total() to report.py; 12 tests pass."), COMPLETED],
+    [STARTED, says("I’ll check how report.py calculates totals, then add the travel total and run the project tests."), runs("cat report.py"), changes("report.py"),
+     runs(".venv/bin/python -m pytest -q"), says("Added travel_total() to report.py. All 3 tests passed."), COMPLETED],
     [STARTED, says("CHANGELOG.md has a line for the travel total."), COMPLETED],
     [STARTED, runs("python -m http.server 8000"), {"wait": 30}],  # a server never returns
     [STARTED, says("Running the full suite."), {"exit": 0}],  # exits cleanly, and never says the turn completed
     [STARTED, runs("python -m pytest"), {"until": "stop"}],  # the driver dies during this one; it runs on
-    [STARTED, says("The full suite passed before the stop: 12 tests."), COMPLETED],
+    [STARTED, says("The full suite passed before the stop: 3 tests."), COMPLETED],
 ]
 
 

@@ -1,12 +1,15 @@
-"""Orchestration, offline: three branches go through a merge queue, reviewed, merged and checked one at a time.
+"""Orchestration, offline: Kim says "merge them", and three branches go through a merge queue, reviewed, merged and
+checked one at a time.
 
-Three workers each filled in one total of the July report, on a branch of its own. Kim's check, check.py, passes on
-every branch alone. The orchestrator is this program: it takes the branches one at a time, has another harness
-review each in a new session, merges it into a branch of the queue's own and runs the check on the merged files. The
+Kim asks for the three totals of the July report, and the orchestrator has three workers fill them in, each
+on a branch of its own. Her check, check.py, passes on every branch alone. Then she asks for them merged, and the
+agent calls its tool `merge`. The code behind it takes the branches one at a time, has another harness review
+each in a new session, merges it into a branch of the queue's own and runs the check on the merged files. The
 reviewer rejects the first branch, and the check fails once the third is merged with the second, because both count
 the hotel breakfast. Each of the two goes back to the worker that wrote it, with the reviewer's answer or the
-check's output as the prompt, and passes on its second try. Kim's checkout is left alone until she takes the
-queue's branch into it. A scripted harness stands in for the Codex CLI and for the reviewer.
+check's output as the prompt, and passes on its second try. The agent reads where each branch stands and tells
+Kim; her checkout is left alone until she takes the queue's branch into it. A scripted model stands in for the
+agent's model, and a scripted harness for the Codex CLI and for the reviewer.
 """
 
 import json
@@ -15,13 +18,21 @@ import shlex
 import sys
 from tempfile import TemporaryDirectory
 
+from agent import Agent, JSONSession, ScriptedClient
 from agent.ext.orchestration.harness import Scripted, Worker
-from agent.ext.orchestration.integrate import integrate
-from agent.ext.orchestration.tasks import git, read_tasks, run_tasks
+from agent.ext.orchestration.orchestrator import Orchestrator
+from agent.ext.orchestration.tasks import git
+from agent.loop import Hook
 from agent.tools.shell.command import run as run_command
 from agent.tools.shell.sandbox import Policy, Sandbox
+from examples._offline import sequence_chat
 
 TRIES = 2
+# What Kim says, and what the scripted model answers once each tool has returned.
+SAID = ["Fill in the three totals of the July report.", "Merge them."]
+TOLD = ["The three totals are filled in, each on a branch of its own.",
+        "The three branches are merged on the branch queue. The check passes there. travel-total and meals-total each "
+        "went back to its worker once. Your own branch is as you left it."]
 REPORT = """ROWS = [
     {"kind": "travel", "amount": 420, "note": "train to the fair"},
     {"kind": "travel", "amount": -60, "note": "refund for the seat upgrade"},
@@ -30,20 +41,18 @@ REPORT = """ROWS = [
     {"kind": "lodging", "amount": 30, "note": "hotel breakfast"},
 ]
 """
-CHECK = """from lodging import lodging_total
-from meals import meals_total
+CHECK = """from lodging.total import lodging_total
+from meals.total import meals_total
 from report import ROWS
-from travel import travel_total
+from travel.total import travel_total
 
 counted = travel_total(ROWS) + meals_total(ROWS) + lodging_total(ROWS)
 held = sum(row["amount"] for row in ROWS)
 assert counted <= held, f"the totals count {counted} and the rows hold {held}: a row is counted twice"
 """
-TASKS = [
-    {"name": "travel-total", "prompt": "Fill in travel_total(rows) in travel.py.", "writes": ["travel.py"]},
-    {"name": "lodging-total", "prompt": "Fill in lodging_total(rows) in lodging.py.", "writes": ["lodging.py"]},
-    {"name": "meals-total", "prompt": "Fill in meals_total(rows) in meals.py.", "writes": ["meals.py"]},
-]
+# Each task may write its directory and its tests.
+TASKS = [{"name": f"{kind}-total", "prompt": f"Fill in {kind}_total(rows) in {kind}/, with its tests.",
+          "writes": [f"{kind}/*", f"tests/test_{kind}.py"]} for kind in ("travel", "lodging", "meals")]
 STARTED = {"type": "thread.started", "thread_id": "$session"}
 COMPLETED = {"type": "turn.completed", "usage": {"input_tokens": 0, "output_tokens": 0}}
 
@@ -53,22 +62,29 @@ def says(text: str) -> dict:
 
 
 def total(kind: str, rows: str = "") -> dict:
-    """A step that writes `kind`.py: the total of the rows of that kind, or of the rows `rows` picks."""
+    """A step that writes `kind`/total.py: the total of the rows of that kind, or of the rows `rows` picks."""
     rows = rows or f"row['kind'] == '{kind}'"
-    return {"write": f"{kind}.py", "content": f"def {kind}_total(rows):\n"
+    return {"write": f"{kind}/total.py", "content": f"def {kind}_total(rows):\n"
             f"    return sum(row['amount'] for row in rows if {rows})\n"}
+
+
+def test(kind: str) -> dict:
+    """A step that writes the test of `kind`: one row of that kind is counted."""
+    return {"write": f"tests/test_{kind}.py", "content": f"from {kind}.total import {kind}_total\n\n\n"
+            f"def test_{kind}_total():\n    assert {kind}_total([{{'kind': '{kind}', 'amount': 2, 'note': ''}}]) == 2\n"}
 
 
 # Each worker's turns: the one that wrote its branch and, for two of them, the one it is sent back for.
 OWNERS = {
     "travel-total": [
-        [STARTED, total("travel", "row['kind'] == 'travel' and row['amount'] > 0"), says("travel.py is filled in."),
-         COMPLETED],
+        [STARTED, total("travel", "row['kind'] == 'travel' and row['amount'] > 0"), test("travel"),
+         says("travel/ is filled in, with its test."), COMPLETED],
         [STARTED, total("travel"), says("travel_total() counts the refund now."), COMPLETED]],
-    "lodging-total": [[STARTED, total("lodging"), says("lodging.py is filled in."), COMPLETED]],
+    "lodging-total": [[STARTED, total("lodging"), test("lodging"), says("lodging/ is filled in, with its test."),
+                       COMPLETED]],
     "meals-total": [
-        [STARTED, total("meals", "row['kind'] == 'meals' or 'breakfast' in row['note']"),
-         says("meals.py is filled in; a breakfast counts as a meal."), COMPLETED],
+        [STARTED, total("meals", "row['kind'] == 'meals' or 'breakfast' in row['note']"), test("meals"),
+         says("meals/ is filled in; a breakfast counts as a meal."), COMPLETED],
         [STARTED, total("meals"), says("meals_total() leaves the hotel breakfast to lodging."), COMPLETED]],
 }
 # What the reviewer answers each time it reads a task's branch.
@@ -78,6 +94,19 @@ REVIEWS = {
     "lodging-total": ["approve: every lodging row is counted."],
     "meals-total": ["approve: the meals rows are counted.", "approve: only the meals rows are counted."],
 }
+
+
+class Trace(Hook):
+    """Prints each tool call of the agent, and what the tool returns to it."""
+
+    def before_tool(self, name, arguments, request):
+        print(f"the agent calls {name}" + (f" with {len(arguments['tasks'])} tasks" if arguments else ""))
+
+    def after_tool(self, call, message, request):
+        returned = [f"{task['task']} {task['status']}" + (f" at try {task['tries']}" if "tries" in task else "")
+                    for task in json.loads(message["content"])]
+        print(f"{call['function']['name']} returns:", ", ".join(returned))
+        return message
 
 
 def repository(directory: Path) -> Path:
@@ -90,7 +119,8 @@ def repository(directory: Path) -> Path:
     (repo / "report.py").write_text(REPORT, encoding="utf-8")
     (repo / "check.py").write_text(CHECK, encoding="utf-8")
     for kind in ("travel", "meals", "lodging"):
-        (repo / f"{kind}.py").write_text(f"def {kind}_total(rows):\n    return 0\n", encoding="utf-8")
+        (repo / kind).mkdir()
+        (repo / kind / "total.py").write_text(f"def {kind}_total(rows):\n    return 0\n", encoding="utf-8")
     git(repo, "add", "--all")
     git(repo, "commit", "--quiet", "-m", "the July report")
     return repo
@@ -101,10 +131,8 @@ def main():
         directory = Path(directory).resolve()
         repo, sessions, worktrees = repository(directory), directory / "sessions", directory / "worktrees"
         sessions.mkdir()
-        (directory / "tasks.json").write_text(json.dumps({"tasks": TASKS}), encoding="utf-8")
         for name, turns in OWNERS.items():
             (directory / f"{name}.script.json").write_text(json.dumps({"turns": turns}), encoding="utf-8")
-        tasks = read_tasks(directory / "tasks.json")
         python = shlex.quote(sys.executable)
         check = f"{python} -B check.py"  # -B: the check leaves no file behind
 
@@ -112,13 +140,7 @@ def main():
             return Worker(Scripted(directory / f"{task.name}.script.json", sessions), worktree,
                           directory / f"{task.name}.jsonl")
 
-        done = run_tasks(tasks, repo, worktrees, worker, directory / "record.jsonl")
-        print("done, each on a branch of its own:", ", ".join(name for name in done if done[name].status == "done"))
-        alone = [run_command(check, Sandbox(), Policy(worktrees / task.name, writable=True)) for task in tasks]
-        print("check.py on each branch alone:", ", ".join(
-            f"{task.name} {'passes' if ran['exit_code'] == 0 else 'fails'}" for task, ran in zip(tasks, alone)))
-
-        reviewed = {task.name: 0 for task in tasks}
+        reviewed = {task["name"]: 0 for task in TASKS}
 
         def review(task, worktree):
             answer = REVIEWS[task.name][reviewed[task.name]]
@@ -138,7 +160,21 @@ def main():
             else:
                 print(f"{candidate.status} {candidate.task}" + (f": {candidate.error}" if candidate.error else ""))
 
-        integrate(tasks, repo, worktrees, worker, check, tries=TRIES, review=review, on_change=show)
+        orchestrator = Orchestrator(repo, worktrees, worker, directory / "tasks.json", directory / "record.jsonl",
+                                    tries=TRIES, check=check, review=review, on_candidate=show)
+        model = ScriptedClient(sequence_chat([[("run_tasks", {"tasks": TASKS})], TOLD[0], [("merge", {})], TOLD[1]]))
+        lead = Agent(model="offline", client=model, tools=orchestrator.tools(), hooks=[Trace()], compact_at=None)
+        session = JSONSession()
+
+        print("Kim:", SAID[0])
+        filled = lead.run(SAID[0], session=session).content
+        print("the agent:", filled)
+        alone = [run_command(check, Sandbox(), Policy(worktrees / task["name"], writable=True)) for task in TASKS]
+        print("check.py on each branch alone:", ", ".join(
+            f"{task['name']} {'passes' if ran['exit_code'] == 0 else 'fails'}" for task, ran in zip(TASKS, alone)))
+        print("Kim:", SAID[1])
+        merged = lead.run(SAID[1], session=session).content
+        print("the agent:", merged)
 
         print("on the branch queue:", git(repo, "log", "--merges", "--reverse", "--format=%s", "queue").replace(
             "\n", "; "))

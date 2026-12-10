@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { QUEUE } from "../book/learn/film-integrate.mjs";
-import { LIMIT, shown } from "../book/learn/film-switch.mjs";
+import { LIMIT, SECOND, shown } from "../book/learn/film-switch.mjs";
 import { events } from "../book/learn/films.mjs";
 import { SWITCH, SWITCH_COLD, seen } from "../book/learn/sketches.mjs";
 
@@ -18,8 +18,11 @@ test("the queue's film says what the example's reviewer and owners say, and move
   const example = read("examples/78_merge_queue.py");
   assert.match(example, new RegExp(`^TRIES = ${QUEUE.tries}\\b`, "m"));
   assert.ok(example.includes(`-B check.py`) && QUEUE.check === "python -B check.py");
+  // Each task may write its directory and its tests, in the order the candidates come.
+  assert.ok(example.includes('"writes": [f"{kind}/*", f"tests/test_{kind}.py"]'));
+  const kinds = QUEUE.candidates.map((task) => `"${task.name.replace("-total", "")}"`).join(", ");
+  assert.ok(example.includes(`for kind in (${kinds})]`), kinds);
   for (const task of QUEUE.candidates) {
-    assert.ok(example.includes(`{"name": "${task.name}"`) && example.includes(`"writes": ["${task.writes}"]`), task.name);
     for (const answer of task.reviews) assert.ok(example.includes(`"${answer}"`), answer);
     if (task.fixed) assert.ok(example.includes(`says("${task.fixed}")`), task.fixed);
   }
@@ -48,7 +51,9 @@ test("the queue's film says what the example's reviewer and owners say, and move
   const failed = run.events.find((event) => event.actor === "error");
   assert.deepEqual(failed.bars.queue.map((part) => part.label), ["travel-total", "lodging-total"]);
   assert.deepEqual(run.events.at(-1).bars.queue.map((part) => part.label), QUEUE.candidates.map((task) => task.name));
-  assert.equal(run.events.at(-1).label, "git merge --ff-only queue");
+  // The queue runs between what Kim says to the orchestrator and the first sentence it answers her.
+  assert.ok(example.includes(`"${QUEUE.said}"]`) && example.includes(`"${QUEUE.told} `));
+  assert.deepEqual([run.events[0].label, run.events[1].label, run.events.at(-1).label], [QUEUE.said, "tool_calls · merge", QUEUE.told]);
   assert.deepEqual(run.phases.map((phase) => phase.title), ["Review", "Merge", "Check", "Back"]);
 });
 
@@ -72,6 +77,10 @@ test("the conversation's film sends each harness what the example sends it, and 
       && line.includes(carries.replace(", then the question", ""))), `turn ${number}`);
   }
   assert.ok(labels.includes("missed: turns 1, 2, 3, 4 · kept: turns 2, 3, 4"));
+  // Kim's fifth sentence names the harness, and the orchestrator writes the question that goes to it.
+  assert.ok(read("examples/81_switch_harnesses.py").includes(`SECOND = "${SECOND}"`));
+  const second = labels.indexOf(SECOND);
+  assert.deepEqual(labels.slice(second, second + 2), [SECOND, SWITCH[4].question]);
   assert.ok(read("examples/81_switch_harnesses.py").includes(`LIMIT = ${LIMIT}`));
   assert.ok(run.events.some((event) => event.note.includes(`${SWITCH_COLD} characters`)));
   for (const [label, verb] of [["Claude Code starts session-1", "claude starts session-1"], ["Codex starts session-2", "codex starts session-2"],

@@ -12,7 +12,9 @@ const escape = (value) => String(value).replace(/[&<>"']/g,
 // Signs for things outside the runtime. The drawings are icons of Lucide (https://lucide.dev), unchanged, under the
 // ISC license in lucide-LICENSE.txt; the comment names each icon.
 const ICONS = {
-  program: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>', // workflow
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>', // bot
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>', // play
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>', // list
   terminal: '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>', // terminal
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', // file-text
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>', // folder
@@ -31,15 +33,16 @@ const ICONS = {
 export const icon = (name, size = 16) => `<svg class="sk-icon" width="${size}" height="${size}" viewBox="0 0 24 24"
   fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
   aria-hidden="true">${ICONS[name]}</svg>`;
-// A harness's maker's mark, in the text color: the marks the book's reading lists already carry (styles.css).
-const logo = (name) => `<i class="sk-logo logo-${name}" aria-hidden="true"></i>`;
+// A harness's maker's mark, in the text color: the marks the book's reading lists already carry (styles.css). The
+// book's own agent has no maker's mark and takes the sign of an agent.
+const logo = (name) => (name === "book" ? icon("bot") : `<i class="sk-logo logo-${name}" aria-hidden="true"></i>`);
 
 // A thing in a picture: its sign, its name and, under the name, a few quiet words. Its `tone` is what kind of thing
 // it is: a `program` with no model in it, an `agent` that has one, `data` on disk, a `reach` to outside the harness,
 // or someone or something `outside` all of them.
 const node = (tone, sign, name, under = "") => `<span class="sk-node is-${tone}">${sign}<span class="sk-name"><b>${
   escape(name)}</b>${under ? `<small>${emphasis(under)}</small>` : ""}</span></span>`;
-const orchestrator = (under = "") => node("program", icon("program"), "Orchestrator", under);
+const orchestrator = (under = "") => node("program", icon("bot"), "Orchestrator", under);
 const HARNESS = { claude: "Claude Code", openai: "Codex", book: "Our agent" };
 const harness = (maker, under = "") => node("agent", logo(maker), HARNESS[maker], under);
 
@@ -60,49 +63,54 @@ const panels = (name, items) => `<div class="sk-panels sk-${name}" style="--pane
 
 // ---- Harness as a Worker -------------------------------------------------------------------------------------------
 
-// A part of the runtime, small: a harness has its own.
-const own = (part, name) => `<span class="sk-own is-${part}">${partMark(part, 14)}${name}</span>`;
 const worker = (maker) => `<div class="sk-worker"><span class="sk-frame-name">${icon("folder", 14)}Worker</span>
-  <span class="sk-node is-agent is-tall">${logo(maker)}<span class="sk-name"><b>${HARNESS[maker]}</b>
-    <span class="sk-owns">${own("tools", "Tools")}${own("loop", "Loop")}${own("session", "Session")}</span></span></span></div>`;
+  ${harness(maker)}</div>`;
+// The orchestrator is an agent. Of its parts only the tools are drawn: the workers are driven from there, so they
+// are the row the lines to the workers leave. The name sits in the figure's left margin, each job over a worker.
+const orchestratorParts = () => `<div class="sk-orchestrator">
+  <div class="sk-orchestrator-head">${icon("bot")}<b>Orchestrator</b><small>an agent</small></div>
+  <div class="sk-orchestrator-tools"><span class="sk-tools-name">${partMark("tools", 14)}<b>Tools</b></span>${
+    [["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the record"]].map(
+    ([sign, does]) => `<span class="sk-job">${icon(sign, 14)}${does}</span>`).join("")}</div></div>`;
 const harnessParts = () => `<div class="sk-parts">
-  <div class="sk-strip is-program">${icon("program")}<b>Orchestrator</b><small>here, a plain program</small></div>
+  <div class="sk-parts-you">${node("outside", icon("person"), "You")}<div class="sk-pair is-upright">${
+    wire("down", "request")}${wire("up", "answer")}</div></div>
+  ${orchestratorParts()}
   ${["claude", "openai", "book"].map((maker) => `<div class="sk-parts-worker"><div class="sk-pair is-upright">${
     wire("down", "prompt")}${wire("up", "events")}</div>${worker(maker)}</div>`).join("")}</div>`;
 
-// One event a harness reported: what kind it is, in the driver's words, and what it carried.
-const event = (kind, carried, final = false) => `<li${final ? ' class="is-final"' : ""}><small>${kind}</small><span>${
-  carried}</span></li>`;
-const SESSION = `<mark>01a2…</mark>`;
-// The two turns examples/76_drive_harness.py starts with: the prompt, the command the Codex adapter makes for it,
-// and the events of that turn.
+// One event a harness printed: its type, as Codex names it, and what it carried. A row of "…" stands for lines
+// left out.
+const event = (kind, carried = "") => (kind === "…" ? `<li class="is-more">…</li>`
+  : `<li><small>${kind}</small><span>${carried}</span></li>`);
+// The start of the thread id of the real Codex turn the picture shows (docs/phase27-orchestration.md).
+const SESSION_ID = "01a24f61-528d…";
+const SESSION = `<mark>${SESSION_ID}</mark>`;
+// The two turns examples/76_drive_harness.py starts with: the prompt and the command the Codex adapter makes for it,
+// and for the first the events of that turn, a real one with its reading commands and checks left out. The second
+// turn's command is the note under the picture.
+const ARGS = "-s workspace-write";
 export const TURNS = [
-  { prompt: "Add a travel total to report.py.", command: "codex exec --json -", events: [
-    ["session", SESSION], ["message", "“I will add a travel total to report.py.”"], ["tool", "<code>python -m pytest -q</code>"],
-    ["message", "“Added travel_total() to report.py; 12 tests pass.”"], ["final event", "success", true]] },
-  { prompt: "Add a changelog line for it.", command: `codex exec resume ${SESSION} --json -`, events: [
-    ["session", SESSION], ["message", "“CHANGELOG.md has a line for the travel total.”"],
-    ["final event", "success", true]] },
+  { prompt: "Add a travel total to report.py.", command: `codex exec ${ARGS} --json -`, events: [
+    ["thread.started", SESSION],
+    ["agent_message", "“I’ll check how report.py calculates totals, then add the travel total and run the project tests.”"],
+    ["…"], ["file_change", "<code>report.py</code>"], ["…"],
+    ["command_execution", "<code>.venv/bin/python -m pytest -q</code>"],
+    ["agent_message", "“Added travel_total() to report.py. … All 3 project tests passed.”"], ["turn.completed"]] },
+  { prompt: "Add a changelog line for it.", command: `codex exec ${ARGS} resume ${SESSION} --json -` },
 ];
-// What the orchestrator does for a turn, in its own lane: the prompt it has, and the command it starts Codex with.
-const turnStart = ({ prompt, command }, at) => `<div class="sk-start"><small>Turn ${at + 1}</small>
-  <span class="sk-said">“${escape(prompt)}”</span>
-  <span class="sk-does">starts Codex with</span>
-  <span class="sk-command">${icon("terminal", 14)}<code>${command}</code></span></div>`;
-// One process of Codex, in Codex's lane: the events it reports while it runs, and then its end.
-const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prints">Events it reports in this turn</div>
+// What the orchestrator has for a turn: the prompt, and the command it starts Codex with.
+const turnStart = ({ prompt, command }) => `<div class="sk-start"><span class="sk-said">“${escape(prompt)}”</span>
+  <span class="sk-does">starts Codex with</span><span class="sk-command">${icon("terminal", 14)}<code>${command}</code></span></div>`;
+// One process of Codex, in Codex's lane: the events it reports while it runs, in order, and then its end.
+const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prints">Events it reports</div>
   <ol class="sk-events">${events.map((item) => event(...item)).join("")}</ol>
-  <div class="sk-exit">${icon("stop", 12)}the process ends</div></div>`;
+  <div class="sk-exit">then the process ends</div></div>`;
 const turnWires = () => `<div class="sk-pair">${wire("right", "prompt")}${wire("left", "events")}</div>`;
 const harnessTurn = () => `<div class="sk-turns">
-  <div class="sk-strip is-program">${icon("program")}<b>Orchestrator</b></div><span></span>
-  <div class="sk-strip is-agent">${logo("openai")}<b>Codex</b><small>a new process for each turn</small></div>
-  ${turnStart(TURNS[0], 0)}${turnWires()}${turnProcess(TURNS[0])}
-  <div class="sk-kept">${icon("file", 14)}keeps the session id ${SESSION}</div><span></span>
-  <div class="sk-idle">no process between turns</div>
-  ${turnStart(TURNS[1], 1)}${turnWires()}${turnProcess(TURNS[1])}
-  <div class="sk-keys"><span><b>session</b> the id of its session</span><span><b>message</b> what the model says</span>
-    <span><b>tool</b> a call it starts</span><span><b>final event</b> success or an error</span></div></div>`;
+  <div class="sk-strip is-program">${icon("bot")}<b>Orchestrator</b></div><span></span>
+  <div class="sk-strip is-agent">${logo("openai")}<b>Codex</b><small>one process for the turn</small></div>
+  ${turnStart(TURNS[0])}${turnWires()}${turnProcess(TURNS[0])}</div>`;
 
 // How a turn can end, one row each, drawn on one scale of time: the process as a bar from its launch, what ended it
 // as a sign where it ended, and what the orchestrator may do next. `run` is how far the bar reaches, in hundredths.
@@ -132,11 +140,11 @@ const driveWays = () => panels("ways", [
     picture: stack(orchestrator(), both("prompt", "events"), harness("openai", "exits after the turn")),
     gain: "**Nothing to keep alive.** A turn is a command line and the lines it prints.",
     cost: "**Nothing goes in mid-turn.** A question the harness would ask a person gets no reply." },
-  { title: "One long-lived process",
-    picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "its own protocol")}</div>`,
+  { title: "Native SDK / App Server",
+    picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "native protocol")}</div>`,
       harness("openai", "stays running")),
     gain: "**More can be sent** while the turn runs.",
-    cost: "**A protocol for each harness.** Claude Code and Codex each have their own." },
+    cost: "**A client for each harness.** Claude Code and Codex each speak a different protocol." },
   { title: "Agent Client Protocol",
     picture: stack(orchestrator(), `<div class="sk-pair is-upright is-open">${wire("both", "one protocol")}</div>`,
       `<span class="sk-adapter">adapter</span>`, harness("openai")),
@@ -150,49 +158,46 @@ const driveWays = () => panels("ways", [
 
 // ---- Parallel Workers -------------------------------------------------------------------------------------------
 
-// The four tasks of examples/77_isolate_workers.py: the file each may write, and the tasks it comes after.
+// The three tasks of examples/77_isolate_workers.py: the paths each may write, a directory and its tests.
+const owns = (name) => [`${name}/*`, `tests/test_${name}.py`];
 export const TASKS = [
-  { name: "travel-total", writes: "travel.py" },
-  { name: "meals-total", writes: "meals.py" },
-  { name: "lodging-total", writes: "lodging.py" },
-  { name: "export", writes: "export.py", after: ["travel-total", "meals-total", "lodging-total"] },
+  { name: "travel-total", writes: owns("travel") },
+  { name: "meals-total", writes: owns("meals") },
+  { name: "lodging-total", writes: owns("lodging") },
 ];
-// The branches as git draws them: every task's branch leaves Kim's commit on main, and the branch of a task that
-// comes after others starts from their commits, on lines drawn lighter than a branch's own. Main runs on to the
-// right with nothing taken in. A row is 52px; the graph is 420px wide.
-const ROW = 52, AT = { fork: 40, commit: 170, bus: 262, merge: 310, last: 380 };
+// The branches as git draws them: every task's branch leaves Kim's commit on main and ends on the task's commit.
+// A row is 52px; the graph is 420px wide.
+const ROW = 52, AT = { fork: 40, commit: 300 };
 const laneY = (row) => ROW / 2 + ROW * row;
 function branchGraph() {
-  const first = TASKS.filter((task) => !task.after), last = TASKS.length;
-  const leave = (row, to) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
-    laneY(row)}H${to}"/>`;
-  // A task's commit runs into the branch that takes it in, on a line of its own.
-  const join = (row) => `<path class="is-read" d="M${AT.commit} ${laneY(row)}C${AT.bus} ${laneY(row)} ${AT.bus} ${laneY(last)} ${
-    AT.merge} ${laneY(last)}"/>`;
+  const rows = TASKS.length + 1;
+  const leave = (row) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
+    laneY(row)}H${AT.commit}"/>`;
   const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
   // What a dot is, said once for each kind, over the first of its kind.
-  const said = (x, row, words, under = false) => `<text x="${x}" y="${laneY(row) + (under ? 23 : -13)}">${words}</text>`;
-  return `<svg class="sk-graph" width="420" height="${ROW * (last + 1)}" viewBox="0 0 420 ${ROW * (last + 1)}" aria-hidden="true">
+  const said = (x, row, words) => `<text x="${x}" y="${laneY(row) - 13}">${words}</text>`;
+  return `<svg class="sk-graph" width="420" height="${ROW * rows}" viewBox="0 0 420 ${ROW * rows}" aria-hidden="true">
     <path class="is-main" d="M8 ${laneY(0)}H412"/>
-    ${first.map((_, at) => leave(at + 1, AT.commit) + join(at + 1)).join("")}${leave(last, AT.last)}
-    ${dot(AT.fork, 0, "is-main")}${first.map((_, at) => dot(AT.commit, at + 1)).join("")}${
-    dot(AT.merge, last, "is-merge")}${dot(AT.last, last)}
-    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}${said(AT.merge, last, "starts from the three", true)}${said(AT.merge + 20, 0, "nothing merged into main")}</svg>`;
+    ${TASKS.map((_, at) => leave(at + 1)).join("")}
+    ${dot(AT.fork, 0, "is-main")}${TASKS.map((_, at) => dot(AT.commit, at + 1)).join("")}
+    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}</svg>`;
 }
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
   under}</small></span></span>`;
-const fileName = (name, tone = "") => `<span class="sk-file${tone ? ` is-${tone}` : ""}">${icon("file", 14)}<code>${name}</code></span>`;
+// A file, or a directory when the name ends in a slash or a pattern for what is in one.
+const fileName = (name, tone = "") => `<span class="sk-file${tone ? ` is-${tone}` : ""}">${
+  icon(/\/\*?$/.test(name) ? "folder" : "file", 14)}<code>${name}</code></span>`;
 const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.length + 1}">
   <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Its task may write</span>
   ${branchName("main", "Kim’s own checkout")}
   <div class="sk-graph-cell">${branchGraph()}</div>
   <span class="sk-writes">${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task</small></span>
   ${TASKS.map((task) => `${branchName(task.name, `<code>worktrees/${task.name}</code>`)}
-  <span class="sk-writes">${fileName(task.writes)}${task.after ? `<small>after the three above</small>` : ""}</span>`).join("")}
+  <span class="sk-writes">${task.writes.map((path) => fileName(path)).join("")}</span>`).join("")}
 </div>`;
 
 // Tasks over time, a row each. A segment is [from, to, kind, words, sign]: a `run` is a turn, a harness at work; a
-// `wait` is a task with no harness yet; a `parked` task has asked and holds no place. `sign` is how a turn ended.
+// `wait` is a task with no harness yet; a `parked` task has asked and holds no slot. `sign` is how a turn ended.
 const SIGNS = { done: "check", back: "back", asked: "question" };
 const segment = ([from, to, kind, words = "", sign = ""]) => `<span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""}"
   style="grid-column:${from + 1} / ${to + 1}">${kind === "parked" ? icon("pause", 12) : ""}<span>${words}</span>${
@@ -216,56 +221,31 @@ const schedule = (name, units, rows, spans, keys) => `<div class="sk-schedule sk
     `<span class="sk-running${count ? "" : " is-none"}" style="grid-column:${from + 1} / ${to + 1}">${count}</span>`).join("")}</div>
   <div class="sk-keys">${keys.map(([kind, words, sign]) => `<span><span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""} is-key">${
     kind === "parked" ? icon("pause", 12) : ""}${sign ? `<i>${icon(SIGNS[sign], 12)}</i>` : ""}</span>${words}</span>`).join("")}</div></div>`;
-// examples/77_isolate_workers.py with two places: its starts, the turn sent back and its ends, in the order it prints.
+// examples/77_isolate_workers.py with two slots: its starts, the turn sent back and its ends, in the order it prints.
 export const CAP_RUN = [
   ["travel-total", [[1, 5, "run", "turn 1", "done"]]],
   ["meals-total", [[1, 7, "run", "turn 1", "back"], [7, 11, "run", "turn 2", "done"]]],
-  ["lodging-total", [[1, 5, "wait", "no place free"], [5, 9, "run", "turn 1", "done"]]],
-  ["export", [[1, 11, "wait", "comes after the three above"], [11, 15, "run", "turn 1", "done"]]],
+  ["lodging-total", [[1, 5, "wait", "no slot free"], [5, 9, "run", "turn 1", "done"]]],
 ];
-const workerCap = () => schedule("cap", 14, CAP_RUN, null, [
+const workerCap = () => schedule("cap", 10, CAP_RUN, null, [
   ["run", "a turn: one harness at work"], ["wait", "no harness yet"], ["run", "committed on its branch", "done"],
   ["run", "sent back, in the same session", "back"]]);
 
 // What git lists after a turn, each path beside the verdict the task's `writes` gives it, and what follows.
 const changedPath = (name, allowed) => `<li class="is-${allowed ? "ok" : "bad"}">${icon(allowed ? "check" : "cross", 12)}<code>${
-  name}</code><span>${allowed ? "its file" : "not its file"}</span></li>`;
+  name}</code><span>${allowed ? "it may write" : "it may not write"}</span></li>`;
 const checked = (turn, paths, tone, verdict, follows) => `<div class="sk-checked">
   <h3>After turn ${turn}, git lists</h3><ul>${paths.map(([name, allowed]) => changedPath(name, allowed)).join("")}</ul>
   ${wire("down")}<div class="sk-verdict is-${tone}"><b>${verdict}</b><span>${emphasis(follows)}</span></div></div>`;
 const turnCheck = () => `<div class="sk-check">
-  <div class="sk-allowed"><h3>The task</h3><span class="sk-task"><b>meals-total</b><small>may write</small>${fileName("meals.py")}</span>
+  <div class="sk-allowed"><h3>The task</h3><span class="sk-task"><b>meals-total</b><small>may write</small>${
+    TASKS[1].writes.map((path) => fileName(path)).join("")}</span>
     <p>${emphasis("Its worker also edits `FORMAT.md` in its first turn.")}</p></div>
-  ${checked(1, [["FORMAT.md", false], ["meals.py", true]], "back", "sent back",
+  ${checked(1, [["FORMAT.md", false], ["meals/total.py", true], ["tests/test_meals.py", true]], "back", "sent back",
     "The next prompt names `FORMAT.md`, in the same session.")}
   <span class="sk-carry">${wire("right", "turn 2")}</span>
-  ${checked(2, [["meals.py", true]], "ok", "done", "`meals.py` is committed on the branch `meals-total`.")}
-  <div class="sk-others"><span><b>refused</b> A path outside, and no try left: nothing is committed, and a person reads the worktree.</span>
-    <span><b>failed</b> The turn did not complete: no paths are compared.</span></div></div>`;
-
-// Two workers and what stands between them, small, for a panel.
-const mini = (letter, ...inside) => `<div class="sk-mini"><span class="sk-mini-name">Worker ${letter}</span>${inside.join("")}</div>`;
-const held = (name, by) => `<span class="sk-file is-held">${icon("lock", 12)}<code>${name}</code><small>${by}</small></span>`;
-const shared = (words) => `<span class="sk-shared">${words}</span>`;
-const isolationTiers = () => panels("tiers", [
-  { title: "One checkout, paths locked",
-    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A")}${mini("B")}</div>
-      <div class="sk-checkout"><span class="sk-frame-name">${icon("folder", 14)}one checkout</span>${held("travel.py", "A")}${
-      held("meals.py", "B")}</div></div>`,
-    gain: "**Nothing to copy.** A lock keeps two workers off one file.",
-    cost: "**Every file is shared.** One worker’s tests read the other’s half-made change." },
-  { title: "A worktree each", built: true,
-    picture: `<div class="sk-tier"><div class="sk-minis">${mini("A", fileName("travel.py"), `<small>${icon("branch", 12)}travel-total</small>`)}${
-      mini("B", fileName("meals.py"), `<small>${icon("branch", 12)}meals-total</small>`)}</div>${
-      shared("one host: ports · caches · credentials")}</div>`,
-    gain: "**Files and a branch for each worker**, in one history.",
-    cost: "**The host is shared:** ports, databases, caches, the credentials in the home directory." },
-  { title: "A container each",
-    picture: `<div class="sk-tier"><div class="sk-minis is-boxed">${mini("A", fileName("travel.py"), `<small>its own ports</small>`)}${
-      mini("B", fileName("meals.py"), `<small>its own ports</small>`)}</div>${shared("one host")}</div>`,
-    gain: "**Processes and ports apart too.** A worker breaks only its own.",
-    cost: "**An image to build and start** for each worker." },
-]);
+  ${checked(2, [["meals/total.py", true], ["tests/test_meals.py", true]], "ok", "done",
+    "Both are committed on the branch `meals-total`.")}</div>`;
 
 // ---- Ask and Wake -------------------------------------------------------------------------------------
 
@@ -276,11 +256,11 @@ const step = (count, way, words) => `<span class="sk-step is-${way}"><b>${count}
 const askPath = () => `<div class="sk-ask">
   <div class="sk-ask-end">${node("agent", logo("openai"), "Worker", ASKED.worker)}</div>
   <div class="sk-steps">${step(1, "right", "**ask**, then end the turn")}${step(4, "left", "**wake**: the next turn, the answer as its prompt")}</div>
-  <div class="sk-ask-middle"><span class="sk-lane-name">${icon("program")}<b>Orchestrator</b></span>
+  <div class="sk-ask-middle"><span class="sk-lane-name">${icon("bot")}<b>Orchestrator</b></span>
     <div class="sk-asks"><span class="sk-frame-name">${icon("file", 14)}its file of asks</span>
       <p><small>${ASKED.id} · to ${ASKED.to}</small>${escape(ASKED.question)}</p>
       <p class="is-answer"><small>answer</small>${escape(ASKED.answer)}</p></div></div>
-  <div class="sk-steps">${step(2, "right", "Kim reads the question")}${step(3, "left", "Kim **answers**")}</div>
+  <div class="sk-steps">${step(2, "right", "it **tells** Kim")}${step(3, "left", "Kim **answers**")}</div>
   <div class="sk-ask-end">${node("outside", icon("person"), "Kim", "a person")}</div></div>`;
 
 const way = (title, wrote, through, points) => `<div class="sk-way"><h3>${title}</h3>
@@ -300,7 +280,7 @@ const askWays = () => `<div class="sk-ways-in">
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>{"ask": "${ASKED.id}", "to": "${ASKED.to}", "question": "Which currency…?"}</code></div></div>`;
 
-// examples/79_call_orchestrator.py with one place: two workers ask and are parked, the third task runs, Kim answers,
+// examples/79_call_orchestrator.py with one slot: two workers ask and are parked, the third task runs, Kim answers,
 // and a second run wakes the two in the order they asked.
 export const ASK_RUN = [
   ["travel-total", [[1, 4, "run", "turn 1", "asked"], [4, 12, "parked", "parked"], [12, 14, "run", "turn 2", "done"]]],
@@ -309,8 +289,8 @@ export const ASK_RUN = [
 ];
 const askPlaces = () => schedule("places", 15, ASK_RUN,
   [[1, 10, "The first run"], [10, 12, "Kim answers", "outside"], [12, 16, "The second run"]], [
-    ["run", "a turn"], ["run", "asked, and ended its turn", "asked"], ["parked", "parked: no process, no place"],
-    ["wait", "no place free"], ["run", "committed on its branch", "done"]]);
+    ["run", "a turn"], ["run", "asked, and ended its turn", "asked"], ["parked", "parked: no process, no slot"],
+    ["wait", "no slot free"], ["run", "committed on its branch", "done"]]);
 
 // ---- Merge Queue --------------------------------------------------------------------------------------
 
@@ -344,23 +324,6 @@ const aloneTogether = () => `<div class="sk-rows" style="--totals:${CANDIDATES.l
   <div class="sk-rows-merged"><span class="sk-rows-what">${emphasis("The three merged, `check.py`")}</span>${verdict(false, "fails")}
     <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the hotel breakfast is counted twice`)}</span></div></div>`;
 
-// What each side of a review holds. The owner's session has every turn of its task; the reviewer starts with two things.
-const holds = (title, items) => `<div class="sk-holds"><small>${title}</small>${items.map((item) => `<span>${emphasis(item)}</span>`).join("")}</div>`;
-export const REJECTED = "reject: travel_total() skips the refund, a travel row with a negative amount.";
-const reviewContext = () => `<div class="sk-review">
-  <div class="sk-review-side">${node("agent", logo("openai"), "The owner", "the worker of travel-total")}
-    ${holds("Its session holds", ["the task", "the files it read", "what it tried", "its own answer"])}</div>
-  <div class="sk-review-wire">${wire("right", "wrote")}</div>
-  <div class="sk-review-branch"><span class="sk-rows-branch">${icon("branch", 14)}<b>travel-total</b></span>
-    <div class="sk-code">${fileName("travel.py")}<code>sum(row['amount'] for row in rows</code>
-      <code>    if row['kind'] == 'travel' <mark class="is-bad">and row['amount'] &gt; 0</mark>)</code></div>
-    <span class="sk-review-check">${verdict(true, "check.py passes")}<small>420 is not above ${HELD}</small></span></div>
-  <div class="sk-review-wire">${wire("right", "reads")}</div>
-  <div class="sk-review-side">${node("agent", logo("claude"), "The reviewer", "another harness, a new session")}
-    ${holds("It is sent", ["the task’s prompt", "`git diff` of the branch"])}</div>
-  <div class="sk-review-answer"><span class="sk-review-back">${wire("left", "its answer is the owner’s next prompt")}</span>
-    <p>${verdict(false, "reject")}<span>${escape(REJECTED.replace("reject: ", ""))}</span></p></div></div>`;
-
 // examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
 export const STATIONS = ["review", "merge", "check"];
 export const QUEUE_RUN = [
@@ -374,7 +337,7 @@ const station = (reached) => !reached ? `<span class="sk-station is-none"></span
 const attempt = (stations) => STATIONS.map((name) => station(stations?.find(([reached]) => reached === name))).join("");
 const queueRun = () => `<div class="sk-queue">
   <span></span>${[...Array(TRIES)].map((_, at) => `<span class="sk-queue-try">Try ${at + 1}</span>${at + 1 < TRIES ? "<span></span>" : ""}`).join("")}<span></span>
-  <span class="sk-head">Candidate, in the queue’s order</span>
+  <span class="sk-head">Branch, in the queue’s order</span>
   ${[...Array(TRIES)].map((_, at) => STATIONS.map((name) => `<span class="sk-head is-station">${name}</span>`).join("")
     + (at + 1 < TRIES ? `<span class="sk-head is-station">back to its owner</span>` : "")).join("")}
   <span class="sk-head">Then</span>
@@ -382,56 +345,9 @@ const queueRun = () => `<div class="sk-queue">
     ${[...Array(TRIES)].map((_, at) => attempt(tries[at]) + (at + 1 < TRIES ? `<span class="sk-queue-back">${
       tries[at + 1] ? wire("right") : ""}</span>` : "")).join("")}
     <span class="sk-queue-end">${verdict(true, "merged")}</span>`).join("")}
-  <div class="sk-queue-where"><span><b>review</b>${emphasis("in the candidate’s worktree, by another harness")}</span>
+  <div class="sk-queue-where"><span><b>review</b>${emphasis("in the branch’s worktree, by another harness")}</span>
     <span><b>merge</b>${emphasis("into the queue’s worktree, **not committed yet**")}</span>
-    <span><b>check</b>${emphasis("`check.py` there, on this candidate **and every one merged before it**")}</span></div></div>`;
-
-// The second prompt of meals-total in examples/78_merge_queue.py, and what each station sends an owner.
-export const BACK_PROMPT = ["With your branch merged into the branch queue, `python -B check.py` fails:",
-  `AssertionError: the totals count ${COUNTED} and the rows hold ${HELD}: a row is counted twice`,
-  "The branch queue holds what was merged before yours. Fix your part of it."];
-const SENT = [["review", "the reviewer’s answer"], ["merge", "the paths that conflict"], ["check", "the check’s output"]];
-const backPrompt = () => `<div class="sk-back">
-  <div class="sk-back-sent"><h3>Stopped at</h3><h3>Its owner is sent</h3>
-    ${SENT.map(([name, sent]) => `<b>${name}</b><span>${sent}</span>`).join("")}</div>
-  <div class="sk-prompt"><span class="sk-frame-name">${logo("openai")}meals-total · turn 2 · resumes its session</span>
-    ${BACK_PROMPT.map((line, at) => `<p${at === 1 ? ' class="is-output"' : ""}>${at === 1 ? escape(line) : emphasis(line)}</p>`).join("")}</div>
-  <div class="sk-back-tries"><span class="sk-try">try 1</span>${wire("right", "stopped")}<span class="sk-try">try ${TRIES} of ${TRIES}</span>
-    <span class="sk-back-fork"><span>${wire("right", "passes")}${verdict(true, "merged")}</span>
-      <span>${wire("right", "stopped again")}<span class="sk-held">${icon("person", 14)}<b>held</b><small>its branch stays, and Kim decides</small></span></span></span></div>
-  <p class="sk-back-writes">${emphasis("At every merge, the paths a candidate changes are held against its task’s `writes`. `check.py` is not among them, so a worker cannot pass the check by editing it.")}</p></div>`;
-
-// The queue's branch as git draws it: it leaves Kim's commit as the tasks' branches did, and takes them in one at a
-// time. A branch nearer the queue's ends earlier, so no line crosses another. main moves when Kim fast-forwards it.
-const QUEUE_AT = { fork: 40, first: 104, merges: [222, 282, 342], ends: [150, 210, 270], main: 392 };
-function queueGraph() {
-  const rows = CANDIDATES.length + 2, top = laneY(1);
-  const leave = (row, to) => `<path d="M${QUEUE_AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${QUEUE_AT.fork} ${laneY(row)} ${
-    QUEUE_AT.fork + 8} ${laneY(row)}H${to}"/>`;
-  const join = (at) => { const end = QUEUE_AT.ends[at], to = QUEUE_AT.merges[at], y = laneY(at + 2);
-    return `<path d="M${end} ${y}C${to} ${y} ${to} ${y} ${to} ${top + 6}"/>`; };
-  const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
-  const said = (x, row, words, under = false) => `<text x="${x}" y="${laneY(row) + (under ? 23 : -13)}">${words}</text>`;
-  const fixed = QUEUE_RUN.map(([, tries]) => tries.length > 1);
-  return `<svg class="sk-graph" width="420" height="${ROW * rows}" viewBox="0 0 420 ${ROW * rows}" aria-hidden="true">
-    <path class="is-main" d="M8 ${laneY(0)}H${QUEUE_AT.fork}"/>
-    <path class="is-ahead" d="M${QUEUE_AT.fork} ${laneY(0)}H${QUEUE_AT.main}"/>
-    <path class="is-ahead" d="M${QUEUE_AT.merges.at(-1)} ${top}C${QUEUE_AT.main} ${top} ${QUEUE_AT.main} ${top} ${QUEUE_AT.main} ${laneY(0) + 6}"/>
-    ${leave(1, QUEUE_AT.merges.at(-1))}${CANDIDATES.map((_, at) => leave(at + 2, QUEUE_AT.ends[at]) + join(at)).join("")}
-    ${dot(QUEUE_AT.fork, 0, "is-main")}${dot(QUEUE_AT.main, 0, "is-ahead")}
-    ${CANDIDATES.map((_, at) => dot(QUEUE_AT.first, at + 2) + (fixed[at] ? dot(QUEUE_AT.ends[at] - 8, at + 2) : "")
-      + dot(QUEUE_AT.merges[at], 1, "is-merge")).join("")}
-    ${said(QUEUE_AT.fork + 44, 0, "Kim’s commit")}${said(QUEUE_AT.main - 30, 0, "Kim, later")}
-    ${said(QUEUE_AT.first + 20, CANDIDATES.length + 1, "first try, then the fix", true)}</svg>`;
-}
-const MOVES = [["main", "Kim’s own checkout", "**Kim**, with `git merge --ff-only queue`"],
-  ["queue", "<code>worktrees/queue</code>", "**The orchestrator**, one merge for each check that passed"]];
-const queueBranch = () => `<div class="sk-branches is-queue" style="--rows:${CANDIDATES.length + 2}">
-  <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Who moves it</span>
-  <div class="sk-graph-cell">${queueGraph()}</div>
-  ${MOVES.map(([name, under, who]) => `${branchName(name, under)}<span class="sk-writes"><span>${emphasis(who)}</span></span>`).join("")}
-  ${CANDIDATES.map((name) => `${branchName(name, `<code>worktrees/${name}</code>`)}
-    <span class="sk-writes"><span>${emphasis("**Its owner’s turns**, committed by the orchestrator")}</span></span>`).join("")}</div>`;
+    <span><b>check</b>${emphasis("`check.py` there, on this branch **and every one merged before it**")}</span></div></div>`;
 
 // ---- Cross-Harness Conversation ------------------------------------------------------------------------------------------
 
@@ -464,7 +380,7 @@ const session = (to) => `<div class="sk-session-card">${node("agent", logo(MAKER
     <span>the turns it ran ${ran(to).map((number) => turnChip(number)).join("")}</span>
     <span>its tool calls and the files it read</span></div></div>`;
 const twoRecords = () => `<div class="sk-records">
-  <div class="sk-conversation"><span class="sk-lane-name">${icon("program")}<b>Orchestrator</b></span>
+  <div class="sk-conversation"><span class="sk-lane-name">${icon("bot")}<b>Orchestrator</b></span>
     <div class="sk-asks"><span class="sk-frame-name">${icon("file", 14)}its record of the conversation</span>
       ${SWITCH.map((turn, at) => `<p>${turnChip(at + 1)}${asked(turn.to)}<span>${escape(turn.question)}</span></p>`).join("")}
       <small>and the answer to each</small></div></div>
@@ -502,52 +418,42 @@ const promptCases = () => `<div class="sk-cases">
 
 // Each sketch: what it shows, in words, for a reader who cannot see it, and its markup.
 const SKETCHES = {
-  "harness-parts": ["An orchestrator sends a prompt to each of three workers and reads the events each prints. A worker is "
-    + "one harness in one directory, with its own Tools, Loop and Session. The three here are Claude Code, Codex and our agent.", harnessParts],
-  "harness-turn": ["Two turns of Codex, from top to bottom. For the first, the orchestrator starts a process with "
-    + "the prompt. The process reports its events: its session id, 01a2…, messages, a tool call and a final event "
-    + "that says success. Then the process ends. The orchestrator keeps the session id and starts the second turn's "
-    + "process with it and the next prompt.", harnessTurn],
+  "harness-parts": ["You send a request to an orchestrator and read its answer. The orchestrator is an agent. "
+    + "Its tools start a worker, read its events and keep the record: they send a prompt to each of three workers "
+    + "and read the events each prints. A worker is one harness in one directory. The three here "
+    + "are Claude Code, Codex and our agent.", harnessParts],
+  "harness-turn": ["One turn of Codex. The orchestrator starts a process with the prompt. The process reports its "
+    + "events: its session id, " + SESSION_ID + ", messages, a file change, a test command and the event that completes "
+    + "the turn. Then the process ends.", harnessTurn],
   "turn-ends": ["Five ways a turn ends: completed, failed, interrupted, exited and unknown, each with what the "
     + "orchestrator saw and what it may do next.", turnEnds],
-  "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; one long-lived "
-    + "process; the Agent Client Protocol; and a terminal.", driveWays],
-  "task-branches": ["Five branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
-    + "them. Each task has a branch and a worktree of its name: travel-total may write travel.py, meals-total meals.py "
-    + "and lodging-total lodging.py. The branch export starts from the commits of those three, and its worker then writes "
-    + "export.py. Nothing is merged into main.", taskBranches],
-  "worker-cap": ["Four tasks with two places. travel-total and meals-total start; lodging-total waits for a place and "
-    + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn; "
-    + "export waits for the other three. Two harnesses run until lodging-total is committed, then one.", workerCap],
-  "turn-check": ["The task meals-total may write meals.py. After its first turn git lists FORMAT.md, which is not its "
-    + "file, and meals.py: the task is sent back. After its second turn git lists meals.py alone: the task is done and "
-    + "the file committed. A task with a path outside and no try left is refused; one whose turn did not complete "
-    + "has failed.", turnCheck],
-  "isolation-tiers": ["Three ways to keep workers apart: one checkout with locked paths; a worktree each, which this "
-    + "lesson builds; and a container each.", isolationTiers],
+  "drive-ways": ["Four ways to drive a harness: a process for each turn, which this lesson builds; a native SDK or app "
+    + "server; the Agent Client Protocol; and a terminal.", driveWays],
+  "task-branches": ["Four branches. Kim’s checkout is on main, which holds FORMAT.md and report.py; no task may write "
+    + "them. Each task has a branch and a worktree of its name, leaves Kim’s commit and ends on its own commit, and may "
+    + "write a directory and its test: travel-total travel/ and tests/test_travel.py, and meals-total and lodging-total "
+    + "the same for theirs.",
+  taskBranches],
+  "worker-cap": ["Three tasks with two slots. travel-total and meals-total start; lodging-total waits for a slot and "
+    + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn. Two "
+    + "harnesses run until lodging-total is committed, then one.", workerCap],
+  "turn-check": ["The task meals-total may write meals/ and tests/test_meals.py. After its first turn git lists "
+    + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
+    + "two paths alone: the task is done and they are committed.", turnCheck],
   "alone-together": ["Five rows of July and the three totals that count them. check.py passes on each branch alone. "
     + "With the three merged it fails: the totals count 1100 and the rows hold 1070, because both lodging-total and "
     + "meals-total count the hotel breakfast.", aloneTogether],
-  "review-context": ["The owner of travel-total wrote a branch whose total skips rows with a negative amount, and "
-    + "check.py passes on it. The reviewer, another harness in a new session, is sent the task’s prompt and the "
-    + "branch’s diff, and rejects it for skipping the refund. Its answer is the owner’s next prompt.", reviewContext],
-  "queue-run": ["Three candidates in the queue’s order, each through review, merge and check. travel-total is rejected "
+  "queue-run": ["Three branches in the queue’s order, each through review, merge and check. travel-total is rejected "
     + "by the review, goes back to its owner and passes on its second try. lodging-total passes on its first. "
     + "meals-total passes the review and the merge, fails the check, goes back and passes on its second try. All "
     + "three are merged.", queueRun],
-  "back-prompt": ["What an owner is sent: the reviewer’s answer, the paths that conflict or the check’s output. The "
-    + "second prompt of meals-total carries the check’s output. A candidate stopped on its last try is held, and Kim "
-    + "decides.", backPrompt],
-  "queue-branch": ["Five branches. Kim’s checkout stays on main at her commit. The branch queue leaves that commit "
-    + "and takes in travel-total, lodging-total and meals-total, one merge each; travel-total and meals-total have a "
-    + "second commit, their fix. main moves later, when Kim fast-forwards it to the queue’s branch.", queueBranch],
   "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
-    + "file of asks; Kim reads it and answers; the orchestrator wakes the worker with a next turn whose prompt is the "
+    + "file of asks; the orchestrator tells Kim, and she answers; the orchestrator wakes the worker with a next turn whose prompt is the "
     + "answer.", askPath],
   "ask-ways": ["Two ways the model reaches the file of asks. As an MCP tool, the model calls ask and a server the "
     + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "
     + "the same line.", askWays],
-  "ask-places": ["Three tasks with one place. travel-total asks in its first turn and is parked; meals-total then "
+  "ask-places": ["Three tasks with one slot. travel-total asks in its first turn and is parked; meals-total then "
     + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
     + "travel-total, then meals-total, and both are committed.", askPlaces],
   "two-records": ["The orchestrator’s record of the conversation holds six questions and their answers: turns 1 to 4 "
@@ -565,11 +471,14 @@ const SKETCHES = {
 export const sketchIds = () => Object.keys(SKETCHES);
 // A section of a lesson with a sketch in it: `title` and the line beside it (`sub`), `text` before the picture and
 // a quiet `note` after it.
-export function sketchMarkup({ figure, title, sub, text, note }) {
+// `text` and `after` are a paragraph or a list of them, before the picture and after it. A section with no title goes
+// on from the one before it, as the next paragraphs of the same text.
+export function sketchMarkup({ figure, title, sub, text, after, note }) {
   const [label, draw] = SKETCHES[figure];
-  return `<section class="resource-sketch">
-    <div class="lead-heading"><h2>${emphasis(title)}</h2>${sub ? `<p>${emphasis(sub)}</p>` : ""}</div>
-    ${text ? `<p class="lead-text">${emphasis(text)}</p>` : ""}
+  const paragraphs = (words) => [words ?? []].flat().map((one) => `<p class="lead-text">${emphasis(one)}</p>`).join("");
+  return `<section class="resource-sketch${title ? "" : " is-continued"}">
+    ${title ? `<div class="lead-heading"><h2>${emphasis(title)}</h2>${sub ? `<p>${emphasis(sub)}</p>` : ""}</div>` : ""}
+    ${paragraphs(text)}
     <div class="sk" data-sketch="${figure}" role="img" aria-label="${escape(plain(label))}">${draw()}</div>
-    ${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
+    ${paragraphs(after)}${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
 }
