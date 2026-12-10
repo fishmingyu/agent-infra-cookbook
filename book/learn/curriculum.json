@@ -6810,6 +6810,18 @@
           "title": "Codex: a turn without the terminal UI",
           "note": "Non-interactive mode",
           "href": "https://learn.chatgpt.com/docs/non-interactive-mode"
+        },
+        {
+          "source": "Agent Client Protocol",
+          "title": "Agent Client Protocol: how a prompt turn ends",
+          "note": "Prompt Turn",
+          "href": "https://github.com/agentclientprotocol/agent-client-protocol/blob/364564d9ede59e9dcb85d5dd8bae8f9e31f4d2b8/docs/protocol/prompt-turn.mdx"
+        },
+        {
+          "source": "Symphony",
+          "title": "Symphony: how it launches the coding agent",
+          "note": "Symphony Service Specification",
+          "href": "https://github.com/openai/symphony/blob/8001b52e3062495a16e520e4ceaf8f9de868c4d0/SPEC.md#101-launch-contract"
         }
       ],
       "path": "deep-dive",
@@ -6980,16 +6992,28 @@
       "example": "uv run python -m examples.77_isolate_workers",
       "reading": [
         {
-          "source": "Claude Code",
-          "title": "Claude Code: parallel sessions, a worktree each",
-          "note": "Run parallel sessions with worktrees",
-          "href": "https://code.claude.com/docs/en/worktrees"
+          "source": "X",
+          "title": "X: worktrees and writable path whitelists",
+          "note": "Erwin on X: How to Build a Multi-Agent Orchestrator from Scratch (Part 2)",
+          "href": "https://x.com/ErwinWu000/status/2128133510900883789"
         },
         {
-          "source": "Codex",
-          "title": "Codex: chats in worktrees of their own",
-          "note": "Worktrees",
-          "href": "https://learn.chatgpt.com/docs/environments/git-worktrees"
+          "source": "X",
+          "title": "X: claim a module before editing it",
+          "note": "Ahmad Hajj on X",
+          "href": "https://x.com/ahmadafterhours/status/2127947993269899546"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: lock files that claim tasks",
+          "note": "Building a C compiler with a team of parallel Claudes",
+          "href": "https://www.anthropic.com/research/building-c-compiler"
+        },
+        {
+          "source": "Paseo",
+          "title": "Paseo: a worktree for each change",
+          "note": "Common orchestration workflows",
+          "href": "https://github.com/getpaseo/paseo/blob/95cc11ab7bd176859d0e6d1734ceea123f57eec3/public-docs/orchestration-workflows.md#parallelize-edits-without-collisions"
         }
       ],
       "path": "deep-dive",
@@ -7092,16 +7116,28 @@
       "example": "uv run python -m examples.79_merge_queue",
       "reading": [
         {
-          "source": "Claude Code",
-          "title": "Claude Code: how a review works",
-          "note": "Code Review",
-          "href": "https://code.claude.com/docs/en/code-review#how-reviews-work"
+          "source": "X",
+          "title": "X: green branches, a broken merge",
+          "note": "KAVI on X",
+          "href": "https://x.com/0xKAVI01/status/2120645637788086531"
         },
         {
-          "source": "Codex",
-          "title": "Codex: review local changes",
-          "note": "Code review",
-          "href": "https://learn.chatgpt.com/docs/code-review#review-local-changes"
+          "source": "Orchestrator.inc",
+          "title": "Orchestrator.inc: failures go back to the owner",
+          "note": "Orchestrator.inc",
+          "href": "https://github.com/OrchestratorInc/agent-orchestrator/blob/94ee5259cde5b2c0d8a83573697594f993e50ffb/README.md#ci-fails-the-right-agent-fixes-it"
+        },
+        {
+          "source": "Paseo",
+          "title": "Paseo: a reviewer in a fresh conversation",
+          "note": "Common orchestration workflows",
+          "href": "https://github.com/getpaseo/paseo/blob/95cc11ab7bd176859d0e6d1734ceea123f57eec3/public-docs/orchestration-workflows.md#implement-then-review"
+        },
+        {
+          "source": "Gas Town",
+          "title": "Gas Town: a batch-then-bisect merge queue",
+          "note": "Gas Town Architecture",
+          "href": "https://github.com/gastownhall/gastown/blob/14f985d0536885857652578f9da7e1d1a0011ffa/docs/design/architecture.md#merge-queue-batch-then-bisect"
         }
       ],
       "path": "deep-dive",
@@ -7246,16 +7282,28 @@
       "example": "uv run python -m examples.78_call_orchestrator",
       "reading": [
         {
+          "source": "Orca",
+          "title": "Orca: the answer wakes the worker",
+          "note": "Orchestration",
+          "href": "https://github.com/stablyai/orca/blob/10e87893498432d6b66702b82b9f6732e60eabdd/docs/site/content/docs/cli/orchestration.mdx"
+        },
+        {
+          "source": "Paseo",
+          "title": "Paseo: prompts wait until the turn ends",
+          "note": "Common orchestration workflows",
+          "href": "https://github.com/getpaseo/paseo/blob/95cc11ab7bd176859d0e6d1734ceea123f57eec3/public-docs/orchestration-workflows.md#send-a-prompt-to-another-agent"
+        },
+        {
           "source": "Codex",
           "title": "Codex: MCP servers and their approval",
           "note": "Model Context Protocol",
           "href": "https://learn.chatgpt.com/docs/extend/mcp"
         },
         {
-          "source": "Claude Code",
-          "title": "Claude Code: MCP servers for one run",
-          "note": "Run Claude Code programmatically",
-          "href": "https://code.claude.com/docs/en/headless"
+          "source": "X",
+          "title": "X: a board column where agents wait",
+          "note": "Igor Dudnek on X",
+          "href": "https://x.com/IDudnek/status/2127768979804467421"
         }
       ],
       "path": "deep-dive",
@@ -7340,16 +7388,28 @@
       "example": "uv run python -m examples.80_switch_harnesses",
       "reading": [
         {
-          "source": "Claude Code",
-          "title": "Claude Code: what a resumed session restores",
-          "note": "Manage sessions",
-          "href": "https://code.claude.com/docs/en/sessions#what-a-resumed-session-restores"
+          "source": "T3 Code",
+          "title": "T3 Code: history sent when switching providers",
+          "note": "Context in portable handoffs",
+          "href": "https://github.com/pingdotgg/t3code/blob/a03c43363ba31f3699883e099b60cbf15d881016/docs/user/portable-handoffs.md"
+        },
+        {
+          "source": "X",
+          "title": "X: context handoff when switching models",
+          "note": "Erwin on X: How to Build a Multi-Agent Orchestrator from Scratch",
+          "href": "https://x.com/ErwinWu000/status/2127418399672463751"
+        },
+        {
+          "source": "Reddit",
+          "title": "Reddit: only the context a harness missed",
+          "note": "GearMammoth1616 on r/codex: I built agentctl to move coding sessions between the native Claude Code and Codex CLIs",
+          "href": "https://www.reddit.com/r/codex/comments/1uusbkz/i_built_agentctl_to_move_coding_sessions_between/"
         },
         {
           "source": "Codex",
-          "title": "Codex: resume a non-interactive session",
-          "note": "Non-interactive mode",
-          "href": "https://learn.chatgpt.com/docs/non-interactive-mode#resume-a-non-interactive-session"
+          "title": "Codex: move a Claude Code session over",
+          "note": "Codex plugin for Claude Code",
+          "href": "https://github.com/openai/codex-plugin-cc/blob/430e2a8630f973382d10e336f2a64b611c84f9f3/README.md#codextransfer"
         }
       ],
       "path": "deep-dive",

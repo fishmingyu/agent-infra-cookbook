@@ -148,8 +148,10 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    heading; a note is a short name with one line beside it, in rows of equal
    height, and never a paragraph of its own. "Go deeper" then lists, each as a
    title and one line, the lesson's chapter, code and example in the repository, and
-   one to five pages from other agents and model providers, most often three. Such a page's title starts
-   with its source's mark and name and says, in a few words, what is worth reading there.
+   one to five pages from other agents, model providers and orchestrator projects, most often three, and
+   posts on X or Reddit by people who build them. Such a page's title starts with its source's mark and
+   name and says, in a few words, what is worth reading there; a post's source is its site, and the line
+   under it names the author.
 4. **Mark it complete.** A lesson ends on a row with the lesson before it, a
    button that marks it complete, and the lesson after it, which stands out
    once the lesson is complete.

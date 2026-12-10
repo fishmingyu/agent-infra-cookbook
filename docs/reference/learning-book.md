@@ -237,10 +237,11 @@ search lists the MCP example that searches a server's hundred tools, a command t
 its note moving whole to the next line; then, for a lesson with resources, the Run
 trace, which opens the lesson's film
 under both lists. "Elsewhere" has the lesson's `reading`: one to five pages on the
-same mechanism, most often three. Each has a `source` (the agent or model provider), a `title` that starts with the source and says in
-two to six words what is worth reading there, a `note` that is the page's own title, and an
+same mechanism, most often three. Each has a `source` (the agent, model provider or project; for a post on X or Reddit, the site), a `title` that starts with the source and says in
+two to six words what is worth reading there, a `note` that is the page's own title (for a post, its author on the site, then an article's title), and an
 `href`. The source's mark is drawn before the title from `logo-<name>.svg`. A file in a
-repository is linked at the commit that was read; a test checks the form, not that the page
+repository is linked at the commit that was read, and a GitHub-hosted project takes the GitHub mark; a post
+cannot be pinned, so its link is the post; a test checks the form, not that the page
 still exists. A lesson that cites more pages than that names the rest in its resources, each a link whose words say what the
 page holds, as Programmatic Tools' Code Mode section names all five of its sources, two of which Go deeper lists too. The `project` sentence is kept in the data and no longer shown on the lesson page.
 
