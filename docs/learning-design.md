@@ -109,7 +109,10 @@ for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
-not trusted, the four controls that can stop a call set side by side. A word is
+not trusted, the four controls that can stop a call set side by side, where the
+loop comes from (ReAct's parsed text beside the film's messages, then chain of
+thought asked for in a prompt beside a model that reasons unasked, and what
+that reasoning leaves the runtime to do). A word is
 used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
@@ -602,7 +605,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 10 · Prompt caching | Three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
 | 13 · Search indexes | A search the reader runs: any question over the handbook, under any of the four indexes, every chunk's score and what matched; how BM25, vectors and their fusion score one chunk; one chunk without and with its context; where each index ranks five July answers; the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
 | 21 · Isolation levels | Five levels, what each shares with the host and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the host's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
-| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; Code Mode from its sources (Cloudflare, Anthropic's MCP files, the Claude API's programmatic tool calling) set beside this runtime's program, with what each fits | The data follows each approach into Context, on the page. |
+| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; Code Mode from its sources (CodeAct, Cloudflare, Anthropic's MCP files, the Claude API's programmatic tool calling) set beside this runtime's program, with what each fits | The data follows each approach into Context, on the page. |
 | 24 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 25 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers; a fourth stage keeps the parent talking to you while a child reads. |
 | 26 · Agent swarm | One run_swarm call and the task it makes for each item; the parent's next request with every receipt or with the table | Six clerks on three slots: a freed slot takes the next item, the failed clerk is one row, and the parent waits for the longest lane. |

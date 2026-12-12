@@ -170,6 +170,127 @@ feedback loop. Without `--offline`, it reads GitHub's CPython repository API and
 The [HTTP safety boundaries](reference/tools.md#safety-boundaries) apply; offline mode
 lets the tools reach its local fixture with `private_addresses_allowed()`.
 
+## Where the loop comes from
+
+The loop above is older than tool calls, and the thinking a model does before
+it answers was once something a prompt had to ask for. The book's Agent Loop
+lesson draws both after its film.
+
+### ReAct: the same loop in plain text
+
+ReAct (Yao et al., 2022) had the model write each step as text: a `Thought`,
+then an `Action` such as `search[entity]`. The harness stopped the
+model at the next `Observation`, parsed the action line, ran it against a
+Wikipedia API and appended the result as that `Observation`, then asked again,
+until the model wrote `finish[answer]`. Stopping there kept the model from
+writing a result it had not been given.
+
+Function calling, from June 2023, moved the action into the API: models were
+trained to return a call as a name and JSON arguments in a field of their own.
+Example 04's run is ReAct with that parsing done by the provider:
+
+| ReAct, 2022 | This loop |
+| --- | --- |
+| `Thought`: a line of the reply | The model's reasoning, in a field of its own, or text beside the calls |
+| `Action`: a line the harness parses | `tool_calls`, which `extract_response()` checks before any runs |
+| `Observation`: text the harness appends | A `tool` message that answers the call's id |
+| `finish[answer]` | A reply with no tool calls |
+
+CodeAct (2024) made the action a program in place of one call;
+[Programmatic tools](phase12-programmatic.md#code-mode) builds a small version.
+
+### Chain of thought, now trained in
+
+Chain-of-thought prompting (Wei et al., January 2022) put worked steps in a
+prompt's examples, and Kojima et al. (May 2022) found that one line, "Let's
+think step by step", did much the same. Either way the steps were asked for,
+and came back in the answer's own text, where the app had to find the answer.
+
+Reasoning models are trained to take those steps unasked. OpenAI's o1
+(September 2024) learned through reinforcement learning to use its chain of
+thought, and DeepSeek-R1-Zero (January 2025) showed long reasoning, checking and
+reflection emerging from reinforcement learning alone. The prompt line has
+become redundant: OpenAI's guide for reasoning models says to avoid it, and
+Anthropic's prompting guide prefers a general instruction such as "think
+thoroughly" to a hand-written step-by-step plan. Newer models also decide
+whether to think at all and for how long: Claude's adaptive thinking takes an
+effort level from the app and leaves the rest to the model.
+
+What that leaves the harness is how to carry the thinking, not how to ask for
+it:
+
+- **Where it arrives.** In a field of its own: `reasoning`, or
+  `reasoning_content` from vLLM and DeepSeek. `extract_response()` reads
+  either, the `Run` keeps the final reply's as `reasoning`, and the CLI prints it
+  dimmed after `Thinking>`. What the field holds is the provider's choice: a
+  summary of the thinking, or nothing readable beside an encrypted copy. No
+  provider read for this section returns the raw chain of thought.
+- **What goes back.** Signed or encrypted reasoning must go back unchanged with
+  the tool calls of its reply; Claude's API refuses a request whose thinking
+  blocks were changed. The loop keeps the whole assistant message,
+  `reasoning_details` included, as
+  [Contracts to preserve](design.md#contracts-to-preserve) requires.
+- **What it costs.** Reasoning tokens are billed as output and come out of the
+  same cap as the answer; [compaction's summary cap](reference/sessions.md#compaction-options-and-usage)
+  allows for them.
+- **Who sets it.** The app sets how much the model thinks, an effort or a token
+  budget, as a request parameter, which the loop passes on unchanged:
+  `agent.run(task, reasoning={"effort": "high"})` sends OpenRouter's form. The
+  steps are the model's.
+
+With interleaved thinking the model reasons again after each tool result,
+before its next call: ReAct's `Thought`, now inside the model.
+
+### Sources
+
+Each was read on 12 December 2026; a claim above goes no further than its source.
+
+- Wei et al., [Chain-of-Thought Prompting Elicits Reasoning in Large Language Models](https://arxiv.org/abs/2201.11903),
+  28 January 2022. Each few-shot exemplar in the prompt carries a chain of thought before its
+  answer; one hand-written set of eight served the arithmetic tasks.
+- Kojima et al., [Large Language Models are Zero-Shot Reasoners](https://arxiv.org/abs/2205.11916),
+  24 May 2022 (NeurIPS 2022). No exemplars: "Let's think step by step" added before each answer.
+- Yao et al., [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629),
+  6 October 2022 (ICLR 2023). Trajectories of thought, action and observation steps; for
+  HotpotQA a Wikipedia API with `search[entity]`, `lookup[string]` and `finish[answer]`, whose
+  observations come from the environment, not the model. Its
+  [harness](https://github.com/ysymyth/ReAct/blob/6bdb3a1fd38b8188fc7ba4102969fe483df8fdc9/hotpotqa.ipynb?plain=1#L93)
+  prompts with `Thought {i}:`, stops the model at `Observation {i}:`, runs the parsed action
+  and appends the thought, the action and the observation to the prompt.
+- OpenAI, [Function calling and other API updates](https://openai.com/index/function-calling-and-other-api-updates/),
+  13 June 2023. `gpt-4-0613` and `gpt-3.5-turbo-0613` were fine-tuned to detect when a function
+  should be called and to reply with JSON that fits its signature.
+- Wang et al., CodeAct, 1 February 2024: see [Programmatic tools](phase12-programmatic.md#sources).
+- OpenAI, [Learning to reason with LLMs](https://openai.com/index/learning-to-reason-with-llms/),
+  12 September 2024. Through reinforcement learning, o1 "learns to hone its chain of thought";
+  users see a model-written summary, not the raw chain.
+- DeepSeek-AI, [DeepSeek-R1, version 1](https://arxiv.org/abs/2501.12948v1), 22 January 2025.
+  DeepSeek-R1-Zero, trained by large-scale reinforcement learning with no supervised
+  fine-tuning first, showed self-verification, reflection and long chains of thought. The
+  current version, the Nature paper, no longer describes R1-Zero in its abstract.
+- OpenAI API docs, [Reasoning best practices](https://developers.openai.com/api/docs/guides/reasoning-best-practices#how-to-prompt-reasoning-models-effectively):
+  "Avoid chain-of-thought prompts", since the models reason internally.
+  [Reasoning models](https://developers.openai.com/api/docs/guides/reasoning#how-reasoning-works):
+  reasoning tokens are not visible through the API, take context space and are billed as
+  output; with function calling, the reasoning items go back with the tool outputs
+  ([keeping reasoning items in context](https://developers.openai.com/api/docs/guides/reasoning#keeping-reasoning-items-in-context)),
+  and a stateless response carries them encrypted.
+- Claude API docs, [Thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks):
+  a thinking block's `signature` is an encrypted copy of the full reasoning, passed back
+  unchanged; within a tool-use turn the blocks must go back, and changed ones are refused with
+  a 400 error. No `display` setting returns the raw chain of thought. With adaptive thinking,
+  [interleaved thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#interleaved-thinking)
+  is automatic. [Steering thinking](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost#how-claude-decides-when-to-think):
+  "the model evaluates each request and determines whether to think and how much", guided by an
+  effort level, on Claude 4.6 and later models.
+  [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#leverage-thinking-and-interleaved-thinking-capabilities):
+  prefer general instructions such as "think thoroughly" to a hand-written step-by-step plan.
+- OpenRouter, [Reasoning Tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#preserving-reasoning):
+  `reasoning_details` entries of type `reasoning.summary`, `reasoning.encrypted` and
+  `reasoning.text`, kept for tool calling in their order and unmodified. The request takes
+  `"reasoning": {"effort": "high"}` or `{"max_tokens": ...}`, and reasoning tokens are charged as
+  output tokens.
+
 ## Boundaries
 
 - `max_turns` counts model requests, not tool calls. Calls requested on the last
