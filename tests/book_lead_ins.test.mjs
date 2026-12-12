@@ -337,3 +337,29 @@ test("a lesson in the newer form ends on one to three points under The idea to k
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   assert.match(app, /if \(!\("takeaway" in lesson\)\) return takeawaysMarkup\(lesson\);/);
 });
+
+test("The Agent Loop says where its loop comes from, and that reasoning is now trained in, from its chapter's sources", () => {
+  const [, ...after] = leadSections("loop");
+  assert.deepEqual(after.map((section) => section.title), ["ReAct", "Chain of thought", "Reasoning in this runtime"]);
+  const [react, thought, runtime] = after;
+  // ReAct's text: the model wrote its thoughts and actions, and the one marked line is the observation the harness wrote.
+  const marked = [...react.figure.matchAll(/<span class="is-listed">([^<]+)<\/span>/g)].map(([, line]) => line);
+  assert.ok(marked.length === 1 && marked[0].startsWith("Observation 1: "), marked.join(" | "));
+  assert.match(react.figure, /Action 1: add\[2, 3\]/);
+  assert.match(react.figure, /Action 4: finish\[14\]/);
+  // Chain of thought: the request asks for steps only in 2022; now the steps come back in a field of their own.
+  const [asked, trained] = thought.figure.split('class="sf-arrow"');
+  assert.ok(asked.includes("Let’s think step by step.") && !trained.includes("step by step"));
+  assert.ok(trained.includes('<span class="sf-name">reasoning</span>') && !asked.includes("sf-name"));
+  assert.ok(thought.text.includes("**Reasoning models**") && thought.text.includes("unasked"));
+  // What is left to the runtime is what it does with reasoning: keep it, pay for it, send it back, and let the app set it.
+  assert.deepEqual([...runtime.figure.split("<tbody>")[1].matchAll(/<tr><th>([^<]+)<\/th>/g)].map(([, name]) => name),
+    ["Arrives", "Costs", "Goes back", "Is set"]);
+  // Every page these sections link to, and every model and year they name, is in the chapter's sources.
+  const chapter = readFileSync(new URL("../docs/phase3-agent-loop.md", import.meta.url), "utf8");
+  const sources = chapter.split("### Sources")[1];
+  const said = after.map((section) => `${section.text} ${section.note}`).join(" ");
+  for (const [, href] of said.matchAll(/\]\((https:\/\/[^)]+)\)/g)) assert.ok(sources.includes(href), href);
+  for (const name of ["o1", "DeepSeek-R1", "2210.03629", "2201.11903", "2205.11916"])
+    assert.ok(sources.includes(name), name);
+});

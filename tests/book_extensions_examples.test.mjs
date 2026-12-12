@@ -560,7 +560,7 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   assert.match(terms.text, /^\*\*Code Mode\*\* is Cloudflare’s name, from September 2025, /);
   // Each source is a link at an address that does not move (a post, the API's docs, an arXiv abstract), and its words
   // say whose it is and what it holds, as Go deeper's titles do.
-  const SOURCES = ["https://blog.cloudflare.com/code-mode/", "https://www.anthropic.com/research/code-execution-with-mcp",
+  const SOURCES = ["https://arxiv.org/abs/2402.01030", "https://blog.cloudflare.com/code-mode/", "https://www.anthropic.com/research/code-execution-with-mcp",
     "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling",
     "https://www.anthropic.com/research/advanced-tool-use", "https://blog.cloudflare.com/code-mode-mcp/",
     "https://arxiv.org/abs/2608.06370"];

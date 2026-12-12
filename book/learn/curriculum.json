@@ -302,7 +302,7 @@
       "title": "The Agent Loop",
       "short": "The Agent Loop",
       "summary": "Run the calls, send the results back, and ask again until the model answers.",
-      "minutes": 8,
+      "minutes": 10,
       "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
@@ -440,6 +440,18 @@
           "title": "LangChain: a harness around the loop",
           "note": "Agents",
           "href": "https://docs.langchain.com/oss/python/langchain/agents"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: leave out “think step by step”",
+          "note": "Reasoning best practices",
+          "href": "https://developers.openai.com/api/docs/guides/reasoning-best-practices#how-to-prompt-reasoning-models-effectively"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: thinking goes back with tool results",
+          "note": "Thinking",
+          "href": "https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks"
         }
       ],
       "path": "core",
@@ -2739,8 +2751,12 @@
         {
           "kind": "terms",
           "title": "Code Mode",
-          "text": "**Code Mode** is Cloudflare’s name, from September 2025, for a tool program in a full programming language: the model writes code that calls its tools, and the code runs in a **sandbox**. Anthropic described the same idea for MCP servers, and the Claude API offers it as programmatic tool calling.",
+          "text": "**Code Mode** is Cloudflare’s name, from September 2025, for a tool program in a full programming language: the model writes code that calls its tools, and the code runs in a **sandbox**. Research had tried the idea first: **CodeAct**, in February 2024, had the model act by writing Python that an interpreter ran. Anthropic described the same idea for MCP servers, and the Claude API offers it as programmatic tool calling.",
           "items": [
+            [
+              "[Wang et al.: actions as Python code](https://arxiv.org/abs/2402.01030), Feb 2024",
+              "**Up to 20% higher.** CodeAct’s success rate on its own benchmark, against JSON or text actions."
+            ],
             [
               "[Cloudflare: tools as a TypeScript API](https://blog.cloudflare.com/code-mode/), Sep 2025",
               "**A TypeScript API.** The model gets one tool, which runs code in a V8 isolate."

@@ -75,7 +75,9 @@ Text results retain their text type, even if they look like JSON. Truncated stru
 
 Code Mode is Cloudflare's name, from September 2025, for a tool program in a full
 programming language: the model writes code that calls its tools, and the code runs in a
-sandbox. Anthropic described the same idea for MCP servers in November 2025, and the Claude
+sandbox. Research had tried the idea first: CodeAct, in February 2024, had the model act by
+writing Python that an interpreter ran, and fed the result back as its next observation.
+Anthropic described the same idea for MCP servers in November 2025, and the Claude
 API offers it as programmatic tool calling. `run_program` is a small version of the same
 idea, whose limit is a checked language. The book's Programmatic Tools lesson shows the same
 table.
@@ -100,8 +102,15 @@ run a `revert` that the tool's author wrote; this runtime promises no rollback (
 
 ### Sources
 
-Each was read on 27 November 2026; a claim above goes no further than its source.
+Each was read on 27 November 2026, and CodeAct's paper on 12 December 2026; a claim above goes
+no further than its source.
 
+- Wang, Chen, Yuan, Zhang, Li, Peng and Ji, [Executable Code Actions Elicit Better LLM Agents](https://arxiv.org/abs/2402.01030),
+  1 February 2024 (ICML 2024). CodeAct: the model's action is Python, run by an interpreter,
+  whose result becomes the next observation, so one action can call several tools, loop and
+  keep values in variables. Across 17 models, code actions did as well as JSON and text ones
+  or better on API-Bank, and on the paper's own M3ToolEval, 82 tasks, reached up to 20%
+  higher success with up to 30% fewer actions.
 - Cloudflare, [Code Mode: the better way to use MCP](https://blog.cloudflare.com/code-mode/),
   26 September 2025. MCP tools become a TypeScript API with doc comments from their schemas.
   The agent gets one tool that runs TypeScript in a V8 isolate loaded through the Worker

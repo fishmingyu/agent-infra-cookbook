@@ -231,6 +231,24 @@ function loopPass() {
     ${steps}<small class="sf-pass-yes" ${at(4 + 2 * yes, 5 + 3 * yes)}>yes</small>
   </div></div>`;
 }
+// The same task as ReAct ran it, one text the harness parsed, beside example 04's run as messages. ReAct takes one
+// action a step, so the text asks for the three sums in turn where the run asks for two at once; the marked line is
+// the one the harness wrote. The messages are the film's TASKS.sum.
+const REACT = [
+  `Question: ${TASKS.sum.ask}`,
+  "Thought 1: Add 2 and 3 first.",
+  `Action 1: add[${FIRST.calls[0][1].slice(4, -1)}]`,
+  [`Observation 1: ${FIRST.calls[0][2]}`, "listed"],
+  ["Steps 2 and 3 add 4 and 5, then 5 and 9.", "more"],
+  `Thought 4: The sum is ${MORE.at(-2).calls[0][2]}.`,
+  `Action 4: finish[${MORE.at(-2).calls[0][2]}]`,
+];
+const reactBeside = () => sides(
+  ["ReAct: one text, parsed", doc("Prompt and replies", ...REACT)],
+  ["This loop: messages", rows("", row("user", TASKS.sum.ask), ...TASKS.sum.turns.flatMap((turn) => turn.calls.length
+    ? [row("assistant", `tool_calls: ${turn.calls.map(([, call]) => call).join(", ")}`),
+      ...turn.calls.map(([, , result]) => row("tool", result))]
+    : [row("assistant", turn.answer)]))]);
 // Two or more small pictures side by side, each under a short name, for things to set against each other.
 export const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =>
   `<div class="sf-side"><h4>${escape(title)}</h4>${body}</div>`).join("")}</div>`;
@@ -403,6 +421,41 @@ const LEAD = {
         sub: "The part that runs the calls and asks again",
         figureFirst: true,
         figure: loopPass(),
+      },
+    ],
+    // Where the loop comes from, after the reader has watched it run: ReAct's text, then chain of thought, which
+    // reasoning models now do unasked, then what that leaves the runtime. docs/phase3-agent-loop.md gives the sources.
+    after: [
+      {
+        title: "ReAct",
+        sub: "The same loop, in plain text",
+        text: "**ReAct** ([Yao et al.](https://arxiv.org/abs/2210.03629), 2022) ran this loop in text the harness parsed. **Function calling**, in 2023, gave each action a field of its own.",
+        figure: reactBeside(),
+        note: "The marked line is the harness’s: it stopped the model at “Observation”, ran the action and wrote the result. A reply with no tool calls now does what finish did.",
+      },
+      {
+        title: "Chain of thought",
+        sub: "From a line in the prompt to a step the model is trained to take",
+        text: "**Chain of thought** began as a prompt that asked a model for its steps (2022). **Reasoning models** are trained to take them unasked, before they answer.",
+        figure: `<div class="sf-compare is-rows">
+          ${rows("2022: asked for in the prompt", row("user", `${TASKS.sum.ask} Let’s think step by step.`),
+            row("assistant", "2 + 3 = 5 and 4 + 5 = 9, and 5 + 9 = 14. The answer is 14."))}
+          ${arrow("trained in")}
+          ${rows("Now: thought out unasked", row("user", TASKS.sum.ask), entry("reasoning", "2 + 3 = 5, 4 + 5 = 9, 5 + 9 = 14"),
+            row("assistant", "(2 + 3) + (4 + 5) = 14."))}
+        </div>`,
+        note: "Reinforcement learning taught OpenAI’s o1 (2024) and DeepSeek-R1 (2025) to think first, so OpenAI now calls a step-by-step prompt unnecessary.",
+      },
+      {
+        title: "Reasoning in this runtime",
+        sub: "What the model’s own steps leave to the harness",
+        text: "The model picks its steps. The runtime **keeps** what it thought, **pays** for it and **sends it back**.",
+        figure: table(["Reasoning", "In this runtime"],
+          ["Arrives", "in a field of its own, apart from the answer, and stays on the Run"],
+          ["Costs", "output tokens, from the same cap as the answer"],
+          ["Goes back", "unchanged, with the reply’s tool calls, where the provider signed or encrypted it"],
+          ["Is set", "by the app, as an effort or a budget in the request; the steps are the model’s"]),
+        note: "With interleaved thinking the model thinks again after each tool result: ReAct’s Thought, now inside the model.",
       },
     ],
   },

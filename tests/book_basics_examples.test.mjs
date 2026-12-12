@@ -135,6 +135,14 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.deepEqual(card("Added, for request #2"),
     [`assistant tool_calls: ${first}`, ...results.slice(0, asked[0].length).map((result) => `tool ${result}`)]);
   assert.deepEqual(card(`The answer, in request #${turns.length}`), [`assistant ${conversation.at(-1).content}`]);
+  // After the film, ReAct's text stands beside the same run as messages: the task, then every reply and result.
+  const react = leadIn("loop", "after").split("<section").find((section) => section.includes("ReAct: one text"));
+  const messages = react.split("This loop: messages</h4>")[1];
+  const shown = [...messages.matchAll(/<div class="sf-row"><span class="[^"]*">([^<]*)<\/span><span>([^<]*)<\/span>/g)]
+    .map(([, role, text]) => `${role} ${text}`);
+  const said = conversation.filter((m) => m.role !== "user").map((m) => m.role === "tool" ? `tool ${m.content}`
+    : m.tool_calls ? `assistant tool_calls: ${asked.shift().join(", ")}` : `assistant ${m.content}`);
+  assert.deepEqual(shown, [`user ${TASKS.sum.ask}`, ...said]);
 });
 
 test("Streaming's panel receives the pieces example 67 prints, and its call only once the stream has ended", { skip: missing }, () => {
