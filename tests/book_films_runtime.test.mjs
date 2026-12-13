@@ -213,7 +213,7 @@ test("the messages film sends only what the app puts in the request", () => {
 });
 
 // The system message the film's requests carry: the rule, then the project's AGENTS.md under its heading.
-const BOTH = "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens.";
+const BOTH = "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nBegin with the term.";
 
 test("the system film puts the rule and the project's file in front of each request and never in the session", () => {
   const all = run("system");

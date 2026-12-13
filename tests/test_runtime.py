@@ -99,12 +99,12 @@ def test_load_errors_have_one_context_layer(files):
 def test_project_instructions_join_the_system_prompt_under_a_heading_that_names_the_file(tmp_path):
     assert project_instructions(tmp_path) == ""
     assert join_project_instructions("Answer in one sentence.", "") == "Answer in one sentence."
-    (tmp_path / "AGENTS.md").write_text("\ufeffCount text in tokens.\n", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("\ufeffBegin with the term.\n", encoding="utf-8")
     instructions = project_instructions(tmp_path)
-    assert instructions == "Count text in tokens."
+    assert instructions == "Begin with the term."
     assert join_project_instructions("Answer in one sentence.", instructions) == (
-        "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens.")
-    assert join_project_instructions("", instructions) == "Project instructions, from AGENTS.md:\nCount text in tokens."
+        "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nBegin with the term.")
+    assert join_project_instructions("", instructions) == "Project instructions, from AGENTS.md:\nBegin with the term."
 
 
 @pytest.mark.parametrize("content, error", [(b"x" * (MAX_PROJECT_FILE + 1), "over 32,768 bytes"),

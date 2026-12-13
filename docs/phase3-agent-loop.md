@@ -106,10 +106,10 @@ can tell the app's rules from the project's:
 
 ```text
 system:    Answer in one sentence.
-AGENTS.md: Count text in tokens.
+AGENTS.md: Begin with the term.
 user:      What is a context window?
 request:   system, user
-assistant: The tokens a model reads at once.
+assistant: Context window: all a model reads.
 ```
 
 One system message carries both. The CLI reads the workspace's file once, when it

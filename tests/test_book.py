@@ -235,7 +235,7 @@ def test_system_film_code_sends_the_rule_and_the_project_file_on_both_requests(t
     film = json.loads(result.stdout)["code"]
     before, loop = film.split("for q in questions:")
     assert before.startswith('system = "Answer in one sentence."') and "system = " not in loop
-    (tmp_path / "AGENTS.md").write_text("Count text in tokens.\n", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("Begin with the term.\n", encoding="utf-8")
     sent = []
 
     def respond(messages, **kwargs):
@@ -248,7 +248,7 @@ def test_system_film_code_sends_the_rule_and_the_project_file_on_both_requests(t
                 "MODEL": "test", "client": ScriptedClient(respond), "extract_response": extract_response})
     assert len(sent) == 2
     rules = {"role": "system",
-             "content": "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nCount text in tokens."}
+             "content": "Answer in one sentence.\n\nProject instructions, from AGENTS.md:\nBegin with the term."}
     assert sent[0][0] == rules and sent[1][0] == rules
     assert sent[1][1:] == history[:3]
     assert all(message["role"] != "system" for message in history)

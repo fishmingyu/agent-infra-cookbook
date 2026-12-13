@@ -327,11 +327,11 @@ def arithmetic_stream():
 
 def system_prompt_chat():
     """Answer as the system message of each request asks: in one sentence, and, as the project's AGENTS.md adds,
-    counting text in tokens."""
-    system = join_project_instructions("Answer in one sentence.", "Count text in tokens.")
+    beginning with the term."""
+    system = join_project_instructions("Answer in one sentence.", "Begin with the term.")
     answers = {
-        (system, "What is a context window?"): "The tokens a model reads at once.",
-        (system, "And what is a token?"): "A piece of a word the model reads.",
+        (system, "What is a context window?"): "Context window: all a model reads.",
+        (system, "And what is a token?"): "Token: a piece of a word.",
     }
 
     def respond(messages, **kwargs):
