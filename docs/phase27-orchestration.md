@@ -2,8 +2,8 @@
 
 An orchestrator gives work to other agent programs and collects what they
 did. Each of those programs is a harness, such as Claude Code, the Codex CLI,
-Gemini CLI or the agent this cookbook builds: it has its own loop, tools and
-stored sessions, and the orchestrator drives it from outside as a worker
+Antigravity CLI or the agent this cookbook builds: it has its own loop, tools
+and stored sessions, and the orchestrator drives it from outside as a worker
 process.
 
 The orchestrator is itself an agent, and the one a person talks to. It decides
@@ -102,8 +102,9 @@ if turn.status == "completed":
     turn = worker.send("Add a changelog line for it.")   # the same session, a new process
 ```
 
-`ClaudeCode()` drives Claude Code the same way, and `Gemini()` Gemini CLI. Each
-needs its CLI installed and signed in, as `01_chat` needs an API key.
+`ClaudeCode()` drives Claude Code the same way, and `Antigravity()` the
+Antigravity CLI, `agy`. Each needs its CLI installed and signed in, as `01_chat`
+needs an API key.
 `Cookbook(sessions)` drives [the agent this cookbook builds](#this-cookbooks-agent-as-a-worker),
 which needs only the API key, in the environment of the orchestrator or in the
 worker's `env=`. `Scripted(script, home)` needs none of it: it runs
@@ -114,7 +115,7 @@ JSON script, as `ScriptedClient` replays a model.
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
-| `harness` | required | The adapter: `ClaudeCode`, `Codex`, `Gemini`, `Cookbook` or `Scripted` |
+| `harness` | required | The adapter: `ClaudeCode`, `Codex`, `Antigravity`, `Cookbook` or `Scripted` |
 | `cwd` | required | The directory the harness works in |
 | `log` | required | The file that remembers this worker's turns and its session id |
 | `timeout` | `None` | Seconds one turn may take before it is interrupted |
@@ -197,13 +198,13 @@ The adapter's `parse` turns each event into `Event`s of six kinds:
 | `failed` | any other `result`, but one whose `origin` is a task notification, which is `other` | `turn.failed` |
 | `other` | everything else | everything else |
 
-| Kind | Gemini CLI | `python -m agent --events` |
+| Kind | Antigravity CLI | `python -m agent --events` |
 | --- | --- | --- |
-| `session` | `init`: `session_id` | `session`: `session_id` |
-| `message` | the assistant's `message` pieces, joined at the next tool call or at the result | `message` |
-| `tool` | `tool_use` | `tool_call` |
-| `done` | `result` with the status `success`; the answer is the text since the last tool call, or the last message before it when there is none | `result` with the status `completed`; its `answer` |
-| `failed` | any other `result` | any other `result` |
+| `session` | `init`: `conversation_id` | `session`: `session_id` |
+| `message` | the `text_delta` pieces of an `agent_response` step, joined when the step is `DONE` | `message` |
+| `tool` | the first `step_update` of a `tool` step: `tool_name` | `tool_call` |
+| `done` | `result` with the status `SUCCESS`; its `response` is the answer | `result` with the status `completed`; its `answer` |
+| `failed` | any other `result`, and one with the status `SUCCESS`, `denied_actions` and no `response` | any other `result` |
 | `other` | everything else | everything else |
 
 A line that is not a JSON object is an `other` event with the line as its text.
@@ -1304,8 +1305,9 @@ prints the session id last, after a turn that succeeded.
 - `Cookbook` saves a command's long output under `.agent-output` in the
   worker's directory. In a repository that does not ignore that directory, the
   files there count among [the files a task wrote](#the-files-a-task-may-write).
-- `Gemini` holds the pieces of a message between events, so an adapter object
-  serves one worker. The other adapters keep nothing.
+- `Antigravity` holds the pieces of a message and the tool steps it has seen
+  between events, so an adapter object serves one worker. The other adapters
+  keep nothing.
 - The harness inherits the orchestrator's environment unless `env` is given.
   An API key variable there can decide which account a harness uses.
 - The harness inherits the signals the orchestrator ignores. Under a shell's

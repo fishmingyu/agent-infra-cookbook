@@ -173,7 +173,7 @@ reference documentation, and a lesson with an authored figure.
 ## [Orchestration](docs/phase27-orchestration.md)
 
 - [x] `drive()` and `Worker`: an outside harness, Claude Code or the Codex CLI, run as one process for each turn, with its events, its own session id resumed, an interrupt, and a log in which a turn with no recorded end is unknown (example 76)
-- [x] `python -m agent --events` and the `Cookbook` adapter: this cookbook's own agent run as a worker, one request as JSON events with its session id, and an offline example of it; a `Gemini` adapter written from the CLI's documentation
+- [x] `python -m agent --events` and the `Cookbook` adapter: this cookbook's own agent run as a worker, one request as JSON events with its session id, and an offline example of it; an `Antigravity` adapter for Google's `agy`
 - [x] `run_tasks()`: workers side by side under a cap, each in a git worktree and on a branch of its own, with the paths each task may write checked after every turn, tasks that wait for others, and a record that a second run goes on from (example 77)
 - [x] `Asks` and `run_tasks(asks=...)`: a worker that calls the orchestrator through an MCP tool or a program, ends its turn, frees its place and is resumed with the answer (example 79)
 - [x] One owner at a time: a lock on a worker's log for the length of a turn and on a record for the length of a call, so a second orchestrator on either starts nothing
