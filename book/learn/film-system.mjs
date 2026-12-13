@@ -5,7 +5,7 @@ import { plural, recorder } from "./film-kit.mjs";
 // agent/runtime.py's join_project_instructions does: one system message carries both.
 const RULE = { text: "Answer in one sentence.", short: "one sentence" };
 export const PROJECT = {
-  file: "AGENTS.md", text: "Count text in tokens.", heading: "Project instructions, from AGENTS.md:",
+  file: "AGENTS.md", text: "Begin with the term.", heading: "Project instructions, from AGENTS.md:",
 };
 const JOINED = { text: `${RULE.text}\n\n${PROJECT.heading}\n${PROJECT.text}`, short: "rule + AGENTS.md" };
 const SYSTEM_CODE = [
@@ -102,10 +102,10 @@ function systemFilm() {
     line: 6,
     at: 0,
   });
-  kept.push(f.segment("model", "The tokens it reads.", 1, {
-    pending: true, message: { role: "assistant", content: "The tokens a model reads at once." },
+  kept.push(f.segment("model", "Context window: …", 1, {
+    pending: true, message: { role: "assistant", content: "Context window: all a model reads." },
   }));
-  record("model", '"The tokens a model reads at once."', "One sentence, in tokens, as the two rules ask.",
+  record("model", '"Context window: all a model reads."', "One sentence that begins with its term, as the two rules ask.",
     { seen: true, line: 7 });
   commit();
   record("runtime", 'messages.append(r["message"]) · 2 msgs', "The session holds your question and the reply. The rules are not in it.", {
@@ -137,11 +137,11 @@ function systemFilm() {
   });
 
   f.phase("Turn 2 · the answer", "The rules hold because this request carried them. The model did not remember them.");
-  kept.push(f.segment("model", "A piece of a word.", 1, {
+  kept.push(f.segment("model", "Token: a piece …", 1, {
     pending: true,
-    message: { role: "assistant", content: "A piece of a word the model reads." },
+    message: { role: "assistant", content: "Token: a piece of a word." },
   }));
-  record("model", '"A piece of a word the model reads."', "One sentence again.", { seen: true, line: 7 });
+  record("model", '"Token: a piece of a word."', "One sentence, its term first, again.", { seen: true, line: 7 });
   commit();
   record("runtime", 'messages.append(r["message"]) · 4 msgs', "The session grew by one exchange. The rules are still outside it.", {
     ...APP,

@@ -714,11 +714,11 @@ def test_system_prompt_example_sends_the_rule_and_the_project_file_and_stores_no
     from importlib import import_module
     import_module('examples.47_system_prompt').main(['--offline'])
     assert capsys.readouterr().out.splitlines() == [
-        'system:    Answer in one sentence.', 'AGENTS.md: Count text in tokens.',
+        'system:    Answer in one sentence.', 'AGENTS.md: Begin with the term.',
         'user:      What is a context window?',
-        'request:   system, user', 'assistant: The tokens a model reads at once.',
+        'request:   system, user', 'assistant: Context window: all a model reads.',
         'user:      And what is a token?',
-        'request:   system, user, assistant, user', 'assistant: A piece of a word the model reads.',
+        'request:   system, user, assistant, user', 'assistant: Token: a piece of a word.',
         'session:   user, assistant, user, assistant']
 
 

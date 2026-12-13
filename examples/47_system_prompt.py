@@ -29,7 +29,7 @@ def main(argv=None):
     load_env()
     rule = "Answer in one sentence."
     with tempfile.TemporaryDirectory() as workspace:  # a project whose people wrote down one rule of their own
-        (Path(workspace) / "AGENTS.md").write_text("Count text in tokens.\n", encoding="utf-8")
+        (Path(workspace) / "AGENTS.md").write_text("Begin with the term.\n", encoding="utf-8")
         project = project_instructions(workspace)
     agent = Agent(system_prompt=join_project_instructions(rule, project), hooks=[ShowRequest()])
     session = JSONSession()
