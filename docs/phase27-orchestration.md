@@ -2,8 +2,8 @@
 
 An orchestrator gives work to other agent programs and collects what they
 did. Each of those programs is a harness, such as Claude Code, the Codex CLI,
-Gemini CLI or the agent this cookbook builds: it has its own loop, tools and
-stored sessions, and the orchestrator drives it from outside as a worker
+Antigravity CLI or the agent this cookbook builds: it has its own loop, tools
+and stored sessions, and the orchestrator drives it from outside as a worker
 process.
 
 The orchestrator is itself an agent, and the one a person talks to. It decides
@@ -102,8 +102,9 @@ if turn.status == "completed":
     turn = worker.send("Add a changelog line for it.")   # the same session, a new process
 ```
 
-`ClaudeCode()` drives Claude Code the same way, and `Gemini()` Gemini CLI. Each
-needs its CLI installed and signed in, as `01_chat` needs an API key.
+`ClaudeCode()` drives Claude Code the same way, and `Antigravity()` the
+Antigravity CLI, `agy`. Each needs its CLI installed and signed in, as `01_chat`
+needs an API key.
 `Cookbook(sessions)` drives [the agent this cookbook builds](#this-cookbooks-agent-as-a-worker),
 which needs only the API key, in the environment of the orchestrator or in the
 worker's `env=`. `Scripted(script, home)` needs none of it: it runs
@@ -114,7 +115,7 @@ JSON script, as `ScriptedClient` replays a model.
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
-| `harness` | required | The adapter: `ClaudeCode`, `Codex`, `Gemini`, `Cookbook` or `Scripted` |
+| `harness` | required | The adapter: `ClaudeCode`, `Codex`, `Antigravity`, `Cookbook` or `Scripted` |
 | `cwd` | required | The directory the harness works in |
 | `log` | required | The file that remembers this worker's turns and its session id |
 | `timeout` | `None` | Seconds one turn may take before it is interrupted |
@@ -138,8 +139,8 @@ worker: the same arguments, with `resume=` and `log=` given by the caller. The
 | The Agent Client Protocol | An adapter for the harness | The same, through one protocol | An adapter for each harness, and only what it implements |
 | A terminal | The harness's own interactive screen | Typed in, as a person would | No events: the orchestrator reads a screen, and whether the harness is idle is a guess |
 
-This chapter builds the first row. Whole turns were run against the Codex CLI;
-Claude Code was run only as far as a failed turn, as
+This chapter builds the first row, and whole turns of it were run against Claude
+Code, the Codex CLI and the Antigravity CLI, as
 [Checked against the CLIs](#checked-against-the-clis) says. Of the second row
 only the flags were checked, in each CLI's `--help`, where `codex app-server`
 is marked experimental. The last three rows were not run here. The
@@ -197,13 +198,13 @@ The adapter's `parse` turns each event into `Event`s of six kinds:
 | `failed` | any other `result`, but one whose `origin` is a task notification, which is `other` | `turn.failed` |
 | `other` | everything else | everything else |
 
-| Kind | Gemini CLI | `python -m agent --events` |
+| Kind | Antigravity CLI | `python -m agent --events` |
 | --- | --- | --- |
-| `session` | `init`: `session_id` | `session`: `session_id` |
-| `message` | the assistant's `message` pieces, joined at the next tool call or at the result | `message` |
-| `tool` | `tool_use` | `tool_call` |
-| `done` | `result` with the status `success`; the answer is the text since the last tool call, or the last message before it when there is none | `result` with the status `completed`; its `answer` |
-| `failed` | any other `result` | any other `result` |
+| `session` | `init`: `conversation_id` | `session`: `session_id` |
+| `message` | the `text_delta` pieces of an `agent_response` step, joined when the step is `DONE` | `message` |
+| `tool` | the first `step_update` of a `tool` step: `tool_name` | `tool_call` |
+| `done` | `result` with the status `SUCCESS`; its `response` is the answer | `result` with the status `completed`; its `answer` |
+| `failed` | any other `result`, and one with the status `SUCCESS`, `denied_actions` and no `response` | any other `result` |
 | `other` | everything else | everything else |
 
 A line that is not a JSON object is an `other` event with the line as its text.
@@ -1176,10 +1177,24 @@ turn ended when it asked.
 
 ## Checked against the CLIs
 
-The orchestrator ran as an agent with a scripted model and the scripted harness
-only. The conversation between harnesses ran with the scripted harness only: no
-switch was run against a real CLI. The merge queue ran once against one, with
-Claude Code as the owner and as the reviewer, as its entry below says.
+The conversation between harnesses ran on 2026-12-13 with Claude Code 2.1.337,
+codex-cli 0.171.0 and `agy` 1.5.28: five turns, and each after the first asked
+about something another harness had been told or had answered. Claude Code and
+Codex were each asked twice; the second time their own session was resumed with
+the turns it had missed. Every answer was right.
+
+The orchestrator ran as an agent on the same day, with deepseek-v4.1-flash as its
+model, Claude Code on one task and Codex on the other. It wrote two tasks; the
+first worker asked for an exchange rate through the MCP tool and ended its turn
+while the second finished; the agent ended its run with the question, passed the
+reply on with `answer`, and merged both branches through the queue, with a check
+and no reviewer. In a run before that one, the repository's first commit had no
+test, so the check failed on it and `merge` refused to start. The model took the
+error for a fault of the workers' tests, tried to add tasks to fix them, which
+was refused, and ended its run by asking the person.
+
+The merge queue with a reviewer ran once, with Claude Code as the owner and as
+the reviewer, as its entry below says.
 
 Read from `--help` and run on macOS on 2026-12-04, with Claude Code 2.1.317 and
 codex-cli 0.171.0:
@@ -1193,8 +1208,11 @@ codex-cli 0.171.0:
   its own, so the adapter puts options before it. Resuming an id it did not
   hold printed nothing on standard output and exited with code 1. A SIGINT to
   its process group during a command ended it about a second later with exit
-  code 1 and no further event, and the session resumed afterwards. `turn.failed`
-  was not seen, so the adapter's reading of it is not checked against the CLI.
+  code 1 and no further event, and the session resumed afterwards. On
+  2026-12-13 a model newer than this version gave `turn.failed` with the
+  message in `error`, as the adapter reads it, and exit code 1. With 0.177.4 the
+  same model ran four turns through `Worker`: a send that ran a command, a
+  resume, an interrupt at a command and a resume after it.
   Six turns ran through `drive()` on 2026-12-04, as it first stood: a send, a
   resume, an interrupt at a command, a resume after it, a Ctrl+C at a command, which raised
   `KeyboardInterrupt` with the turn `interrupted` in the log, and a resume
@@ -1264,14 +1282,24 @@ codex-cli 0.171.0:
 - **This cookbook's agent.** The offline tests start `python -m agent --events`
   as a process through `Worker`, against a local server that stands in for
   the model: a turn with a tool call, and a second turn that resumes its
-  session. No turn was run against a real model.
-- **Gemini CLI.** Not installed here and not run. The adapter is written from
-  the documentation and source on the CLI's main branch at commit `8ba1fdb`,
-  read on 2026-12-04, when the latest release was 0.72.0: the headless page,
-  the event types and the code that prints them. That `--resume ID` works
-  together with a prompt on standard input is inferred from the source; no
-  page says it. The pages also say that the CLI exits in a directory it was
-  not told to trust, as a new worktree is, unless it is given `--skip-trust`.
+  session. On 2026-12-13 two turns ran with a real model, deepseek-v4.1-flash:
+  one that read a file with a command, and one that resumed its session.
+- **Antigravity CLI.** With `agy` 1.5.28 on 2026-12-13, signed in with a
+  personal account, turns ran through `Worker`. The prompt arrived on standard
+  input as plain text. A send read a file, and a resume with
+  `--conversation ID` knew what it had said. An interrupt while the answer was
+  being written and one at a command both ended the turn `interrupted`, and no
+  process was left; the session of the first resumed afterwards. An id it did
+  not hold gave a `result` with the status `ERROR` and exit code 1.
+  With no option it ran a shell command, wrote in the worker's directory and
+  under `/private/tmp`, and denied a write to the home directory. With
+  `--settings '{"agentMode": ""}'` it denied the command and the write in the
+  worker's directory too. With `--mode plan` one turn was denied a command that
+  only listed files, and another wrote a plan and asked before going on, which
+  is a `completed` turn. Each turn that ended on a denied action printed a
+  `result` with the status `SUCCESS`, an empty `response` and `denied_actions`,
+  and exited with code 0: the adapter reads it as `failed`. The `usage` of a
+  resumed turn counted the turns before it too.
 
 Every CLI here changes. Run each adapter once against the installed version
 before relying on it.
@@ -1304,8 +1332,9 @@ prints the session id last, after a turn that succeeded.
 - `Cookbook` saves a command's long output under `.agent-output` in the
   worker's directory. In a repository that does not ignore that directory, the
   files there count among [the files a task wrote](#the-files-a-task-may-write).
-- `Gemini` holds the pieces of a message between events, so an adapter object
-  serves one worker. The other adapters keep nothing.
+- `Antigravity` holds the pieces of a message and the tool steps it has seen
+  between events, so an adapter object serves one worker. The other adapters
+  keep nothing.
 - The harness inherits the orchestrator's environment unless `env` is given.
   An API key variable there can decide which account a harness uses.
 - The harness inherits the signals the orchestrator ignores. Under a shell's
