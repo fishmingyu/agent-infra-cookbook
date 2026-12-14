@@ -234,6 +234,18 @@ def test_isolated_commands_need_approval_only_with_network(tmp_path, network, ne
     assert ("approves each command" in tool.description) is needs
 
 
+def test_the_model_is_told_when_git_can_commit(tmp_path):
+    class Isolated(Sandbox):
+        isolated = True
+
+    (tmp_path / ".git").mkdir()
+    for git in (True, False):
+        told = command_tool(Isolated(), Policy(tmp_path, writable=True, git=git)).description
+        assert ("git can commit" in told and "not committed: stage and commit only files you changed" in told) is git
+        assert ("writable except git hooks and git config," in told) is git
+        assert ("writable except .git," in told) is not git
+
+
 def test_commands_need_a_posix_system(policy, monkeypatch):
     monkeypatch.setattr("agent.tools.shell.command.AVAILABLE", False)
     with pytest.raises(OSError, match="POSIX"):

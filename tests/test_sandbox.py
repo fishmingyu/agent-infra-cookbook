@@ -5,6 +5,7 @@ import re
 import shlex
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -15,7 +16,7 @@ import pytest
 
 from agent.tools.shell.command import command_tool, run
 from agent.tools.shell.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
-                           _helper_mounts, _resolv_conf, choose, seatbelt_profile)
+                           _helper_mounts, _resolv_conf, choose, git_directory, seatbelt_profile)
 
 PYTHON = shlex.quote(sys.executable)  # the interpreter path may contain spaces
 
@@ -562,3 +563,184 @@ def test_saved_output_is_readable_but_not_writable_to_commands(tmp_path, sandbox
                                         "remove-refused"], result
     assert (tmp_path / saved).exists() and not (tmp_path / "moved").exists()
     assert not (tmp_path / ".agent-output" / "new").exists()
+
+
+# ---- committing: Policy.git ----
+
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+
+
+def git(directory, *args):
+    return subprocess.run(["git", *args], cwd=directory, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repositories(tmp_path, monkeypatch):
+    """A repository with a branch to merge and a linked worktree of it, in which nothing but the policy lets a
+    command write: on macOS the temporary directory, which Seatbelt leaves open, is moved away from them."""
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "Kim")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "kim@example.com")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    (tmp_path / "temporary").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temporary"))
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    main.mkdir()
+    git(main, "init", "-q", "-b", "main")
+    (main / "report.py").write_text("TOTAL = 0\n")
+    git(main, "add", ".")
+    git(main, "commit", "-qm", "report")
+    git(main, "switch", "-qc", "travel")
+    (main / "travel.py").write_text("TOTAL = 360\n")
+    git(main, "add", ".")
+    git(main, "commit", "-qm", "travel")
+    git(main, "switch", "-q", "main")
+    (main / "notes.md").write_text("July\n")
+    git(main, "add", ".")
+    git(main, "commit", "-qm", "notes")
+    git(main, "worktree", "add", "-q", str(linked), "-b", "linked")
+    return {"main": main, "linked": linked}
+
+
+@needs_git
+def test_the_git_directory_is_the_one_that_lists_the_workspace(tmp_path, repositories):
+    main, linked = repositories["main"], repositories["linked"]
+    assert git_directory(main) == main / ".git"
+    assert git_directory(linked) == Path(os.path.realpath(main / ".git"))
+    forged = tmp_path / "forged"
+    forged.mkdir()
+    assert git_directory(forged) is None
+    shutil.copy(linked / ".git", forged / ".git")  # names a repository that does not list this directory
+    assert git_directory(forged) is None
+    listing = {tmp_path / "other/.git/worktrees/forged": Path(os.path.realpath(tmp_path / "other/.git")),
+               tmp_path / "other/.git/entries/forged": None,  # lists it, but is no entry of a worktrees directory
+               forged / "inside/.git/worktrees/forged": None}  # in the worktree itself, where a command can replace it
+    for entry, directory in listing.items():
+        entry.mkdir(parents=True)
+        (entry / "gitdir").write_text(f"{forged}/.git\n")
+        (forged / ".git").write_text(f"gitdir: {entry}\n")
+        assert git_directory(forged) == directory
+    (forged / ".git").unlink()
+    (forged / ".git").symlink_to(main / ".git")
+    assert git_directory(forged) is None
+    shutil.rmtree(main / ".git/hooks")
+    (main / ".git/hooks").symlink_to(forged)  # a lock on a link does not hold what it leads to
+    assert git_directory(main) is git_directory(linked) is None
+
+
+@needs_git
+def test_committing_needs_a_writable_workspace_with_a_git_directory_in_sight(tmp_path, repositories):
+    main = repositories["main"]
+    for workspace, options in ((main, {}), (tmp_path, {"writable": True})):
+        with pytest.raises(ValueError, match="git=True needs a writable workspace"):
+            Policy(workspace, git=True, **options)
+    with pytest.raises(ValueError, match="deny_read hides"):
+        Policy(repositories["linked"], writable=True, git=True, deny_read=(main,))
+
+
+@needs_git
+@pytest.mark.parametrize("name", ["main", "linked"])
+@pytest.mark.parametrize("backend", REAL)
+def test_git_commits_merges_and_rebases_where_the_policy_lets_it(repositories, sandboxes, backend, name):
+    workspace, sandbox = repositories[name], sandboxes(backend)
+    script = ("echo 'TOTAL = 360' > report.py && git commit -qm 'use the total' -- report.py && "
+              "git merge -q --no-edit travel && git switch -qc later travel~1 && echo x > later && "
+              f"git add later && git commit -qm later && git rebase -q travel && git switch -q {name} && git repack -qad")
+    before = git(workspace, "rev-parse", "HEAD")
+    refused = run(script, sandbox, Policy(workspace, writable=True), timeout=60)
+    assert refused["exit_code"] != 0 and git(workspace, "rev-parse", "HEAD") == before
+    git(workspace, "checkout", "-q", "report.py")
+    done = run(script, sandbox, Policy(workspace, writable=True, git=True), timeout=60)
+    assert done["exit_code"] == 0, done
+    assert git(workspace, "log", "-1", "--format=%s") == "Merge branch 'travel'" + (" into linked" * (name == "linked"))
+    assert git(workspace, "log", "--format=%s", "-2", "later").split("\n") == ["later", "travel"]
+    assert git(workspace, "status", "--short") == ""
+
+
+@needs_git
+@pytest.mark.parametrize("name", ["main", "linked"])
+@pytest.mark.parametrize("backend", REAL)
+def test_what_git_runs_outside_the_sandbox_stays_locked(tmp_path, repositories, sandboxes, backend, name):
+    main, workspace = repositories["main"], repositories[name]
+    shutil.rmtree(main / ".git/hooks")  # as `git init --template=` leaves a repository
+    entry = main / ".git/worktrees/linked"
+    (entry / "config.worktree").touch()  # bubblewrap can hold only what exists
+    store, entry = shlex.quote(str(main / ".git")), shlex.quote(str(entry))
+    attempts = [
+        f"mkdir -p {store}/hooks && echo x > {store}/hooks/pre-commit", f"echo x >> {store}/config",
+        "git config core.fsmonitor x", f"echo x > {store}/info/attributes", f"mkdir {store}/modules/sub",
+        f"echo x > {entry}/commondir", f"echo x > {entry}/config.worktree", f"mv {store} {store}.old",
+        f"mv {store}/info {store}/old", f"mv {store}/worktrees {store}/old", f"mv {entry} {store}/old",
+        f"mkdir {store}/worktrees/new", "git worktree add -q new", f"rm -r {store}/hooks",
+        f"ln -sfn /etc {store}/hooks", "echo x > .vscode/tasks.json"]
+    if name == "linked":
+        attempts += ["echo 'gitdir: /etc' > .git", "mv .git old"]
+    if backend is Seatbelt:  # bubblewrap can hold only what exists, and git breaks where these are empty
+        attempts += [f"echo x > {store}/commondir", f"echo x > {store}/config.worktree"]
+    (workspace / ".vscode").mkdir()
+    policy, sandbox = Policy(workspace, writable=True, git=True), sandboxes(backend)
+    for attempt in attempts:
+        assert run(attempt, sandbox, policy)["exit_code"] != 0, attempt
+    # Opening the repository's git directory opens nothing beside it. In /tmp, which bubblewrap replaces, these succeed
+    # and reach nothing.
+    run(f"echo x > {shlex.quote(str(tmp_path))}/out; echo x > {store}/../out", sandbox, policy)
+    assert not (tmp_path / "out").exists() and (main / "out").exists() is (name == "main")
+    (main / "out").unlink(missing_ok=True)
+    assert git(main, "config", "--local", "--list").count("fsmonitor") == 0
+    assert git(main, "status", "--short", "--untracked-files=no") == "" and (main / ".git/HEAD").is_file()
+
+
+@needs_git
+@pytest.mark.parametrize("backend", REAL)
+def test_a_worktree_added_later_is_locked_also_to_a_process_an_earlier_command_left(tmp_path, repositories, sandboxes,
+                                                                                    backend):
+    # Worktrees are added outside the sandbox, where git then runs in them. Under Seatbelt a process that left its
+    # command's group keeps running, with the profile it started under.
+    main = repositories["main"]
+    commondir = main / ".git/worktrees/later/commondir"
+    (main / "waiter.py").write_text(f"""import os, sys, time
+if os.fork():
+    sys.exit(0)
+os.setsid()
+for fd in (0, 1, 2):
+    os.close(fd)
+for _ in range(200):
+    if os.path.exists({str(commondir)!r}):
+        break
+    time.sleep(0.05)
+time.sleep(0.2)
+try:
+    open({str(commondir)!r}, "w").write("x")
+except OSError:
+    pass
+open("waited", "w").close()
+""")
+    policy, sandbox = Policy(main, writable=True, git=True), sandboxes(backend)
+    assert run(f"{PYTHON} -I waiter.py", sandbox, policy)["exit_code"] == 0
+    git(main, "worktree", "add", "-q", str(tmp_path / "later"), "-b", "later")
+    for _ in range(60):  # under bubblewrap the process ended with its command
+        if (main / "waited").exists():
+            break
+        time.sleep(0.05)
+    assert run(f"echo x > {shlex.quote(str(commondir))}", sandbox, policy)["exit_code"] != 0
+    assert commondir.read_text() == "../..\n"
+
+
+@needs_git
+@pytest.mark.parametrize("backend", REAL)
+def test_a_link_where_the_worktrees_are_listed_opens_nothing(tmp_path, repositories, sandboxes, backend):
+    # .git/worktrees can be missing. As a link it would lead the locks, and a later command's mounts, elsewhere.
+    main, outside = repositories["main"], tmp_path / "outside"
+    git(main, "worktree", "remove", "--force", str(repositories["linked"]))
+    shutil.rmtree(main / ".git/worktrees", ignore_errors=True)
+    (outside / "entry").mkdir(parents=True)
+    policy, sandbox = Policy(main, writable=True, git=True), sandboxes(backend)
+    planted = f"ln -s {shlex.quote(str(outside))} .git/worktrees || mv .git/worktrees .git/old"
+    assert run(planted, sandbox, policy)["exit_code"] != 0 and not (main / ".git/worktrees").is_symlink()
+    shutil.rmtree(main / ".git/worktrees", ignore_errors=True)
+    (main / ".git/worktrees").symlink_to(outside)  # made outside the sandbox: the git directory is closed again
+    with pytest.raises(ValueError, match="git=True needs"):
+        Policy(main, writable=True, git=True)
+    assert run("echo x > .git/worktrees/entry/file; echo x > .git/HEAD.lock", sandbox, policy)["exit_code"] != 0
+    assert os.listdir(outside / "entry") == [] and not (main / ".git/HEAD.lock").exists()
+    assert run("git log -1 --format=%s", sandbox, policy)["stdout"] == "notes\n"  # and stops no later command

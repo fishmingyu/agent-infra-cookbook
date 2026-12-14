@@ -83,6 +83,33 @@ def test_a_writable_workspace_keeps_protected_paths_read_only(tmp_path, docker):
     assert "--network" not in args
 
 
+def test_a_git_directory_opened_to_commits_is_mounted_with_its_locks(tmp_path, docker):
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    entry = main / ".git" / "worktrees" / "linked"
+    for directory in (entry, linked):
+        directory.mkdir(parents=True)
+    (main / ".git" / "config").touch()
+    (entry / "commondir").write_text("../..\n")
+    (entry / "gitdir").write_text(f"{linked}/.git\n")
+    (linked / ".git").write_text(f"gitdir: {entry}\n")
+    hidden = main / ".git" / "config"
+    for workspace in (main, linked):
+        docker.calls.clear()
+        Docker().wrap(["true"], Policy(workspace, writable=True, git=True, deny_read=(hidden,)), timeout=1)
+        args = docker.calls[0]
+        mounts = [arg for flag, arg in zip(args, args[1:]) if flag == "-v"]
+        # Of the worktrees, which are locked, only the workspace's own entry is open, but for its commondir.
+        own = ["/worktrees/linked"] * (workspace == linked)
+        kept = [f"{main}/.git{name}" for name in ("", "/info", *own)]
+        assert [arg for arg in mounts[1:] if not arg.endswith(":ro")] == [f"{path}:{path}" for path in kept]
+        locked = [f"{main}/.git/{name}" for name in ("hooks", "info/attributes", "modules", "worktrees")]
+        assert {f"{path}:{path}:ro" for path in locked} <= set(mounts) and f"{main}/.git:{main}/.git:ro" not in mounts
+        assert (f"{entry}/commondir:{entry}/commondir:ro" in mounts) is (workspace == linked)
+        assert mounts.index(f"{main}/.git/worktrees:{main}/.git/worktrees:ro") < len(mounts) - len(own)  # before own
+        assert f"/dev/null:{hidden}:ro" in mounts and f"{hidden}:{hidden}:ro" not in mounts
+        assert (f"{linked}/.git:{linked}/.git:ro" in mounts) is (workspace == linked)
+
+
 def test_only_a_protected_name_that_is_a_real_path_is_mounted(tmp_path, docker):
     # A mount follows links, so a name that is a link, or lies under one, is left as a missing name is, wherever
     # it leads: out of the workspace, inside it, or above .claude/commands.
@@ -297,3 +324,28 @@ def test_links_at_missing_protected_names_reach_nothing_after_a_restart(tmp_path
         assert (ws / ".vscode").is_symlink()  # the links are still there: only mounts through them are refused
     finally:
         sandbox.close()
+
+
+@pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
+def test_a_git_directory_opened_to_commits_keeps_its_locks_in_the_container(tmp_path):
+    # The image has no git, so this checks the files: what git writes to commit, and what stays locked.
+    git = tmp_path / ".git"
+    (git / "objects").mkdir(parents=True)
+    (git / "config").write_text("[core]\n")
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    sandbox = Docker()
+    script = "\n".join(f"({command}) 2>/dev/null && echo yes || echo no" for command in (
+        "echo x > .git/objects/new", "echo x > .git/HEAD.lock && mv .git/HEAD.lock .git/HEAD",
+        "echo x > .git/config", "echo x > .git/hooks/pre-commit", "echo x > .git/info/attributes",
+        "mv .git old", "mv .git/info .git/old", "mkdir .git/worktrees/new"))
+    policy = Policy(tmp_path, writable=True, git=True)
+    try:
+        result = run(script, sandbox, policy)
+        (git / "worktrees/later").mkdir()  # a worktree added outside the sandbox, after the container started
+        (git / "worktrees/later/commondir").write_text("../..\n")
+        later = run("echo x > .git/worktrees/later/commondir", sandbox, policy)
+    finally:
+        sandbox.close()
+    assert result["stdout"].split() == ["yes", "yes", "no", "no", "no", "no", "no", "no"], result
+    assert later["exit_code"] != 0 and (git / "worktrees/later/commondir").read_text() == "../..\n"
+    assert (git / "config").read_text() == "[core]\n" and os.listdir(git / "hooks") == []

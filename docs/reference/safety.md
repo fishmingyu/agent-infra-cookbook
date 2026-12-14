@@ -372,7 +372,7 @@ read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`, and
 
 | Kind | Paths in the workspace |
 |---|---|
-| Git | `.git` (all of it, as in Codex), `.gitconfig`, `.gitmodules` |
+| Git | `.git` (all of it, as in Codex, unless the policy has [`git=True`](#committing)), `.gitconfig`, `.gitmodules` |
 | Editors | `.vscode`, `.idea` |
 | Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json`, `.agent-output` |
 | Shells and tools | `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc` |
@@ -407,6 +407,87 @@ and the mount then follows it. Closing that would take mounts made from open
 file descriptors, which neither Docker nor this runtime's bubblewrap arguments
 use. Within one Docker sandbox the container is stopped before a new one
 starts, so its own commands cannot race its restart.
+
+## Committing
+
+`Policy(workspace, writable=True, git=True)` opens `.git`, so that commands can
+add, commit, merge, rebase, stash and switch branches. The workspace must have a
+`.git` directory of its own or be a linked worktree. For anything else the
+policy raises `ValueError`: a submodule, a repository made with
+`--separate-git-dir`, one that lies inside its own worktree, or one where a
+path in the table below is a link. Writes stay on this machine: without the
+network, `git push` and `git fetch` reach no server.
+
+Opening `.git` is a risk because someone runs git in the same folder outside
+the sandbox: the person, their editor or another agent. Git then runs programs
+that files in `.git` name. These stay locked:
+
+| Path in the git directory | What git takes from it |
+|---|---|
+| `hooks` | programs it runs on a commit, merge or checkout |
+| `config`, `config.worktree` | settings that name programs, such as `core.fsmonitor` and filters |
+| `info/attributes` | which files a filter runs on |
+| `modules` | the hooks and config of each submodule |
+| `commondir` | another directory to read hooks and config from |
+| `worktrees` | for each linked worktree, a `commondir` and a `config.worktree` of its own |
+
+A lock holds a path, not the files there, so no command can rename `.git` or a
+directory between it and a lock: otherwise it could move `.git` aside and make a
+new one with its own hooks.
+
+In a linked worktree `.git` is a file that names a directory under `worktrees`
+in the repository's own `.git`, and the commits go to that repository.
+`git=True` opens that repository's `.git`, with the same locks, and nothing
+beside it. Of `worktrees` it opens the worktree's own directory, without its
+`commondir` and `config.worktree`. The file alone is not believed: the
+repository must list the worktree. Commands in one worktree can move the
+branches that all of them share.
+
+The lock is on `worktrees` and not on a list of them, so a worktree added
+outside the sandbox while commands run, as each task of an
+[orchestrator](orchestrator-agent.md) gets one, is locked from the start.
+
+What stays open:
+
+- **`commondir` on Linux.** bubblewrap and Docker mount over paths that exist,
+  so missing hooks, modules, worktrees and `info/attributes` are created empty
+  first. Git fails in a repository whose `commondir` is empty, so a missing one,
+  as an ordinary repository has, can still be written there, and the next git
+  command outside the sandbox follows it to other hooks and config. Seatbelt
+  refuses it. The same holds for a missing `config.worktree`, which git reads
+  only when `config` turns it on.
+- **An unfinished rebase.** A command can stop a rebase and leave `exec` lines
+  in its list of steps. `git rebase --continue` outside the sandbox runs them;
+  `git status` shows that a rebase is in progress.
+- **What a commit holds.** A command can commit a file it may not write, such
+  as `.vscode/tasks.json`, without writing it. `git restore` or a checkout
+  outside the sandbox then writes the file.
+- **Hooks in the working files.** With `core.hooksPath` set to a directory of the
+  workspace, as husky does, the hooks are files a command may edit.
+- **Repositories inside the workspace.** Only the one at the top is locked.
+- **Work that is not committed, and history.** `git reset --hard` discards the
+  person's changes and `git branch -D` drops commits that were not pushed. No
+  sandbox tells these from a commit. `run_command`'s description asks the model
+  to commit only its own files, by name, and to leave the others alone.
+
+What the locks cost:
+
+- `git config` fails. A command that also writes `config` prints an error and
+  does the rest, such as `git switch` to a remote branch, which cannot record
+  what it tracks.
+- `git worktree add` and `prune` fail. `git worktree remove` deletes the
+  worktree's files when it may write them, and leaves its entry.
+- `git gc` reports an error, and fails in git 2.43, as it cannot expire the other
+  worktrees' reflogs. `git repack` works.
+- `git branch -m` on a branch that another worktree has checked out renames the
+  branch and leaves that worktree's `HEAD` at the old name.
+
+A container gets neither the host's environment nor its `~/.gitconfig`, and its
+image needs git. A commit there needs `user.name` and `user.email` in the
+repository's own `config`.
+
+The [file tools](workspace.md) never write in `.git`, whatever the policy. The
+CLI does not offer `git=True`.
 
 ## Docker
 
