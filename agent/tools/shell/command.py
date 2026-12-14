@@ -110,6 +110,8 @@ def command_tool(sandbox: Sandbox, policy: Policy, *, save_output: bool = False)
     if sandbox.isolated:
         access = ("writable except .git, saved output and editor, agent and shell configuration" if policy.writable
                   else "read-only")
+        if policy.git:
+            access = access.replace(".git", "git hooks and git config")
         if policy.network:
             network = "the network is reachable"
         elif policy.domains:
@@ -133,6 +135,10 @@ def command_tool(sandbox: Sandbox, policy: Policy, *, save_output: bool = False)
         description += (f"; the whole stream is saved in {OUTPUT_DIR} in the workspace and the cut names the file, "
                         "so a command such as grep, sed -n or tail can read the part you need")
     description += "."
+    if policy.git:
+        description += (" git can commit, merge and switch branches here. The workspace may hold changes the user has "
+                        "not committed: stage and commit only files you changed, by name, and do not discard or stash "
+                        "the others.")
     parameters = {"type": "object", "properties": {
         "command": {"type": "string", "description": "The command line, run as /bin/sh -c COMMAND"},
         "timeout": {"type": "number", "description": f"Seconds before it is killed (default {DEFAULT_TIMEOUT})"},

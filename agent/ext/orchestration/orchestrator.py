@@ -13,8 +13,10 @@ harness is asked. `Orchestrator` makes that code the tools of an agent, and the 
 - `send_worker(worker, prompt)` asks one harness the next question of a conversation (conversation.py).
 
 The tools decide nothing. Each checks what the model wrote, calls the function that was there before and returns
-its result as JSON. The agent reaches the person by ending its run: a question it cannot answer is its answer,
-and the person's reply is its next run on the same Session. See docs/phase27-orchestration.md.
+its result as JSON. The agent works in the repository itself through a shell, when the caller adds one beside
+these tools: `command_tool(choose(), Policy(repo, writable=True, git=True))`. It reaches the person by ending its
+run: a question it cannot answer is its answer, and the person's reply is its next run on the same Session. See
+docs/phase27-orchestration.md.
 """
 
 import json
