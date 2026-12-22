@@ -27,8 +27,8 @@ const WHY = {
   none: "Nothing has been saved under this key yet.",
   first: "The only save under this key.",
   newest: "The newest save. The one before it no longer counts.",
-  expired: "The newest save has expired. The older one does not come back.",
-  deleted: "The newest save was deleted. The older one does not come back.",
+  expired: "The newest save has expired. The one it replaced does not come back.",
+  deleted: "The newest save was deleted. The one it replaced does not come back.",
 };
 
 // What a search for `key` finds on `day`: the newest save's text while it holds, or nothing, and why.

@@ -382,7 +382,7 @@ test("on a phone Branches draws its tree narrower, so the two messages both sess
   // Frame 5 says both sessions share the first two messages. At 0.8 a phone's view, 346px with a 28px fade at its
   // right, held only the first of two cards 200 wide, 250 apart: "assistant F…" stood under the fade (R10C-02).
   const desktop = flowState("branches", 0, 4), phone = flowState("branches", 0, 4, { layout: "phone" });
-  assert.equal(phone.caption, "Both sessions share the first two messages.");
+  assert.equal(phone.caption, "Both sessions share the first two messages, “Write a toast” and “First draft”.");
   assert.deepEqual(phone.about, ["u1", "a1"]);
   const [u1, a1] = [desktop.things.u1.at[0], desktop.things.a1.at[0]];
   assert.ok((a1 - u1 + 200) * 0.8 > 346 - 28);

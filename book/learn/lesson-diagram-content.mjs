@@ -203,16 +203,16 @@ export const lessonDiagrams = {
         frame("The loop asks the model to sort the July receipts. The client sends **attempt 1**.", {
           "loop-request-1": state("Waiting"), "attempt-1": state(""),
         }, { time: 0 }),
-        frame("The API answers **429** with retry-after: 2. The client waits **exactly 2 s**, as the server asks.", {
+        frame("The 429 carries **retry-after: 2**, so the client waits **exactly 2 s**, as the server asks.", {
           "attempt-1": state("429", "bad"), "wait-retry-after": state("2 s"),
-        }, { time: 1, during: "**Attempt 1** goes to the API.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
+        }, { time: 1, during: "The API answers **attempt 1** with a 429.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
       stage("Backoff",
         frame("The client sends **attempt 2**: the same request, byte for byte.", {
           "wait-retry-after": state("2 s", "quiet"), "attempt-2": state(""),
         }, { time: 3, during: "The client **waits 2 s**." }),
         frame("A **503** names no wait, so the client backs off: **1 s** for the second retry, less up to a quarter at random.", {
           "attempt-2": state("503", "bad"), "wait-backoff": state("≤1 s"),
-        }, { time: 4, during: "**Attempt 2** goes to the API.", transfers: [move("attempt-2", "wait-backoff", "503")] }),
+        }, { time: 4, during: "The API answers **attempt 2** with a 503.", transfers: [move("attempt-2", "wait-backoff", "503")] }),
         frame("The client sends **attempt 3**. Two retries is its default limit, so this one is the last.", {
           "wait-backoff": state("≤1 s", "quiet"), "attempt-3": state(""),
         }, { time: 5, during: "The client **backs off**." })),
@@ -226,7 +226,7 @@ export const lessonDiagrams = {
         }, { time: 7 }),
         frame("A **400** is not retried: the same request would get the same answer. **The error reaches the loop**, which stops the run.", {
           "attempt-4": state("400", "bad"), "loop-request-2": state("Error", "bad"),
-        }, { time: 9, during: "**Attempt 1** of request 2 goes to the API.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
+        }, { time: 9, during: "The API answers **request 2** with a 400.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
     ],
   },
   // The first two groups play examples/10_subagents.py: with max_running=1 the spawn for requests is refused while

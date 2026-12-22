@@ -337,7 +337,7 @@ Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`, and the note under the figure says so: with strict tool calling
 the provider would constrain the input as it does an answer.
 
-The cookbook's own way, "In this cookbook", comes last, after the two places a schema is enforced, so the
+The cookbook's own way, "In this cookbook", comes last, after the two other places a schema is enforced, so the
 Code card under it, `parse_output`, follows the words that explain it: `output_schema` puts the schema in
 `response_format`, and asks for strict mode only when every object in it requires all its fields and allows no others and it uses only keywords
 `parse_output` reads; `parse_output` checks each answer, and one that fails goes back as a `notice`, which the page

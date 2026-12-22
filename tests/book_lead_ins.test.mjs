@@ -94,7 +94,7 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // idea to keep, which it would delay, and says what the receipt it names is.
   assert.ok(!leadIn("compaction", "after").includes("in the background"));
   const published = leadIn("compaction", "end");
-  assert.ok(published.includes("a <strong>receipt</strong> that records the summary as added"));
+  assert.ok(published.includes("a <strong>receipt</strong> with each summary it adds, a record that the summary went in"));
   assert.ok(published.includes("<strong>in the background</strong>") && published.includes("<th>The runtime</th>"));
   assert.ok(!/publication/i.test(published.replace(/<[^>]+>/g, "")));
   assert.equal(published.split("<th>").length - 1, 2 + 3);
@@ -127,7 +127,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   lanes[1].forEach((match, i) => assert.equal(match[1], `--i:${i}`));
   assert.match(leadSections("stream")[0].text, /^In this text reply to Ada, the person using the agent, each \*\*text/);
   assert.ok(!/tool call/.test(leadSections("stream")[0].text));
-  assert.match(leadSections("stream")[2].text, /\*\*add\*\* tool call\. Its pieces wait in the Model Client/);
+  // The panel's reply is another one than the picture's, and only its text goes on at once.
+  assert.match(leadSections("stream")[2].text, /^Below is another reply, text and then an \*\*add\*\* tool call\./);
+  assert.match(leadSections("stream")[2].text, /The text reaches the Loop at once; the call waits in the Model Client/);
   // The first lesson's picture keeps moving too: a request rides one arrow there and a response rides the other
   // back, each named on itself, so no arrow carries a word.
   const trip = leadIn("request", "before");
