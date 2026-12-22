@@ -203,6 +203,27 @@ test("the tracing figure plays the example's trace: one parent, an activation un
     /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it\s+left open interrupted\./);
 });
 
+test("the tracing figure draws the host its sentences name, and what it does stands in it on those frames only", () => {
+  // The host schedules children: it queues the input again after the crash and marks the span left open, so it is
+  // a process of its own in the figure, and the two frames whose sentences name it show what it does there.
+  const figure = flowMarkup("tracing");
+  assert.match(figure, /class="flow-part is-frame" data-part="host"/);
+  assert.ok(figure.includes(">Host<"));
+  const thing = said("tracing");
+  assert.deepEqual([thing("requeue"), thing("mark")], ["queue the input again", "mark activation 1"]);
+  const run = frames("tracing");
+  run.forEach((state, n) => {
+    const named = /^The host /.test(state.caption) && state.caption !== run[n - 1]?.caption;
+    const acting = (state.things.requeue.show && !run[n - 1]?.things.requeue.show)
+      || (state.things.mark.show && !run[n - 1]?.things.mark.show);
+    assert.equal(acting, named, `frame ${n}: ${state.caption}`);
+  });
+  assert.equal(run.filter((state) => state.things.requeue.show).length, 1);
+  // The span note under the table says what an activation and an attempt are, which the table's rows are.
+  const [, spans] = leadSections("tracing");
+  assert.match(spans.note, /^A \*\*child\.activation\*\* is one run of a child in one process; a \*\*model\.attempt\*\* is one try at one model request\.$/);
+});
+
 // The restart the tracing figure draws, run for real and offline with the example's reader: worker A dies with its
 // request in flight (os._exit in its model call, as a kill would), a new worker's activation of the input it left
 // active, the host's recovery of that input, and a new activation after it. Prints one line of JSON.

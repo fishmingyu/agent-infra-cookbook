@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline } from "../book/learn/flow.mjs";
-import { leadIn } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -69,6 +69,12 @@ test("the workspace figure's file, calls and results are the example's", skip, (
   const lines = source("examples/50_workspace.py", "EXPORT").split("\n").slice(0, -1);
   // The file has 15 lines; expenses[1:] is on line 5, in total(), and on line 15, in reminders().
   assert.equal(thing("workspace", "head"), `${lines.length} lines`);
+  // The request sizes over the two figures are the book's, for a larger file: the notes say so, as the example
+  // prints no token count, and name the size of the file the figure edits.
+  assert.doesNotMatch(out, /tokens/);
+  assert.match(leadSections("workspace")[0].note,
+    new RegExp(`Sizes are illustrative; the example prints none, and the figure below edits a ${lines.length}-line file\\.$`));
+  assert.equal(leadSections("testloop")[1].note, "Sizes are illustrative; the example prints none.");
   assert.equal(lines.filter((line) => line.includes("expenses[1:]")).length, 2);
   for (const key of ["l4", "l5", "l15"]) {
     const [, n, words] = thing("workspace", key).match(/^(\d+) · (.+)$/);
@@ -178,8 +184,8 @@ test("Edit, test, fix marks the call each stage makes, tags only its fix, and sa
   assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without either they run "
-    + "as they are, and the one command you approve could write any file."), after);
+  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without one, a callback "
+    + "standing in for you approves only the test command, which could write any file."), after);
 });
 
 test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {
@@ -233,6 +239,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   const start = atEnd("commands", "Start");
   assert.deepEqual(["exit", "kept", "timed"].map((key) => metric(start, key)), ["1 bad", "all of it", "no"]);
   // The export's log: its size, what comes back, and the total it prints last.
+  assert.equal(thing("commands", "ask2"), JSON.parse(exported.split("\n")[0]).command);
   const [, printed, kept] = exported.match(/stdout: ([\d,]+) bytes printed, ([\d,]+) came back/);
   assert.equal(thing("commands", "noisy"), `${printed} bytes of log`);
   const long = atEnd("commands", "Long output");
@@ -276,6 +283,10 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   // The refused edit saves nothing: the checkpoint is written only once a write's checks have passed.
   assert.ok(out.indexOf("old_text occurs 2 times") < out.indexOf("Edited report_export.py"));
   assert.ok(flowMarkup("checkpoints").includes(">Checkpoint 1<"));
+  // Nothing opens a checkpoint by itself: the app calls mark() as the message arrives, as the example does.
+  assert.match(read("examples/50_workspace.py"), /checkpoints\.mark\(task\)/);
+  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""), /The app opens one when Ada’s message arrives/);
+  assert.match(frames("checkpoints")[0].caption, /, and the app opens checkpoint 1\.$/);
   assert.equal(thing("checkpoints", "copy"), "report_export.py · copy");
   const restored = atEnd("checkpoints", "Restore");
   assert.ok(restored.things.back.show && !restored.things.edit2.show);

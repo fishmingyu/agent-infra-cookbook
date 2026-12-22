@@ -4279,12 +4279,13 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "diagram",
+          "note": "A revision **leaves earlier tool effects in place**, and a step that runs again repeats its effect. So a step’s tool should only read, as these do, or be safe to repeat."
         },
         {
           "kind": "terms",
           "title": "Plan mode lets the model write only its plan",
-          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**, written in plan.md for a person to read, and one permission rule keeps every other file as it is until that person approves.",
+          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense, and one permission rule lets it write only plan.md until she approves.",
           "items": [
             [
               "Plan mode",
@@ -4301,19 +4302,11 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "A step counts only once **its result passes the app’s check**: A’s export came back without an error and still failed. Plan mode needs no planner: **one permission rule** lets the model write only its plan until a person approves.",
+      "takeaway": "A step counts only once **its result passes the app’s check**: A’s read succeeded and still failed. Plan mode adds no machinery: **one permission rule** lets the model write only its plan until Ada approves.",
       "concepts": [
-        {
-          "title": "Before any tool runs",
-          "text": "A plan that names an unknown tool or step, or whose steps need each other in a loop, is **refused when it is made**."
-        },
         {
           "title": "Revising a step",
           "text": "Revising a step resets it and **every step that depends on it**. A step that does not depend on it keeps its verified result, as B’s read does."
-        },
-        {
-          "title": "Earlier effects",
-          "text": "Revising a step **leaves earlier tool effects in place**. A step that runs again repeats its effect, so its tool should only read, or be safe to repeat."
         }
       ],
       "source": "agent/ext/long_running/planning.py",
@@ -4415,8 +4408,8 @@
       "resources": [
         {
           "kind": "terms",
-          "title": "Where the order is recorded",
-          "text": "A crash can come after a tool’s write and before its result is saved. Three places then know **different parts** of what happened.",
+          "title": "What each place knows after a crash",
+          "text": "The model calls **record_order**, which writes order 41 to an order system outside the runtime. A crash can come after that write and before its result is saved, and three places then know **different parts** of what happened.",
           "items": [
             [
               "Session",
@@ -4442,7 +4435,7 @@
           "rows": [
             [
               "Call saved, no attempt",
-              "**Make the first attempt.** Under current permissions."
+              "**Make the first attempt.** The call is checked against the permissions in force now."
             ],
             [
               "Attempt saved, result missing",
@@ -4459,15 +4452,11 @@
         }
       ],
       "minutes": 12,
-      "takeaway": "An **attempt** recorded with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
+      "takeaway": "An **attempt** saved with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to repeat, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
           "title": "At most once, or at least once",
-          "text": "A tool not marked **replay-safe**, safe to repeat, runs **at most once**: after a crash its effect happened once or not at all. A replay-safe tool runs **at least once**: the runtime retries it within its limit, and only if the tool was marked replay-safe both when the call was saved and after the restart. **Exactly once** is the order system’s to give, through the operation ID."
-        },
-        {
-          "title": "Not a replay",
-          "text": "Temporal **replays** a workflow’s code from the start against its event history, reusing each recorded result, so that code must be deterministic. Here no code runs again: the conversation and the journal are the saved state, and a restart **continues the loop from them**."
+          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: the runtime runs it again, within its limit, if it was marked so both when the call was saved and after the restart. **Exactly once** is the order system’s to give, through the operation ID."
         },
         {
           "title": "Your message has an ID too",
@@ -4788,7 +4777,8 @@
           "note": "Sizes are illustrative; the example prints none."
         },
         {
-          "kind": "diagram"
+          "kind": "diagram",
+          "note": "A third input, an **interrupt**, stops the run instead. The table sets the three side by side, with how Claude Code and Codex offer each."
         },
         {
           "kind": "comparison",
@@ -4815,13 +4805,13 @@
             [
               "In Claude Code",
               "**A queued message.** It is sent when the tool calls finish.",
-              "**A queued message.** One still waiting when the turn ends goes out then.",
+              "**A queued message.** One still waiting at the final answer goes out then.",
               "**Esc.** It stops the response or tool call."
             ],
             [
               "On Codex’s Prompting page",
-              "**Enter.** It steers the current turn.",
-              "**Tab.** It queues a message for the next turn.",
+              "**Enter.** It steers the work in progress.",
+              "**Tab.** It queues a message for after the answer.",
               "—"
             ]
           ]
@@ -4912,8 +4902,8 @@
       "resources": [
         {
           "kind": "terms",
-          "title": "What wakes the agent",
-          "text": "Each wake is stored as a **notice**, an entry the runtime adds to the conversation in a role of its own, so the turn knows what woke it.",
+          "title": "What wakes the agent, and what stops it",
+          "text": "A tick, or an event with text, is stored as a **notice**, an entry the runtime adds to the conversation in a role of its own, so the turn knows what woke it. A finished child’s event has no text: its answer waits in **the agent’s inbox**, which the loop reads before each request.",
           "items": [
             [
               "A schedule: by the runner’s clock",
@@ -4974,43 +4964,7 @@
           ],
           "footer": [
             "Source",
-            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: an inbox, timers, memory, permissions and an outbox"
-          ]
-        },
-        {
-          "kind": "comparison",
-          "title": "With no one at the keyboard",
-          "columns": [
-            "",
-            "Wakes it",
-            "Conversation",
-            "Due during a turn"
-          ],
-          "rows": [
-            [
-              "This runtime",
-              "**Ticks and events.** Code puts an event with put(), and a finished child sends one through on_finish.",
-              "**One Session.** It is kept between turns.",
-              "**The next turn**"
-            ],
-            [
-              "Claude Code /loop",
-              "**A cron schedule.** It fires in an open session.",
-              "**The same session**",
-              "**Waits.** It runs once the current turn ends; missed runs fire once."
-            ],
-            [
-              "ChatGPT scheduled tasks",
-              "**A schedule.** On the web and mobile, a Gmail, Slack or GitHub event can start a run too.",
-              "**The same chat.** A task can start a new chat each run instead.",
-              "**Not stated.** Matching events that arrive close together may make one run."
-            ],
-            [
-              "LangSmith Agent Server",
-              "**A cron job.** Code can also send a run.",
-              "**One thread.** A cron job can start a new thread each run instead.",
-              "**Queued, by default.** The double-texting strategy is `enqueue` unless set to `reject`, `interrupt` or `rollback`."
-            ]
+            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: an event inbox and its worker, timers, memory, permissions and an outbox"
           ]
         }
       ],
@@ -5018,12 +4972,8 @@
       "takeaway": "An always-on agent keeps **one Session** and runs **one turn at a time**. A tick, an event or a finished child wakes it, and an event that arrives during a turn **waits for the next one**.",
       "concepts": [
         {
-          "title": "A tick always runs a turn",
-          "text": "A tick tells the agent it is time for the scheduled check, so it **always runs a turn**, as turn 4 does. A finished child’s event says nothing itself, as its answer waits in the inbox: once a turn has read that answer, the wake **runs nothing**."
-        },
-        {
-          "title": "The one input a turn hears",
-          "text": "A finished child’s **answer** is the one thing a running turn hears: the loop reads the inbox before each request. Its event still waits, and an idle agent is **woken** by it, through on_finish."
+          "title": "A child that finishes mid-turn",
+          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still wakes the agent afterward, finds nothing new and **runs no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
         },
         {
           "title": "Kept in memory",
@@ -5123,10 +5073,6 @@
         {
           "title": "Two ids and nothing more",
           "text": "What passes to another process is **a trace id and a span id**. They carry no prompt, credentials or permission, and never enter the model’s context."
-        },
-        {
-          "title": "Not a traceparent",
-          "text": "The ids have **W3C Trace Context**’s sizes, 32 and 16 hex digits, but travel as a small JSON object, not as the `traceparent` string Claude Code hands its subprocesses. An OpenTelemetry tool reads them once they are **rewritten** as `00-<trace id>-<span id>-01`."
         }
       ],
       "source": "agent/ext/long_running/tracing.py",
@@ -5419,21 +5365,17 @@
       "group": "coding",
       "title": "Commands & Tests",
       "short": "Commands & Tests",
-      "summary": "Run one command in the sandbox with a time limit; long output is cut and saved whole.",
+      "summary": "Run one command in the sandbox with a time limit; long output is cut and saved.",
       "minutes": 6,
-      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**, and the cut **names a file that holds all of it**, which the model can search.",
+      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**, and the cut **names a file that keeps it**, up to 10 MB, for the model to search.",
       "concepts": [
         {
           "title": "The saved output is read-only",
-          "text": "A stream longer than 16,000 bytes is also saved whole in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
+          "text": "A stream longer than 16,000 bytes is also saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
         },
         {
           "title": "What stops with the command",
           "text": "When the command exits or times out, its **process group**, the command and what it started, is killed, so a server it started stops too. A process that leaves the group with **setsid** survives, unless the sandbox ends it, as bubblewrap and Docker do."
-        },
-        {
-          "title": "A limit is a choice",
-          "text": "The model can ask for up to **120 seconds** for a slow command; a longer limit is refused."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -5523,8 +5465,8 @@
           "text": "The copies live in a folder the file tools cannot reach, which must also be where commands cannot write. They outlast the process."
         },
         {
-          "title": "The person decides when",
-          "text": "No tool offers restore to the model. The person or the app decides when to go back."
+          "title": "Ada decides when",
+          "text": "No tool offers restore to the model. Ada, or the app, decides when to go back."
         }
       ],
       "source": "agent/ext/workspace/checkpoints.py",
@@ -5597,6 +5539,7 @@
         {
           "kind": "specimen",
           "title": "One edit, two layers",
+          "text": "Told to keep every row and correct the total line instead, the model writes a new copy. Kim approves its diff, and **commit()** writes total,,1005 to the workspace.",
           "parts": [
             {
               "label": "The workspace: july_report.csv",
@@ -5625,53 +5568,12 @@
               "**Copies outside the workspace.** A directory holds each file the tools wrote, at the same path."
             ],
             [
-              "Whiteout",
-              "**A note of deletion.** Reads find nothing there, and a commit removes the file."
+              "Discard",
+              "**Drops the layer.** The workspace stays as it was."
             ],
             [
               "Commit",
               "**Writes each copy down.** It first checks that the workspace’s file has not changed since the copy."
-            ]
-          ]
-        },
-        {
-          "kind": "comparison",
-          "title": "Ways to keep an agent’s changes apart",
-          "columns": [
-            "Way: who uses it",
-            "What it covers",
-            "What it costs"
-          ],
-          "rows": [
-            [
-              "Copy each file before it changes: checkpoints here, Claude Code",
-              "**The file tools’ changes**",
-              "**Commands are missed.** A file only a command changed is not saved."
-            ],
-            [
-              "An upper layer: this lesson, overlayfs, container images, AgentFS",
-              "**The file tools’ changes.** They are shown as a diff first.",
-              "**Commands see the workspace.** Only a sandbox that mounts the layer shows it to them."
-            ],
-            [
-              "A shadow git repository: Cline",
-              "**Every file.** It is saved after each tool use, a command’s changes too.",
-              "**A second repository.** It is written at every step."
-            ],
-            [
-              "A worktree for each session: Claude Code, Codex, Cursor",
-              "**A whole checkout.** Every change is in it, commands included.",
-              "**A fresh checkout.** Its dependencies and .env must be set up."
-            ],
-            [
-              "Files in the agent’s state: LangChain Deep Agents",
-              "**The agent’s own files.** They never reach the disk.",
-              "**Invisible to commands.** A shell reads the disk, and these files live only in the agent’s state."
-            ],
-            [
-              "A machine snapshot: Firecracker, E2B, Modal",
-              "**The whole machine.** The snapshot holds its disk, memory and running processes.",
-              "**A virtual machine.** The agent runs in one, or in a hosted sandbox."
             ]
           ]
         }
@@ -5686,10 +5588,6 @@
         {
           "title": "A commit checks first",
           "text": "A file the workspace changed **after the layer copied it** refuses the whole commit, so no edit is overwritten unseen."
-        },
-        {
-          "title": "Pick by what it covers",
-          "text": "Checkpoints and layers cover the **file tools**. A shadow repository, a worktree or a machine snapshot also covers **commands**."
         }
       ],
       "source": "agent/ext/workspace/overlay.py",
