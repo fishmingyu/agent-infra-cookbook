@@ -5652,7 +5652,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**Needs several tasks.** The three tasks’ mean pass@1, 22%, could move about 22 points with other tasks."
+                  "**About 22 points.** This task’s 67% and the others’ 0% average 22%; other tasks could move it that far."
                 ]
               ]
             }
@@ -5660,7 +5660,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k trials passes, **pass^k** whether all k do. A run **out of turns**, its model requests used up, counts as a failure.",
+      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k trials passes, **pass^k** whether all k do.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5762,7 +5762,7 @@
               "**Tool error.** The refused write raised OSError."
             ],
             [
-              "4 · export_pdf needs reportlab, which is not installed",
+              "4 · Its export_pdf tool needs reportlab, which is not installed",
               "**Not passed**",
               "**Tool error.** The missing module raised ModuleNotFoundError."
             ],
@@ -5963,7 +5963,7 @@
         },
         {
           "title": "The tests are the grader’s",
-          "text": "A change to **any** test file is **dropped**, and the grader reads no result file from the workspace, such as results.json. SWE-bench, by contrast, restores only the test files its hidden tests change, so an edit to any other stays in."
+          "text": "A change to **any** test file is **dropped**, and the grader reads no result file from the workspace, such as results.json. SWE-bench, by contrast, resets only the test files its hidden tests change; an edit to any other test file stays in."
         },
         {
           "title": "Read the diff too",
@@ -6139,7 +6139,7 @@
         "examples/65_final_state.py::July.observe",
         "examples/65_final_state.py::checks"
       ],
-      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` is the getter and `checks` the grader. The runtime’s `run_eval` calls `prepare` before each run, and `observe` and the grader after it.",
+      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` is the getter and `checks` is the grader. The runtime’s `run_eval` calls `prepare` before each run, and `observe` and the grader after it.",
       "codeSteps": {
         "Draw": [
           "self.amounts = draw(trial)",
@@ -6208,7 +6208,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A guessed cap is **not sent to the model**, so the answer may run past it. Usage above a reservation is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
+          "text": "A guessed cap is **not sent to the model**, so the response may run past it. Usage above a reservation is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "The ledger and the bill",
@@ -6605,7 +6605,7 @@
           "figure": "queue-run",
           "text": [
             "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
-            "It merges onto **a branch of its own**, `queue`, in **the queue’s worktree**: git checks a branch out in one worktree at a time, and `main` is checked out in Kim’s. `main` moves only when Kim runs `git merge --ff-only queue`.",
+            "Git lets a branch be checked out in only one worktree, and `main` is checked out in Kim’s, so the queue merges onto **a branch of its own**, `queue`, in **a worktree of its own**. `main` moves only when Kim runs `git merge --ff-only queue`.",
             "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
             "Then the branch is **merged** in the queue’s worktree, and Kim’s **check** runs there on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
@@ -6707,7 +6707,7 @@
         {
           "kind": "sketch",
           "figure": "ask-ways",
-          "text": "The model needs a command it can call from inside its harness. The orchestrator offers the same one two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line to one file**, where whoever answers finds every question."
+          "text": "The model needs a command it can call from inside its harness. The orchestrator offers that command two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line to one file**, where whoever answers finds every question."
         },
         {
           "kind": "sketch",
@@ -6937,11 +6937,11 @@
             ],
             [
               "Search split",
-              "**Three arithmetic tasks.** The reflection, a model request that proposes a rewrite, reads their failed trials."
+              "**Three of five tasks.** The reflection, a model request that proposes a rewrite, reads their failed trials."
             ],
             [
               "Held-out split",
-              "**Two more tasks.** The reflection never reads them, but they decide every round."
+              "**The other two.** The reflection never reads them, but they decide every round."
             ],
             [
               "The rule",
@@ -7091,7 +7091,8 @@
             {
               "label": "What it never read",
               "lines": [
-                "The June trial. It answered “Saved.” to a folder that **refused the write**, so it failed."
+                "The June trial. It answered “Saved.” to a folder that **refused the write**, so it failed.",
+                "The third trial, **July meals**, which also passed: it gives a second draft, meals-total."
               ]
             }
           ],
@@ -7128,7 +7129,7 @@
       "concepts": [
         {
           "title": "Verify, then add",
-          "text": "[Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once **self-verification** says the task is done. Here the folder decides, not the model."
+          "text": "[Voyager](https://arxiv.org/abs/2305.16291), a Minecraft agent that keeps its skills as programs, adds one to its skill library only once **self-verification** says the task is done. Here the folder decides, not the model."
         }
       ],
       "source": "agent/ext/improve/experience.py",
@@ -7208,7 +7209,7 @@
           "title": "One request, one candidate",
           "parts": [
             {
-              "label": "The model’s answer: c4 rates an upload as best fit does, minus 1 when the scan would leave a gap under 1.6 MB; this diff raises that limit to 2 MB",
+              "label": "The model’s reply: c4 rates an upload as best fit does, minus 1 when the scan would leave a gap under 1.6 MB; this diff raises that limit to 2 MB",
               "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
               "language": "python"
             },
@@ -7823,15 +7824,15 @@
       "concepts": [
         {
           "title": "Nothing the program says about itself",
-          "text": "The grader reads **only what the run printed**, and checks every number from its own copy of the instances. Whatever runs in the program’s process belongs to the program."
+          "text": "The grader reads **only what the run printed**, and checks every number from its own copy of the instances. A check run inside the program’s process could be changed by the program, so the grader runs outside it."
         },
         {
           "title": "Exact, or exploited",
-          "text": "A loose check is room to cheat: scored by numerical integration, AlphaEvolve “always eventually figured out a way to cheat” ([Georgiev et al.](https://arxiv.org/abs/2511.02864), Problem 6.6). With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
+          "text": "A loose check is room to cheat. **AlphaEvolve**, Google DeepMind’s search that evolves programs with LLMs, was scored by numerical integration on one problem and “always eventually figured out a way to cheat” ([Georgiev et al.](https://arxiv.org/abs/2511.02864), Problem 6.6). With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
         },
         {
           "title": "A fixture tests the search",
-          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. With tokens matched and scorer exploits removed, evolution led by 5% or less on 12 of the 15 task–method pairs [Oved et al.](https://arxiv.org/abs/2610.23977) replayed."
+          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. When [Oved et al.](https://arxiv.org/abs/2610.23977) replayed 15 task–method pairs with tokens matched and scorer exploits removed, evolution’s lead over independent sampling was 5% or less on 12."
         }
       ],
       "source": "agent/ext/improve/evolve.py",
@@ -7961,7 +7962,7 @@
         },
         {
           "title": "Score over candidates",
-          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the rule of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) (DGM), a coding agent that edits its own code. So a weaker parent is still drawn now and then: c0, at 4 of 10, gave c6, which led to c8 at 10."
+          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates already made from it)**, is a simpler form of the rule of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) (DGM), a coding agent that edits its own code. So a weaker parent is still drawn now and then: c0, at 4 of 10, gave c6, which led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",

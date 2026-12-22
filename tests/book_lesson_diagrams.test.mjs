@@ -37,7 +37,7 @@ test("lessons with resources render their readings and diagrams", () => {
   }
   const score = lessonResourcesMarkup(readings.find(lesson => lesson.id === "eval"));
   assert.match(score,
-    /<dt>Across tasks · standard error<\/dt><dd><strong class="cell-lead">Needs several tasks<\/strong>/);
+    /<dt>Across tasks · standard error<\/dt><dd><strong class="cell-lead">About 22 points<\/strong>/);
   assert.match(score, /<tfoot class="is-conclusion">[\s\S]*2 passed<\/strong> out of <strong>3 scored/);
   assert.doesNotMatch(score, /data-tw|data-player/);
   const program = lessonResourcesMarkup(readings.find(lesson => lesson.id === "program"));
