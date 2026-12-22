@@ -787,14 +787,18 @@
   background: var(--accent);
 }
 /* The comparison is a step of the plan, as the reads are: the same neutral surface, outlined, not an outside system. */
+/* Its name and status stand at the top in every frame and its detail, which comes and goes, under them, so neither
+   moves as a detail shows or fades: a refusal fading out never has the name laid over it. The box holds the tallest
+   detail, a refusal on two lines as on a phone, so it never grows. */
 .plan-comparison {
   min-height: 136px;
-  padding: 16px 20px;
+  align-content: start;
+  padding: 24px 20px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
 }
-.plan-comparison .diagram-detail { color: var(--status-ink); font-size: var(--text-lg); }
+.plan-comparison .diagram-detail { order: 1; color: var(--status-ink); font-size: var(--text-lg); }
 /* A refusal is the runtime's own error, so it is set as code, at the size of the figure's other words. */
 .plan-comparison[data-tone="bad"] .diagram-detail { font: 400 var(--text-sm) / 1.4 var(--mono); }
 

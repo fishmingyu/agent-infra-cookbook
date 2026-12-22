@@ -2298,7 +2298,7 @@ const BOARD = { lea: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 2
   app: [20, 340, 1000, 72] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
 const SHEET = { lea: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
-  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 216] };
 // The app is not part of the board's work until Bo starts again, so the stages before it do without it.
 const NO_APP = ["app"];
 const coordination = {

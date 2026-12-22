@@ -255,7 +255,45 @@ export function mountLessonDiagram(root, id) {
   const linkNodes = [...el.querySelectorAll("[data-link]")];
   const playhead = el.querySelector(".diagram-time-cursor");
   const ticks = [...el.querySelectorAll("[data-diagram-tick]")];
-  const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion);
+  // Where the view's glide (follow, followCells) leaves the scroller, while one is under way, so a pill is planned in
+  // what will show of the scene and off the words that stand still on the screen as the scene scrolls under them
+  // (`ahead`): `shift(holder)`, how far right of where it stands now, in the page's pixels, `holder` will stand once the
+  // view has scrolled (left where it is less than 0), where it is in a block pinned to the view's left edge
+  // (lesson-diagrams.css): a lane's or a group's name, 12px in from the card's edge; a bar's name and status, at the
+  // left fade, a wide bar's always and another's while what shows of the bar holds them (pinWords); and Agent Teams'
+  // Board and Handoffs' places, at the card's edge. `view()` is what will show of the scene then between its fades, in
+  // the page's pixels as the scene stands now, or null where the view stands still.
+  let glideTo = null;
+  const gliding = () => glideTo === null ? 0 : glideTo - scroller.scrollLeft;
+  const PINNED = ".schedule-bar:not(.schedule-queue) > :is(.diagram-name, .diagram-status), "
+    + ":is(.diagram-axis, .diagram-lane, .schedule-group) > .diagram-name, :is(.team-board, .hand-runtime)";
+  const ahead = {
+    shift(holder) {
+      const by = gliding();
+      const block = by ? holder.closest(PINNED) : null;
+      if (!block) return 0;
+      const port = scroller.getBoundingClientRect().left, style = getComputedStyle(block);
+      const holds = block.parentElement, room = holds.getBoundingClientRect(), own = block.getBoundingClientRect();
+      // Where the block stands when nothing pins it, and the furthest right what holds it lets a pin take it.
+      const start = room.left + parseFloat(getComputedStyle(holds).paddingLeft) + parseFloat(style.marginLeft);
+      const end = Math.max(start, room.right - parseFloat(getComputedStyle(holds).paddingRight) - own.width);
+      let pin = style.position === "sticky" ? parseFloat(style.left) : null;
+      if (holds.matches(".schedule-bar:not(.is-wide)")) {
+        const parts = [...holds.querySelectorAll(":scope > :is(.diagram-name, .diagram-status)")];
+        const kept = glideTo > 1 && holdsWords(room.right, port + EDGE_FADE + by, parts.map(part => part.scrollWidth));
+        pin = kept ? EDGE_FADE : null;
+      }
+      if (pin === null) return style.position === "sticky" ? start - own.left : 0;
+      return Math.min(end, Math.max(start, port + pin + by)) - own.left;
+    },
+    view() {
+      const by = gliding();
+      if (!by) return null;
+      const box = scroller.getBoundingClientRect();
+      return new DOMRect(box.left + by + EDGE_FADE, box.top, box.width - 2 * EDGE_FADE, box.height);
+    },
+  };
+  const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion, ahead);
   let position = positions.get(id) ?? 0;
   let timer = null;
   let dueAt = 0;
@@ -395,6 +433,7 @@ export function mountLessonDiagram(root, id) {
   // wider than the view keeps its own words in view, so it is left out.
   function follow(time) {
     const scroller = el.querySelector(".lesson-diagram-scroll");
+    glideTo = null;
     if (fitted < 0 || scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const guides = playhead.parentElement.getBoundingClientRect(), view = scroller.getBoundingClientRect();
     const bars = current.changed.map(key => cellNodes.get(key))
@@ -409,8 +448,10 @@ export function mountLessonDiagram(root, id) {
     const left = clockFocus({ clock: guides.left + time / diagram.columns * guides.width, bars },
       { left: view.left, width: view.width });
     if (left === null) return;
-    scroller.scrollTo({ left: scroller.scrollLeft + left - view.left,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!instant) glideTo = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth,
+      scroller.scrollLeft + left - view.left));
+    scroller.scrollTo({ left: scroller.scrollLeft + left - view.left, behavior: instant ? "instant" : "smooth" });
   }
 
   // A schedule's frame that names the bars it ends on (`names`), as Resolved's "so no test is flaky: draft 2 is valid"
@@ -494,6 +535,7 @@ export function mountLessonDiagram(root, id) {
   let stopPan = () => {};
   function followCells(after, mode) {
     stopPan();
+    glideTo = null;
     const scroller = el.querySelector(".lesson-diagram-scroll");
     if (scroller.scrollWidth <= scroller.clientWidth + 1) return null;
     const view = scroller.getBoundingClientRect();
@@ -547,6 +589,7 @@ export function mountLessonDiagram(root, id) {
             stops: [[wait, target]] });
         } };
       }
+      if (!instant) glideTo = target;
       scroller.scrollTo({ left: target, behavior: instant ? "instant" : "smooth" });
       return null;
     }
