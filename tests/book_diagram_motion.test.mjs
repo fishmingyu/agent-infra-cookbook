@@ -287,13 +287,19 @@ test("in Agent Teams one pill at most travels a step, by its own column or the l
     const [move] = plan.transfers;
     if (move) {
       // A pill keeps to its own column: down (or up) it, to a task on the Board or a row of the same member; or, by
-      // the lane under the mailboxes, to another member's mailbox, the last place in that column, so it crosses
-      // nobody's rows.
+      // the lane under the mailboxes, to another member's mailbox, the last place in that column, or on through it
+      // to the row it makes in that member's Session, the newest there, so it crosses nobody's rows.
       const [from, to] = [member(move.from), member(move.to)];
       if (move.path === "column") assert.ok(from === to || from === null || to === null, `${where}: ${move.from} → ${move.to}`);
       else {
         assert.equal(move.path, "lane", where);
-        assert.ok(from && to && from !== to && cells.get(move.to).kind === "mail", `${where}: ${move.from} → ${move.to}`);
+        assert.ok(from && to && from !== to, `${where}: ${move.from} → ${move.to}`);
+        if (cells.get(move.to).kind !== "mail") {
+          assert.ok(after.then.includes(move.to), `${where}: ${move.to} is not what the pill makes`);
+          const rows = diagram.cells.filter(cell => cell.member === to && cell.kind !== "mail");
+          const below = rows.slice(rows.findIndex(cell => cell.id === move.to) + 1);
+          assert.ok(below.every(cell => after.cells[cell.id].tone === "idle"), `${where}: a row stands under ${move.to}`);
+        }
       }
       // Its source changes first; everything else it causes changes as it lands, or a stagger after. Only the mark of
       // the step before, a row's new fill settling, goes as the step starts.

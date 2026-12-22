@@ -546,8 +546,9 @@ export function mountFlowMotion(root) {
         crossfade(tag.querySelector("[data-flow-tag-word]"), snapshot.tag.word, wait);
       }
     }
-    // The sentence says what is happening now: it cross-fades as the frame begins.
-    crossfade(caption, snapshot.caption, wait);
+    // The sentence says what is happening now: as the frame begins the old one fades out, then the new one in, so
+    // two sentences never share the line.
+    crossfade(caption, snapshot.caption, wait, { apart: true });
     return plan.end;
   }
 

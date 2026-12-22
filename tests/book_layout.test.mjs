@@ -595,7 +595,7 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   assert.ok(held.things[kim.move.key].depart >= MOTION.travel);
   const motion = read("flow-motion.mjs");
   assert.match(motion, /const wait = plan\.wait \?\? 0;/);
-  assert.match(motion, /crossfade\(caption, snapshot\.caption, wait\);/);
+  assert.match(motion, /crossfade\(caption, snapshot\.caption, wait, \{ apart: true \}\);/);
   assert.match(read("flow.mjs"), /return motion\.enter\(deferPlan\(own, wait\), snapshot\);/);
   // The glide eases from where the view stands to where the pill sets off, on the travel easing, a little each frame,
   // and only then goes with the pill; it keeps its time on the figure, so Pause holds it.

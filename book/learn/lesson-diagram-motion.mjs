@@ -68,7 +68,8 @@ export function motionPlan(before, after, diagram, mode = "play", slots = []) {
       // Pills that leave one place together set off a little apart, so each is seen.
       const twins = after.transfers.slice(0, index).filter(other => other.from === move.from).length;
       const depart = after.sequence ? leave : base + lead + twins * MOTION.stagger;
-      const land = depart + Math.round(travelMs(move) * LANDS);
+      // What it carries shows once it has gone, so the place it reaches never shows its new words under it.
+      const land = depart + travelMs(move);
       transfers.push({ ...move, depart, land });
       // In a sequence the next pill leaves once this one's change has shown, or `gap` later, where the view must go
       // from one to the next between them, as on a phone (followCells).

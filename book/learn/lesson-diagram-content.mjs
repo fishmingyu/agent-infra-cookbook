@@ -591,7 +591,7 @@ export const lessonDiagrams = {
         }, { cascade: [["checker"], ["drafter"]] }),
         frame("The checker’s answer reaches the lead as an **idle notice** and **wakes the lead**, whose runs take no slot.", {
           "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
-        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-1", "lead"],
+        }, { transfers: [byLane("checker", "lead-heard-1", "idle notice")], then: ["lead-heard-1", "lead"],
           cascade: [["lead-heard-1"], ["lead"]] }),
         frame("The lead has nothing to do yet. It answers **“Waiting for the team.”** and waits for mail again.", {
           "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
@@ -615,7 +615,7 @@ export const lessonDiagrams = {
         }, { cascade: [["drafter"], ["checker"]] }),
         frame("The drafter’s answer **wakes the lead** the same way, as an idle notice.", {
           "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
-        }, { transfers: [byLane("drafter", "lead-mail", "idle notice")], then: ["lead-heard-2", "lead"],
+        }, { transfers: [byLane("drafter", "lead-heard-2", "idle notice")], then: ["lead-heard-2", "lead"],
           cascade: [["lead-heard-2"], ["lead"]] }),
         frame("The totals have not come, so the lead again answers **“Waiting for the team.”**", {
           "lead-heard-2": shown(), "lead-said-2": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
@@ -637,7 +637,7 @@ export const lessonDiagrams = {
         }, { transfers: [down("checker", "t3", "publish T3")] }),
         frame("The checker goes idle, and its notice wakes the lead with **Totals check: 1050**.", {
           checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"), lead: state("Running", "active", ""),
-        }, { transfers: [byLane("checker", "lead-mail", "idle notice")], then: ["lead-heard-3", "lead"],
+        }, { transfers: [byLane("checker", "lead-heard-3", "idle notice")], then: ["lead-heard-3", "lead"],
           cascade: [["lead-heard-3"], ["lead"]] }),
         frame("The lead **shuts both teammates down**.", {
           lead: state("Running", "active", "shutdown_teammate × 2"), "lead-heard-3": shown(),
@@ -651,8 +651,8 @@ export const lessonDiagrams = {
   // examples/52_handoffs.py, request by request: one conversation, three roles, and the active role in the handoffs
   // extension's state. Each request carries the active role's section and offers its tools over the same history; a
   // transfer is a tool call, and the role changes only once its whole batch is saved, with the state, so the second
-  // question starts with policy. One pill travels a step: the reply's call or answer, down its role's column into
-  // the reply. tests/book_multi_agent_examples.test.mjs runs the example and compares.
+  // question starts with policy. One pill travels a step: the reply's call, from the tool it calls, or its answer,
+  // from the role, down the role's column into the reply. tests/book_multi_agent_examples.test.mjs runs the example and compares.
   handoffs: {
     title: "One Conversation Passed From Role to Role",
     cells: [
@@ -676,7 +676,7 @@ export const lessonDiagrams = {
       stage("Hand it on",
         frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
           "call-1": state("Running", "active", ""),
-        }, { transfers: [down("triage", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
+        }, { transfers: [down("triage-transfer_to_policy", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
         frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
@@ -687,7 +687,7 @@ export const lessonDiagrams = {
         }),
         frame("Policy calls **read_policy**, which only it has.", {
           "call-2": state("Saved", "ok", "→ hotel refunds need an itemized receipt, and a card statement is not one"),
-        }, { transfers: [down("policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
+        }, { transfers: [down("policy-read_policy", "call-2", "read_policy(\"hotel\")")], then: ["call-2"] }),
         frame("No transfer in that batch, so policy stays. In **request 3** it answers you itself.", {
           request: asked(3, "policy", 6), "call-2": state("", "idle", ""), "answer-1": state("Answered", "ok", ""),
         }, { transfers: [down("policy", "answer-1", "answer")], then: ["answer-1"] })),
@@ -698,7 +698,7 @@ export const lessonDiagrams = {
         }, { cascade: [["you"], ["answer-1"], ["request"]] }),
         frame("The report is writer’s work, so policy calls **transfer_to_writer**.", {
           "call-3": state("Running", "active", ""),
-        }, { transfers: [down("policy", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
+        }, { transfers: [down("policy-transfer_to_writer", "call-3", "transfer_to_writer()")], then: ["call-3"] }),
         frame("Once that batch is saved, with the state, **writer is active**.", {
           "call-3": state("Saved", "ok", "→ {\"from\": \"policy\", \"to\": \"writer\"}"), state: state("writer", "active"),
           ...activeRole("writer"),
@@ -706,7 +706,7 @@ export const lessonDiagrams = {
         frame("**Request 5** offers writer’s tools. Writer adds policy’s answer, read from the history, to the report.", {
           request: asked(5, "writer", 10), "call-3": state("", "idle", ""),
           "call-4": state("Saved", "ok", "→ {\"month\": \"July\", \"lines\": 1}"),
-        }, { transfers: [down("writer", "call-4", "add_to_draft(…)")], then: ["call-4"] }),
+        }, { transfers: [down("writer-add_to_draft", "call-4", "add_to_draft(…)")], then: ["call-4"] }),
         frame("In **request 6** writer answers you: the line is in the July report.", {
           request: asked(6, "writer", 12), "call-4": state("", "idle", ""), "answer-2": state("Answered", "ok", ""),
         }, { transfers: [down("writer", "answer-2", "answer")], then: ["answer-2"] })),
