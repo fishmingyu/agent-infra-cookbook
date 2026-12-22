@@ -1011,7 +1011,9 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 }
 
 /* A change of theme lands in one frame (app.mjs). */
-.is-switching-theme, .is-switching-theme *, .is-switching-theme *::before, .is-switching-theme *::after { transition: none !important; }
+.is-switching-theme, .is-switching-theme *, .is-switching-theme *::before, .is-switching-theme *::after {
+  transition: none !important;
+}
 
 /* A control held down takes the press wash at once and loses it on release; it neither moves nor grows. The wash is a
    layer over the control's own fill, so a plain button, a link row and Play all darken the same way. */
@@ -1076,7 +1078,9 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
 /* The lesson's part, then the lessons before and after it: two quiet square buttons as tall as the part. */
 /* The part and the buttons stand on the title's line, centered on it. */
-.lesson-head-actions { display: flex; flex: none; align-items: center; gap: 6px; min-height: calc(var(--text-2xl) * 1.2); }
+.lesson-head-actions {
+  display: flex; flex: none; align-items: center; gap: 6px; min-height: calc(var(--text-2xl) * 1.2);
+}
 .lesson-steps { display: flex; gap: 4px; }
 .lesson-step {
   display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong);
@@ -1494,7 +1498,8 @@ details.nav-group > summary .icon {
     details.nav-group::details-content {
       block-size: 0;
       overflow: clip;
-      transition: block-size var(--motion-fade) var(--motion-ease), content-visibility var(--motion-fade) allow-discrete;
+      transition: block-size var(--motion-fade) var(--motion-ease),
+        content-visibility var(--motion-fade) allow-discrete;
     }
     details.nav-group[open]::details-content { block-size: auto; }
     .sidebar.is-settling details.nav-group::details-content { transition: none; }

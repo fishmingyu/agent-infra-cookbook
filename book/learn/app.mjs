@@ -36,7 +36,8 @@ const THEME = "agent-lab-theme-v1";
 const paths = {
   arrow: "M4 8h12m-5-5 5 5-5 5",
   back: "M12 8H4m5-5-5 5 5 5",
-  copy: "M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z",
+  copy: "M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"
+    + "M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z",
   external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
   search: "m11 11 4 4M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
   book: "M8 3C5 1 3 2 1 3v11c2-1 4-2 7 0m0-11c3-2 5-1 7 0v11c-2-1-4-2-7 0V3Z",
@@ -666,7 +667,8 @@ function render(focus = true) {
     ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   const topbar = header(route.id && coursePages().find((lesson) => lesson.id === route.id));
-  const page = route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
+  const page = route.id === "request" ? requestMarkup
+    : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
   // The sidebar stays drawn while the reader's progress is the same, so a switch lays out the new page alone and the
   // sidebar keeps its scroll; only which link is current, and which stages are open, change on it.
   const side = app.querySelector(".sidebar");
@@ -830,7 +832,8 @@ function search(query = "") {
               html`<a href="#/lesson/${lesson.id}/0" data-action="search-result" role="option"
                 id="search-result-${index}" aria-selected="false" tabindex="-1"
                 ><span class="search-number">${lessonNumber(coursePages(), lesson)}</span
-                ><span class="search-words"><strong>${escape(lesson.title)}</strong><small>${summaryOf(lesson)}</small></span
+                ><span class="search-words"><strong>${escape(lesson.title)}</strong
+                ><small>${summaryOf(lesson)}</small></span
                 >${icon("arrow")}</a
               >`,
           )
@@ -909,7 +912,8 @@ document.addEventListener("click", (event) => {
     // The whole page changes theme in one frame: no color eases from the old theme while the rest has changed.
     document.documentElement.classList.add("is-switching-theme");
     document.documentElement.dataset.theme = theme;
-    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("is-switching-theme")));
+    const settled = () => document.documentElement.classList.remove("is-switching-theme");
+    requestAnimationFrame(() => requestAnimationFrame(settled));
     try {
       localStorage.setItem(THEME, JSON.stringify(theme));
     } catch {
@@ -990,7 +994,8 @@ function setMenu(open, { focus = true } = {}) {
   const current = sidebar.querySelector('[aria-current="page"]') ?? sidebar.querySelector("a[href]");
   // The drawer opens on the current lesson, in the middle of the list, clear of the fade at the list's foot.
   if (open && current) {
-    const nav = sidebar.querySelector(".lesson-nav"), link = current.getBoundingClientRect(), box = nav.getBoundingClientRect();
+    const nav = sidebar.querySelector(".lesson-nav");
+    const link = current.getBoundingClientRect(), box = nav.getBoundingClientRect();
     nav.scrollTop += link.top - box.top - (box.height - link.height) / 2;
   }
   if (open) current?.focus({ preventScroll: true });
