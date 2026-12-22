@@ -9,11 +9,11 @@ export const FRAME_MS = 1850;
 // How long one unit of the figure's time axis plays.
 export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTION.unit);
 
-// How long a pill takes on its way: `travel`, and half again for one that goes by the lane between two places (down,
-// across and up), so its speed stays near a straight trip's. A transfer's `path` says how it goes: none, straight from
+// How long a pill takes on its way: 1.45 times `travel`, as a flow figure's shortest trip, and half again
+// for one that goes by the lane between two places (down, across and up), so its speed stays near a straight trip's. A transfer's `path` says how it goes: none, straight from
 // where it leaves to where it lands; "column", straight down or up its own column; "lane", down its column to the
 // scene's lane, along the lane and up the column it goes to (Agent Teams).
-export const travelMs = move => Math.round(MOTION.travel * (move.path === "lane" ? 1.5 : 1));
+export const travelMs = move => Math.round(MOTION.travel * 1.45 * (move.path === "lane" ? 1.5 : 1));
 
 const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail === b.detail
   && (a.elapsed ?? 0) === (b.elapsed ?? 0) && a.coverage === b.coverage;
@@ -231,9 +231,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     const when = share => 0.14 + (LANDS - 0.14) * (share - 0.05) / 0.93;
     animate(token, [
       { ...pose(0, 0), offset: 0, easing: MOTION.fadeEase },
-      { ...pose(0.05, 1), offset: 0.14, easing: corners.length ? "cubic-bezier(0.32, 0, 1, 1)" : MOTION.travelEase },
+      { ...pose(0.05, 1), offset: 0.14, easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
       ...corners.map((share, i) => ({ ...pose(share, 1), offset: when(share),
-        easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.22, 1)" : "linear" })),
+        easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.58, 1)" : "linear" })),
       { ...pose(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
       { ...pose(1, 0), offset: 1 },
     ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
@@ -282,10 +282,10 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     // Each leg keeps its own easing, so the pill is in the air for the planned time and lands when the plan says.
     animate(token, [
       { ...travel(0, 0), offset: 0, easing: MOTION.fadeEase },
-      { ...travel(0.05, 1), offset: 0.14, easing: MOTION.travelEase },
+      { ...travel(0.05, 1), offset: 0.14, easing: MOTION.flightEase },
       { ...travel(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
       { ...travel(1, 0), offset: 1 },
-    ], MOTION.travel, { delay, easing: "linear", finish: () => token.remove() });
+    ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
   }
 
   // The plan of the last change entered, whose times a view that goes from move to move follows (`planned`).

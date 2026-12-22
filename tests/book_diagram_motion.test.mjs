@@ -415,11 +415,15 @@ test("in a flow figure what changes place travels, what appears or leaves fades 
       if (was.show && !now.show) assert.ok(["leave", "carry"].includes(item.kind), `${where} ${key}`);
       // Only a thing put out of sight at a place of its own comes out of there; any other fades in where it stands.
       if (item?.kind === "emerge") assert.ok(before.origins.includes(key), `${where} ${key}`);
+      // Every trip of a frame takes one time, set by its longest, and never less than 1.45 times `travel`.
       if (TRAVELS.includes(item?.kind)) {
-        assert.equal(item.land, item.depart + Math.round(MOTION.travel * LANDS), `${where} ${key}`);
-        assert.ok(item.depart + MOTION.travel <= plan.end, `${where} ${key}`);
+        assert.ok(item.duration >= MOTION.travel * 1.45 && item.duration <= MOTION.travel * 2.2, `${where} ${key}`);
+        assert.equal(item.land, item.depart + Math.round(item.duration * LANDS), `${where} ${key}`);
+        assert.ok(item.depart + item.duration <= plan.end, `${where} ${key}`);
       }
     }
+    const trips = Object.values(plan.things).filter(item => TRAVELS.includes(item.kind)).map(item => item.duration);
+    assert.ok(new Set(trips).size <= 1, `${where} one time for every trip`);
     // The frame's own motion is over before the next frame plays, so Play keeps the figure's pace.
     assert.ok(plan.end <= flowTimeline(id).frameMs, `${where} ends at ${plan.end}`);
   }

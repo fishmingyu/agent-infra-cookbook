@@ -5,7 +5,7 @@
 //
 // `planFlowMotion` says when each change moves, from two states of flow.mjs's `flowState`, without the page;
 // `mountFlowMotion` plays a plan on the figure with the Web Animations API, so Pause and a seek stop it anywhere.
-import { LANDS, MOTION, motionRunner } from "./figure-motion.mjs";
+import { FLYING, LANDS, MOTION, motionRunner, travelFor } from "./figure-motion.mjs";
 
 const TRAVELS = new Set(["travel", "emerge", "carry"]);
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -47,16 +47,19 @@ const along = ([[x1, y1], [x2, y2]], [x, y]) => {
   const off = Math.abs((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / length;
   return off <= 2 && share >= 0 && share <= 1 ? share : undefined;
 };
-// When a line that draws over `travel` reaches a share of its length, along its easing.
-const [EX1, EY1, EX2, EY2] = MOTION.travelEase.match(/[\d.]+/g).map(Number);
-const reaches = share => {
+// How far a thing goes, straight, and a line, along its corners: what sets how long each takes (travelFor).
+const distance = ([x1, y1], [x2, y2]) => Math.hypot(x2 - x1, y2 - y1);
+const laneLength = lane => { const [[x1, y1], [x2, y2]] = lineEnds(lane); return Math.abs(x2 - x1) + Math.abs(y2 - y1); };
+// When a line that draws over `duration` reaches a share of its length, along the flight's easing.
+const [EX1, EY1, EX2, EY2] = MOTION.flightEase.match(/[\d.]+/g).map(Number);
+const reaches = (share, duration) => {
   const curve = (s, a, b) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
   let [low, high] = [0, 1];
   for (let step = 0; step < 24; step++) {
     const mid = (low + high) / 2;
     if (curve(mid, EY1, EY2) < share) low = mid; else high = mid;
   }
-  return Math.round(MOTION.travel * curve((low + high) / 2, EX1, EX2));
+  return Math.round(duration * curve((low + high) / 2, EX1, EX2));
 };
 
 // When each change from `before` to `after` moves, in ms from the start. `boxes` are the scene's parts, each
@@ -99,12 +102,17 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     const source = holders(boxes, from)[0];
     return source !== undefined && changed.has(source) && !landsIn.has(source);
   }) ? MOTION.fade : 0;
+  // Every trip of a frame takes one time, set by its longest (travelFor), so what sets off together lands together and
+  // a long trip is never a flash.
+  const duration = travelFor(Math.max(0, ...moving.map(([, item]) => distance(item.from, item.to)),
+    ...lit.map(laneLength)));
   // Things that leave one place together set off a little apart, so each is seen.
   const left = [];
   for (const [, item] of moving) {
     const source = holders(boxes, item.from)[0] ?? item.from.join();
     item.depart = lead + left.filter(other => other === source).length * MOTION.stagger;
-    item.land = item.depart + Math.round(MOTION.travel * LANDS);
+    item.duration = duration;
+    item.land = item.depart + Math.round(item.duration * LANDS);
     left.push(source);
   }
   const draws = {};
@@ -119,7 +127,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
         .map(other => draws[other.id].land),
       ...moving.filter(([, item]) => holders(boxes, item.to).includes(source)).map(([, item]) => item.land)];
     const depart = Math.max(first, ...fed);
-    draws[lane.id] = { draw: true, depart, land: depart + Math.round(MOTION.travel * LANDS) };
+    draws[lane.id] = { draw: true, depart, duration, land: depart + Math.round(duration * LANDS) };
   }
   const arrivals = [...moving.map(([, item]) => item), ...lit.map(lane => ({ to: lineEnds(lane)[1], land: draws[lane.id].land }))];
   const landed = arrivals.length ? Math.max(...arrivals.map(item => item.land)) : 0;
@@ -145,7 +153,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     if (TRAVELS.has(item.kind)) {
       // A thing that changes its look on the way shows the new one when it lands.
       item.moment = item.land;
-      ends.push(item.depart + MOTION.travel, item.land + MOTION.fade);
+      ends.push(item.depart + item.duration, item.land + MOTION.fade);
     } else if (item.kind === "glide") {
       item.moment = 0;
       ends.push(MOTION.grow);
@@ -153,7 +161,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
       // A thing that leaves where something lands gives way as it arrives; one that appears or changes there is what
       // the arrival does. One that appears on a line that starts to draw appears as the line's tip reaches it.
       const line = item.kind === "appear" && lit.find(lane => laneEnds(lane) && along(laneEnds(lane), at) !== undefined);
-      const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at))
+      const arrival = line ? draws[line.id].depart + reaches(along(laneEnds(line), at), draws[line.id].duration)
         : effect(item.kind === "leave" ? before.things[key].at : at);
       item.moment = arrival === undefined ? 0 : item.kind === "leave" ? Math.max(0, arrival - MOTION.fade) : arrival;
       ends.push(item.moment + MOTION.fade);
@@ -162,7 +170,7 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
   const parts = Object.fromEntries(ids.map(id => [id, play && changed.has(id) ? landsFor(id) ?? 0 : 0]));
   for (const id of changed) ends.push(parts[id] + MOTION.fade);
   const lines = Object.fromEntries(lanes.filter(lane => lane.id).map(lane => [lane.id, draws[lane.id] ?? { moment: 0 }]));
-  for (const { depart } of Object.values(draws)) ends.push(depart + MOTION.travel);
+  for (const { depart, duration } of Object.values(draws)) ends.push(depart + duration);
   // A metric that counts what arrives changes as it lands.
   const metrics = landed;
   ends.push(metrics + MOTION.fade);
@@ -441,6 +449,17 @@ export function mountFlowMotion(root) {
     });
   }
 
+  // A thing on its way stands over every other, on its own ground where it has none, from when it sets off until it
+  // lands (FLYING), so it passes over rows and names and never mixes its words with theirs.
+  function fly(node, depart, duration) {
+    animate(node, FLYING, duration, { delay: depart, easing: "linear" });
+    const face = node.firstElementChild;
+    if (face && getComputedStyle(face).backgroundColor === "rgba(0, 0, 0, 0)") {
+      const ground = { backgroundColor: getComputedStyle(node).getPropertyValue("--surface").trim() || "white" };
+      animate(face, [ground, ground], duration, { delay: depart, easing: "linear" });
+    }
+  }
+
   function enter(plan, snapshot) {
     if (reduced.matches || plan.mode === "settle") return 0;
     // What a frame changes at its start waits with it while the view glides to it (deferPlan).
@@ -457,9 +476,10 @@ export function mountFlowMotion(root) {
         }
         continue;
       }
-      const { kind, depart = 0, land = 0, moment } = item;
+      const { kind, depart = 0, land = 0, moment, duration = MOTION.travel } = item;
+      if (kind === "travel" || kind === "emerge" || kind === "carry") fly(node, depart, duration);
       if (kind === "travel" || kind === "glide") {
-        const glide = kind === "travel" ? { to, duration: MOTION.travel, easing: MOTION.travelEase, delay: depart }
+        const glide = kind === "travel" ? { to, duration, easing: MOTION.flightEase, delay: depart }
           : { to, duration: MOTION.grow, easing: MOTION.ease, delay: 0 };
         animate(node, [{ transform: was.transform }, { transform: to }], glide.duration,
           { delay: glide.delay, easing: glide.easing });
@@ -471,17 +491,17 @@ export function mountFlowMotion(root) {
         // It fades in where it starts, travels, and takes its new look as it lands.
         animate(node, [
           { transform: was.transform, opacity: 0, offset: 0, easing: MOTION.fadeEase },
-          { transform: between(was.transform, to, 0.05), opacity, offset: 0.14, easing: MOTION.travelEase },
+          { transform: between(was.transform, to, 0.05), opacity, offset: 0.14, easing: MOTION.flightEase },
           { transform: to, opacity, offset: 1 },
-        ], MOTION.travel, { delay: depart, easing: "linear" });
+        ], duration, { delay: depart, easing: "linear" });
         if (item.look) restyle(node, was, land, { emerging: true });
       } else if (kind === "carry") {
         // It travels as it was, and fades as it arrives.
         animate(node, [
-          { transform: was.transform, opacity: was.opacity, offset: 0, easing: MOTION.travelEase },
+          { transform: was.transform, opacity: was.opacity, offset: 0, easing: MOTION.flightEase },
           { transform: between(was.transform, to, 0.98), opacity: was.opacity, offset: LANDS, easing: MOTION.fadeEase },
           { transform: to, opacity: 0, offset: 1 },
-        ], MOTION.travel, { delay: depart, easing: "linear" });
+        ], duration, { delay: depart, easing: "linear" });
       } else if (kind === "appear") {
         fadeIn(node, moment, opacity);
       } else if (kind === "leave") {
@@ -510,8 +530,8 @@ export function mountFlowMotion(root) {
       const was = snapshot.packets[index], now = shown(node), lane = plan.lanes[node.dataset.flowPacket];
       if (!was && now) {
         if (lane?.draw) {
-          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], MOTION.travel,
-            { delay: lane.depart, easing: MOTION.travelEase });
+          animate(node, [{ "--flow-progress": 0 }, { "--flow-progress": 1 }], lane.duration ?? MOTION.travel,
+            { delay: lane.depart, easing: MOTION.flightEase });
         } else fadeIn(node, wait);
       } else if (was && !now) fadeOut(node, wait);
     });

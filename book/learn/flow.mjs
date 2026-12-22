@@ -773,6 +773,7 @@ const SHAPE = "population: number";
 // for a call that does not fit, and takes the arguments of the one that does.
 const output = {
   title: "Two Ways to Make an Answer Fit a Schema",
+  frameMs: 1200,
   size: [970, 320],
   parts: [
     { id: "tools", label: "Tools", box: [20, 40, 180, 250], top: true, ports: true },
@@ -1445,7 +1446,7 @@ const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
-  frameMs: 1800,
+  frameMs: 2300,
   size: [1040, 614],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
   mirrors: { detailFirst: "context", detailSecond: "context", detailLater: "context", detailMemory: "memory" },
@@ -1647,7 +1648,7 @@ const skills = {
   title: "Thursday’s Review, Cancelled With the Calendar Skill",
   timeline: true,
   detail: true,
-  frameMs: 1800,
+  frameMs: 2300,
   size: [1040, 595],
   // Each panel magnifies a part of the overview: a row appears there as the line into that part lands.
   mirrors: { detailContext: "context", detailFiles: "files" },
