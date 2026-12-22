@@ -94,9 +94,9 @@ function loadingFilm({ cache = "kept" } = {}) {
     f.event("runtime", "archive starts · lists its tools", "The call wakes it, once, however many calls need it at the same time.", { line: 8 });
     f.event("runtime", "find_receipt: same as the cached definition", "Name, description, schema and annotations are compared. A difference refuses the call unsent.", { line: 8 });
   }
-  f.event("tool", `→ ${LOADING.reply}`, "The archive server’s answer, from a real process.", { ...call("find_receipt"), line: 6 });
+  f.event("tool", `→ ${LOADING.reply}`, "find_receipt’s result, from the archive server’s own process.", { ...call("find_receipt"), line: 6 });
   ask(kept ? "archive runs now, and the request still offers the same four tools." : "The same four tools, the third request in a row.");
-  f.event("model", LOADING.answer, "The answer reads the archive server’s reply.", { size: "+1 msg", seen: true });
+  f.event("model", LOADING.answer, "The answer restates that result.", { size: "+1 msg", seen: true });
   return { id: "mcp-loading", code: LOADING_CODE, phases: f.phases };
 }
 

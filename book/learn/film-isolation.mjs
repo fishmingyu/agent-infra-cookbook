@@ -83,7 +83,7 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
 
   f.phase("The kernel", "Both print the machine’s release: each command is a process of the machine’s kernel, and a bug in it is a way out.");
   command("kernel", "kernel", [
-    "The order starts by asking which kernel answers.",
+    "The order starts by finding out which kernel answers.",
     bwrap ? "The machine’s kernel answers: namespaces and mounts change what it shows, not whose it is."
       : "A container is a process of the machine too: the same kernel, the same release.",
   ], 4);

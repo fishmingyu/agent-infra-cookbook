@@ -294,7 +294,7 @@ export const lessonDiagrams = {
           "serial-compare": state("Ends at 7", "ok"),
         }, { time: 7, during: "**Comparing the licenses**" })),
       stage("Two children",
-        frame("With **two children**, both reads start at 0, and the parent waits for the requests reader, the slower one.", {
+        frame("With **two children**, both reads start at 0, and the parent waits for the requests reader, which turns out to be the slower one.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
@@ -533,7 +533,7 @@ export const lessonDiagrams = {
           "request-4": state("Waits", "ok"), "request-4-wait": state(""),
           page: state("Delivered", "ok"), "request-5": state("Page"),
         }, { time: 10, during: "**The page** joins request 5.", transfers: [move("page", "request-5", "Page")] }),
-        frame("Request 5, with the page, **asks for the PDF**. The contacts finish at 11, while it runs, so they **wait for the next request**.", {
+        frame("Request 5, with the page, **asks for the PDF**. The contacts finish at 11, after request 5 was sent, so they **wait for the next request**.", {
           contacts: state("Ready", "quiet"), "contacts-wait": state("Queued"), "request-5": state("PDF", "ok"),
         }, { time: 12 })),
     ],
@@ -610,7 +610,7 @@ export const lessonDiagrams = {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter"), t2: state("Running", "active", "drafter"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2")], cascade: [["t1"], ["t2"]] }),
-        frame("It publishes **both sections**, travel 840 and meals 210, to the Board, which keeps them with the tasks. Each task completes in the same transaction as its section.", {
+        frame("It publishes **both sections**, travel 840 and meals 210, to the Board; each task completes in the same transaction as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
           t1: state("Completed", "ok", "drafter"), t2: state("Completed", "ok", "drafter"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
@@ -992,7 +992,7 @@ export const lessonDiagrams = {
     cells: isolationCells,
     stages: [
       stage("The page’s order",
-        frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: ask which kernel answers, then post her AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
+        frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: find out which kernel answers, then post her AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
           page: state("", "quiet"),
           ...Object.fromEntries(isolationLevels.flatMap(level => [
             [`${level.id}-head`, level.sandbox ? state("In this runtime", "ok") : state("Not in this runtime", "quiet")],
@@ -1174,11 +1174,11 @@ export const lessonDiagrams = {
           "request-2": state("find_receipt(41)", "ok"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
           transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
-        frame("Once started, archive lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
+        frame("Once started, archive lists find_receipt **as the cached list did**, so the call goes through. Its result joins request 3.", {
           "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
         }, { time: 5, during: "Now archive **starts and lists its tools**.",
           transfers: [move("lazy-start", "request-3", "Receipt 41")] }),
-        frame("Request 3 answers. Lazy paid **when needed**: one search, and one start for the call that needed it.", {
+        frame("The model answers in request 3. Lazy paid **when needed**: one search, and one start for the call that needed it.", {
           "request-3": state("Answered", "ok"),
         }, { time: 6, during: "The model **writes its answer**." }),
         // On a phone the clock stands at the axis's end; Play goes back to the two bars this sentence names.

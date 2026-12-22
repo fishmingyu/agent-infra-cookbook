@@ -2008,7 +2008,7 @@
       "concepts": [
         {
           "title": "A call can ask first",
-          "text": "Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer. The example trusts its server, so word_count, which only reads, runs at once, and shout asks first. The app also chooses which of a server’s tools to offer."
+          "text": "Each call asks the user before it runs, unless the app **trusts the server** and the server marks the tool read-only. The example trusts its server, which marks word_count read-only, so word_count runs at once; shout has no such mark, so it asks first. The next lesson, [Approval](#/lesson/safety/0), shows how a call waits for the user. The app also chooses which of a server’s tools to offer."
         },
         {
           "title": "Resources and prompts",
@@ -2180,7 +2180,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It also refuses `$( )`, backticks, `<( )` and `>( )`: each starts a program in the middle of a piece, and a rule that reads first words would miss it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and reads the first word of each piece as the program it starts. It refuses `$( )`, backticks, `<( )` and `>( )` outright: each starts a program in the middle of a piece, where no first word shows it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2547,7 +2547,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s `catalog.hook()`, a hook that runs before each request, finds those searches in the request’s messages, so if a [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` saves what was found in the Session **apart from the messages**, with the batch that found it, so compaction cannot drop it."
+          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. In this example, `catalog.hook()` looks for those searches in the messages of each request, so once [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` instead saves what each search found in the Session as a record of its own, **not a message**, with the batch that ran the search, so compaction cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -3066,7 +3066,7 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "Two ways to compare the licenses: the parent reads both itself, or two children read one each. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, the slower one, so the httpx reader’s answer comes as a **notice**.",
+          "text": "Two ways to compare the licenses: the parent reads both itself, or two children read one each. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, which turns out to be the slower one, so the httpx reader’s answer comes as a **notice**.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3367,7 +3367,7 @@
         {
           "kind": "specimen",
           "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. For each item it starts a child from `clerk`, a subagent the app defined, and gives it the call’s task with the item in place of `{item}`. The app gives each clerk **two model requests** at most.",
+          "text": "The parent calls **run_swarm** once. For each item it starts a clerk, a subagent the app defined, and gives it the call’s task with the item in place of `{item}`. The app gives each clerk **two model requests** at most.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",

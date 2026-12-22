@@ -375,7 +375,7 @@ test("in the figures of who holds state a pill at rest always stands inside a pa
   assert.equal(coordination[read].things.latest.at[1], lanes("coordination").fetch[1]);
   assert.ok(rests(coordination[read], "board"), "the Board reads the report");
   const answered = coordination.findIndex((state, n) => n > read && state.active.includes("bo-back"));
-  assert.ok(rests(coordination[answered], "bo"), "and answers Bo with it");
+  assert.ok(rests(coordination[answered], "bo"), "and returns it to Bo");
   // The app starts Bo's new run but hands on no revision: nothing rests in it.
   assert.ok(!coordination.some((state) => rests(state, "app")));
 });

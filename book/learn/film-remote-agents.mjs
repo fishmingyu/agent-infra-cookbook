@@ -64,7 +64,7 @@ function remoteFilm({ parent = "waits" } = {}) {
   f.event("model", "tool_calls · spawn_agent(policy)", "The same tool as for a local child, with the task in its own words.");
   state = short("TASK_STATE_SUBMITTED");
   there.push(f.segment("you", "task", 60));
-  f.event("runtime", "SendMessage · returnImmediately", "Every request carries A2A-Version: 1.0. The answer comes back at once, with the task’s id.", {
+  f.event("runtime", "SendMessage · returnImmediately", "Every request carries A2A-Version: 1.0. The reply comes back at once, with the task’s id.", {
     ...child("running", { tag: "agent-1" }),
     line: 1,
   });

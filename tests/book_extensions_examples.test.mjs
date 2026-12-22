@@ -211,13 +211,16 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   // The call the figure plays is the example's: word_count of four words.
   assert.match(out, /"content": "4"/);
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
-  // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
-  // it. The concept says so in its title. Approval is the next lesson, so the text says so and links it.
+  // A listed tool still needs approval unless the server is trusted and marks the tool read-only, as McpServer._adapt
+  // sets it. The concept says so in its title, and why shout asks: the example's server marks only word_count.
+  // Approval is the next lesson, so the text says so and links it.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
+  const marked = read("examples/mcp_server.py").match(/\{"name": "word_count"([\s\S]*?)\{"name": "shout"([\s\S]*?)\n\]/);
+  assert.ok(marked[1].includes('"annotations": {"readOnlyHint": True}') && !marked[2].includes("readOnlyHint"));
   const [concept, more] = lesson("mcp").concepts;
   assert.equal(concept.title, "A call can ask first");
   assert.match(concept.text,
-    /Each call is put to the user before it runs, unless the app \*\*trusts the server\*\* and the tool says it only reads: the next lesson, \[Approval\]\(#\/lesson\/safety\/0\), shows how the call waits for the user’s answer\./);
+    /Each call asks the user before it runs, unless the app \*\*trusts the server\*\* and the server marks the tool read-only\. The example trusts its server, which marks word_count read-only, so word_count runs at once; shout has no such mark, so it asks first\. The next lesson, \[Approval\]\(#\/lesson\/safety\/0\), shows how a call waits for the user\./);
   // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
   // concept says so, since the figure draws only tools.
   assert.match(out, /^resource: note:\/\/style /m);

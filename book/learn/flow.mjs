@@ -1725,7 +1725,7 @@ const markWords = (text, words) =>
 const promptMarking = (lines, words) => `<div class="flow-line is-block">${chip("system")}<span
   class="flow-said-lines">${lines.map((text) => `<span>${markWords(text, words)}</span>`).join("")}</span></div>`;
 const skills = {
-  title: "Thursday’s Review, Cancelled With the Calendar Skill",
+  title: "Thursday’s Review: One Skill Read, Two Left on Disk",
   timeline: true,
   detail: true,
   frameMs: 2300,
@@ -1827,7 +1827,7 @@ const skills = {
       frames: [
         { caption: "Loop sends the next request, now with the instructions.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "loaded"], loaded: { is: "" } },
-        { caption: "The model follows them: it searches first, then cancels that one event.",
+        { caption: "The model follows them: it searches for the event before changing it.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"],
           use: { show: true, is: "is-new" } },
         { caption: "The other two skills were never read.", active: ["files", "detailFiles", "expenses", "travel"],
@@ -2292,8 +2292,8 @@ const approvals = {
 // It publishes a draft only against the revision the draft started from, and completes the task in the same step; a
 // draft from an older revision is refused, and its worker keeps both the draft and the task, which stays running.
 // The metrics use the board's task statuses. The app starts a new run for Bo, and Bo reads revision 1 himself with
-// read_artifact: the Board reads the report and answers him, so that revision travels from the report through the
-// Board to Bo.
+// read_artifact: the Board reads the report and returns it to him as the call's result, so that revision travels
+// from the report through the Board to Bo.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
 const BOARD = { lea: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
   app: [20, 340, 1000, 72] };
@@ -2325,9 +2325,9 @@ const coordination = {
   lanes: [
     // An agent calls the Board's tools, publish_task and read_artifact, on its line; the Board writes the report.
     { id: "lea-submit", label: "call", y: 72, from: 270, to: 370 },
-    { id: "lea-back", label: "answer", y: 104, from: 370, to: 270 },
+    { id: "lea-back", label: "result", y: 104, from: 370, to: 270 },
     { id: "bo-submit", label: "call", y: 218, from: 270, to: 370 },
-    { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
+    { id: "bo-back", label: "result", y: 250, from: 370, to: 270 },
     { id: "publish", label: "write", y: 138, from: 670, to: 744 },
     { id: "fetch", label: "read", y: 200, from: 744, to: 670 },
     { id: "new-run", label: "new run", x: 145, from: 340, to: 296, labelAt: [184, 322], still: true, of: "app" },
@@ -2396,7 +2396,7 @@ const coordination = {
         { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },
-        { caption: "It answers Bo with revision 1, which holds the introduction.", latest: { at: SHEET.read }, active: ["bo-back"] },
+        { caption: "The Board returns revision 1 to Bo; it holds the introduction.", latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo adds the appendix to revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo publishes it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
