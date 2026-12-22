@@ -516,10 +516,10 @@ test("the approval figure refuses one command, lets one through, and shows what 
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
   // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call. The
-  // sandbox is two lessons on, so the sentence says none bounds it yet.
+  // sandbox is two lessons on, so the sentence names it not yet and says nothing else limits the command.
   assert.ok(refuse.some((state) => state.things.rejected.show));
   assert.ok(refuse.some((state) =>
-    /^run_command asks about every call here: no sandbox bounds it yet\./.test(state.caption)));
+    /^run_command asks about every call: nothing else limits a command yet\./.test(state.caption)));
   // The rejection goes back into the Loop and stays there, in sight, as the model is told.
   const told = refuse.at(-1).things.rejected, loop = box("loop");
   assert.ok(told.show && told.at[0] > loop[0] && told.at[0] < loop[0] + loop[2], "the Loop holds the rejection");
@@ -594,8 +594,9 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way. The
   // tool it names, by the name Tools holds it by, lights as it is made; MCP Client takes the server's name off
   // before it sends the call on, so the server gets it by its own name.
-  assert.deepEqual(xs(frames(1), "call"), [186, 629, 629]);
-  // From the client the call goes on, in one step, over the transport into the server, which lights as it lands.
+  assert.deepEqual(xs(frames(1), "call"), [186, 629, 629, 789]);
+  // From the client the call goes out on the transport, where its sentence says it is sent, and then into the server,
+  // which lights as it lands, as tools/list does; the count appears there, in the server, with its sentence.
   const sent = frames(1).findIndex((state, index) => index && !state.things.call.show && frames(1)[index - 1].things.call.show);
   assert.deepEqual([frames(1)[sent].things.call.at[0], frames(1)[sent].gate], [932, "server"]);
   assert.ok(frames(1)[1].active.includes("count") && frames(1)[1].things.call.is === "is-named");
@@ -603,8 +604,10 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   assert.equal(frames(1)[renamed].things.call.at[0], 629);
   assert.equal(frames(1)[renamed - 1].things.call.at[0], 629);
   assert.match(frames(1)[renamed].caption, /the server knows it as word_count/);
+  assert.match(frames(1)[sent].caption, /^The server counts four words/);
+  assert.ok(frames(1)[sent].things.result.show && !frames(1)[sent - 1].things.result.show);
   // The count comes back the same way and rests in the Loop, which now has it.
-  assert.deepEqual(xs(frames(1), "result"), [789, 629, 186, 79]);
+  assert.deepEqual(xs(frames(1), "result"), [932, 629, 186, 79]);
   // What a server changes later is a sentence after the figure, not a third stage.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });

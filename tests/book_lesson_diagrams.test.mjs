@@ -82,8 +82,11 @@ test("parallel work still waits for the last input and background results wait f
   // Async Tools, as examples/15_async_tools.py runs and prints it (book_extensions_examples.test.mjs compares the
   // two): style finishes while request 3 is out and waits for request 4; the contact lookup starts while the page is
   // still being read, and the page enters the request after it ends.
+  // A queued result's dashed line has no name, and reads Queued only from the frame that queues it.
+  assert.ok(["style-wait", "contacts-wait"].every(id => lessonDiagrams.async.cells.find(cell => cell.id === id).title === ""));
+  assert.equal(lessonDiagramState("async", 3).cells["style-wait"].status, "");
   const queued = lessonDiagramState("async", 4).cells;
-  assert.equal(queued.style.status, "Ready · queued");
+  assert.deepEqual([queued.style.status, queued["style-wait"].status], ["Ready", "Queued"]);
   assert.equal(queued.page.status, "Running");
   assert.equal(queued["request-4"].status, "");
   const lookup = lessonDiagramState("async", 5).cells;
@@ -91,7 +94,8 @@ test("parallel work still waits for the last input and background results wait f
   assert.deepEqual([lookup.contacts.status, lookup.page.status], ["Running", "Running"]);
   const moves = (frame) => lessonDiagramState("async", frame).transfers.map(({ from, to }) => [from, to]);
   assert.deepEqual([moves(3), moves(6), moves(7)], [[["sheet", "request-3"]], [["style", "request-4"]], [["page", "request-5"]]]);
-  assert.equal(lessonDiagramState("async", 8).cells.contacts.status, "Ready · queued");
+  assert.equal(lessonDiagramState("async", 7).cells["contacts-wait"].status, "");
+  assert.deepEqual(["contacts", "contacts-wait"].map(id => lessonDiagramState("async", 8).cells[id].status), ["Ready", "Queued"]);
   assert.equal(finalFrame("async").page.status, "Delivered");
 });
 
@@ -221,14 +225,23 @@ test("a message to an idle teammate waits in its mailbox for the run slot, then 
 test("a swarm's table and a handoff's role are requests drawn to scale", () => {
   const context = id => lessons.find(lesson => lesson.id === id).resources.find(block => block.kind === "context");
   const size = segments => segments.reduce((sum, [, units]) => sum + units, 0);
-  for (const id of ["swarm", "handoffs"]) for (const { rows } of context(id).groups) for (const [, segments, note] of rows)
-    assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`, id);
+  for (const { rows } of context("swarm").groups) for (const [, segments, note] of rows)
+    assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`, "swarm");
+  // Handoffs counts messages, as its example prints them: the system message, the base prompt and the role's section
+  // together, then one for each message of the history; each bar is as long as its count.
+  const counted = context("handoffs").groups[0].rows.map(([, segments, note]) => {
+    const messages = 1 + segments.slice(2).length;
+    assert.equal(note, `${messages} messages`);
+    return size(segments) / messages;
+  });
+  assert.equal(new Set(counted).size, 1, counted.join(", "));
+  assert.equal(context("handoffs").note, undefined, "the counts are the example's, so no note says otherwise");
   // The parent that reads all six carries every receipt; with a swarm it carries the table.
   const [alone, swarm] = context("swarm").groups.map(({ rows }) => size(rows[0][1]));
   assert.ok(swarm < alone / 4, `${swarm} / ${alone}`);
   // A handoff keeps the base prompt and the history; only the role's section and tools change.
   const rows = context("handoffs").groups[0].rows.map(([, segments]) => segments);
-  assert.deepEqual(rows.map(segments => segments[0][1]), [600, 600, 600]);
+  assert.deepEqual(rows.map(segments => segments[0][1]), [50, 50, 50]);
   assert.deepEqual(rows.map(segments => segments[1][0]), ["triage", "policy", "policy"]);
   rows.slice(1).forEach((segments, i) => assert.deepEqual(segments.slice(2, rows[i].length), rows[i].slice(2)));
 });

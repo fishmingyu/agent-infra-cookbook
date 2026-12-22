@@ -2168,7 +2168,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which can start a program the rule never sees. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule sees only the programs a command names. It refuses `$( )`, backticks and `<( )`, which can start a program it never sees. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2295,15 +2295,11 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written, as the note on `sh` below shows.",
       "concepts": [
         {
           "title": "Say where text came from",
           "text": "Claude’s API docs advise it, and Permissions does it here: **untrusted-data**, with the tool’s name. The model may still follow the text."
-        },
-        {
-          "title": "Keep untrusted text from the approver",
-          "text": "In Claude Code’s auto mode, a second model approves each action in the user’s place. It is shown no **tool results**, since hostile text enters there."
         },
         {
           "title": "Where untrusted text goes",
@@ -2422,7 +2418,7 @@
         },
         {
           "kind": "specimen",
-          "title": "Where the rates service’s key lives",
+          "title": "Where a command’s key is kept",
           "parts": [
             {
               "label": "In the sandbox’s environment",
@@ -2446,7 +2442,7 @@
               ]
             }
           ],
-          "text": "Say a command Ada runs for the July report calls **rates.example.org**, with a key in RATES_API_KEY. A sandbox that hides her files can still leak **a key handed to the command**; where the key is kept decides whether it can."
+          "text": "A sandbox that hides Ada’s files can still leak **a key handed to the command**. Say a command she runs for the July report calls **rates.example.org**, with a key in RATES_API_KEY: where the key is kept decides whether it can leak."
         }
       ],
       "minutes": 7,
@@ -2546,7 +2542,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "In this example a hook rereads what was found from the **find_tools results** in each request’s messages: a resumed Session still has them, but a new conversation, or a [compaction](#/lesson/compaction/0) that summarizes them away, means searching again. `python -m agent` keeps what was found in the catalog’s **own state**, saved in the Session with the batch that found it, so compaction cannot drop it."
+          "text": "In this example a hook rereads what was found from the **find_tools results** in each request’s messages. A resumed Session still has them, but a new conversation, or a [compaction](#/lesson/compaction/0) that summarizes them away, means searching again. `python -m agent` keeps what was found in the catalog’s **own state** instead. That state is saved in the Session with the batch that found it, so compaction cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -2807,6 +2803,10 @@
         {
           "title": "Calls in parallel",
           "text": "The figure’s model calls **one tool at a time**. One that calls tools **in parallel** asks for the three expenses in one request: three requests in place of five. Every row still enters Context; only the program keeps them out."
+        },
+        {
+          "title": "Code Mode",
+          "text": "Cloudflare’s **Code Mode** and the Claude API’s **programmatic tool calling** run the model’s TypeScript or Python in a sandbox instead; the chapter, under Go deeper, compares the three."
         }
       ],
       "source": "agent/ext/scale/program.py",
@@ -3042,9 +3042,30 @@
           "layout": "handoff"
         },
         {
+          "kind": "terms",
+          "title": "Where each history is kept",
+          "items": [
+            [
+              "A child’s history",
+              "**Its own Session.** In memory, seen by no other model, and gone when the process exits."
+            ],
+            [
+              "The parent’s history",
+              "**Only the answers.** A wait_agent result, or a notice: an entry the runtime adds in its own role."
+            ],
+            [
+              "Children kept on disk",
+              "**A SQLite file each.** A ChildJournal saves each child’s Session to a file of its own, which outlives the process."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The httpx reader’s answer, which the parent never waits for, comes as a **notice**: an entry the runtime adds to the conversation in a role of its own, so the model can tell it apart from what you said.",
+          "text": "The license comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for requests, the slower read, so the httpx reader’s answer comes as a **notice**.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3214,27 +3235,6 @@
             ]
           ],
           "note": "The parent’s request falls from 4,800 tokens to 1,730, but the three requests together take 7,450: children keep the parent’s context small, not the total. Sizes are illustrative; the example prints none."
-        },
-        {
-          "kind": "terms",
-          "title": "Where each history is kept",
-          "items": [
-            [
-              "A child’s history",
-              "**Its own Session.** In memory, seen by no other model, and gone when the process exits."
-            ],
-            [
-              "The parent’s history",
-              "**Only the answers.** A wait_agent result, or a notice for a child it never waited for."
-            ],
-            [
-              "Children kept on disk",
-              "**A SQLite file each.** A ChildJournal saves each child’s Session to a file of its own, which outlives the process."
-            ]
-          ]
-        },
-        {
-          "kind": "diagram"
         },
         {
           "kind": "comparison",
@@ -3690,93 +3690,93 @@
                   [
                     [
                       "",
-                      600,
+                      50,
                       "system"
                     ],
                     [
                       "triage",
-                      360,
+                      50,
                       "listed"
                     ],
                     [
                       "",
-                      60,
+                      100,
                       "user"
                     ]
                   ],
-                  "1,020 tokens"
+                  "2 messages"
                 ],
                 [
                   "Request 2 · policy",
                   [
                     [
                       "",
-                      600,
+                      50,
                       "system"
                     ],
                     [
                       "policy",
-                      780,
+                      50,
                       "listed"
                     ],
                     [
                       "",
-                      60,
+                      100,
                       "user"
                     ],
                     [
                       "",
-                      40,
+                      100,
                       "assistant"
                     ],
                     [
                       "",
-                      30,
+                      100,
                       "tool"
                     ]
                   ],
-                  "1,510 tokens"
+                  "4 messages"
                 ],
                 [
                   "Request 3 · policy",
                   [
                     [
                       "",
-                      600,
+                      50,
                       "system"
                     ],
                     [
                       "policy",
-                      780,
+                      50,
                       "listed"
                     ],
                     [
                       "",
-                      60,
+                      100,
                       "user"
                     ],
                     [
                       "",
-                      40,
+                      100,
                       "assistant"
                     ],
                     [
                       "",
-                      30,
+                      100,
                       "tool"
                     ],
                     [
                       "",
-                      40,
+                      100,
                       "assistant"
                     ],
                     [
                       "",
-                      1400,
+                      100,
                       "tool"
                     ]
                   ],
-                  "2,950 tokens"
+                  "6 messages"
                 ]
               ]
             }
@@ -3788,7 +3788,7 @@
             ],
             [
               "listed",
-              "role’s section and tools"
+              "role’s section"
             ],
             [
               "user",
@@ -3802,8 +3802,7 @@
               "tool",
               "tool result"
             ]
-          ],
-          "note": "Sizes are illustrative; the example counts messages instead: 2, 4 and 6."
+          ]
         },
         {
           "kind": "diagram"
@@ -3917,10 +3916,6 @@
         {
           "title": "Ownership",
           "text": "The app **binds each agent’s name** into its tools. Only the agent that claimed a task can publish it."
-        },
-        {
-          "title": "Messages between agents",
-          "text": "Agents also mail each other through the Board. Reading a message does not remove it; only **acknowledging** it does, so a crash between reading and acting loses nothing."
         }
       ],
       "source": "agent/ext/agents/coordination.py",
@@ -4034,6 +4029,10 @@
         {
           "title": "Waking a teammate",
           "text": "The team stores the message in the teammate’s Session as a notice and resumes it, so the message is **the input of its next run**. It never interrupts a model request already under way."
+        },
+        {
+          "title": "A message waits until it is stored",
+          "text": "The mailboxes are kept on **the Board**, with the tasks. A message leaves its mailbox only once the teammate’s Session holds it, so a store that fails **offers it again**."
         },
         {
           "title": "Approval still asks",
@@ -4158,10 +4157,6 @@
               "**The task’s id**, when the parent cancels the child.",
               "**The task, CANCELED**, once the run has stopped."
             ]
-          ],
-          "footer": [
-            "What never crosses",
-            "read_policy, the policy text and the policy agent’s prompt stay on the server. The client gets the card, task states and the answer."
           ]
         },
         {
@@ -4195,7 +4190,7 @@
             [
               "State between calls",
               "**Its Session**, while the parent keeps it",
-              "**A context**: a later task with the same contextId, A2A’s id for a conversation, continues its Session",
+              "**A context**: a later task in the same context continues its Session",
               "**None**, unless the server keeps some"
             ]
           ]

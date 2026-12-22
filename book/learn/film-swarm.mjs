@@ -110,7 +110,7 @@ function swarmFilm({ maxRunning = 3 } = {}) {
   };
 
   f.phase("You ask", "Six categories, one job each, and no job needs another’s answer.");
-  f.event("you", "Total our July expenses by category.", "One question over six independent piles of receipts.", { seen: true });
+  f.event("you", "Total our July expenses by category.", "One question over six independent categories of receipts.", { seen: true });
   requests += 1;
   f.event("loop", "request #1 → parent · run_swarm offered", "The parent model writes the task once and lists the items.");
   f.event("model", 'tool_calls · run_swarm("clerk", task, 6 items)', "One call. The task holds {item} once, where each category goes.", {

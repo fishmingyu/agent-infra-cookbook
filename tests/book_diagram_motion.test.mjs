@@ -89,8 +89,8 @@ test("cause before effect: a transfer leaves once its source has changed and lan
 
 test("what a pill causes besides its target waits for it: Swarm's parent, A2A's spawn", () => {
   for (const [id, caption, key] of [["swarm", "Every clerk has stopped", "parent-wait"],
-    ["remote-agents", "The A2A client sends the parent’s question", "parent-spawn"],
-    ["remote-agents", "The A2A client sends the parent’s question", "parent-wait"]]) {
+    ["remote-agents", "The A2A client sends “", "parent-spawn"],
+    ["remote-agents", "The A2A client sends “", "parent-wait"]]) {
     const step = steps.find(each => each.id === id && each.after.caption.startsWith(caption));
     assert.ok(step.after.then.includes(key), `${id} ${key}`);
     const plan = motionPlan(step.before, step.after, step.diagram, "play");

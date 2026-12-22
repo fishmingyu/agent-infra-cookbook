@@ -70,7 +70,7 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   const phone = block(css, "@container (max-width: 560px)", "--unit-min");
   assert.match(phone, /min-width: calc\(var\(--columns, 1\) \* var\(--unit-min, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
   // A lane's name stays 12px in from the card's edge while the axis scrolls under it, its surface reaching to the
-  // edge, so it never sits flush on it ("Slot 1", "Time Units", ML6-04).
+  // edge, so it never sits flush on it ("Slot 1", "Time (illustrative)", ML6-04).
   assert.match(phone, /\.diagram-schedule \.schedule-group > \.diagram-name \{\n {4}position: sticky; left: 12px; z-index: 3;[^}]*box-shadow: -12px 0 var\(--surface\);/);
   // Once the axis has scrolled, a bar or a time passing under the left edge fades out over 24px under the names, so
   // no word shows cut there ("or the table", "UR", "ered", "n 3"); at rest nothing fades. A bar wider than the view

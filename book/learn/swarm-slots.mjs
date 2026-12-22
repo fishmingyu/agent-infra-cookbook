@@ -25,7 +25,7 @@ const title = (item) => item[0].toUpperCase() + item.slice(1);
 export function slotsLine(maxRunning) {
   const { lanes, table, waiting } = swarmSchedule(maxRunning);
   const slowest = ITEMS.reduce((a, b) => (b.time > a.time ? b : a));
-  if (maxRunning === 1) return `**One clerk at a time**: the table is complete at **${table}**, the six piles read in turn.`;
+  if (maxRunning === 1) return `**One clerk at a time**: the table is complete at **${table}**, the six categories read one after another.`;
   if (table === slowest.time)
     return `${waiting ? `**${waiting === 1 ? "One item waits" : `${waiting} items wait`}**, yet the` : "**No item waits**. The"
     } table is complete at **${table}**: the slowest clerk, ${slowest.item}, sets it.`;
@@ -37,7 +37,7 @@ export function slotsLine(maxRunning) {
 
 const metric = (key, label) => `<div class="ss-metric"><span>${label}</span><strong data-metric="${key}"></strong></div>`;
 
-// The axis the chart draws for `maxRunning` slots: one slot runs every pile in turn, so its axis is the whole run;
+// The axis the chart draws for `maxRunning` slots: one slot runs every category in turn, so its axis is the whole run;
 // two to six share a shorter one, so their bars stand twice as wide and one pick can be set against another.
 export const axisSpan = (maxRunning) => (maxRunning === 1 ? COLUMNS : swarmSchedule(2).answer + 1);
 // An amount is shown whole or not at all: never cut. A bar is this many pixels wider than the words it shows.
@@ -66,7 +66,7 @@ export function swarmSlotsMarkup() {
     <div class="ss-metrics">${metric("table", "Table complete at")}${metric("answer", "Parent answers at")}${
       metric("requests", "Clerk requests")}${metric("atOnce", "At most at once")}</div>
     <div class="scroll-frame"><div class="ss-chart" data-scroll-name="The slots over time">
-      <div class="ss-axis"><span class="ss-name">Time Units</span><div class="ss-ticks">${ticks.map((tick) =>
+      <div class="ss-axis"><span class="ss-name">Time (illustrative)</span><div class="ss-ticks">${ticks.map((tick) =>
         `<span data-tick="${tick}" style="--tick:${tick}"${tick > axisSpan(START) ? ' class="is-past"' : ""}>${tick}</span>`)
         .join("")}</div></div>
       <div class="ss-lane is-parent"><span class="ss-name">Parent</span><div class="ss-track">
