@@ -200,8 +200,8 @@ search is over: 24 instances it never saw, which chose nothing.
 
 ## Compared by tokens
 
-Evolution's requests carry two parents and their results; independent sampling's
-carry the seed alone, so each costs about half as much. Compared by proposals,
+Evolution's requests carry up to two parents and their results; independent
+sampling's carry the seed alone, so each costs about half as much. Compared by proposals,
 evolution looks ahead: 93.3% against 92.6% after ten each. But it spent 5,899
 tokens to independent sampling's 2,981. Given the same 6,000 tokens, independent
 sampling makes 19 proposals and reaches 92.8%. Oved et al.
