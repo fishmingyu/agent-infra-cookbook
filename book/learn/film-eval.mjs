@@ -63,7 +63,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
     f.event("model", `3 requests · add ×3 → "${reply}"`, note, { tag: trialTag(n), line: 1 });
 
   f.phase("One task, three trials", "All three trials get the same prompt, answer check and request limit.");
-  f.event("you", "run_eval(agent, tasks, trials=3)", "Each attempt starts with an empty session.");
+  f.event("you", "run_eval(agent, tasks, trials=3)", "Each trial starts with an empty Session.");
   f.event("runtime", 'add-nested v1 · equals "14" · max_turns 5', "The expected answer is 14. Each trial gets up to five model requests.", {
     tag: "task",
   });
@@ -84,7 +84,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
       pass: "All three trials were scored. Two passed.",
     }[trial3],
   );
-  start(3, "The last attempt, from the same empty history.");
+  start(3, "The last trial, from the same empty history.");
   if (trial3 === "api") {
     f.event("error", "APIConnectionError · no response", "The first request never reached the model, so there is no answer to check.", {
       tag: trialTag(3),
@@ -106,7 +106,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
   const n = scoredCount();
   const c = count("passed");
   const errors = count("error");
-  f.phase("Score the evidence", "Among three tries, pass@3 needs any success. pass^3 needs all three.");
+  f.phase("Score the evidence", "Among three trials, pass@3 needs one pass. pass^3 needs all three.");
   const scoredNote = errors
     ? "Wrong answers and exhausted budgets count as scored failures. Connection errors stay outside the rate."
     : "No trial ended in an error, so all three are scored.";
@@ -116,7 +116,7 @@ function evalFilm({ trial3 = "pass" } = {}) {
     f.event("runtime", "count the error as failed → 1 / 3 = 0.33", miscount, { tag: "summary", line: 5, skipped: true });
   }
   const single = `pass@1 = pass_at_k(${n}, ${c}, 1) = ${rate(passAt(n, c, 1))}`;
-  f.event("runtime", single, "The chance that a single attempt passes. format_report prints it beside the outcomes.", {
+  f.event("runtime", single, "The chance that a single trial passes. format_report prints it beside the outcomes.", {
     tag: "summary",
     line: 6,
     seen: true,

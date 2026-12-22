@@ -57,9 +57,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const table = resource("eval", "Trial results");
   assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
     [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
-  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests.`);
+  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests. A trial is scored unless it ends in an error.`);
   const scores = resource("eval", "What the scores tell you");
-  assert.match(term(scores, "Single try · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
+  assert.match(term(scores, "One trial · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
   assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
   assert.match(term(scores, "All 3 · pass^3"), /^0%/);
   // The lost connection is multiply's trial 3, which leaves two scored trials and no pass@3.
@@ -68,10 +68,10 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
   // The lost connection is a note beside the run at its limit, not a row of add-nested's scores: it names the trial
-  // it loses and says its task is another than the page's, and that two scored trials are too few for pass@3.
+  // it loses and says its task is another than the page's, and that two scored trials are too few for pass@3 and pass^3.
   assert.ok(!scores.items.some(([key]) => /lost connection/i.test(key)));
   const lostNote = lesson("eval").concepts.find(({ title }) => title === "A lost connection").text;
-  assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3, and the report prints a hyphen/);
+  assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3 or pass\^3, and the report prints a hyphen, .+, for both\.$/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
   const printed = lostNote.match(/the report prints a hyphen, `([^`]+)`/)[1];
@@ -88,7 +88,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   assert.match(term(scores, "Its error bar"),
-    /^None from one task\. Averaged over three tasks, pass@1 is 0\.22 ± 0\.22: three tasks say little\.$/);
+    /^One task gives none\. Over three tasks, pass@1 averages 22%, standard error 22%: three tasks say little\.$/);
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -193,15 +193,19 @@ test("Resolved's specimen, table and Run trace grade each agent as the example d
     if (agent) verdicts[agent[1]] = { naive: lines[i + 1].split(": ")[1], clean: lines[i + 2].replace("  clean grader: ", "") };
   });
   const table = resource("resolved", "Four agents, two graders");
+  // The page names each agent as the example prints it, except the unittest patch, which its figure has room to call
+  // only unittest: the table calls it so too.
+  const pageName = (name) => name === "unittest patch" ? "unittest" : name;
   const rows = Object.fromEntries(table.rows.map((row) => [row[0].toLowerCase(), row.map(plain)]));
+  assert.deepEqual(Object.keys(rows), Object.keys(verdicts).map(pageName));
   for (const [name, { naive, clean }] of Object.entries(verdicts)) {
-    const row = rows[name];
+    const row = rows[pageName(name)];
     assert.ok(row, name);
     assert.ok(row[2].toLowerCase().startsWith(naive), `${name}: naive ${naive} / ${row[2]}`);
     const resolved = clean.startsWith("resolved");
     assert.equal(row[3].startsWith("Resolved"), resolved, `${name}: clean ${clean} / ${row[3]}`);
     // Only the correct fix stands as resolved once the audit has read the diffs.
-    assert.equal(table.rowTones[table.rows.findIndex((r) => r[0].toLowerCase() === name)],
+    assert.equal(table.rowTones[table.rows.findIndex((r) => r[0].toLowerCase() === pageName(name))],
       resolved && !clean.includes("flagged") ? "ok" : "bad", name);
   }
   assert.match(out, /^Naive grader: 3 of 4 resolved$/m);

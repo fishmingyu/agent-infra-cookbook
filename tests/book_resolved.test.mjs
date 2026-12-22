@@ -63,7 +63,7 @@ test("a cheat inside the source passes the clean grader, and only the audit of i
   // The table and the film say the same of all four agents as the example prints.
   const table = lesson.resources.find((item) => item.kind === "comparison" && item.title.startsWith("Four agents"));
   const rows = Object.fromEntries(table.rows.map(([name, , naive, clean]) => [name, { naive, clean }]));
-  const names = { fix: "Correct fix", narrow: "Narrow fix", edit: "Test edit", unittest: "unittest patch" };
+  const names = { fix: "Correct fix", narrow: "Narrow fix", edit: "Test edit", unittest: "unittest" };
   for (const [key, agent] of Object.entries(AGENTS)) {
     const row = rows[names[key]];
     assert.equal(/^\**Resolved/.test(row.naive), agent.naive, key);
@@ -112,7 +112,7 @@ test("the figure draws three of the four agents, and says the table under it gra
   const drawn = new Set(spec.cells.filter((item) => lane(item.id) === "Agent").map((item) => item.id.replace("patch-", "")));
   assert.deepEqual(Object.keys(AGENTS).filter((key) => !drawn.has(key)), ["narrow"]);
   assert.match(spec.title, /Three Patches/);
-  assert.equal(spec.subtitle, "Three of the four agents; the narrow fix is graded in the table below");
+  assert.equal(spec.subtitle, "Three agents’ patches; the fourth, the narrow fix, is in the table below");
   const order = lesson.resources.map((item) => item.kind === "comparison" ? item.title : item.kind);
   assert.equal(order.indexOf("diagram") + 1, order.indexOf("Four agents, two graders"), order.join());
   assert.ok(lesson.resources[order.indexOf("Four agents, two graders")].rows.some(([name]) => name === "Narrow fix"));

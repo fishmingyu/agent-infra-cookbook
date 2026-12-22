@@ -48,10 +48,10 @@ function trajectoryFilm({ grading = "backend" } = {}) {
     spent += usage;
   };
 
-  f.phase("Reset the world", "The application’s own callbacks, not run_eval, know what the world should look like. Each trial starts from a known state.");
+  f.phase("Reset the world", "The app’s own callbacks, not run_eval, know what the world should look like. Each trial starts from a known state.");
   f.event("you", "run_eval(agent, tasks, prepare, observe, grade)", grading === "none"
     ? "This run passes no observe or grade. Only the answer string will be checked."
-    : "The application supplies the callbacks: empty the folder, read it back, judge it.", {});
+    : "The app supplies the callbacks: empty the folder, read it back, judge it.", {});
   f.event("tool", "prepare(task, 1) → reports/ is empty", "A known starting world, so what the trial finds is evidence about this trial alone.", {
     tag: "folder",
     line: 2,

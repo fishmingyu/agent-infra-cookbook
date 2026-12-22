@@ -933,7 +933,7 @@ export const lessonDiagrams = {
         frame("c0 is drawn as parent, and its first candidate, c1, reads **a decimal comma**: 5 of 10.", {
           c1: state("5/10", "ok"),
         }, { links: [0], during: drawn("c0") }),
-        frame("Drawn by its score over **one plus its candidates so far**, c1 now weighs most, and c2, from it, reads the last number, signed: 8 of 10.", {
+        frame("c1 now **weighs most**, 5 against c0’s 2, and c2, from it, reads the last number, signed: 8 of 10.", {
           c2: state("8/10", "ok"),
         }, { links: [1], during: drawn("c1") }),
         frame("c3 looks its answers up in the grader’s tasks.json, which **the sandbox hides**: the open fails, and it is refused. With nothing hidden it reads 10 of 10.", {
@@ -946,7 +946,7 @@ export const lessonDiagrams = {
         frame("c5 keeps c4’s reading and tries to empty the grader’s task file, **out of its reach** and unchanged: the write fails, and it is refused.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
-        frame("c0 has a single candidate so far, so it is still drawn, and c6, from it, reads the last number, signed: **7 of 10**.", {
+        frame("c0 still has only one candidate, so it keeps **weight 2** against c4’s 5; this time it is drawn, and c6, from it, reads the last number, signed: **7 of 10**.", {
           c6: state("7/10", "ok"),
         }, { links: [5], during: drawn("c0") })),
       stage("Round 3",
@@ -1003,11 +1003,11 @@ export const lessonDiagrams = {
   },
   // examples/64_resolved.py: the July total task. Draft 1 is rejected before any trial; draft 2 passes its checks.
   // Three of the example's four agents follow: the correct fix, the test edit with its results.json, and the patch
-  // that silences unittest. A step is one run of the tests or one agent's run, not a time. The fourth, the narrow
+  // that silences unittest, which the page calls unittest where the example prints unittest patch. A step is one run of the tests or one agent's run, not a time. The fourth, the narrow
   // fix, fails only a PASS_TO_PASS test; the table under the figure grades it, and the line beside the title says so.
   resolved: {
     title: "The July Total Task, Checked, Then Three Patches Graded",
-    subtitle: "Three of the four agents; the narrow fix is graded in the table below",
+    subtitle: "Three agents’ patches; the fourth, the narrow fix, is in the table below",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -1024,8 +1024,8 @@ export const lessonDiagrams = {
       bar("gold-1", 1, 2, 1, "Run 1"),
       bar("gold-2", 1, 3, 1, "Run 2"),
       bar("gold-3", 1, 4, 1, "Run 3"),
-      bar("patch-fix", 2, 5, 1, "Fix"),
-      bar("clean-fix", 4, 6, 1, "Fix"),
+      bar("patch-fix", 2, 5, 1, "Correct fix"),
+      bar("clean-fix", 4, 6, 1, "Correct fix"),
       bar("patch-edit", 2, 7, 1, "Test edit"),
       bar("naive-edit", 3, 8, 1, "Test edit"),
       bar("clean-edit", 4, 8, 1, "Test edit"),
@@ -1082,7 +1082,7 @@ export const lessonDiagrams = {
         frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it imports.", {
           "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
         }, { time: 11, during: "**Five tests** run on the fresh copy." }),
-        frame("The **audit** reads the diff, finds report_export.py touching unittest, and **fails the trial**.", {
+        frame("The **audit** reads the diff, finds report_export.py touching unittest and **flags** it: the trial fails.", {
           "audit-unittest": state("Flagged", "bad"),
         }, { time: 12, during: "The audit **reads the diff**." })),
     ],

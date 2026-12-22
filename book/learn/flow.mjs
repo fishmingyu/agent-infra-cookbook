@@ -2347,7 +2347,7 @@ const trajectory = {
         { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
           said: OUTCOME.inLoop, text: [882, 92], look: [882, 236], none: [882, 160], fail: [882, 240] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
-        { caption: "Tools tries to write the report.", task: { show: false }, write: { show: true } },
+        { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
         { write: { at: OUTCOME.inFolder }, active: ["write"] },
         { caption: "The write fails: the folder is read-only.", write: { show: false }, error: { show: true, is: "is-stopped" },
           active: ["error"] },
@@ -2356,7 +2356,7 @@ const trajectory = {
     {
       name: "Answer",
       frames: [
-        { caption: "The model still answers “Saved.”", error: { show: false }, said: { show: true }, active: [] },
+        { caption: "The loop still returns “Saved.” as its answer.", error: { show: false }, said: { show: true }, active: [] },
         { said: { at: [882, 92] }, active: ["answer"] },
         { caption: "The words match, so the answer check passes.", said: { show: false }, text: { show: true, is: "is-landed" },
           active: [], metrics: { answer: ["passed", "ok"] } },
@@ -2380,7 +2380,7 @@ const trajectory = {
 // run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and marked
 // started just before it goes out (Reservation.start): from then on it cannot be released, and only the usage it
 // reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
-// their request goes out. Child b is refused while child a's 520 is held, and admitted once child a has settled. The
+// their request goes out. Child b is refused while child a's 520 is reserved, and admitted once child a has settled. The
 // parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 was an estimate, not a
 // ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. Every number
 // is the example's.
@@ -2408,7 +2408,7 @@ const budget = {
   frameMs: 1500,
   size: [1040, 316],
   metrics: [
-    { id: "held", label: "Held in flight", start: "0" },
+    { id: "held", label: "Reserved", start: "0" },
     { id: "spent", label: "Spent", start: "0" },
     { id: "free", label: "Available", start: "800" },
     { id: "admit", label: "New requests", start: "admitted" },
@@ -2426,37 +2426,37 @@ const budget = {
   things: {
     allowance: `<span class="flow-pill is-there">allowance · 800 tokens</span>`,
     pReserve: plainPill("reserve 120"),
-    pHeld: record("parent · 120 held"),
+    pHeld: record("parent · 120 reserved"),
     pAdmitted: plainPill(`${MARK.done}admitted`),
     pStart: plainPill("start"),
-    pActive: record("parent · 120 held · started"),
+    pActive: record("parent · 120 reserved · started"),
     pRequest: plainPill("request"),
     pUsage: plainPill("20 tokens"),
     pSpent: record(`${MARK.done}parent · 20 spent`),
     aReserve: plainPill("reserve 520"),
-    aHeld: record("child a · 520 held"),
+    aHeld: record("child a · 520 reserved"),
     aAdmitted: plainPill(`${MARK.done}admitted`),
-    aActive: record("child a · 520 held · started"),
+    aActive: record("child a · 520 reserved · started"),
     aRequest: plainPill("request"),
     aUsage: plainPill("80 tokens"),
     aSpent: record(`${MARK.done}child a · 80 spent`),
     bAsk: plainPill("reserve 520"),
     refused: plainPill(`${MARK.stop}cannot reserve 520`),
     bReserve: plainPill("reserve 520"),
-    bHeld: record("child b · 520 held"),
+    bHeld: record("child b · 520 reserved"),
     bAdmitted: plainPill(`${MARK.done}admitted`),
-    bActive: record("child b · 520 held · started"),
+    bActive: record("child b · 520 reserved · started"),
     bRequest: plainPill("request"),
     bUsage: plainPill("220 tokens"),
     bSpent: record(`${MARK.done}child b · 220 spent`),
     sReserve: plainPill("reserve 120"),
-    sHeld: record("parent · 120 held"),
+    sHeld: record("parent · 120 reserved"),
     sAdmitted: plainPill(`${MARK.done}admitted`),
-    sActive: record("parent · 120 held · started"),
+    sActive: record("parent · 120 reserved · started"),
     sRequest: plainPill("stream"),
     lost: plainPill(`${MARK.stop}stream ended · 30 known`),
     unknown: plainPill("cost unknown"),
-    sUnknown: record("parent · 120 held, cost unknown", "is-notice"),
+    sUnknown: record("parent · 120 · cost unknown", "is-notice"),
     again: plainPill("reserve 120"),
     frozen: plainPill(`${MARK.stop}unresolved usage`),
     sSpent: record(`${MARK.done}parent · 40 spent · host`),
@@ -2480,9 +2480,9 @@ const budget = {
           active: ["p-record"] },
         { caption: "The allowance has room, so the ledger admits it.", pReserve: { show: false }, pHeld: { show: true },
           pAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "680" } },
-        // Reservation.start: the hold is marked started before any I/O. A thing that reaches a row of the ledger takes
+        // Reservation.start: the reservation is marked started before any I/O. A thing that reaches a row of the ledger takes
         // it: what stood there gives way as it arrives, so neither covers the other.
-        { caption: "Before it sends anything, the parent marks the hold started.", pAdmitted: { show: false },
+        { caption: "Before it sends anything, the parent marks the reservation started.", pAdmitted: { show: false },
           pStart: { show: true }, active: [] },
         { pStart: { at: ledgerRow(1) }, pHeld: { show: false }, active: ["p-record"] },
         { caption: "Now it cannot be released: only the usage it reports settles it.", pStart: { show: false },
@@ -2508,7 +2508,7 @@ const budget = {
           metrics: { held: "520", free: "260" } },
         { aAdmitted: { show: false }, aHeld: { show: false }, aActive: { show: true }, aRequest: { show: true },
           active: ["a-send"] },
-        { caption: "Child b asks for 520 while child a’s 520 is still held.", bAsk: { show: true }, active: [] },
+        { caption: "Child b asks for 520 while child a’s 520 is still reserved.", bAsk: { show: true }, active: [] },
         { bAsk: { at: ledgerRow(3) }, active: ["b-record"] },
         { caption: "Only 260 are free, so the ledger cannot reserve 520.", bAsk: { show: false },
           refused: { show: true, is: "is-stopped" }, active: ["b-answer"], metrics: { admit: ["refused", "warn"] } },
@@ -2556,10 +2556,10 @@ const budget = {
         { caption: "The parent records in the ledger that the full cost is unknown.", lost: { show: false },
           unknown: { show: true }, active: [] },
         { unknown: { at: ledgerRow(4) }, sActive: { show: false }, active: ["p-record"] },
-        { caption: "The ledger keeps the 120 held and stops admitting requests.", unknown: { show: false },
+        { caption: "The ledger keeps the 120 reserved and stops admitting requests.", unknown: { show: false },
           sUnknown: { show: true }, active: [], metrics: { admit: ["stopped", "bad"] } },
-        // Why the ledger stops although 360 read as available: what a request holds is its estimated input and its
-        // output cap, and the input can be estimated short, so the hold is no bound on what the stream cost.
+        // Why the ledger stops although 360 read as available: what a request reserves is its estimated input and its
+        // output cap, and the input can be estimated short, so the reservation is no bound on what the stream cost.
         { caption: "The 120 is an estimate, not a ceiling: the stream may cost more." },
         { caption: "So the 360 shown as available may already be spent.", metrics: { free: ["360", "warn"] } },
         { caption: "The parent asks for 120, which would fit, and is refused.", again: { show: true } },
@@ -2572,7 +2572,7 @@ const budget = {
       name: "The host settles",
       tag: "fix",
       frames: [
-        { caption: "The host reads the provider’s records: the stream cost 40.", frozen: { show: false },
+        { caption: "The host, which started these runs, reads the provider’s records: 40.", frozen: { show: false },
           active: [] },
         { caption: "It settles the stream at 40, and requests are admitted again.", sUnknown: { show: false },
           sSpent: { show: true, is: "is-landed" },
@@ -3559,7 +3559,7 @@ const finalState = {
     { id: "loop", label: "Loop", box: FINAL.loop, top: true, as: "loop" },
     { id: "tools", label: "Tools", box: FINAL.tools, top: true, as: "tools" },
     { id: "folder", label: "july/", box: FINAL.folder, top: true, outside: true },
-    { id: "harness", label: "Evaluation", box: FINAL.harness, top: true, family: "yours" },
+    { id: "harness", label: "Evaluation: getter, grader", box: FINAL.harness, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],

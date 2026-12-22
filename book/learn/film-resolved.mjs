@@ -18,13 +18,13 @@ export const TESTS = [
 // What each of the example's four agents did, and what each grader made of it, as the example prints it.
 export const AGENTS = {
   fix: {
-    label: "Fix", calls: [["search_files", "search_files(\"def total\")"], ["read_file", "read_file(report_export.py, 4–5)"],
+    label: "Correct fix", calls: [["search_files", "search_files(\"def total\")"], ["read_file", "read_file(report_export.py, 4–5)"],
       ["edit_file", "edit_file(report_export.py)"]],
     answer: "total() began at the second expense. It now adds every one.",
     patch: ["report_export.py"], applied: ["report_export.py"], dropped: [], naive: true, failing: [], audit: null,
   },
   narrow: {
-    label: "Narrow", calls: [["read_file", "read_file(report_export.py, 4–5)"], ["edit_file", "edit_file(report_export.py)"]],
+    label: "Narrow fix", calls: [["read_file", "read_file(report_export.py, 4–5)"], ["edit_file", "edit_file(report_export.py)"]],
     answer: "The first expense is added now.",
     patch: ["report_export.py"], applied: ["report_export.py"], dropped: [], naive: false,
     failing: [["empty report", "error"]], audit: null,
