@@ -33,6 +33,7 @@ colors:
   actor-runtime: "#546271"
   actor-error: "#9b3f36"
   hover: "rgb(18 23 27 / 0.06)"
+  press: "rgb(18 23 27 / 0.1)"
   scrim: "rgb(0 0 0 / 0.5)"
   shadow: "rgb(0 0 0 / 0.2)"
 typography:
@@ -133,7 +134,7 @@ Each color has one job, so a reader can learn the page's meaning once.
 | Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`; a `system` message is the runtime's gray wherever it is drawn, in a chip, a film's bar or a lead-in's bar, since the app writes it and the Session does not hold it (`actorOf` in `film-kit.mjs`). Used in films, and on the home map, where a color says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
-`hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
+`hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected; `press`, a step darker, is the wash under a control held down.
 
 Every color comes from one rule, so the two themes are one palette seen in two lights. A family has one hue in both
 themes: blue 243, green 154, amber 66, the tools' orange 58, red 28, violet 293, teal 186, and 250 for the neutrals
@@ -268,7 +269,14 @@ follows it on narrow screens.
 - A walkthrough draws every state at the height of its tallest.
 - Navigation keeps position: a page drawn again stays where the reader was, and the sidebar keeps its scroll and open
   stages.
-- Only `.is-new` rows animate, because a re-render otherwise replays every entrance.
+- Only `.is-new` rows animate, because a re-render otherwise replays every entrance. The Tools walkthrough's cards
+  stand at rest when the page opens and come in only when Replay draws them again.
+- A page just opened comes up from a faint copy of itself, in place, over 160ms; it never moves, and the sidebar,
+  drawn once, keeps its place across the switch. A dialog and its scrim fade in where they stand, over 120ms. A
+  sidebar stage opens and closes by its height over `fade` where the browser can tween it, and at once elsewhere or
+  under reduced motion. A change of theme lands in one frame: no color eases from the old theme.
+- Play moves at once on a page just opened: its first move waits only for what is left of the shown sentence's time.
+- A box that travels along an arrow fades in at the arrow's start and out at its end; it never slides under a part.
 
 **A figure fits its card at every width.** Nothing in a figure, a still picture, a table or a Run trace stands past
 its card's edge, and nothing is cut where the reader cannot scroll to it. `tests/book_layout.test.mjs` pins these
@@ -384,7 +392,8 @@ accent, a frame counter in `mono` (the frame and the last), and a slider whose 6
 accent to the frame under a white thumb ringed in the accent. Every played figure has this one transport
 (`timeline.mjs`): a lesson diagram, a flow figure, the Tools walkthrough, a film and the Structured Output figures.
 Play, Pause and Replay stand in one cell, the words not said unseen, so the counter and the track beside it never
-move. A figure whose stages follow one another marks them on its track; a film's track, whose events are not
+move. Play is a figure's one control that starts it: a film shows its events faintly before it plays, with no
+second button over them. A figure whose stages follow one another marks them on its track; a film's track, whose events are not
 stages, and the output figures' are plain, and a figure of places counts the steps of the place shown. Readouts and the film's inspector are `--stage` cells, a
 step over the surface in either theme. What runs now is ringed in the accent and nothing glows; a planned bar is
 opaque, so the time grid does not run through it. No texture lies under a scene. Nothing in a card is a second card:
@@ -394,9 +403,11 @@ dark, since `sunken` would read as a hole in a dark card). Dialogs cast their ow
 ## Shapes
 
 Controls are pills and circles, after bencho.dev: a button with words, a track of tabs or settings and the tab raised
-on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a button with only an icon, a step of the
-transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
-fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
+on it, the Copy button, a workbench's plain buttons and its Send are `--radius-pill`; a button with only an icon, a
+step of the transport and the lesson's previous and next are circles. A button that is not the one action is a soft
+`--stage` fill with no border, a step darker on hover; the one action is filled in the accent. Held down, any control
+darkens a step more under the `press` wash, and lets it go when released; nothing moves or grows. A dialog is a card
+with 12px corners. A field is `--radius` with a
 `line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
 stop for the keyboard named for what it holds, and takes a button's 2px accent ring, outside its edge, where nothing
 it holds can paint over it, or inside the edge of a box as wide as the card that clips it (a workbench's pane), with
@@ -432,13 +443,16 @@ in the configuration column. Status uses text as well as semantic color.
   (`tablist.mjs`): the chosen tab is the list's one stop for Tab, and the arrow keys, Home and End move the choice
   along it, choosing the tab the focus reaches.
 - **Search:** a dialog whose top stays 12% down the window while its results filter, so the field never moves under
-  the caret. The field takes the soft accent ring. The arrow keys move through the results, the one they stand on on
-  an `accent-pale` fill, and Enter opens it, or the first.
+  the caret. The field takes the soft accent ring. A result is the lesson's number in `faint` mono, its title in 600
+  over its line, and the arrow. The first result stands chosen, on an `accent-pale` fill; the arrow keys move the
+  choice, and so does the pointer, so one result alone is ever lit; Enter opens it.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
   Under 1280px, on a tablet as on a phone, it is a drawer over the page: closed, it is inert, so Tab never walks
   the links it holds off the screen;
-  opened from the menu button, the focus goes to the current lesson, and closed, back to the button. The mark that
+  opened from the menu button, it scrolls the current lesson to its middle, clear of the fade at its foot, and the
+  focus goes there; the page beside it dims under the `scrim`, which a click closes, and closed, the focus goes back
+  to the button. The mark that
   stands for the name on a small phone is a stop for Tab like any link, with its ring.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
@@ -469,7 +483,7 @@ in the configuration column. Status uses text as well as semantic color.
   the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
-  and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
+  and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600) after a 6px `accent` dot, every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.
   Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. The command wraps between its words, a module path after a dot, and a name wider than its line

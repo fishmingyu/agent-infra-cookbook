@@ -264,11 +264,13 @@ needs a model API key; the remaining linked examples run offline.
 
 Routes use `#/lesson/<id>/<step>`. Every question is one page and ignores the step, which
 links from when a lesson had four steps still carry. `#/` opens the learning path. An unknown route falls back
-to the path. A search dialog finds lessons without navigating away; its top stays put while the results filter, the arrow keys move
-through the results (the field names the one they stand on with `aria-activedescendant`) and Enter opens it, or the
-first; Escape closes it. Search and the path list show a summary without its closing stop, as a lesson's heading
-does. On a phone the sidebar is a drawer: closed, it is `inert`; the menu button opens it with the focus on the
-current lesson, and Escape or the button closes it with the focus back on the button. The mobile menu closes when
+to the path. A page switch redraws the top bar and the page and keeps the sidebar, which is drawn again only when
+progress changes, so its scroll and open stages stay. A search dialog finds lessons without navigating away; its top
+stays put while the results filter, the first result stands chosen, the arrow keys and the pointer move the choice
+(the field names the one chosen with `aria-activedescendant`) and Enter opens it; Escape closes it. Search and the path list show a summary without its closing stop, as a lesson's heading
+does. On a phone the sidebar is a drawer: closed, it is `inert`; the menu button opens it scrolled to the current
+lesson with the focus there, the page beside it dims under a scrim, and Escape, the button or a click on the scrim
+closes it with the focus back on the button. The mobile menu closes when
 navigating to a lesson.
 
 A question page is one column. Its breadcrumb stands in the top bar, over the column, and ends with the
