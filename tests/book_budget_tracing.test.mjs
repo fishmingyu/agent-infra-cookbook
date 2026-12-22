@@ -131,9 +131,14 @@ test("the budget figure starts each hold before its request goes out, and says w
     assert.ok(sent.things[active].show, `${request} goes out while ${active} is drawn`);
   }
   assert.ok(run.findIndex((state) => state.things.pStart.show) < run.findIndex((state) => state.things.pActive.show));
-  // Once new requests are stopped, the figure says why: the hold is an estimate, so what reads as free may be spent.
+  // Once new requests are stopped, the figure says why: the hold rests on an estimated input, as the observer reserves
+  // estimate(body) plus the cap sent, so the stream may have cost more and what reads as free may be spent.
   const stopped = run.filter((state) => state.stage === "Cost unknown" && metric(state, "admit") === "stopped");
-  assert.ok(stopped.some((state) => /estimate, not a ceiling/.test(state.caption)));
+  const why = /^The 20 in was only estimated, so the stream may have cost more than 120\.$/;
+  assert.ok(stopped.some((state) => why.test(state.caption)));
+  assert.match(source, /receipt = self\.reserve\(input_tokens \+ output, label=label/);
+  // Once started, a hold is never given back as unspent, the words the table under "One allowance" uses.
+  assert.ok(run.some((state) => /is not given back as unspent; only a known cost settles it/.test(state.caption)));
   assert.ok(stopped.some((state) => state.metrics.free[1] === "warn" && /may already be spent/.test(state.caption)));
   // The lead-in names the guessed output, and the notes say the ledger reaches one machine.
   assert.ok(lesson.concepts.some((item) => item.title === "One machine" && /SQLite/.test(item.text)));

@@ -92,9 +92,10 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
   // It is taken across tasks, so the page gives it in points, then says what it is of: the mean of this task's 67% and
-  // the other two's 0%, which a different three tasks could put that far higher or lower.
+  // the other two's 0%. A standard error estimates the spread of that mean, so the page says how far it typically lies
+  // from the mean over many such tasks, and promises nothing of any one set of three.
   assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
-    + String.raw`The tasks average 22% \(67%, 0%, 0%\); three others could average that much higher or lower\.$`));
+    + String.raw`The 22% average \(67%, 0%, 0%\) typically lies this far from that of many such tasks\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -279,8 +280,9 @@ test("Final State names its words before its figure, and its table and Run trace
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const dash = (text) => text.replace(" to ", "–");
   assert.equal(level, "95%");
-  assert.ok(trust.endsWith(`passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its ${level} interval `
-    + `is ${dash(clustered)}; treating the six trials as independent gives ${dash(independent)}.`), trust);
+  assert.ok(trust.endsWith(`passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its ${level} interval, `
+    + `the pass rates these results leave plausible, is ${dash(clustered)}; treating the six trials as independent `
+    + `gives ${dash(independent)}.`), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

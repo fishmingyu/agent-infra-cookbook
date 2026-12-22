@@ -182,10 +182,11 @@ function specimen(block) {
       ${code ? `<pre><code>${colored(code, language)}</code></pre>` : ""}
       ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
   }).join("");
-  // A specimen may open with a sentence that sets up what its parts set side by side, as a list of terms does.
+  // A specimen may open with a sentence that sets up what its parts set side by side, as a list of terms does. `text`
+  // is a paragraph or a list of them, as a context block's is.
   return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">
-    <h2>${emphasis(block.title)}</h2>${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="resource-parts">${
-    parts}</div></section>`;
+    <h2>${emphasis(block.title)}</h2>${[block.text ?? []].flat().map((one) => `<p>${emphasis(one)}</p>`).join("")
+    }<div class="resource-parts">${parts}</div></section>`;
 }
 
 function resource(block, id, share = 0) {

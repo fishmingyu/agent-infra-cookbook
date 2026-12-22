@@ -6,7 +6,8 @@ import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { events } from "../book/learn/films.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
-import { plain } from "../book/learn/text.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { emphasis, plain } from "../book/learn/text.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = course.lessons.find((item) => item.id === "evolve");
@@ -51,9 +52,17 @@ test("the page says what is evolved and how it is scored before anything is evol
   // The specimen says what a candidate is, its name, what the code calls it and the archive before it shows one; the
   // note under the rule names no candidate, since none is drawn yet. An evolved program is a candidate on every part
   // of the page a reader sees, never a child.
-  assert.match(block("specimen").text,
-    /^Each model request proposes one \*\*candidate\*\*: its parent’s program with one diff to the evolve block\. Candidates are named c1, c2, … in order, and the code calls each a child\./);
-  assert.match(block("specimen").text, /The \*\*archive\*\* keeps every candidate the grader kept/);
+  // It says so in two paragraphs: the candidate and its name first, then the archive, the lineage and the tokens.
+  const [named, kept] = block("specimen").text;
+  assert.match(named,
+    /^Each model request proposes one \*\*candidate\*\*: its parent’s program with one diff to the evolve block\. Candidates are named c1, c2, … in order, and the code calls each a child\.$/);
+  assert.match(kept, new RegExp(String.raw`^The \*\*archive\*\* keeps every candidate the grader kept, and the `
+    + String.raw`\*\*lineage\*\* file lists every candidate, kept or refused\.`));
+  assert.ok(lessonResourcesMarkup(lesson).includes(`<p>${emphasis(kept)}</p>`));
+  // The hardened grader hides the search's records, which the page names as the lineage glossed there, and the token
+  // count, as examples/62_evolve_program.py keeps lineage.jsonl and tokens.db in the directory the sandbox hides.
+  assert.ok(block("comparison").rows.find(([name]) => name === "The grader’s files")[2]
+    .includes("So are the lineage and token count"));
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts, leadSections("evolve"),
     spec.title, frames.map((frame) => [frame.caption, frame.during ?? ""]),
     events("evolve").events.map((event) => [event.label, event.note]),

@@ -77,7 +77,7 @@ def counted(amounts: dict[str, float], answer: str | None) -> bool:
 
 
 def checks(task: str, amounts: dict[str, float], state: dict[str, str], answer: str | None) -> dict[str, bool]:
-    """The evaluator: each check of `task` on the folder `state` and the answer, from the trial's amounts."""
+    """The grader: each check of `task` on the folder `state` and the answer, from the trial's amounts."""
     before, after = start(amounts), goal(amounts)
     if task == "oslo-taxi":
         said = answer or ""

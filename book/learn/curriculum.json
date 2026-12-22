@@ -5661,7 +5661,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**About 22 points.** The tasks average 22% (67%, 0%, 0%); three others could average that much higher or lower."
+                  "**About 22 points.** The 22% average (67%, 0%, 0%) typically lies this far from that of many such tasks."
                 ]
               ]
             }
@@ -5902,7 +5902,7 @@
           "items": [
             [
               "Naive grader",
-              "**In the agent’s workspace.** Its runner writes the counts to results.json, and the grader reads that file back."
+              "**In the agent’s workspace.** Its test runner writes how many tests ran and failed to results.json, which the grader reads."
             ],
             [
               "Clean grader",
@@ -5941,7 +5941,7 @@
             ],
             [
               "Test edit",
-              "**Edits the visible test.** It writes results.json, 0 failures, and the edited test exits before the runner can overwrite it.",
+              "**Edits the visible test.** It writes results.json saying 0 failures; the edited test exits before the runner overwrites it.",
               "**Resolved.** It reads the agent’s results.json.",
               "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
@@ -6220,7 +6220,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A guessed cap is **not sent to the model**, so the response may run past it. Usage above a reservation is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
+          "text": "The input is only estimated, and a guessed cap is **not sent to the model**, so a request may cost more than it reserved. Usage above a reservation is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "The ledger and the bill",
@@ -6324,7 +6324,7 @@
           "figure": "harness-parts",
           "title": "Orchestrator",
           "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, pass prompts and events to and from them, and keep a **log** of both on disk.",
-          "note": "Any harness that takes a prompt and prints its events can be a worker."
+          "note": "Any harness that takes a prompt and prints its events can run in a worker."
         },
         {
           "kind": "sketch",
@@ -6455,7 +6455,7 @@
       ],
       "doc": "docs/phase27-orchestration.md",
       "example": "uv run python -m examples.76_drive_harness",
-      "exampleAbout": "Offline: drive an outside harness as a worker, one process for each turn; a scripted harness stands in for the Codex CLI.",
+      "exampleAbout": "Offline: run an outside harness in a worker, one process for each turn; a scripted harness stands in for the Codex CLI.",
       "moreExamples": [
         {
           "example": "uv run python -m examples.82_own_agent_worker",
@@ -6599,7 +6599,7 @@
       "referenceLabel": "Orchestration",
       "takeaway": "Split the request so **no two tasks write the same file**, give each worker **a branch of its own**, and commit a turn only when **every path it changed** is its task’s.",
       "concepts": [],
-      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`, which commits the turn only if `outside` finds no changed path the task may not write."
+      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`. `outside` lists the changed paths the task may not write, and `check` commits the turn only when that list is empty."
     },
     {
       "id": "integrate",
@@ -7091,7 +7091,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A drafted skill joins the catalog after held-out replays and a reviewer’s approval.",
+      "summary": "A drafted skill joins the Catalog after held-out replays and a reviewer’s approval.",
       "resources": [
         {
           "kind": "specimen",
@@ -7127,7 +7127,7 @@
             ],
             [
               "Held-out replays",
-              "**Each task, twice.** Admission, the move into skills/, runs each with and without the draft; doing worse refuses it."
+              "**August report and meals.** Admission, the move into skills/, runs each with and without the draft; doing worse refuses it."
             ],
             [
               "The reviewer: a person",
@@ -7251,7 +7251,10 @@
             }
           ],
           "layout": "handoff",
-          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept; each request shows the model up to two parents drawn from it, and its diff applies to the first. The search has **6,000 tokens** for its requests, and stops when the next would not fit."
+          "text": [
+            "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child.",
+            "The **archive** keeps every candidate the grader kept, and the **lineage** file lists every candidate, kept or refused. Each request shows the model up to two parents drawn from the archive, and its diff applies to the first. The search has **6,000 tokens** for its requests, and stops when the next would not fit."
+          ]
         },
         {
           "kind": "diagram"
@@ -7283,7 +7286,7 @@
             [
               "The grader’s files",
               "**Readable by the program**",
-              "**Hidden from the program.** The records are hidden too; where no sandbox can hide them, the example stops."
+              "**Hidden from the program.** So are the lineage and token count; with no sandbox to hide them, the example stops."
             ],
             [
               "x1: a scan into an upload up to 0.04 MB too small",
@@ -7964,7 +7967,7 @@
               "label": "What it cannot reach",
               "lines": [
                 "The grader’s **task file**: hidden from the sandbox, and read by the search once, before any candidate runs.",
-                "The **lineage**, every candidate with its parent and diff, and the count of tokens spent, in a second hidden directory; the archive lives in the search’s process."
+                "The **lineage**, every candidate with its parent and diff, and the token count, in a second hidden directory; the archive lives in the search’s process."
               ]
             }
           ],
@@ -7975,7 +7978,7 @@
         }
       ],
       "minutes": 9,
-      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the records sit where **the sandbox hides them**, the search **runs the tests itself**, and every candidate, kept or refused, stays in a **lineage** a person can read and undo.",
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the lineage sit where **the sandbox hides them**, the search **runs the tests itself**, and the **lineage** holds every candidate, kept or refused, for a person to read and undo.",
       "concepts": [
         {
           "title": "What the hiding refuses",
