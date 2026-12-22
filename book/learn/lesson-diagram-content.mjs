@@ -1186,7 +1186,7 @@ export const lessonDiagrams = {
   // example's scripted models answer at once. tests/book_multi_agent_examples.test.mjs compares the figure with the
   // example's output.
   "remote-agents": {
-    title: "A Policy Question, Sent to an Agent in Another Process",
+    title: "A Policy Question, Sent to an Agent Over HTTP",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
