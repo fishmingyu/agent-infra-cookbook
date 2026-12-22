@@ -5,6 +5,7 @@ import { ALLOWANCE, GENERATIONS } from "../book/learn/film-self-edit.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { events } from "../book/learn/films.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = course.lessons.find((item) => item.id === "self-edit");
@@ -75,8 +76,21 @@ test("each generation spends its own allowance, and the lineage frame follows th
   // A line to a version not drawn yet is hidden, so the tree grows with the frames.
   assert.equal(spec.grows, true);
   assert.match(lessonDiagramMarkup("self-edit"), /class="diagram-tree"/);
-  const lineage = lesson.resources.find((item) => item.kind === "comparison").rows.map(([claim, holds]) => [claim, holds]);
-  assert.deepEqual(lineage.filter(([, holds]) => /^\*\*No\*\*/.test(holds)).map(([claim]) => claim),
+  // The page says before the figure what a child is and what a generation spends, as the film's example does.
+  const generations = leadSections("self-edit").find((section) => section.title === "Children, in three generations");
+  assert.equal(GENERATIONS.length, 3);
+  assert.ok(generations.text.includes(`each with ${ALLOWANCE.toLocaleString("en")} tokens to spend`));
+  assert.ok(generations.text.includes("**child**") && generations.text.includes("**three generations**"));
+  // The claims of recursive self-improvement stand at the lesson's end, after its idea, the term defined first; two
+  // of them do not hold.
+  assert.ok(!lesson.resources.some((item) => item.kind === "comparison"));
+  const claims = leadSections("self-edit").find((section) => section.title === "Recursive self-improvement");
+  assert.match(claims.text, /^\*\*Recursive self-improvement\*\* is an agent improving itself/);
+  assert.ok(leadIn("self-edit", "end").includes("Recursive self-improvement"));
+  const rows = [...claims.figure.matchAll(/<tr><th>([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)]
+    .map(([, claim, says]) => [claim, says]);
+  assert.equal(rows.length, 7);
+  assert.deepEqual(rows.filter(([, says]) => says.startsWith("No:")).map(([claim]) => claim),
     ["The agent rewrites its own weights", "It can be left with its own grader"]);
 });
 

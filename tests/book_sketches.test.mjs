@@ -139,11 +139,14 @@ test("the rows, the three candidates and each one's tries are the example's, at 
   assert.equal(example.match(/\{"kind": /g).length, ROWS.length);
   assert.ok(lines.includes(`run_tasks returns: ${CANDIDATES.map((name) => `${name} done`).join(", ")}`));
   assert.ok(lines.includes(`check.py on each branch alone: ${CANDIDATES.map((name) => `${name} passes`).join(", ")}`));
-  // Each branch's total counts the rows of its kind; the merged check fails because one row is counted by two.
-  assert.deepEqual(CANDIDATES.map(totalOf), [360, 630, 110]);
-  assert.deepEqual([COUNTED, HELD], [1100, 1070]);
+  // Each total as its worker first wrote it: travel-total skips the refund and meals-total counts the hotel breakfast
+  // too, so the three merged count more than the rows hold.
+  assert.deepEqual(CANDIDATES.map(totalOf), [420, 630, 110]);
+  assert.deepEqual([COUNTED, HELD], [1160, 1070]);
   assert.deepEqual(ROWS.filter((row) => row.counted.length > 1).map((row) => row.note), ["hotel breakfast"]);
+  assert.deepEqual(ROWS.filter((row) => !row.counted.length).map((row) => row.note), ["refund for the seat upgrade"]);
   assert.ok(example.includes("'breakfast' in row['note']"));
+  assert.ok(example.includes(`total("travel", "row['kind'] == 'travel' and row['amount'] > 0")`));
   // The stations a candidate reached in each try, read from the lines the example prints as the queue moves.
   const tries = Object.fromEntries(CANDIDATES.map((name) => [name, []]));
   for (const line of lines) {
@@ -195,9 +198,11 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   assert.ok(lines.includes(`with no session to resume, turn 6 would be ${SWITCH_COLD} characters`));
   assert.match(example, /^LIMIT = 400\b/m);
   // The limit holds the earlier turns alone: turn 5 carries three of them under it, and the line that introduces
-  // them and the question on top, 471 characters in all.
-  assert.match(lesson("switch").resources[1].text, /held to \*\*400 characters\*\*; the line that introduces them and the question come on top/);
+  // them and the question on top, 471 characters in all. The oldest, turn 1, is the one left out.
+  assert.match(lesson("switch").resources[1].text,
+    /the earlier turns a prompt carries may total \*\*400 characters\*\*: whole turns are kept from the newest back/);
   assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
+  assert.deepEqual(SWITCH[4].cut, [1]);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
   const runtime = read("agent/ext/orchestration/conversation.py");
   const cases = sketchMarkup(lesson("switch").resources[2]);

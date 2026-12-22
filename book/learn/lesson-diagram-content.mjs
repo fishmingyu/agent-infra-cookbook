@@ -1033,7 +1033,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Validate",
-        frame("Before any agent, the task is checked: draft 1 lists the empty-report test as FAIL_TO_PASS, so its tests run **with no fix**.", {
+        frame("Before any agent, each draft of the task runs its tests **with no fix**. Draft 1 lists the empty-report test as FAIL_TO_PASS.", {
           "draft-1": state("Running"),
         }, { time: 0 }),
         frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {

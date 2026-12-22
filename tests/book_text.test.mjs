@@ -148,11 +148,10 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
 // Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  "final-state": ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score"],
-  resolved: ["Five coding benchmarks, as their sources report them", "Four agents, two graders"],
+  "final-state": ["Before you trust a headline score"],
+  resolved: ["Four agents, two graders"],
   program: ["Code Mode", "This runtime’s program beside Code Mode"],
-  evolve: ["The grader one writes first, and the one that holds"],
-  "self-edit": ["What the claims of recursive self-improvement rest on"],
+  evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the host"],
   subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],

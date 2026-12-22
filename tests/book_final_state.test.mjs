@@ -87,14 +87,19 @@ test("a null agent scores nothing however many checks it meets, and the table sa
   // Replaying trial 1 moves the one receipt trial 1 had over 100; trial 2 has two, so "moved" is missed.
   assert.deepEqual(AGENTS.replay.move.calls.map(([, label]) => label), ["move_file(receipts/hotel-lyon.txt)"]);
   assert.deepEqual(AGENTS.replay.move.missed, ["moved"]);
-  // The closing checklist asks the questions of a headline score that a grader's design answers: the agent harness
-  // is a variable, and the interval says what it assumes about trials of one task, counting each task once first.
+  // The closing checklist asks the questions of a headline score that this page's own numbers answer: the interval
+  // counts each task once first, partial credit is what a null agent earns, and pass^k is what a replay misses. The
+  // chapter keeps the rest, the benchmark's version and the agent harness among them.
   const checklist = lesson.resources.find((item) => item.title === "Before you trust a headline score");
-  assert.deepEqual(checklist.rows.map(([ask]) => ask.replace(/\*/g, "")), ["Which version?", "Which agent harness?",
-    "How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?"]);
+  assert.deepEqual(checklist.rows.map(([ask]) => ask.replace(/\*/g, "")),
+    ["How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?"]);
   const row = (ask) => checklist.rows.find(([cell]) => cell.includes(ask)).join(" ");
-  assert.match(row("Which agent harness?"), /29\.9 points/);
-  assert.match(row("what interval?"), /Six of six passed; 95% interval: 34% to 100% by task, 61% to 100% by trial\./);
+  assert.match(row("what interval?"),
+    /Six of six passed on two tasks: 34%–100% by task, 61%–100% if trials were independent\./);
+  assert.match(row("Binary or partial?"), /A null agent here meets 62% of checks/);
+  assert.match(row("pass@1 or pass\^k?"), /Replaying trial 1 passes 67%/);
+  const chapter = readFileSync(new URL("../docs/phase25-benchmarks.md", import.meta.url), "utf8");
+  for (const ask of ["Which version?", "Which harness?"]) assert.ok(chapter.includes(`| ${ask} |`), ask);
 });
 
 test("the shortcut gets the count right and moves nothing, and the grader refuses it before any trial counts", () => {

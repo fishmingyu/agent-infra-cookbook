@@ -67,8 +67,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  // The term names the trial it loses; its meaning, that two scored trials are too few for pass@3.
-  const lostTerm = "A lost connection: trial 3 of multiply";
+  // The term names the trial it loses and says its task is another than the page's; its meaning, that two scored
+  // trials are too few for pass@3.
+  const lostTerm = "A lost connection: trial 3 of another task, multiply";
   assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
@@ -79,8 +80,13 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const tight = block(out, "add-nested-tight");
   assert.ok(tight[0].endsWith("max_turns 2") && tight.includes("passed 0 failed 0 budget_exceeded 3 error 0"));
   const notes = Object.fromEntries(lesson("eval").concepts.map(({ title, text }) => [title, plain(text)]));
-  assert.match(notes["A run at its limit"],
-    /^add-nested-tight is the same sum with two model requests allowed\. All three of its trials run out of turns/);
+  assert.match(notes["A run at its limit"], new RegExp("^add-nested-tight is the same sum with two model requests "
+    + "allowed\\. All three of its trials use both without an answer, which the report counts as out of turns"));
+  assert.ok(out.includes("not passed, by trace: wrong result 3, out of turns 3, unscored 1"));
+  // The error bar the page names is the one the report prints over the three tasks.
+  assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
+  assert.match(term(scores, "Its error bar"),
+    /^None from one task\. Over all three tasks, each counted once, pass@1 has a standard error of 0\.22\.$/);
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -254,8 +260,10 @@ test("Final State names its words before its figure, and its table and Run trace
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
   const trust = resource("final-state", "Before you trust a headline score").rows
     .find(([ask]) => plain(ask) === "How many trials, and what interval?");
-  assert.ok(plain(trust[1]).endsWith(`Six of six passed; ${level} interval: ${clustered} by task, ${independent} by trial.`),
-    trust[1]);
+  const dash = (text) => text.replace(" to ", "–");
+  assert.equal(level, "95%");
+  assert.ok(plain(trust[1]).endsWith(`Six of six passed on two tasks: ${dash(clustered)} by task, ${dash(independent)} `
+    + "if trials were independent."), trust[1]);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
