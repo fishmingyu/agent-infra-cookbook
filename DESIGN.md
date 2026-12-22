@@ -354,8 +354,10 @@ rules:
   from the parent's left edge where it is only a little narrower than the view; one that
   names a path wider than its card stands on the path's first version and goes along it to the last. Agent Swarm's
   slots span only the run picked, so they keep the card's width; each bar ends in a status pill as the diagram over
-  it draws its last frame (a total in `ok`, the failed clerk's row in `danger`), and a pill too long for its bar is
-  left to the bar's title. On a phone,
+  it draws its last frame (a total in `ok`, the failed clerk's row in `danger`). A pill too long for its bar stands
+  past the bar's end, without its dot, where the lane leaves it room before the next bar's pill or the chart's edge,
+  so one slot running all six still shows every total; only where even that is short is it left to the bar's title.
+  The bars keep their size either way, so nothing moves when the setting changes. On a phone,
   where a bar holds its name alone and no title can be read, the table run_swarm returns stands under the chart in
   words, each row's pill under or beside its name, and the parent's answer. A number or a name is never cut to make
   room.
