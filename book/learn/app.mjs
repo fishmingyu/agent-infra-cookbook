@@ -343,7 +343,7 @@ function home() {
       <div class="section-heading">
         <h2 id="path-title">The learning path: ${curriculum.groups.length} stages</h2>
         <span class="path-count"
-          >${completed} / ${total} lessons completed · * optional deep dive ·
+          ><span>${completed} / ${total} lessons completed ·</span> <span>* optional deep dive ·</span>
           <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
         >
       </div>

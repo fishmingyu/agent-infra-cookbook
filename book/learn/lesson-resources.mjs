@@ -5,7 +5,7 @@ import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountSearchDemo, searchDemoMarkup } from "./search-demo.mjs";
-import { sketchMarkup } from "./sketches.mjs";
+import { mountSketches, sketchMarkup } from "./sketches.mjs";
 import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
 import { emphasis, plain } from "./text.mjs";
 
@@ -301,6 +301,7 @@ export function mountLessonResources(root, id) {
   let replayed = null;
   mountSwarmSlots(primary);
   mountSearchDemo(primary);
+  const sketches = mountSketches(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;
@@ -320,5 +321,5 @@ export function mountLessonResources(root, id) {
     if (open) mountPlayer(trace);
     else stopPlayer();
   });
-  return () => { diagram?.(); flow?.(); replayed?.(); };
+  return () => { diagram?.(); flow?.(); replayed?.(); sketches(); };
 }

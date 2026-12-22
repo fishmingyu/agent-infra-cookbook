@@ -57,7 +57,10 @@ test("a turn's five endings are the driver's statuses, and the turns' pictures a
   assert.ok(driver.includes(argv));
   const section = lesson("harness").resources[1];
   const turn = sketchMarkup(section);
-  assert.match(turn, /<code>codex exec -s workspace-write --json -<\/code>/);
+  // The command is the adapter's, a word to a box, so on a narrow page it wraps only between its words.
+  const command = turn.match(/<code>((?:<span class="cmd-word">[^<]+<\/span> ?)+)<\/code>/)?.[1] ?? "";
+  assert.equal(command.replace(/<[^>]+>/g, ""), "codex exec -s workspace-write --json -");
+  assert.equal(command.match(/class="cmd-word"/g)?.length, 6);
   assert.match(turn, /<small>thread\.started<\/small><span><mark>01a24f61-528d…<\/mark><\/span>/);
   // The next turn resumes the session by the id the first one reported, in the note under the picture.
   assert.ok(section.note.includes("`codex exec -s workspace-write resume 01a24f61-528d… --json -`"));
@@ -204,4 +207,49 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   assert.ok(cases.includes("Turns of this conversation that you have not seen:"));
   for (const turn of [5, 6]) assert.ok(cases.includes(`Your turn: ${SWITCH[turn - 1].question}`), `turn ${turn}`);
   for (const turn of [2, 5, 6]) assert.ok(cases.includes(`turn ${turn} · ${SWITCH[turn - 1].size} characters`), `turn ${turn}`);
+});
+
+// The rules inside each `@container sketch (...)` block of sketches.css, with the width it applies under.
+const narrowBlocks = (css) => [...css.matchAll(/@container sketch \(max-width: (\d+)px\) \{/g)].map((found) => {
+  let depth = 1, at = found.index + found[0].length;
+  while (depth) depth += { "{": 1, "}": -1 }[css[at++]] ?? 0;
+  return { under: Number(found[1]), rules: css.slice(found.index + found[0].length, at - 1) };
+});
+
+test("in a section too narrow for a sketch's columns they stand one under another, or its grid scrolls", () => {
+  const css = read("book/learn/sketches.css");
+  // The section is the container a sketch's layout reads, so a sketch fits its column, not the window.
+  assert.match(css, /^\.resource-sketch \{ container: sketch \/ inline-size; \}$/m);
+  const blocks = narrowBlocks(css);
+  assert.ok(blocks.length >= 12);
+  // Its words keep their size: a narrow layout moves things and never sets a font smaller.
+  for (const { rules } of blocks) assert.doesNotMatch(rules, /font(-size)?:|zoom|scale\(/);
+  const sections = LESSONS.flatMap((id) => lesson(id).resources);
+  for (const block of sections) {
+    const markup = sketchMarkup(block);
+    const root = markup.match(/role="img" aria-label="[^"]*"><div class="([a-z-]+)/)[1];
+    const scroller = markup.match(/<div class="sk-scroll" data-scroll-name="([^"]+)"><div class="sk" data-sketch/);
+    if (scroller) {
+      // A grid of time or of values that cannot stand in one column scrolls, a stop named for what it holds; its key
+      // or note stands under it outside the box that scrolls, and keeps the page's width.
+      assert.ok(scroller[1].length > 20, block.figure);
+      const under = /<\/div><\/div>\s*(<div class="sk sk-under" aria-hidden="true">[\s\S]+<\/div>)?\s*(<p|<\/section>)/;
+      assert.match(markup, under, block.figure);
+      continue;
+    }
+    // Every other sketch has a narrow layout for its own grid, or for the rows of it.
+    const names = new RegExp(`\\.${root}s?\\b|\\.${root.replace(/s$/, "")}\\b`);
+    const named = blocks.filter(({ rules }) => names.test(rules));
+    assert.ok(named.length, `${block.figure}: no narrow layout for .${root}`);
+  }
+  // The grids that scroll are watched for the edge they hold more past, and the lesson mounts them.
+  const source = read("book/learn/sketches.mjs");
+  assert.match(source, new RegExp(String.raw`\[\.\.\.root\.querySelectorAll\("\.sk-scroll"\)\]\.map\(\(box\) =>\n\s+` +
+    String.raw`watchEdges\(box, "x", \{ fade: box\.querySelector\("\.sk-schedule"\) \? "right" : "x" \}\)\)`));
+  assert.match(read("book/learn/lesson-resources.mjs"), /const sketches = mountSketches\(primary\);/);
+  assert.match(css,
+    /^\.sk-scroll \{ margin-inline: -10px; padding-inline: 10px; overflow-x: auto; overflow-y: hidden; \}$/m);
+  // A schedule's names stand over their rows and stay at the left edge while the time scrolls under the right fade.
+  const sticky = /\.sk-places \.sk-row > :first-child \{ grid-area: 1 \/ 1 \/ auto \/ -1; [^}]*position: sticky; left: 0;/;
+  assert.match(blocks.find(({ rules }) => rules.includes(".sk-places .sk-row")).rules, sticky);
 });

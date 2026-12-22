@@ -428,11 +428,12 @@ kbd {
   letter-spacing: -0.01em;
   margin: 0;
 }
+/* The count breaks only between its phrases, where the page is too narrow for it on one line. */
 .path-count {
   color: var(--muted);
   font-size: var(--text-xs);
-  white-space: nowrap;
 }
+.path-count > span { white-space: nowrap; }
 /* The count ends on a link to the guide that maps each lesson to its chapter. */
 .path-count a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); }
 .path-count a .icon { width: 12px; height: 12px; }

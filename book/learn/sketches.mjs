@@ -1,3 +1,5 @@
+import { watchEdges } from "./edges.mjs";
+import { commandWords } from "./highlight.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { emphasis, plain } from "./text.mjs";
 
@@ -99,9 +101,11 @@ export const TURNS = [
     ["agent_message", "“Added travel_total() to report.py. … All 3 project tests passed.”"], ["turn.completed"]] },
   { prompt: "Add a changelog line for it.", command: `codex exec ${ARGS} resume ${SESSION} --json -` },
 ];
-// What the orchestrator has for a turn: the prompt, and the command it starts Codex with.
+// What the orchestrator has for a turn: the prompt, and the command it starts Codex with, which wraps only between its
+// words where its card is narrow (commandWords), so a flag never breaks after its dashes.
 const turnStart = ({ prompt, command }) => `<div class="sk-start"><span class="sk-said">“${escape(prompt)}”</span>
-  <span class="sk-does">starts Codex with</span><span class="sk-command">${icon("terminal", 14)}<code>${command}</code></span></div>`;
+  <span class="sk-does">starts Codex with</span><span class="sk-command">${icon("terminal", 14)}<code>${
+  commandWords(command)}</code></span></div>`;
 // One process of Codex, in Codex's lane: the events it reports while it runs, in order, and then its end.
 const turnProcess = ({ events }) => `<div class="sk-process"><div class="sk-prints">Events it reports</div>
   <ol class="sk-events">${events.map((item) => event(...item)).join("")}</ol>
@@ -165,35 +169,29 @@ export const TASKS = [
   { name: "meals-total", writes: owns("meals") },
   { name: "lodging-total", writes: owns("lodging") },
 ];
-// The branches as git draws them: every task's branch leaves Kim's commit on main and ends on the task's commit.
-// A row is 52px; the graph is 420px wide.
-const ROW = 52, AT = { fork: 40, commit: 300 };
-const laneY = (row) => ROW / 2 + ROW * row;
-function branchGraph() {
-  const rows = TASKS.length + 1;
-  const leave = (row) => `<path d="M${AT.fork} ${laneY(0)}V${laneY(row) - 8}Q${AT.fork} ${laneY(row)} ${AT.fork + 8} ${
-    laneY(row)}H${AT.commit}"/>`;
-  const dot = (x, row, kind = "") => `<circle class="${kind}" cx="${x}" cy="${laneY(row)}" r="6"/>`;
-  // What a dot is, said once for each kind, over the first of its kind.
-  const said = (x, row, words) => `<text x="${x}" y="${laneY(row) - 13}">${words}</text>`;
-  return `<svg class="sk-graph" width="420" height="${ROW * rows}" viewBox="0 0 420 ${ROW * rows}" aria-hidden="true">
-    <path class="is-main" d="M8 ${laneY(0)}H412"/>
-    ${TASKS.map((_, at) => leave(at + 1)).join("")}
-    ${dot(AT.fork, 0, "is-main")}${TASKS.map((_, at) => dot(AT.commit, at + 1)).join("")}
-    ${said(AT.fork + 44, 0, "Kim’s commit")}${said(AT.commit, 1, "the task’s commit")}</svg>`;
-}
+// The branches as git draws them, a row each: main runs from Kim's commit, and every task's branch leaves that commit
+// and ends on the task's own. Each row draws its piece of the lines (sketches.css), so the lines still meet where a
+// row grows taller, as each does on a phone, where the commits' names stand in a key under the rows.
+const lanes = (row) => row === 0
+  ? `<i class="sk-main"></i><i class="sk-down"></i><i class="sk-dot is-main"></i>
+    <small class="sk-commit-name is-main">Kim’s commit</small>`
+  : `<i class="sk-leave"></i>${row < TASKS.length ? `<i class="sk-down"></i>` : ""}<i class="sk-dot"></i>${
+    row === 1 ? `<small class="sk-commit-name">the task’s commit</small>` : ""}`;
 const branchName = (name, under) => `<span class="sk-branch">${icon("branch")}<span class="sk-name"><b>${name}</b><small>${
   under}</small></span></span>`;
 // A file, or a directory when the name ends in a slash or a pattern for what is in one.
 const fileName = (name, tone = "") => `<span class="sk-file${tone ? ` is-${tone}` : ""}">${
   icon(/\/\*?$/.test(name) ? "folder" : "file", 14)}<code>${name}</code></span>`;
+const branchRow = (row, name, under, writes) => `<div class="sk-branch-row">${branchName(name, under)}
+  <span class="sk-lanes">${lanes(row)}</span><span class="sk-writes">${writes}</span></div>`;
 const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.length + 1}">
   <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Its task may write</span>
-  ${branchName("main", "Kim’s own checkout")}
-  <div class="sk-graph-cell">${branchGraph()}</div>
-  <span class="sk-writes">${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task</small></span>
-  ${TASKS.map((task) => `${branchName(task.name, `<code>worktrees/${task.name}</code>`)}
-  <span class="sk-writes">${task.writes.map((path) => fileName(path)).join("")}</span>`).join("")}
+  ${branchRow(0, "main", "Kim’s own checkout",
+    `${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task</small>`)}
+  ${TASKS.map((task, at) => branchRow(at + 1, task.name, `<code>worktrees/${task.name}</code>`,
+    task.writes.map((path) => fileName(path)).join(""))).join("")}
+  <span class="sk-graph-key"><span><i class="sk-dot is-main"></i>Kim’s commit</span>
+    <span><i class="sk-dot"></i>the task’s commit</span></span>
 </div>`;
 
 // Tasks over time, a row each. A segment is [from, to, kind, words, sign]: a `run` is a turn, a harness at work; a
@@ -213,14 +211,17 @@ export function running(rows, units) {
     return runs;
   }, []);
 }
-const schedule = (name, units, rows, spans, keys) => `<div class="sk-schedule sk-${name}" style="--units:${units}">
+// The rows, and the key under them, which stands outside the box that scrolls them on a narrow page (sketchMarkup).
+const schedule = (name, units, rows, spans, keys) => [`<div class="sk-schedule sk-${name}" style="--units:${units}">
   ${spans ? `<div class="sk-row is-spans"><span></span>${spans.map(([from, to, words, tone = ""]) =>
     `<span class="sk-span${tone ? ` is-${tone}` : ""}" style="grid-column:${from + 1} / ${to + 1}">${words}</span>`).join("")}</div>` : ""}
   ${rows.map(([task, segments]) => `<div class="sk-row"><b>${task}</b>${segments.map(segment).join("")}</div>`).join("")}
   <div class="sk-row is-count"><span>Harnesses running</span>${running(rows, units).map(([from, to, count]) =>
     `<span class="sk-running${count ? "" : " is-none"}" style="grid-column:${from + 1} / ${to + 1}">${count}</span>`).join("")}</div>
-  <div class="sk-keys">${keys.map(([kind, words, sign]) => `<span><span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""} is-key">${
-    kind === "parked" ? icon("pause", 12) : ""}${sign ? `<i>${icon(SIGNS[sign], 12)}</i>` : ""}</span>${words}</span>`).join("")}</div></div>`;
+  </div>`, `<div class="sk-keys">${keys.map(([kind, words, sign]) =>
+    `<span><span class="sk-seg is-${kind}${sign ? ` ends-${sign}` : ""} is-key">${
+      kind === "parked" ? icon("pause", 12) : ""}${sign ? `<i>${icon(SIGNS[sign], 12)}</i>` : ""}</span>${words}</span>`
+  ).join("")}</div>`];
 // examples/77_isolate_workers.py with two slots: its starts, the turn sent back and its ends, in the order it prints.
 export const CAP_RUN = [
   ["travel-total", [[1, 5, "run", "turn 1", "done"]]],
@@ -263,8 +264,11 @@ const askPath = () => `<div class="sk-ask">
   <div class="sk-steps">${step(2, "right", "it **tells** Kim")}${step(3, "left", "Kim **answers**")}</div>
   <div class="sk-ask-end">${node("outside", icon("person"), "Kim", "a person")}</div></div>`;
 
+// A way to the file of asks. Side by side the two ways' last lines meet the one file under both; one under the other,
+// on a narrow page, each picture names the file at its foot, and the file stands whole after the second.
 const way = (title, wrote, through, points) => `<div class="sk-way"><h3>${title}</h3>
-  <div class="sk-way-picture"><span class="sk-model">the model writes</span><code>${wrote}</code>${wire("down")}${through}${wire("down")}</div>
+  <div class="sk-way-picture"><span class="sk-model">the model writes</span><code>${wrote}</code>${wire("down")}${
+    through}${wire("down")}<span class="sk-to-file">${icon("file", 14)}the file of asks</span></div>
   <ul class="sk-points">${points.map(([tone, text]) => point(tone, text)).join("")}</ul></div>`;
 const askWays = () => `<div class="sk-ways-in">
   ${way("As an MCP tool", `ask(to="kim", question="…")`,
@@ -278,7 +282,8 @@ const askWays = () => `<div class="sk-ways-in">
       ["gain", "**A skill is one line in a request** until the model reads it."],
       ["cost", "**The sandbox must let the shell write** the orchestrator’s file."]])}
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
-    <code>{"ask": "${ASKED.id}", "to": "${ASKED.to}", "question": "Which currency…?"}</code></div></div>`;
+    <code>${[`{"ask": "${ASKED.id}",`, `"to": "${ASKED.to}",`, `"question": "Which currency…?"}`].map((field) =>
+      `<span class="sk-field">${field}</span>`).join(" ")}</code></div></div>`;
 
 // examples/79_call_orchestrator.py with one slot: two workers ask and are parked, the third task runs, Kim answers,
 // and a second run wakes the two in the order they asked.
@@ -310,7 +315,9 @@ export const COUNTED = CANDIDATES.reduce((sum, candidate) => sum + totalOf(candi
 export const HELD = ROWS.reduce((sum, row) => sum + row.amount, 0);
 const amount = (value) => String(value).replace("-", "−");
 const verdict = (ok, words) => `<span class="sk-verdict-chip is-${ok ? "ok" : "bad"}">${icon(ok ? "check" : "cross", 12)}${words}</span>`;
-const aloneTogether = () => `<div class="sk-rows" style="--totals:${CANDIDATES.length}">
+// The rows and each branch's total, and under them what the merged check finds, outside the box that scrolls the rows
+// on a narrow page.
+const aloneTogether = () => [`<div class="sk-rows" style="--totals:${CANDIDATES.length}">
   <span class="sk-head">A row of July</span><span class="sk-head is-number">Amount</span>
   ${CANDIDATES.map((name) => `<span class="sk-rows-branch">${icon("branch", 14)}<b>${name}</b></span>`).join("")}
   <span class="sk-rows-alone"><span>${emphasis("`check.py` on the branch alone")}</span></span><span></span>
@@ -320,11 +327,15 @@ const aloneTogether = () => `<div class="sk-rows" style="--totals:${CANDIDATES.l
     ${CANDIDATES.map((name) => `<span class="sk-rows-cell${row.counted.length > 1 ? " is-twice" : ""}">${
       row.counted.includes(kindOf(name)) ? `<i class="sk-counts"></i>` : ""}</span>`).join("")}`).join("")}
   <span class="sk-rows-sum">The total it returns</span><span></span>
-  ${CANDIDATES.map((name) => `<span class="sk-rows-cell is-sum">${amount(totalOf(name))}</span>`).join("")}
-  <div class="sk-rows-merged"><span class="sk-rows-what">${emphasis("The three merged, `check.py`")}</span>${verdict(false, "fails")}
-    <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the hotel breakfast is counted twice`)}</span></div></div>`;
+  ${CANDIDATES.map((name) => `<span class="sk-rows-cell is-sum">${amount(totalOf(name))}</span>`).join("")}</div>`,
+  `<div class="sk-rows-merged" style="--totals:${CANDIDATES.length}">
+    <span class="sk-rows-what">${emphasis("The three merged, `check.py`")}</span>${verdict(false, "fails")}
+    <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the hotel breakfast is counted `
+      + "twice")}</span>
+  </div>`];
 
-// examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
+// examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed;
+// and under the queue what each station does.
 export const STATIONS = ["review", "merge", "check"];
 export const QUEUE_RUN = [
   ["travel-total", [[["review", false]], [["review", true], ["merge", true], ["check", true]]]],
@@ -335,7 +346,7 @@ export const TRIES = 2;
 const station = (reached) => !reached ? `<span class="sk-station is-none"></span>`
   : `<span class="sk-station is-${reached[1] ? "ok" : "bad"}">${icon(reached[1] ? "check" : "cross", 12)}</span>`;
 const attempt = (stations) => STATIONS.map((name) => station(stations?.find(([reached]) => reached === name))).join("");
-const queueRun = () => `<div class="sk-queue">
+const queueRun = () => [`<div class="sk-queue">
   <span></span>${[...Array(TRIES)].map((_, at) => `<span class="sk-queue-try">Try ${at + 1}</span>${at + 1 < TRIES ? "<span></span>" : ""}`).join("")}<span></span>
   <span class="sk-head">Branch, in the queue’s order</span>
   ${[...Array(TRIES)].map((_, at) => STATIONS.map((name) => `<span class="sk-head is-station">${name}</span>`).join("")
@@ -344,10 +355,10 @@ const queueRun = () => `<div class="sk-queue">
   ${QUEUE_RUN.map(([name, tries]) => `<span class="sk-rows-branch">${icon("branch", 14)}<b>${name}</b></span>
     ${[...Array(TRIES)].map((_, at) => attempt(tries[at]) + (at + 1 < TRIES ? `<span class="sk-queue-back">${
       tries[at + 1] ? wire("right") : ""}</span>` : "")).join("")}
-    <span class="sk-queue-end">${verdict(true, "merged")}</span>`).join("")}
-  <div class="sk-queue-where"><span><b>review</b>${emphasis("in the branch’s worktree, by another harness")}</span>
+    <span class="sk-queue-end">${verdict(true, "merged")}</span>`).join("")}</div>`,
+  `<div class="sk-queue-where"><span><b>review</b>${emphasis("in the branch’s worktree, by another harness")}</span>
     <span><b>merge</b>${emphasis("into the queue’s worktree, **not committed yet**")}</span>
-    <span><b>check</b>${emphasis("`check.py` there, on this branch **and every one merged before it**")}</span></div></div>`;
+    <span><b>check</b>${emphasis("`check.py` there, on this branch **and every one merged before it**")}</span></div>`];
 
 // ---- Cross-Harness Conversation ------------------------------------------------------------------------------------------
 
@@ -388,17 +399,19 @@ const twoRecords = () => `<div class="sk-records">
 
 const carries = (turn) => `${turn.cut.map((number) => turnChip(number, "cut")).join("")}${
   turn.carried.map((number) => turnChip(number)).join("")}<span class="sk-question">question</span>`;
-const cursorTurns = () => `<div class="sk-cursors" style="--turns:${SWITCH.length}">
+const cursorTurns = () => [`<div class="sk-cursors" style="--turns:${SWITCH.length}">
   <span class="sk-head">Turn</span>${SWITCH.map((_, at) => `<span class="sk-cursor-cell"><b>${at + 1}</b></span>`).join("")}
   <span class="sk-head">Asked</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell">${asked(turn.to)}</span>`).join("")}
   <span class="sk-head">Its prompt carries</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell is-carried">${carries(turn)}</span>`).join("")}
   <span class="sk-head">Characters sent</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell is-number">${turn.size}</span>`).join("")}
   ${["claude", "codex"].map((to) => `<span class="sk-head is-cursor">${logo(MAKER[to])}${HARNESS[MAKER[to]]}’s cursor</span>${
     SWITCH.map((_, at) => { const last = seen(to, at + 1);
-      return `<span class="sk-cursor-cell is-seen${last && last < at + 1 ? " is-behind" : ""}">${last || "–"}</span>`; }).join("")}`).join("")}
-  <div class="sk-keys"><span>${turnChip(2)}an earlier turn, its question and answer</span>
+      return `<span class="sk-cursor-cell is-seen${last && last < at + 1 ? " is-behind" : ""}">${last || "–"}</span>`;
+    }).join("")}`).join("")}</div>`,
+  `<div class="sk-keys"><span>${turnChip(2)}an earlier turn, its question and answer</span>
     <span>${turnChip(1, "cut")}left out for the limit, and said so in the prompt</span>
-    <span><span class="sk-cursor-cell is-seen is-behind is-key">4</span>a cursor that is behind: a later turn went to the other harness</span></div></div>`;
+    <span><span class="sk-cursor-cell is-seen is-behind is-key">4</span>a cursor that is behind: a later turn went to
+      the other harness</span></div>`];
 
 // The three prompts a question can become, each with the turn of the example that was one.
 const promptLine = (words, tone = "") => `<p${tone ? ` class="is-${tone}"` : ""}>${words}</p>`;
@@ -416,7 +429,10 @@ const promptCases = () => `<div class="sk-cases">
   ${promptCase(3, "Its session is behind", `**Only the turns after its cursor,** then the question. With no session this prompt would be ${SWITCH_COLD} characters.`, 6,
     [promptLine("Turns of this conversation that you have not seen:", "head"), ...SWITCH[5].carried.map(carriedLine), yours(6)])}</div>`;
 
-// Each sketch: what it shows, in words, for a reader who cannot see it, and its markup.
+// Each sketch: what it shows, in words, for a reader who cannot see it, and its markup. A grid of time or of values
+// that cannot stand in one column has a third entry, the name of the box that scrolls it sideways where the page is
+// too narrow for it (`.sk-scroll`), and draws the grid and what stands under it, a key or a note, which stays in view
+// outside that box; every other sketch stands its columns one under another there (sketches.css).
 const SKETCHES = {
   "harness-parts": ["You send a request to an orchestrator and read its answer. The orchestrator is an agent. "
     + "Its tools start a worker, read its events and keep the record: they send a prompt to each of three workers "
@@ -436,17 +452,17 @@ const SKETCHES = {
   taskBranches],
   "worker-cap": ["Three tasks with two slots. travel-total and meals-total start; lodging-total waits for a slot and "
     + "starts when travel-total is committed; meals-total is sent back once and committed after its second turn. Two "
-    + "harnesses run until lodging-total is committed, then one.", workerCap],
+    + "harnesses run until lodging-total is committed, then one.", workerCap, "Three tasks with two slots, over time"],
   "turn-check": ["The task meals-total may write meals/ and tests/test_meals.py. After its first turn git lists "
     + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
     + "two paths alone: the task is done and they are committed.", turnCheck],
   "alone-together": ["Five rows of July and the three totals that count them. check.py passes on each branch alone. "
     + "With the three merged it fails: the totals count 1100 and the rows hold 1070, because both lodging-total and "
-    + "meals-total count the hotel breakfast.", aloneTogether],
+    + "meals-total count the hotel breakfast.", aloneTogether, "The rows of July and the totals that count them"],
   "queue-run": ["Three branches in the queue’s order, each through review, merge and check. travel-total is rejected "
     + "by the review, goes back to its owner and passes on its second try. lodging-total passes on its first. "
     + "meals-total passes the review and the merge, fails the check, goes back and passes on its second try. All "
-    + "three are merged.", queueRun],
+    + "three are merged.", queueRun, "The queue, a row for each branch"],
   "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "
     + "file of asks; the orchestrator tells Kim, and she answers; the orchestrator wakes the worker with a next turn whose prompt is the "
     + "answer.", askPath],
@@ -455,14 +471,15 @@ const SKETCHES = {
     + "the same line.", askWays],
   "ask-places": ["Three tasks with one slot. travel-total asks in its first turn and is parked; meals-total then "
     + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
-    + "travel-total, then meals-total, and both are committed.", askPlaces],
+    + "travel-total, then meals-total, and both are committed.", askPlaces, "Three tasks with one slot, over time"],
   "two-records": ["The orchestrator’s record of the conversation holds six questions and their answers: turns 1 to 4 "
     + "and 6 were asked of Claude Code, turn 5 of Codex. Claude Code’s session holds the five turns it ran, its tool "
     + "calls and the files it read; Codex’s session holds turn 5 and its own.", twoRecords],
   "cursor-turns": ["Six turns. Turns 1 to 4 go to Claude Code and carry the question alone: 38, 20, 40 and 25 "
     + "characters. Turn 5 goes to Codex and carries turns 2, 3 and 4, with turn 1 left out: 471 characters. Turn 6 "
     + "goes back to Claude Code and carries turn 5: 268 characters. After turn 5 Claude Code has seen up to turn 4 "
-    + "and is behind; after turn 6 it has seen up to 6, and Codex up to 5.", cursorTurns],
+    + "and is behind; after turn 6 it has seen up to 6, and Codex up to 5.", cursorTurns,
+    "Six turns, and how far each harness has seen"],
   "prompt-cases": ["Three prompts. A harness that ran the turn before is sent the question alone. A harness with no "
     + "session is sent the turns so far up to a limit, here turns 2, 3 and 4 with one left out, then the question. A "
     + "harness whose session is behind is sent the turns after its cursor, here turn 5, then the question.", promptCases],
@@ -474,11 +491,25 @@ export const sketchIds = () => Object.keys(SKETCHES);
 // `text` and `after` are a paragraph or a list of them, before the picture and after it. A section with no title goes
 // on from the one before it, as the next paragraphs of the same text.
 export function sketchMarkup({ figure, title, sub, text, after, note }) {
-  const [label, draw] = SKETCHES[figure];
+  const [label, draw, scrolls] = SKETCHES[figure];
+  const [drawn, under] = [draw()].flat();
   const paragraphs = (words) => [words ?? []].flat().map((one) => `<p class="lead-text">${emphasis(one)}</p>`).join("");
+  const picture = `<div class="sk" data-sketch="${figure}" role="img" aria-label="${escape(plain(label))}">${
+    drawn}</div>`;
+  // What stands under a grid that scrolls is part of the picture its label already says in words.
   return `<section class="resource-sketch${title ? "" : " is-continued"}">
     ${title ? `<div class="lead-heading"><h2>${emphasis(title)}</h2>${sub ? `<p>${emphasis(sub)}</p>` : ""}</div>` : ""}
     ${paragraphs(text)}
-    <div class="sk" data-sketch="${figure}" role="img" aria-label="${escape(plain(label))}">${draw()}</div>
+    ${scrolls ? `<div class="sk-scroll" data-scroll-name="${escape(scrolls)}">${picture}</div>` : picture}${
+    under ? `<div class="sk sk-under" aria-hidden="true">${under}</div>` : ""}
     ${paragraphs(after)}${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
+}
+
+/** Keeps each sketch's box that scrolls (`.sk-scroll`) saying past which edge it holds more, so that edge fades and the
+ *  box is a named stop for the keyboard only while it scrolls (edges.mjs). A schedule pins its tasks' names at its left
+ *  edge as it scrolls, so it fades its right edge alone. Returns a function that stops watching. */
+export function mountSketches(root) {
+  const stops = [...root.querySelectorAll(".sk-scroll")].map((box) =>
+    watchEdges(box, "x", { fade: box.querySelector(".sk-schedule") ? "right" : "x" }));
+  return () => stops.forEach((stop) => stop());
 }
