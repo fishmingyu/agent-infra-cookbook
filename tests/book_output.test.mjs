@@ -235,23 +235,28 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // The map of the two ways comes right after the formats, before the two sections it is a map of, under their
   // titles; strict mode is said to be asked for by the request and enforced by the provider. The tool call is said
   // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
-  // The runtime's own check, In this cookbook, comes last, so the Code card that shows parse_output follows it; the
-  // line under the map's heading names the two ways the map draws, then points to that check.
+  // The runtime's own check, In this cookbook, comes straight after the provider's way, before the mechanism this
+  // runtime lacks; Claude Code's tool call is an aside after it, the last section. The line under the map's heading
+  // names the two ways, then says which this runtime asks for and that it always runs its own check.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes (strict mode), or by checking a tool call, as Claude "
-    + "Code does; this runtime also checks every answer, as the last section shows"));
+  assert.ok(ways.includes("At the provider as the model writes, or by a check after it; this runtime asks for the "
+    + "first and always runs its own check"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
-  assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));
-  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'));
-  assert.ok(!cookbook.includes('class="so-section'), "In this cookbook is the last section, right over the Code card");
+  assert.ok(markup.indexOf('id="so-decoding-title"') < markup.indexOf('id="so-example-title"'));
+  assert.ok(markup.indexOf('id="so-example-title"') < markup.indexOf('id="so-tool-title"'));
+  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('id="so-tool-title"'));
+  const between = markup.slice(markup.indexOf('id="so-decoding-title"'), markup.indexOf('id="so-example-title"'));
+  assert.equal(between.split('class="so-section').length, 2, "In this cookbook follows Constrained decoding");
+  assert.ok(!markup.slice(markup.indexOf('id="so-tool-title"')).includes('class="so-section'),
+    "Claude Code's tool call is the last section, an aside after the runtime's own way");
   assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
   assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
   assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so <code>parse_output</code>"
     + " checks each answer"));
   assert.ok(cookbook.includes("<code>parse_output</code> strips the code fence around the third answer"));
-  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'), markup.indexOf('id="so-example-title"'));
+  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'));
   assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
@@ -389,7 +394,7 @@ test("the tool figure's parts fit the figure's width, and a box rests only on a 
   }
 });
 
-// The page's last section shows the cookbook's own way, as examples/13_output.py runs it: what it prints, row for row.
+// In this cookbook shows the runtime's own way, as examples/13_output.py runs it: what it prints, row for row.
 function python(args) {
   try {
     return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: new URL("../", import.meta.url), encoding: "utf8",

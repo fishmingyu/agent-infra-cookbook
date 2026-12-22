@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { SKILLS_HEADING, bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
-import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
+import { DAYS, KEYS, endWord, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
 const frames = (id) => flowStages(id).flatMap((stage, s) =>
@@ -211,6 +211,12 @@ test("the updates figure finds the newest save of a key or nothing, never an old
     assert.ok(save.ends > save.day && figure.includes(`grid-column:${save.day + 2} / ${save.ends + 2}`));
     assert.ok(["replaced", "expired", "deleted"].includes(save.how));
   }
+  // The end word stands in the last day a save holds: an expiry or a delete names its own day, so "expired" in
+  // Thursday's column does not read as Thursday's; a replaced save ends where the next save's bar begins.
+  assert.deepEqual(KEYS.flatMap(({ saves }) => saves.map(endWord)), ["replaced", "expired Fri", "replaced", "deleted Sat"]);
+  for (const { saves } of KEYS) for (const [index, save] of saves.entries())
+    if (save.how === "replaced") assert.equal(saves[index + 1].day, save.ends);
+  assert.ok(figure.includes("<small>expired Fri</small>") && figure.includes("<small>deleted Sat</small>"));
 });
 
 test("the skills figure lists every skill in one line and reads one skill's text when asked", () => {

@@ -308,7 +308,7 @@
       "code": [
         "agent/loop.py::Loop.run"
       ],
-      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest, such as `extension_state`, `_resume`, `_output`, `_inputs` and the checkpoint, serves later lessons.",
+      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest serves later lessons, such as `extension_state`, `_resume`, `_output`, `_inputs` and `checkpoint`, the record Durable Execution keeps of each tool call.",
       "codeSteps": {
         "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
@@ -513,12 +513,11 @@
               ]
             },
             {
-              "label": "What the client does",
+              "label": "With no retry-after",
               "mark": "client",
               "lines": [
-                "Sleeps **exactly 2 s**, as asked.",
-                "Sends the same request again: **attempt 2 of 3**.",
-                "With no retry-after it **backs off**: it waits 0.5 s, then 1 s, doubling up to 8 s, each cut by up to a quarter at random."
+                "It **backs off**: 0.5 s, then 1 s, each cut by up to a quarter at random.",
+                "With a higher max_retries the wait keeps doubling, to **at most 8 s**."
               ]
             }
           ],
@@ -854,11 +853,35 @@
       "summary": "A provider reads the longest unchanged start of a request from its cache.",
       "resources": [
         {
+          "kind": "specimen",
+          "title": "One system prompt, with and without a clock",
+          "text": "In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
+          "parts": [
+            {
+              "label": "Stable: the same in every request",
+              "lines": [
+                "You help Ada prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            },
+            {
+              "label": "With a clock: new in every request",
+              "lines": [
+                "**Today is Thursday 26 November, 09:41:07.**",
+                "You help Ada prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            }
+          ]
+        },
+        {
           "kind": "context",
           "title": "What each request reads from the cache",
           "text": [
             "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
-            "Below, in examples/55_prompt_cache.py, the report assistant answers the same three July questions from Ada, who is preparing her expense report, in three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
+            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
           ],
           "groups": [
             {
@@ -1196,30 +1219,7 @@
               "read from the cache"
             ]
           ],
-          "note": "The third conversation’s first four requests are the same as the first conversation’s, so its rows start with the summary request it sends after request 4. That request resends request 4 up to the end of the first question’s answer, the part the summary replaces, then adds the instruction to summarize it. Everything before the instruction is read from the cache. The runtime builds a summary request this way only with the Agent option `summarize_with_prefix`, which this conversation sets. Without it, a summary request sends the messages it replaces as plain text under a system prompt of its own, so it begins unlike the conversation’s requests and none of it is read from the cache."
-        },
-        {
-          "kind": "specimen",
-          "title": "One system prompt, with and without a clock",
-          "parts": [
-            {
-              "label": "Stable: the same in every request",
-              "lines": [
-                "You help Ada prepare the monthly expense report.",
-                "Read receipts with read_receipts before you state an amount, and never guess one.",
-                "…"
-              ]
-            },
-            {
-              "label": "With a clock: new in every request",
-              "lines": [
-                "**Today is Thursday 26 November, 09:41:07.**",
-                "You help Ada prepare the monthly expense report.",
-                "Read receipts with read_receipts before you state an amount, and never guess one.",
-                "…"
-              ]
-            }
-          ]
+          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts, with the summary request. That request repeats request 4 up to the end of the first answer, then adds the instruction to summarize the first question and answer, so its first 1,606 tokens come from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
         },
         {
           "kind": "comparison",
@@ -1265,7 +1265,7 @@
         },
         {
           "title": "The automatic cache alone",
-          "text": "This runtime speaks Chat Completions and sends no **cache_control**, the field Claude’s API uses to mark a cached prefix. So it gets only **the provider’s automatic cache**: OpenAI’s newer models cache a request of 1,024 tokens or more, and Claude caches only where a request asks."
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, the field Claude’s API uses to mark a cached prefix. So it gets only **the provider’s automatic cache**: OpenAI’s newer models cache a request of 1,024 tokens or more, but Claude caches only where a request marks it, so it caches **none of this runtime’s requests**."
         }
       ],
       "source": "agent/context/compaction.py",
@@ -1395,7 +1395,7 @@
       ],
       "project": "Try a second way to summarize the report without losing the first.",
       "referenceLabel": "API reference · Context branches",
-      "codeAbout": "In the code a session is a cursor in one journal of messages, and its head is the message it ends at, the pill the figure draws. `fork` makes a cursor with a new id whose head is the fork point. A name already used reopens its fork, in the folded lines. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
+      "codeAbout": "In the code a session is a cursor in one journal of messages, and its head is the message it ends at, where the figure’s pill points. `fork` makes a cursor with a new id whose head is the fork point. A name already used reopens its fork, in the folded lines. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
     },
     {
       "id": "retrieval",
@@ -1623,7 +1623,7 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "An index turns a question and a passage into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search merges the two rankings, and a passage indexed with **its context** is found by what its own text leaves out.",
+      "takeaway": "An index turns a question and a passage into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search merges the two rankings, and a passage indexed with **its context** can be found by words its own text lacks.",
       "concepts": [
         {
           "title": "Your embedder",
@@ -3907,7 +3907,7 @@
       "group": "multi-agent",
       "title": "Agent Coordination",
       "short": "Agent Coordination",
-      "summary": "Two agents write one report, and the Board refuses a write from an old revision.",
+      "summary": "Two agents write one report, and a shared board refuses a write from an old revision.",
       "resources": [
         {
           "kind": "flow"
@@ -7072,7 +7072,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A drafted skill joins the Catalog after held-out replays and a reviewer’s approval.",
+      "summary": "A drafted skill joins the catalog after held-out replays and a reviewer’s approval.",
       "resources": [
         {
           "kind": "specimen",

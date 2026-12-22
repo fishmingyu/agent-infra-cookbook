@@ -152,12 +152,11 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     const after = Number(observed.match(/stored entries after compaction: (\d+)/)[1]);
     const sent = Number(observed.match(/model context messages after compaction: (\d+)/)[1]);
     assert.deepEqual([before, after, sent], [7, 8, 1]);
-    const [said] = leadSections("compaction").filter((section) => !section.title);
+    const said = leadSections("compaction").find((section) => !section.title && section.text.includes("07_observe"));
     // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
-    // the sentence says that even that turn is summarized, so the one message sent does not contradict the figure.
-    assert.equal(said.text, `In examples/07_observe.py the session holds **${before} entries**, then **${after}** ` +
-      `once compacted. Its window is too small to keep its one turn, so the next request is **${sent} message**, ` +
-      `the summary.`);
+    // the sentence says the marker keeps no turn, so the one message sent does not contradict the figure.
+    assert.equal(said.text, `In examples/07_observe.py the window is so small that the marker keeps no turn. The ` +
+      `session goes from **${before} entries** to **${after}**, and the next request is **${sent} message**, the summary.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
     const end = frames("compaction").at(-1).things;
@@ -222,20 +221,20 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
     // How requests are counted comes before the rows; the note under them says why the third starts at its summary
     // request, what that request resends, and that the prefix form is an option.
-    const [drawn] = lesson("caching").resources;
+    const drawn = lesson("caching").resources.find((block) => block.kind === "context");
     assert.ok(groups.length === 3 && drawn.note.includes("summarize_with_prefix"));
     assert.ok(!drawn.text.join(" ").includes("summarize_with_prefix"));
     for (const requests of Object.values(conversations))
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
-    assert.match(drawn.text[1], new RegExp("in three conversations\\. Each question takes two requests, one that " +
+    assert.match(drawn.text[1], new RegExp("in its three conversations\\. Each question takes two requests, one that " +
       "calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three\\. "));
     assert.ok(!drawn.note.includes("Each question takes two requests"));
     assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
       ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
-    assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the same as the first " +
-      "conversation’s, so its rows start with the summary request it sends after request 4\\. That request resends " +
-      "request 4 up to the end of the first question’s answer, the part the summary replaces, then adds the " +
-      "instruction to summarize it\\. Everything before the instruction is read from the cache\\."));
+    assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the first’s, so its rows " +
+      "start where it compacts, with the summary request\\. That request repeats request 4 up to the end of the first " +
+      "answer, then adds the instruction to summarize the first question and answer, so its first " +
+      `${compacts.summary.split(" of ")[0]} tokens come from the cache\\.`));
     // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.
     const summaryParts = segmentsOf("A conversation that compacts", "Summary request").map(([, , tone]) => tone);
     assert.deepEqual(summaryParts.slice(2), ["user cached", "assistant cached", "tool cached", "assistant cached", "user"]);
@@ -244,9 +243,13 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // The segment the note calls the instruction is named so on the Summary request's bar.
     assert.equal(segmentsOf("A conversation that compacts", "Summary request").at(-1)[0], "instruction");
     assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
-    // The cache and the rule come first; the example and how to read its rows stand apart, just above them.
+    // The specimen over the figure names the example and Ada, and shows the clock before the rows draw it; then the
+    // cache and the rule come first, and how to read the rows stands apart, just above them.
+    const [specimen] = lesson("caching").resources;
+    assert.equal(specimen.kind, "specimen");
+    assert.match(specimen.text, /^In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
     assert.equal(drawn.text.length, 2);
-    assert.match(drawn.text[1], /^Below, in examples\/55_prompt_cache\.py, the report assistant answers/);
+    assert.match(drawn.text[1], /^Below, the report assistant answers the same three July questions from Ada/);
     // The bracket under a request spans what it read from the cache, not the part that differs.
     assert.match(drawn.text[1],
       new RegExp("The \\*\\*bracket under a request\\*\\* spans what it read from the cache, and the numbers beside it " +

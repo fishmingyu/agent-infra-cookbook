@@ -209,7 +209,8 @@ const PASS = [
   ["loop", "Build the request", "Request #1", row("system", "You are a helpful assistant…"),
     entry("tools", "add, multiply, get_json, get_text"), row("user", TASKS.sum.ask)],
   ["client", "Ask the model", "Reply", row("assistant", asked)],
-  ["", "Any tool calls?", `The answer: the reply to request #${MORE.length + 1}`, row("assistant", MORE.at(-1).answer)],
+  ["", "Any tool calls?", `The answer, two requests later: the reply to request #${MORE.length + 1}`,
+    row("assistant", MORE.at(-1).answer)],
   ["tools", "Run the calls", "Results", ...FIRST.calls.map(([, call, result]) => row("tool", `${call} → ${result}`))],
   ["loop", "Add to messages", "Added, for request #2", row("assistant", asked),
     ...FIRST.calls.map(([, , result]) => row("tool", result))],
@@ -1558,12 +1559,16 @@ const LEAD = {
             [{ from: [0, 0], to: [1, 0], there: "old turns", back: "summary" },
               { from: [0, 0], to: [0, 1], there: "summary" }])]),
       },
+      // The figure under these sections draws one conversation as two requests and the request that asks for the
+      // summary; this says so before it plays.
+      { text: "The figure sends **one conversation two ways**, with and without compaction, and also draws the request "
+          + "for the summary." },
     ],
     after: [
       // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
-      // itself for kept turns, less than the run's one turn, so unlike the figure's request it keeps no turn.
-      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window "
-          + "is too small to keep its one turn, so the next request is **1 message**, the summary." },
+      // itself for kept turns, less than the run's one turn, so unlike the figure's request the marker keeps no turn.
+      { text: "In examples/07_observe.py the window is so small that the marker keeps no turn. The session goes "
+          + "from **7 entries** to **8**, and the next request is **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.
