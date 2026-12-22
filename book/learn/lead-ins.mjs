@@ -257,100 +257,6 @@ export const sides = (...items) => `<div class="sf-sides">${items.map(([title, b
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
   typeof line === "string" ? `<span>${escape(line)}</span>`
     : `<span class="is-${line[1]}">${escape(line[0])}</span>`).join("")}</div>`;
-// Four parts in a row, and one stream at a time between them: nothing else is drawn, no line and no arrow, until
-// a stream draws its own. It starts where it leaves its first part, which stays as it is. Each part it then meets
-// it reaches with an arrow's head, runs along that part's own border, over it and under it at once, and goes on
-// from its far side. `out` is the parts one stream passes, first to last, and `back` the parts the stream
-// after it passes; `there` and `back` name the two in a few plain words. A part in `idle` has no hand in either.
-const FLOW = { x: { loop: 8, tools: 252, mcp: 496, server: 740 }, top: 40, corner: 5,  // a part's corner, 6px, less the pixel the line is in from it
-  // How far down a part's side a stream meets it: halfway, so it parts evenly over the part and under it.
-  at: { out: 22, back: 22 }, names: { loop: "Loop", tools: "Tools", mcp: "MCP Client" } };
-const flowRing = (id, dir, upper, y) => {
-  // The line lies on the border itself: one pixel in from the part's box, with the border's own corners.
-  const [left, right, r] = [FLOW.x[id] + 1, FLOW.x[id] + 147, FLOW.corner];
-  const [enter, leave] = dir > 0 ? [left, right] : [right, left], [edge, turn] = upper ? [FLOW.top + 1, 1] : [FLOW.top + 43, -1];
-  return `L${enter} ${y}V${edge + turn * r}Q${enter} ${edge} ${enter + dir * r} ${edge}H${leave - dir * r}Q${leave} ${edge} ${leave} ${edge + turn * r}V${y}`;
-};
-const flowWay = (ids) => Math.sign(FLOW.x[ids[1]] - FLOW.x[ids[0]]);
-const flowRoute = (ids, which, upper) => {
-  const [dir, y] = [flowWay(ids), FLOW.top + FLOW.at[which]];
-  // The part a stream leaves is not marked: the stream begins at the side it leaves by, and runs along the border
-  // of each part after it.
-  return `M${FLOW.x[ids[0]] + (dir > 0 ? 147 : 1)} ${y}${ids.slice(1).map((id) => flowRing(id, dir, upper, y)).join("")}`;
-};
-// An arrow's head, its point at `x` and facing `dir`.
-const flowHead = (x, y, dir) => `M${x - dir * 7} ${y - 4.5}L${x} ${y}L${x - dir * 7} ${y + 4.5}`;
-// The heads of the arrows a stream flows along: one where it meets each part after its first.
-const flowTips = (ids, which) => ids.slice(1).map((id) =>
-  flowHead(FLOW.x[id] + (flowWay(ids) > 0 ? -3 : 151), FLOW.top + FLOW.at[which], flowWay(ids))).join("");
-// The same four parts in a column, for a phone's width, where the row would have to shrink its words: the stream
-// runs down the middle of the column (`at`) and along each part's two sides, what Tools holds stands under it to the
-// right of the stream, and a stream's name stands to the right of the first gap it crosses (`names`).
-const TALL = { y: { loop: 24, tools: 112, mcp: 260, server: 348 }, left: 8, at: 82, width: 306, height: 400,
-  names: 231 };
-const tallWay = (ids) => Math.sign(TALL.y[ids[1]] - TALL.y[ids[0]]);
-const tallRing = (id, dir, left) => {
-  const [top, bottom, r, x] = [TALL.y[id] + 1, TALL.y[id] + 43, FLOW.corner, TALL.at];
-  const [enter, leave] = dir > 0 ? [top, bottom] : [bottom, top];
-  const [edge, turn] = left ? [TALL.left + 1, 1] : [TALL.left + 147, -1];
-  return `L${x} ${enter}H${edge + turn * r}Q${edge} ${enter} ${edge} ${enter + dir * r}V${leave - dir * r}` +
-    `Q${edge} ${leave} ${edge + turn * r} ${leave}H${x}`;
-};
-const tallRoute = (ids, left) => `M${TALL.at} ${TALL.y[ids[0]] + (tallWay(ids) > 0 ? 43 : 1)}${
-  ids.slice(1).map((id) => tallRing(id, tallWay(ids), left)).join("")}`;
-const tallTips = (ids) => ids.slice(1).map((id) => {
-  const [dir, x] = [tallWay(ids), TALL.at], y = TALL.y[id] + (tallWay(ids) > 0 ? -3 : 47);
-  return `M${x - 4.5} ${y - dir * 7}L${x} ${y}L${x + 4.5} ${y - dir * 7}`;
-}).join("");
-// One stream, drawn twice, over the parts and under them: a thin solid line of the accent, as every figure draws what
-// runs now, and nothing glows (DESIGN.md). It is uncovered from its first part to its last, the heads of its arrows
-// with it, so it is seen to go from one part to the next. Nothing along the line repeats.
-const flowStream = (ids, which, tall = false) => {
-  // The column stands its first part near its top, so what uncovers it reaches further out.
-  const [edge, width, height] = tall ? [64, TALL.width + 128, TALL.height + 128] : [24, 944, 170];
-  const [key, routes] = [`sf-flow-${which}-${ids.join("-")}${tall ? "-tall" : ""}`,
-    [true, false].map((side) => tall ? tallRoute(ids, side) : flowRoute(ids, which, side))];
-  const each = (name, more = "") => routes.map((d) => `<path class="${name}"${more} d="${d}"/>`).join("");
-  const tips = `<path class="is-tip" d="${tall ? tallTips(ids) : flowTips(ids, which)}"/>`;
-  return `<mask id="${key}" maskUnits="userSpaceOnUse" x="-${edge}" y="-${edge}" width="${width}" height="${height}">${
-    each(`is-reveal is-${which}`, ' pathLength="100"')}</mask>
-    <g class="sf-run is-${which}" mask="url(#${key})">${each("is-stream")}${tips}</g>`;
-};
-// What Tools holds stands under it, a tool a line. One in `fresh` is put there by the stream that ends in Tools:
-// it comes in as that stream arrives.
-const flowTools = (held, fresh = [], [left, top] = [FLOW.x.tools, FLOW.top + 52]) =>
-  `<span class="sf-flow-tools" style="left:${left}px;top:${top}px">${
-  [...held, ...fresh].map((name, n) => `<span class="player-chip actor-tool${n < held.length ? "" : " is-new"}"${
-    n < held.length ? "" : ` style="--i:${n - held.length}"`}>${escape(name)}</span>`).join("")}</span>`;
-const flowline = (out, back, there, returned, { idle = [], held = [], fresh = [] } = {}) => {
-  const { x, top } = FLOW, ids = Object.keys(x), [width, height] = [896, top + 132];
-  // A stream's name comes up over the middle of its way as the stream sets off, and goes when it does.
-  const over = (way) => (x[way[0]] + x[way.at(-1)] + 148) / 2;
-  const spot = (id, at) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="${at}">${
-    id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`;
-  // In the column, a stream's name stands beside the first gap it crosses, level with the gap's middle.
-  const beside = ([a, b]) => (Math.min(TALL.y[a], TALL.y[b]) + 44 + Math.max(TALL.y[a], TALL.y[b])) / 2 + 8;
-  return `<div class="sf-flowline is-wide" style="width:${width}px;height:${height}px">
-    <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
-      ${flowStream(out, "out")}${flowStream(back, "back")}</svg>
-    ${ids.map((id) => spot(id, `left:${x[id]}px;top:${top}px`)).join("")}
-    ${flowTools(held, fresh)}
-    <small class="is-out" style="left:${over(out)}px;top:${top - 16}px">${escape(there)}</small>
-    <small class="is-back" style="left:${over(back)}px;top:${top - 16}px">${escape(returned)}</small>
-  </div><div class="sf-flowline is-tall" style="width:${TALL.width}px;height:${TALL.height}px">
-    <svg viewBox="0 0 ${TALL.width} ${TALL.height}" width="${TALL.width}" height="${TALL.height}" aria-hidden="true">
-      ${flowStream(out, "out", true)}${flowStream(back, "back", true)}</svg>
-    ${ids.map((id) => spot(id, `left:${TALL.left}px;top:${TALL.y[id]}px`)).join("")}
-    ${flowTools(held, fresh, [TALL.at - 2, TALL.y.tools + 52])}
-    <small class="is-out" style="left:${TALL.names}px;top:${beside(out)}px">${escape(there)}</small>
-    <small class="is-back" style="left:${TALL.names}px;top:${beside(back)}px">${escape(returned)}</small>
-  </div>`;
-};
-// One picture in several forms, of which the reader shows one: a choice for each over the picture, and the forms
-// laid on one another so that choosing moves nothing.
-const forms = (...items) => `<div class="sf-switch"><div class="sf-forms" role="radiogroup" aria-label="Which the picture shows">${
-  items.map(([name], pick) => `<label><input type="radio" name="sf-form" value="${pick}"${pick ? "" : " checked"}>${escape(name)}</label>`).join("")}</div>
-  <div class="sf-stack">${items.map(([, body], pick) => `<div data-pick="${pick}">${body}</div>`).join("")}</div></div>`;
 // What a part holds, drawn inside that part: its mark and name over the things, on the part's own ground. A
 // reader has met the part by its color, so its contents wear it too.
 const held = (as, label, body) =>
@@ -757,17 +663,10 @@ const LEAD = {
   mcp: {
     before: [
       {
-        // The lesson's title and the line beside it have already named MCP, so the section has no heading.
-        bare: "Two things the MCP Client does. Discover: it asks the server for its tools, and what the server offers comes back through it into Tools. Call: a tool call goes from the Loop through Tools and the MCP Client to the server, and its result comes back the same way",
-        wordsFirst: true,
+        // The lesson's title and the line beside it have already named MCP, so the section has no heading. The
+        // figure under the lesson plays the two things the MCP Client does, Discover and Call, so no picture here
+        // plays them first.
         text: "**MCP** is a protocol by which any program, an **MCP server**, offers its tools to any agent. The **MCP Client** lists them, adds them to Tools and passes each call on.",
-        // The same four parts in two forms. In each, one stream at a time: out to the server, along the border
-        // of every part it meets, then back. In Discover what comes back is put in Tools, beside the tool it
-        // already holds; in Call Tools holds all three. The reader chooses the form.
-        figure: forms(["Discover", flowline(["mcp", "server"], ["server", "mcp", "tools"], "asks for its tools",
-          "the tools it offers", { idle: ["loop"], held: ["read_file"], fresh: MCP_TOOLS.map(mcpName) })],
-          ["Call", flowline(["loop", "tools", "mcp", "server"], ["server", "mcp", "tools", "loop"], "a tool call",
-            "its result", { held: ["read_file", ...MCP_TOOLS.map(mcpName)] })]),
       },
       {
         title: "What the model sees",
@@ -819,7 +718,7 @@ const LEAD = {
       {
         title: "Sandbox",
         sub: "A boundary around the running command",
-        text: "Approval and permissions read the call. A **sandbox** is a boundary around the command while it runs, here one the operating system keeps.",
+        text: "Approval and permissions read the call. A **sandbox** bounds the command as it runs, kept by the operating system through **bubblewrap** (Linux), **Seatbelt** (macOS) or **Docker**.",
       },
       {
         // command_tool in agent/tools/shell/command.py: needs_approval = not sandbox.isolated or policy.network.
@@ -828,10 +727,11 @@ const LEAD = {
         text: "**run_command** asks first only without a sandbox, or with the network open. In a sandbox with no network, or only listed domains, it **runs without a question**.",
       },
     ],
-    after: [
+    // The four controls side by side, after the idea to keep, so the figure stands next to the code its stages mark.
+    end: [
       {
         title: "Four things that can stop a call",
-        sub: "A hook, permissions, approval and the sandbox, in that order",
+        sub: "Hooks (permissions is one), then approval, then the sandbox",
         text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
@@ -841,11 +741,11 @@ const LEAD = {
       },
     ],
   },
-  // The four levels the figure sets side by side, named before it plays; the table after it says what each shares.
+  // The four levels the figure sets side by side, named before it plays, and the fifth the table after it adds.
   isolation: {
     before: [
       {
-        text: "A sandbox walls a command off from the **host**, the machine it runs on. A **process sandbox**, a **container**, a **user-space kernel** and a **microVM** each share less of it.",
+        text: "A sandbox shares part of the **host**, the machine it runs on. A **process sandbox**, a **container**, a **user-space kernel** and a **microVM** each share less; a **remote machine**, none.",
       },
     ],
   },
@@ -875,7 +775,7 @@ const LEAD = {
       {
         title: "What an order can still do",
         sub: "Against the label and the three controls",
-        text: "Permissions, approval and the sandbox never read the page, so its order cannot change **what they decide**. Approval holds only as well as the user **reads the call**.",
+        text: "Permissions, approval and the sandbox never read the page, so its order cannot change **their rules**. It can only word a call to **slip past** one.",
         figure: table(["", "Looks at", "An order in the page can"],
           ["Label", "which tool the text came from", "still persuade the model"],
           ["Permissions", "the call’s arguments and the user", "get past a rule that reads a command’s text"],
@@ -907,18 +807,47 @@ const LEAD = {
     ],
   },
   // Tool programs (agent/ext/scale/program.py): what a program saves is said before the figure plays it, and the one
-  // tool the model sends it to is named.
+  // tool the model sends it to is named. Code Mode, the same idea in a full language, waits until after the idea to
+  // keep; docs/phase12-programmatic.md compares the three in full, from the sources the note links.
   program: {
     before: [
       {
         title: "A program in place of calls",
-        sub: "Many tool calls in one model request",
+        sub: "Many tool calls, and only the result in the context",
         text: "Called one at a time, each tool takes a **model request**, and its result stays in every later request. A **tool program** makes all the calls and returns only its final value.",
       },
       {
         title: "One tool runs the program",
         sub: "The model writes it as an argument",
         text: "The model sends its program to one tool, **run_program**. The runtime checks the whole program first, and only what it sets as `result`, with **the count of calls**, comes back.",
+      },
+    ],
+    end: [
+      {
+        title: "Code Mode",
+        sub: "The same idea in a full language, run in a sandbox",
+        text: "Cloudflare calls it **Code Mode**, and the Claude API **programmatic tool calling**. The model writes TypeScript or Python, and a **sandbox** limits it, not the language.",
+        figure: table(["", "This runtime", "Code Mode", "Programmatic tool calling"],
+          ["The model writes", "a small Python subset", "TypeScript", "Python"],
+          ["What limits it", "the checked language", "an isolate with no Internet", "a container with no Internet"],
+          ["Where it runs", "in the agent’s process", "a V8 isolate in a Worker", "Anthropic’s container"],
+          ["What comes back", "the result and the call count", "what the code logs", "what the code prints"],
+          ["When a call fails", "earlier calls stand", "they stand, unless rolled back", "they stand"]),
+        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024; "
+          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) and "
+          + "[Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) measured what it saves. "
+          + "The chapter, under Go deeper, compares the three in full.",
+      },
+    ],
+  },
+  // Async Tools: what a background tool is, and the task the tables and the figure then follow
+  // (examples/15_async_tools.py), said before the tables set out its reads.
+  async: {
+    before: [
+      {
+        title: "A tool that runs in the background",
+        sub: "An event announcement from a page, a sheet and a style guide",
+        text: "A **background tool** returns a **task ID** at once, and its result joins a later model request. Here the model builds an event announcement from three files.",
       },
     ],
   },
@@ -1320,7 +1249,7 @@ const LEAD = {
 // A picture that keeps moving (LOOPS) has a control in its card's corner to pause its motion and play it on
 // (restLoops), as WCAG 2.2.2 asks of motion that starts by itself and lasts more than five seconds. A picture with
 // a control in it is a group, so its controls stay in reach of assistive technology; a still one is an image.
-const LOOPING = /class="sf-(?:trip|stream|flowline)\b/;
+const LOOPING = /class="sf-(?:trip|stream)\b/;
 const MOTION_ICONS = `<svg class="is-pause" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
   <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
   <svg class="is-play" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -1372,12 +1301,12 @@ export const leadIn = (id, where) => {
 };
 export const leadSections = (id) => [...(LEAD[id]?.before || []), ...(LEAD[id]?.after || []), ...(LEAD[id]?.end || [])];
 
-// A still picture drawn at a fixed size (a map of parts, a round trip, a stream, a row of parts) that is wider than
+// A still picture drawn at a fixed size (a map of parts, a round trip, a stream) that is wider than
 // the box it stands in is scaled to that box, so nothing of it is cut or hidden past the edge; it is never drawn
 // larger. A part of a bar names itself on its segment only where its whole name fits there, measured in the font it
 // is drawn in; a narrower part leaves its name to the legend, so no name is shown cut. Both refit when the page's
 // column changes width, and the names once the book's fonts have loaded. Returns a function that stops it refitting.
-const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream, .sf-flowline";
+const FIXED_SIZE = ".sf-map, .sf-trip, .sf-stream";
 export function fitStills(root) {
   const pictures = [...root.querySelectorAll(FIXED_SIZE)].filter((node) => !node.parentElement.closest(FIXED_SIZE));
   const named = [...root.querySelectorAll(".sf-bar > .sf-seg[data-name]")];
@@ -1425,12 +1354,12 @@ export function fitStills(root) {
   return () => column.disconnect();
 }
 
-// A picture that keeps moving (a request's round trip, a stream, the MCP Client's two streams) plays only while it is
-// on the screen, holding where it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests
-// as it stands without motion (`data-motion="still"`, lead-ins.css). Its control pauses it where it stands
-// (`data-motion="held"`, kept off the screen and back) and plays it on, or plays a picture at rest again from its
-// start, as choosing what it shows (Discover, Call) does (R6-10). Returns a function that stops watching.
-const LOOPS = ".sf-trip, .sf-stream, .sf-flowline";
+// A picture that keeps moving (a request's round trip, a stream) plays only while it is on the screen, holding where
+// it is while it is off it, and after LOOP_CYCLES of its cycles on the screen it rests as it stands without motion
+// (`data-motion="still"`, lead-ins.css). Its control pauses it where it stands (`data-motion="held"`, kept off the
+// screen and back) and plays it on, or plays a picture at rest again from its start, as choosing what a picture
+// shows does (R6-10). Returns a function that stops watching.
+const LOOPS = ".sf-trip, .sf-stream";
 export const LOOP_CYCLES = 3;
 // How long a picture plays: its cycles, and the latest of its pieces to set off.
 export const loopPlay = (timings, cycles = LOOP_CYCLES) =>

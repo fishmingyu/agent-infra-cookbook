@@ -150,7 +150,6 @@ test("every summary is one plain sentence with its stop, short enough for one li
 const WORDED = {
   "final-state": ["Three benchmarks graded by final state, as their sources report them", "Before you trust a headline score"],
   resolved: ["Five coding benchmarks, as their sources report them", "Four agents, two graders"],
-  program: ["Code Mode", "This runtime’s program beside Code Mode"],
   evolve: ["The grader one writes first, and the one that holds"],
   "self-edit": ["What the claims of recursive self-improvement rest on"],
   isolation: ["What each level shares with the host"],

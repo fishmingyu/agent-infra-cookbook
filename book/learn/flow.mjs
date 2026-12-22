@@ -288,7 +288,7 @@ const safety = {
         { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "Some calls pass without a question. This one is put to the user.", gate: "approval" },
+        { caption: "Here run_command asks about every call, so Approval asks the user.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the model is told.", plain: { is: "is-stopped" },
@@ -1747,8 +1747,8 @@ const skills = {
   ],
 };
 
-// Tool search in agent/ext/scale/skills.py. Tools holds every tool. Every request offers the same list: bash, which
-// most tasks need, the search tool and call_tool; its system prompt names the groups of the rest but none of their
+// Tool search in agent/ext/scale/skills.py. Tools holds every tool. Every request offers the same list: run_command,
+// which most tasks need, find_tools and call_tool; its system prompt names the groups of the rest but none of their
 // tools. A search ranks the held tools by the words their names and descriptions share with the query, and its
 // result carries the definitions of the ones it found. The model calls one of them through call_tool, which the
 // runtime runs under the tool's own name. The list never changes, so every request starts the same way.
@@ -1763,21 +1763,21 @@ const toolRow = (name, does, wrapped = false) => `<div class="flow-line is-tool$
   class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
 // The two controls as the runtime describes them (Catalog.search_tool and call_tool in agent/ext/scale/skills.py): the
 // start of each description, to the end of a sentence or a clause, and a mark for the rest. A row 34 high holds one
-// line; find_tools's three lines and call_tool's two stand under bash with the same 2px between rows.
+// line; find_tools's three lines and call_tool's two stand under run_command with the same 2px between rows.
 export const CONTROLS = { find_tools: "Search the names and descriptions of tools that are not offered. …",
   call_tool: "Call a tool that find_tools returned, by its name, …" };
 const controlAt = (y, show = true) => ({ at: [LISTS.offered[0] + LISTS.offered[2] / 2, y], show });
 const CONTROL_Y = { finder: 122, caller: 181 };
-const HELD = [["bash", "Run a shell command."], ["calendar_cancel", "Cancel a calendar event."],
+const HELD = [["run_command", "Run a shell command."], ["calendar_cancel", "Cancel a calendar event."],
   ["calendar_create", "Create a calendar event."], ["calendar_search", "Search calendar events."],
   ["expenses_file", "File an expense report."], ["expenses_list", "List expense reports."],
   ["expenses_check", "Check a report against policy."], ["travel_book", "Book a trip."],
   ["travel_change", "Change a booked trip."], ["travel_cancel", "Cancel a booked trip."]];
 const FOUND = HELD.filter(([name]) => name.startsWith("calendar_"));
 // The tool most tasks need, offered from the first request.
-const NEEDED = HELD.filter(([name]) => name === "bash");
-// The tools faint once the search has run: neither found nor offered, so never sent. bash is offered in every request,
-// so its definition is sent each time and it never goes faint.
+const NEEDED = HELD.filter(([name]) => name === "run_command");
+// The tools faint once the search has run: neither found nor offered, so never sent. run_command is offered in every
+// request, so its definition is sent each time and it never goes faint.
 const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool) && !NEEDED.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
 export const TOOL_SEARCH = { held: HELD, total: 100,
@@ -1835,7 +1835,7 @@ const discovery = {
             inHeld(HELD.findIndex(([held]) => held === name), false)])),
           groups: inSaid(0, false), asked: inSaid(1, false), search: inSaid(2, false), found: inSaid(3, false),
           use: inSaid(4, false), ran: inSaid(5, false), cancel: inSaid(6, false), cancelled: inSaid(7, false) },
-        { caption: "The request offers bash, a search tool and call_tool.",
+        { caption: "The request offers run_command, find_tools and call_tool.",
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
           ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...inOffered(row), is: "is-new" }])),
@@ -2270,7 +2270,7 @@ const coordination = {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "The app starts a new run for Bo.", refused: { show: false }, active: ["new-run"] },
+        { caption: "Bo’s run ended after the refusal, so the app starts another.", refused: { show: false }, active: ["new-run"] },
         { caption: "Bo asks the Board for the report with read_artifact.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },

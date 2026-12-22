@@ -71,7 +71,7 @@ agent = Agent(
 
 [25_mcp_discovery.py](../../examples/25_mcp_discovery.py) defines this `Refresh` hook; the CLI refreshes through its own hook in [cli.py](../../agent/cli.py).
 
-[69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `bash` resident and
+[69_tool_search.py](../../examples/69_tool_search.py) does that with a hundred function tools, `run_command` resident and
 twelve groups: the run the book's Tool Search figure draws.
 
 `Catalog` lives in [the extension layer](../../agent/ext/scale/skills.py), with no

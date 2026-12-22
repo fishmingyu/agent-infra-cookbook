@@ -55,28 +55,9 @@ messages: the three lines the system prompt is given, one for each skill, with
 the open file's line ringed. A row of "…" stands for what is not drawn, in the
 tree and in each message; a note on how many lines a file has left is set in
 the sans, without a line's ground.
-The MCP lesson's opening picture has two forms, Discover and Call, and the
-reader shows one. Each is the same four parts in a row, with nothing drawn
-between them until a stream is: no line and no arrow stands there beforehand.
-One stream flows at a time. It draws its own line and the head of an arrow at
-each part it meets. Its name comes up over the middle of its way as it sets
-off, large enough to read at a glance, and goes when it does, so only one
-name is ever shown. Under Tools stand the tools it holds, a tool a line: in
-Discover the stream that ends in Tools puts the server's two there beside the
-local one, one after the other, and in Call Tools holds all three. A stream is a thin solid line of
-the accent, uncovered from end to end; nothing glows, as in every figure. Nothing along it repeats, so it never
-reads as a dashed line. It starts
-at the side of the part it leaves, which is not marked. Each part it then
-meets it runs along that part's own border, over it and under it at
-once, with no gap between the two, and goes on from its far side, so the
-stream is seen to pass each part and to reach the server. When it
-has arrived it fades and the stream back begins: never two at once. In
-Discover the MCP Client asks for the server's tools, and what the server
-offers comes back through the client into Tools, with the Loop dimmed, since
-it has no hand in it; in Call a tool call goes from the Loop to the server and
-its result comes back to the Loop. A stream is named in a few plain words over
-the line, never by a name out of the protocol or the code. With reduced motion
-the stream out stands whole. Under that picture, what the model sees is drawn
+The MCP lesson opens on words alone: its figure plays the two things the MCP
+Client does, Discover and Call, so no picture before it plays them first. Then
+what the model sees is drawn
 as whole tools, a card each with the name, what it is for and the parameters
 in the Tools lesson's three colors, the local tool beside the server's two.
 What a part holds is drawn inside that part, under its mark and name and on
@@ -109,9 +90,10 @@ for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
-not trusted, the four controls that can stop a call set side by side. A question
+not trusted. A question
 beside the lesson's own waits until its idea to keep has been said, at the
-lesson's end: where the loop comes from (ReAct's parsed text beside the film's
+lesson's end: the four controls that can stop a call set side by side, under the
+sandbox's code; where the loop comes from (ReAct's parsed text beside the film's
 messages, then chain of thought asked for in a prompt beside a model that reasons
 unasked, and what that reasoning leaves the runtime to do), and why a request sent
 again may run twice (the three ways to make a write safe to repeat, and writes a
@@ -609,7 +591,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 10 · Prompt caching | Three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
 | 13 · Search indexes | A search the reader runs: any question over the handbook, under any of the four indexes, every chunk's score and what matched; how BM25, vectors and their fusion score one chunk; one chunk without and with its context; where each index ranks five July answers; the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
 | 21 · Isolation levels | Five levels, what each shares with the host and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the host's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
-| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; Code Mode from its sources (CodeAct, Cloudflare, Anthropic's MCP files, the Claude API's programmatic tool calling) set beside this runtime's program, with what each fits | The data follows each approach into Context, on the page. |
+| 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; after its idea to keep, Code Mode (Cloudflare's, and the Claude API's programmatic tool calling) beside this runtime's program in a short table, linking CodeAct and the two reports that measured it; the chapter compares them in full | The data follows each approach into Context, on the page. |
 | 24 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 25 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers; a fourth stage keeps the parent talking to you while a child reads. |
 | 26 · Agent swarm | One run_swarm call and the task it makes for each item; the parent's next request with every receipt or with the table | Six clerks on three slots: a freed slot takes the next item, the failed clerk is one row, and the parent waits for the longest lane. |

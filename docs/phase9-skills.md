@@ -20,7 +20,7 @@ uv run python -m examples.69_tool_search
 under `Catalog.listing`'s heading. The model reads the calendar skill with `read_skill`, then searches the calendar
 before it cancels, and the other two skills are never read, as the book's Skills figure draws it.
 
-`69_tool_search` holds a hundred tools, keeps `bash` resident and names twelve groups. A search for "calendar"
+`69_tool_search` holds a hundred tools, keeps `run_command` resident and names twelve groups. A search for "calendar"
 finds three tools, and two of them are called through call_tool. The other 96 definitions are never sent, as the
 book's Tool Search figure draws it.
 

@@ -442,7 +442,7 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
      'trials: passed 1, failed 4, budget_exceeded 1, error 0\ntrial 2: failed, no action\n'
      'trial 3: failed, tool error: OSError\ntrial 4: failed, tool error: ModuleNotFoundError\n'
      'trial 5: failed, wrong result\ntrial 6: budget_exceeded, out of turns\n'),
-    ('69_tool_search', 'Tools held: 100\nOffered in every request: bash, find_tools, call_tool\n'
+    ('69_tool_search', 'Tools held: 100\nOffered in every request: run_command, find_tools, call_tool\n'
                        'Groups named: calendar, expenses, travel, contacts, docs, drive, mail, notes, reports, sheets, '
                        'slides, tasks\nSearch "calendar" found: calendar_cancel, calendar_create, calendar_search\n'
                        'calendar_cancel takes: event_id: string, notify: boolean\n'

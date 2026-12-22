@@ -505,7 +505,9 @@ test("the approval figure refuses one command, lets one through, and shows what 
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  assert.ok(refuse.some((state) => state.things.rejected.show) && refuse.some((state) => /pass without a question/.test(state.caption)));
+  // Why this call is put to the user: with no sandbox, run_command asks about every call.
+  assert.ok(refuse.some((state) => state.things.rejected.show));
+  assert.ok(refuse.some((state) => /run_command asks about every call/.test(state.caption)));
   // The one whose text hides it is let through and starts, with no sandbox in this lesson's picture: both its
   // writes land, the one outside the project too.
   assert.deepEqual(allow.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);

@@ -177,7 +177,7 @@ test("a swarm runs three clerks at most, starts them in item order, and a failed
   }
   const order = [...clerks].sort((a, b) => a.column - b.column || a.row - b.row).map(cell => cell.id);
   assert.deepEqual(order, ["travel", "meals", "software", "hardware", "training", "office"]);
-  // Elapsed time is the longest lane: the parent waits until the last clerk stops.
+  // Elapsed time follows the busiest slot: the parent waits until the last clerk stops.
   const ends = clerks.map(cell => cell.column + cell.span);
   assert.equal(cells.find(cell => cell.id === "parent-wait").span, Math.max(...ends));
   const failed = lessonDiagramState("swarm", 3).cells;
@@ -201,12 +201,13 @@ test("a message to an idle teammate waits in its mailbox for the run slot, then 
   const woke = at("its second run");
   assert.deepEqual([woke["checker-mail"].tone, woke["checker-note"].tone, woke.checker.status, woke.drafter.status],
     ["idle", "ok", "Running", "Idle"]);
-  // The second claim of T3 succeeds, at revision 0, once T1 and T2 are completed.
+  // The second claim of T3 succeeds once T1 and T2 are completed; a task shows its owner, and no revision.
   assert.deepEqual([at("its claim of T3 succeeds").t3.detail, at("claims **T1 and T2**").t1.detail],
-    ["checker · revision 1", "drafter · revision 1"]);
+    ["checker", "drafter"]);
+  assert.ok(!/revision/.test(JSON.stringify(lessonDiagrams.teams)));
   const end = finalFrame("teams");
   assert.deepEqual(["t1", "t2", "t3"].map(id => [end[id].status, end[id].detail]),
-    [["Completed", "drafter · revision 2"], ["Completed", "drafter · revision 2"], ["Completed", "checker · revision 2"]]);
+    [["Completed", "drafter"], ["Completed", "drafter"], ["Completed", "checker"]]);
   assert.deepEqual([end.checker.status, end.drafter.status, end.lead.status], ["Stopped", "Stopped", "Answered"]);
   assert.equal(lessonDiagrams.teams.cells.find(cell => cell.id === "t3").needs, "needs T1, T2");
   // A teammate's status is one of the team's own: running, waiting, idle or stopped.

@@ -10,7 +10,7 @@ import { events } from "../book/learn/films.mjs";
 import { LOADING } from "../book/learn/film-mcp-loading.mjs";
 import { CONTROLS, MCP_SERVER, MCP_TOOLS, SKILLS_HEADING, SKILL_FILES, TOOL_SEARCH, flowMarkup, flowStages, flowState,
   mcpName, skillLine } from "../book/learn/flow.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonDiagrams, programAnswer, programAsk, programCode } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
@@ -247,7 +247,8 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
     .sort(([, a], [, b]) => a.at[1] - b.at[1]).map(([key]) => ({ finder: "find_tools", caller: "call_tool" })[key]
       ?? key.replace(/_offered$/, ""));
   assert.deepEqual(rows, offered);
-  assert.equal(state.caption, `The request offers ${offered[0]}, a search tool and call_tool.`);
+  // The caption names the three by the names the example prints, the search tool too.
+  assert.equal(state.caption, `The request offers ${offered.slice(0, -1).join(", ")} and ${offered.at(-1)}.`);
   // The two controls are described in the runtime's own words: each row is the start of the description, cut after
   // a sentence or a clause and marked so.
   const controls = JSON.parse(pythonCode("import json; from agent.ext.scale.skills import CALL_TOOL, Catalog; " +
@@ -280,7 +281,7 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
   assert.equal(last.caption, `The other ${never} tools were never sent.`);
   assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
   // The rows drawn faint at the end are exactly those never sent: the held tools neither offered nor found, and the
-  // rest of the hundred under "more tools". bash, offered in every request, is not among them.
+  // rest of the hundred under "more tools". run_command, offered in every request, is not among them.
   const faint = held.filter(([name]) => last.things[name].is === "is-faint").map(([name]) => name);
   assert.deepEqual(faint, held.map(([name]) => name).filter((name) => !offered.includes(name) && !found.includes(name)));
   assert.equal(faint.length + total - held.length, never);
@@ -551,67 +552,59 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   for (const mode of ["program", "calls"]) assert.equal(events("program", { mode }).events.at(-1).label, answer, mode);
 });
 
-test("Programmatic Tools: Code Mode follows the figure, from its sources, set beside this runtime's program", () => {
+test("Programmatic Tools: Code Mode waits until after the idea; the chapter sets it beside this program", () => {
   const program = lesson("program");
-  // The figure first, so the reader has seen a tool program before it is compared; then what Code Mode is, then the table.
-  assert.deepEqual(program.resources.map((block) => block.kind), ["diagram", "terms", "comparison"]);
-  const [, terms, table] = program.resources;
-  assert.equal(terms.title, "Code Mode");
-  assert.match(terms.text, /^\*\*Code Mode\*\* is Cloudflare’s name, from September 2025, /);
-  // Three sources, each with what it measured, and the chapter for the rest. Each is a link at an address that does
-  // not move (a post or an arXiv abstract), and its words say whose it is and what it holds, as Go deeper's titles do.
-  assert.match(terms.text, /Three reports measured what it saves; the chapter has more\.$/);
+  // The page plays its figure and goes on to the code; Code Mode, an idea from elsewhere, waits until after the idea
+  // to keep, in a section of its own at the lesson's end.
+  assert.deepEqual(program.resources.map((block) => block.kind), ["diagram"]);
+  const [mode] = leadSections("program").filter((section) => section.title === "Code Mode");
+  assert.ok(leadIn("program", "end").includes("<h2>Code Mode</h2>"));
+  assert.ok(!leadIn("program", "before").includes("Code Mode"));
+  assert.match(mode.text,
+    /^Cloudflare calls it \*\*Code Mode\*\*, and the Claude API \*\*programmatic tool calling\*\*\./);
+  // A short table sets the three side by side, as the chapter's longer one does, and says what this runtime does.
+  const heads = [...mode.figure.matchAll(/<th>([^<]*)<\/th>/g)].map((match) => match[1]);
+  assert.deepEqual(heads.slice(0, 4), ["", "This runtime", "Code Mode", "Programmatic tool calling"]);
+  assert.deepEqual(heads.slice(4), ["The model writes", "What limits it", "Where it runs", "What comes back",
+    "When a call fails"]);
+  const code = read("agent/ext/scale/program.py");
+  assert.ok(code.includes("not an operating-system sandbox") && mode.figure.includes("in the agent’s process"));
+  assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
+  assert.ok(mode.figure.includes("the result and the call count") && mode.figure.includes("earlier calls stand"));
+  // Its note links the three sources that tried and measured the idea; the chapter has them all, and more.
   const SOURCES = ["https://arxiv.org/abs/2402.01030", "https://www.anthropic.com/research/advanced-tool-use",
     "https://blog.cloudflare.com/code-mode-mcp/"];
-  const link = /^\[([^\]]+)\]\((https:\/\/[^)]+)\)/;
-  assert.deepEqual(terms.items.map(([source]) => source.match(link)[2]), SOURCES);
-  for (const [source] of terms.items) assert.match(source.match(link)[1], /^[A-Z][\w. ]+: \S+( \S+){2,5}$/, source);
-  // Each source's numbers are the ones the chapter reports from it.
-  const sources = read(program.doc).split("### Sources")[1];
-  for (const [, meaning] of terms.items) for (const number of plain(meaning).match(/\d[\d,.]*\d|\d/g) ?? [])
-    assert.ok(sources.includes(number), `${number}: ${meaning}`);
-  // The table sets the three side by side on what a learner compares, and says what each fits.
-  // Each column names whose form of the idea the row describes, as the chapter's table does: Code Mode is Cloudflare's
-  // name, and the Claude API's is programmatic tool calling.
-  assert.deepEqual(table.columns, ["", "This runtime", "Code Mode (Cloudflare, Anthropic’s MCP files)",
-    "Programmatic tool calling (Claude API)"]);
-  assert.deepEqual(table.rows.map(([point]) => point), ["The model writes", "What limits it", "How it learns the tools",
-    "What returns to the context", "Where it runs", "Earlier calls, when one fails", "Fits"]);
-  // This runtime's column says what program.py does: the helpers it allows, that it checks the whole program first and
-  // counts instructions, calls and bytes, that run_program's description names the tools, what run returns, and no sandbox.
-  const here = Object.fromEntries(table.rows.map(([point, runtime]) => [point, plain(runtime)]));
-  const code = read("agent/ext/scale/program.py");
-  const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
-  assert.ok(here["The model writes"].endsWith(`helpers ${helpers.slice(0, -1).join(", ")} and ${helpers.at(-1)}.`));
-  assert.match(code, /for node in ast\.walk\(tree\):[\s\S]*?state\.block\(tree\.body\)/);
-  for (const budget of ["max_steps", "max_calls", "MAX_CREATED"]) assert.ok(code.includes(budget), budget);
-  assert.match(here["What limits it"], /^The language\. Checked whole before it runs; instructions, calls and bytes are counted\.$/);
-  assert.match(code, /Tool\('run_program', f'Run bounded Python-subset code using tools: \{listed\}\./);
-  assert.match(here["How it learns the tools"], /^Their names\. From run_program’s description/);
-  assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
-  assert.equal(here["What returns to the context"], "Result and call count. What the calls returned stays out.");
-  assert.ok(code.includes("not an operating-system sandbox") && here["Where it runs"].includes("no operating-system sandbox"));
-  // Nowhere does a failure undo the calls before it, as the lesson's note on the call limit says of this runtime.
-  const failed = table.rows.find(([point]) => point === "Earlier calls, when one fails").slice(1).map(plain);
-  assert.ok(failed.every((cell) => cell.startsWith("Stand")), failed.join(" | "));
+  const end = leadIn("program", "end");
+  for (const href of SOURCES) assert.ok(end.includes(`<a href="${href}" rel="noopener">`), href);
   // What none of them fits is the lesson's idea to keep: a model that must judge each result calls one tool at a time.
-  assert.equal(table.footer[0], "Fits none");
-  for (const text of [table.footer[1], program.takeaway])
-    assert.ok(text.includes("**judge each result**") && plain(text).includes("call one tool at a time"), text);
-  // The page draws every source as a link. Go deeper opens with the post that named Code Mode and the API's own page,
-  // both among the chapter's sources, then keeps its three pages from other agents.
-  const markup = lessonResourcesMarkup(program);
-  assert.match(markup, /<section class="resource-terms"><h2>Code Mode<\/h2>\s*<p><strong>Code Mode<\/strong> is /);
-  for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
-    "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"])
-    assert.ok(markup.includes(`<a href="${href}" rel="noopener">`), href);
+  assert.ok(program.takeaway.includes("**judge each result**"));
+  assert.ok(plain(program.takeaway).includes("call one tool at a time"));
+  // Go deeper opens with the post that named Code Mode and the API's own page, both among the chapter's sources,
+  // then keeps its three pages from other agents.
   assert.deepEqual(program.reading.map((item) => item.source),
     ["Cloudflare", "Claude API", "DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
   assert.deepEqual(program.reading.slice(0, 2).map(({ href }) => href), ["https://blog.cloudflare.com/code-mode/",
     "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"]);
-  // The chapter has the same section, with every source the page cites.
+  // The chapter holds the full comparison, with every source the page cites and the Cloudflare SDK's rollback. Its
+  // runtime column says what program.py does: the helpers it allows, that it checks the whole program first and
+  // counts instructions, calls and bytes, what run returns, and no sandbox; and nowhere does a failure undo the calls
+  // before it.
   const chapter = read(program.doc);
   assert.match(chapter, /^## Code Mode$/m);
-  for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
-    "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"]) assert.ok(chapter.includes(`](${href})`), href);
+  for (const href of [...SOURCES, "https://developers.cloudflare.com/agents/tools/codemode/api-reference/"])
+    assert.ok(chapter.includes(`](${href})`), href);
+  const cells = (line) => line.split(" | ").map((cell) => cell.replace(/^\| |\s*\|$/g, ""));
+  const rows = Object.fromEntries(chapter.split("## Code Mode")[1].split("\n").filter((line) => /^\| [A-Z]/.test(line))
+    .map(cells).map(([point, ...rest]) => [point, rest]));
+  const helpers = code.match(/self\.names \| \{([^}]+)\}/)[1].match(/\w+/g);
+  const named = helpers.map((name) => `\`${name}\``);
+  assert.ok(rows["The model writes"][0].endsWith(`helpers ${named.slice(0, -1).join(", ")} and ${named.at(-1)}`));
+  for (const budget of ["max_steps", "max_calls", "MAX_CREATED"]) assert.ok(code.includes(budget), budget);
+  assert.match(rows["What limits it"][0],
+    /checks the whole program before it runs and counts its instructions, calls and bytes/);
+  assert.match(rows["Where it runs"][0], /no operating-system sandbox/);
+  const failed = rows["Earlier calls, when one fails"];
+  assert.ok(failed.every((cell) => cell.startsWith("Stand")), failed.join(" | "));
+  assert.match(chapter, /None of the three fits a task where the model must judge each result/);
 });
+
