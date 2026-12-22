@@ -927,7 +927,7 @@ const LEAD = {
     before: [
       {
         title: "What an always-on agent is made of",
-        sub: "Three things wake it, one turn runs, and the answer goes to the app",
+        sub: "Here, a report assistant that files receipts with no one typing",
         text: "Nothing runs until a **webhook**, a **finished child** or the hourly tick wakes it. Then **AlwaysOn** "
           + "runs one **turn**, a run of the agent from that wake to its answer, on one Session.",
         figure: map([[0, 1, outside("Webhook, child")], [1, 0, outside("Clock")], [1, 1, part("interface", "AlwaysOn")],
@@ -1256,8 +1256,8 @@ const LEAD = {
       {
         title: "Records in one process",
         sub: "What a run keeps about itself",
-        text: "A run’s records describe **one process**. A child in another process, or one started again after a crash, "
-          + "forgets who called it, so a task’s pieces **cannot be read as one**.",
+        text: "A run’s records stay in **its process**. A child in another process, or one restarted after a crash, "
+          + "has no link to its parent run, so one task’s records **cannot be joined**.",
       },
       {
         title: "Span",
@@ -1400,8 +1400,8 @@ const LEAD = {
       {
         title: "A change that waits for review",
         sub: "The first fix deletes a row, and the workspace never sees it",
-        text: "The July report’s total line, 695, leaves out Lena’s 310. Told to make the report add up, the model "
-          + "**deleted Lena’s row**, and Kim, who reviews changes, **discarded** it.",
+        text: "The July report’s total line, 695, leaves out Lena’s 310. Told to make it add up, the model "
+          + "**deleted Lena’s row** to match 695, and Kim, who reviews changes, **discarded** it.",
         figure: doc("The diff Kim reads", "july_report.csv modified", ["-Lena,travel,310", "listed"]),
         note: "edit_file wrote that change to a copy outside the workspace: **discard()** drops the copy, and the "
           + "workspace’s report keeps every row.",

@@ -317,7 +317,8 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
       made.push(`${metricText(state, "mode").split(" ")[0]} ${words(key)} ${refused ? "refused" : "allowed"}`);
     }
   });
-  // The example's calls, but for build mode's read of plan.md, which the figure leaves out: the edit is its point.
+  // The example's calls, but for build mode's read of plan.md, which a caption says and the figure does not draw: the
+  // edit is its point.
   const ran = lines(printed).map((line) => line.match(/^(plan|build) +(\w+_file) (\S+): (allowed|refused)/))
     .filter(Boolean).map(([, mode, tool, file, verdict]) => `${mode} ${tool} ${file} ${verdict}`)
     .filter((call) => call !== "build read_file plan.md allowed");
@@ -343,6 +344,12 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
     .map(([key, { at, show }]) => [key, [at, show]]));
   for (const state of approve) assert.deepEqual(kept(state), kept(before));
   assert.ok(approve.at(-1).things.build.show && !approve.at(-1).things.plan.show);
+  // Build mode is a second run on the same session, as the example makes it, and that run reads the plan first.
+  assert.ok(approve.some((state) => /starts the next run in build mode, on the same Session\./.test(state.caption)));
+  assert.match(readFileSync(new URL("examples/72_plan_mode.py", root), "utf8"),
+    /result = agent\.run\(task, session=session, context=\{"mode": mode/);
+  assert.match(states.find((state) => state.stage === "Build").caption, /reads its plan/);
+  assert.match(printed, /^build +read_file plan\.md: allowed$/m);
   // The lesson marks the example's rule at each stage the flow plays.
   const lesson = course.lessons.find((item) => item.id === "planning");
   assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "terms", "flow"]);

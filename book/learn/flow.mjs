@@ -367,7 +367,8 @@ const capabilities = {
 // Plan mode (examples/72_plan_mode.py). The Permissions picture with the files of a workspace in the command's place:
 // the application names the run's mode, and one rule keyed by it decides each call where it arrives. In plan mode
 // the model reads the module, its edit is refused, and it writes plan.md. Ada approves the plan and the
-// application switches the mode to build; nothing else in the picture changes, and the same edit goes through.
+// application starts the next run in build mode, on the same session; nothing else in the picture changes, and the
+// same edit goes through. That run's read of plan.md is said in a caption and not drawn: the edit is the point.
 // A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
 const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
 const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
@@ -447,7 +448,7 @@ const planMode = {
     {
       name: "Refuse",
       frames: [
-        { caption: "It tries to fix total() at once.", ...toGate("edit")[0] },
+        { caption: "It tries to fix total() before Ada has seen a plan.", ...toGate("edit")[0] },
         { caption: "In plan mode an edit may reach plan.md alone.", ...toGate("edit")[1] },
         { caption: "Permissions refuses it, and report_export.py stays as it was.", edit: { is: "is-stopped" },
           refused: { show: true, is: "is-stopped" }, gate: "permissions" },
@@ -473,7 +474,7 @@ const planMode = {
       frames: [
         { caption: "Ada reads plan.md and approves it.", say: { show: true, is: "is-yes" },
           planFile: { is: "is-read" } },
-        { caption: "The app switches the run to build mode.", plan: { show: false },
+        { caption: "The app starts the next run in build mode, on the same Session.", plan: { show: false },
           build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
         { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
       ],
@@ -481,7 +482,7 @@ const planMode = {
     {
       name: "Build",
       frames: [
-        { caption: "The model asks for the same edit.", ...toGate("rebuild")[0] },
+        { caption: "The model reads its plan, then asks for the same edit.", ...toGate("rebuild")[0] },
         { caption: "Build mode allows every tool, on every file.", ...toGate("rebuild")[1] },
         { rebuild: { at: [PLAN.run, SAFE.call] } },
         { active: ["write"] },
@@ -2036,7 +2037,7 @@ const durable = {
       tag: "problem",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Had the tool been marked safe to repeat, it would run attempt 2.", unknown: { show: false },
+        { caption: "Had the app marked record_order safe to repeat, it would run attempt 2.", unknown: { show: false },
           interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
           metrics: { journal: "attempt 2", result: "—" } },
         { caption: "The order system records a second order 41.", again: { show: false, at: [AT.outside, AT.write] },
@@ -2067,13 +2068,15 @@ const durable = {
   ],
 };
 
-// Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). A call that needs a person's decision is
-// saved with that decision pending, and no attempt is spent. A worker that stops leaves both in the journal; the
-// next worker resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The
-// decision is saved with the call it is for, and the app resumes the run once more, so the tool runs once it is
-// approved, and a second call gets a decision of its own. The question leaves the
-// call it is about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands
-// on the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
+// Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). DurableSession.begin saves every
+// call of the response's batch at once, before any runs. A call that needs a person's decision then gets that
+// decision saved as pending, and no attempt is spent. Pausing ends the run with both in the journal; the next worker
+// resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The decision is saved
+// with the call it is for, and the app resumes the run once more, so the tool runs once it is approved, and the
+// second call, saved since the start, gets a decision of its own only then. Each order has two rows of the journal,
+// its call and then its decision, and order 41's result joins its decision's row. The question leaves the call it is
+// about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands on the
+// pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
   subtitle: "Process A stops while Kim reviews it, and Process B picks up the same call",
@@ -2099,6 +2102,7 @@ const approvals = {
     { id: "decide", label: "decide", y: storeRow(1)[1], from: 744, to: 670 },
   ],
   things: {
+    batch: record("record_order: 41 and 99"),
     call: record("record_order(41)"),
     pending: record("41: decision pending", "is-missing"),
     approved: `<span class="flow-pill is-entry">${MARK.done}41: approved</span>`,
@@ -2109,7 +2113,7 @@ const approvals = {
     write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     confirmed: `<span class="flow-pill is-result">order 41 recorded</span>`,
-    result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
+    result41: `<span class="flow-pill is-entry">${MARK.done}41: approved, result saved</span>`,
     call99: record("record_order(99)"),
     pending99: record("99: decision pending", "is-missing"),
   },
@@ -2118,13 +2122,16 @@ const approvals = {
       name: "Ask",
       hide: BEFORE_CRASH,
       frames: [
+        // The batch stands in the Loop as one pill; both calls leave it together for the journal.
         { caption: "One response asks to record orders 41 and 99; each needs Kim’s review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
-          paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(2),
+          paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(1),
           call99: REST.loop, pending99: storeRow(3) }),
-          call: { at: REST.loop, show: true, is: "" } },
-        { caption: "Order 41’s call is saved first, with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
-          active: ["save"], metrics: { pending: "1", decision: ["pending", "warn"] } },
+          batch: { at: REST.loop, show: true, is: "" } },
+        { caption: "Both calls are saved in the journal at once, before either runs.", batch: { show: false },
+          call: { show: true, at: storeRow(0) }, call99: { show: true, at: storeRow(2) }, active: ["save"] },
+        { caption: "Order 41 comes first, and its decision is saved as pending.", pending: { show: true },
+          metrics: { pending: "1", decision: ["pending", "warn"] } },
         { caption: "Kim is asked to review it.", asked: { show: true, at: [AT.outside, storeRow(0)[1]] }, active: ["ask"] },
       ],
     },
@@ -2135,7 +2142,7 @@ const approvals = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "Process A pauses the run and stops while the review is open.", about: ["worker-a"] },
+        { caption: "Pausing ends the run, its place kept in the journal; Process A exits.", about: ["worker-a"] },
       ],
     },
     {
@@ -2164,16 +2171,17 @@ const approvals = {
         { write: { show: false, at: [AT.outside, AT.write] }, order: { show: true }, active: ["write"], metrics: { orders: "1" } },
         { caption: "The order system confirms it to Tools.", confirmed: { show: true, at: REST.tools }, active: ["reply"] },
         { caption: "The result is saved with the call, and the call is done.", confirmed: { show: false },
-          result41: { show: true, is: "is-landed" }, active: ["save"] },
+          approved: { show: false }, result41: { show: true, is: "is-landed" }, active: ["save"] },
       ],
     },
     {
       name: "A second call",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Order 99, the response’s second call, comes next.", call99: { show: true }, active: [] },
-        { caption: "It gets a decision of its own, pending.", call99: { show: false, at: storeRow(3) },
-          pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
+        { caption: "The run goes on to order 99, saved with order 41 from the start.", call99: { is: "is-read" },
+          active: [] },
+        { caption: "Only now is its decision saved, pending, and the run pauses again.", call99: { is: "" },
+          pending99: { show: true }, paused: { show: true }, active: ["save"], metrics: { pending: "1" } },
       ],
     },
   ],
@@ -2688,7 +2696,7 @@ const tracing = {
         { hand: { at: NOTE_ROW }, active: ["p-save"] },
         { caption: "That note is not a span: it says where the child’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
-        { caption: "The parent run ends; the child’s input is queued for a process to run.", run: { show: false },
+        { caption: "The parent does not wait: it ends once the host queues the input.", run: { show: false },
           runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
       ],
     },
@@ -2976,7 +2984,7 @@ const testloop = {
       // the tests.
       name: "Change one line",
       frames: [
-        { caption: "As in Workspace Tools, its first edit is refused: two lines hold it.",
+        { caption: "Its first edit is refused: expenses[1:] is on lines 5 and 15.",
           edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" }, active: ["edit"] },
         { caption: "The second names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
           edit2: { show: true, at: inFiles }, active: ["edit"] },
@@ -3088,7 +3096,7 @@ const commands = {
         { caption: "The model runs the export script.", result1: { show: false }, ask2: { show: true }, active: [],
           metrics: { exit: "—", kept: "—", timed: "—" } },
         { ask2: { at: inProc }, active: ["start"] },
-        { caption: "It prints 2,000,000 bytes of log, then the wrong total.", ask2: { show: false },
+        { caption: "It prints 2,000,000 bytes of log, then its total: 275, not 585.", ask2: { show: false },
           noisy: { show: true }, active: [] },
         { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
           result2: { show: true }, active: ["back"],
@@ -3118,7 +3126,7 @@ const commands = {
           ask3: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { ask3: { at: inProc }, active: ["start"] },
         { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },
-        { caption: "At 1 second its whole process group is killed.", slow: { show: false }, down: ["proc"],
+        { caption: "At 1 second the test and everything it started are killed.", slow: { show: false }, down: ["proc"],
           killed: { show: true, is: "is-stopped" }, active: [], metrics: { timed: ["yes", "bad"], exit: "none" } },
         { caption: "The model is told it timed out, with what it had printed: nothing.", killed: { show: false },
           result3: { show: true }, active: ["back"], metrics: { kept: "nothing" } },
@@ -3219,12 +3227,12 @@ const checkpoints = {
       ],
     },
     {
+      // A second change to a file adds no copy, as it should: the problem is the edit, so the tag stands from it.
       name: "A broken edit",
-      tag: "problem",
       frames: [
-        { caption: "A second edit to the same file saves nothing new.", ask2: { show: true } },
+        { caption: "Edit 2 changes the same file, so no second copy is saved.", ask2: { show: true } },
         { ask2: { at: inWorkspace }, active: ["write"] },
-        { caption: "Edit 2 breaks the export, and the tests fail.", ask2: { show: false }, edit1: { show: false },
+        { caption: "Edit 2 breaks the export, and the tests fail.", tag: "problem", ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
         { caption: "The copy is still the file as checkpoint 1 found it.", active: [], about: ["store"] },
       ],

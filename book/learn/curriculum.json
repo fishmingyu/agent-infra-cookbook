@@ -4214,23 +4214,23 @@
           "title": "The plan for July–September",
           "columns": [
             "Step",
-            "Required inputs",
+            "Steps it needs",
             "What to check"
           ],
           "rows": [
             [
               "Read source A",
-              "**Expense records from A.** No other step has to run first.",
+              "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Read source B",
-              "**Expense records from B.** No other step has to run first.",
+              "**None.** It can run first.",
               "**Through September 30.** A read that stops sooner fails."
             ],
             [
               "Compare totals",
-              "**Both verified reads.** Until then the step is refused.",
+              "**Both reads, verified.** Until then the step is refused.",
               "**Equal totals.** The two reads must agree."
             ]
           ]
@@ -4242,7 +4242,7 @@
         {
           "kind": "terms",
           "title": "Plan mode lets the model write only its plan",
-          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense, and one permission rule lets it write only plan.md until she approves.",
+          "text": "The plan above is the app’s. In plan mode the plan is **the model’s own**. Ada, who uses the agent, asks it to fix total() in report_export.py, which leaves out the first expense. reminders(), in the same file, skips it on purpose, and a careless fix would change both. So Ada **reads the plan before any file changes**: one permission rule lets the model write only plan.md until she approves.",
           "items": [
             [
               "Plan mode",
@@ -4250,7 +4250,7 @@
             ],
             [
               "Build mode",
-              "**Every tool, every file.** The app switches to it once the plan is approved."
+              "**Every tool, every file.** Once Ada approves, the app starts the next run in it, on the same Session."
             ]
           ]
         },
@@ -4259,7 +4259,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "A step counts only once **its result passes the app’s check**: A’s read succeeded and still failed. Plan mode adds no machinery: **one permission rule** lets the model write only its plan until Ada approves.",
+      "takeaway": "A step counts only once **its result passes the app’s check**: A’s read ran without error and still failed its check. Plan mode adds no machinery: **one permission rule** lets the model write only its plan until Ada approves.",
       "concepts": [],
       "source": "agent/ext/long_running/planning.py",
       "code": [
@@ -4365,11 +4365,11 @@
           "items": [
             [
               "Session",
-              "**The conversation.** A call enters only with its result, once the batch ends, so a crash leaves nothing."
+              "**The conversation.** A call enters only with its result and whole batch: a crash mid-batch leaves nothing."
             ],
             [
               "Run journal",
-              "**Work in progress.** Each call is saved before it runs, then each attempt and its result."
+              "**Work in progress.** It saves the call first, then each **attempt**, one start of its tool, and its result."
             ],
             [
               "Order system",
@@ -4408,11 +4408,11 @@
       "concepts": [
         {
           "title": "At most once, or at least once",
-          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: after a restart it runs again, up to max_attempts in all (3 by default), only if it was marked safe when the call was saved and still is. **Exactly once** is the order system’s to give, through the operation ID."
+          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: after a restart it runs again, but only if it was marked safe when its call was saved and still is, and at most max_attempts times in all (3 by default). **Exactly once** is the order system’s to give, through the operation ID."
         },
         {
           "title": "Your message has an ID too",
-          "text": "The app gives each message a **request ID**, and the journal admits it once: the example submits the same message twice, and it runs once. The **operation ID** does the same for one write, in the order system."
+          "text": "The app gives each message a **message ID** (request_id in the code), and the journal admits it once: the example submits the same message twice, and it runs once. The **operation ID** does the same for one write, in the order system."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -4750,7 +4750,7 @@
             ],
             [
               "The tool batch",
-              "**Finishes first.** The input joins once the batch is recorded.",
+              "**Finishes first.** The input joins once the batch is recorded: each call needs its result before another message.",
               "**Finishes.** The final answer comes before the follow-up.",
               "**Stops.** The run ends before its next call."
             ],
@@ -4858,7 +4858,7 @@
           "text": "A tick, or an event with text, is stored as a **notice**, an entry the runtime adds to the conversation in a role of its own, so the turn knows what woke it. A finished child’s event has no text: its answer waits in **the agent’s inbox**, which the loop reads before each request.",
           "items": [
             [
-              "A schedule: by the runner’s clock",
+              "A schedule: by AlwaysOn’s clock",
               "**A tick every hour.** Ticks missed during a long turn wake it once."
             ],
             [
@@ -4896,7 +4896,7 @@
             ],
             [
               "Timers: schedules and follow-ups",
-              "**The schedule**: a tick every hour by the runner’s clock.",
+              "**The schedule**: a tick every hour by AlwaysOn’s clock.",
               "**Follow-ups.** The agent cannot set its own next wake."
             ],
             [
@@ -5106,7 +5106,7 @@
       "concepts": [
         {
           "title": "Numbered lines",
-          "text": "A read returns each line with its number and says where the file goes on, so the next read can start there."
+          "text": "A read returns each line with its number and, when it stops before the end, the line to read from next."
         },
         {
           "title": "Refused with a count",
@@ -5498,7 +5498,7 @@
       "concepts": [
         {
           "title": "Commands write the workspace",
-          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could mount the merged view with **overlayfs**; this one does not."
+          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could show commands the workspace with the layer’s copies on top, as **overlayfs** does; this one does not."
         },
         {
           "title": "A commit checks first",
