@@ -227,11 +227,14 @@ test("the skills figure lists every skill in one line and reads one skill's text
 });
 
 test("in the skills figure the user's message stands a row's gap under the listed system prompt, ruled in the gap", () => {
-  // The listed prompt is six lines of 18px with 4px over and under them (its heading takes two); a row is 34px high,
-  // and the rows of Context stand 40 apart, so 6 apart at their edges.
+  // The listed prompt is six lines of 18px (its heading takes two), with 8.25px over them and 3.75px under, so its
+  // chip and first line stand just where the one-line prompt's do as it takes that row's place, and that line never
+  // shows twice; a row is 34px high, and the rows of Context stand 40 apart, so 6 apart at their edges.
   const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
   assert.match(css, /\.flow-line\.is-block \{\s*height: auto; align-items: start; padding-block: 4px; line-height: 18px;/);
-  const BLOCK = 6 * 18 + 2 * 4, ROW = 34, PITCH = 40;
+  assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \{ padding-block: 8\.25px 3\.75px; \}/);
+  assert.match(css, /\.flow\[data-flow="skills"\] \.flow-line\.is-block \.player-chip \{ margin-top: -2\.25px; \}/);
+  const BLOCK = 6 * 18 + 8.25 + 3.75, ROW = 34, PITCH = 40;
   const run = frames("skills");
   const last = run.at(-1).things, y = (key) => last[key].at[1];
   assert.equal(y("asked") - ROW / 2 - (y("listed") + BLOCK / 2), PITCH - ROW);

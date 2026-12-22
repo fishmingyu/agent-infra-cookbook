@@ -760,6 +760,10 @@
   height: auto; align-items: start; padding-block: 4px; line-height: 18px;
 }
 .flow-line.is-block .player-chip { margin-top: 1px; }
+/* In Skills the block takes the place of the one-line system prompt, which fades out under it: its chip and first
+   line stand just where the row's do, so that line never shows twice. */
+.flow[data-flow="skills"] .flow-line.is-block { padding-block: 8.25px 3.75px; }
+.flow[data-flow="skills"] .flow-line.is-block .player-chip { margin-top: -2.25px; }
 .flow-said-lines { display: grid; min-width: 0; }
 .flow-said-lines > span { overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-sm); }
 /* The skills catalog's heading is longer than its row: it wraps onto a second line, which the figure leaves room

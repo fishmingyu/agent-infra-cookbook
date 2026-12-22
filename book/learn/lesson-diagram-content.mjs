@@ -363,9 +363,11 @@ export const lessonDiagrams = {
           training: state("450.00 EUR", "ok"),
         }, { time: 7, during: "**Training** reads on alone." })),
       stage("Join",
+        // The parent's wait ends with the table it waited for, once the table has landed.
         frame("Every clerk has stopped, so the parent gets **one table of six rows**, in item order.", {
           "parent-wait": state("6 rows", "ok"), "parent-join": state("Reading"),
-        }, { time: SWARM.table, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
+        }, { time: SWARM.table, transfers: [move("training", "parent-join", "Table · 6 rows")],
+          then: ["parent-wait"] }),
         frame("Five totals and one error. Elapsed time follows **the busiest slot**; cost is all 12 clerk requests and the parent’s 2.", {
           "parent-join": state("5 of 6 totals", "ok"),
         }, { time: SWARM.answer, during: "The parent **reads the table**." })),
@@ -1142,10 +1144,11 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
       stage("The First Call",
+        // The call wakes archive: its cached list gives way once the call has reached it.
         frame("The model calls **find_receipt(41)**, so archive **starts now**.", {
           "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
-          transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
+          transfers: [move("request-2", "lazy-start", "find_receipt(41)")], then: ["lazy-cached"] }),
         frame("Once started, archive lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
           "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
         }, { time: 5, during: "Now archive **starts and lists its tools**.",
@@ -1199,11 +1202,13 @@ export const lessonDiagrams = {
         frame(`You ask, “${REMOTE.question}” To the parent model the policy agent is **one more child**, so it calls spawn_agent.`, {
           "parent-spawn": state("Choosing"),
         }, { time: 1 }),
+        // spawn_agent returns the task's id, and the parent waits on it, once the message has reached the server.
         frame(`The A2A client sends the parent’s question, “${REMOTE.task}”, as a **message**, with SendMessage. The server answers at once with a **task**: an id and a state, **SUBMITTED**.`, {
           "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
           "parent-wait": state("Waiting", "quiet"),
         }, { time: 2, during: "The parent model **chooses spawn_agent**.",
-          transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")] })),
+          transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")],
+          then: ["parent-spawn", "parent-wait"] })),
       stage("On the Server",
         frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
           "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),

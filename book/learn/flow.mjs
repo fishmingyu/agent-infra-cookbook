@@ -1746,13 +1746,14 @@ const skills = {
     {
       name: "List skills",
       frames: [
-        // The listed system prompt is six lines, its heading taking two, 116px to a row's 34: it starts where the
-        // system prompt's row does. The user's message stands under it with a row's gap, 6px, and the rule between
-        // them stands halfway between the block's lower edge and the message's upper one, as every rule does.
+        // The listed system prompt is six lines, its heading taking two, 120px to a row's 34: it starts where the
+        // system prompt's row does, its first line and chip just where the row's stand (tools-walkthrough.css). The
+        // user's message stands under it with a row's gap, 6px, and the rule between them stands halfway between the
+        // block's lower edge and the message's upper one, as every rule does.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
           calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(1.025, false), asked: inPrompt(3.05, false),
-          call: inPrompt(4.05, false), loaded: inPrompt(5.05, false), use: inPrompt(6.05, false) },
+          system: inPrompt(0), listed: inPrompt(1.075, false), asked: inPrompt(3.15, false),
+          call: inPrompt(4.15, false), loaded: inPrompt(5.15, false), use: inPrompt(6.15, false) },
         { caption: "Only each skill’s name and its line on what it is for go to Context.",
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
         { caption: "The system prompt lists them under a heading that says how to read one.",
@@ -1780,7 +1781,7 @@ const skills = {
           active: ["files", "text", "tools", "return", "loop", "detailFiles", "calendar"] },
         { caption: "Only now do they enter Context.",
           active: ["loop", "keep", "session", "load", "context", "detailContext", "body"],
-          body: inPrompt(5.05) },
+          body: inPrompt(5.15) },
         { caption: "In Context they are the tool’s result, a message like any other.",
           active: ["context", "detailContext"], body: { show: false }, loaded: { show: true, is: "is-new" } },
       ],
