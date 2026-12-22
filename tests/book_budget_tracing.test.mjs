@@ -229,9 +229,11 @@ test("the tracing figure draws the host its sentences name, and what it does sta
   });
   assert.equal(run.filter((state) => state.things.queue.show).length, 1);
   assert.equal(run.filter((state) => state.things.requeue.show).length, 1);
-  // The span note under the table says what an activation and an attempt are, which the table's rows are.
+  // The sentence above the table says what an activation and an attempt are, which the table's rows are, before
+  // the reader meets them there; the note under it says what a crash leaves.
   const [, spans] = leadSections("tracing");
-  assert.match(spans.note, /^A \*\*child\.activation\*\* is one run of a child in one process; a \*\*model\.attempt\*\* is one try at one model request\.$/);
+  assert.match(spans.text, /Here a \*\*child\.activation\*\* is a child’s run in one process, a \*\*model\.attempt\*\* one try at a request\.$/);
+  assert.match(spans.note, /saved \*\*before\*\* its work starts, so a crash leaves it open\.$/);
 });
 
 // The restart the tracing figure draws, run for real and offline with the example's reader: worker A dies with its

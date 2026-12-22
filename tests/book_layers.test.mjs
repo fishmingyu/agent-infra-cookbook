@@ -134,4 +134,6 @@ test("the page opens on the fix Kim discards, and the specimen shows the one she
   // The words the page defines are the ones it uses: a discard, not a whiteout the page never shows.
   const words = lesson.resources.find((block) => block.kind === "terms").items.map(([word]) => word);
   assert.deepEqual(words, ["Lower layer", "Upper layer", "Discard", "Commit"]);
+  // They are defined before the specimen labels its parts with them and its sentence names commit().
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["terms", "specimen"]);
 });

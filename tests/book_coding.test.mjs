@@ -184,8 +184,10 @@ test("Edit, test, fix marks the call each stage makes, tags only its fix, and sa
   assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without one, the app "
-    + "approves only the test command, and nothing keeps that command from writing files."), after);
+  // The sandbox is said for what it does before it is named, since this lesson does not need Sandbox first.
+  assert.ok(after.includes("A sandbox keeps the workspace read-only to them"), after);
+  assert.ok(after.includes("The example runs the tests in bubblewrap on Linux or Seatbelt on macOS. Without either, the app "
+    + "approves only the test command, and nothing keeps it from writing files."), after);
 });
 
 test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {
@@ -250,6 +252,11 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   const [, file] = exported.match(/; all of it is in (\S+) \.\.\.\]/);
   assert.equal(file, ".agent-output/<id>.stdout");
   assert.equal(thing("commands", "result2"), `first 8,000 bytes … ${file} last 8,000 bytes`);
+  // The frame that says the wrong total comes back shows it, as the line the output ends on.
+  const [, last] = exported.match(/it ends: (.+)/);
+  assert.equal(thing("commands", "result2end"), `first 8,000 bytes … ${file} last 8,000 bytes ends: ${last}`);
+  const total = frames("commands").find((state) => state.caption.startsWith("The wrong total, printed last"));
+  assert.ok(total.things.result2end.show && !total.things.result2.show);
   assert.equal(thing("commands", "saved"), `${file.replace("<id>", " <id>")} all ${printed} bytes`);
   assert.equal(thing("commands", "ask5"), JSON.parse(search.split("\n")[0]).command);
   const [, line, row] = search.match(/it ends: (\d+):exported row +(\d+)/);

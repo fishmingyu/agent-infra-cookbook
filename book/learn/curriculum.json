@@ -4811,7 +4811,7 @@
             [
               "Reaches the model",
               "**At the next request**",
-              "**After a final answer.** Steering that waits goes first.",
+              "**After a final answer.** If steering waits too, it goes first.",
               "**Never.** The run stops."
             ],
             [
@@ -5348,11 +5348,11 @@
       "short": "Commands & Tests",
       "summary": "Run a command in the sandbox with a time limit; long output is cut and can be saved.",
       "minutes": 6,
-      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the cut **names a file that keeps it**, up to 10 MB, for the model to search.",
+      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the marker left in the middle **names a file that keeps it**, up to 10 MB, for the model to search.",
       "concepts": [
         {
           "title": "The saved output is read-only",
-          "text": "When the app turns on **save_output**, as the example and the CLI do, a stream longer than 16,000 bytes is also saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
+          "text": "The CLI turns on **save_output** too. A stream longer than 16,000 bytes is saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
         },
         {
           "title": "What stops with the command",
@@ -5518,25 +5518,6 @@
       "summary": "The file tools change copies in a layer; the workspace changes only on a commit.",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "One edit, two layers",
-          "text": "Told to keep every row and correct the total line instead, the model writes a new copy. Kim approves its diff, and **commit()** writes total,,1005 to the workspace.",
-          "parts": [
-            {
-              "label": "Lower layer: the workspace",
-              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695"
-            },
-            {
-              "label": "Upper layer: the copy edit_file wrote",
-              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,1005"
-            },
-            {
-              "label": "The diff Kim reads first",
-              "code": "july_report.csv modified\n-total,,695\n+total,,1005"
-            }
-          ]
-        },
-        {
           "kind": "terms",
           "title": "The words of a layer",
           "items": [
@@ -5556,6 +5537,25 @@
               "Commit",
               "**Writes each copy down.** Each copy replaces its file in the workspace, and the layer empties."
             ]
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "One edit, two layers",
+          "text": "Told to keep every row and correct the total line instead, the model writes a new copy. Kim approves its diff, and **commit()** writes total,,1005 to the workspace.",
+          "parts": [
+            {
+              "label": "Lower layer: the workspace",
+              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695"
+            },
+            {
+              "label": "Upper layer: the copy edit_file wrote",
+              "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,1005"
+            },
+            {
+              "label": "The diff Kim reads first",
+              "code": "july_report.csv modified\n-total,,695\n+total,,1005"
+            }
           ]
         }
       ],

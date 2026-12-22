@@ -44,10 +44,10 @@ test("the figures of state holders say each step in one sentence, and mark a pro
     assert.deepEqual(tags(id), ["problem", "fix"], id);
   }
   // In Checkpoints a second change to the file adds no copy, as it should: the problem starts at the edit that breaks
-  // the export.
+  // the export, and the copy still as checkpoint 1 found it is the way back, its fix.
   assert.deepEqual(tags("checkpoints"), ["fix"]);
   const broken = frames("checkpoints").filter((state) => state.stage === "A broken edit");
-  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "problem"]);
+  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "fix"]);
   assert.match(broken[2].caption, /^Edit 2 breaks the export/);
   // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
   // failure the run finds.
@@ -203,6 +203,11 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   const resultAt = run.findIndex((state) => state.things.result41.show);
   const decidedAt = run.findIndex((state) => state.things.pending99.show);
   assert.ok(resultAt > orderAt && decidedAt > resultAt && run.slice(savedAt).every((state) => state.things.call99.show));
+  // Kim is asked about order 99 once its decision is saved, and the run pauses only then, as it did for order 41.
+  const asked99 = run.findIndex((state) => state.things.asked99.show);
+  const paused99 = run.findIndex((state, n) => n > decidedAt && state.things.paused.show);
+  assert.ok(asked99 > decidedAt && run[asked99].active.includes("ask") && paused99 > asked99);
+  assert.match(run[asked99].caption, /^Kim is asked to review order 99\./);
   const last = run.at(-1);
   assert.ok(last.things.pending99.show && last.things.paused.show && last.things.result41.show);
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
