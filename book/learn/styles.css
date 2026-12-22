@@ -704,17 +704,21 @@ summary {
   line-height: 1.55;
 }
 
+/* A dialog is a card over the page: the card's corners, its own shadow, and it and the scrim fade in where they
+   stand, over 120ms. */
 dialog {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: 12px;
   padding: 0;
   box-shadow: 0 16px 48px var(--shadow);
 }
 dialog::backdrop {
   background: var(--scrim);
 }
+@keyframes dialog-in { from { opacity: 0; } }
+dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 /* The dialog's top stays where it opened while the results filter under the field, so the field never moves under
    the caret: it stands 12% down the window, and only its foot moves. */
 #search-dialog {
@@ -763,19 +767,20 @@ dialog::backdrop {
   max-height: 410px;
   padding: 0 12px 12px;
 }
+/* A result: the lesson's number in quiet mono, its title in 600 and its line under it, and the arrow. */
 .search-results > a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
-  border-radius: var(--radius-sm);
-  padding: 14px 11px;
+  gap: 12px;
+  border-radius: var(--radius);
+  padding: 9px 11px;
   font-size: var(--text-sm);
-  line-height: 1.55;
+  line-height: 1.4;
 }
-.search-results > a:hover {
-  background: var(--hover);
-}
+.search-number { flex: none; width: 2.6em; font: 400 var(--text-xs) / 1.4 var(--mono); color: var(--faint); }
+.search-words { flex: 1; min-width: 0; }
+.search-words strong { display: block; font-weight: 600; }
 /* The result the arrow keys stand on, which Enter opens. */
 .search-results > a[aria-selected="true"] {
   background: var(--accent-pale);
@@ -888,6 +893,21 @@ dialog::backdrop {
     transform: translateX(0);
     box-shadow: 8px 0 32px var(--shadow);
   }
+  /* The page beside an open drawer dims under the scrim, which a click closes (app.mjs); the top bar stays bright. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    z-index: 29;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fade) ease-out;
+  }
+  body.menu-open::after {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 @media (max-width: 1000px) {
   .search-button > span {
@@ -988,6 +1008,9 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* A change of theme lands in one frame (app.mjs). */
+.is-switching-theme, .is-switching-theme *, .is-switching-theme *::before, .is-switching-theme *::after { transition: none !important; }
 
 /* A control held down takes the press wash at once and loses it on release; it neither moves nor grows. The wash is a
    layer over the control's own fill, so a plain button, a link row and Play all darken the same way. */
@@ -1753,7 +1776,8 @@ li {
 /* Where the stage's lines are more than a phone's line holds, they wrap, the cell as tall as the longest. */
 .code-now > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
 .code-now > span[aria-hidden="true"] { visibility: hidden; }
-.code-now i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--accent-pale); box-shadow: inset 2px 0 var(--accent); }
+/* The step's mark: a dot in the accent, the color of the bar beside the lines it names. */
+.code-now i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
 .code-about code {
   padding: 1px 4px; border-radius: calc(var(--radius-sm) / 2); background: var(--chip); color: var(--ink);

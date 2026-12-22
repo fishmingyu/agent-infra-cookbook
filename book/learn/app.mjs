@@ -36,7 +36,7 @@ const THEME = "agent-lab-theme-v1";
 const paths = {
   arrow: "M4 8h12m-5-5 5 5-5 5",
   back: "M12 8H4m5-5-5 5 5 5",
-  copy: "M5 5V3h8v8h-2M3 5h8v8H3z",
+  copy: "M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z",
   external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
   search: "m11 11 4 4M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
   book: "M8 3C5 1 3 2 1 3v11c2-1 4-2 7 0m0-11c3-2 5-1 7 0v11c-2-1-4-2-7 0V3Z",
@@ -824,25 +824,27 @@ function search(query = "") {
             (lesson, index) =>
               html`<a href="#/lesson/${lesson.id}/0" data-action="search-result" role="option"
                 id="search-result-${index}" aria-selected="false" tabindex="-1"
-                ><span>${escape(lesson.title)}<small>${summaryOf(lesson)}</small></span
+                ><span class="search-number">${lessonNumber(coursePages(), lesson)}</span
+                ><span class="search-words"><strong>${escape(lesson.title)}</strong><small>${summaryOf(lesson)}</small></span
                 >${icon("arrow")}</a
               >`,
           )
           .join("")
       : '<p class="search-empty">No matching lesson. Try “tools”, “memory”, or “context”.</p>';
-  activeResult(-1);
+  // The first result stands chosen, as Enter opens it.
+  activeResult(matched.length ? 0 : -1);
 }
 
 // The result the arrow keys stand on, -1 for none. The focus stays in the field, so the reader can type on; the field
 // names the result it stands on, and the list scrolls to show it.
-function activeResult(at) {
+function activeResult(at, { scroll = true } = {}) {
   const field = document.querySelector("#course-search");
   const options = [...document.querySelectorAll("#search-results [role=option]")];
   options.forEach((option, index) => option.setAttribute("aria-selected", String(index === at)));
   if (!field) return;
   if (options[at]) {
     field.setAttribute("aria-activedescendant", options[at].id);
-    options[at].scrollIntoView({ block: "nearest" });
+    if (scroll) options[at].scrollIntoView({ block: "nearest" });
   } else field.removeAttribute("aria-activedescendant");
 }
 
@@ -875,6 +877,8 @@ function openSearch() {
 }
 
 document.addEventListener("click", (event) => {
+  // A click on the scrim beside an open drawer, which is the body's own, closes the drawer.
+  if (event.target === document.body && document.body.classList.contains("menu-open")) return setMenu(false);
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
@@ -897,7 +901,10 @@ document.addEventListener("click", (event) => {
   } else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null);
   else if (action === "theme") {
     theme = theme === "light" ? "dark" : "light";
+    // The whole page changes theme in one frame: no color eases from the old theme while the rest has changed.
+    document.documentElement.classList.add("is-switching-theme");
     document.documentElement.dataset.theme = theme;
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("is-switching-theme")));
     try {
       localStorage.setItem(THEME, JSON.stringify(theme));
     } catch {
@@ -938,6 +945,15 @@ document.addEventListener("input", (event) => {
   if (event.target.id === "course-search") search(event.target.value);
 });
 
+// The pointer chooses the result it moves onto, so one result alone stands chosen, whether the keys or the pointer
+// chose it.
+searchDialog.addEventListener("pointermove", (event) => {
+  const option = event.target.closest?.("#search-results [role=option]");
+  if (!option || option.getAttribute("aria-selected") === "true") return;
+  const options = [...searchDialog.querySelectorAll("#search-results [role=option]")];
+  activeResult(options.indexOf(option), { scroll: false });
+});
+
 // In the search field the arrow keys move through the results, and Enter opens the one they stand on, or the first.
 document.addEventListener("keydown", (event) => {
   if (event.target.id !== "course-search") return;
@@ -967,6 +983,11 @@ function setMenu(open, { focus = true } = {}) {
   sidebar.inert = drawer.matches && !open;
   if (!focus || !drawer.matches) return;
   const current = sidebar.querySelector('[aria-current="page"]') ?? sidebar.querySelector("a[href]");
+  // The drawer opens on the current lesson, in the middle of the list, clear of the fade at the list's foot.
+  if (open && current) {
+    const nav = sidebar.querySelector(".lesson-nav"), link = current.getBoundingClientRect(), box = nav.getBoundingClientRect();
+    nav.scrollTop += link.top - box.top - (box.height - link.height) / 2;
+  }
   if (open) current?.focus({ preventScroll: true });
   else button?.focus({ preventScroll: true });
 }

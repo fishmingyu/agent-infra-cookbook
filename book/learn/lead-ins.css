@@ -26,8 +26,9 @@
   padding: 20px 24px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent;
 }
 .lead-figure > .sf-map:only-child:not(:has(.sf-trip, .sf-stream, .sf-flowline)) { margin-inline: 0; }
+/* A note under a figure: smaller and fainter than the text, with no rule beside it (DESIGN.md, no side stripes). */
 .lead-note {
-  max-width: var(--measure); margin: 14px 0 0; padding-left: 12px; border-left: 1px solid var(--line-strong);
+  max-width: var(--measure); margin: 14px 0 0;
   font-size: var(--text-sm); line-height: 1.5; color: var(--faint);
 }
 /* A request to scale. The window is a track of the bar's own height with rounded ends, and the request fills it from
