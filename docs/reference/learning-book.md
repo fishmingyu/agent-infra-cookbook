@@ -200,7 +200,7 @@ explanation). A lesson in the newer form has neither: what they taught stands in
 reader first needs it, and a core lesson (`"path": "core"`) may have `takeaways` instead, one to three short
 points that restate what the body has taught, which `takeawaysMarkup` in `lead-ins.mjs` lists under the same heading. A deep dive has no
 `takeaways`. Search reads `takeaway`, or the `takeaways` of a lesson in the newer form, with the lesson's title, summary, stage and the headings it is read under. Every summary is one plain sentence with its stop, without bold
-and of at most 85 characters, so it stands on one line beside the title, which `tests/book_text.test.mjs` checks. A comparison that sets things side by side in
+and of at most 85 characters, so it stands on one line under the title, which `tests/book_text.test.mjs` checks. A comparison that sets things side by side in
 words, and a list of terms, opens each cell or meaning with its answer, a lead of one to four words in bold with its
 stop inside the bold, and follows it with at most one short sentence; a lead with nothing to follow stands alone, with
 no stop, and a dash is a cell with nothing to say. A row's name or a term may be written "Name: detail", its date,

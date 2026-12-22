@@ -10,7 +10,7 @@
 .request-page button:focus-visible, .request-page a:focus-visible, .request-page input:focus-visible,
 .request-page select:focus-visible, .request-page textarea:focus-visible, .request-page summary:focus-visible,
 .request-page pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.rq-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
+.rq-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 24px; }
 .rq-heading > div { flex: 1; min-width: 0; }
 .rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
 .rq-heading .lesson-title { margin: 0; }

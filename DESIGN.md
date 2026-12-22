@@ -656,10 +656,11 @@ in the configuration column. Status uses text as well as semantic color.
   model's pale fill with the harness's mark over it, and what it quotes is a `surface` line inside. A turn of a
   conversation is a numbered square in the model's fill, or an empty outlined one when the prompt left it out.
 - **Lesson pages:** every lesson page has one scale. The title is `2xl`; the line that says what the lesson is
-  about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
-  only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
+  about stands under it, `body` and `muted`, without a full stop, so every lesson's heading is as tall as any
+  other's and a switch between lessons leaves the page under it where it was. The lesson's part and its buttons stand
+  on the title's line, centered on it. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
   heading.
-- **A lesson's heading:** one line. Where the lesson is in the course (the path, the stage, the lesson's number)
+- **A lesson's heading:** the title and its line. Where the lesson is in the course (the path, the stage, the lesson's number)
   stands in the top bar, `sm`, starting at the left edge of the page's column, and stays in view as the page
   scrolls. After it, past a short `line-strong` line, stand the facts about the lesson, as quiet as the crumbs:
   that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
