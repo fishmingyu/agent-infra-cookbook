@@ -318,7 +318,8 @@ const LEAD = {
         text: "Each is **one JSON body**. The workbench below shows them whole, under **Raw request** and **Raw response**.",
         figure: table(["", "Its fields"],
           ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
-          ["The response", "`choices[0].message`, the reply; `finish_reason`, why the model stopped; `usage`, the tokens of the request and the reply"]),
+          ["The response", "`choices[0].message`, the reply; `choices[0].finish_reason`, why the model stopped; "
+            + "`usage`, the tokens of the request and the reply"]),
       },
       // A heading of its own hands the reader the workbench under it, as heavy as the workbench is.
       { title: "Try It", sub: "Compose a request, send it, and read the response", hands: true },
@@ -333,7 +334,7 @@ const LEAD = {
         sub: "The role says who wrote it: you, the model or the app",
         figure: table(["Role", "Written by"], ["user", "you: what you ask"],
           ["assistant", "the model: its reply, or the tool calls it asks for"],
-          ["system", "the app: the rules for the whole conversation"],
+          ["system", "the app, your code that calls the model: the rules for the whole conversation"],
           ["tool", "the app, once it has run a tool: the result"]),
         note: "[System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles. "
           + "In the figure below, the gray **app** rows are not a role: each is a step the app takes between messages, "
@@ -380,8 +381,8 @@ const LEAD = {
       { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply." },
       // The panel under it streams a different reply, which ends in a call of the add tool (stream-replay.mjs), so the
       // reader is told what to watch: the pane fills with the call as it arrives, but the Loop gets it only at the end.
-      { text: "Below, the reply ends in an **add** tool call. Its pieces wait in the Model Client, shown in the "
-          + "Response pane, and reach the Loop only once **Tool call** reads Ready to run." },
+      { text: "Below is another reply, text and then an **add** tool call. The text reaches the Loop at once; the "
+          + "call waits in the Model Client until **Tool call** reads Ready to run." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. At its end, after its
@@ -411,8 +412,8 @@ const LEAD = {
           ["Dedupe table", "the ID of each request it ran, saved with the work", "finds the ID and runs nothing"],
           ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
         note: "Stripe keeps each key’s first result, 500 errors included, for at least 24 hours. "
-          + "[Durable Execution](#/lesson/durable/0) keeps such a table: a task sent again under an ID it has seen does "
-          + "not run twice. The chapter, under Go deeper, writes the third way out in SQL.",
+          + "[Durable Execution](#/lesson/durable/0) keeps such a table for your messages: one sent again under a "
+          + "message ID it has seen runs once. The chapter, under Go deeper, writes the third way out in SQL.",
       },
     ],
   },
@@ -460,7 +461,7 @@ const LEAD = {
       {
         title: "Context and Session",
         sub: "Where a conversation is while the app is open, and after it closes",
-        text: "**Context** builds what the next request carries, from Session, while the app runs. **Session** stores the messages, so they are still there after the app closes.",
+        text: "While the app runs, **Context** builds each request’s messages from Session. **Session** stores the messages, so they are still there after the app closes.",
         // The home map's lines: the Loop saves each batch to Session, Context loads from Session, and the Loop
         // uses Context for the next request.
         figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
@@ -563,8 +564,8 @@ const LEAD = {
       },
       // One line names what each index scores, before the sections that take them in turn and the demo, which has a
       // tab for each; a second says what an embedder is, which the vectors' section and the demo lean on.
-      { text: "**BM25** scores shared words, **Vectors** meaning, **Hybrid** adds their ranks, and **Contextual** "
-          + "adds them over passages that each carry a line a model wrote." },
+      { text: "**BM25** scores the words a passage shares with a question, **Vectors** its meaning. **Hybrid** adds "
+          + "both rankings; **Contextual** does too, over passages a model gave a line of context." },
       { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
           + "angle between two says how alike they are, 1 at most." },
     ],
@@ -623,9 +624,10 @@ const LEAD = {
         sub: "Why a delete is one more save",
         text: "The key **deadline** was saved with Friday, then with Monday. If a delete removed the Monday save, Friday would be found again, so a delete is **a new save** that hides the key.",
       },
-      // The week of examples/19_retrieval.py, which the figure under it draws: why the second language save ends, and
-      // the delete the section above explains.
-      { text: "In the week below, you ask on Wednesday for **Rust examples through Thursday**, when a Rust course ends, and the deadline is **deleted** on Saturday." },
+      // The week of examples/19_retrieval.py, which the figure under it draws: the second language save replaces the
+      // first and then ends, so Python is not found again, and the delete the section above explains.
+      { text: "In the week below, Wednesday’s save of **Rust examples through Thursday** replaces the Python one, so from "
+          + "Friday no language is found. The deadline is **deleted** on Saturday." },
     ],
   },
   skills: {
@@ -1573,7 +1575,7 @@ const LEAD = {
     after: [
       // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
       // itself for kept turns, less than the run's one turn, so unlike the figure's request it keeps no turn.
-      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window is too small to keep its one turn, so the model is sent **1 message**, the summary." },
+      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window is so small that even its one turn is summarized, so the model is sent **1 message**." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.
@@ -1603,7 +1605,7 @@ const LEAD = {
           ["only gained messages", "adds the summary, and sends the new messages whole"],
           ["changed or lost a message the summary read", "discards the summary"],
           ["stored another summary", "discards this one, since the newer one already stands"]),
-        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves, with each summary it adds, a **receipt** that records the summary as added, so a restart never adds it twice.",
+        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves a **receipt** with each summary it adds, a record that the summary went in, so a restart never adds it twice.",
       },
     ],
   },

@@ -40,7 +40,7 @@ function messagesFilm({ history = true } = {}) {
   requests = 1;
   f.event("app", "chat(messages) · 1 message", "One request. Everything the model reads is inside it.", { line: 1 });
   kept.push(f.segment("model", "Hello, Ada.", 1, { pending: true }));
-  f.event("model", '"Hello, Ada."', "The model answers from that one message. The reply is in no list yet.", {
+  f.event("model", '"Hello, Ada."', "The model answers from that one message. The hatched reply is not in the list yet.", {
     seen: true,
     line: 2,
   });

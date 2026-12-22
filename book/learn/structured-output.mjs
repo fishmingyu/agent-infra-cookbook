@@ -467,9 +467,9 @@ export function structuredOutputMarkup() {
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Two places a schema is enforced</h2>
-        <p class="so-subtitle">In the model as it writes, when the request asks for strict mode (constrained decoding,
-          below), or by Tools, when the answer is a tool call</p></div>
+      <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
+        <p class="so-subtitle">At the provider as the model writes (strict mode), by Tools when the answer is a tool
+          call, and in this runtime by a check of every answer</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">

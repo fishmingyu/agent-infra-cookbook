@@ -39,7 +39,7 @@
     {
       "id": "multi-agent",
       "label": "Multi-Agent",
-      "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, coordinate a team over shared results, and reach an agent in another process.",
+      "description": "Delegate work to child agents, fan one task out over many items, hand a conversation to another agent, coordinate a team over shared results, and reach an agent in another process.",
       "milestone": "Children draft report sections in parallel, a policy question reaches the agent that can answer it, a drafter and a checker share one task list, and the Board refuses a section written over a newer revision.",
       "checkpoint": "For one report, say which sections a child can draft from the task its parent sends, what the parent gets back, and how many children a swarm runs at once."
     },
@@ -221,7 +221,7 @@
         "agent/tools/registry.py::ToolRegistry.definitions",
         "agent/tools/registry.py::ToolRegistry._run"
       ],
-      "codeAbout": "`definition` is one tool as the request offers it, and `definitions` lists every tool’s. `_run` runs one call: it finds the tool by name, parses the arguments, calls the function and returns the result as a tool message. An unknown name, bad arguments or a failing function comes back as an error in that message, for the model to read. `approve`, `cancel`, `check` and `context` serve later lessons, in the folded lines.",
+      "codeAbout": "`definition` is one tool as the request offers it, and `definitions` lists every tool’s. `_run` runs one call: it finds the tool by name, parses the arguments, calls the function and returns the result as a tool message. An unknown name, bad arguments or a failing function comes back as an error in that message, for the model to read. `approve`, `cancel`, `check` and `context` serve later lessons.",
       "codeSteps": {
         "Define the tool": [
           [
@@ -798,7 +798,7 @@
         "agent/context/compaction.py::marker_from_summary",
         "agent/context/compaction.py::_view"
       ],
-      "codeAbout": "`marker_from_summary` turns the model’s summary into the marker, an entry with role `compaction` that says how many of the latest messages to keep. It returns none for a summary that failed or would not shrink the request. `_view` builds what is sent: the summary as one user message, the turns the marker keeps, then everything after it. The folded lines shorten a kept turn too long to fit.",
+      "codeAbout": "`marker_from_summary` turns the model’s summary into the marker, an entry with role `compaction` that says how many of the latest messages to keep. For a summary that failed or would not shrink the request, the marker it returns is `None`. `_view` builds what is sent: the summary as one user message, the turns the marker keeps, then everything after it. The folded lines shorten a kept turn too long to fit.",
       "codeFolds": [
         [
           "if kept and not is_request(kept[0]):",
@@ -1193,7 +1193,7 @@
               "read from the cache"
             ]
           ],
-          "note": "Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six. The rows draw the first two or three. The third conversation begins as the first, so its rows start at its summary request, sent after request 4. That request resends request 4 from its start through the messages the summary replaces, then adds the instruction: all but the instruction is read from the cache. This form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
+          "note": "Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six. The rows draw the first two or three. The third conversation begins as the first, so its rows start at its summary request, sent after request 4. The summary request repeats request 4 up to the end of what the summary replaces, then adds the instruction, so all but the instruction is read from the cache. This form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
         },
         {
           "kind": "specimen",
@@ -1413,7 +1413,7 @@
         "agent/ext/memory/retrieval.py::Knowledge.search",
         "agent/ext/memory/indexes.py::BM25Index.scores"
       ],
-      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, which Updates & Expiry explains, and only the run’s scope: a scope, such as one user, keeps its passages apart from every other.",
+      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, as Updates & Expiry explains. It also reads only the run’s scope, such as one user’s, so no scope sees another’s passages.",
       "codeSteps": {
         "Search": [
           "rows = self._db.execute(",
@@ -1790,7 +1790,7 @@
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
-      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` ends the first request past `at` × the window (0.6 in the figure) with the reminder.",
+      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` adds the reminder to the end of the first request that reaches `at` times the window (`at` is 0.6 in the figure).",
       "codeFolds": [
         [
           "if not isinstance(text, str) or not text.strip():",

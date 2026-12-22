@@ -1030,7 +1030,7 @@ const sessions = {
           answer: { show: false, is: "" }, keptAnswer: { show: true, is: "is-new" }, metrics: { session: "4" } },
         { caption: "Session now holds all four messages.", active: ["store", "detailStore"], keptAnswer: { is: "" },
           answer: sessionRow(3, false) },
-        { caption: "Context reads it back, as for every request.",
+        { caption: "Context reads it back, ready for the next request.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "answer"],
           answer: { show: true } },
         { caption: "Context holds the answer too: four messages.",
@@ -1094,14 +1094,15 @@ const branchScene = ({ x, card, rows: [first, second], under, ids: [above, betwe
         { caption: "Session 2 asks for another direction from there.", hide: ["forkReply"], u3: { at: [x[2], second], show: true }, second: { at: [x[2], below] } },
         { caption: "The model answers with a short draft; session 1 still ends at the formal one.", hide: [],
           a3: { at: [x[3], second], show: true }, second: { at: [x[3], below] } },
-        // What the fork made: two sessions over one stored start.
-        { caption: "Both sessions share the first two messages.", about: ["u1", "a1"], hide: [] },
+        // What the fork made: two sessions over one stored start, named in the sentence and marked active.
+        { caption: "Both sessions share the first two messages, “Write a toast” and “First draft”.",
+          about: ["u1", "a1"], active: ["u1", "a1"], hide: [] },
       ],
     },
     {
       name: "Rewind",
       frames: [
-        { caption: "A rewind moves session 1 back to the first draft.",
+        { caption: "A rewind moves session 1 back to the first draft.", active: [],
           u1: { at: [x[0], first], show: true }, a1: { at: [x[1], first], show: true },
           u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
           u3: { at: [x[2], second], show: true }, a3: { at: [x[3], second], show: true },
@@ -1410,7 +1411,7 @@ const retrieval = {
           noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
         { caption: "It is cut at its blank lines; heading lines 1, 8 and 13 are left out.",
           ...each("d", () => ({ is: "is-cut" })) },
-        { caption: "Each piece is saved in Knowledge, named by the file and its lines.", active: ["memory"],
+        { caption: "Each passage is saved in Knowledge, named by the file and its lines.", active: ["memory"],
           nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },
       ],
     },

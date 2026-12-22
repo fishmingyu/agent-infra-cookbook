@@ -154,9 +154,10 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     assert.deepEqual([before, after, sent], [7, 8, 1]);
     const [said] = leadSections("compaction").filter((section) => !section.title);
     // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
-    // the sentence says so, so the one message sent does not contradict the figure.
-    assert.equal(said.text, `In examples/07_observe.py the session holds **${before} entries**, then **${after}** once ` +
-      `compacted. Its window is too small to keep its one turn, so the model is sent **${sent} message**, the summary.`);
+    // the sentence says that even that turn is summarized, so the one message sent does not contradict the figure.
+    assert.equal(said.text, `In examples/07_observe.py the session holds **${before} entries**, then **${after}** ` +
+      `once compacted. Its window is so small that even its one turn is summarized, so the model is sent ` +
+      `**${sent} message**.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
     const end = frames("compaction").at(-1).things;
@@ -226,8 +227,8 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
     assert.match(drawn.note, new RegExp("^Each question takes two requests, one that calls a tool and one that " +
       "answers, so each conversation sends six\\. The rows draw the first two or three\\. The third conversation " +
-      "begins as the first, so its rows start at its summary request, sent after request 4\\. That request resends " +
-      "request 4 from its start through the messages the summary replaces, then adds the instruction"));
+      "begins as the first, so its rows start at its summary request, sent after request 4\\. The summary request " +
+      "repeats request 4 up to the end of what the summary replaces, then adds the instruction"));
     assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
     // The bracket under a request spans what it read from the cache, not the part that differs.
     assert.match(drawn.text,
