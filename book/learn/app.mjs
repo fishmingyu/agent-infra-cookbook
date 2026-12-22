@@ -25,7 +25,7 @@ import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.
 import { emphasis } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
-import { watchEdges } from "./edges.mjs";
+import { laidOut, watchEdges } from "./edges.mjs";
 import { actorOf } from "./film-kit.mjs";
 
 const app = document.querySelector("#app");
@@ -640,7 +640,37 @@ function stageCheckpoint(lesson) {
     </section>`;
 }
 
-function render(focus = true) {
+// The blocks of a lesson's column, each of which places and paints nothing past its own box: none has a margin that
+// meets one inside it, or holds what stands outside it, as Streaming's fixed tooltips do. A lesson's page opens on
+// them part by part (arrive).
+const BLOCKS = ["#main > .lesson-body > .lesson-primary > :not(.lesson-resources, .so-lesson, .stream-replay)",
+  "#main > .lesson-body > .lesson-primary > .lesson-resources > *", "#main > .lesson-more", "#main > .lesson-footer"]
+  .join(", ");
+
+// A lesson's page opens on its first screen: before it is first painted, the browser lays out only the blocks near
+// the window (`data-arriving`, styles.css), and the others are laid out one a frame after that, in order, each with its
+// figures fitted as it is, until the page is whole. A block further down stands at a guessed height until then, below
+// the window, so the page opens in a frame however long it is, and nothing the reader can see moves. A block the
+// browser has drawn stays as it was drawn, laid out apart from the page, which keeps its height while it is out of
+// view. Returns a function that stops.
+function arrive(main) {
+  const blocks = [...main.querySelectorAll(BLOCKS)];
+  for (const block of blocks) block.dataset.arriving = "";
+  const drawn = new Set();
+  const seen = ({ target, skipped }) => { if (!skipped) drawn.add(target); };
+  main.addEventListener("contentvisibilityautostatechange", seen, { capture: true });
+  let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(next); });
+  function next() {
+    const block = blocks.shift();
+    if (!drawn.has(block)) block.removeAttribute("data-arriving");
+    if (blocks.length) frame = requestAnimationFrame(next);
+    else main.removeEventListener("contentvisibilityautostatechange", seen, { capture: true });
+  }
+  return () => cancelAnimationFrame(frame);
+}
+
+// `opening` says the page opens at its top, as a new lesson does: it is drawn part by part (arrive).
+function render(focus = true, { opening = focus } = {}) {
   stopPlayer();
   releaseTools?.();
   releaseTools = null;
@@ -683,6 +713,16 @@ function render(focus = true) {
   setMenu(false, { focus: false });
   // A page just opened comes up from a faint copy of itself (styles.css, "Page switch").
   if (route.id !== previous) document.querySelector("#main").classList.add("is-arriving");
+  // A new lesson opens at its top, part by part; a page drawn again where the reader stands is drawn whole at once.
+  const arriving = opening && route.id && route.id !== previous ? arrive(app.querySelector("#main")) : () => {};
+  // The sidebar keeps its place as it is first laid out, before it is painted and before its edges are marked. It is
+  // measured before the page's figures, which are each fitted as they are first laid out, so it reads a page that no
+  // figure has yet changed.
+  const place = laidOut(app.querySelector(".lesson-nav"), () => keepNavPlace(navTop));
+  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
+  const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
+  // So does the sidebar's list of lessons, so a row past its edge is never cut through its letters (R7-G1).
+  const nav = watchEdges(app.querySelector(".lesson-nav"));
   // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every
   // lesson's page, and its last row is drawn again for the reader's progress now.
   if (route.id === "request") {
@@ -719,13 +759,8 @@ function render(focus = true) {
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   mountCodeCard(app);
-  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
-  const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
-  // So does the sidebar's list of lessons, so a row past its edge is never cut through its letters (R7-G1).
-  const nav = watchEdges(app.querySelector(".lesson-nav"));
   const [stills, loops] = [fitStills(app), restLoops(app)];
-  releaseStills = () => { stills(); loops(); map(); nav(); };
-  keepNavPlace(navTop);
+  releaseStills = () => { arriving(); place(); stills(); loops(); map(); nav(); };
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
     window.scrollTo({ top: route.id && route.id === previous ? pageTop : 0, behavior: "instant" });
@@ -1074,7 +1109,8 @@ try {
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();
-  render(false);
+  // A page opened anew starts at its top; one reloaded, or reached back or forward, may be put back where it was.
+  render(false, { opening: performance.getEntriesByType("navigation")[0]?.type === "navigate" });
 } catch (error) {
   app.innerHTML = html`<main id="main" class="boot">
     <h1>The workbench could not open.</h1>

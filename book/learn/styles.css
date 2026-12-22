@@ -592,6 +592,14 @@ kbd {
 .lesson-primary {
   min-width: 0;
 }
+/* A block of a lesson's page that is laid out only near the window, as the page opens (arrive, in app.mjs). Its
+   guessed height holds only below the window, until it is first laid out; after that, out of view, it keeps the
+   height it had. A focus ring past its edge is still drawn. */
+[data-arriving] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 600px;
+  overflow-clip-margin: 24px;
+}
 /* Whatever a lesson opens with, a still section or its figure, stands one distance under the heading. */
 .film-body .lesson-primary > :first-child {
   margin-top: 20px;

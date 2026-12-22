@@ -148,7 +148,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // A part names itself on its segment only where its whole name fits, measured in its own font, so on a phone
   // "handbook.md" is never cut to "handbook.m" (R06); a narrower part leaves its name to the legend.
   const code = readFileSync(new URL("../book/learn/lead-ins.mjs", import.meta.url), "utf8");
-  assert.match(code, /segment\.classList\.toggle\("is-unnamed", nameWidth\(segment\) \+ 6 > segment\.clientWidth\)/);
+  // Every name is measured before any is left out, so the picture is laid out once for all of them.
+  assert.match(code, /const unnamed = named\.map\(\(segment\) => nameWidth\(segment\) \+ 6 > segment\.clientWidth\);/);
+  assert.match(code, /named\.forEach\(\(segment, at\) => segment\.classList\.toggle\("is-unnamed", unnamed\[at\]\)\);/);
   assert.match(code, /const style = getComputedStyle\(segment, "::after"\);/);
   const style = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
   assert.match(style, /\.sf-bar > \.sf-seg\.is-unnamed::after \{ visibility: hidden; \}/);

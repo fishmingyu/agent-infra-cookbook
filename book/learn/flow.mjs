@@ -3777,8 +3777,13 @@ function stateFor(scene, stage, to) {
   return state;
 }
 
-// Every state a figure passes through, frame by frame.
-const everyState = (scene) => scene.stages.flatMap((stage, s) => stage.frames.map((_, f) => stateFor(scene, s, f)));
+// Every state a figure passes through, frame by frame, worked out once for each scene.
+const states = new WeakMap();
+const everyState = (scene) => {
+  if (!states.has(scene))
+    states.set(scene, scene.stages.flatMap((stage, s) => stage.frames.map((_, f) => stateFor(scene, s, f))));
+  return states.get(scene);
+};
 // The numbers a reader compares from step to step, each in a box of its own width. Every value a metric takes is
 // laid in its box unseen, under the one shown, so the box is as tall as its tallest value and a change moves nothing.
 const metricsMarkup = (scene, state) => {
@@ -4001,13 +4006,14 @@ function mountScene(el, id, layout) {
   // small to read, does it stop shrinking and scroll sideways inside the card instead. A line's name, the smallest
   // words on the stage, is scaled back up to stand at 11px on the screen at least (`--name-scale`, read by
   // tools-walkthrough.css); on a stage drawn at its own size it keeps its size.
+  // Both are read before either is written, so the stage is laid out once for its fit.
   function fit() {
     const style = getComputedStyle(viewport);
     const room = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
     drawing.style.zoom = stageZoom(room, scene.size[0], matchMedia(PHONE_QUERY).matches);
     const zoom = Number(drawing.style.zoom) || 1;
     drawing.style.setProperty("--stage-zoom", zoom);
-    const size = parseFloat(getComputedStyle(drawing).getPropertyValue("--text-xs")) || 13;
     drawing.style.setProperty("--name-scale", Math.max(1, LEAST_NAME / size / zoom));
     edges();
   }
@@ -4018,21 +4024,11 @@ function mountScene(el, id, layout) {
   }
   viewport.addEventListener("scroll", edges, { passive: true });
 
-  // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
-  function paint() {
-    const state = current;
-    announceStage(el, stages[stage].name);
-    for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {
-      const thing = el.querySelector(`[data-thing="${key}"]`);
-      thing.style.setProperty("--x", `${x}px`);
-      thing.style.setProperty("--y", `${y}px`);
-      for (const [name, value] of Object.entries(set)) thing.style.setProperty(`--${name}`, value);
-      thing.className = `flow-thing ${is}${show ? " is-shown" : ""}${state.active.includes(key) ? " is-active" : ""}`;
-      thing.setAttribute("aria-hidden", String(!show));
-    }
-    // A pending source message is outside both records. Copies at the same Context row count only once. A rule stands
-    // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
-    // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels.
+  // A pending source message is outside both records. Copies at the same Context row count only once. A rule stands
+  // halfway between a row's lower edge and the next one's upper edge, so a message of several lines keeps the same
+  // gap to its rules as a row of one; `half` is half a row's height in the stage's own pixels. Rows are measured, so
+  // the rules are first drawn as the stage is first laid out, before it is painted (`resize`).
+  function rule(state) {
     for (const { id: part, box: [x, y, width, height] } of records) {
       const occupied = new Map();
       for (const key of messageKeys) {
@@ -4062,6 +4058,21 @@ function mountScene(el, id, layout) {
       });
       for (const rule of [...layer.children]) if (!retained.has(rule.dataset.ruleRow)) rule.remove();
     }
+  }
+
+  // The frame as it stands once it has settled; flow-motion.mjs carries the reader's eye to it.
+  function paint() {
+    const state = current;
+    announceStage(el, stages[stage].name);
+    for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {
+      const thing = el.querySelector(`[data-thing="${key}"]`);
+      thing.style.setProperty("--x", `${x}px`);
+      thing.style.setProperty("--y", `${y}px`);
+      for (const [name, value] of Object.entries(set)) thing.style.setProperty(`--${name}`, value);
+      thing.className = `flow-thing ${is}${show ? " is-shown" : ""}${state.active.includes(key) ? " is-active" : ""}`;
+      thing.setAttribute("aria-hidden", String(!show));
+    }
+    if (lastWidth >= 0) rule(state);
     for (const [key, [text, tone = ""]] of Object.entries(state.metrics)) {
       const metric = el.querySelector(`[data-metric="${key}"]`);
       metric.dataset.tone = tone;
@@ -4343,15 +4354,17 @@ function mountScene(el, id, layout) {
   const releaseTabs = timeline ? () => {} : tabList(el.querySelector('[role="tablist"]'),
     (tab) => enter(Number(tab.dataset.twStage)));
   // The page opens on the stage as it starts, and plays when the reader asks.
-  fit();
   paint();
-  // The first fit, before the figure is first painted, opens it on its subject.
+  // The first fit, as the stage is first laid out and before it is painted, draws its records' rules and opens it on
+  // its subject: until then nothing in it is measured, so drawing a page lays it out once.
   const resize = new ResizeObserver(() => {
     if (viewport.clientWidth === lastWidth) return;
     const opening = lastWidth < 0;
     lastWidth = viewport.clientWidth;
     fit();
-    if (opening) follow("open");
+    if (!opening) return;
+    rule(current);
+    follow("open");
   });
   resize.observe(viewport);
   const releaseGuides = timeline ? mountTimelineGuides(el) : () => {};

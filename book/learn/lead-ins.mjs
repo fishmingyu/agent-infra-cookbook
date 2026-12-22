@@ -1,7 +1,7 @@
 import { TASKS } from "./film-loop.mjs";
 import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
-import { emphasis } from "./text.mjs";
+import { afterFonts, emphasis } from "./text.mjs";
 
 // What a lesson says before and after its figure, without motion: the words it needs, defined once, and still
 // pictures of the things the figure then sets moving. A section is a heading, a line beside it, a sentence or
@@ -1588,8 +1588,10 @@ export function fitStills(root) {
   };
   // A row whose one part is too narrow for its name, and which names no other part under its bar, names that part
   // under its segment, as a narrow part always is (`data-under`); elsewhere such a part leaves its name to the legend.
+  // Every name is measured before any is left out, so the page is laid out once for all of them.
   const fitNames = () => {
-    for (const segment of named) segment.classList.toggle("is-unnamed", nameWidth(segment) + 6 > segment.clientWidth);
+    const unnamed = named.map((segment) => nameWidth(segment) + 6 > segment.clientWidth);
+    named.forEach((segment, at) => segment.classList.toggle("is-unnamed", unnamed[at]));
     for (const row of new Set(named.map((segment) => segment.closest(".sf-bar-row")))) {
       const unnamed = [...row.querySelectorAll(".sf-seg.is-unnamed")];
       const under = unnamed.length === 1 && !row.querySelector(".sf-seg[data-under]");
@@ -1611,13 +1613,15 @@ export function fitStills(root) {
     pictures.forEach((node, index) => { if (zooms[index] < 1) node.style.zoom = String(zooms[index]); });
     fitNames();
   };
-  // The book's fonts can change a picture's width as well as its names' room, so both refit once they have loaded.
-  document.fonts?.ready.then(() => { if (root.isConnected) fit(); });
+  // The first fit comes as the column is first observed, laid out and not yet painted. The book's fonts can change a
+  // picture's width as well as its names' room, so both refit once they have loaded, if they are loading then.
   let width = -1;
   const column = new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return;
+    const first = width < 0;
     width = entry.contentRect.width;
     fit();
+    if (first) afterFonts(() => { if (root.isConnected) fit(); });
   });
   column.observe(root.querySelector("#main") || root);
   return () => column.disconnect();

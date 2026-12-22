@@ -1,7 +1,7 @@
 // The code behind a lesson and the command that runs its example, as two tabs of one card under the lesson's figures.
 // The build resolves each question's `code` references into `snippets` read from the checkout, so the code shown
 // is the code in the repository; the card shows nothing when a question has none.
-import { showLines, watchEdges } from "./edges.mjs";
+import { laidOut, showLines, watchEdges } from "./edges.mjs";
 import { commandWords, highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
 import { chooseTab, tabList } from "./tablist.mjs";
@@ -327,6 +327,7 @@ export function mountCodeCard(root) {
       if (!first) continue;
       for (const line of snippet.querySelectorAll(".code-line.is-step[data-folded]"))
         unfold(snippet, line.dataset.folded, true);
+      if (!scroll) continue;
       const block = snippet.querySelector(".code-block");
       const last = [...snippet.querySelectorAll(".code-line.is-step")].at(-1);
       // A quarter of the box above the first marked line, unless the last would then stand under the box's foot or
@@ -337,15 +338,22 @@ export function mountCodeCard(root) {
       const to = showLines({ top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight, tops,
         at: block.scrollTop, height: block.clientHeight, max: block.scrollHeight - block.clientHeight,
         fade: parseFloat(getComputedStyle(block).getPropertyValue("--fade")) || 0 });
-      if (scroll && to !== null)
-        block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
+      if (to !== null) block.scrollTo({ top: to, behavior: reduced || scroll === "instant" ? "instant" : "smooth" });
     }
   };
-  const figure = root.querySelector("[data-figure-stage]");
-  if (figure) mark(figure.dataset.figureStage, "instant");
   // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
   following = new AbortController();
-  root.addEventListener("figure-stage", (event) => mark(event.detail.name, "smooth"), { signal: following.signal });
+  // The stage the figure opens on is marked at once, and the code's box stands on its lines as what the card holds is
+  // first laid out, before it is painted.
+  const figure = root.querySelector("[data-figure-stage]");
+  if (figure) {
+    mark(figure.dataset.figureStage, false);
+    const stop = laidOut(card.querySelector(".code-panels"), () => { if (marked !== null) mark(marked, "instant"); });
+    following.signal.addEventListener("abort", stop);
+  }
+  // A figure drawn for the next page says its stage before that page's card is mounted, while this card is gone.
+  root.addEventListener("figure-stage", (event) => { if (card.isConnected) mark(event.detail.name, "smooth"); },
+    { signal: following.signal });
   // Code scrolls down a long snippet, and sideways past a long line where the card is narrow, as on a phone: each
   // edge it holds more past fades, so a line is never cut through its letters at the card's right edge either.
   const edges = [...card.querySelectorAll(".code-block")].map((block) => watchEdges(block, "xy"));
