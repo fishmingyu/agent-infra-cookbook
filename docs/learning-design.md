@@ -109,11 +109,13 @@ for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
-not trusted, the four controls that can stop a call set side by side, where the
-loop comes from (ReAct's parsed text beside the film's messages, then chain of
-thought asked for in a prompt beside a model that reasons unasked, and what
-that reasoning leaves the runtime to do), why a request sent again may run
-twice (the three layers of idempotency, and writes a second run leaves alone). A word is
+not trusted, the four controls that can stop a call set side by side. A question
+beside the lesson's own waits until its idea to keep has been said, at the
+lesson's end: where the loop comes from (ReAct's parsed text beside the film's
+messages, then chain of thought asked for in a prompt beside a model that reasons
+unasked, and what that reasoning leaves the runtime to do), and why a request sent
+again may run twice (the three ways to make a write safe to repeat, and writes a
+second run leaves alone). A word is
 used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
@@ -349,10 +351,11 @@ Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`, and the note under the figure says so: with strict tool calling
 the provider would constrain the input as it does an answer.
 
-The page ends on the cookbook's own way, "In this cookbook": `output_schema` asks
-for the schema in `response_format`, with `"strict": true` only when every object
-in it is closed and requires all its fields and it uses only keywords `parse_output`
-reads, `parse_output` checks each answer, and one that fails goes back as a `notice`. Its rows are what `examples/13_output.py`
+The cookbook's own way, "In this cookbook", comes right after the request fields, before the two
+places others enforce a schema: `output_schema` puts the schema in `response_format`, and asks for strict mode
+only when every object in it requires all its fields and allows no others and it uses only keywords
+`parse_output` reads; `parse_output` checks each answer, and one that fails goes back as a `notice`, which the page
+defines where it first uses it. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
 `tests/book_output.test.mjs` compares with the example run for real. The lesson
 is in the newer form, with no idea to keep, as a deep dive.

@@ -187,9 +187,9 @@ export function explain(index, question) {
   const result = search(index, question);
   const preset = QUESTIONS.find(([asked]) => asked === question.trim());
   if (!preset && !result.order.length) {
-    return index === "vectors" ? "No chunk scores above 0: no chunk **means** what the question means, as the table knows it."
-      : index === "bm25" ? "No chunk scores above 0: no chunk holds **a word** of the question."
-        : "Neither ranking has a chunk for it: no chunk shares **a word or a meaning** with the question.";
+    return index === "vectors" ? "No passage scores above 0: no passage **means** what the question means, as the table knows it."
+      : index === "bm25" ? "No passage scores above 0: no passage holds **a word** of the question."
+        : "Neither ranking has a passage for it: no passage shares **a word or a meaning** with the question.";
   }
   const target = preset ? CHUNKS.findIndex((chunk) => chunk.text === preset[1]) : result.order[0];
   const chunk = CHUNKS[target], rank = result.ranks[target];
@@ -210,7 +210,7 @@ export function explain(index, question) {
       } against ${score(index, result.scores[target])}` : ""}.`;
   }
   if (index === "vectors") {
-    return `${lead}: the question means ${quoted(concepts(question))}, the chunk ${quoted(concepts(chunk.text))
+    return `${lead}: the question means ${quoted(concepts(question))}, the passage ${quoted(concepts(chunk.text))
       }, a cosine of **${score(index, result.scores[target])}**${rank > 1
       ? `; ${CHUNKS[top].id} points closer, at ${score(index, result.scores[top])}` : ""}.`;
   }
@@ -220,7 +220,7 @@ export function explain(index, question) {
   const gained = index === "contextual"
     ? shared(question, chunk.context).filter((word) => !words(chunk.text).includes(word)) : [];
   return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${gained.length
-    ? ` Its context gives it ${quoted(gained)}, which the chunk alone lacks.` : ""}`;
+    ? ` Its context gives it ${quoted(gained)}, which the passage alone lacks.` : ""}`;
 }
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
@@ -242,7 +242,7 @@ export function searchDemoMarkup() {
     return `${head}<li class="sd-chunk" data-chunk="${i}">
       <span class="sd-rank" data-rank></span>
       <div class="sd-text"><div class="sd-meta"><span class="sd-id">${escape(chunk.id)}</span><span class="sd-context"
-        title="The context a model wrote for this chunk">${tokens(chunk.context)}</span></div>
+        title="The context a model wrote for this passage">${tokens(chunk.context)}</span></div>
         <span class="sd-line">${tokens(chunk.text)}</span></div>
       <div class="sd-score"><span class="sd-track"><i data-bar></i></span><b data-score></b><small data-parts></small>
         <span class="sd-answer" aria-hidden="true">answer</span></div></li>`;

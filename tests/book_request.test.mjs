@@ -5,12 +5,15 @@ import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSS
   from "../book/learn/request-model.mjs";
 
 test("disabled options are absent and every request has only its own input", () => {
+  // The first lesson sends a whole response unless the reader turns streaming on.
   const body = requestBody({ ...initial });
   assert.deepEqual(body.messages, [{ role: "user", content: initial.message }]);
-  assert.equal(body.stream_options.include_usage, true);
+  assert.equal(body.stream, false);
+  assert.equal("stream_options" in body, false);
   for (const field of ["temperature", "top_p", "response_format", "tools", "stop"]) assert.equal(field in body, false);
-  const next = requestBody({ ...initial, stream: false, message: "new input", systemOn: true });
-  assert.equal("stream_options" in next, false);
+  assert.ok(!/id="stream"[^>]* checked/.test(readFileSync(new URL("../book/learn/request.html", import.meta.url), "utf8")));
+  const next = requestBody({ ...initial, stream: true, message: "new input", systemOn: true });
+  assert.equal(next.stream_options.include_usage, true);
   assert.equal(next.messages.length, 2);
   assert.equal(next.messages[1].content, "new input");
 });

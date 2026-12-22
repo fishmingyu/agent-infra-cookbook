@@ -419,10 +419,10 @@ const ROLE_ACTOR = { user: "you", assistant: "model", notice: "runtime" };
 function cookbookRun() {
   const row = (role, text) => `<li${role === "notice" ? ' class="is-aside"' : ""}><span class="player-chip actor-${
     ROLE_ACTOR[role]}">${role}</span><code>${escape(text)}</code></li>`;
-  return `<ol class="concept-rows so-run" aria-label="The messages of example 13’s run">${row("user", COOKBOOK_RUN.task)}${
+  return `<ol class="concept-rows so-run" aria-label="The messages of the run examples/13_output.py makes">${row("user", COOKBOOK_RUN.task)}${
     COOKBOOK_RUN.messages.map(([role, text]) => row(role, text)).join("")}</ol>
     <p class="so-run-result"><code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${
-      COOKBOOK_RUN.turns} model turns.</p>`;
+      COOKBOOK_RUN.turns} model requests.</p>`;
 }
 
 export function requestParts() {
@@ -458,14 +458,26 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-formats-title">
       <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>
-        <p class="so-subtitle">An answer to the same request under each setting, and what a program can count on</p></div>
+        <p class="so-subtitle">An answer to the same request under each setting, and what the app can count on</p></div>
       ${formatsMarkup()}
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
+    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
+      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
+        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
+      <p><code>output_schema</code> puts the schema in <code>response_format</code>, and asks for strict mode only
+        when the schema allows it: every object requires all its fields and allows no others, and it uses only
+        keywords the check reads. Strict mode is the provider’s, and not every model has it, so
+        <code>parse_output</code> checks each answer. One that fails goes back to the model as a
+        <strong>notice</strong>, an entry the runtime adds in a role of its own and sends as a user message, that says
+        what is wrong. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
+      ${cookbookRun()}
+      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
+    </section>
     <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
-        <p class="so-subtitle">Inside the model as it generates, or in the runtime after it answers</p></div>
+      <div class="so-intro-heading"><h2 id="so-ways-title">Where else the schema is enforced</h2>
+        <p class="so-subtitle">Inside the model as it generates, or by Tools when the answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
@@ -483,17 +495,6 @@ export function structuredOutputMarkup() {
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>
-    </section>
-    <section class="so-section so-conclusion" aria-labelledby="so-example-title">
-      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
-        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p><code>output_schema</code> asks for the schema in <code>response_format</code>, with
-        <code>"strict": true</code> when every object in it is closed and requires all its fields, and it uses only
-        keywords the check reads. Strict mode is
-        the provider’s, and not every model has it, so <code>parse_output</code> checks each answer; one that fails goes back to the model as a <strong>notice</strong> that says what is wrong.
-        Example 13’s scripted model needs three answers:</p>
-      ${cookbookRun()}
-      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
 }

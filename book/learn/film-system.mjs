@@ -68,8 +68,8 @@ function systemFilm() {
   const record = (actor, label, note, { at = null, ...extra } = {}) =>
     f.event(actor, label, note, { ...extra, view: inspect(at) });
 
-  f.phase("The rules", "The app sets a general instruction, and the project’s AGENTS.md joins it in the same "
-    + "system message.");
+  f.phase("The rules", "The app sets a general instruction. The rules the project’s people keep in its AGENTS.md "
+    + "file join it in the same system message.");
   record("runtime", 'system = "Answer in one sentence."', "This rule guides replies across turns. Each request carries it as a system message.", {
     ...APP,
     line: 0,

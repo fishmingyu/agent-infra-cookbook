@@ -49,7 +49,7 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
   // every line between them under the name the figure gives it when something is on it.
   const [stores, resumed] = leadSections("sessions");
   assert.equal(leadSections("sessions").length, 2);
-  assert.ok(!resumed.title && !resumed.figure && leadIn("sessions", "after").includes("<strong>1 model turn</strong>"));
+  assert.ok(!resumed.title && !resumed.figure && leadIn("sessions", "after").includes("<strong>1 model request</strong>"));
   assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**"));
   for (const name of ["Tools", "Loop", "Context", "Session", "File System"]) assert.ok(stores.figure.includes(`${name}</span>`), name);
   assert.ok(!stores.figure.includes("Model Client"));
@@ -341,8 +341,14 @@ test("a lesson in the newer form ends on one to three points under The idea to k
 test("The Agent Loop says where its loop comes from, and that reasoning is now trained in, from its chapter's sources", () => {
   const [, ...after] = leadSections("loop");
   assert.deepEqual(after.map((section) => section.title), ["ReAct", "Chain of thought", "Reasoning in this runtime"]);
+  // They stand at the lesson's end, after its idea to keep, so the loop's own idea is said first.
+  assert.equal(leadIn("loop", "after"), "");
+  assert.ok(leadIn("loop", "end").startsWith('<div class="lead-in is-end">'));
+  const page = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.ok(page.indexOf("${ideaToKeep(lesson, opensOnIdea(lesson))}") < page.indexOf('${leadIn(lesson.id, "end")}'));
+  assert.ok(page.indexOf('${leadIn(lesson.id, "end")}') > 0);
   const [react, thought, runtime] = after;
-  // ReAct's text: the model wrote its thoughts and actions, and the one marked line is the observation the harness wrote.
+  // ReAct's text: the model wrote its thoughts and actions, and the one marked line is the observation its script wrote.
   const marked = [...react.figure.matchAll(/<span class="is-listed">([^<]+)<\/span>/g)].map(([, line]) => line);
   assert.ok(marked.length === 1 && marked[0].startsWith("Observation 1: "), marked.join(" | "));
   assert.match(react.figure, /Action 1: add\[2, 3\]/);

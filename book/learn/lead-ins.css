@@ -6,7 +6,7 @@
 .lead-section.is-handover { padding-bottom: 0; }
 .lead-section.is-handover > .lead-heading { margin-bottom: 0; }
 .lead-in:has(> .lead-section.is-handover:last-child) { margin-bottom: 12px; }
-.lead-section + .lead-section, .lead-in.is-after .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
+.lead-section + .lead-section, .lead-in:is(.is-after, .is-end) .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
 .lead-in.is-after { margin-top: 28px; }
 .lead-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
 .lead-heading h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
