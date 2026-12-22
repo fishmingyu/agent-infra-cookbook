@@ -305,8 +305,8 @@ test("The Agent Loop marks what each request runs, and folds the rest, so a requ
   }
   // Every request builds its request, sends it and checks for calls.
   for (const stage of Object.keys(loop.codeSteps))
-    assert.match(said(stage), /self\._respond\(run, request\).*calls = response\.tool_calls/);
-  assert.equal(loop.codeFolds.length, 8);
+    assert.match(said(stage), /self\._build\(run\).*self\._send\(run, request\).*calls = response\.tool_calls/);
+  assert.equal(loop.codeFolds.length, 4);
 });
 
 test("no line of a code card carries two fold controls, whatever its lesson folds and its stages mark", () => {

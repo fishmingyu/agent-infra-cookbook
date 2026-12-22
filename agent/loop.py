@@ -443,81 +443,17 @@ class Loop:
         try:
             for extension in self.pipeline.extensions:
                 run.extension_state.setdefault(extension.name, deepcopy(extension.initial_state()))
-            if self.checkpoint is not None and (pending := self.checkpoint.pending()) is not None:
-                self.begin_request(run)
-                # Rebuild current permissions, retaining the original offered capability boundary.
-                request = self.prepare_request(run, model_messages(run.messages), recovery=True)
-                offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
-                names = []
-                for tool in _offered(request.tools, pending["message"]["tool_calls"]):
-                    name = tool["function"]["name"]
-                    if name in offered:
-                        if json.loads(json.dumps(tool)) != offered[name]:  # as stored: a tuple reads back a list
-                            raise ValueError(f"pending tool definition changed: {name}")
-                        names.append(name)
-                request = replace(request, tools=request.tools.only(names))
-                message = pending["message"]
-                for call in message["tool_calls"]:
-                    yield {"type": "tool_call", "call": call}
-                batch = self._execute(run, message, message["tool_calls"], request)
-                for result in batch[1:]:
-                    yield {"type": "tool_result", "message": result}
+            yield from self._resume(run)
             input_ready = False
             for turn in range(1, self.max_turns + 1):
-                self._stop_if_cancelled("before a model request")
-                continuing = self.continuing is not None and self.continuing(run)
-                if not input_ready and not continuing:
-                    yield from self._inputs(run, "request")
+                yield from self._begin_turn(run, input_ready)
                 input_ready = False
-                if self.inbox is not None and not continuing:
-                    self._commit(run, self.inbox())
-                if not continuing:
-                    view = RouteView(self.model, self.context, tuple(run.usage),
-                                     tuple(getattr(run, "compaction_usage", ()) ))
-                    selected = self.route(view) if self.route is not None else None
-                    if selected is not None and (not isinstance(selected, str) or not selected.strip()):
-                        raise ValueError("route must return a nonempty model name or None")
-                    self.current_model = self.model if selected is None else selected
-                    self.current_limits = self.limits(self.current_model)
-                    if self.on_model is not None:
-                        self.on_model(self.current_model, run)
-                    self.begin_request(run)
-                elif self.pipeline.extensions:
-                    self.begin_request(run)
-                sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
-                request = self.prepare_request(run, sent)
-                if self.recheck is not None:
-                    while (smaller := (yield from self.recheck(run, request, sent))) is not None:
-                        self._stop_if_cancelled("while rebuilding a model request")
-                        sent = smaller
-                        request = self.prepare_request(run, smaller)
-                try:
-                    response = yield from self._respond(run, request)
-                except ContextLimitExceeded as error:  # sent once more, smaller, if the runtime can make it so
-                    smaller = None if self.overflow is None else (yield from self.overflow(run, error))
-                    if smaller is None:
-                        raise
-                    self._stop_if_cancelled("before a model request")
-                    request = self.prepare_request(run, smaller)
-                    if self.recheck is not None:
-                        sent = smaller
-                        while (smaller := (yield from self.recheck(run, request, sent))) is not None:
-                            self._stop_if_cancelled("while rebuilding a model request")
-                            sent = smaller
-                            request = self.prepare_request(run, smaller)
-                    response = yield from self._respond(run, request)
+                request = yield from self._build(run)
+                request, response = yield from self._send(run, request)
                 calls = response.tool_calls
                 if not calls:
-                    if self.output_schema is not None:
-                        try:
-                            run.output = parse_output(response.content, self.output_schema)
-                        except ValueError as error:  # the model answered, but not as asked: say what is wrong
-                            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
-                            self._commit(run, [response.message, sent_back])
-                            yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
-                            if turn == self.max_turns:
-                                raise MaxTurnsExceeded(self.max_turns) from error
-                            continue
+                    if not (yield from self._output(run, response, turn)):
+                        continue  # the answer did not match the schema, and the model was told why
                     self._commit(run, [response.message])
                     if turn < self.max_turns and (yield from self._inputs(run, "idle")):
                         run.output = None
@@ -537,6 +473,93 @@ class Loop:
         except (Exception, KeyboardInterrupt) as error:
             error.run = run
             raise
+
+    def _resume(self, run: Run) -> Generator[dict, None, None]:
+        """Finish the batch a stopped run began and the checkpoint still holds, before any new request."""
+        if self.checkpoint is None or (pending := self.checkpoint.pending()) is None:
+            return
+        self.begin_request(run)
+        # Rebuild current permissions, retaining the original offered capability boundary.
+        request = self.prepare_request(run, model_messages(run.messages), recovery=True)
+        offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
+        names = []
+        for tool in _offered(request.tools, pending["message"]["tool_calls"]):
+            name = tool["function"]["name"]
+            if name in offered:
+                if json.loads(json.dumps(tool)) != offered[name]:  # as stored: a tuple reads back a list
+                    raise ValueError(f"pending tool definition changed: {name}")
+                names.append(name)
+        request = replace(request, tools=request.tools.only(names))
+        message = pending["message"]
+        for call in message["tool_calls"]:
+            yield {"type": "tool_call", "call": call}
+        batch = self._execute(run, message, message["tool_calls"], request)
+        for result in batch[1:]:
+            yield {"type": "tool_result", "message": result}
+
+    def _begin_turn(self, run: Run, input_ready: bool) -> Generator[dict, None, None]:
+        """Take the user's inputs and the inbox, and choose the model, unless `continuing` resumes a prepared turn."""
+        self._stop_if_cancelled("before a model request")
+        continuing = self.continuing is not None and self.continuing(run)
+        if not input_ready and not continuing:
+            yield from self._inputs(run, "request")
+        if self.inbox is not None and not continuing:
+            self._commit(run, self.inbox())
+        if not continuing:
+            view = RouteView(self.model, self.context, tuple(run.usage),
+                             tuple(getattr(run, "compaction_usage", ()) ))
+            selected = self.route(view) if self.route is not None else None
+            if selected is not None and (not isinstance(selected, str) or not selected.strip()):
+                raise ValueError("route must return a nonempty model name or None")
+            self.current_model = self.model if selected is None else selected
+            self.current_limits = self.limits(self.current_model)
+            if self.on_model is not None:
+                self.on_model(self.current_model, run)
+            self.begin_request(run)
+        elif self.pipeline.extensions:
+            self.begin_request(run)
+
+    def _build(self, run: Run) -> Generator[dict, None, Request]:
+        """The next request: the messages as `prepare` gives them, through the hooks and `recheck`."""
+        sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
+        return (yield from self._rechecked(run, self.prepare_request(run, sent), sent))
+
+    def _rechecked(self, run: Run, request: Request, sent: list[dict]) -> Generator[dict, None, Request]:
+        """Build the request again from each smaller view `recheck` returns, until it returns None."""
+        if self.recheck is not None:
+            while (smaller := (yield from self.recheck(run, request, sent))) is not None:
+                self._stop_if_cancelled("while rebuilding a model request")
+                sent = smaller
+                request = self.prepare_request(run, smaller)
+        return request
+
+    def _send(self, run: Run, request: Request) -> Generator[dict, None, tuple[Request, Response]]:
+        """Send the request and return it with its response; one the API refuses for its size is sent once more,
+        smaller, when `overflow` can make it so, and that smaller request is the one returned."""
+        try:
+            return request, (yield from self._respond(run, request))
+        except ContextLimitExceeded as error:
+            smaller = None if self.overflow is None else (yield from self.overflow(run, error))
+            if smaller is None:
+                raise
+            self._stop_if_cancelled("before a model request")
+            request = yield from self._rechecked(run, self.prepare_request(run, smaller), smaller)
+            return request, (yield from self._respond(run, request))
+
+    def _output(self, run: Run, response: Response, turn: int) -> Generator[dict, None, bool]:
+        """Check an answer against `output_schema`; a wrong one is sent back as a notice and returns False."""
+        if self.output_schema is None:
+            return True
+        try:
+            run.output = parse_output(response.content, self.output_schema)
+        except ValueError as error:  # the model answered, but not as asked: say what is wrong
+            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
+            self._commit(run, [response.message, sent_back])
+            yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
+            if turn == self.max_turns:
+                raise MaxTurnsExceeded(self.max_turns) from error
+            return False
+        return True
 
     def _inputs(self, run: Run, phase: str) -> Generator[dict, None, bool]:
         """Commit an input selection before sending it; durable callbacks retain unacknowledged selections."""

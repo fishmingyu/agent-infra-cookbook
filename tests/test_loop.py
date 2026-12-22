@@ -446,3 +446,17 @@ def test_a_cancel_during_a_batch_stores_it_and_marks_the_calls_left():
     assert batch[1]["content"] == "3" and ran == [(1, 2)]
     assert json.loads(batch[2]["content"])["error"]["type"] == "Cancelled"
 
+
+
+def test_loop_run_reads_as_its_steps_and_names_what_hardens_them():
+    # Loop.run is what a reader opens to see one run, so it stays short: build the request, send it, then answer or
+    # run the calls. Resuming a stopped batch, taking inputs and choosing the model, rebuilding a smaller request and
+    # checking the answer's shape are methods of their own, called in that order.
+    import inspect
+    from agent.loop import Loop
+    source = inspect.getsource(Loop.run)
+    assert len(source.splitlines()) <= 40, f"Loop.run has {len(source.splitlines())} lines"
+    steps = ["self._resume(run)", "self._begin_turn(run, input_ready)", "self._build(run)", "self._send(run, request)",
+             "self._output(run, response, turn)", "self._execute(run, response.message, calls, request)"]
+    at = [source.index(step) for step in steps]
+    assert at == sorted(at)

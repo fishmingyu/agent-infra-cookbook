@@ -32,10 +32,12 @@ function python(args) {
 
 test("the runtime selects steering only before a request, and steering then one follow-up when idle", () => {
   const loop = read("agent/loop.py");
-  const run = loop.slice(loop.indexOf("    def run(self, run: Run)"), loop.indexOf("    def _inputs("));
+  const method = (name) => { const at = loop.indexOf(`    def ${name}(`); return loop.slice(at, loop.indexOf("\n    def ", at)); };
+  const run = method("run");
   // Steering is selected at the top of a turn, before its request; a batch is recorded whole before the next turn.
   const turn = run.slice(run.indexOf("for turn in range(1, self.max_turns + 1):"));
-  assert.ok(turn.indexOf('self._inputs(run, "request")') < turn.indexOf("response = yield from self._respond(run, request)"));
+  assert.ok(turn.indexOf("yield from self._begin_turn(run, input_ready)") < turn.indexOf("yield from self._send(run, request)"));
+  assert.ok(method("_begin_turn").includes('self._inputs(run, "request")'));
   const execute = loop.slice(loop.indexOf("    def _execute("), loop.indexOf("    def _call("));
   assert.ok(execute.indexOf("self._commit(run, batch)") < execute.indexOf("return batch"));
   // Input waiting for an answer is selected only once a reply with no calls is committed.
