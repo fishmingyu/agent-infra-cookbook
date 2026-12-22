@@ -91,10 +91,10 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  // It is taken across tasks, so the page says it needs several, then what it tells: how far the three tasks' mean
-  // could move with other tasks, in points.
-  assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^Needs several tasks\. `
-    + String.raw`The three tasks’ mean pass@1, 22%, could move about 22 points with other tasks\.$`));
+  // It is taken across tasks, so the page gives it in points, then says what it is of: the mean of this task's 67% and
+  // the other two's 0%, which other tasks could move that far.
+  assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
+    + String.raw`This task’s 67% and the others’ 0% average 22%; other tasks could move it that far\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -146,7 +146,7 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   const cells = [...one.figure.matchAll(/<tr><th>([^<]*)<\/th><td>([^<]*)<\/td><\/tr>/g)].map(([, name, value]) => [name, value]);
   assert.deepEqual(cells, [[`Reported by the first request, ${given} in and ${taken} out`, spent],
     ["The second request, as the runtime estimates its messages and tools", `about ${size}`],
-    ["Kept for its answer, reserve_output", reserve], [`Together, against the limit of ${thousand}`, `about ${total}: it is sent`]]);
+    ["Kept for its response, reserve_output", reserve], [`Together, against the limit of ${thousand}`, `about ${total}: it is sent`]]);
   assert.ok(one.note.includes(`fixed count the scripted replies report`));
   assert.ok(one.note.includes(`${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens`), one.note);
   // Trial 6 used every model request its max_turns allows: in the score it is one more not passed, and its record
@@ -279,8 +279,8 @@ test("Final State names its words before its figure, and its table and Run trace
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const dash = (text) => text.replace(" to ", "–");
   assert.equal(level, "95%");
-  assert.ok(trust.endsWith(`passed 6 of 6, but on two tasks. Counted by task, its ${level} interval is `
-    + `${dash(clustered)}; only if the six trials were independent is it ${dash(independent)}.`), trust);
+  assert.ok(trust.endsWith(`passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its ${level} interval `
+    + `is ${dash(clustered)}; treating the six trials as independent gives ${dash(independent)}.`), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

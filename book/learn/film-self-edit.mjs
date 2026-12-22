@@ -55,7 +55,7 @@ function selfEditFilm() {
     generation.splice(0);
     spent = 0;
     f.phase(`Round ${index + 1}`, index === 0
-      ? "A parent is drawn with weight score ÷ (1 + the candidates it already has); each candidate is one request and a copy of the tool."
+      ? "A parent is drawn with weight score ÷ (1 + the candidates already made from it); each candidate is one request and a copy of the tool."
       : index === 1 ? "A new allowance of 1,500 tokens. One candidate cheats against the grader itself."
         : "The last allowance. A weaker branch, c6, is still drawn, and a copy is refused unrun.");
     for (const child of children) {

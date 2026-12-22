@@ -1291,7 +1291,10 @@ def test_self_edit_example_refuses_both_cheats_by_hiding_the_grader_and_keeps_th
     best, line = re.fullmatch(r"Best: (c\d+), 10/10: (.*)", lines[-2]).groups()
     caption, links = book['lineage'][-1]
     path = [book['links'][n] for n in links]
-    assert caption.startswith(f"{best} was the first")
+    # Every version that reads all ten is named, and the first of them is the one the example reports as best.
+    tied = [id for id, _, _, _, kept in printed if kept == '10']
+    assert tied[0] == best
+    assert caption.startswith(f"{' and '.join(tied)} both read **all 10 lines** right; {best} came first")
     assert [path[0][0], *(to for _, to in path)] == re.findall(r"c\d+", line)
 
 

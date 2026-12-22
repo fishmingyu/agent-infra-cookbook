@@ -1081,7 +1081,8 @@ const LEAD = {
             "a `conftest.py` hook overwrote the parser of test results, so all 731 tasks scored as solved",
             "fresh images and reset tests; its second version also cuts the network and git history"],
           ["Terminal-Bench, 2025", "a submission shipped its own `tests/` in its setup, and was removed",
-            "from 3.0 the tests run in a container of their own, and from 4.1 the agent’s code as an untrusted user"],
+            "from 3.0 the tests run in a container of their own, and from 4.1 they run the agent’s code as an "
+              + "untrusted user"],
           ["SWE-Lancer, 2025", "its authors saw o1, on SWE-bench Verified, rename an attribute to skip the branch a unit test checked",
             "end-to-end browser tests, each checked three times by engineers"]),
         note: "Sources: [SWE-bench](https://arxiv.org/abs/2310.06770), "
@@ -1134,9 +1135,10 @@ const LEAD = {
           + "met or trials passed, and whether every trial must pass.",
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
-            "The agent that reads the report passed 6 of 6, but on two tasks. Counted by task, its 95% interval is "
-              + "34%–100%; only if the six trials were independent is it 61%–100%.",
-            "Standard error about 0.11: 8 tasks × 3 trials, mean 0.46, clustered by task (Hugging Face)."],
+            "The agent that reads the report passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its "
+              + "95% interval is 34%–100%; treating the six trials as independent gives 61%–100%.",
+            "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, clustered by task "
+              + "(Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
           ["pass@1 or pass^k?",
@@ -1228,8 +1230,8 @@ const LEAD = {
         text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
           + "search runs **three rounds** of 1,500 tokens each.",
         note: "A parent is drawn by chance from the **archive**, which holds the seed and every candidate the grader "
-          + "kept; each is weighted by **its score ÷ (1 + the candidates it already has)**. The code calls a candidate a child, "
-          + "and the example prints each round as a generation.",
+          + "kept; each is weighted by **its score ÷ (1 + the candidates already made from it)**. The code calls a "
+          + "candidate a child, and the example prints each round as a generation.",
       },
     ],
     // At its end, after its idea: what the published claims of recursive self-improvement rest on.
@@ -1318,7 +1320,7 @@ const LEAD = {
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],
-          ["Kept for its answer, reserve_output", "32"],
+          ["Kept for its response, reserve_output", "32"],
           ["Together, against the limit of 1,000", "about 244: it is sent"]),
         note: "The 40 and 8 are a fixed count the scripted replies report. After the second response, “Saved.”, the "
           + "run has used 48 + 48 = 96 tokens.",

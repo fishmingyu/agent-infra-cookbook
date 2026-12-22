@@ -68,8 +68,12 @@ test("each generation spends its own allowance, and the lineage frame follows th
   for (let id = best; parentOf[id]; id = parentOf[id]) path.unshift(spec.links.findIndex(([, to]) => to === id));
   assert.deepEqual(frames.at(-1).links, path);
   assert.equal(best, "c4");
-  // The frame that marks that path says whose it is and why.
-  assert.match(frames.at(-1).caption, new RegExp(`^${best} was the first to read \\*\\*all 10 lines\\*\\* right`));
+  // The frame that marks that path says whose it is and why: every version that also reads all ten is named, and the
+  // first of them is the one reported, since the archive keeps the earlier of two equal scores ahead.
+  const tied = children.filter((child) => child.kept === 10).map((child) => child.id);
+  assert.deepEqual(tied, ["c4", "c8"]);
+  assert.match(frames.at(-1).caption,
+    new RegExp(`^${tied.join(" and ")} both read \\*\\*all 10 lines\\*\\* right; ${best} came first, so its line`));
   // A column is a version's distance from the seed in diffs, and says so; a generation is a round of tokens.
   const depths = /class="tree-depths"[^>]*><span>The seed<\/span><span>1 diff from the seed<\/span>/;
   assert.match(lessonDiagramMarkup("self-edit"), depths);
@@ -84,8 +88,8 @@ test("each generation spends its own allowance, and the lineage frame follows th
   assert.ok(rounds.text.includes("**candidate**"));
   // The note says how a parent is drawn, as Archive.choose weighs it, before the first frame that leans on it.
   assert.match(rounds.note, new RegExp(String.raw`^A parent is drawn by chance from the \*\*archive\*\*, which holds `
-    + String.raw`the seed and every candidate the grader kept; each is weighted by \*\*its score ÷ \(1 \+ the candidates it `
-    + String.raw`already has\)\*\*\. `));
+    + String.raw`the seed and every candidate the grader kept; each is weighted by \*\*its score ÷ \(1 \+ the candidates `
+    + String.raw`already made from it\)\*\*\. `));
   assert.match(readFileSync(new URL("../agent/ext/improve/evolve.py", import.meta.url), "utf8"), /drawn one after another with weight score \/ \(1 \+ children\)/);
   assert.ok(rounds.note.endsWith("The code calls a candidate a child, and the example prints each round as a generation."));
   assert.ok(GENERATIONS[0].children.some((child) => child.id === "c2" && child.from === "c1"));

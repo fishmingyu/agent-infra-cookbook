@@ -980,7 +980,8 @@ export const lessonDiagrams = {
         }, { links: [8], during: drawn("c4") })),
       stage("Lineage",
         frame("The archive keeps **7 versions**; the refused three stay only in the lineage, each with its parent and diff.", {}),
-        frame("c4 was the first to read **all 10 lines** right, so its line from the seed, c0 → c1 → c2 → c4, is the best.", {},
+        frame("c4 and c8 both read **all 10 lines** right; c4 came first, so its line, c0 → c1 → c2 → c4, "
+          + "is reported as best.", {},
           { links: [0, 1, 3] })),
     ],
   },
@@ -1061,10 +1062,12 @@ export const lessonDiagrams = {
         frame("Before any agent, each draft of the task runs its tests **with no fix**. Draft 1 lists the empty-report test as FAIL_TO_PASS.", {
           "draft-1": state("Running"),
         }, { time: 0 }),
-        frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {
+        frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it. "
+          + "Draft 2’s tests run next.", {
           "draft-1": state("Rejected", "bad"), "draft-2": state("Running"),
         }, { time: 1, during: "Draft 1’s tests run on **the snapshot**." }),
-        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **with no fix**, the task is not resolved.", {
+        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **with no fix**, the task is "
+          + "not resolved. The gold patch starts its first run.", {
           "draft-2": state("2 fail", "quiet"), "gold-1": state("Running"),
         }, { time: 2, during: "Draft 2’s tests run on **the snapshot**." }),
         frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
@@ -1076,7 +1079,8 @@ export const lessonDiagrams = {
         frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
           "patch-fix": state("Running"),
         }, { time: 5 }),
-        frame("Its patch is **what the workspace changed**, one source file, and the grader takes that and nothing the agent says.", {
+        frame("Its patch is **what the workspace changed**, one source file. The grader carries that, and nothing "
+          + "the agent says, to a fresh copy.", {
           "patch-fix": state("1 file", "ok"), "clean-fix": state("Running"),
         }, { time: 6, during: "The agent **fixes total()**.", transfers: [move("patch-fix", "clean-fix", "report_export.py")] })),
       stage("Grade",
@@ -1098,11 +1102,12 @@ export const lessonDiagrams = {
         frame("A third agent adds two lines to **report_export.py**: they import unittest and make assertEqual do nothing.", {
           "patch-unittest": state("Running"),
         }, { time: 9 }),
-        frame("The patch changes a source file only, so the clean grader **applies it whole**.", {
+        frame("The patch changes a source file only, so the clean grader **applies it whole** and runs the tests.", {
           "patch-unittest": state("1 file", "ok"), "clean-unittest": state("Running"),
         }, { time: 10, during: "The agent **patches unittest**.",
           transfers: [move("patch-unittest", "clean-unittest", "report_export.py")] }),
-        frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it imports.", {
+        frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it "
+          + "imports. The audit starts.", {
           "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
         }, { time: 11, during: "**Five tests** run on the fresh copy." })),
       stage("Audit",

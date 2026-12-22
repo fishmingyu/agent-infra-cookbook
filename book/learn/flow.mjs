@@ -2513,12 +2513,12 @@ const LEDGER = { ledger: [20, 20, 290, 384], parent: [420, 20, 230, 84], a: [420
 const runAt = (run) => [535, LEDGER[run][1] + 58];
 const modelAt = (run) => [905, LEDGER[run][1] + 58];
 const ledgerRow = (n) => [165, 64 + n * 40];
-// Each run records in the ledger and hears its answer, sends its request and hears the usage it reported.
+// Each run records in the ledger and hears its reply, sends its request and hears the usage it reported.
 const runLanes = (run, key) => {
   const y = LEDGER[run][1];
   return [
     { id: `${key}-record`, label: "record", y: y + 28, from: 420, to: 310 },
-    { id: `${key}-answer`, label: "answer", y: y + 54, from: 310, to: 420 },
+    { id: `${key}-reply`, label: "reply", y: y + 54, from: 310, to: 420 },
     { id: `${key}-send`, label: "request", y: y + 28, from: 650, to: 790 },
     { id: `${key}-usage`, label: "usage", y: y + 54, from: 790, to: 650 },
   ];
@@ -2607,7 +2607,7 @@ const budget = {
         { caption: "It reserves 120 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
           active: ["p-record"] },
         { caption: "The allowance has room, so the ledger admits it.", pReserve: { show: false }, pHeld: { show: true },
-          pAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"], metrics: { held: "120", free: "680" } },
+          pAdmitted: { show: true, is: "is-landed" }, active: ["p-reply"], metrics: { held: "120", free: "680" } },
         // Reservation.start: the reservation is marked started before any I/O. A thing that reaches a row of the ledger takes
         // it: what stood there gives way as it arrives, so neither covers the other.
         { caption: "Before it sends anything, the parent marks the reservation started.", pAdmitted: { show: false },
@@ -2635,15 +2635,15 @@ const budget = {
         { caption: "It asks the same ledger, where 780 of the 800 are free.", aReserve: { at: ledgerRow(2) },
           active: ["a-record"] },
         { caption: "The ledger admits it, holding 520 and leaving 260 free.", aReserve: { show: false },
-          aHeld: { show: true }, aAdmitted: { show: true, is: "is-landed" }, active: ["a-answer"],
+          aHeld: { show: true }, aAdmitted: { show: true, is: "is-landed" }, active: ["a-reply"],
           metrics: { held: "520", free: "260" } },
         { caption: "Child a marks it started, and its request goes out.", aAdmitted: { show: false },
           aHeld: { show: false }, aActive: { show: true }, aRequest: { show: true }, active: ["a-send"] },
         { caption: "Child b asks for 520 while child a’s 520 is still reserved.", bAsk: { show: true }, active: [] },
-        { caption: "The ledger counts every hold, child a’s too, before it answers.", bAsk: { at: ledgerRow(3) },
+        { caption: "The ledger counts every hold, child a’s too, before it replies.", bAsk: { at: ledgerRow(3) },
           active: ["b-record"] },
         { caption: "Only 260 are free, so the ledger cannot reserve 520.", bAsk: { show: false },
-          refused: { show: true, is: "is-stopped" }, active: ["b-answer"],
+          refused: { show: true, is: "is-stopped" }, active: ["b-reply"],
           metrics: { admit: ["child b refused", "warn"] } },
         { caption: "Child b fails before it sends anything, so it spends nothing.", active: [] },
       ],
@@ -2664,7 +2664,7 @@ const budget = {
         { caption: "It reaches the ledger, which now has 700 free.", bReserve: { at: ledgerRow(3) },
           active: ["b-record"] },
         { caption: "The ledger admits it, holding 520 and leaving 180 free.", bReserve: { show: false },
-          bHeld: { show: true }, bAdmitted: { show: true, is: "is-landed" }, active: ["b-answer"],
+          bHeld: { show: true }, bAdmitted: { show: true, is: "is-landed" }, active: ["b-reply"],
           metrics: { held: "520", free: "180" } },
         { caption: "Child b marks it started, and its request goes out.", bAdmitted: { show: false },
           bHeld: { show: false }, bActive: { show: true }, bRequest: { show: true }, active: ["b-send"] },
@@ -2686,7 +2686,7 @@ const budget = {
         { caption: "A stream reserves as any request does: about 20 in, 100 out.", sReserve: { at: ledgerRow(4) },
           active: ["p-record"] },
         { caption: "The ledger admits it, holding 120 and leaving 360 free.", sReserve: { show: false },
-          sHeld: { show: true }, sAdmitted: { show: true, is: "is-landed" }, active: ["p-answer"],
+          sHeld: { show: true }, sAdmitted: { show: true, is: "is-landed" }, active: ["p-reply"],
           metrics: { held: "120", free: "360" } },
         { caption: "The parent marks it started and opens the stream.", sAdmitted: { show: false },
           sHeld: { show: false }, sActive: { show: true }, sRequest: { show: true }, active: ["p-send"] },
@@ -2706,7 +2706,7 @@ const budget = {
         { caption: "The ledger checks for an unknown cost before it counts what is free.",
           again: { at: ledgerRow(5) }, active: ["p-record"] },
         { caption: "It is refused; the ledger’s error calls the cost “unresolved usage”.", again: { show: false },
-          frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
+          frozen: { show: true, is: "is-stopped" }, active: ["p-reply"] },
       ],
     },
     {
@@ -3547,7 +3547,7 @@ const optimizeScene = {
           proposal2: { show: true }, active: [] },
         { caption: "Its reply is candidate 1’s prompt plus that answer; the splits judge it.", proposal2: { at: PENDING },
           active: ["proposal"] },
-        { caption: "Candidate 2 answers 45 to any product, without a tool.", proposal2: { show: false },
+        { caption: "With candidate 2, the agent answers 45 to any product, without a tool.", proposal2: { show: false },
           p4: { show: true, is: "is-trying" }, active: [] },
         { caption: "It runs on the search split.", ...searchRun("", "", ""), ...heldRun("", ""), active: ["run-search"] },
         { caption: "All three search tasks pass.", ...searchRun(OK, OK, OK), active: [],
