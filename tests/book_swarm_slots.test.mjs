@@ -97,11 +97,18 @@ test("the axis spans what the pick needs, and an amount is shown whole or not at
     assert.ok(swarmSchedule(n).answer <= axisSpan(n), n);
   }
   assert.ok(axisSpan(2) < COLUMNS / 1.5);
-  // The amount never ends in an ellipsis: a bar too short for it hides it whole, and its title still says it.
+  // The amount never ends in an ellipsis. A bar too short for it lets it stand past its end, its dot left out, where
+  // the lane leaves room before the next bar's amount, so one slot running all six shows every total as three slots
+  // do; the bar keeps its size, so a pick moves nothing. Where even that room is short, the bar hides it whole, and
+  // its title still says it.
   const css = readFileSync(new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8");
   const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\>]/g, "\\$&")} \\{([^}]*)\\}`))[1];
   assert.doesNotMatch(rule(".ss-bar > span"), /ellipsis/);
+  assert.match(rule(".ss-bar.is-over"), /^ overflow: visible; $/);
+  assert.match(rule(".ss-bar.is-over > span::before"), /display: none/);
   assert.match(rule(".ss-bar.is-tight > span"), /visibility: hidden/);
+  const slots = readFileSync(new URL("../book/learn/swarm-slots.mjs", import.meta.url), "utf8");
+  assert.match(slots, /return \[bar, width \+ PILL_PAST <= room \? "is-over" : "is-tight"\];/);
   for (const { item, answer, error } of ITEMS) assert.match(swarmSlotsMarkup(), new RegExp(`data-bar="${item}" title="[^"]*${error ?? answer}"`));
   // A phone shows no title, and its bars no amount, so the table run_swarm returns stands under the chart in words
   // there: every row in item order with the pill its bar has, the failure in danger, and the parent's answer.

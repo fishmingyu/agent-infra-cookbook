@@ -690,7 +690,7 @@ const LEAD = {
       },
       {
         title: "One list for every request",
-        text: "What a search finds never joins the request’s tool list, so every request **starts the same way**, and [the prompt cache](#/lesson/caching/0) can reuse that start.",
+        text: "A found tool never joins the request’s tool list; the model calls it through **call_tool**. So every request **starts the same way**, and [the prompt cache](#/lesson/caching/0) can reuse that start.",
       },
     ],
     after: [
@@ -800,11 +800,16 @@ const LEAD = {
       {
         text: "A sandbox shares part of **the machine** it runs on, often its **kernel**, which answers each **system call**: a program’s request to read a file or open a connection.",
       },
-      // The four levels, with the one word the figure's microVM column and the table lean on: the hypervisor.
+      // The four levels: three, then the microVM in a section of its own, glossed with the two words its column and
+      // the table lean on: a virtual machine and the hypervisor, "all it shares with the machine", as its wall says.
       {
         title: "Four levels on your machine",
         sub: "Each shares less with it than the one before",
-        text: "A **process sandbox** and a **container** share the machine’s kernel; gVisor, a **user-space kernel**, answers system calls itself. A **microVM** shares only the **hypervisor** that runs it.",
+        text: "A **process sandbox** and a **container** share the machine’s kernel; gVisor, a **user-space kernel**, answers system calls itself.",
+      },
+      {
+        title: "A microVM runs its own kernel",
+        text: "A **microVM** is a small virtual machine. All it shares with the machine is the **hypervisor**, the program that runs virtual machines.",
       },
     ],
   },
@@ -932,7 +937,7 @@ const LEAD = {
       {
         title: "The Board numbers each version",
         sub: "A shared database of tasks, each claimed by its owner, and the report",
-        text: "Each report version the **Board** accepts gets a number, its **revision**. A section is taken only if its draft’s revision is still current, which is called **compare-and-set**.",
+        text: "Each version of the report gets a number, its **revision**. The **Board** accepts a draft only if the revision it started from is still current, a check called **compare-and-set**.",
       },
     ],
   },

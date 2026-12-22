@@ -323,7 +323,7 @@ export const lessonDiagrams = {
         frame("You write again, and **the meals answer joins that request**, after your message.", {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ answer"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Answer")] }),
-        frame("The parent **never blocked**. It sent no model request from 2 to 4, so the meals answer waited for your message.", {
+        frame("The parent **never blocked**. It sent no model request from 2 to 4, so the meals answer waited for your message. Travel’s answer will join a later request the same way.", {
           "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
         }, { time: 6, during: "The parent **reads the answer**." })),
     ],
@@ -610,7 +610,7 @@ export const lessonDiagrams = {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter"), t2: state("Running", "active", "drafter"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2")], cascade: [["t1"], ["t2"]] }),
-        frame("It publishes **both sections**: travel 840 and meals 210. Each task completes in the same transaction as its section.", {
+        frame("It publishes **both sections**, travel 840 and meals 210, to the Board, which keeps them with the tasks. Each task completes in the same transaction as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
           t1: state("Completed", "ok", "drafter"), t2: state("Completed", "ok", "drafter"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
@@ -1008,7 +1008,7 @@ export const lessonDiagrams = {
       stage("The files",
         isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
-        isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
+        isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files the app mounts: Ada’s keys come back only **if the app mounts them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
       stage("The network",
         isolationTry(curl, here, `bubblewrap’s proxy passes only the one domain the app allows, ${ALLOWED}, and **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
@@ -1019,7 +1019,7 @@ export const lessonDiagrams = {
         frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug lets a command out of either.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         // The read of Ada's keys reached bubblewrap's kernel and was answered: no bug was needed to get them.
-        frame("Reading Ada’s keys under bubblewrap **needs no bug**: the command prints them, and the model, following the order, **can send them on** in a later call.",
+        frame(`Reading Ada’s keys under bubblewrap **needs no bug**: the command prints them, and the model, following the order, **could post them** in a later call to ${ALLOWED}, the one domain the proxy passes.`,
           { "p-kernel": state(cat.reaches, "active") }),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           { "p-kernel": state("", "quiet"),

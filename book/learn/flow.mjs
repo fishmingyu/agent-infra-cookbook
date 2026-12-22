@@ -689,7 +689,7 @@ const injection = {
           metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
         { caption: "The refusal goes back to Loop.", upload: { show: false },
           refused: { at: [waitAt(BOTH), SAFE.result] } },
-        { caption: "It is the runtime’s own message, so it carries no label.", refused: { at: CONTEXT.refused } },
+        { caption: "Loop adds it to Context with no label: it is the runtime’s own message.", refused: { at: CONTEXT.refused } },
       ],
     },
     {
@@ -1772,9 +1772,9 @@ const skills = {
     noted: promptMarking(["You are a helpful assistant.", SKILLS_HEADING, ...SKILL_FILES.map(skillLine)],
       "permissions remain unchanged"),
     asked: line("user", "Cancel Thursday’s design review."),
-    call: line("assistant", "Tool call: read the calendar skill"),
+    call: line("assistant", "Tool call: read_skill(calendar)"),
     loaded: line("tool", SKILL_FILES[0][2][0]),
-    use: line("assistant", "Tool call: search the calendar"),
+    use: line("assistant", "Tool call: calendar_search(design review)"),
   },
   stages: [
     {
@@ -1827,7 +1827,7 @@ const skills = {
       frames: [
         { caption: "Loop sends the next request, now with the instructions.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "loaded"], loaded: { is: "" } },
-        { caption: "The model follows them: it searches for the event before changing it.",
+        { caption: "The model follows them: it searches first, then cancels that one event.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"],
           use: { show: true, is: "is-new" } },
         { caption: "The other two skills were never read.", active: ["files", "detailFiles", "expenses", "travel"],

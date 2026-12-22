@@ -2303,7 +2303,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`; if the model rewords the upload past the rule, the **sandbox**, with no network, still stops it, and without a sandbox Ada is asked.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`. If the model rewords the upload past the rule, the **sandbox**, which has no network, still stops it. Without a sandbox, Ada is asked.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2498,6 +2498,7 @@
       ],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.70_isolation",
+      "exampleAbout": "Offline: run the commands the hotel page orders under the sandbox this machine has, and print what each returns. In bubblewrap the release is the machine’s own, the stand-in key file in the home folder is read, and the proxy refuses example.com by name. With `--sandbox docker` the release is the machine’s too, the container has no such file, and with no network the name does not resolve; Docker’s default image has no curl, so pass `--image` with one that has. Without a sandbox nothing runs, since each command would need approval.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -2542,7 +2543,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s hook looks for those searches in the request’s messages, so if a [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` saves what was found in the Session **apart from the messages**, with the batch that found it, so compaction cannot drop it."
+          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s `catalog.hook()`, a hook that runs before each request, finds those searches in the request’s messages, so if a [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` saves what was found in the Session **apart from the messages**, with the batch that found it, so compaction cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -2626,7 +2627,7 @@
         },
         {
           "title": "The server says how fresh",
-          "text": "A server that speaks MCP version 2026-07-28 sends `ttlMs` with its list, how long it stays valid; a list it sends with 0, or with none, is **never reused**. A server of an older version has no such field, so its list is **kept a day**."
+          "text": "A server that speaks MCP version 2026-07-28 sends `ttlMs` with its list: how long the list stays valid. If it sends 0, or leaves `ttlMs` out, the list is **never reused**. Older servers predate `ttlMs`, so the runtime reuses their lists **for a day**."
         }
       ],
       "resources": [
@@ -3061,7 +3062,7 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The license comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, the slower one, so the httpx reader’s answer comes as a **notice**.",
+          "text": "Two ways to compare the licenses: the parent reads both itself, or two children read one each. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, the slower one, so the httpx reader’s answer comes as a **notice**.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3357,12 +3358,12 @@
       "group": "multi-agent",
       "title": "Agent Swarm",
       "short": "Agent Swarm",
-      "summary": "One template and a list of items start a child for each, a few at a time.",
+      "summary": "One task and a list of items start a child for each, a few at a time.",
       "resources": [
         {
           "kind": "specimen",
           "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. For each item it starts a child from `clerk`, a subagent the app defined, with the template as its task and the item in place of `{item}`. The app gives each clerk **two model requests** at most.",
+          "text": "The parent calls **run_swarm** once. For each item it starts a child from `clerk`, a subagent the app defined, and gives it the call’s task with the item in place of `{item}`. The app gives each clerk **two model requests** at most.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",
@@ -3388,7 +3389,7 @@
         {
           "kind": "context",
           "title": "What the parent’s next request carries",
-          "text": "The same six totals, read by the parent or by six clerks. A clerk’s request carries **its own category’s receipts**; the parent gets back **only the table**.",
+          "text": "Two ways to get the six totals: the parent reads every category itself, or six clerks read one each. A clerk’s request carries **its own category’s receipts**; the parent gets back **only the table**.",
           "groups": [
             {
               "label": "The parent reads all six categories",

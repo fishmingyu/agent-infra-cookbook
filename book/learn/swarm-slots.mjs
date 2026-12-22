@@ -40,8 +40,12 @@ const metric = (key, label) => `<div class="ss-metric"><span>${label}</span><str
 // The axis the chart draws for `maxRunning` slots: one slot runs every category in turn, so its axis is the whole run;
 // two to six share a shorter one, so their bars stand twice as wide and one pick can be set against another.
 export const axisSpan = (maxRunning) => (maxRunning === 1 ? COLUMNS : swarmSchedule(2).answer + 1);
-// An amount is shown whole or not at all: never cut. A bar is this many pixels wider than the words it shows.
-const BAR_INSET = 17;
+// An amount is shown whole or not at all: never cut. A bar is this many pixels wider than the words it shows; its
+// pill is this many wider than its words (6px of padding a side, a 6px dot and its 5px gap), and, past a bar too
+// short for it, this many, its dot left out and 4px of padding a side. A pill past its bar keeps this much clear of
+// the next bar's pill, and may reach this far past the axis's end, into the chart's padding.
+const BAR_INSET = 17, PILL = 23, PILL_PAST = 8, CLEAR = 4, PAST_END = 12;
+const FORMS = ["is-over", "is-tight"];
 
 // On a phone a bar has room for its name alone, and a title shows nowhere there, so the table the parent gets stands
 // under the chart in words: each item's row in item order, its total or the failed clerk's word in the bar's pill, and
@@ -95,19 +99,30 @@ export function mountSwarmSlots(root) {
   if (!el) return;
   const bars = el.querySelector(".ss-bars");
   let shown = START;
-  // A status stays only where the bar, at the width it is moving to, holds it whole. Every bar is read before any
-  // changes, so the chart is laid out once; it is first fitted as it is first laid out, before it is painted (`laid`).
+  // A status stands in its bar where the bar, at the width it is moving to, holds it whole. Where it does not, as
+  // for a two-unit clerk when one slot runs all six, it stands past the bar's end, its dot left out (`is-over`), if
+  // the lane leaves it room before the next bar's status or the chart's edge; only where even that is short is it
+  // hidden whole (`is-tight`), and the bar's title still says it. The bars keep their size either way. Every bar is
+  // read before any changes, so the chart is laid out once; it is first fitted as it is first laid out, before it is
+  // painted (`laid`).
   let laid = false;
+  const words = document.createRange();
   const fit = () => {
     if (!laid) return;
-    const plan = swarmSchedule(shown), unit = bars.clientWidth / axisSpan(shown);
-    const spans = [...plan.lanes.map((lane) => [lane.item, lane.end - lane.start]), ["wait", plan.table],
-      ["answer", plan.answer - plan.table]];
-    const tight = spans.map(([key, span]) => {
+    const plan = swarmSchedule(shown), span = axisSpan(shown), unit = bars.clientWidth / span;
+    const placed = [...plan.lanes.map((lane) => [lane.item, lane.slot, lane.start, lane.end]),
+      ["wait", "parent", 0, plan.table], ["answer", "parent", plan.table, plan.answer]];
+    const forms = placed.map(([key, lane, start, end]) => {
       const bar = el.querySelector(`[data-bar="${key}"]`);
-      return [bar, bar.querySelector("span").scrollWidth + BAR_INSET > span * unit];
+      words.selectNodeContents(bar.querySelector("span"));
+      const width = words.getBoundingClientRect().width;
+      if (width + PILL + BAR_INSET <= (end - start) * unit) return [bar, ""];
+      const next = Math.min(span, ...placed.filter(([, other, from]) => other === lane && from >= end)
+        .map(([, , from]) => from));
+      const room = (next - start) * unit - CLEAR + (next === span ? PAST_END : 0);
+      return [bar, width + PILL_PAST <= room ? "is-over" : "is-tight"];
     });
-    for (const [bar, is] of tight) bar.classList.toggle("is-tight", is);
+    for (const [bar, form] of forms) for (const name of FORMS) bar.classList.toggle(name, form === name);
   };
   const show = (maxRunning) => {
     shown = maxRunning;

@@ -1024,7 +1024,8 @@
 }
 .ss-bars { position: absolute; inset: 0 0 0 var(--name-width); pointer-events: none; }
 .ss-bar {
-  position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
+  position: absolute; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr);
+  align-content: center; gap: 1px; overflow: hidden;
   left: calc(var(--ss-from) / var(--ss-span) * 100%); width: calc((var(--ss-to) - var(--ss-from)) / var(--ss-span) * 100% - 3px);
   top: calc(var(--ss-slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
   border: 1px solid transparent; border-radius: var(--radius-sm);
@@ -1033,7 +1034,10 @@
 }
 .ss-bar > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-xs) / 1.25 var(--sans); }
 /* A bar's row is a status pill, as the diagram above draws it when the table is complete: a total in `ok`, the failed
-   clerk's in `danger`. It shows whole, or not at all where the bar cannot hold it (the bar's title says it). */
+   clerk's in `danger`. It shows whole: in the bar, or, where the bar is too short for it, past the bar's end with its
+   dot left out, over the gap and the next bar's edge (`is-over`, which swarm-slots.mjs sets only where the next
+   pill leaves it room), so one slot running all six shows every total as three do; else not at all (`is-tight`),
+   and the bar's title says it. The bar's one column is its own width, so its name keeps to the bar. */
 .ss-bar > span {
   justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: var(--radius-sm);
   background: var(--ok-pale); color: var(--ok); font: 400 var(--text-xs) / 16px var(--sans); white-space: nowrap;
@@ -1041,6 +1045,9 @@
 .ss-bar > span::before, .ss-pill::before {
   content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
 }
+.ss-bar.is-over { overflow: visible; }
+.ss-bar.is-over > span { position: relative; z-index: 1; padding: 0 4px; }
+.ss-bar.is-over > span::before { display: none; }
 .ss-bar.is-tight > span { visibility: hidden; }
 .ss-bar.is-error { background: var(--danger-pale); color: var(--danger); }
 .ss-bar.is-error > span { background: var(--danger-pale); color: var(--danger); }
