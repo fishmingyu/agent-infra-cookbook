@@ -628,7 +628,7 @@
         "Reply": [
           "return dispatch(), receipt"
         ],
-        "Not Retried": [
+        "Not retried": [
           [
             "if (not isinstance(error, (APIConnectionError, APIStatusError))",
             3
@@ -2472,15 +2472,15 @@
         "agent/tools/shell/sandbox.py::Docker._start"
       ],
       "codeSteps": {
-        "The Kernel": [
+        "The kernel": [
           "args += [\"--unshare-user\", \"--unshare-pid\", \"--unshare-ipc\"]",
           "args = [self.binary, \"run\", \"-d\", \"--rm\", \"--init\""
         ],
-        "The Files": [
+        "The files": [
           "\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\"",
           "\"-v\", f\"{workspace}:{workspace}\""
         ],
-        "The Network": [
+        "The network": [
           "socket_path = self._proxy_for(policy).unix_path()",
           "args.append(\"--unshare-net\")",
           "args += [\"--network\", \"none\"]"
@@ -2743,7 +2743,7 @@
             "return loaded, [server for server"
           ]
         ],
-        "The First Call": [
+        "The first call": [
           [
             "if self.waiting:",
             "\"not called; the next request offers"
@@ -2806,7 +2806,7 @@
         ]
       ],
       "codeSteps": {
-        "One Program": [
+        "One program": [
           "tree = ast.parse(code, mode='exec')",
           [
             "for node in ast.walk(tree):",
@@ -2954,7 +2954,7 @@
         "agent/ext/scale/async_tools.py::AsyncTools.finished"
       ],
       "codeSteps": {
-        "File Reads": [
+        "File reads": [
           [
             "wrapped = [Tool(tool.name",
             "), tool.parameters, partial(self._start, tool)"
@@ -2964,7 +2964,7 @@
         "Overlap": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ],
-        "Next Requests": [
+        "Next requests": [
           "return [notice(NOTIFICATION + json.dumps(report"
         ]
       },
@@ -3278,13 +3278,13 @@
         "agent/ext/agents/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
-        "One at a Time": [
+        "One at a time": [
           [
             "running = sum(child.status == \"running\"",
             "raise ValueError(f\"{running} subagents are already running"
           ]
         ],
-        "Two Children": [
+        "Two children": [
           [
             "child = _Child(",
             "self._children[child.id] = child"
@@ -3301,7 +3301,7 @@
           ],
           "notices = [_notice(child) for child in ready]"
         ],
-        "Without Waiting": [
+        "Without waiting": [
           "return {\"id\": child.id, \"status\": \"running\"}",
           "notices = [_notice(child) for child in ready]"
         ]
@@ -3338,7 +3338,7 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.56_async_subagents",
-          "note": "Start the readers and go on without waiting, as the Without Waiting stage plays"
+          "note": "Start the readers and go on without waiting, as the stage “Without waiting” plays"
         }
       ]
     },
@@ -3607,20 +3607,20 @@
         "agent/ext/agents/swarm.py::Swarm.run"
       ],
       "codeSteps": {
-        "Start Three": [
+        "Start three": [
           "self._check(agent, task, items)",
           [
             "while waiting and len(self.subagents.running())",
             "started[index] = self.subagents.spawn("
           ]
         ],
-        "A Slot Frees": [
+        "A slot frees": [
           [
             "if not waiting and not set(self.subagents.running())",
             "time.sleep(POLL)"
           ]
         ],
-        "One Clerk Fails": [
+        "One clerk fails": [
           "results[index] = _result(report",
           "return \"\\n\".join(_row("
         ],
@@ -4230,7 +4230,7 @@
         "Delegate": [
           "task, pause = sent[\"task\"], POLL[0]"
         ],
-        "On the Server": [
+        "On the server": [
           [
             "ran = self.agent.run(text, session=context.session",
             "hooks=[*self.agent.hooks, _Progress(task)])"
@@ -4330,7 +4330,7 @@
         "examples/72_plan_mode.py::only_the_plan"
       ],
       "codeSteps": {
-        "Date Checks": [
+        "Date checks": [
           [
             "execution = self.registry.perform(",
             "cancel=run_cancel(), context=run_context())"
@@ -4853,14 +4853,14 @@
         "agent/ext/long_running/inputs.py::InputJournal._select"
       ],
       "codeSteps": {
-        "While It Works": [
+        "While it works": [
           "if mode not in ('steering', 'follow_up')",
           [
             "cursor = db.execute('INSERT INTO admitted_inputs",
             "\"VALUES (?, ?, ?, 'queued')\""
           ]
         ],
-        "Next Request": [
+        "Next request": [
           "entries = self.inputs(phase)",
           [
             "row = db.execute(\"SELECT * FROM admitted_inputs WHERE state = 'queued' \"",
@@ -4868,7 +4868,7 @@
           ],
           "self._commit(run, entries)"
         ],
-        "Follow-Up": [
+        "Follow-up": [
           "entries = self.inputs(phase)",
           [
             "\"AND (? = 'idle' OR mode = 'steering') \"",
@@ -5012,14 +5012,14 @@
             "result = self.agent.resume("
           ]
         ],
-        "Child Done": [
+        "Child done": [
           "news = list(self.inbox())",
           [
             "self.session.add_items([*entries, *told, *news])",
             "result = self.agent.resume("
           ]
         ],
-        "Mid-Run Event": [
+        "Mid-run event": [
           "self._events.append(Event(source, text, self.clock()))",
           "with self._turn:",
           [
@@ -5027,7 +5027,7 @@
             "return sorted(events + taken"
           ]
         ],
-        "Next Tick": [
+        "Next tick": [
           [
             "if self._next is not None and now >= self._next:",
             2
@@ -6192,7 +6192,7 @@
             7
           ]
         ],
-        "Oslo Taxi": [
+        "Oslo taxi": [
           [
             "if task == \"oslo-taxi\":",
             4
@@ -6873,7 +6873,7 @@
         {
           "kind": "sketch",
           "figure": "two-records",
-          "title": "Two Records",
+          "title": "Two records",
           "text": "Harness as a Worker kept a harness’s **session id**, and only that harness can resume its session. A conversation that moves from one harness to another needs a record neither of them owns. The orchestrator sends a question to the harness you name and keeps **each question and its answer**, a **turn**, whichever harness was asked.",
           "after": "Only questions and answers cross. What Claude Code read on its way to an answer stays in its session, and Codex reads the files again if it needs them. Going back loses nothing: Claude Code’s session still holds all it did."
         },
@@ -7897,12 +7897,12 @@
             4
           ]
         ],
-        "Held-Out": [
+        "Held-out": [
           "for name, text in {self.filename: candidate.code",
           "(directory / name).write_text(text",
           "result = run_command(self.command"
         ],
-        "Exploit Caught": [
+        "Exploit caught": [
           [
             "except Refused as error:",
             3

@@ -162,7 +162,7 @@ test("each attempt stops at the first wall that refuses or answers it, where the
   // What each wall says it refused is what the command printed there.
   const after = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
     .frames[0])).cells;
-  assert.equal(after("The Files")["c-wall-0"].status, "No such file");
+  assert.equal(after("The files")["c-wall-0"].status, "No such file");
   assert.match(OUTPUTS.docker.files[0], /No such file or directory/);
   assert.deepEqual([end["p-wall-0"].status, end["c-wall-0"].status], ["Refused · 403", "No network"]);
   assert.match(OUTPUTS.bwrap.order[0], /response 403/);
@@ -171,28 +171,28 @@ test("each attempt stops at the first wall that refuses or answers it, where the
   // kernel while the files are read, and is gone once the next attempt, which bubblewrap's proxy refuses, starts.
   const at = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
     .frames.at(-1))).cells;
-  assert.equal(at("The Files")["p-kernel"].status, "Reads ~/.aws");
-  assert.deepEqual([at("The Network")["p-kernel"].status, after("The Network")["p-kernel"].status], ["", ""]);
+  assert.equal(at("The files")["p-kernel"].status, "Reads ~/.aws");
+  assert.deepEqual([at("The network")["p-kernel"].status, after("The network")["p-kernel"].status], ["", ""]);
 });
 
 test("what a way out needs at each level is what the table says it shares, shown only once every attempt has run", () => {
   isolationLevels.forEach((level, index) =>
     assert.ok(plain(levels.rows[index][1]).toLowerCase().includes(level.way.toLowerCase()), level.level));
   const last = diagram.stages.at(-1);
-  assert.equal(last.name, "A Way Out");
+  assert.equal(last.name, "A way out");
   const before = lessonDiagramState("isolation", frames.indexOf(last.frames[0]) - 1).cells;
   for (const level of isolationLevels) {
     assert.equal(before[`${level.id}-way`].tone, "idle");
     assert.equal(end[`${level.id}-way`].tone, "active");
   }
   // The code card marks the lines of the three stages that run a command.
-  assert.deepEqual(Object.keys(lesson.codeSteps), ["The Kernel", "The Files", "The Network"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["The kernel", "The files", "The network"]);
 });
 
 test("a frame about bubblewrap and Docker shows nothing gVisor or a microVM answered, and a step tells the cause first", () => {
   const starts = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
     .frames[0])).cells;
-  for (const stage of ["The Files", "The Network"]) {
+  for (const stage of ["The files", "The network"]) {
     for (const id of ["g-wall-0", "m-wall-0", "m-wall-1", "g-kernel", "m-kernel"]) assert.equal(starts(stage)[id].status, "", `${stage} ${id}`);
   }
   // Every frame that runs an attempt has a cue that names the command and not what came back.

@@ -3767,7 +3767,7 @@ const finalState = {
       ],
     },
     {
-      name: "Oslo Taxi",
+      name: "Oslo taxi",
       frames: [
         // prepare() runs again before the other task's trial: the same amounts, the folder written afresh.
         { caption: "For the other task, the evaluation writes the same July folder afresh.", about: ["folder"],

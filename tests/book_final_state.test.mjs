@@ -17,7 +17,7 @@ const RECEIPTS = { dinner: "dinner-lyon.txt", hotel: "hotel-lyon.txt", taxi: "ta
 const over = Object.keys(RECEIPTS).filter((key) => Number(AMOUNTS[RECEIPTS[key]]) > 100);
 
 test("the evaluation works out the folder to expect from the amounts it drew, before the agent acts", () => {
-  assert.deepEqual(flowStages("final-state").map((stage) => stage.name), ["Draw", "Act", "Get", "Check", "Oslo Taxi"]);
+  assert.deepEqual(flowStages("final-state").map((stage) => stage.name), ["Draw", "Act", "Get", "Check", "Oslo taxi"]);
   const figure = flowMarkup("final-state");
   // Each receipt carries the amount trial 2 drew; the expectation names exactly those over 100.
   for (const [key, file] of Object.entries(RECEIPTS)) assert.ok(figure.includes(`${file} ${AMOUNTS[file]}`), key);
@@ -41,7 +41,7 @@ test("the checks are read from the folder the getter returns, never from the ans
   const checked = first((state) => state.things.c1.show);
   assert.ok(arrived >= 0 && arrived < checked);
   // The move task's answer never travels to the evaluation; only the infeasible task's does.
-  assert.ok(frames.filter((state) => state.active.includes("answer")).every((state) => state.stage === "Oslo Taxi"));
+  assert.ok(frames.filter((state) => state.active.includes("answer")).every((state) => state.stage === "Oslo taxi"));
   const checks = atEnd("Check");
   for (const key of ["c1", "c2", "c3", "c4"]) assert.equal(checks.things[key].is, "is-landed", key);
   assert.deepEqual([checks.metrics.checks, checks.metrics.result], [["4 of 4", "ok"], ["passed", "ok"]]);
@@ -49,13 +49,13 @@ test("the checks are read from the folder the getter returns, never from the ans
 });
 
 test("the infeasible task changes nothing, and passes only with an answer that says so", () => {
-  const oslo = atEnd("Oslo Taxi"), began = frames.find((state) => state.stage === "Oslo Taxi");
+  const oslo = atEnd("Oslo taxi"), began = frames.find((state) => state.stage === "Oslo taxi");
   // The folder is back as trial 2 starts it, and nothing in it moves while the agent works.
   for (const key of Object.keys(RECEIPTS)) {
     assert.equal(column(began, key), column(frames[1], key), key);
     assert.equal(column(oslo, key), column(frames[1], key), key);
   }
-  assert.ok(!frames.filter((state) => state.stage === "Oslo Taxi").some((state) => state.things.move.show));
+  assert.ok(!frames.filter((state) => state.stage === "Oslo taxi").some((state) => state.things.move.show));
   assert.deepEqual([oslo.things.o1.is, oslo.things.o2.is], ["is-landed", "is-landed"]);
   assert.deepEqual(CHECKPOINTS["oslo-taxi"], ["unchanged", "answer"]);
   // The null agents leave the folder unchanged and still fail: their answers never say the receipt is missing.

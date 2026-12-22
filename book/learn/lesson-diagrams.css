@@ -285,7 +285,7 @@
   visibility: visible;
   transition: opacity var(--motion-fade) ease-out, visibility 0s;
 }
-/* Each stage's clock runs down its own group: One at a Time, Two Children, then Without Waiting. */
+/* Each stage's clock runs down its own group: One at a time, Two children, then Without waiting. */
 [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor {
   bottom: auto;
   height: 141px;

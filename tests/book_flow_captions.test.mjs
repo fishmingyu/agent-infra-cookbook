@@ -25,3 +25,18 @@ test("every frame of a flow figure says something the frame before it did not", 
     });
   }
 });
+
+// A stage's name is a short label, written as a sentence starts: only its first word, a name such as "Oslo", or a
+// header such as Retry-After takes a capital, as DESIGN.md asks of headings. Figure titles are titles and keep theirs.
+test("every stage of a flow figure or a lesson diagram is named in sentence case", async () => {
+  const { lessonDiagrams } = await import("../book/learn/lesson-diagram-content.mjs");
+  const names = [...SHOWN.flatMap((id) => flowStages(id).map((stage) => [id, stage.name])),
+    ...Object.entries(lessonDiagrams).flatMap(([id, diagram]) => diagram.stages.map((stage) => [id, stage.name]))];
+  assert.ok(names.length > 150);
+  const NAMES = new Set(["Oslo", "Retry-After"]);
+  for (const [id, name] of names) {
+    const capital = name.split(" ").slice(1)
+      .find((word) => /^[A-Z]/.test(word) && !NAMES.has(word) && !/^[A-Z0-9]+$/.test(word));
+    assert.equal(capital, undefined, `${id}: "${name}"`);
+  }
+});

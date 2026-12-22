@@ -877,7 +877,8 @@ SVG fallbacks, instead of its former Inter/system stack.
 
 ## Do's and Don'ts
 
-- Do let a heading state the point in sentence case. A figure's title is the exception: it is set in title case.
+- Do let a heading state the point in sentence case, and name a figure's stages the same way. A figure's title
+  is the exception: it is set in title case (`tests/book_flow_captions.test.mjs`).
 - Do call each page a lesson wherever the interface names one: search, completion, the footer and the links on.
   A link to a lesson names it as its title does, in title case, with the drawn arrow.
 - Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.

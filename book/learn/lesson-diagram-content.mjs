@@ -220,7 +220,7 @@ export const lessonDiagrams = {
         frame("Attempt 3 gets **the reply**. The loop gets one answer and never sees the two failures.", {
           "attempt-3": state("200", "ok"), "loop-request-1": state("Reply", "ok"),
         }, { time: 7, during: "The model **writes its reply**.", transfers: [move("attempt-3", "loop-request-1", "Reply")] })),
-      stage("Not Retried",
+      stage("Not retried",
         frame("The loop runs the reply’s tool call and sends **request 2**, which the client sends as attempt 1.", {
           "loop-request-2": state("Waiting"), "attempt-4": state(""),
         }, { time: 7 }),
@@ -273,7 +273,7 @@ export const lessonDiagrams = {
       bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
-      stage("One at a Time",
+      stage("One at a time",
         frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and **the spawn for requests is refused**.", {
           "serial-a": state("Reading"), "serial-wait": state("Spawn of requests refused", "bad"),
         }, { time: 0 }),
@@ -286,7 +286,7 @@ export const lessonDiagrams = {
         frame("Comparing takes two more units: **the run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
         }, { time: 7, during: "**Comparing the licenses**" })),
-      stage("Two Children",
+      stage("Two children",
         frame("With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No answers yet", "quiet"),
@@ -303,7 +303,7 @@ export const lessonDiagrams = {
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
-      stage("Without Waiting",
+      stage("Without waiting",
         frame("A new task: you ask for the July **travel and meals** totals. spawn_agent returns at once, and this parent **never calls wait_agent**: it starts a reader for each and tells you so.", {
           "talk-answer": state("Replying"), "talk-a": state("Reading"), "talk-b": state("Reading"),
         }, { time: 0 }),
@@ -340,19 +340,19 @@ export const lessonDiagrams = {
         .map(({ item, slot, start, end }) => bar(item, slot + 1, start, end - start, capital(item))),
     ],
     stages: [
-      stage("Start Three",
+      stage("Start three",
         frame("The parent calls **run_swarm** once, with six categories. Three clerks start; **three wait** for a slot.", {
           "parent-wait": state("run_swarm · 6 items", "quiet"),
           travel: state("Reading"), meals: state("Reading"), software: state("Reading"),
         }, { time: 0 })),
-      stage("A Slot Frees",
+      stage("A slot frees",
         frame("Meals is done at 2, and **hardware takes its slot**. No more than three clerks run at once.", {
           meals: state("171.60 EUR", "ok"), hardware: state("Reading"),
         }, { time: 2, during: "**Three clerks** read their receipts." }),
         frame("Travel is done at 3, so **training starts** in the first slot.", {
           travel: state("898.20 EUR", "ok"), training: state("Reading"),
         }, { time: 3, during: "**Three clerks** read their receipts." })),
-      stage("One Clerk Fails",
+      stage("One clerk fails",
         frame("The hardware scans are unreadable. Its clerk runs out of requests; **its row is an error**, and office takes the slot.", {
           hardware: state("Unreadable", "bad"), office: state("Reading"),
         }, { time: 4, during: "The hardware clerk reads **its scans** again." }),
@@ -386,11 +386,11 @@ export const lessonDiagrams = {
     ],
     links: [["source-a", "compare"], ["source-b", "compare"]],
     stages: [
-      stage("Source Records",
+      stage("Source records",
         frame("Both sources must cover **July through September** before their totals can be compared.", {
           compare: state("Waiting for inputs", "quiet"),
         })),
-      stage("Date Checks",
+      stage("Date checks",
         frame("A’s read runs without error, but its export stops on **August 31**, so **its check fails**.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
@@ -437,13 +437,13 @@ export const lessonDiagrams = {
       { ...cell("r-requests", "", requests(0)), kind: "count" },
     ],
     stages: [
-      stage("One Call at a Time",
+      stage("One call at a time",
         frame(`The user asks for **one total** for ${word(programMembers.length)} team members’ approved expenses.`, { "l-user": shown() }),
         ...programCalls.flatMap(([name, call, result], index) => oneCall(index + 1, name, call, result)),
         frame(`Request ${programCalls.length + 1}: the model adds the ${word(programMembers.length)} amounts **itself**.`, {
           "l-sum": shown(), "l-requests": shown(requests(programCalls.length + 1)),
         })),
-      stage("One Program",
+      stage("One program",
         frame("The same task again. This time the model writes **one program**.", { "r-user": shown() },
           { during: "The same task again. This time the model writes **one program**.", hold: 900 }),
         frame("Request 1: the model asks Tools to **run the program**.", { "r-ask": shown(), "r-requests": shown(requests(1)) }),
@@ -494,7 +494,7 @@ export const lessonDiagrams = {
       }),
     ],
     stages: [
-      stage("File Reads",
+      stage("File reads",
         frame("For the event announcement, the model asks for **three file reads**.", {
           "request-1": state("Choosing reads"),
         }, { time: 0 }),
@@ -515,7 +515,7 @@ export const lessonDiagrams = {
         frame("Request 3 asks for **contacts from the sheet**, and the lookup starts while **the page is still being read**.", {
           "request-3": state("Contacts", "ok"), contacts: state("Running"),
         }, { time: 8 })),
-      stage("Next Requests",
+      stage("Next requests",
         frame("**Style enters request 4**. With no page yet, the model **waits** again.", {
           style: state("Delivered", "ok"), "request-4": state("Style"),
         }, { time: 8, during: "**Style** joins request 4.", transfers: [
@@ -741,7 +741,7 @@ export const lessonDiagrams = {
       { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
     ],
     stages: [
-      stage("While It Works",
+      stage("While it works",
         frame("You ask the agent to read **both July expense sources**.", {
           "request-1": state("Choosing calls"),
         }, { time: 0 }),
@@ -754,7 +754,7 @@ export const lessonDiagrams = {
         frame("You also queue **a follow-up**, which waits as well.", {
           follow: state("Queued", "quiet"),
         }, { time: 4, during: "**read_a** reads source A." })),
-      stage("Next Request",
+      stage("Next request",
         frame("read_a is done but **the batch is not**: read_b runs, and nothing interrupts it.", {
           "read-a": state("Done", "ok"), "read-b": state("Running"),
         }, { time: 5, during: "**read_a** finishes." }),
@@ -765,7 +765,7 @@ export const lessonDiagrams = {
         frame("The reply to request 2 is **a final answer**, kept brief as you asked.", {
           "request-2": state("Answered", "ok"),
         }, { time: 10, during: "The model **writes its answer**." })),
-      stage("Follow-Up",
+      stage("Follow-up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
         }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
@@ -808,18 +808,18 @@ export const lessonDiagrams = {
         frame("Turn 1 starts **a child, the receipt reader**, and ends. Nothing is due, so **the agent sleeps**.", {
           "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
         }, { time: 2, during: "Turn 1 **starts the receipt reader**." })),
-      stage("Child Done",
+      stage("Child done",
         frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the agent’s inbox.", {
           reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
         }, { time: 4, during: "The agent **sleeps** while the receipt reader works.", transfers: [move("reader", "turn-2", "Answer")] })),
-      stage("Mid-Run Event",
+      stage("Mid-run event",
         frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
           receipt: state("Waiting", "quiet"),
         }, { time: 6, during: "Turn 2 **files three receipts**." }),
         frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
           "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
         }, { time: 8, during: "The receipt **waits** while turn 2 finishes.", transfers: [move("receipt", "turn-3", "Receipt")] })),
-      stage("Next Tick",
+      stage("Next tick",
         frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
           "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
         }, { time: 10, during: "Turn 3 **files the receipt**." }),
@@ -895,11 +895,11 @@ export const lessonDiagrams = {
           "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"), best: state("c5 · 93.3%", "ok"),
         }, { time: 8, during: "Five candidates run in **the sandbox**.",
           transfers: [move("search-more", "best", "93.3%")] })),
-      stage("Held-Out",
+      stage("Held-out",
         frame("The winner meets **24 instances** the search never saw: 93.4%, against the seed’s 92.8%.", {
           held: state("93.4%", "ok"),
         }, { time: 9, during: "c5 packs **24 held-out instances**.", transfers: [move("best", "held", "c5")] })),
-      stage("Exploit Caught",
+      stage("Exploit caught",
         frame("A scripted candidate, **x1**, lets a scan into an upload 0.04 MB too small: a loose grader scores it 93.5%.", {
           "smoke-x1": state("Running"),
         }, { time: 9 }),
@@ -977,7 +977,7 @@ export const lessonDiagrams = {
     kernel: KERNEL,
     cells: isolationCells,
     stages: [
-      stage("The Page’s Order",
+      stage("The page’s order",
         frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: ask which kernel answers, then post her AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
           page: state("", "quiet"),
           ...Object.fromEntries(isolationLevels.flatMap(level => [
@@ -986,22 +986,22 @@ export const lessonDiagrams = {
             [`${level.id}-kernel`, state("", "quiet")],
           ])),
         })),
-      stage("The Kernel",
+      stage("The kernel",
         isolationTry(uname, here, "Under bubblewrap and Docker **the machine’s kernel answers**: both print that kernel’s release.",
           "**uname -r** runs under bubblewrap and Docker."),
         isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the machine’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
-      stage("The Files",
+      stage("The files",
         isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
-      stage("The Network",
+      stage("The network",
         isolationTry(curl, here, `bubblewrap’s proxy **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
           `**curl** sends what was read to ${ORDER}.`),
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**. Whether the post leaves then depends on the network they are given.",
           "**curl** runs under gVisor and in a microVM.")),
-      stage("A Way Out",
+      stage("A way out",
         frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: the command prints it, and the output goes back to the model, which the order can tell to send it on.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
@@ -1144,7 +1144,7 @@ export const lessonDiagrams = {
           "request-1": state("find_tools", "ok"), "lazy-found": state("find_receipt"), "request-2": state("+ find_receipt"),
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
-      stage("The First Call",
+      stage("The first call",
         // The call wakes archive: its cached list gives way once the call has reached it.
         frame("The model calls **find_receipt(41)** through call_tool, so archive **starts now**.", {
           "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
@@ -1210,7 +1210,7 @@ export const lessonDiagrams = {
         }, { time: 2, during: "The parent model **chooses spawn_agent**.",
           transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")],
           then: ["parent-spawn", "parent-wait"] })),
-      stage("On the Server",
+      stage("On the server",
         frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
           "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
         }, { time: 3, during: "The server **starts the task**." }),

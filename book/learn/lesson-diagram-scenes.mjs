@@ -63,16 +63,16 @@ function schedule(id, spec, cell) {
           ${item.rows.map(lane).join("")}
         </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         <div class="schedule-group">
-          ${name("One at a Time", "multi")}
+          ${name("One at a time", "multi")}
           ${lane(0)}${lane(6)}
         </div>
         <div class="schedule-group">
-          ${name("Two Children", "multi")}
+          ${name("Two children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
         </div>
         <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
         <div class="schedule-group">
-          ${name("Without Waiting", "multi")}
+          ${name("Without waiting", "multi")}
           ${lane(7)}${lane(4)}${lane(5)}
         </div>` : id === "swarm" ? `
         ${lane(0)}
@@ -139,7 +139,7 @@ function programScene(_id, spec, _cell, item) {
         ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
     </section>`;
   };
-  return `<div class="diagram-program">${way("l", "One Call at a Time")}${way("r", "One Program")}</div>`;
+  return `<div class="diagram-program">${way("l", "One call at a time")}${way("r", "One program")}</div>`;
 }
 
 // Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its

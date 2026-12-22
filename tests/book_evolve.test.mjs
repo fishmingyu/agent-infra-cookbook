@@ -68,7 +68,7 @@ test("the page says what is evolved and how it is scored before anything is evol
 });
 
 test("a child is proposed, then graded in the sandbox stage by stage, and only what the grader scores is kept", () => {
-  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Propose", "Evaluate", "Archive", "Held-Out", "Exploit Caught"]);
+  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Propose", "Evaluate", "Archive", "Held-out", "Exploit caught"]);
   const lane = (id) => spec.rows[spec.cells.find((cell) => cell.id === id).row].name;
   // Each child runs after its diff: the smoke test, and only then the search split.
   for (const child of ["c1", "more"]) {

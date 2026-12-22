@@ -102,9 +102,9 @@ test("a parent that does not wait answers you while its child reads, and the rep
   const states = frames.map((_, index) => lessonDiagramState("subagents", index)).slice(first);
   const cell = id => diagram.cells.find(item => item.id === id);
   const end = id => cell(id).column + cell(id).span;
-  assert.equal(diagram.stages.at(-1).name, "Without Waiting");
+  assert.equal(diagram.stages.at(-1).name, "Without waiting");
   // The three stages before it keep their parent, which waits for both results.
-  assert.deepEqual(diagram.stages.map(stage => stage.name), ["One at a Time", "Two Children", "Compare", "Without Waiting"]);
+  assert.deepEqual(diagram.stages.map(stage => stage.name), ["One at a time", "Two children", "Compare", "Without waiting"]);
   // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
   assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
   const answering = states.find(state => state.cells["talk-answer"].status === "Replying");
@@ -129,7 +129,7 @@ test("a parent that does not wait answers you while its child reads, and the rep
   assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
   // The lesson's code card marks the lines that stage runs.
   const lesson = lessons.find(item => item.id === "subagents");
-  assert.deepEqual(Object.keys(lesson.codeSteps), ["One at a Time", "Two Children", "Compare", "Without Waiting"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["One at a time", "Two children", "Compare", "Without waiting"]);
 });
 
 test("a plan refuses the comparison until the revised read passes its check", () => {

@@ -480,8 +480,8 @@ test("a cascade, a row's name and a phone's view say what the run did: Teams, Ha
   assert.deepEqual(flowState("durable", crash, 0).about, ["worker-a"]);
   // Subagents: the last stage plays example 56, which Go deeper names beside example 10.
   const subagents = course.lessons.find(lesson => lesson.id === "subagents");
-  assert.ok(lessonDiagrams.subagents.stages.some(stage => stage.name === "Without Waiting"));
+  assert.ok(lessonDiagrams.subagents.stages.some(stage => stage.name === "Without waiting"));
   assert.deepEqual(subagents.moreExamples.map(more => more.example), ["uv run python -m examples.56_async_subagents"]);
-  assert.match(subagents.moreExamples[0].note, /Without Waiting/);
+  assert.match(subagents.moreExamples[0].note, /Without waiting/);
   assert.ok(readFileSync(new URL("examples/56_async_subagents.py", root), "utf8").includes("wait_agent"));
 });
