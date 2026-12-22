@@ -43,7 +43,16 @@ def test_the_run_tab_sets_every_command_and_flag_as_code():
     # Sandbox's command adds --sandbox to example 08, whose docstring opens with the run without it: the lesson says
     # its own run.
     sandbox = next(lesson for lesson in course["lessons"] if lesson["id"] == "sandbox")
-    assert sandbox["exampleAbout"].startswith("With `--sandbox auto`")
+    assert sandbox["exampleAbout"].startswith("Offline: with `--sandbox auto`")
+
+
+def test_every_run_tab_says_its_run_is_offline_first():
+    # Every lesson's example runs without a model or a key, and its tab says so in the same words, so a reader learns
+    # once that "Offline:" opens what the command does, whether the line is the docstring's or the lesson's own.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    lines = {lesson["id"]: lesson["exampleAbout"] for lesson in course["lessons"] if "example" in lesson}
+    assert len(lines) >= 50
+    assert [lesson for lesson, line in lines.items() if not line.startswith("Offline: ")] == []
 
 
 def test_every_object_in_the_curriculum_names_each_key_once():
