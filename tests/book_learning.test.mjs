@@ -414,7 +414,8 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
   // The model's answer is what the second request carries back: the reply's two calls and their results.
   const answered = frames(0).find((state) => state.gate === "model");
-  assert.equal(answered.caption, "The model replies with two tool calls, and Loop runs them.");
+  assert.equal(answered.caption, "The model replies with two tool calls.");
+  assert.deepEqual(answered.things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const later = flowMarkup("hooks").match(/<span class="flow-row flow-later">(.*?)<\/span><\/div>/s)[1];
   assert.deepEqual([...later.matchAll(/>(\w+)<\/span>/g)].map((match) => match[1]), ["assistant", "tool", "tool"]);
   // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result;
@@ -511,9 +512,9 @@ test("the approval figure refuses one command, lets one through, and shows what 
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  // Why this call is put to the user: nothing else confines the command, so run_command asks about every call.
+  // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call.
   assert.ok(refuse.some((state) => state.things.rejected.show));
-  assert.ok(refuse.some((state) => /^No other control limits a command, so run_command asks about every call/.test(state.caption)));
+  assert.ok(refuse.some((state) => /^With no sandbox around it, run_command asks about every call/.test(state.caption)));
   // The one whose text hides it is let through and starts, with no sandbox in this lesson's picture: both its
   // writes land, the one outside the project too.
   assert.deepEqual(allow.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);

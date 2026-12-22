@@ -217,7 +217,7 @@ test("the page says which run each line comes from, and its Run meets a sandbox'
     for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
   // The Run tab runs the figure's three commands in the machine's own sandbox, as the note says.
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
-  assert.match(note, /this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox/);
+  assert.match(note, /This lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox/);
 });
 
 test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {

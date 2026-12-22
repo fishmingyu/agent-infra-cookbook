@@ -115,8 +115,8 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   if (out === null) return t.skip("python3 is not installed");
   const said = (prefix) => out.split("\n").find((line) => line.startsWith(prefix)).slice(prefix.length).trim();
   assert.deepEqual(said("First run, started:").split(", "), LOADING.servers);
-  assert.deepEqual(said("Second run, started:").split(", "), ["expenses", "catalog"]);
-  assert.equal(said("Every request offers the tools of:"), "expenses");
+  assert.deepEqual(said("Second run, started:").split(", "), ["text", "catalog"]);
+  assert.equal(said("Every request offers the tools of:"), "text");
   assert.equal(said("A search finds the tools of:"), "catalog, archive");
   assert.deepEqual(said("Offered in every request:").split(", "), LOADING.offered);
   assert.equal(said("Same tools in every request:"), "True");
@@ -128,7 +128,7 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const asked = kept.events.filter((event) => event.label.startsWith("request #"));
   assert.deepEqual(asked.map((event) => event.bars.servers.some((server) => server.pending)), LOADING.waiting);
   for (const event of asked)
-    assert.deepEqual(event.bars.offered.map((tool) => tool.label), LOADING.offered.map((name) => name.replace("mcp__expenses__", "")));
+    assert.deepEqual(event.bars.offered.map((tool) => tool.label), LOADING.offered.map((name) => name.replace("mcp__text__", "")));
   assert.ok(kept.events.some((event) => event.label === LOADING.question && event.seen));
   assert.ok(kept.events.some((event) => event.label.includes(`find_tools("${LOADING.query}")`)));
   assert.ok(kept.events.some((event) => event.label.endsWith(LOADING.reply)));
@@ -143,13 +143,13 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const states = lessonDiagrams["mcp-loading"].stages.flatMap((stage) => stage.frames)
     .map((_, index) => lessonDiagramState("mcp-loading", index));
   // Its pills name the tools: archive's, as examples/mcp_server.py lists them with --archive and the example counts
-  // them, and expenses', as every request offers them.
+  // them, and the text server's, as every request offers them.
   const archived = [...read("examples/mcp_server.py").split('if "--archive" in sys.argv')[1]
     .split("\n\n")[0].matchAll(/\{"name": "(\w+)"/g)].map((match) => match[1]);
   assert.equal(archived.length, Number(said("archive waits, offering").split(" ")[0]));
   assert.equal(states[0].cells["lazy-cached"].status, archived.join(", "));
-  assert.equal(states.at(-1).cells["eager-tools"].status, `expenses: ${
-    LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).map((name) => name.replace("mcp__expenses__", "")).join(", ")}`);
+  assert.equal(states.at(-1).cells["eager-tools"].status, `text: ${
+    LOADING.offered.filter((name) => name.startsWith("mcp__text__")).map((name) => name.replace("mcp__text__", "")).join(", ")}`);
   const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
   assert.equal(requests.length, LOADING.waiting.length);
   const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");

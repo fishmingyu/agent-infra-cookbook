@@ -148,7 +148,7 @@ Each server's entry can make both:
 
 ```json
 {"mcpServers": {
-  "expenses": {"command": "expenses-mcp", "always_load": true},
+  "text":     {"command": "text-mcp", "always_load": true},
   "catalog":  {"command": "catalog-mcp"},
   "archive":  {"command": "archive-mcp", "lazy_start": true, "trusted": true}
 }}
@@ -210,13 +210,13 @@ cached list, and starts it for the call. Lazy tools keep each request's
 definitions small:
 
 ```text
-First run, started: expenses, catalog, archive
-Second run, started: expenses, catalog
+First run, started: text, catalog, archive
+Second run, started: text, catalog
 archive waits, offering 2 tools from the cache
-Every request offers the tools of: expenses
+Every request offers the tools of: text
 A search finds the tools of: catalog, archive
-Offered in every request: find_tools, mcp__expenses__word_count, mcp__expenses__shout, call_tool
-Definitions in each request: about 387 tokens, or 8,602 with every tool loaded
+Offered in every request: find_tools, mcp__text__word_count, mcp__text__shout, call_tool
+Definitions in each request: about 382 tokens, or 8,597 with every tool loaded
 Same tools in every request: True
 archive waiting before each request: [True, True, False]
 Backend reply: Receipt 41: hotel night, 212.40 EUR

@@ -2092,6 +2092,12 @@
         "agent/tools/registry.py::Tool._requires_approval",
         "agent/tools/registry.py::ToolRegistry._run"
       ],
+      "codeFolds": [
+        [
+          "try:\nname = call[\"function\"][\"name\"]",
+          "ensure_ascii=False), self.max_result_bytes)), True, ran=False)"
+        ]
+      ],
       "codeSteps": {
         "Reject": [
           [
@@ -2298,7 +2304,7 @@
       "concepts": [
         {
           "title": "Say where text came from",
-          "text": "Claude’s API docs advise it, and the runtime does it: **untrusted-data**, with the tool’s name. The model may still follow the text."
+          "text": "Claude’s API docs advise it, and Permissions does it here: **untrusted-data**, with the tool’s name. The model may still follow the text."
         },
         {
           "title": "Keep it from deciding",
@@ -2310,7 +2316,7 @@
         },
         {
           "title": "The same upload, through sh",
-          "text": "Worded as `sh -c`, the upload passes Ada’s rule, as [Permissions](#/lesson/capabilities/0) showed. In the sandbox it finds **no network**; without one, Ada is asked."
+          "text": "Worded as `sh -c`, the upload passes Ada’s rule, as the [Permissions](#/lesson/capabilities/0) lesson showed. In the sandbox it finds **no network**; without one, Ada is asked."
         }
       ],
       "source": "agent/ext/safety/capabilities.py",
@@ -2377,7 +2383,7 @@
       "resources": [
         {
           "kind": "diagram",
-          "note": "The bubblewrap and Docker lines are real run_command output from a Linux machine. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing; this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox, with a stand-in key file."
+          "note": "The bubblewrap and Docker lines are real run_command output from a Linux machine. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. This lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox, with a stand-in key file."
         },
         {
           "kind": "comparison",
@@ -2625,7 +2631,7 @@
         {
           "kind": "context",
           "title": "What each request’s tool definitions take",
-          "text": "Every request sends its tools’ definitions again. All 104 tools of the three servers, 2 + 100 + 2, take 8,602 tokens; expenses’ two, word_count and shout, with find_tools and call_tool to search for the rest, take 387.",
+          "text": "Every request sends its tools’ definitions again. All 104 tools of the three servers, 2 + 100 + 2, take 8,597 tokens; the text server’s two, word_count and shout, with find_tools and call_tool to search for the rest, take 382.",
           "groups": [
             {
               "label": "Every tool in every request",
@@ -2634,8 +2640,8 @@
                   "Each request",
                   [
                     [
-                      "expenses: word_count, shout",
-                      160,
+                      "text: word_count, shout",
+                      154,
                       "listed"
                     ],
                     [
@@ -2644,7 +2650,7 @@
                       "system"
                     ]
                   ],
-                  "8,602 tokens"
+                  "8,597 tokens"
                 ]
               ]
             },
@@ -2656,16 +2662,16 @@
                   [
                     [
                       "",
-                      160,
+                      154,
                       "listed"
                     ],
                     [
                       "find_tools, call_tool",
-                      229,
+                      228,
                       "tool"
                     ]
                   ],
-                  "387 tokens"
+                  "382 tokens"
                 ]
               ]
             }
@@ -2673,7 +2679,7 @@
           "legend": [
             [
               "listed",
-              "expenses: word_count, shout"
+              "text: word_count, shout"
             ],
             [
               "system",
@@ -3005,7 +3011,7 @@
       "resources": [
         {
           "kind": "specimen",
-          "title": "One request, two child conversations",
+          "title": "One question, two child conversations",
           "text": "The parent’s model calls **spawn_agent** to start a child and **wait_agent** to collect its answer; **max_running** caps how many children run at once.",
           "parts": [
             {
@@ -3033,7 +3039,7 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. One comes as a **notice**: an entry the runtime adds to the conversation in a role of its own, so the model can tell it apart from what you said.",
+          "text": "The same comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The httpx reader’s answer, which the parent never waits for, comes as a **notice**: an entry the runtime adds to the conversation in a role of its own, so the model can tell it apart from what you said.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3202,7 +3208,7 @@
               "notice"
             ]
           ],
-          "note": "The parent’s request falls from 4,800 tokens to 1,730, but the three requests together take 7,450: children keep the parent’s context small, not the total. The parent waits for the requests reader; the httpx reader’s answer arrives unasked, as a notice. Sizes are illustrative; the example prints none."
+          "note": "The parent’s request falls from 4,800 tokens to 1,730, but the three requests together take 7,450: children keep the parent’s context small, not the total. Sizes are illustrative; the example prints none."
         },
         {
           "kind": "terms",
@@ -3351,7 +3357,7 @@
         {
           "kind": "specimen",
           "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. `clerk` is the kind of child each item gets, and each clerk’s task is the template with its item in place of `{item}`.",
+          "text": "The parent calls **run_swarm** once. `clerk` is the kind of child each item gets, and each clerk’s task is the template with its item in place of `{item}`. The app gives each clerk **two model requests** at most.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",

@@ -423,16 +423,18 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
   const answers = printed.filter(line => line.startsWith("answer: ")).map(line => line.slice("answer: ".length));
   assert.deepEqual(answers, HANDOFF_ANSWERS);
   assert.deepEqual(["answer-1", "answer-2"].map(key => cell("handoffs", key).title), answers);
-  // A transfer changes the role only after its batch: the frame its call travels in keeps the role, and the next
-  // frame names the new one, which the next request carries. The role a question ends with is the one the example
-  // prints, and the second question starts with it.
+  // A transfer changes the role only after its batch: the frames its call travels and returns in keep the role, and
+  // the frame its batch is saved in names the new one, which the next request carries. The role a question ends with
+  // is the one the example prints, and the second question starts with it.
   for (const [at, step] of steps.entries()) {
     const transfer = step.transfers.find(move => move.text.startsWith("transfer_to_"));
     if (!transfer) continue;
     const to = transfer.text.slice("transfer_to_".length, -2);
-    assert.notEqual(states[at].state.status, to);
-    assert.equal(states[at + 1].state.status, to);
-    assert.equal(states[at + 1][to].status, "Active");
+    const saved = states.findIndex((cells, index) => index > at && cells[transfer.to].status === "Saved");
+    assert.ok(saved > at, transfer.to);
+    for (const cells of states.slice(at, saved)) assert.notEqual(cells.state.status, to);
+    assert.equal(states[saved].state.status, to);
+    assert.equal(states[saved][to].status, "Active");
   }
   const roles = printed.filter(line => line.startsWith("active role: ")).map(line => line.slice("active role: ".length));
   const answered = key => states.find(cells => cells[key].tone === "ok").state.status;

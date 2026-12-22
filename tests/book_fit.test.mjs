@@ -676,11 +676,14 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   const succeeds = teamsFrames.findIndex(frame => frame.caption.includes("its claim of T3 succeeds"));
   assert.deepEqual(endsOf(lessonDiagramState("teams", succeeds)), ["t3"]);
   // A frame names the cells its sentence is about (`names`): Handoffs' "Its result names the move" ends on the reply's
-  // row and the state, which stood under the held foot at 360 while the page went on to the role cards (ML8-05).
+  // row, and the frames that save a transfer's batch on the state and that row, which stood under the held foot at 360
+  // while the page went on to the role cards (ML8-05).
   const handoffs = lessonDiagrams.handoffs.stages.flatMap(stage => stage.frames);
-  for (const [words, row] of [["Its result names the move", "call-1"], ["writer is active", "call-3"]]) {
+  for (const [words, ends] of [["Its result **names the move**", ["call-1"]], ["saved as one **batch**", ["state", "call-1"]],
+    ["writer is active", ["state", "call-3"]]]) {
     const index = handoffs.findIndex(frame => frame.caption.includes(words));
-    assert.deepEqual(endsOf(lessonDiagramState("handoffs", index)), ["state", row], words);
+    assert.ok(index >= 0, words);
+    assert.deepEqual(endsOf(lessonDiagramState("handoffs", index)), ends, words);
   }
   assert.match(diagrams, /const boxes = \[\.\.\.boxesOf\(\[\.\.\.\(after\.cascade \?\? \[\]\)\.flat\(\), \.\.\.after\.changed, \.\.\.\(after\.then \?\? \[\]\),\n\s+\.\.\.\(after\.names \?\? \[\]\),/);
   // A schedule's frame that names a bar the clock has passed goes back to it as it changes, where the clock's view
