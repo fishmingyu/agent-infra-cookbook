@@ -855,7 +855,7 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   assert.match(css, /\.lead-motion \{\n {2}position: absolute; top: 12px; right: 12px;/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.lead-motion \{ display: none; \} \}/);
   for (const still of [
-    /\.lead-figure\[data-motion="still"\] :is\(\.sf-piece, \.sf-joined, \.sf-joined i, \.sf-there, \.sf-back\) \{ animation: none; \}/,
+    /\.lead-figure\[data-motion="still"\] :is\(\.sf-piece, \.sf-there, \.sf-back\) \{ animation: none; \}/,
     /\.lead-figure\[data-motion="still"\] :is\(\.sf-trip \.sf-there, \.sf-trip \.sf-back\) \{\s+transform:/]) assert.match(css, still);
   // Without motion a piece the picture does not show takes no room, so the frame never scrolls for it.
   assert.match(css, /\.sf-piece:nth-child\(n \+ 4\) \{ display: none; \}/);

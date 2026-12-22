@@ -723,6 +723,10 @@
 /* A row of the compaction figure names what it is and, in smaller type, which of its kind. */
 .flow-rowname { display: grid; gap: 2px; }
 .flow-rowname small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* A message the runtime wrote: its role, and under it who wrote it, in the role's column. */
+.flow.has-detail .flow-line .flow-rowname.is-role { flex: 0 0 76px; justify-items: center; }
+.flow-rowname.is-role > .player-chip { justify-self: stretch; text-align: center; }
+.flow-rowname.is-role small { white-space: nowrap; }
 /* A document before it is cut into passages: its name and lines of text, as tall as the rows it becomes. */
 .flow-block {
   display: grid; align-content: start; gap: 7px; width: var(--row-width, 366px); height: 140px; padding: 10px 12px;

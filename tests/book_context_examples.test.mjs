@@ -80,7 +80,10 @@ test("Saved facts lists the fact as examples/14_memory.py does: a user message u
     assert.ok(used.includes(`listed: '[1] ${fact}'`));
     // The list is a user message after the system prompt, opening with memory.py's heading and the fact by its id.
     const heading = read("agent/ext/memory/memory.py").match(/^HEADING = "(.*)"$/m)[1];
-    const listed = text(thing("memory", "listed"));
+    // The runtime writes it, not the person, and the row says so under its role.
+    const tagged = text(thing("memory", "listed"));
+    assert.ok(tagged.startsWith("user by the runtime "), tagged);
+    const listed = tagged.replace(/^user by the runtime /, "user ");
     assert.ok(listed.startsWith(`user ${heading.split(" (")[0]} (…):`), listed);
     assert.ok(listed.endsWith(`[1] ${fact}`), listed);
     assert.match(read("agent/ext/memory/memory.py"), /return \{"role": "user", "content": f"\{HEADING\}\\n\{listed\}"\}/);

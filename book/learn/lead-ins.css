@@ -536,13 +536,6 @@
   position: absolute; right: 0; top: 50%; padding-inline: 5px; transform: translate(54px, -50%);
   animation: sf-piece 4.2s linear infinite; animation-delay: calc(var(--i) * 0.5s);
 }
-.sf-joined { grid-column: 3; justify-self: center; animation: sf-joined 4.2s linear infinite; animation-delay: 1.65s; }
-.sf-joined i { font-style: normal; opacity: 0; animation: 4.2s linear infinite; }
-.sf-joined .sf-seg-0 { animation-name: sf-seg-0; animation-delay: 1.65s; }
-.sf-joined .sf-seg-1 { animation-name: sf-seg-1; animation-delay: 2.15s; }
-.sf-joined .sf-seg-2 { animation-name: sf-seg-2; animation-delay: 2.65s; }
-.sf-joined .sf-seg-3 { animation-name: sf-seg-3; animation-delay: 3.15s; }
-.sf-joined .sf-seg-4 { animation-name: sf-seg-4; animation-delay: 3.65s; }
 /* A piece comes up at the Model's end of its arrow and fades as it reaches the Model Client's, as a request does. */
 @keyframes sf-piece {
   0% { opacity: 0; transform: translate(0, -50%); }
@@ -551,37 +544,17 @@
   42.86% { opacity: 0; transform: translate(calc(100% + 16px - var(--lane)), -50%); }
   43.33%, 100% { opacity: 0; transform: translate(calc(100% + 16px - var(--lane)), -50%); }
 }
-/* Whole, the reply fades under the Model Client, comes up at the Model Client's end of the Loop's arrow (its right
-   edge 8px short of the part, half a part's width, 74px, from where it stood) and fades as it reaches the Loop. */
-@keyframes sf-joined {
-  0% { opacity: 0; transform: translate(0, 0); }
-  2% { opacity: 1; transform: translate(0, 0); }
-  52.38% { opacity: 1; transform: translate(0, 0); }
-  55% { opacity: 0; transform: translate(0, 0); }
-  55.01% { opacity: 0; transform: translate(calc(-82px - 50%), calc(-50% - 34px)); }
-  58.5% { opacity: 1; }
-  86.5% { opacity: 1; }
-  90.48%, 100% { opacity: 0; transform: translate(calc(50% - 66px - var(--lane)), calc(-50% - 34px)); }
-}
-@keyframes sf-seg-0 { 0% { opacity: 0; } 2%, 90.71% { opacity: 1; } 91.19%, 100% { opacity: 0; } }
-@keyframes sf-seg-1 { 0% { opacity: 0; } 2%, 78.81% { opacity: 1; } 79.29%, 100% { opacity: 0; } }
-@keyframes sf-seg-2 { 0% { opacity: 0; } 2%, 66.9% { opacity: 1; } 67.38%, 100% { opacity: 0; } }
-@keyframes sf-seg-3 { 0% { opacity: 0; } 2%, 55% { opacity: 1; } 55.48%, 100% { opacity: 0; } }
-@keyframes sf-seg-4 { 0% { opacity: 0; } 2%, 43.1% { opacity: 1; } 43.57%, 100% { opacity: 0; } }
 /* Without motion each picture rests with its boxes on their arrows: a request and a response between the two
-   parts, and the whole reply between the Model Client and the Loop, with the reply's first pieces still on the
-   Model's arrow, so the picture shows them arriving apart. */
+   parts, and the reply's first pieces on both arrows, so the picture shows them going on to the Loop apart. */
 @media (prefers-reduced-motion: reduce) {
-  .sf-piece, .sf-joined, .sf-joined i, .sf-there, .sf-back { animation: none; }
-  .sf-joined, .sf-joined i, .sf-there, .sf-back { opacity: 1; }
-  .sf-joined { transform: translate(calc(-74px - var(--lane) / 2), calc(-50% - 34px)); }
+  .sf-piece, .sf-there, .sf-back { animation: none; }
+  .sf-there, .sf-back { opacity: 1; }
   .sf-there, .sf-back { left: 50%; right: auto; transform: translate(-50%, -50%); }
   .sf-piece { opacity: 1; transform: translate(calc(66px - var(--lane) + var(--i) * 44px), -50%); }
   .sf-piece:nth-child(n + 4) { display: none; }
 }
-.lead-figure[data-motion="still"] :is(.sf-piece, .sf-joined, .sf-joined i, .sf-there, .sf-back) { animation: none; }
-.lead-figure[data-motion="still"] :is(.sf-joined, .sf-joined i, .sf-there, .sf-back) { opacity: 1; }
-.lead-figure[data-motion="still"] .sf-joined { transform: translate(calc(-74px - var(--lane) / 2), calc(-50% - 34px)); }
+.lead-figure[data-motion="still"] :is(.sf-piece, .sf-there, .sf-back) { animation: none; }
+.lead-figure[data-motion="still"] :is(.sf-there, .sf-back) { opacity: 1; }
 .lead-figure[data-motion="still"] :is(.sf-there, .sf-back) { left: 50%; right: auto; transform: translate(-50%, -50%); }
 .lead-figure[data-motion="still"] .sf-piece {
   opacity: 1; transform: translate(calc(66px - var(--lane) + var(--i) * 44px), -50%);
@@ -607,16 +580,11 @@
   .sf-stream > :nth-child(3) { grid-area: 3 / 1; }
   .sf-stream > :nth-child(4) { grid-area: 4 / 1; }
   .sf-stream > :nth-child(5) { grid-area: 5 / 1; }
-  .sf-stream > .sf-joined { grid-area: 3 / 2; justify-self: start; align-self: center; animation-name: sf-joined-up; }
   .sf-stream .sf-piece { left: 50%; right: auto; top: 0; transform: translate(-50%, calc(var(--lane) + 8px)); animation-name: sf-piece-up; }
   .sf-stream > .sf-lane { align-self: stretch; height: auto; margin: 8px 0; }
   @media (prefers-reduced-motion: reduce) {
-    .sf-stream > .sf-joined { transform: translate(calc(-90px - 50%), calc(-22px - var(--lane) / 2)); }
     .sf-stream .sf-piece { transform: translate(-50%, calc(var(--i) * 32px)); }
     .sf-stream .sf-piece:nth-child(n + 3) { display: none; }
-  }
-  .lead-figure[data-motion="still"] .sf-stream > .sf-joined {
-    transform: translate(calc(-90px - 50%), calc(-22px - var(--lane) / 2));
   }
   .lead-figure[data-motion="still"] .sf-stream .sf-piece { transform: translate(-50%, calc(var(--i) * 32px)); }
   .lead-figure[data-motion="still"] .sf-stream .sf-piece:nth-child(n + 3) { display: none; }
@@ -670,18 +638,6 @@
   38.5% { opacity: 1; }
   42.86% { opacity: 0; transform: translate(-50%, 0); }
   43.33%, 100% { opacity: 0; transform: translate(-50%, 0); }
-}
-/* Upright, the whole reply waits beside the Model Client and fades there, then comes up at the foot of the arrow over
-   the Model Client and rides it up to the Loop, fading as it gets there. */
-@keyframes sf-joined-up {
-  0% { opacity: 0; transform: translate(0, 0); }
-  2% { opacity: 1; transform: translate(0, 0); }
-  52.38% { opacity: 1; transform: translate(0, 0); }
-  55% { opacity: 0; transform: translate(0, 0); }
-  55.01% { opacity: 0; transform: translate(calc(-90px - 50%), calc(-30px - 50%)); }
-  58.5% { opacity: 1; }
-  86.5% { opacity: 1; }
-  90.48%, 100% { opacity: 0; transform: translate(calc(-90px - 50%), calc(50% - 14px - var(--lane))); }
 }
 /* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. */
 .sf-groups { display: grid; gap: 18px; }

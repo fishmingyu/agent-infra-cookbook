@@ -1444,6 +1444,10 @@ export const FLUSH_REMINDER = ["Older turns of this conversation will soon be", 
 export const FLUSH_SUMMARY = ["The earlier part", "was summarized to save space.",
   "The user is checking the July export in parts."];
 const several = (html, lines) => html.replace('class="flow-line"', `class="flow-line is-${lines}"`);
+// A row the runtime writes into the request, not the person: its role says so under it, in the role's own column, so
+// the message keeps the row's whole width.
+const byRuntime = (html) => html.replace(/<span class="player-chip[^"]*">[^<]*<\/span>/,
+  (role) => `<span class="flow-rowname is-role">${role}<small>by the runtime</small></span>`);
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
@@ -1492,7 +1496,7 @@ const facts = {
     // the request lists it: a user message of its own, the heading over the facts with their ids.
     system2: line("system", "You are a helpful assistant."),
     copy: passage("fact 1", FACT),
-    listed: line("user", `${HEADING}\n[1] ${FACT}`).replace('class="flow-line"', 'class="flow-line is-two"'),
+    listed: byRuntime(line("user", `${HEADING}\n[1] ${FACT}`).replace('class="flow-line"', 'class="flow-line is-two"')),
     asked: line("user", "What is a context window?"),
     answer: line("assistant", "The text a model can read at once."),
     notStarted: EMPTY("Not started yet"),
@@ -1501,17 +1505,17 @@ const facts = {
     // follows in parts. The request part 4 takes past the mark ends with the reminder; the batch it brings is saved,
     // the reminder is not. Then older turns become a summary, and the list carries both facts.
     system3: line("system", "You are a helpful assistant."),
-    listed3: several(line("user", `${HEADING}\n[1] ${FACT}`), "two"),
+    listed3: byRuntime(several(line("user", `${HEADING}\n[1] ${FACT}`), "two")),
     euros: line("user", "The July receipts are all in euros."),
     parts: EMPTY("Parts 1 to 3 of the July export, and the answers"),
     part4: line("user", "July export, part 4, 30 lines"),
     part5: line("user", "July export, part 5, 30 lines"),
-    reminder: several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two"),
-    listed4: several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three"),
+    reminder: byRuntime(several(line("user", `${FLUSH_REMINDER[0]}\n${FLUSH_REMINDER[1]} … ${FLUSH_REMINDER[2]}.`), "two")),
+    listed4: byRuntime(several(line("user", `${HEADING}\n[1] ${FACT}\n[2] ${FLUSH_FACT}`), "three")),
     call3: line("assistant", "Tool call: remember"),
     result3: line("tool", '{"id": 2, "text": …}'),
     fact2: passage("fact 2", FLUSH_FACT),
-    summary: several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two"),
+    summary: byRuntime(several(line("user", `${FLUSH_SUMMARY[0]} … ${FLUSH_SUMMARY[1]}\n${FLUSH_SUMMARY[2]}`), "two")),
   },
   stages: [
     {
