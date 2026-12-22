@@ -24,7 +24,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.deepEqual([task.title, rule.title], ["The task and its score", "The rule the model may change"]);
   assert.match(task.text, /10 MB/);
   // The bound is the total size divided by 10 MB, never "sizes over 10 MB".
-  assert.match(task.text, /\*\*score\*\* is the \*\*lower bound\*\*, the total size divided by 10 MB and rounded up, divided by the uploads it used/);
+  assert.match(task.text, /The \*\*lower bound\*\* is the total size ÷ 10 MB, rounded up, and the \*\*score\*\* is that bound ÷ the uploads used/);
   assert.doesNotMatch(task.text, /over 10 MB/);
   assert.match(rule.sub, /the evolve block/);
   assert.match(rule.text, /\*\*first fit\*\*/);
@@ -52,7 +52,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   // note under the rule names no candidate, since none is drawn yet. An evolved program is a candidate on every part
   // of the page a reader sees, never a child.
   assert.match(block("specimen").text,
-    /^Each model request proposes one \*\*candidate\*\*, a diff to a parent’s evolve block, named c1, c2, … in order; the code calls it a child\./);
+    /^Each model request proposes one \*\*candidate\*\*: its parent’s program with one diff to the evolve block\. Candidates are named c1, c2, … in order, and the code calls each a child\./);
   assert.match(block("specimen").text, /The \*\*archive\*\* keeps every candidate the grader kept/);
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts, leadSections("evolve"),
     spec.title, frames.map((frame) => [frame.caption, frame.during ?? ""]),

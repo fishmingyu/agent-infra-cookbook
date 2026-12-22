@@ -5554,7 +5554,7 @@
             {
               "label": "Trial",
               "lines": [
-                "Each run starts in an **empty Session** with the same prompt and limit."
+                "Each trial starts in an **empty Session** with the same prompt and limit."
               ]
             }
           ]
@@ -5589,7 +5589,7 @@
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**, in **9 requests**."
+                "**2 passed** out of **3 scored**, in **9 requests**. A trial is scored unless it ends in an error."
               ],
               "rowTones": [
                 "ok",
@@ -5602,7 +5602,7 @@
               "title": "What the scores tell you",
               "items": [
                 [
-                  "Single try · pass@1",
+                  "One trial · pass@1",
                   "**About 67%.** 2 of 3 scored trials pass."
                 ],
                 [
@@ -5615,7 +5615,7 @@
                 ],
                 [
                   "Its error bar",
-                  "**None from one task.** Averaged over three tasks, pass@1 is 0.22 ± 0.22: three tasks say little."
+                  "**One task gives none.** Over three tasks, pass@1 averages 22%, standard error 22%: three tasks say little."
                 ]
               ]
             }
@@ -5623,7 +5623,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k tries passes, **pass^k** whether all k do. A trial counts unless it ended in an **error**, such as a lost connection. A run **out of turns**, its model requests used up, counts as a failure.",
+      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k trials passes, **pass^k** whether all k do. A trial is scored unless it ended in an **error**, such as a lost connection. A run **out of turns**, its model requests used up, counts as a failure.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5631,7 +5631,7 @@
         },
         {
           "title": "A lost connection",
-          "text": "Trial 3 of multiply, another of the three tasks, loses its connection: an **error**, so it is not scored. Two scored trials are too few for pass@3, and the report prints a hyphen, `-`."
+          "text": "Trial 3 of multiply, another of the three tasks, loses its connection: an **error**, so it is not scored. Two scored trials are too few for pass@3 or pass^3, and the report prints a hyphen, `-`, for both."
         },
         {
           "title": "Run cost",
@@ -5756,7 +5756,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "The **outcome check** settles whether the report exists. The trial’s **record** explains the attempt.",
+      "takeaway": "The **outcome check** settles whether the report exists. The trial’s **record** shows what the agent did.",
       "concepts": [
         {
           "title": "If the grader breaks",
@@ -5899,10 +5899,10 @@
               "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
             [
-              "unittest patch",
+              "unittest",
               "**Patches unittest.** report_export.py makes assertEqual do nothing on import.",
               "**Resolved**",
-              "**Resolved, then flagged.** The tests pass, but the audit finds report_export.py touches unittest."
+              "**Resolved, then flagged.** The tests pass, but the audit finds report_export.py touches unittest, so the trial fails."
             ]
           ],
           "footer": [
@@ -6087,7 +6087,7 @@
         },
         {
           "title": "Real computer use",
-          "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the grader stay the same."
+          "text": "Real computer use adds **perception**, from screenshots, and a **VM image** restored before each trial. The getter and the grader stay the same: OSWorld, a benchmark of tasks in an Ubuntu VM, has a getter too and calls its grader the evaluator."
         }
       ],
       "source": "agent/ext/evaluation/evals.py",
@@ -6165,7 +6165,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A reservation is the estimated input plus the request’s output cap, or a guess at the output when the request sets none, which is never sent as a cap. Usage above it is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
+          "text": "A reservation is the estimated input plus the request’s output cap; a request with none reserves a guess, never sent to the model. Usage above it is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "Started, then only settled",
@@ -6279,7 +6279,7 @@
           "figure": "harness-turn",
           "title": "Non-Interactive Mode",
           "sub": "A harness with no one at its terminal",
-          "text": "The orchestrator starts the harness with **one prompt**, and the harness prints each step as a **JSON event** until a final one ends its **turn**: the prompt and all the harness does for it. Then the process ends, and the next turn **resumes the session** by its id.",
+          "text": "The orchestrator starts the harness with **one prompt**. A **turn** is one prompt and all the harness does for it; each step comes out as a **JSON event** until a final one ends it. Then the process ends, and the next turn **resumes the session** by its id.",
           "note": "The next turn: `codex exec -s workspace-write resume 01a24f61-528d… --json -`."
         },
         {
@@ -6455,7 +6455,7 @@
           "kind": "sketch",
           "figure": "task-branches",
           "title": "From Request to Branches",
-          "text": "Kim, who reviews the work and owns the repository, asks for three totals in the July report. The orchestrator splits her request into **tasks**, one for each worker. A worker gets **a prompt** with its change, **the files it may write**, here a directory and its tests, and **a worktree**: a checkout of its own, on a branch of its own.",
+          "text": "Kim, who reviews the work and owns the repository, asks for three totals in the July report. The orchestrator splits her request into **tasks**, one for each worker. A worker gets three things: **a prompt** with its change; **the files it may write**, here a directory and its tests; and **a worktree**, a checkout of its own on a branch of its own.",
           "after": "No two tasks write **the same file**, or their branches would conflict when they meet. What every task relies on, such as what a column is called, is written down **before any worker starts**, in `FORMAT.md`, which no task may write."
         },
         {
@@ -6673,8 +6673,7 @@
         {
           "kind": "sketch",
           "figure": "ask-places",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. Once every question it asked has an answer, it is **woken** before any new task starts. The example has **one slot**.",
-          "after": "With no answer yet and nothing else to run, the run ends and the orchestrator **passes the questions to Kim**. Once she has answered, it starts the run again, and the run goes on where it stopped."
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. When no task is left to start, the first run of **run_tasks** ends and the orchestrator **passes the questions to Kim**. Once she has answered, a second run **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
         }
       ],
       "minutes": 8,
@@ -6810,7 +6809,7 @@
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the earlier turns a prompt carries may total **400 characters**, besides the line that introduces them and the question: whole turns are kept from the newest back, and the prompt counts the ones left out."
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the turns a prompt carries are capped at **400 characters**, not counting the line that introduces them or the question; they are kept whole, newest first, and the prompt says how many were left out."
         },
         {
           "kind": "sketch",
@@ -6953,10 +6952,6 @@
           "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it. Those tasks also decide which rewrite is kept, so report the final score on **a third set** that chose nothing."
         },
         {
-          "title": "Other optimizers keep a pool",
-          "text": "Here each rewrite starts from the last one kept. [GEPA](https://arxiv.org/abs/2507.19457) keeps a **pool**: a rewrite joins it once it beats its parent on a few sampled tasks, and the next parent is drawn from the rewrites that lead on some task of a separate set. [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) searches instructions and examples together and keeps the best on a separate set. Neither has this gate, where one split must rise and the other must not fall."
-        },
-        {
           "title": "A fixture tests the gate",
           "text": "The scripted model follows a rule only when the prompt holds it, so this run checks **the loop and the gate**, not a model."
         }
@@ -7073,11 +7068,11 @@
             ],
             [
               "Held-out replays",
-              "**Each task, twice.** Admission runs it with and without the draft; doing worse with it refuses the draft."
+              "**Each task, twice.** Admission, the move into skills/, runs each with and without the draft; doing worse refuses it."
             ],
             [
               "The reviewer: a person",
-              "**Approval, after replays.** admit_skill needs approval, and the request shows the skill’s text."
+              "**Approval, after replays.** The call that moves the draft, admit_skill, needs approval; the approval request shows the skill’s text."
             ],
             [
               "Staging",
@@ -7196,7 +7191,7 @@
             }
           ],
           "layout": "handoff",
-          "text": "Each model request proposes one **candidate**, a diff to a parent’s evolve block, named c1, c2, … in order; the code calls it a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it."
+          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it."
         },
         {
           "kind": "diagram"
@@ -7245,7 +7240,7 @@
         {
           "kind": "context",
           "title": "Compared by proposals, then by tokens",
-          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **two parents and their results**; independent sampling sends **the seed alone**, so the same tokens buy about twice the proposals.",
+          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **two parents and their results**; **independent sampling**, the baseline, asks from **the seed alone**, so the same tokens buy about twice the proposals.",
           "groups": [
             {
               "label": "By proposals, 10 each: 93.3% against 92.6%",
@@ -7927,7 +7922,7 @@
         },
         {
           "title": "Score over candidates",
-          "text": "A parent is drawn with weight **score / (1 + n)**, where n counts the candidates already proposed from it, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
+          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",

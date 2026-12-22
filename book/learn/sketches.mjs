@@ -120,7 +120,8 @@ const harnessTurn = () => `<div class="sk-turns">
 // as a sign where it ended, and what the orchestrator may do next. `run` is how far the bar reaches, in hundredths.
 const ENDS = [
   ["completed", 72, "ok", "check", "a final event reports **success**", "Use the answer."],
-  ["failed", 54, "bad", "cross", "a final event reports **an error**", "Read the error, then resume the session or stop."],
+  ["failed", 54, "bad", "cross", "a final event reports **an error**, or the process cannot start",
+    "Read the error, then resume the session or stop."],
   ["interrupted", 40, "held", "stop", "**the orchestrator stops it**: an interrupt, a time limit",
     "Resume the session and ask what was done."],
   ["exited", 62, "none", "", "the process ends with **no final event**", "Count the work as not done, whatever the exit code."],
@@ -317,16 +318,19 @@ export const HELD = ROWS.reduce((sum, row) => sum + row.amount, 0);
 const amount = (value) => String(value).replace("-", "−");
 const verdict = (ok, words) => `<span class="sk-verdict-chip is-${ok ? "ok" : "bad"}">${icon(ok ? "check" : "cross", 12)}${words}</span>`;
 // The rows and each branch's total, and under them what the merged check finds, outside the box that scrolls the rows
-// on a narrow page.
+// on a narrow page. Both rows the merged check trips on are marked (the stylesheet's is-twice): the hotel breakfast,
+// counted twice, and the refund, which the total of its kind leaves out, said in that total's column.
+const miscounted = (row) => row.counted.length !== 1;
 const aloneTogether = () => [`<div class="sk-rows" style="--totals:${CANDIDATES.length}">
   <span class="sk-head">A row of July</span><span class="sk-head is-number">Amount</span>
   ${CANDIDATES.map((name) => `<span class="sk-rows-branch">${icon("branch", 14)}<b>${name}</b></span>`).join("")}
   <span class="sk-rows-alone"><span>${emphasis("`check.py` on the branch alone")}</span></span><span></span>
   ${CANDIDATES.map(() => `<span class="sk-rows-cell">${verdict(true, "passes")}</span>`).join("")}
-  ${ROWS.map((row) => `<span class="sk-rows-note${row.counted.length > 1 ? " is-twice" : ""}">${escape(row.note)}</span>
-    <span class="sk-rows-amount${row.counted.length > 1 ? " is-twice" : ""}">${amount(row.amount)}</span>
-    ${CANDIDATES.map((name) => `<span class="sk-rows-cell${row.counted.length > 1 ? " is-twice" : ""}">${
-      row.counted.includes(kindOf(name)) ? `<i class="sk-counts"></i>` : ""}</span>`).join("")}`).join("")}
+  ${ROWS.map((row) => `<span class="sk-rows-note${miscounted(row) ? " is-twice" : ""}">${escape(row.note)}</span>
+    <span class="sk-rows-amount${miscounted(row) ? " is-twice" : ""}">${amount(row.amount)}</span>
+    ${CANDIDATES.map((name) => `<span class="sk-rows-cell${miscounted(row) ? " is-twice" : ""}">${
+      row.counted.includes(kindOf(name)) ? `<i class="sk-counts"></i>`
+        : !row.counted.length && kindOf(name) === row.kind ? verdict(false, "left out") : ""}</span>`).join("")}`).join("")}
   <span class="sk-rows-sum">The total it returns</span><span></span>
   ${CANDIDATES.map((name) => `<span class="sk-rows-cell is-sum">${amount(totalOf(name))}</span>`).join("")}</div>`,
   `<div class="sk-rows-merged" style="--totals:${CANDIDATES.length}">

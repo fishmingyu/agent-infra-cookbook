@@ -54,7 +54,7 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   figure.forEach(([reserve, held, spentAs], n) => {
     const row = rows[n];
     assert.equal(thing(reserve), `reserve ${row.reserved}`, reserve);
-    assert.equal(thing(held), `${row.label} · ${row.reserved} held`, held);
+    assert.equal(thing(held), `${row.label} · ${row.reserved} reserved`, held);
     assert.ok(thing(spentAs).startsWith(`${row.label} · ${row.spent} spent`), spentAs);
   });
   // The last row was settled by the host, from the provider's records, and the stream had reported a lower bound.
@@ -104,7 +104,7 @@ test("the budget's notes say when the ledger refuses, and its numbers stay level
   assert.match(read("agent/ext/evaluation/budget.py"), /if tokens > state\['available'\] or state\['overrun'\]:/);
   // A label short enough to share a phone's row; and there each name and value are two rows of the grid the numbers
   // share, so two in a row stand level under names of one line or two.
-  assert.ok(flowMarkup("budget").includes("<span>Held in flight</span>"));
+  assert.ok(flowMarkup("budget").includes("<span>Reserved</span>"));
   assert.match(read("book/learn/tools-walkthrough.css"),
     /@media \(max-width: 600px\) \{\n[^}]*\}\n {2}\.flow-metric \{ grid-row: span 2; grid-template-rows: subgrid; \}/);
 });
@@ -123,7 +123,7 @@ test("the budget figure starts each hold before its request goes out, and says w
   const thing = said("budget");
   for (const [active, request, label] of [["pActive", "pRequest", "parent · 120"], ["aActive", "aRequest", "child a · 520"],
     ["bActive", "bRequest", "child b · 520"], ["sActive", "sRequest", "parent · 120"]]) {
-    assert.equal(thing(active), `${label} held · started`);
+    assert.equal(thing(active), `${label} reserved · started`);
     const sent = run.find((state) => state.things[request].show);
     assert.ok(sent.things[active].show, `${request} goes out while ${active} is drawn`);
   }

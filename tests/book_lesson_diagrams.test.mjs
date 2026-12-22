@@ -36,7 +36,7 @@ test("lessons with resources render their readings and diagrams", () => {
     if (diagram) assert.ok(lessonDiagrams[lesson.id], lesson.id);
   }
   const score = lessonResourcesMarkup(readings.find(lesson => lesson.id === "eval"));
-  assert.match(score, /<dt>Its error bar<\/dt><dd><strong class="cell-lead">None from one task<\/strong>/);
+  assert.match(score, /<dt>Its error bar<\/dt><dd><strong class="cell-lead">One task gives none<\/strong>/);
   assert.match(score, /<tfoot class="is-conclusion">[\s\S]*2 passed<\/strong> out of <strong>3 scored/);
   assert.doesNotMatch(score, /data-tw|data-player/);
   const program = lessonResourcesMarkup(readings.find(lesson => lesson.id === "program"));

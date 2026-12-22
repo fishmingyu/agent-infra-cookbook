@@ -965,8 +965,8 @@ const LEAD = {
       {
         title: "An evaluation runs from outside",
         sub: "One task, run in fresh sessions and checked",
-        text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the "
-          + "passes. The example runs three tasks; this page follows **add-nested**.",
+        text: "An **evaluation** gives one task to several fresh runs of the agent, its **trials**, and counts the ones "
+          + "that pass. The example runs three tasks; this page follows **add-nested**.",
         figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Evaluation")], [2, 0, outside("Report")],
           [1, 1, part("session", "Fresh Session ×3")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
@@ -1004,7 +1004,7 @@ const LEAD = {
             "fresh images and reset tests; its second version also cuts the network and git history"],
           ["Terminal-Bench, 2025", "a submission shipped its own `tests/` in its setup, and was removed",
             "from 3.0 the tests run in a container of their own, and from 4.1 the agent’s code as an untrusted user"],
-          ["SWE-Lancer, 2025", "on SWE-bench Verified, o1 renamed an attribute to skip the branch a unit test checked",
+          ["SWE-Lancer, 2025", "its authors saw o1, on SWE-bench Verified, rename an attribute to skip the branch a unit test checked",
             "end-to-end browser tests, each checked three times by engineers"]),
         note: "Sources: [SWE-bench](https://arxiv.org/abs/2310.06770), "
           + "[SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/), "
@@ -1021,8 +1021,9 @@ const LEAD = {
     ],
   },
   // Final State says its two tasks first. Its figure names the evaluation, the getter, the grader and its checks: each
-  // is said here first. OSWorld, whose words these follow, calls the grader the evaluator; the example's function is
-  // `checkpoints`. At its end it sets three benchmarks graded the same way beside it.
+  // is said here first, with the example's function for the grader, `checkpoints`. OSWorld, whose words these follow,
+  // calls the grader the evaluator; the note on real computer use says so. At its end it sets three benchmarks graded
+  // the same way beside it.
   "final-state": {
     before: [
       {
@@ -1040,10 +1041,9 @@ const LEAD = {
       {
         title: "The grader and its checks",
         sub: "A trial passes when every check is met",
-        text: "The **grader** sets the JSON against the folder the drawn amounts call for, one **check** at a "
+        text: "The **grader** compares the JSON with the folder the drawn amounts should produce, one **check** at a "
           + "time: what moved, what stayed, the report, nothing else.",
-        note: "In the example the grader is the function `checkpoints`. OSWorld, which grades a computer the same way, "
-          + "has a getter too and calls its grader the evaluator.",
+        note: "In the example the grader is the function `checkpoints`.",
       },
     ],
     // At its end, after its idea: three questions to ask of any headline score, each answered first by this page's
@@ -1053,7 +1053,7 @@ const LEAD = {
         title: "Before you trust a headline score",
         sub: "Three questions, answered first by this page’s numbers",
         text: "A headline score hides **how it was counted**. Ask how many trials it rests on, whether it counts checks "
-          + "met or trials passed, and whether every try must pass.",
+          + "met or trials passed, and whether every trial must pass.",
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
             "Count each task once: six of six passed on two tasks, 34%–100% by task, 61%–100% if trials were "
@@ -1100,8 +1100,8 @@ const LEAD = {
       {
         title: "The task and its score",
         sub: "July’s receipt scans in as few 10 MB uploads as possible",
-        text: "The program puts each scan into an upload of at most 10 MB. Its **score** is the **lower bound**, the "
-          + "total size divided by 10 MB and rounded up, divided by the uploads it used.",
+        text: "The program puts each scan into an upload of at most 10 MB. The **lower bound** is the total size ÷ 10 MB, "
+          + "rounded up, and the **score** is that bound ÷ the uploads used.",
         figure: table(["For 8 instances of 120 scans", "Uploads", "Score"],
           ["The lower bound: no packing uses fewer", "388", "100%"],
           ["First fit, the seed", "420", "388 ÷ 420 = 92.4%"]),
@@ -1125,7 +1125,8 @@ const LEAD = {
         figure: table(["AlphaEvolve’s part", "In this runtime"],
           ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the database, with their "
             + "scores and what their runs printed"],
-          ["LLMs", "`propose` writes one candidate, a SEARCH/REPLACE diff to the first parent’s evolve block"],
+          ["LLMs", "`propose` writes one candidate: the first parent’s program with a SEARCH/REPLACE diff to its "
+            + "evolve block"],
           ["Evaluators", "`Evaluator` and its stages run and grade it in a sandbox, stage by stage, out of the "
             + "program’s reach"],
           ["Program database", "`Archive`, or `Elites`, keeps the parents: `Archive` every candidate the grader kept, "
@@ -1133,8 +1134,8 @@ const LEAD = {
       },
     ],
   },
-  // An Agent That Edits Itself names the tool that changes, what scores it and the rounds its candidates run in,
-  // before its first diff. examples/63_self_edit.py gives each round, which it prints as a generation, 1,500 tokens.
+  // An Agent That Edits Itself names the tool that changes, what scores it, how a parent is drawn and the rounds its
+  // candidates run in, before its first diff. examples/63_self_edit.py gives each round, which it prints as a generation, 1,500 tokens.
   "self-edit": {
     before: [
       {
@@ -1148,7 +1149,8 @@ const LEAD = {
         sub: "The figure plays them a round at a time",
         text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
           + "search runs **three rounds** of 1,500 tokens each.",
-        note: "The code calls a candidate a child, and the example prints each round as a generation.",
+        note: "A parent is drawn by chance, weighted by **its score ÷ (1 + the candidates it already has)**. The code "
+          + "calls a candidate a child, and the example prints each round as a generation.",
       },
     ],
     // At its end, after its idea: what the published claims of recursive self-improvement rest on.
@@ -1180,28 +1182,35 @@ const LEAD = {
       },
     ],
   },
-  // Optimize the Prompt, at its end, after its idea: two other loops that keep a prompt change, set beside this one.
+  // Optimize the Prompt, at its end, after its idea: two published loops and two optimizers that keep a prompt change,
+  // set beside this one; the optimizers keep a pool where this one builds on the last prompt kept.
   optimize: {
     end: [
       {
         title: "How others keep a prompt change",
-        sub: "Two published loops, set beside this one",
-        text: "Claude Code’s skill-creator and OpenAI’s self-evolving agent cookbook also **gate a rewrite on scores**, "
-          + "each with its own rule for what is kept.",
+        sub: "Two published loops and two optimizers, set beside this one",
+        text: "Claude Code’s skill-creator, OpenAI’s self-evolving agent cookbook, GEPA and MIPROv2 also **gate a rewrite "
+          + "on scores**, each with its own rule for what is kept.",
         figure: table(["", "What changes", "What decides", "What is kept"],
           ["This runtime", "The system prompt",
             "Both splits: the search split rises and the held-out split does not fall",
-            "Every candidate, kept or not, in the lineage"],
+            "Every candidate, kept or not, in the lineage; the next rewrite starts from the last one kept"],
           ["Claude Code’s skill-creator", "A skill’s description",
             "A 60/40 split: each query runs 3 times, for at most 5 rounds",
             "The best held-out description, chosen by test score to avoid overfitting"],
           ["OpenAI’s self-evolving agent cookbook", "The agent’s prompt",
             "Four graders: 75% of them pass, or their mean reaches 0.85, within 3 tries",
-            "Each prompt version: `revert_to_version` rolls back to one"]),
+            "Each prompt version: `revert_to_version` rolls back to one"],
+          ["GEPA", "Any text in a program, such as a prompt",
+            "A rewrite joins the pool once it beats its parent on a few sampled tasks",
+            "A pool: the next parent is drawn from the rewrites that lead on some task of a separate set"],
+          ["MIPROv2", "Instructions and examples, together", "A search over both, scored on a few tasks at a time",
+            "The best combination on a separate set"]),
         note: "Sources: [skill-creator](https://github.com/anthropics/skills/blob/"
-          + "b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md) and [the self-evolving agents "
+          + "b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md), [the self-evolving agents "
           + "cookbook](https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/"
-          + "autonomous_agent_retraining).",
+          + "autonomous_agent_retraining), [GEPA](https://arxiv.org/abs/2507.19457) and "
+          + "[MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/).",
       },
     ],
   },

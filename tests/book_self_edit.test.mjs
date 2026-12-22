@@ -82,7 +82,10 @@ test("each generation spends its own allowance, and the lineage frame follows th
   assert.equal(GENERATIONS.length, 3);
   assert.ok(rounds.text.includes(`**three rounds** of ${ALLOWANCE.toLocaleString("en")} tokens each`));
   assert.ok(rounds.text.includes("**candidate**"));
-  assert.equal(rounds.note, "The code calls a candidate a child, and the example prints each round as a generation.");
+  // The note says how a parent is drawn, as Archive.choose weighs it, before the first frame that leans on it.
+  assert.match(rounds.note, /^A parent is drawn by chance, weighted by \*\*its score ÷ \(1 \+ the candidates it already has\)\*\*\. /);
+  assert.match(readFileSync(new URL("../agent/ext/improve/evolve.py", import.meta.url), "utf8"), /drawn one after another with weight score \/ \(1 \+ children\)/);
+  assert.ok(rounds.note.endsWith("The code calls a candidate a child, and the example prints each round as a generation."));
   assert.ok(GENERATIONS[0].children.some((child) => child.id === "c2" && child.from === "c1"));
   // An evolved version is a candidate wherever the reader sees it, and a round is never a generation, but in the note.
   const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts,
