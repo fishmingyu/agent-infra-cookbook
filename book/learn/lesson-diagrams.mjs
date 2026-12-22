@@ -167,22 +167,33 @@ function cellStatuses(diagram) {
   return statuses;
 }
 
+// How wide each bar's status pill is, in its full form, with each words its frames give it. A hidden copy of the pill
+// stands beside it for each, every copy written before any is read, so the page lays out once for every bar.
+function statusWidths(bars, statuses) {
+  const copies = bars.map(bar => {
+    const pill = bar.querySelector(".diagram-status > span");
+    return [...statuses.get(bar.dataset.cell)].map(words => {
+      const copy = document.createElement("span");
+      copy.textContent = words;
+      copy.style.cssText = "position: absolute; left: 0; top: 0; visibility: hidden";
+      pill.after(copy);
+      return copy;
+    });
+  });
+  const widths = copies.map(list => list.map(copy => copy.offsetWidth));
+  for (const copy of copies.flat()) copy.remove();
+  return widths;
+}
+
 // The same, measured on the scene as it is drawn: each bar's name, with its mark, and each status its frames give it.
 function scheduleUnit(canvas, diagram) {
-  const statuses = cellStatuses(diagram);
-  const bars = [...canvas.querySelectorAll(".schedule-bar")].map(bar => {
+  const nodes = [...canvas.querySelectorAll(".schedule-bar")];
+  const widths = statusWidths(nodes, cellStatuses(diagram));
+  const bars = nodes.map((bar, at) => {
     const cell = diagram.cells.find(item => item.id === bar.dataset.cell);
     const style = getComputedStyle(bar);
     const name = bar.querySelector(".diagram-name"), label = name.querySelector(".diagram-label");
-    const pill = bar.querySelector(".diagram-status > span");
-    const [text, narrowed] = [pill.textContent, pill.className];
-    pill.className = "";
-    let status = 0;
-    for (const words of statuses.get(cell.id)) {
-      pill.textContent = words;
-      status = Math.max(status, pill.offsetWidth);
-    }
-    [pill.textContent, pill.className] = [text, narrowed];
+    const status = Math.max(0, ...widths[at]);
     // Measured on the screen, since a wide bar's name is pinned (sticky), and so the label's offsetParent.
     const named = label.scrollWidth + label.getBoundingClientRect().left - name.getBoundingClientRect().left;
     const content = style.display === "flex" ? named + parseFloat(style.columnGap || 0) + status : Math.max(named, status);
@@ -280,37 +291,36 @@ export function mountLessonDiagram(root, id) {
   };
   // A bar wider than what the scene shows, as Evolve's archive is on a phone, keeps its words in view while the scene
   // scrolls under them (`.is-wide`, lesson-diagrams.css), so they show wherever the clock stands.
-  function fit(cell) {
-    cell.classList.toggle("is-wide",
-      cell.getBoundingClientRect().width > el.querySelector(".lesson-diagram-scroll").clientWidth);
-    const label = cell.querySelector(".diagram-label");
-    label.classList.remove("is-unnamed");
-    if (label.scrollWidth > label.clientWidth + 0.5) label.classList.add("is-unnamed");
-    const status = cell.querySelector(".diagram-status > span");
-    status.classList.remove("is-tight", "is-dot");
-    if (!status.textContent) return;
-    const space = room(cell);
-    if (tight) status.className = "is-tight";
+  // Every bar is read, then every bar written, step by step, so fitting the bars lays the page out a few times in all
+  // rather than a few times for each bar.
+  function fit(cells) {
+    if (!cells.length) return;
+    const shown = el.querySelector(".lesson-diagram-scroll").clientWidth;
+    const labelOf = cell => cell.querySelector(".diagram-label"), pillOf = cell => cell.querySelector(".diagram-status > span");
+    const wide = cells.map(cell => cell.getBoundingClientRect().width > shown);
+    cells.forEach((cell, at) => {
+      cell.classList.toggle("is-wide", wide[at]);
+      labelOf(cell).classList.remove("is-unnamed");
+      pillOf(cell).classList.remove("is-tight", "is-dot");
+    });
+    const unnamed = cells.map(cell => labelOf(cell).scrollWidth > labelOf(cell).clientWidth + 0.5);
+    cells.forEach((cell, at) => { if (unnamed[at]) labelOf(cell).classList.add("is-unnamed"); });
+    let pending = cells.filter(cell => pillOf(cell).textContent);
+    const space = new Map(pending.map(cell => [cell, room(cell)]));
+    if (tight) for (const cell of pending) pillOf(cell).className = "is-tight";
     for (const narrower of ["is-tight", "is-dot"]) {
-      if (status.offsetWidth <= space) return;
-      status.className = narrower;
+      pending = pending.filter(cell => pillOf(cell).offsetWidth > space.get(cell));
+      for (const cell of pending) pillOf(cell).className = narrower;
     }
   }
   const bars = [...cellNodes.values()].filter(cell => cell.classList.contains("schedule-bar"));
   const statuses = cellStatuses(diagram);
   let tight = false;
   function measureTight() {
-    tight = bars.some(bar => {
-      const pill = bar.querySelector(".diagram-status > span");
-      const [text, narrowed] = [pill.textContent, pill.className];
-      pill.className = "";
+    const widths = statusWidths(bars, statuses);
+    tight = bars.some((bar, at) => {
       const space = room(bar);
-      const wide = [...statuses.get(bar.dataset.cell)].some(words => {
-        pill.textContent = words;
-        return pill.offsetWidth > space;
-      });
-      [pill.textContent, pill.className] = [text, narrowed];
-      return wide;
+      return widths[at].some(width => width > space);
     });
   }
 
@@ -332,6 +342,7 @@ export function mountLessonDiagram(root, id) {
     canvas.dataset.frame = position;
     canvas.dataset.stage = stage;
     announceStage(el, plan.stages[stage].name);
+    const fitting = [];
     for (const [key, cell] of cellNodes) {
       const { status, tone, detail, elapsed, coverage } = cells[key];
       cell.dataset.tone = tone;
@@ -345,9 +356,10 @@ export function mountLessonDiagram(root, id) {
       if (description.textContent !== detail) description.textContent = detail;
       if (cell.classList.contains("schedule-bar")) {
         cell.title = [cell.querySelector(".diagram-label").textContent, status].filter(Boolean).join(" · ");
-        fit(cell);
+        fitting.push(cell);
       }
     }
+    fit(fitting);
     linkNodes.forEach((node, index) => {
       const active = links.includes(index);
       // In a figure that grows, a line stands only once both its ends do, and one to a refused end is a failure's.
@@ -781,7 +793,7 @@ export function mountLessonDiagram(root, id) {
     if (canvas.clientWidth === fittedWidth) return;
     fittedWidth = canvas.clientWidth;
     measureTight();
-    bars.forEach(fit);
+    fit(bars);
   });
   if (bars.length) refit.observe(canvas);
   if (linkNodes.length) {

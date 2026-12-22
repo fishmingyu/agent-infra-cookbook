@@ -658,8 +658,8 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   // A bar wider than the view, as Evolve's archive is, keeps its name and status pinned just inside the view's left
   // edge, so "Best so far · c5 · 93.3%" shows wherever the clock stands; the clock leaves it out, and a pill sent to or
   // from it goes straight across the rows, never to a part of it out of view (R5-S1).
-  assert.match(diagrams, new RegExp(String.raw`cell\.classList\.toggle\("is-wide",\n\s+cell\.getBoundingClientRect\(\)`
-    + String.raw`\.width > el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth\);`));
+  assert.match(diagrams, new RegExp(String.raw`const shown = el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth;`
+    + String.raw`[\s\S]*?cell\.getBoundingClientRect\(\)\.width > shown[\s\S]*?cell\.classList\.toggle\("is-wide", wide\[at\]\);`));
   assert.match(diagrams,
     /\.filter\(cell => cell\?\.classList\.contains\("schedule-bar"\) && !cell\.classList\.contains\("is-wide"\)/);
   assert.match(rule(read("lesson-diagrams.css"), ".schedule-bar.is-wide > :is(.diagram-name, .diagram-status)"),
