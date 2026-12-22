@@ -188,13 +188,21 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
     ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
   assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
-  // The notes name the one input a running turn hears, and say why a tick always runs a turn while a child's wake
-  // may run nothing, as the runner's docstrings do.
+  // The note says that a running turn hears a child that finishes, since the loop reads the agent's inbox, and why a
+  // tick always runs a turn while that child's wake runs nothing, as the runner's docstrings do.
   const notes = Object.fromEntries(lesson.concepts.map(({ title, text }) => [title, text]));
-  assert.match(notes["The one input a turn hears"], /the loop reads the inbox before each request/);
+  const midTurn = notes["A child that finishes mid-turn"];
+  assert.match(midTurn, /since the loop reads the agent’s inbox before each request/);
   assert.match(source, /and by the loop before each request of the run/);
-  assert.match(notes["A tick always runs a turn"], /time for the scheduled check, so it \*\*always runs a turn\*\*/);
+  assert.match(midTurn, /finds nothing new and \*\*runs no turn\*\*/);
+  assert.match(midTurn, /A tick \*\*always runs one\*\*, since it says it is time for the scheduled check\./);
   assert.match(source, /TICK = "It is time for the scheduled check\."/);
   assert.match(source, /A wake with nothing to\s+tell, such as a finished child whose report the last run already read, runs nothing\./);
   assert.ok(table.footer[1].includes(ARTICLE) && lesson.reading.some(({ href }) => href === ARTICLE));
+  // Only a wake with text is stored as a notice: a finished child's event has none, as its answer is in the inbox.
+  const wakes = lesson.resources.find((block) => block.kind === "terms");
+  assert.match(wakes.text, /^A tick, or an event with text, is stored as a \*\*notice\*\*/);
+  assert.match(wakes.text, /A finished child’s event has no text/);
+  assert.match(source, /for event in events if event\.text\]/);
+  assert.match(read("examples/57_always_on.py"), /wakes stored in the session/);
 });

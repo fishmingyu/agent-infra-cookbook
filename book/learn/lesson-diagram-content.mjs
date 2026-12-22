@@ -388,7 +388,7 @@ export const lessonDiagrams = {
           compare: state("Waiting for inputs", "quiet"),
         })),
       stage("Date Checks",
-        frame("A’s export stops on **August 31**, so its check fails. The empty September slot shows what it missed.", {
+        frame("A’s read succeeds, but its export stops on **August 31**, so **its check fails**.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
         frame("B reaches **September 30** and passes. Only one input is verified.", {
@@ -400,7 +400,7 @@ export const lessonDiagrams = {
           compare: state("Refused", "bad", "dependencies are not verified"),
         }, { links: [1] })),
       stage("Refresh",
-        frame("Revising A resets A and the comparison. **B’s verified read stands**, so B is not read again.", {
+        frame("The model revises A to read a fresh export, which resets A and the comparison. **B’s verified read stands**.", {
           "source-a": { ...state("Pending", "quiet", "Revised: a fresh export"), coverage: 0 },
           compare: state("Waiting for Source A", "quiet", ""),
         }, { links: [1], during: "**Revising A**" })),
@@ -721,7 +721,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: 13,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"],
-    axis: "Time Units",
+    axis: "Time",
     rows: [row("Model"), row("Tools", "tools"), row("Steering"), row("Follow-Up")],
     cells: [
       bar("request-1", 0, 0, 2, "Request 1"),
@@ -802,7 +802,7 @@ export const lessonDiagrams = {
           "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
         }, { time: 2, during: "Turn 1 **starts the receipt reader**." })),
       stage("Child Done",
-        frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the inbox.", {
+        frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the agent’s inbox.", {
           reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
         }, { time: 4, during: "The agent **sleeps** while the receipt reader works.", transfers: [move("reader", "turn-2", "Answer")] })),
       stage("Mid-Run Event",

@@ -129,7 +129,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
 });
 
 test("the Session gets a call only with its result, which is why the journal is what a new process reads", () => {
-  const terms = lesson("durable").resources.find((block) => block.title === "Where the order is recorded");
+  const terms = lesson("durable").resources.find((block) => block.title === "What each place knows after a crash");
   const [session, journal] = terms.items.map(([, meaning]) => meaning);
   assert.match(session, /A call enters only with its result, once the batch ends/);
   assert.match(journal, /Each call is saved before it runs/);

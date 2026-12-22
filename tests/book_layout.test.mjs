@@ -470,8 +470,8 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   // off from the Workspace, "the code, its tests", which a phone never showed (R7-C2): the view starts there and goes
   // with the line to the shell. The search of the saved log sets off from the Workspace too.
   for (const [to, caption] of [[3, "The tests import the code, and one fails."],
-    [11, "The search reads the saved log, and the row is there."], [15, "The test needs 2 seconds."],
-    [20, "The test passes after 2 seconds."]]) {
+    [13, "The search reads the saved log, and the row is there."], [17, "The test needs 2 seconds."],
+    [22, "The test passes after 2 seconds."]]) {
     const { offsets } = flowTimeline("commands");
     const stage = offsets.findLastIndex((offset) => offset <= to);
     assert.equal(flowState("commands", stage, to - offsets[stage]).caption, caption);

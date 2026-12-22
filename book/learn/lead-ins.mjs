@@ -998,7 +998,27 @@ const LEAD = {
           { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "wake notices", back: "history" },
           { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
         note: "These are the parts of Anthropic’s [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents): "
-          + "an event inbox, timers, memory, permissions and an outbox. The table under the figure says where each one is in this runtime.",
+          + "an event inbox that one worker reads at a time, timers, memory, permissions and an outbox. The table under the "
+          + "figure says where each one is in this runtime.",
+      },
+    ],
+    // After the idea to keep: how three other products wake an agent with no one at the keyboard, and what they do
+    // with a run that comes due during a turn. The reading list links each one's page.
+    end: [
+      {
+        title: "With no one at the keyboard",
+        sub: "How three other products run an agent on a schedule",
+        text: "Each wakes an agent **on a schedule** and keeps **one conversation**. They differ on a run that comes due "
+          + "**during a turn**.",
+        figure: table(["", "Wakes it", "Conversation", "Due during a turn"],
+          ["This runtime", "ticks, and events from `put()` or a finished child", "one Session, kept between turns",
+            "waits for the next turn"],
+          ["Claude Code /loop", "a cron schedule, in an open session", "the same session",
+            "runs once the current turn ends; missed runs fire once"],
+          ["ChatGPT scheduled tasks", "a schedule; on the web and mobile, a Gmail, Slack or GitHub event too",
+            "the same chat, or a new chat each run", "not stated; matching events close together may make one run"],
+          ["LangSmith Agent Server", "a cron job, or a run that code sends", "one thread, or a new thread each run",
+            "queued (`enqueue`) unless set to `reject`, `interrupt` or `rollback`"]),
       },
     ],
   },
@@ -1123,7 +1143,8 @@ const LEAD = {
       {
         title: "Records in one process",
         sub: "What a run keeps about itself",
-        text: "A run’s records describe **one process**. A child run in another process, or a process started again after a crash, has **no memory** of who called it.",
+        text: "A run’s records describe **one process**. A child in another process, or one started again after a crash, "
+          + "forgets who called it, so a task’s pieces **cannot be read as one**.",
       },
       {
         title: "Span",
@@ -1135,6 +1156,8 @@ const LEAD = {
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
+        note: "A **child.activation** is one run of a child in one process; a **model.attempt** is one try at one "
+          + "model request.",
       },
       // The figure's host recovers the child's input before a new process runs it: both words are said here first.
       {
@@ -1167,6 +1190,8 @@ const LEAD = {
             ["", 120, "assistant"]], { window: false, note: "1,470 tokens" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["tool", "tool result"],
             ["assistant", "the model’s tool call"])}`,
+        note: "Each bar is the size of the next request after that step. Sizes are illustrative; the example prints "
+          + "none, and the figure below edits a 15-line file.",
       },
       {
         title: "Edit by exact text",
@@ -1207,12 +1232,14 @@ const LEAD = {
           ["After two quiet runs", [["", 1000, "system"], ["", 400, "user"], ["", 300, "tool"], ["", 50, "tool"]],
             { window: false, note: "1,750 tokens" }])}
           ${legend(["system", "system prompt, tool definitions"], ["user", "task and edits"], ["tool", "test output"])}`,
+        note: "Sizes are illustrative; the example prints none.",
       },
     ],
     after: [
       // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
-      // callback lets the test command alone run and nothing enforces the read-only policy.
-      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without either they run **as they are**, and the one command you approve could write any file." },
+      // callback, standing in for a person, lets the test command alone run and nothing enforces the read-only policy.
+      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without one, a callback standing in "
+          + "for you approves **only the test command**, which could write any file." },
     ],
   },
   commands: {
@@ -1236,7 +1263,9 @@ const LEAD = {
     before: [
       {
         title: "A way back for files",
-        text: "A fork goes back in the conversation; a **checkpoint** goes back in the files. It opens when your message arrives and saves each file **before its first change**, as it was then.",
+        sub: "Ada uses the agent; a checkpoint lets her undo what it wrote",
+        text: "A fork goes back in the conversation; a **checkpoint** goes back in the files. The app opens one when "
+          + "Ada’s message arrives, and it saves each file **before its first change**.",
       },
     ],
     after: [
@@ -1245,18 +1274,41 @@ const LEAD = {
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",
-        text: "A file that only a **command** or **you** changed is not saved. A restore leaves it as it is.",
+        text: "A file that only a **command** or **Ada** changed is not saved. A restore leaves it as it is.",
       },
     ],
   },
-  // Workspace Layers opens on what examples/59_workspace_layers.py's second run leaves: the fix in a copy, the
-  // workspace's report as it was, and the diff its reviewer reads first, who is named here before the specimen does.
+  // Workspace Layers opens on examples/59_workspace_layers.py's first run, the reason to review: told to make the
+  // report add up, the model deletes Lena's row, the diff shows it, and Kim, named here, discards it. The specimen then
+  // shows the second run's fix, which she commits. After the idea to keep, the other ways agents keep changes apart.
   layers: {
     before: [
       {
         title: "A change that waits for review",
-        text: "The report’s total leaves out Lena’s 310, and **edit_file** wrote the fix to a copy outside the "
-          + "workspace. Kim, who reviews the repository’s changes, reads **the diff** first.",
+        sub: "The first fix deletes a row, and the workspace never sees it",
+        text: "Told to make the July report add up, the model **deleted Lena’s row**. edit_file wrote that to a copy "
+          + "outside the workspace, so Kim, who reviews changes, **discarded** it.",
+        figure: doc("The diff Kim reads", "july_report.csv modified", ["-Lena,travel,310", "listed"]),
+        note: "**discard()** drops the copy, and the workspace’s report keeps every row.",
+      },
+    ],
+    end: [
+      {
+        title: "Other ways to keep changes apart",
+        sub: "What each one covers, and who uses it",
+        text: "Checkpoints and layers cover **the file tools** only. A shadow repository, a worktree or a machine "
+          + "snapshot also covers **commands**.",
+        figure: table(["Way", "Who uses it", "What it covers"],
+          ["Copy each file before it changes", "checkpoints here, Claude Code",
+            "the file tools’ changes; a file only a command changed is not saved"],
+          ["An upper layer", "this lesson, overlayfs, container images, AgentFS",
+            "the file tools’ changes, shown as a diff first; commands see the workspace"],
+          ["A shadow git repository", "Cline", "every file, saved after each tool use, a command’s changes too"],
+          ["A worktree for each session", "Claude Code, Codex, Cursor",
+            "a whole checkout, commands included; its dependencies and .env must be set up"],
+          ["Files in the agent’s state", "LangChain Deep Agents", "the agent’s own files, which never reach the disk"],
+          ["A machine snapshot", "Firecracker, E2B, Modal", "the whole machine: its disk, memory and running processes"]),
+        note: "The full chapter, under Go deeper, links each one.",
       },
     ],
   },
