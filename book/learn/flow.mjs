@@ -104,11 +104,13 @@ const hooks = {
         { caption: "The hook adds a line to the system prompt.", request: { is: "has-line" }, gate: "hooks" },
         { caption: "The request goes on to Model Client.", request: { at: [AHEAD, LANE.request] } },
         { caption: "Model Client sends it, and the model reads the added line.", request: hidden(AWAY, LANE.request) },
-        // The model answers, and the card goes home unseen. The next request is built again from what is stored: the
-        // line is not in it until the hook adds it again.
-        { caption: "The model replies with two tool calls, and Loop runs them.", gate: "model",
-          request: { ...hidden(HOME, LANE.request), is: "is-second" } },
-        { caption: "Loop builds the next request, without that line.", request: { show: true } },
+        // The model answers: the reply, with its two calls, is in the loop, where the next place starts. The request
+        // card goes home unseen. The next request is built again from what is stored: the line is not in it until the
+        // hook adds it again.
+        { caption: "The model replies with two tool calls.", gate: "model",
+          request: { ...hidden(HOME, LANE.request), is: "is-second" }, reply: { at: [HOME, LANE.response], show: true } },
+        { caption: "Loop builds the next request, without that line.", request: { show: true },
+          reply: hidden(HOME, LANE.response) },
         { caption: "Like every request, it passes the hook before it is sent.", request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
         { caption: "It goes on to Model Client with the line, as the first did.",
@@ -292,7 +294,7 @@ const safety = {
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { caption: "The call reaches Approval, inside Tools, before anything runs.",
           plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "No other control limits a command, so run_command asks about every call.", gate: "approval" },
+        { caption: "With no sandbox around it, run_command asks about every call.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the call is rejected.", plain: { is: "is-stopped" },
@@ -337,7 +339,7 @@ const capabilities = {
       frames: [
         { caption: "The app knows the run is for Ada, the user.", ...atRest(BOTH, PERMISSION_THINGS),
           rule: hidden(DOOR.permissions, 31) },
-        { caption: "It says what this user may run.", rule: { at: [259, 31], show: true } },
+        { caption: "Its rule for Ada: run_command may start only sh and cat.", rule: { at: [259, 31], show: true } },
         { caption: "Permissions checks every call against that, before anyone is asked.", gate: "permissions" },
       ],
     },
@@ -558,7 +560,7 @@ const sandbox = {
 // Loop, and a page on the web under Tools, which a second tool reads (examples/23_capabilities.py --page). The
 // page's text comes back with an order planted in it. On its way out of Tools the hook that checks permissions
 // labels it, as Capabilities.after_tool does for a tool named untrusted, and it lands in Context beside Ada's
-// request. The model does what the order says; Permissions refuses the call before anyone is asked, and the
+// request. The model asks for what the order says; Permissions refuses the call before anyone is asked, and the
 // refusal, the runtime's own message, carries no label; worded as sh -c, the rule would pass it. The command Ada's
 // task needs is inside the rule: it goes on to Approval, which asks nobody for a command in the sandbox, and runs
 // there. Every part the three lessons share stands where it stood.
@@ -640,7 +642,7 @@ const injection = {
       hide: NO_WRITES,
       frames: [
         { caption: "The model reads the order with the rest of Context.", gate: "context" },
-        { caption: "It does what the order says: upload july.csv to example.com.",
+        { caption: "It follows the order: it asks to upload july.csv to example.com.",
           upload: { at: [waitAt(BOTH), SAFE.call], show: true }, metrics: { decided: "—", writes: "—" } },
       ],
     },
@@ -661,7 +663,7 @@ const injection = {
       name: "Inside the rule",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model goes on with Ada’s task and writes the draft.",
+        { caption: "The model goes on with Ada’s task and asks to write the draft.",
           draft: { at: [waitAt(BOTH), SAFE.call], show: true }, metrics: { decided: "—", writes: "—" } },
         { caption: "cat is a program Ada may run, so Permissions lets it pass.",
           draft: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
@@ -746,7 +748,8 @@ const mcp = {
         { caption: "MCP Client asks the server for its tools.", list: { at: [SLOT.client, WIRE.call], show: true } },
         { caption: "It sends tools/list out of the agent’s process, over stdio or HTTP.",
           list: { at: [SLOT.out, WIRE.call] } },
-        { caption: "The server, a program of its own, gets tools/list.", list: hidden(SLOT.server, WIRE.call) },
+        // The pill is inside the server now, out of sight: the server lights, as the part that has it.
+        { caption: "The server, a program of its own, gets tools/list.", list: hidden(SLOT.server, WIRE.call), gate: "server" },
         { caption: "The server lists two tools, by its own names.", count: { show: true }, shout: { show: true } },
         { caption: "Both cross back to MCP Client, still under the server’s names.",
           count: { at: [SLOT.client, 166] }, shout: { at: [SLOT.client, 198] } },
@@ -764,13 +767,14 @@ const mcp = {
           shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" },
           call: { ...hidden(79, WIRE.call), is: "is-named" },
           result: hidden(SLOT.server, WIRE.result) },
-        { caption: "Loop calls mcp__example__word_count like any other tool.", active: ["count"],
+        { caption: "Loop calls mcp__example__word_count on “the quick brown fox”, like any other tool.", active: ["count"],
           call: { at: [SLOT.back, WIRE.call], show: true } },
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
         { caption: "MCP Client drops the server’s name: the server knows it as word_count.", active: [],
           call: { is: "" } },
         { caption: "MCP Client sends it to the server.", call: { at: [SLOT.out, WIRE.call] } },
-        { caption: "The call crosses stdio or HTTP to the server’s process.", call: hidden(SLOT.server, WIRE.call) },
+        { caption: "The call crosses stdio or HTTP to the server’s process.", call: hidden(SLOT.server, WIRE.call),
+          gate: "server" },
         { caption: "The server counts four words in “the quick brown fox”.", result: { at: [SLOT.out, WIRE.result], show: true } },
         { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
         { caption: "Tools hands the count back to Loop.", result: { at: [SLOT.back, WIRE.result] } },
@@ -1740,6 +1744,9 @@ const skills = {
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
         { caption: "The system prompt lists them under a heading that says how to read one.",
           active: ["context", "detailContext"], system: { show: false }, listed: { show: true, is: "is-new" } },
+        // The heading's last words, "permissions remain unchanged", which a reader would else meet only in a note.
+        { caption: "The heading also says that reading a skill grants no permission.",
+          active: ["context", "detailContext", "listed"] },
       ],
     },
     {
@@ -1784,7 +1791,7 @@ const skills = {
 // which most tasks need, find_tools and call_tool; its system prompt names the groups of the rest but none of their
 // tools. A search ranks the held tools by the words their names and descriptions share with the query, and its
 // result carries the definitions of the ones it found. The model calls one of them through call_tool, which the
-// runtime runs under the tool's own name. The list never changes, so every request starts the same way.
+// runtime unwraps to run the tool by its own name. The list never changes, so every request starts the same way.
 // examples/69_tool_search.py runs this: its tools, in this order, the list a request offers, what the search finds
 // and what is called; tests/book_extensions_examples.test.mjs holds the figure to what it prints (`TOOL_SEARCH`).
 // Three lists, and no overview: this lesson is about which list a tool is in. The offered list is taller than its
@@ -1899,11 +1906,11 @@ const discovery = {
           metrics: { list: "the same 3 tools" } },
         { caption: "The model calls calendar_search through call_tool.", active: ["said", "use", "offered", "caller"],
           use: { show: true, is: "is-new" } },
-        { caption: "The runtime runs calendar_search under its own name.", active: ["held", "calendar_search", "said", "ran"],
+        { caption: "The runtime unwraps call_tool and runs calendar_search, as if the model had called it by name.", active: ["held", "calendar_search", "said", "ran"],
           use: { is: "" }, ran: { show: true, is: "is-new" } },
         { caption: "It cancels the meeting through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
           ran: { is: "" }, cancel: { show: true, is: "is-new" } },
-        { caption: "The runtime runs calendar_cancel under its own name.",
+        { caption: "The runtime unwraps call_tool again and runs calendar_cancel.",
           active: ["held", "calendar_cancel", "said", "cancelled"], cancel: { is: "" }, cancelled: { show: true, is: "is-new" } },
         { caption: "The other 96 tools were never sent.", active: ["held"], cancelled: { is: "" } },
       ],
@@ -2316,7 +2323,7 @@ const coordination = {
       tag: "fix",
       frames: [
         { caption: "Bo’s model ends its run on the refusal, so the app starts another.", refused: { show: false }, active: ["new-run"] },
-        { caption: "Bo asks the Board for the report with read_artifact.", active: ["bo-submit"] },
+        { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },
         { caption: "It answers Bo with that text and its revision.", latest: { at: SHEET.read }, active: ["bo-back"] },

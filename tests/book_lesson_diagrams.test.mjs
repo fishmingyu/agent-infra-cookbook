@@ -193,14 +193,14 @@ test("a message to an idle teammate waits in its mailbox for the run slot, then 
   const at = words => lessonDiagramState("teams", frames.findIndex(frame => frame.caption.includes(words))).cells;
   // One teammate at a time (max_running = 1): the drafter waits while the checker runs, and the checker waits while
   // the drafter runs.
-  const added = at("one teammate at a time");
+  const added = at("so the drafter waits");
   assert.deepEqual([added.checker.status, added.drafter.status], ["Running", "Waiting"]);
   const refused = at("The Board refuses");
   assert.deepEqual([refused.t3.status, refused["checker-refused"].tone], ["Pending", "quiet"]);
   const mail = at("waits in the checker’s mailbox");
   assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status, mail.drafter.status],
     ["active", "idle", "Waiting", "Running"]);
-  const woke = at("its second run");
+  const woke = at("The checker’s second run first takes");
   assert.deepEqual([woke["checker-mail"].tone, woke["checker-note"].tone, woke.checker.status, woke.drafter.status],
     ["idle", "ok", "Running", "Idle"]);
   // The second claim of T3 succeeds once T1 and T2 are completed; a task shows its owner, and no revision.
