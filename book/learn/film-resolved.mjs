@@ -64,7 +64,7 @@ function resolvedFilm({ agent = "edit" } = {}) {
     tag: "draft\u00a01", line: 0,
   });
   show({ "every expense": "failed", "one expense": "failed" });
-  f.event("runtime", "no fix: 2 FAIL_TO_PASS fail, 3 PASS_TO_PASS pass", "Both FAIL_TO_PASS tests fail on the snapshot, so an empty patch is not resolved.", {
+  f.event("runtime", "no fix: 2 FAIL_TO_PASS fail, 3 PASS_TO_PASS pass", "Both FAIL_TO_PASS tests fail on the snapshot, so with no fix the task is not resolved.", {
     tag: "draft\u00a02", line: 0,
   });
   show({});

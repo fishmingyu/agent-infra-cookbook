@@ -1227,8 +1227,8 @@ const LEAD = {
         sub: "The figure plays them a round at a time",
         text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
           + "search runs **three rounds** of 1,500 tokens each.",
-        note: "A parent is drawn by chance from the **archive**, the seed and every candidate the grader kept, "
-          + "weighted by **its score ÷ (1 + the candidates it already has)**. The code calls a candidate a child, "
+        note: "A parent is drawn by chance from the **archive**, which holds the seed and every candidate the grader "
+          + "kept; each is weighted by **its score ÷ (1 + the candidates it already has)**. The code calls a candidate a child, "
           + "and the example prints each round as a generation.",
       },
     ],
@@ -1300,8 +1300,8 @@ const LEAD = {
       {
         title: "Why a drafted skill needs a gate",
         sub: "Skills that models write for themselves can make them worse",
-        text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate by 16.6 points, "
-          + "and skills that models wrote for themselves **lowered it** by 8.1 to 11.5 on every setup tried.",
+        text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), against the pass rate with no skills, curated skills "
+          + "gained 16.6 points; skills that models wrote for themselves **lost 8.1 to 11.5 points** on every setup.",
       },
     ],
   },

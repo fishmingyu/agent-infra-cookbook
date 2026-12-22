@@ -874,7 +874,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Propose",
-        frame("The archive holds the seed, **first fit**. Two model requests read it with its uploads per instance, and their diffs make **c1 and c2**.", {
+        frame("The archive holds the seed, **first fit**. Two model requests each show the model the seed and the uploads it used on each instance; their diffs make **c1 and c2**.", {
           best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
         }, { time: 0 })),
       stage("Evaluate",
@@ -1064,7 +1064,7 @@ export const lessonDiagrams = {
         frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {
           "draft-1": state("Rejected", "bad"), "draft-2": state("Running"),
         }, { time: 1, during: "Draft 1’s tests run on **the snapshot**." }),
-        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **an empty patch** does not resolve it.", {
+        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **with no fix**, the task is not resolved.", {
           "draft-2": state("2 fail", "quiet"), "gold-1": state("Running"),
         }, { time: 2, during: "Draft 2’s tests run on **the snapshot**." }),
         frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
