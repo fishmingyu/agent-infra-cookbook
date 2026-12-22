@@ -150,7 +150,7 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     const sent = Number(observed.match(/model context messages after compaction: (\d+)/)[1]);
     assert.deepEqual([before, after, sent], [7, 8, 1]);
     const [said] = leadSections("compaction").filter((section) => !section.title);
-    assert.equal(said.text, `Run examples/07_observe: the session holds **${before} entries**, then **${after}** once ` +
+    assert.equal(said.text, `Run examples/07_observe.py: the session holds **${before} entries**, then **${after}** once ` +
       `compacted, and the model is sent **${sent} message**, the summary.`);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
     const end = frames("compaction").at(-1).things;
@@ -212,10 +212,18 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // The compacting conversation asks for its summary in the prefix form, as the page says.
     assert.match(read("examples/55_prompt_cache.py"),
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
-    assert.ok(groups.length === 3 && lesson("caching").resources[0].text.includes("summarize_with_prefix"));
+    // The note under the rows says so, after the rows it explains: which requests are drawn, and the prefix form.
+    const [drawn] = lesson("caching").resources;
+    assert.ok(groups.length === 3 && drawn.note.includes("summarize_with_prefix"));
+    assert.ok(!drawn.text.includes("summarize_with_prefix"));
+    for (const requests of Object.values(conversations))
+      assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
+    assert.match(drawn.note, new RegExp("^Each conversation sends six requests\\. The rows draw the first ones, and the " +
+      "third conversation, which begins as the first does, from its compaction on\\."));
     // The bracket under a request spans what it read from the cache, not the part that differs.
-    assert.match(lesson("caching").resources[0].text,
-      /the \*\*bracket under a request\*\* spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends\./);
+    assert.match(drawn.text,
+      new RegExp("The \\*\\*bracket under a request\\*\\* spans what it read from the cache, and the numbers beside it " +
+        "are its cached tokens and all it sends\\."));
   });
 
 // The Sessions example as its lesson runs it: with SQLite, which saves each batch as the figure's Loop does.

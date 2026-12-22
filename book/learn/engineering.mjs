@@ -379,7 +379,7 @@ export const STAGE_CHANGES = {
     adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
   context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
-      ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"],
+      ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old messages"],
       ["context", "the start of each request kept unchanged for the provider’s cache"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
     changes: [["context", "skills listed, their text loaded when asked"]] },
@@ -401,7 +401,7 @@ export const STAGE_CHANGES = {
   orchestration: { line: "No new part: whole agent programs run as processes that a program starts and reads.",
     adds: [], changes: [["multi", "harnesses driven as workers, each in a checkout of its own, with one command to ask through,"
       + " a queue that merges their branches and one conversation passed between them"]] },
-  "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
+  "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed grader says so.", adds: [],
     changes: [["interface", "a fixed eval out of the agent’s reach decides which change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
       ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
@@ -691,7 +691,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           [mid.R, row.a + H + 28],
           [mid.R, row.a + H + 2],
         ],
-        "save each batch",
+        "save messages",
         { x: mid.M, y: row.a + H + 21, anchor: "middle" },
       )] : []),
       ...(has("context", "loop") ? [wire(

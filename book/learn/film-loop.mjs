@@ -40,6 +40,10 @@ export const TASKS = {
   },
 };
 
+// The steps the Loop takes between messages are its own, not the app's: their chip names the Loop, in the gray of
+// the runtime's code, as the Retries film names it.
+const LOOP = { tag: "loop" };
+
 function loopFilm({ task = "sum" } = {}) {
   const { ask, turns } = TASKS[task] ?? TASKS.sum;
   let requests = 0;
@@ -63,14 +67,15 @@ function loopFilm({ task = "sum" } = {}) {
     f.phase(
       `Request ${n} · ${done ? "the answer" : "tool calls"}`,
       done
-        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}: max_turns only caps the count, `
-          + "and the replies decide it."
-        : "The reply asks for tools, so it is not the answer. The loop runs them and asks again.",
+        ? `A reply with no tool calls is the answer, and the loop stops there. ${plural(n, "request")}: max_turns `
+          + "only caps the count, and the replies decide it."
+        : "A reply that asks for tools is not the answer: the loop runs them and asks again.",
     );
     requests = n;
     f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
       ? "The request sends your message and the tools on offer, add among them."
       : "The same line of code as before. This time the request also carries the earlier replies and their results.", {
+      ...LOOP,
       line: 1,
     });
     // A reply that asks for tools waits, with their results, until the whole batch is appended.
@@ -89,10 +94,11 @@ function loopFilm({ task = "sum" } = {}) {
       "loop",
       done ? "no tool calls → this reply is the answer" : `execute the ${turn.calls.length === 1 ? "tool" : "tools"}`,
       `After every reply the loop asks one thing: are there tool calls? ${done ? "There are none, so it stops asking." : "There are, so it goes on."}`,
-      { line: 2 },
+      { ...LOOP, line: 2 },
     );
     if (done) {
       f.event("loop", `return "${turn.answer}"`, "The loop stops here. This is the first thing you see since asking.", {
+        ...LOOP,
         line: 3,
         seen: true,
       });
@@ -109,6 +115,7 @@ function loopFilm({ task = "sum" } = {}) {
     for (const message of history) delete message.pending;
     f.event("loop", `messages.extend(run_calls(response)) · ${plural(history.length, "msg")}`,
       "The reply and all its results enter the list together, before the next request is built.", {
+        ...LOOP,
         line: 4,
         size: `+${turn.calls.length + 1} msgs`,
       });

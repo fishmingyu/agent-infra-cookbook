@@ -85,10 +85,11 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(placed.includes("<strong>compaction</strong>") && placed.includes("Session still holds every message"));
   for (const part of ["Session", "Context", "Model Client"])
     assert.equal(placed.split(`</svg>${part}</span>`).length - 1, 2, part);
-  // A summary made in the background is published apart from being written: its table says what publication
-  // does with each way the session can have moved.
+  // A summary made in the background goes in apart from being written: its table says what the runtime does with
+  // each way the session can have moved, in the reader's words, not the code's ("publication").
   const published = leadIn("compaction", "after");
-  assert.ok(published.includes("<strong>publication</strong>") && published.includes("<th>Publication</th>"));
+  assert.ok(published.includes("<strong>in the background</strong>") && published.includes("<th>The runtime</th>"));
+  assert.ok(!/publication/i.test(published.replace(/<[^>]+>/g, "")));
   assert.equal(published.split("<th>").length - 1, 2 + 3);
   // The lesson that builds the Loop draws one pass of it: the steps of Loop.run down the Loop, in order, each with
   // the mark of the part that does it but the check, and a card for what each made. Every card hangs on a dashed
@@ -102,16 +103,21 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.equal(loop.split('class="sf-pass-lead is-exit"').length - 1, 1);
   assert.ok(loop.includes("<small>no</small>") && loop.includes(">yes</small>") && !loop.includes("lead-text"));
   assert.ok(loop.includes("</svg>Loop</h4>") && loop.includes(">You</span>"));
-  // Streaming is a picture that keeps moving: pieces from the model, joined by the Model Client, whole to the
-  // Loop. Tools has no place in it, and no arrow is named: the motion says it. The pieces joined are the whole
-  // reply, letter for letter, and pieces and whole are one kind of box.
+  // Streaming is a picture that keeps moving: pieces from the model, each going on through the Model Client to the
+  // Loop as it arrives, as the text shows as it arrives; nothing joins them on the way. Tools has no place in it, and
+  // no arrow is named: the motion says it. Both arrows carry the whole reply, letter for letter, and each piece comes
+  // up on the Loop's arrow 1.8 s after it set out, as it leaves the Model Client. The sentence under it says what the
+  // picture leaves out: a tool call's pieces wait in the Model Client.
   const stream = leadIn("stream", "before");
   for (const part of ["Loop", "Model Client"]) assert.ok(stream.includes(`</svg>${part}</span>`), part);
-  assert.ok(!stream.includes("</svg>Tools</span>") && !stream.includes("<small>"));
-  const pieces = [...stream.matchAll(/class="sf-box sf-piece"[^>]*>([^<]*)</g)].map((match) => match[1]);
-  assert.equal(pieces.length, 5);
-  const joined = stream.match(/<code class="sf-box sf-joined">(.*?)<\/code>/s)[1].replace(/<[^>]+>/g, "");
-  assert.ok(joined === pieces.join("") && joined === "Hello, Ada.");
+  assert.ok(!stream.includes("</svg>Tools</span>") && !stream.includes("<small>") && !stream.includes("sf-joined"));
+  const lanes = stream.split('<span class="sf-lane ').slice(1).map((lane) =>
+    [...lane.matchAll(/class="sf-box sf-piece" style="([^"]*)">([^<]*)</g)]);
+  assert.equal(lanes.length, 2);
+  for (const lane of lanes) assert.equal(lane.map((match) => match[2]).join(""), "Hello, Ada.");
+  lanes[0].forEach((match, i) => assert.equal(match[1], `--i:${i};animation-delay:${1.8 + i * 0.5}s`));
+  lanes[1].forEach((match, i) => assert.equal(match[1], `--i:${i}`));
+  assert.match(leadSections("stream")[0].text, /\*\*tool call\*\*’s pieces wait in the Model Client/);
   // The first lesson's picture keeps moving too: a request rides one arrow there and a response rides the other
   // back, each named on itself, so no arrow carries a word.
   const trip = leadIn("request", "before");
@@ -280,14 +286,14 @@ test("a lesson in the newer form ends on one to three points under The idea to k
 
 test("The Agent Loop says where its loop comes from, and that reasoning is now trained in, from its chapter's sources", () => {
   const [, ...after] = leadSections("loop");
-  assert.deepEqual(after.map((section) => section.title), ["ReAct", "Chain of thought", "Reasoning in this runtime"]);
+  assert.deepEqual(after.map((section) => section.title), ["ReAct", "Chain of thought"]);
   // They stand at the lesson's end, after its idea to keep, so the loop's own idea is said first.
   assert.equal(leadIn("loop", "after"), "");
   assert.ok(leadIn("loop", "end").startsWith('<div class="lead-in is-end">'));
   const page = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   assert.ok(page.indexOf("${ideaToKeep(lesson, opensOnIdea(lesson))}") < page.indexOf('${leadIn(lesson.id, "end")}'));
   assert.ok(page.indexOf('${leadIn(lesson.id, "end")}') > 0);
-  const [react, thought, runtime] = after;
+  const [react, thought] = after;
   // ReAct's text: the model wrote its thoughts and actions, and the one marked line is the observation its script wrote.
   const marked = [...react.figure.matchAll(/<span class="is-listed">([^<]+)<\/span>/g)].map(([, line]) => line);
   assert.ok(marked.length === 1 && marked[0].startsWith("Observation 1: "), marked.join(" | "));
@@ -298,11 +304,15 @@ test("The Agent Loop says where its loop comes from, and that reasoning is now t
   assert.ok(asked.includes("Let’s think step by step.") && !trained.includes("step by step"));
   assert.ok(trained.includes('<span class="sf-name">reasoning</span>') && !asked.includes("sf-name"));
   assert.ok(thought.text.includes("**Reasoning models**") && thought.text.includes("unasked"));
-  // What is left to the runtime is what it does with reasoning: keep it, pay for it, send it back, and let the app set it.
-  assert.deepEqual([...runtime.figure.split("<tbody>")[1].matchAll(/<tr><th>([^<]+)<\/th>/g)].map(([, name]) => name),
-    ["Arrives", "Costs", "Goes back", "Is set"]);
-  // Every page these sections link to, and every model and year they name, is in the chapter's sources.
+  // What is left to the runtime is what it does with reasoning: keep it, pay for it, send it back, and let the app set
+  // it. That is not the loop's own idea, so the chapter says it, and the lesson's note keeps the thought that ties it
+  // to the loop: a model may think again after each tool result.
   const chapter = readFileSync(new URL("../docs/phase3-agent-loop.md", import.meta.url), "utf8");
+  const leaves = chapter.split("What that leaves the harness")[1].split("### Sources")[0];
+  for (const point of ["**Where it arrives.**", "**What goes back.**", "**What it costs.**", "**Who sets it.**"])
+    assert.ok(leaves.includes(point), point);
+  assert.match(thought.note, /think again after each tool result: ReAct’s Thought, now inside the model\./);
+  // Every page these sections link to, and every model and year they name, is in the chapter's sources.
   const sources = chapter.split("### Sources")[1];
   const said = after.map((section) => `${section.text} ${section.note}`).join(" ");
   for (const [, href] of said.matchAll(/\]\((https:\/\/[^)]+)\)/g)) assert.ok(sources.includes(href), href);

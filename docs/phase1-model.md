@@ -205,8 +205,9 @@ refund sets the order back to paid, where the guarded change matches 0 rows.
 This runtime uses the third way: [`SnapshotStore.put`](../agent/context/configuration.py)
 stores a configuration snapshot under the digest of its JSON with
 `INSERT OR IGNORE`, and example 16's order system records its operation ID the
-same way. The Retries lesson's last table runs these three statements twice
-against SQLite in `tests/book_retries.test.mjs`.
+same way. `tests/book_retries.test.mjs` reads the three statements from this
+table and runs each twice against SQLite; the Retries lesson names the three ways
+and points here for them.
 
 #### Sources
 

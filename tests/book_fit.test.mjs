@@ -132,7 +132,7 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.equal(toolsStep(3).effect, ".tw-pane:last-child, .tw-note");
   // On a phone the walkthrough's stage title stands in its held foot, over the transport, as a lesson diagram's
   // sentence does: every stage's sentence laid unseen in one cell, so the foot keeps one height, and the scene leaves
-  // its title out. Stage 1, which has no title, says one there too (R8-02).
+  // its title out. Stage 1 says its title there too, as it does over its panes (R8-02).
   const walk = toolsWalkthroughMarkup();
   assert.match(walk, /<div class="figure-foot"><div class="flow-foot is-ruled tw-said"><div class="flow-step-said"><div class="flow-said-now"><p\s+aria-live="polite">[\s\S]*?<\/div><\/div><\/div>\s*<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
   assert.deepEqual([0, 1, 2, 3].map((index) => toolsStep(index).said), [toolsStep(0).said,

@@ -23,7 +23,7 @@ from agent.context.compaction import PREFIX_INSTRUCTION, SUMMARY_PROMPT
 from agent.messages import estimate_tokens
 
 MINIMUM = 1024  # OpenAI's newer models cache no prompt shorter than this
-SYSTEM = ("You help Kim prepare the monthly expense report.\n"
+SYSTEM = ("You help Ada prepare the monthly expense report.\n"
           "Read receipts with read_receipts before you state an amount, and never guess one.\n"
           "Check a doubtful expense with read_policy, and add a category to the report with add_to_report.\n"
           "Answer in one or two sentences, in EUR, with the number of receipts behind each total.")
@@ -152,7 +152,7 @@ def reply(messages):
     last = messages[-1]
     if last["content"] == PREFIX_INSTRUCTION or messages[0]["content"] == SUMMARY_PROMPT:
         totals = " ".join(match.group(0) + "." for match in TOTAL.finditer(said))
-        return answer(f"Kim is preparing the July expense report. {totals} Next: the other categories, "
+        return answer(f"Ada is preparing the July expense report. {totals} Next: the other categories, "
                       "then the report.")
     if last["role"] == "tool" and not last["content"].startswith("["):
         return answer("Added travel and meals to the July report.")
