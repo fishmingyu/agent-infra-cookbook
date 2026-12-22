@@ -168,9 +168,9 @@ entry; `tests/book_code_card.test.mjs` checks that every stage named is one the
 figure plays, under any of its film's settings. A question's `codeFolds`, anchors
 read the same way, names blocks of machinery its figure does not teach:
 `code_folds` writes them as `folds`, each block's first line in view and the
-rest folded under a control that stands, shut, on a row of its own at their indent and, open, at the end of the
-fold's last line (`unfold`), and stops the build when a fold would
-hide a line a stage marks. The Agent Loop names each request of its film by
+rest folded under a control that stands on a row of its own at their indent, shut in their place and, open, under
+the fold's last line (`unfold`), and stops the build when a fold would
+hide a line a stage marks or only one line. The Agent Loop names each request of its film by
 what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
 marks the lines of `Loop.run` that request runs: the turn, the request built
 and sent, the check for calls, then the batch or the recorded answer and

@@ -152,9 +152,12 @@ def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_th
     assert build_book.code_steps({"Body": ["for each_item in items:\nyield each_item in items"]}, snippets) == {
         "Body": [[0, 11, 12]]}
     # A fold keeps its first line in view and hides the rest, so it may not hide a line a stage marks.
-    assert build_book.code_folds([["for each_item", 2]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 12]]
+    assert build_book.code_folds([["for each_item", 3]], snippets, {"Loop": [[0, 11, 11]]}) == [[0, 11, 13]]
     with pytest.raises(ValueError, match="Yield: a fold from line 11 hides line 12, which it marks"):
-        build_book.code_folds([["for each_item", 2]], snippets, {"Yield": [[0, 12, 12]]})
+        build_book.code_folds([["for each_item", 3]], snippets, {"Yield": [[0, 12, 12]]})
+    # Nor may it hide a single line: the pill standing in its place takes as much room as the line.
+    with pytest.raises(ValueError, match="a fold from line 11 hides one line"):
+        build_book.code_folds([["for each_item", 2]], snippets, {})
     # Every lesson's anchors hold in this checkout.
     course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
     assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()

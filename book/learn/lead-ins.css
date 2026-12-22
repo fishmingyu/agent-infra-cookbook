@@ -523,9 +523,8 @@
   82.27%, 100% { opacity: 0; transform: translate(calc(100% - 174px), -50%); }
 }
 /* Streaming, one cycle every 4.2 seconds. Pieces leave the model one after another without waiting for the one
-   before. Under the Model Client they are one box; whole, it rises behind the Model Client and rides the arrow to
-   the Loop while the next pieces are already on their way. The arrows are `--lane` long, so a narrower column can
-   shorten them and keep the motion. */
+   before, and each goes on from the Model Client to the Loop as it arrives, 1.8s behind it on the first arrow. The
+   arrows are `--lane` long, so a narrower column can shorten them and keep the motion. */
 .sf-stream {
   --lane: 190px; display: grid; grid-template-columns: 148px var(--lane) 148px var(--lane) 148px; align-items: center;
   justify-content: safe center; gap: 12px 0; margin: 2px 4px;

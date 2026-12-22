@@ -31,7 +31,7 @@ function readRunner() {
   }
 }
 
-// A fold opens under its first line, or folds again. Open, its pill stands at the end of the fold's last line, past
+// A fold opens under its first line, or folds again. Open, its pill stands on a row under the fold's last line, past
 // what it opened; shut, it goes back to the line it folds under, and keeps the reader's focus either way.
 function unfold(snippet, fold, open) {
   const lines = snippet.querySelectorAll(`[data-folded="${fold}"]`);

@@ -97,10 +97,6 @@
       "codeAbout": "`chat_body` builds the JSON body of every request: the model’s name and the whole `messages` list the app passes it.",
       "codeFolds": [
         [
-          "if \"stream\" in params:",
-          2
-        ],
-        [
           "if stream:\noptions = params.pop('stream_options', {})",
           4
         ]
@@ -247,10 +243,6 @@
       },
       "codeFolds": [
         [
-          "except Exception as error:  # the name and arguments",
-          2
-        ],
-        [
           "refusal = check(name, arguments) if check is not None else None",
           13
         ],
@@ -372,20 +364,8 @@
       },
       "codeFolds": [
         [
-          "if not (yield from self._output(run, response, turn)):",
-          2
-        ],
-        [
           "if turn < self.max_turns and (yield from self._inputs(run, \"idle\")):",
           4
-        ],
-        [
-          "if turn == self.max_turns:\nraise MaxTurnsExceeded(self.max_turns, pending_calls=calls)",
-          2
-        ],
-        [
-          "if self.checkpoint is not None:\nself.checkpoint.begin(",
-          2
         ]
       ],
       "doc": "docs/phase3-agent-loop.md",
@@ -1420,10 +1400,6 @@
         [
           "if not isinstance(query, str) or not query.strip() or len(query) > 1000:",
           4
-        ],
-        [
-          "ranked.append({'id': id, 'key': key, 'revision': revision, 'text': text, 'source': source,",
-          2
         ]
       ]
     },
@@ -4189,10 +4165,6 @@
         [
           "answer = ran.content or \"\"",
           4
-        ],
-        [
-          "with self._lock:",
-          2
         ]
       ],
       "codeSteps": {
@@ -6479,20 +6451,12 @@
           4
         ],
         [
-          "if ctrl_c.count:",
-          2
+          "journal.write({\"record\": \"started\"",
+          3
         ],
         [
-          "except Exception as error:  # whatever it is, nothing runs",
-          2
-        ],
-        [
-          "except OSError as error:\n    running.fail(error)\nfor text, whole",
-          2
-        ],
-        [
-          "except BaseException as error:  # the caller",
-          2
+          "outcome.take(text, whole, events, late)",
+          4
         ],
         [
           "except BaseException:  # the adapter or the driver itself failed",
@@ -6611,10 +6575,6 @@
           4
         ],
         [
-          "if cap < 1 or tries < 1:",
-          2
-        ],
-        [
           "def tell(result: Result) -> None:",
           3
         ],
@@ -6633,10 +6593,6 @@
         [
           "for ask in work.answers:",
           3
-        ],
-        [
-          "if asked:\nreturn park(work)",
-          2
         ],
         [
           "def answers(name: str) -> tuple:",
@@ -6661,10 +6617,6 @@
         [
           "except BaseException:\nwhile wait(running, timeout=POLL).not_done:",
           5
-        ],
-        [
-          "for name, work in parked.items():",
-          2
         ],
         [
           "for task in waiting:\nlate = [name for name in task.after",
@@ -6887,10 +6839,6 @@
           4
         ],
         [
-          "if cap < 1 or tries < 1:",
-          2
-        ],
-        [
           "def tell(result: Result) -> None:",
           3
         ],
@@ -6901,14 +6849,6 @@
         [
           "if task.name not in bases:",
           7
-        ],
-        [
-          "if refused and work.checks < tries and error is None:",
-          2
-        ],
-        [
-          "def finished(name: str) -> bool:",
-          2
         ],
         [
           "for task in [task for task in waiting if all(map(finished, task.after))]:",
@@ -8233,14 +8173,6 @@
     ],
     "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads the reply, why the model stopped and the token counts out of the response. It also keeps reasoning, a refusal and any tool calls, which later lessons use.",
     "codeFolds": [
-      [
-        "if error := choice.get(\"error\"):",
-        2
-      ],
-      [
-        "if calls is not None and not isinstance(calls, list):",
-        2
-      ],
       [
         "except ExtractionError as error:",
         4

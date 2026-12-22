@@ -151,6 +151,8 @@
 :is(.walkthrough, :where(:is(.walkthrough, .so-figure) > .figure-foot), .player, .so-figure) > .tw-controls .button {
   border-radius: var(--radius-pill);
 }
+/* A step is not the one action, so it stands on the soft fill at rest, as every such button does, and darkens on hover. */
+.flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]) { background: var(--stage); }
 .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled) { background: var(--stage-edge); }
 .icon-button, .lesson-step { border-radius: var(--radius-pill); }
 .lesson-step { border-color: var(--line); }

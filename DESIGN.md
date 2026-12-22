@@ -484,8 +484,9 @@ in the configuration column. Status uses text as well as semantic color.
   is cut through its letters. Each line carries its number, drawn so that copying the code never takes
   the numbers. A docstring of three lines or more folds under its first line, behind a pill
   (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. Shut, the pill stands on a row of its
-  own in the place of those lines, at their indent, so it never covers a line's end; open, it stands at the end of the
-  fold's last line and says fold. While the figure above plays, the
+  own in the place of those lines, at their indent, so it never covers a line's end; open, it stands on a row of its
+  own under the fold's last line, at the same indent, and says fold. A fold holds two lines or more: in place of one
+  line its pill would take as much room as the line. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600) after a 6px `accent` dot, every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.

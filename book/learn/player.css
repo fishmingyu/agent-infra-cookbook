@@ -131,12 +131,13 @@
 .player-head.is-lean + .player-bars {
   padding-inline: 24px;
 }
-/* On a phone a lean head stacks, centered; its setting keeps the head's width, so options that do not fit wrap under
-   their name instead of spilling past both edges. */
+/* On a phone a lean head stacks, its title at the left as every card's is; its setting keeps the head's width, so
+   options that do not fit wrap under their name instead of spilling past the edge. */
 @media (max-width: 720px) {
+  .player-head.is-lean { align-items: stretch; }
   .player-head.is-lean .player-settings {
     align-self: stretch;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
   }
 }

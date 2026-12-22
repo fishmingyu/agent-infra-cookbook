@@ -3,7 +3,8 @@
 .request-page { background: var(--paper); color: var(--ink); margin: 0; font: var(--text-sm)/1.5 var(--sans); }
 .request-page * { box-sizing: border-box; }
 .request-page .topbar { position: sticky; top: 0; z-index: 5; }
-.request-page button, .request-page input, .request-page select, .request-page textarea { font: inherit; }
+/* The workbench's controls take the text they stand in; the code card's fold pill keeps the book's own. */
+.request-page :is(button:not(.code-fold), input, select, textarea) { font: inherit; }
 /* The row the page ends on is the book's, not the workbench's: its button keeps the book's weight. */
 .request-page .lesson-footer .button { font-weight: 600; }
 .request-page button, .request-page a, .request-page input, .request-page select, .request-page textarea { touch-action: manipulation; }

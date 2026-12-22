@@ -377,7 +377,6 @@
   background: var(--accent); animation: so-caret-blink 1s steps(1, end) infinite;
 }
 .so-outside .so-tool-caret, .so-document-hidden .so-tool-caret { animation: none; }
-.so-lesson > .so-section:last-child { margin-bottom: 24px; }
 /* The run of examples/13_output.py, a row for each message as a film draws it: its role's chip, then what it says. */
 .so-run { max-width: none; margin: 16px 0 12px; }
 .so-run li {
