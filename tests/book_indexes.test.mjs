@@ -10,7 +10,7 @@ import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../boo
 import { events } from "../book/learn/films.mjs";
 import { leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
-import { CONCEPTS } from "../book/learn/search-demo.mjs";
+import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, words } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -83,6 +83,14 @@ test("the film and the page hold what the example prints", { skip: printed === n
   const bm25 = parseHit(cab.hits.bm25[answerRank("bm25", 0) - 1]);
   const ranked = ORDINAL[answerRank("bm25", 0)];
   assert.match(part(scores, "BM25").join(" "), new RegExp(`Score ${bm25.score}, ranked ${ranked}`));
+  // It names each passage ranked over it, with the question's words that passage shares, in the question's order,
+  // as BM25 counts words and as the demo lists them.
+  const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  const above = cab.hits.bm25.slice(0, answerRank("bm25", 0) - 1).map((hit) => parseHit(hit).id);
+  const passage = (id) => HANDBOOK_TEXT.split("\n")[Number(id.split(":")[1]) - 1];
+  const sharing = above.map((id) => `${id}, which shares ${list([...new Set(words(cab.question))]
+    .filter((word) => words(passage(id)).includes(word)))}`);
+  assert.ok(part(scores, "BM25").join(" ").endsWith(`behind ${sharing.join(", and ")}`), sharing.join("; "));
   // The vectors say first what the example's embedder counts: the question's words as its concepts.
   const [embedder, ...vectors] = part(scores, "Vectors");
   for (const [word, concept] of [["cab", "taxi"], ["airport", "flight"]]) {

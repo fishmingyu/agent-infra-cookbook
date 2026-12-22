@@ -250,7 +250,8 @@ task needs is inside the rule: it passes Approval, which asks nobody for a comma
 in the sandbox, and it runs there. Context is the lesson's part, drawn with its class's full color.
 
 Structured output opens on a heading, Schema, and the line beside it: the
-fields an answer must have and the type of each, written as JSON Schema. No
+fields an answer must have and the type of each, written as JSON Schema, and
+that the request's `strict` asks the provider to enforce it. No
 paragraph repeats that line and nothing defines JSON, which the reader has
 used since the first lesson. No example comes before the request has shown
 the report; the wrong type, `"total": "125"`, is a note under it. The request

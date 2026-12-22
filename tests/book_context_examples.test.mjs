@@ -228,7 +228,8 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
     assert.match(drawn.text[1], new RegExp("in its three conversations\\. Each question takes two requests, one that " +
       "calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary " +
-      "request\\. The rows draw the first two or three, and for that one, its summary request and the two after it\\. "));
+      "request\\. The figure draws the first three requests of the stable conversation and the first two of the one " +
+      "with a clock; of the one that compacts, it draws its summary request and the two after it\\. "));
     assert.ok(!drawn.note.includes("Each question takes two requests"));
     assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
       ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
@@ -244,11 +245,13 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // The segment the note calls the instruction is named so on the Summary request's bar.
     assert.equal(segmentsOf("A conversation that compacts", "Summary request").at(-1)[0], "instruction");
     assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
-    // The specimen over the figure names the example and Ada, and shows the clock before the rows draw it; then the
-    // cache and the rule come first, and how to read the rows stands apart, just above them.
+    // The specimen over the figure says first why a clock matters, in the words of the rule the next section gives,
+    // then names the example and Ada, and shows the clock before the rows draw it; then the cache and the rule come
+    // first, and how to read the rows stands apart, just above them.
     const [specimen] = lesson("caching").resources;
     assert.equal(specimen.kind, "specimen");
-    assert.match(specimen.text, /^In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
+    assert.match(specimen.text, /^A provider reads a request from its cache only as far as it matches an earlier one, /);
+    assert.match(specimen.text, /\. In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
     assert.equal(drawn.text.length, 2);
     assert.match(drawn.text[1], /^Below, the report assistant answers the same three July questions from Ada/);
     // The bracket under a request spans what it read from the cache, not the part that differs.

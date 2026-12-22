@@ -174,7 +174,7 @@
       },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
-      "exampleAbout": "Offline: the app’s rule and AGENTS.md go in front of both requests as one system message, first on each `request:` line. The last line lists what the Session stores: the history, without the system message.",
+      "exampleAbout": "Offline: the app’s rule and AGENTS.md go in front of both requests as one system message: in the output, each `request:` line starts with `system`. The last line lists what the Session stores: the history, without the system message.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -426,7 +426,7 @@
       "concepts": [
         {
           "title": "How a stream ends",
-          "text": "The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. The client asks for usage by default (`stream_options`), so one more piece follows it with the token counts and no choices."
+          "text": "The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. The Model Client asks for usage by default (`stream_options`), so one more piece follows it with the token counts and no choices."
         }
       ],
       "source": "agent/model/stream.py",
@@ -520,7 +520,7 @@
               "mark": "client",
               "lines": [
                 "It **backs off**: 0.5 s, then 1 s, each cut by up to a quarter at random.",
-                "With a higher max_retries the wait keeps doubling, to **at most 8 s**."
+                "With more retries allowed, the wait keeps doubling, to **at most 8 s**."
               ]
             }
           ],
@@ -586,7 +586,7 @@
         },
         {
           "title": "A stream that has begun",
-          "text": "Unlike this client, Claude Code sends a dropped stream again **even after its text has begun**, until a text block or a tool call in it has completed."
+          "text": "Unlike this client, Claude Code sends a dropped stream again **even after its text has begun**, as long as no text block or tool call in it has completed."
         },
         {
           "title": "A quota used up",
@@ -859,7 +859,7 @@
         {
           "kind": "specimen",
           "title": "One system prompt, with and without a clock",
-          "text": "In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
+          "text": "A provider reads a request from its cache only as far as it matches an earlier one, so a change near the start costs the most. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
           "parts": [
             {
               "label": "Stable: the same in every request",
@@ -885,7 +885,7 @@
           "title": "What each request reads from the cache",
           "text": [
             "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
-            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary request. The rows draw the first two or three, and for that one, its summary request and the two after it. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
+            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary request. The figure draws the first three requests of the stable conversation and the first two of the one with a clock; of the one that compacts, it draws its summary request and the two after it. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
           ],
           "groups": [
             {
@@ -1489,7 +1489,7 @@
               "label": "BM25: the words they share",
               "lines": [
                 "One word in common: **covered**",
-                "Score **1.74**, ranked **3rd**, behind two passages with more words in common, such as a, to and is"
+                "Score **1.74**, ranked **3rd**, behind handbook.md:7, which shares **a**, **to** and **covered**, and handbook.md:21, which shares **is** and **a**"
               ]
             },
             {
@@ -1788,6 +1788,10 @@
       "takeaway": "A Session keeps **one conversation**. The **saved facts** reach every later one: the runtime lists them after the system prompt in **every request**.",
       "concepts": [
         {
+          "title": "One list per conversation",
+          "text": "Each request lists the facts **as they stood when the conversation began**, so its requests all start alike and the provider can read that start from **the prompt cache**. A fact saved or forgotten since shows as its tool call, until a summary replaces the call or a new conversation begins."
+        },
+        {
           "title": "Save before compaction",
           "text": "A summary keeps what **this conversation** needs, not what a later one will. Compaction starts when a request would pass **80% of the window**, the default. In the figure, the first request past **60%** ends with **a reminder**, so the model can save a fact before the summary comes."
         }
@@ -1798,7 +1802,7 @@
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
-      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` adds the reminder to the end of the first request that reaches `at`, a share of the window (0.6 in the figure).",
+      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` adds the reminder to the end of the first request whose size reaches `at` times the window (0.6 in the figure).",
       "codeFolds": [
         [
           "if not isinstance(text, str) or not text.strip():",
