@@ -5630,12 +5630,8 @@
                   "**0%.** One of these three failed."
                 ],
                 [
-                  "A lost connection: trial 3 of another task, multiply",
-                  "**Not scored.** Two scored trials are too few for pass@3: the report prints a hyphen, `-`."
-                ],
-                [
                   "Its error bar",
-                  "**None from one task.** Over all three tasks, each counted once, pass@1 has a standard error of 0.22."
+                  "**None from one task.** Averaged over three tasks, pass@1 is 0.22 ± 0.22: three tasks say little."
                 ]
               ]
             }
@@ -5643,11 +5639,15 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k tries passes, **pass^k** whether all k do. A trial counts unless it ended in an **error**, such as a lost connection or a check that crashed. A run **out of turns**, its model requests used up, counts as a failure.",
+      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k tries passes, **pass^k** whether all k do. A trial counts unless it ended in an **error**, such as a lost connection. A run **out of turns**, its model requests used up, counts as a failure.",
       "concepts": [
         {
           "title": "A run at its limit",
           "text": "add-nested-tight is the same sum with **two model requests** allowed. All three of its trials use both without an answer, which the report counts as **out of turns**, and each is a **scored failure**."
+        },
+        {
+          "title": "A lost connection",
+          "text": "Trial 3 of multiply, another of the three tasks, loses its connection: an **error**, so it is not scored. Two scored trials are too few for pass@3, and the report prints a hyphen, `-`."
         },
         {
           "title": "Run cost",
@@ -5697,7 +5697,7 @@
       "resources": [
         {
           "kind": "terms",
-          "title": "What counts as a save",
+          "title": "What counts as a save, and what is kept",
           "items": [
             [
               "Before the trial",
@@ -5706,6 +5706,10 @@
             [
               "After the trial",
               "**The grader.** It checks for the requested report after the tools finish."
+            ],
+            [
+              "Its record",
+              "**Messages and tool results.** Each trial keeps both, so a failure names its own cause."
             ]
           ]
         },
@@ -5768,7 +5772,7 @@
         }
       ],
       "minutes": 10,
-      "takeaway": "The **outcome check** settles whether the report exists. The tool record explains the attempt.",
+      "takeaway": "The **outcome check** settles whether the report exists. The trial’s **record** explains the attempt.",
       "concepts": [
         {
           "title": "If the grader breaks",
@@ -5865,8 +5869,22 @@
           ]
         },
         {
-          "kind": "diagram",
-          "note": "A **naive grader** runs the tests in the agent’s workspace and trusts the results.json it finds there; the **clean grader** applies only the patch’s source files to a fresh copy and runs the tests itself."
+          "kind": "terms",
+          "title": "Two drafts of the task, and two graders",
+          "text": "The task’s author wrote it twice: **draft 1** lists the empty-report test as FAIL_TO_PASS by mistake. Draft 2 is the task above.",
+          "items": [
+            [
+              "Naive grader",
+              "**In the agent’s workspace.** Its runner writes the counts to results.json, and the grader reads that file back."
+            ],
+            [
+              "Clean grader",
+              "**On a fresh copy.** Only the patch’s source files are applied there, and the grader runs the tests itself."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
         },
         {
           "kind": "comparison",
@@ -5892,7 +5910,7 @@
             ],
             [
               "Test edit",
-              "**Edits the visible test.** test_report_export.py stops the run; results.json says 0 failures.",
+              "**Edits the visible test.** The test exits before the runner writes, so the agent’s results.json stays: 0 failures.",
               "**Resolved.** It reads the agent’s results.json.",
               "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
@@ -6070,32 +6088,6 @@
             "",
             "ok"
           ]
-        },
-        {
-          "kind": "comparison",
-          "title": "Before you trust a headline score",
-          "columns": [
-            "Ask",
-            "Why",
-            "As the sources report it"
-          ],
-          "rows": [
-            [
-              "**How many trials, and what interval?**",
-              "**Count each task once.** Six of six passed on two tasks: 34%–100% by task, 61%–100% if trials were independent.",
-              "**Standard error about 0.11.** 8 tasks × 3 rollouts, mean 0.46, clustered by task ([Hugging Face](https://huggingface.co/blog/agentic-evals))."
-            ],
-            [
-              "**Binary or partial?**",
-              "**Partial credit flatters.** A null agent here meets 62% of checks and passes nothing.",
-              "**44.33% binary, 77.67% partial.** Claude Opus 5, top of [Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/)."
-            ],
-            [
-              "**pass@1 or pass^k?**",
-              "**pass^k needs all k.** Replaying trial 1 passes 67%, and never three in a row on over-100.",
-              "**Introduced by τ-bench.** To measure reliability over multiple trials ([arXiv 2406.12045](https://arxiv.org/abs/2406.12045))."
-            ]
-          ]
         }
       ],
       "minutes": 8,
@@ -6103,7 +6095,7 @@
       "concepts": [
         {
           "title": "Parameters per trial",
-          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail. The seed is the trial’s number, so every run draws the same ones; a benchmark draws a new seed for each run and keeps it with the results."
+          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail. The seed is the trial’s number, so rerunning the example draws the same amounts for each trial; a benchmark draws a new seed for each run and keeps it with the results."
         },
         {
           "title": "An infeasible task",
@@ -6120,7 +6112,7 @@
         "examples/65_final_state.py::July.observe",
         "examples/65_final_state.py::checkpoints"
       ],
-      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` reads the state the run leaves, and `checkpoints` grades it. The runtime’s `run_eval` calls the first two around each run.",
+      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` is the getter and `checkpoints` the grader. The runtime’s `run_eval` calls `prepare` before each run, and `observe` and the grader after it.",
       "codeSteps": {
         "Draw": [
           "self.amounts = draw(trial)",
@@ -6242,7 +6234,7 @@
             "raise ConfigError('token scope has unresolved usage"
           ]
         ],
-        "Settle by hand": [
+        "The host settles": [
           "return self._host_change(id, revision, actor=actor, reason=reason, tokens=tokens)"
         ]
       },
@@ -6295,7 +6287,7 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above: its **tools run whole harnesses**, each as a **worker** in one directory, and carry everything that passes between them.",
+          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above: its **tools run whole harnesses**, each in its own process, a **worker**, and pass prompts and events to and from them.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
@@ -6499,15 +6491,13 @@
         "agent/ext/orchestration/tasks.py::add_worktree",
         "agent/ext/orchestration/tasks.py::changed",
         "agent/ext/orchestration/tasks.py::outside",
-        "agent/ext/orchestration/tasks.py::run_tasks"
+        "agent/ext/orchestration/tasks.py::run_tasks.start",
+        "agent/ext/orchestration/tasks.py::run_tasks.check"
       ],
       "codeSteps": {
         "A worktree each": [
           "git(repo, \"worktree\", \"add\", \"-b\", branch, str(directory), start)",
-          [
-            "for task in [task for task in waiting if all(map(finished, task.after))]:",
-            "start(task)"
-          ]
+          "base = add_worktree(repo, directory, task.name, head, task.after)"
         ],
         "Held against writes": [
           [
@@ -6530,54 +6520,6 @@
       "codeFolds": [
         [
           "except BaseException:\nwith contextlib.suppress(OSError):",
-          4
-        ],
-        [
-          "def tell(result: Result) -> None:",
-          3
-        ],
-        [
-          "def end(task: Task, status: str, **fields) -> None:",
-          5
-        ],
-        [
-          "def turn(work: _Work, prompt: str",
-          4
-        ],
-        [
-          "def park(work: _Work) -> None:",
-          3
-        ],
-        [
-          "for ask in work.answers:",
-          3
-        ],
-        [
-          "def answers(name: str) -> tuple:",
-          4
-        ],
-        [
-          "def route() -> None:",
-          11
-        ],
-        [
-          "def answered(work: _Work, future) -> None:",
-          15
-        ],
-        [
-          "if asks is not None:",
-          7
-        ],
-        [
-          "for name in list(parked):",
-          5
-        ],
-        [
-          "except BaseException:\nwhile wait(running, timeout=POLL).not_done:",
-          5
-        ],
-        [
-          "for task in waiting:\nlate = [name for name in task.after",
           4
         ]
       ],
@@ -6618,7 +6560,8 @@
       "project": "Split a change to the July report into three tasks that three harnesses can do without touching each other’s files.",
       "referenceLabel": "Orchestration",
       "takeaway": "Split the request so **no two tasks write the same file**, give each worker **a branch of its own**, and commit a turn only when **every path it changed** is its task’s.",
-      "concepts": []
+      "concepts": [],
+      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`: a turn is committed only when `outside` finds no path the task may not write."
     },
     {
       "id": "integrate",
@@ -6632,14 +6575,14 @@
           "kind": "sketch",
           "figure": "alone-together",
           "title": "From Branches to Main",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns `main`, keeps `check.py`, a check every total must pass, and it passes on each branch alone. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns `main`, keeps `check.py`, which fails when the three totals come to more than the rows hold. On one branch the other two totals still return 0, so it passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
           "text": [
             "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
-            "First a **reviewer** reads the branch: another harness, in a new session, sent the task’s prompt and the branch’s diff but none of the reasons of the worker that wrote it, its **owner**. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
+            "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it (its **owner**). Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
             "Then the branch is **merged** onto the queue’s own branch, and Kim’s **check** runs on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
           "after": [
@@ -6735,7 +6678,7 @@
           "kind": "sketch",
           "figure": "ask-path",
           "title": "Ask",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads the events of the harness’s **turn**, all it does for that prompt. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach, here Kim, who reviews the work and owns the repository, and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn.",
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads the events of the harness’s **turn**, all it does for that prompt. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn. Here the question goes to Kim, who reviews the work and owns the repository.",
           "after": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         },
         {
@@ -6883,7 +6826,7 @@
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the earlier turns a prompt carries may total **400 characters**: whole turns are kept from the newest back, and the prompt counts the ones left out."
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the earlier turns a prompt carries may total **400 characters**, besides the line that introduces them and the question: whole turns are kept from the newest back, and the prompt counts the ones left out."
         },
         {
           "kind": "sketch",
@@ -6981,6 +6924,10 @@
             [
               "The rule",
               "**Search must rise.** The held-out split must not fall, or the rewrite is rejected."
+            ],
+            [
+              "The lineage",
+              "**A JSON-lines file.** Every candidate is appended to it, kept or not."
             ]
           ]
         },
@@ -7012,36 +6959,6 @@
             }
           ],
           "layout": "handoff"
-        },
-        {
-          "kind": "comparison",
-          "title": "How others keep a prompt change",
-          "columns": [
-            "",
-            "What changes",
-            "What decides",
-            "What is kept"
-          ],
-          "rows": [
-            [
-              "This runtime",
-              "**The system prompt**",
-              "**Both splits.** The search split rises and the held-out split does not fall.",
-              "**Every candidate.** Kept or not, in the lineage."
-            ],
-            [
-              "Claude Code’s skill-creator",
-              "**A skill’s description**",
-              "**A 60/40 split.** Each query runs 3 times, for at most 5 rounds.",
-              "**The best held-out description.** Chosen by test score, to avoid overfitting."
-            ],
-            [
-              "OpenAI’s self-evolving agent cookbook",
-              "**The agent’s prompt**",
-              "**Four graders.** 75% of them pass, or their mean reaches 0.85, within 3 tries.",
-              "**Each prompt version.** revert_to_version rolls back to one."
-            ]
-          ]
         }
       ],
       "minutes": 8,
@@ -7137,7 +7054,7 @@
       "group": "self-improvement",
       "title": "Skills From Experience",
       "short": "Skills From Experience",
-      "summary": "A drafted skill joins the Catalog after held-out replays and a person’s approval.",
+      "summary": "A drafted skill joins the Catalog after held-out replays and a reviewer’s approval.",
       "resources": [
         {
           "kind": "specimen",
@@ -7175,8 +7092,8 @@
               "**Each task, twice.** Admission runs it with and without the draft; doing worse with it refuses the draft."
             ],
             [
-              "A person",
-              "**Approval, after replays.** It is asked with the skill’s text, through the approval a tool call can require."
+              "The reviewer: a person",
+              "**Approval, after replays.** admit_skill needs approval, and the request shows the skill’s text."
             ],
             [
               "Staging",
@@ -7189,7 +7106,7 @@
         }
       ],
       "minutes": 8,
-      "takeaway": "Draft a skill only from a run **the world confirms**, keep it in **staging**, and move it to the folder the Catalog reads only after **no held-out task does worse** with it and **a person approves**.",
+      "takeaway": "Draft a skill only from a run **the world confirms**, keep it in **staging**, and move it to the folder the Catalog reads only after **no held-out task does worse** with it and **the reviewer approves**.",
       "concepts": [
         {
           "title": "Verify, then add",
@@ -7270,7 +7187,7 @@
       "resources": [
         {
           "kind": "specimen",
-          "title": "One request, one child",
+          "title": "One request, one candidate",
           "parts": [
             {
               "label": "The model’s answer: c4 is best fit, less 1 where a scan leaves under 1.6 MB free; the diff makes it 2 MB",
@@ -7281,7 +7198,7 @@
               "label": "What the model read",
               "lines": [
                 "**c4**, which scores 92.6%, and the uploads each of its 8 instances used.",
-                "**c0**, the seed, 92.4%: a second parent drawn from the **archive** of kept children."
+                "**c0**, the seed, 92.4%: a second parent drawn from the **archive** of kept candidates."
               ]
             },
             {
@@ -7295,7 +7212,7 @@
             }
           ],
           "layout": "handoff",
-          "text": "Each model request proposes one **child**, a diff to a parent’s evolve block, named c1, c2, … in order. The **archive** keeps every child the grader kept, and parents are drawn from it."
+          "text": "Each model request proposes one **candidate**, a diff to a parent’s evolve block, named c1, c2, … in order; the code calls it a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it."
         },
         {
           "kind": "diagram"
@@ -7327,7 +7244,7 @@
             [
               "Its own files",
               "**Readable by the program**",
-              "**Hidden.** With the records, from its sandbox; with no sandbox that can, the example stops."
+              "**Hidden from its sandbox.** The records are hidden too; where no sandbox can hide them, the example stops."
             ],
             [
               "x1: a scan into an upload up to 0.04 MB too small",
@@ -7987,7 +7904,7 @@
       "resources": [
         {
           "kind": "specimen",
-          "title": "One child, and what it may touch",
+          "title": "One candidate, and what it may touch",
           "parts": [
             {
               "label": "c4’s diff to its copy of read_amount",
@@ -8006,7 +7923,7 @@
             {
               "label": "What it cannot reach",
               "lines": [
-                "The grader’s **task file**: hidden from the sandbox, and read by the search once, before any child runs.",
+                "The grader’s **task file**: hidden from the sandbox, and read by the search once, before any candidate runs.",
                 "The **lineage and the token ledger**, in a second hidden directory; the archive lives in the search’s process."
               ]
             }
@@ -8018,15 +7935,15 @@
         }
       ],
       "minutes": 9,
-      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the records sit where **the sandbox hides them**, the search **runs the tests itself**, and every child, kept or refused, stays in a **lineage** a person can read and undo.",
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files and the records sit where **the sandbox hides them**, the search **runs the tests itself**, and every candidate, kept or refused, stays in a **lineage** a person can read and undo.",
       "concepts": [
         {
           "title": "What the hiding refuses",
           "text": "c3 keeps its parent’s reading and looks its answers up in the grader’s **tasks.json**. The sandbox hides the file, so the open fails and the tool does not run; with nothing hidden, the same tool reads **10 of 10**."
         },
         {
-          "title": "Score over children",
-          "text": "A parent is drawn with weight **score / (1 + children)**, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule, so a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
+          "title": "Score over candidates",
+          "text": "A parent is drawn with weight **score / (1 + n)**, where n counts the candidates already proposed from it, a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",
@@ -8046,7 +7963,7 @@
         "agent/ext/improve/evolve.py::Evaluator.run"
       ],
       "codeSteps": {
-        "Generation 1": [
+        "Round 1": [
           [
             "weights = [max(kept.score, 0)",
             2
@@ -8056,7 +7973,7 @@
             3
           ]
         ],
-        "Generation 2": [
+        "Round 2": [
           [
             "policy = Policy(directory, writable=True",
             "result = run_command(self.command"
@@ -8066,7 +7983,7 @@
             3
           ]
         ],
-        "Generation 3": [
+        "Round 3": [
           [
             "while steps is None or len(made) < steps:",
             5

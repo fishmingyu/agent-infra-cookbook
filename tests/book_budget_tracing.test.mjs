@@ -84,8 +84,10 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   assert.ok(Number(metric(frozen, "free")) >= number(thing("again")));
   assert.equal(thing("frozen"), "unresolved usage");
   assert.match(read("agent/ext/evaluation/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
-  // The host's settlement leaves the totals the example prints.
-  const end = atEnd("budget", "Settle by hand");
+  // The host's settlement leaves the totals the example prints. The host settles from the provider's records, not by
+  // hand, as the example's resolve() call does, and the stage says so.
+  assert.match(read("examples/29_shared_budget.py"), /ledger\.resolve\(row\['id'\], row\['revision'\], 40, actor='host'/);
+  const end = atEnd("budget", "The host settles");
   assert.deepEqual([Number(metric(end, "spent")), Number(metric(end, "free")), Number(metric(end, "held"))],
     [spent, available, 0]);
   assert.ok(end.caption.includes(`${available} tokens`));

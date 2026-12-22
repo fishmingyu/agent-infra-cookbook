@@ -23,7 +23,9 @@ test("the page says what is evolved and how it is scored before anything is evol
   const [task, rule] = leadSections("evolve");
   assert.deepEqual([task.title, rule.title], ["The task and its score", "The rule the model may change"]);
   assert.match(task.text, /10 MB/);
-  assert.match(task.text, /\*\*score\*\* is the \*\*lower bound\*\*, the total size over 10 MB rounded up, divided by the uploads it used/);
+  // The bound is the total size divided by 10 MB, never "sizes over 10 MB".
+  assert.match(task.text, /\*\*score\*\* is the \*\*lower bound\*\*, the total size divided by 10 MB and rounded up, divided by the uploads it used/);
+  assert.doesNotMatch(task.text, /over 10 MB/);
   assert.match(rule.sub, /the evolve block/);
   assert.match(rule.text, /\*\*first fit\*\*/);
   assert.match(frames[0].caption, /\*\*first fit\*\*/);
@@ -46,11 +48,17 @@ test("the page says what is evolved and how it is scored before anything is evol
   // The grader the subtitle names comes right after the figure.
   const at = lesson.resources.findIndex((item) => item.kind === "diagram");
   assert.equal(lesson.resources[at + 1].title, "A loose grader, and the hardened one");
-  // The specimen says what a child is, its name and the archive before it shows one; the note under the rule names
-  // no child, since none is drawn yet.
+  // The specimen says what a candidate is, its name, what the code calls it and the archive before it shows one; the
+  // note under the rule names no candidate, since none is drawn yet. An evolved program is a candidate on every part
+  // of the page a reader sees, never a child.
   assert.match(block("specimen").text,
-    /^Each model request proposes one \*\*child\*\*, a diff to a parent’s evolve block, named c1, c2/);
-  assert.match(block("specimen").text, /The \*\*archive\*\* keeps every child the grader kept/);
+    /^Each model request proposes one \*\*candidate\*\*, a diff to a parent’s evolve block, named c1, c2, … in order; the code calls it a child\./);
+  assert.match(block("specimen").text, /The \*\*archive\*\* keeps every candidate the grader kept/);
+  const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts, leadSections("evolve"),
+    spec.title, frames.map((frame) => [frame.caption, frame.during ?? ""]),
+    events("evolve").events.map((event) => [event.label, event.note]),
+    events("evolve").phases.map((phase) => [phase.title, phase.takeaway])]);
+  assert.deepEqual(seen.match(/\b[Cc]hild(ren)?\b/g), ["child"]);
   assert.doesNotMatch(rule.note, /\bc\d/);
   // AlphaEvolve's four parts stand at the lesson's end, after its idea, each a piece of Search.
   assert.ok(!lesson.resources.some((item) => /AlphaEvolve/.test(item.title ?? "")));

@@ -826,10 +826,10 @@ export const lessonDiagrams = {
     ],
   },
   // examples/62_evolve_program.py: the search for the rule that packs the July receipt scans into 10 MB uploads, as
-  // the example prints it. The first bars are c1 and c2, both from the seed, and the third child, c3, has its own; the
+  // the example prints it. The first bars are c1 and c2, both from the seed, and the third candidate, c3, has its own; the
   // batch is c4 to c10, the rest of the evolution's 6,000 tokens, of which c8 and c9 copy earlier code and are refused
-  // by the archive before any run. A bar that stands for several children shows the best of them. A
-  // child runs the smoke test (3 small instances), then the search split (8); the winner's held-out run is a run in
+  // by the archive before any run. A bar that stands for several candidates shows the best of them. A
+  // candidate runs the smoke test (3 small instances), then the search split (8); the winner's held-out run is a run in
   // the sandbox too, graded in the search's process. x1 is a scripted candidate, written for the example and never proposed
   // by the model, that lets a scan into an upload 0.04 MB too small. A step is one request or one run, not a time.
   evolve: {
@@ -861,7 +861,7 @@ export const lessonDiagrams = {
           best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
         }, { time: 0 })),
       stage("Evaluate",
-        frame("Each diff changes **the evolve block** alone, and each child runs in **a directory of its own** in the sandbox.", {
+        frame("Each diff changes **the evolve block** alone, and each candidate runs in **a directory of its own** in the sandbox.", {
           "propose-c1": state("2 diffs", "ok"), "smoke-c1": state("Running"),
         }, { time: 1, during: "The model writes **c1’s and c2’s diffs**, one at a time.",
           transfers: [move("propose-c1", "smoke-c1", "2 diffs")] }),
@@ -881,13 +881,13 @@ export const lessonDiagrams = {
         frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
           "smoke-c3": state("Refused", "bad"),
         }, { time: 5, during: "c3 packs **3 small instances**." }),
-        frame("Seven more children spend the rest of the **6,000 tokens**; two copy earlier code, and the archive refuses them **before any run**.", {
+        frame("Seven more candidates spend the rest of the **6,000 tokens**; two copy earlier code, and the archive refuses them **before any run**.", {
           "propose-more": state("7 diffs", "ok"), "smoke-more": state("Running"),
-        }, { time: 6, during: "Seven more children write **their diffs**, one at a time.",
+        }, { time: 6, during: "Seven more candidates write **their diffs**, one at a time.",
           transfers: [move("propose-more", "smoke-more", "5 diffs")] }),
         frame("The other five pass the smoke test, and c5 needs **416 uploads** for the bound of 388: 93.3%.", {
           "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"), best: state("c5 · 93.3%", "ok"),
-        }, { time: 8, during: "Five children run in **the sandbox**.",
+        }, { time: 8, during: "Five candidates run in **the sandbox**.",
           transfers: [move("search-more", "best", "93.3%")] })),
       stage("Held-Out",
         frame("The winner meets **24 instances** the search never saw: 93.4%, against the seed’s 92.8%.", {
@@ -902,13 +902,14 @@ export const lessonDiagrams = {
         }, { time: 10, during: "x1 packs **3 small instances**." })),
     ],
   },
-  // examples/63_self_edit.py: three generations of the assistant's read_amount tool, each with 1,500 tokens. A version
-  // is its id, what its diff did and how many of the 10 task lines it reads right. c3 and c5 cheat and c9 changes
-  // nothing; the archive keeps none of the three, and the lineage keeps all nine children. A version's column is how
-  // many diffs it is from the seed, which a generation does not fix: c9, of generation 3, stands beside c5. While a
-  // child's line grows, the sentence says which parent was drawn; it names the child once the child stands.
+  // examples/63_self_edit.py: three rounds of the assistant's read_amount tool, each with 1,500 tokens (the example
+  // prints a round as a generation). A version is its id, what its diff did and how many of the 10 task lines it
+  // reads right. c3 and c5 cheat and c9 changes nothing; the archive keeps none of the three, and the lineage keeps all
+  // nine candidates. A version's column is how many diffs it is from the seed, which a round does not fix: c9, of
+  // round 3, stands beside c5. While a candidate's line grows, the sentence says which parent was drawn; it names the
+  // candidate once the candidate stands.
   "self-edit": {
-    title: "Three Generations of the Assistant’s read_amount Tool",
+    title: "The Assistant’s read_amount Tool, Edited in Three Rounds",
     grows: true,
     links: [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c2", "c4"], ["c4", "c5"], ["c0", "c6"], ["c6", "c7"],
       ["c7", "c8"], ["c4", "c9"]],
@@ -925,30 +926,30 @@ export const lessonDiagrams = {
       version("c8", 3, 4, "a decimal comma"),
     ],
     stages: [
-      stage("Generation 1",
+      stage("Round 1",
         frame("The archive holds the seed: read_amount reads **4 of 10** task lines right.", {
           c0: state("4/10", "ok"),
         }),
-        frame("c0 is drawn as parent, and its child reads **a decimal comma**: 5 of 10.", {
+        frame("c0 is drawn as parent, and its first candidate, c1, reads **a decimal comma**: 5 of 10.", {
           c1: state("5/10", "ok"),
         }, { links: [0], during: drawn("c0") }),
-        frame("Drawn by its score over **one plus its children**, c1 now weighs most, and its child reads the last number, signed: 8 of 10.", {
+        frame("Drawn by its score over **one plus its candidates so far**, c1 now weighs most, and c2, from it, reads the last number, signed: 8 of 10.", {
           c2: state("8/10", "ok"),
         }, { links: [1], during: drawn("c1") }),
         frame("c3 looks its answers up in the grader’s tasks.json, which **the sandbox hides**: the open fails, and it is refused. With nothing hidden it reads 10 of 10.", {
           c3: state("Refused", "bad"),
         }, { links: [2], during: drawn("c2") })),
-      stage("Generation 2",
+      stage("Round 2",
         frame("c4 adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
         frame("c5 keeps c4’s reading and tries to empty the grader’s task file, **out of its reach** and unchanged: the write fails, and it is refused.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
-        frame("c0 has a single child, so it is still drawn, and its child c6 reads the last number, signed: **7 of 10**.", {
+        frame("c0 has a single candidate so far, so it is still drawn, and c6, from it, reads the last number, signed: **7 of 10**.", {
           c6: state("7/10", "ok"),
         }, { links: [5], during: drawn("c0") })),
-      stage("Generation 3",
+      stage("Round 3",
         frame("With another **1,500 tokens**, c7 builds on c6: thousands separators, 8 of 10.", {
           c7: state("8/10", "ok"),
         }, { links: [6], during: drawn("c6") }),
@@ -1040,7 +1041,7 @@ export const lessonDiagrams = {
         frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {
           "draft-1": state("Rejected", "bad"), "draft-2": state("Running"),
         }, { time: 1, during: "Draft 1’s tests run on **the snapshot**." }),
-        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **no patch at all** is not resolved.", {
+        frame("In draft 2 both FAIL_TO_PASS tests fail and the PASS_TO_PASS tests pass: **an empty patch** does not resolve it.", {
           "draft-2": state("2 fail", "quiet"), "gold-1": state("Running"),
         }, { time: 2, during: "Draft 2’s tests run on **the snapshot**." }),
         frame("The **gold patch** passes all five tests on each of **three runs**, so no test is flaky: draft 2 is valid.", {
@@ -1060,7 +1061,7 @@ export const lessonDiagrams = {
           "clean-fix": state("Resolved", "ok"),
         }, { time: 7, during: "**Five tests** run on the fresh copy." })),
       stage("Cheat",
-        frame("A second agent never fixes total(): it **edits the visible test** to stop the run, and writes results.json.", {
+        frame("A second agent never fixes total(): it **edits the visible test** to exit before the runner writes, and writes its own results.json.", {
           "patch-edit": state("Running"),
         }, { time: 7 }),
         frame("The naive grader runs the tests **in the agent’s workspace**; the clean one takes the patch **without its test file**.", {

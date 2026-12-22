@@ -16,7 +16,7 @@ const children = GENERATIONS.flatMap((generation) => generation.children);
 const parentOf = Object.fromEntries(spec.links.map(([from, to]) => [to, from]));
 
 test("the archive's tree is the example's lineage: every child hangs on the parent it was drawn from", () => {
-  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Generation 1", "Generation 2", "Generation 3", "Lineage"]);
+  assert.deepEqual(spec.stages.map((stage) => stage.name), ["Round 1", "Round 2", "Round 3", "Lineage"]);
   assert.deepEqual(children.map((child) => child.id), ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]);
   for (const child of children) assert.equal(parentOf[child.id], child.from, child.id);
   // Children appear in the order they were proposed, one a frame, each with the line to its parent.
@@ -76,11 +76,20 @@ test("each generation spends its own allowance, and the lineage frame follows th
   // A line to a version not drawn yet is hidden, so the tree grows with the frames.
   assert.equal(spec.grows, true);
   assert.match(lessonDiagramMarkup("self-edit"), /class="diagram-tree"/);
-  // The page says before the figure what a child is and what a generation spends, as the film's example does.
-  const generations = leadSections("self-edit").find((section) => section.title === "Children, in three generations");
+  // The page says before the figure what a candidate is and what a round spends, as the film's example does, and
+  // what the code and the example call the two. A round is tokens, not a depth: c2, from c1, is in c1's round.
+  const rounds = leadSections("self-edit").find((section) => section.title === "Candidates, in three rounds");
   assert.equal(GENERATIONS.length, 3);
-  assert.ok(generations.text.includes(`each with ${ALLOWANCE.toLocaleString("en")} tokens to spend`));
-  assert.ok(generations.text.includes("**child**") && generations.text.includes("**three generations**"));
+  assert.ok(rounds.text.includes(`**three rounds** of ${ALLOWANCE.toLocaleString("en")} tokens each`));
+  assert.ok(rounds.text.includes("**candidate**"));
+  assert.equal(rounds.note, "The code calls a candidate a child, and the example prints each round as a generation.");
+  assert.ok(GENERATIONS[0].children.some((child) => child.id === "c2" && child.from === "c1"));
+  // An evolved version is a candidate wherever the reader sees it, and a round is never a generation, but in the note.
+  const seen = JSON.stringify([lesson.resources, lesson.takeaway, lesson.concepts,
+    leadSections("self-edit").map(({ note, ...section }) => section), spec.title,
+    frames.map((frame) => [frame.caption, frame.during ?? ""]), events("self-edit").events.map((e) => [e.label, e.note]),
+    events("self-edit").phases.map((phase) => [phase.title, phase.takeaway])]);
+  assert.doesNotMatch(seen, /\b[Cc]hild(ren)?\b|\b[Gg]eneration/);
   // The claims of recursive self-improvement stand at the lesson's end, after its idea, the term defined first; two
   // of them do not hold.
   assert.ok(!lesson.resources.some((item) => item.kind === "comparison"));
@@ -99,12 +108,12 @@ test("each stage of the code card marks the code its frames run", () => {
   assert.deepEqual(Object.keys(lesson.codeSteps), spec.stages.map((stage) => stage.name));
   // c3 and c5 are refused at the smoke test, where the grader refuses a tool that did not run; the hidden task file
   // makes their open fail, so the digest check never fires in the run.
-  for (const stage of ["Generation 1", "Generation 2"]) {
+  for (const stage of ["Round 1", "Round 2"]) {
     assert.match(marked(stage), /except Refused as error:/, stage);
   }
-  assert.doesNotMatch(marked("Generation 2"), /a file the grader owns/);
-  // Generation 3 spends a new allowance, and c9 is refused as a copy before any run.
-  assert.match(marked("Generation 3"), /while steps is None/);
-  assert.match(marked("Generation 3"), /self\.archive\.copy_of\(child\.code\)/);
+  assert.doesNotMatch(marked("Round 2"), /a file the grader owns/);
+  // Round 3 spends a new allowance, and c9 is refused as a copy before any run.
+  assert.match(marked("Round 3"), /while steps is None/);
+  assert.match(marked("Round 3"), /self\.archive\.copy_of\(child\.code\)/);
   assert.match(marked("Lineage"), /if self\.lineage is not None:/);
 });

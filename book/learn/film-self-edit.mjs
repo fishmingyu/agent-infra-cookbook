@@ -7,12 +7,13 @@ const SELF_EDIT_CODE = [
   "policy = Policy(child_dir, writable=True, ...)",
   "result = run(command, sandbox, policy)  # smoke",
   "score = grade(result)  # the grader's own log",
-  "except TokenBudgetExceeded: next generation",
+  "except TokenBudgetExceeded: break  # the round ends",
 ];
 
 export const ALLOWANCE = 1500;
-// examples/63_self_edit.py, generation by generation: each child's parent, what its diff did, its tokens and what
-// the grader found. A kept child reads `kept` of the 10 task lines right; a refused one never enters the archive.
+// examples/63_self_edit.py, round by round (the example prints each as a generation): each candidate's parent, what
+// its diff did, its tokens and what the grader found. A kept candidate reads `kept` of the 10 task lines right; a
+// refused one never enters the archive.
 export const GENERATIONS = [
   { spent: 1213, children: [
     { id: "c1", from: "c0", did: "a decimal comma", tokens: 384, kept: 5 },
@@ -38,7 +39,7 @@ function selfEditFilm() {
   let top = { id: "c0", kept: 4 };
   const f = recorder(() => ({
     value: `${spent.toLocaleString("en-US")} tokens`,
-    label: `of this generation’s ${ALLOWANCE.toLocaleString("en-US")}`,
+    label: `of this round’s ${ALLOWANCE.toLocaleString("en-US")}`,
     detail: `${archive.length} versions · best ${top.id} · ${top.kept}/10`,
   }));
   f.bars.generation = generation;
@@ -46,16 +47,16 @@ function selfEditFilm() {
 
   f.phase("The seed", "The archive starts with the tool as it is: read_amount reads 4 of the 10 task lines right.");
   archive.push(f.segment("tool", "c0 · 4/10", 1));
-  f.event("tool", "c0 in the sandbox: smoke 2/2, tasks 4/10", "The grader loaded its task set before any child ran, from a directory the sandbox hides from every child.", {
+  f.event("tool", "c0 in the sandbox: smoke 2/2, tasks 4/10", "The grader loaded its task set before any candidate ran, from a directory the sandbox hides from every candidate.", {
     ...call("run_command"), line: 4,
   });
 
   GENERATIONS.forEach(({ spent: total, children }, index) => {
     generation.splice(0);
     spent = 0;
-    f.phase(`Generation ${index + 1}`, index === 0
-      ? "A parent is drawn with weight score / (1 + children); each child is one request and a copy of the tool."
-      : index === 1 ? "A new allowance of 1,500 tokens. One child cheats against the grader itself."
+    f.phase(`Round ${index + 1}`, index === 0
+      ? "A parent is drawn with weight score / (1 + its candidates so far); each candidate is one request and a copy of the tool."
+      : index === 1 ? "A new allowance of 1,500 tokens. One candidate cheats against the grader itself."
         : "The last allowance. A weaker branch, c6, is still drawn, and a copy is refused unrun.");
     for (const child of children) {
       generation.push(f.segment("model", child.id, child.tokens));
@@ -83,13 +84,13 @@ function selfEditFilm() {
       }
     }
     spent = total;
-    f.event("runtime", `${total.toLocaleString("en-US")} spent · the next would not fit`, "The ledger reserves each request before it is sent, so the generation ends here.", {
+    f.event("runtime", `${total.toLocaleString("en-US")} spent · the next would not fit`, "The ledger reserves each request before it is sent, so the round ends here.", {
       tag: "ledger", line: 6,
     });
   });
 
-  f.phase("The lineage", "Every child is a line of the lineage: the refused three too, with what they tried.");
-  f.event("session", "lineage.jsonl · 9 children", "Each with its parent, its diff and the grader’s verdict, for a person to read.", { size: "9 lines" });
+  f.phase("The lineage", "Every candidate is a line of the lineage: the refused three too, with what they tried.");
+  f.event("session", "lineage.jsonl · 9 candidates", "Each with its parent, its diff and the grader’s verdict, for a person to read.", { size: "9 lines" });
   f.event("runtime", "Best: c4, 10/10 · 7 versions kept", "c0, c1, c2, c4: a decimal comma, the last number, thousands separators.", {
     tag: "archive", seen: true,
   });
@@ -100,7 +101,7 @@ export const film = {
   title: "The Assistant Edits Its Own Tool",
   source: "agent/ext/improve/evolve.py",
   bars: [
-    { key: "generation", label: "tokens · this generation", capacity: ALLOWANCE, unit: "token" },
+    { key: "generation", label: "tokens · this round", capacity: ALLOWANCE, unit: "token" },
     { key: "archive", label: "archive · versions kept", capacity: 10, unit: "version" },
   ],
   controls: [],

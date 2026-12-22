@@ -67,13 +67,14 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("passed 0 failed 2 budget_exceeded 0 error 1"));
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
-  // The term names the trial it loses and says its task is another than the page's; its meaning, that two scored
-  // trials are too few for pass@3.
-  const lostTerm = "A lost connection: trial 3 of another task, multiply";
-  assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
+  // The lost connection is a note beside the run at its limit, not a row of add-nested's scores: it names the trial
+  // it loses and says its task is another than the page's, and that two scored trials are too few for pass@3.
+  assert.ok(!scores.items.some(([key]) => /lost connection/i.test(key)));
+  const lostNote = lesson("eval").concepts.find(({ title }) => title === "A lost connection").text;
+  assert.match(plain(lostNote), /^Trial 3 of multiply, another of the three tasks, loses its connection: an error, so it is not scored\. Two scored trials are too few for pass@3, and the report prints a hyphen/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
-  const printed = scores.items.find(([key]) => key === lostTerm)[1].match(/the report prints a hyphen, `([^`]+)`/)[1];
+  const printed = lostNote.match(/the report prints a hyphen, `([^`]+)`/)[1];
   assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
   // The notes: the tight task allows two model requests and every one of its trials runs out of turns.
@@ -85,8 +86,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("not passed, by trace: wrong result 3, out of turns 3, unscored 1"));
   // The error bar the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
+  assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   assert.match(term(scores, "Its error bar"),
-    /^None from one task\. Over all three tasks, each counted once, pass@1 has a standard error of 0\.22\.$/);
+    /^None from one task\. Averaged over three tasks, pass@1 is 0\.22 ± 0\.22: three tasks say little\.$/);
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -127,8 +129,8 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   const [one] = leadSections("budget");
   // The section says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
   const thousand = Number(limit).toLocaleString("en-GB");
-  assert.ok(plain(one.text).startsWith(`In the Outcomes example, Budget(${limit}, reserve_output=${reserve}) is a hook `
-    + `that stops a run before any request that could take it past ${thousand} tokens.`), one.text);
+  assert.ok(plain(one.text).startsWith(`examples/24_trajectory.py installs Budget(${limit}, reserve_output=${reserve}), `
+    + `a hook that stops a run before any request could take it past ${thousand} tokens.`), one.text);
   // Its table adds what the example adds before the second request, and the sum is under the limit, so it is sent.
   const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
   assert.equal(Number(given) + Number(taken), usage[0]);
@@ -223,7 +225,8 @@ test("Resolved's specimen, table and Run trace grade each agent as the example d
 
 test("Final State names its words before its figure, and its table and Run trace score each agent as the example does", (t) => {
   // The evaluation, the getter, the grader and its checks are said before the figure that draws them, and the page
-  // calls each by one name: no harness, checker or checkpoint for them.
+  // calls each by one name: no harness, checker or checkpoint for them. The code's own name for the grader, in code
+  // type, is said once beside it.
   const before = leadIn("final-state", "before");
   for (const word of ["evaluation", "getter", "grader", "check"]) assert.ok(before.includes(`<strong>${word}</strong>`), word);
   // The headline-score checklist's "agent harness" is a complete agent program, as the book uses the word.
@@ -231,7 +234,9 @@ test("Final State names its words before its figure, and its table and Run trace
     .events.flatMap((e) => [e.label, e.note, e.tag ?? ""]));
   const words = JSON.stringify([resource("final-state", "Five agents, three trials of each task"), lesson("final-state").takeaway,
     lesson("final-state").concepts, leadSections("final-state"), flowMarkup("final-state").replace(/<[^>]+>/g, " "), film]);
-  assert.doesNotMatch(words, /harness|checker|[Cc]heckpoint/);
+  assert.doesNotMatch(words.replace(/`[^`]*`/g, ""), /harness|checker|[Cc]heckpoint/);
+  assert.match(leadSections("final-state").find((section) => section.title === "The grader and its checks").note,
+    /the grader is the function `checkpoints`/);
   assert.ok(leadSections("final-state").every((section) => section.title && section.text));
   const out = python("examples.65_final_state");
   if (out === null) return t.skip("python3 is not installed");
@@ -253,17 +258,18 @@ test("Final State names its words before its figure, and its table and Run trace
   const marked = table.rows.map(([name]) => plain(name).split(":")[0]);
   assert.deepEqual(marked.filter((name) => ["Null agent", "Shortcut"].includes(name)), ["Null agent", "Null agent", "Shortcut"]);
   assert.match(out, /^Checking only that the folder is unchanged, oslo-taxi would also pass: does nothing, answers “Done.”$/m);
-  // "Before you trust a headline score" names its interval as the example prints it: the 95% interval over the six
-  // trials, as if they were independent, and over the two tasks, each counted once (R5-E4).
+  // "Before you trust a headline score", after the idea, names its interval as the example prints it: the 95%
+  // interval over the six trials, as if they were independent, and over the two tasks, each counted once (R5-E4).
   const range = String.raw`(\d+% to \d+%)`;
   const [, level, independent, clustered] = out.match(new RegExp(String.raw`6 of 6 trials passed; the (\d+%) interval `
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
-  const trust = resource("final-state", "Before you trust a headline score").rows
-    .find(([ask]) => plain(ask) === "How many trials, and what interval?");
+  const checklist = leadSections("final-state").find((section) => section.title === "Before you trust a headline score");
+  assert.ok(leadIn("final-state", "end").includes("Before you trust a headline score"));
+  const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const dash = (text) => text.replace(" to ", "–");
   assert.equal(level, "95%");
-  assert.ok(plain(trust[1]).endsWith(`Six of six passed on two tasks: ${dash(clustered)} by task, ${dash(independent)} `
-    + "if trials were independent."), trust[1]);
+  assert.ok(trust.endsWith(`six of six passed on two tasks, ${dash(clustered)} by task, ${dash(independent)} `
+    + "if trials were independent."), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
