@@ -168,6 +168,16 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   // The worker reads the reader's parent from the journal, and the activation is saved under it.
   assert.equal(metric(atEnd("tracing", "Save first"), "parent"), activation.under);
   assert.ok(run.find((state) => state.things.act1.show).caption.includes(`under ${activation.under}`));
+  // What the parent saves for the child is a record naming its parent, drawn beside the spans and not one of them;
+  // the code calls it a binding, which the code card's docstring names. A span is one attempt at a request.
+  const binding = run.findIndex((state) => state.things.binding.show);
+  assert.match(run[binding - 1].caption, /^A record naming the child’s parent goes to the Trace Journal\.$/);
+  assert.match(run[binding].caption, /^That record is not a span: /);
+  assert.equal(metric(run[binding], "spans"), "1");
+  assert.match(read("agent/ext/long_running/tracing.py"), /an orphan binding starts no work/);
+  assert.match(JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing").codeAbout,
+    /`admit_child` saves the record naming the child’s parent, which the code calls a binding, /);
+  assert.match(run.find((state) => state.things.try1.show).caption, /^Its first attempt at a request gets a span too/);
   // The two attempts end as the example's do, side by side under the activation; the first is the example's 503.
   assert.ok(attempts.every((span) => span.under === activation.name));
   // Each span is drawn under the name the runtime gives it, numbered where two share one.

@@ -1030,8 +1030,8 @@ const LEAD = {
             "one Session, kept between turns, so each turn reads what the last one did",
             "a store of its own: a long Session is compacted, and facts worth keeping need Saved Facts"],
           ["Permissions: what the agent may do alone",
-            "the approval hook, which every turn runs with; a turn paused for a person’s decision resumes at the "
-              + "next wake, before any new event is stored",
+            "the `approve` callback every turn runs with, as in Durable Approvals; a turn paused for a person’s "
+              + "decision resumes at the next wake, before any new event is stored",
             "a credential proxy, which keeps keys out of the agent’s reach"],
           ["Outbox: what the agent sends out",
             "`on_run`, which hands the app each turn’s answer; `AlwaysOn.runs`, a list, keeps what woke each turn "
@@ -1456,7 +1456,8 @@ const LEAD = {
       {
         title: "Paths stay in the workspace",
         sub: "What the file tools refuse",
-        text: "A path that leaves the workspace, by going up a directory, by an absolute path or through a link, is **refused**. So is a write to .git.",
+        text: "A path that leaves the workspace by going up, by an absolute path or through a link is **refused**. "
+          + "So is a write to .git or a file that something outside the workspace runs.",
       },
     ],
   },
@@ -1533,7 +1534,8 @@ const LEAD = {
     ],
     after: [
       // What examples/50_workspace.py prints, and the test that makes the figure's second edit and new file.
-      { text: "The example saves **report_export.py** before its one edit and puts it back. The figure’s second edit and notes.md are those of tests/test_checkpoints.py." },
+      { text: "In the example, **report_export.py** is saved, edited once and put back after the run. The figure adds a "
+          + "second edit and a new file, as tests/test_checkpoints.py does." },
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",

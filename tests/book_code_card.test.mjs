@@ -267,6 +267,13 @@ test("a Run tab whose example's docstring uses another lesson's words says the r
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
   }
+  // Steering's tab tells the run in the order it goes: the stop and the reopened journal first, then the two inputs.
+  const steering = curriculum.lessons.find((entry) => entry.id === "steering").exampleAbout;
+  assert.ok(steering.indexOf("stops the run") < steering.indexOf("a steering message and a follow-up are queued"));
+  // examples/59_workspace_layers.py's docstring says the diff decides what reaches the workspace; on the page Kim
+  // reads each diff and decides, so the tab says the example stands in for her.
+  const layers = curriculum.lessons.find((entry) => entry.id === "layers").exampleAbout;
+  assert.ok(layers?.startsWith("Offline: ") && !/diff decides/.test(layers) && /stands in for Kim/.test(layers));
   // examples/47_system_prompt.py calls the system prompt configuration, examples/06_session.py speaks of user
   // requests and explicit failure recovery, and examples/37_branches.py names this page the Branches lesson and its
   // later lines exploration branches and a paid summary: none of these words is on the pages, so each tab says its
