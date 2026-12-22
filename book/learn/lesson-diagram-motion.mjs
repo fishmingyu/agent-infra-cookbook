@@ -28,32 +28,106 @@ const boxAt = ([x, y], { width, height }) =>
 const meets = (a, b, gap = 0) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap
   && b.top < a.bottom + gap;
 const inside = (a, b) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
-// Whether a pill that goes straight from `from` to `to` passes clear of `words`, looked at every 4px of its way.
+// A pill whose edges are `left`, `top`, `right` and `bottom` meets `box`, or comes within `gap` of it (meets); a point
+// stands in `place`, or within `slack` of its left or right edge.
+const touches = (left, top, right, bottom, box, gap) => left < box.right + gap && box.left < right + gap
+  && top < box.bottom + gap && box.top < bottom + gap;
+const holds = (place, x, y, slack) => Boolean(place) && x >= place.left - slack && x <= place.right + slack
+  && y >= place.top && y <= place.bottom;
+// Whether a pill that goes straight from `from` to `to` passes clear of `words`, looked at every 4px of its way, and
+// only against the words near it.
 const clearWay = (from, to, size, words) => {
   const span = { left: Math.min(from[0], to[0]) - size.width, right: Math.max(from[0], to[0]) + size.width,
     top: Math.min(from[1], to[1]) - size.height, bottom: Math.max(from[1], to[1]) + size.height };
   const near = words.filter(line => meets(span, line, CLEAR));
-  const count = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 4);
+  if (!near.length) return true;
+  const { width, height } = size, count = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 4);
   for (let i = 0; i <= count; i++) {
     const share = count ? i / count : 1;
-    const pill = boxAt([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share], size);
-    if (near.some(line => meets(pill, line, CLEAR))) return false;
+    const x = from[0] + (to[0] - from[0]) * share, y = from[1] + (to[1] - from[1]) * share;
+    const left = x - width / 2, top = y - height / 2, right = x + width / 2, bottom = y + height / 2;
+    for (let n = 0; n < near.length; n++) {
+      const line = near[n];
+      if (left < line.right + CLEAR && line.left < right + CLEAR && top < line.bottom + CLEAR
+        && line.top < bottom + CLEAR) return false;
+    }
   }
   return true;
 };
 
+// The spots near `box`, a cell, where a pill may open or land, `ideal` first and then every `step` pixels, column by
+// column: touching the cell or 6px off it, inside `bounds`, and `gap` off every line of `words`; for each free one in
+// that order its x, its y, and how far it stands from `ideal` (`costs`). A spot's top and bottom grow with its row,
+// so the rows a line of words keeps a pill off are one run of them, found once for the line; a column then marks the
+// runs of the lines it may meet, and a cell's spots cost what the words around it do, not every word on screen.
+function freeAround(ideal, box, size, words, bounds, gap, step) {
+  const { width, height } = size, [w, h] = [width / 2 + 6, height / 2 + 6];
+  const free = { xs: [], ys: [], costs: [] };
+  const keep = (x, y, cost) => {
+    free.xs.push(x);
+    free.ys.push(y);
+    free.costs.push(cost);
+  };
+  const [x, y] = ideal;
+  let clear = x - width / 2 >= bounds.left && x + width / 2 <= bounds.right && y - height / 2 >= bounds.top
+    && y + height / 2 <= bounds.bottom;
+  for (let n = 0; clear && n < words.length; n++) {
+    const line = words[n];
+    clear = !(x - width / 2 < line.right + gap && line.left < x + width / 2 + gap && y - height / 2 < line.bottom + gap
+      && line.top < y + height / 2 + gap);
+  }
+  if (clear) keep(x, y, (x - ideal[0]) ** 2 + (2 * (y - ideal[1])) ** 2);
+  const ys = [];
+  for (let y = box.top - h; y <= box.bottom + h; y += step) ys.push(y);
+  const rows = ys.length;
+  if (!rows) return free;
+  // Each row's top, its bottom and the gap, whether it stands inside `bounds` up and down, and its share of the cost.
+  const [tops, lows, inside, apart] = [new Float64Array(rows), new Float64Array(rows), new Uint8Array(rows),
+    new Float64Array(rows)];
+  for (let j = 0; j < rows; j++) {
+    const top = ys[j] - height / 2, bottom = ys[j] + height / 2;
+    tops[j] = top;
+    lows[j] = bottom + gap;
+    inside[j] = top >= bounds.top && bottom <= bounds.bottom ? 1 : 0;
+    apart[j] = (2 * (ys[j] - ideal[1])) ** 2;
+  }
+  // The first row at or past which `holds` holds, of rows where once it holds it goes on holding.
+  const firstRow = holds => {
+    let [low, high] = [0, rows];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (holds(middle)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  };
+  // The lines any spot may meet, a pixel more than the gap round them all, each with the rows it keeps a pill off.
+  const [low, high] = [ys[0] - height / 2 - gap - 1, ys.at(-1) + height / 2 + gap + 1];
+  const reach = [box.left - w - width / 2 - gap - 1, box.right + w + width / 2 + gap + 1];
+  const near = words.filter(line => line.top < high && line.bottom > low && line.left < reach[1]
+    && line.right > reach[0]);
+  const [from, to] = [near.map(line => firstRow(j => line.top < lows[j])),
+    near.map(line => firstRow(j => !(tops[j] < line.bottom + gap)))];
+  const marked = new Int32Array(rows).fill(-1);
+  let column = 0;
+  for (let x = box.left - w; x <= box.right + w; x += step, column++) {
+    const left = x - width / 2, right = x + width / 2;
+    if (!(left >= bounds.left && right <= bounds.right)) continue;
+    for (let n = 0; n < near.length; n++) {
+      if (!(left < near[n].right + gap && near[n].left < right + gap)) continue;
+      for (let j = from[n]; j < to[n]; j++) marked[j] = column;
+    }
+    const across = (x - ideal[0]) ** 2;
+    for (let j = 0; j < rows; j++) if (inside[j] && marked[j] !== column) keep(x, ys[j], across + apart[j]);
+  }
+  return free;
+}
+
 // The spots near `box`, a cell, where a pill may open or land, the nearest `ideal` first: touching the cell or 6px
-// off it, inside `bounds`, and `gap` off every line of `words`.
+// off it, inside `bounds`, and `gap` off every line of `words`; of two as near, the one looked at first.
 const freeSpots = (ideal, box, size, words, bounds, gap = CLEAR, step = 3) => {
-  const spots = [ideal], [w, h] = [size.width / 2 + 6, size.height / 2 + 6];
-  for (let x = box.left - w; x <= box.right + w; x += step)
-    for (let y = box.top - h; y <= box.bottom + h; y += step) spots.push([x, y]);
-  const cost = ([x, y]) => (x - ideal[0]) ** 2 + (2 * (y - ideal[1])) ** 2;
-  spots.sort((p, q) => cost(p) - cost(q));
-  return spots.filter(spot => {
-    const pill = boxAt(spot, size);
-    return inside(pill, bounds) && !words.some(line => meets(pill, line, gap));
-  }).map(spot => ({ spot, cost: cost(spot) }));
+  const { xs, ys, costs } = freeAround(ideal, box, size, words, bounds, gap, step);
+  return costs.map((cost, n) => ({ spot: [xs[n], ys[n]], cost })).sort((p, q) => p.cost - q.cost);
 };
 
 // The spot nearest `ideal` where a pill opens at, or lands at, `box`, a cell: touching the cell or 6px off it, inside
@@ -72,41 +146,50 @@ export function spotAt(ideal, box, size, words, bounds, { from, way = words, kee
 // The places a pill may rest at, as it opens over its source or lands at its target: for each of `tiers`, a list of
 // words and the gap it keeps from them, the strictest first, the nearest free spot over `box` and the nearest off each
 // of its sides and each of its corners, so a narrow cell, as a bar that has just started, still has spots above and
-// below it, each with its tier and how far it stands from `ideal`. A pill that may go off one side or another of its
-// cell so chooses the side whose way is clear (`wayBetween`).
+// below it, each with its tier and how far it stands from `ideal`, the nearest first. A pill that may go off one side
+// or another of its cell so chooses the side whose way is clear (`wayBetween`).
 export function restsAt(ideal, box, size, tiers, bounds, step = 3) {
-  const side = ([x, y]) => [y < box.top ? "top" : y > box.bottom ? "bottom" : "",
-    x < box.left ? "left" : x > box.right ? "right" : ""].filter(Boolean).join("-") || "over";
   const rests = [];
   tiers.forEach(([words, gap], tier) => {
-    const seen = new Set();
-    for (const { spot, cost } of freeSpots(ideal, box, size, words, bounds, gap, step)) {
-      if (seen.has(side(spot))) continue;
-      seen.add(side(spot));
-      rests.push({ spot, tier, cost, side: side(spot) });
+    // The nearest of each side, by its number in SIDES, and of two as near, the one found first.
+    const { xs, ys, costs } = freeAround(ideal, box, size, words, bounds, gap, step);
+    const nearest = new Int32Array(SIDES.length).fill(-1);
+    for (let n = 0; n < costs.length; n++) {
+      const side = (ys[n] < box.top ? 0 : ys[n] > box.bottom ? 3 : 6)
+        + (xs[n] < box.left ? 0 : xs[n] > box.right ? 1 : 2);
+      if (nearest[side] < 0 || costs[n] < costs[nearest[side]]) nearest[side] = n;
+    }
+    const sides = [...nearest.keys()].filter(side => nearest[side] >= 0)
+      .sort((p, q) => costs[nearest[p]] - costs[nearest[q]] || nearest[p] - nearest[q]);
+    for (const side of sides) {
+      const n = nearest[side];
+      rests.push({ spot: [xs[n], ys[n]], tier, cost: costs[n], side: SIDES[side] });
     }
   });
   return rests.length ? rests : [{ spot: ideal, tier: tiers.length, cost: 0, side: "over" }];
 }
+// The sides of a cell a spot may stand off, above it, below it or neither, then left of it, right of it or neither.
+const SIDES = ["top-left", "top-right", "top", "bottom-left", "bottom-right", "bottom", "left", "right", "over"];
 
 // The way a pill goes straight, from one of `starts` to one of `ends` (restsAt): a pair whose way passes clear of
-// `way`, the words it must not cross, or else of `keep`, its target's words, the strictest tiers and the spots
-// nearest their ideals first; `clear` says whether its way passes clear of `way`.
+// `way`, the words it must not cross (or, given a function, the words it must not cross from a spot), or else of
+// `keep`, its target's words, the strictest tiers and the spots nearest their ideals first, and of pairs as good, the
+// first; `clear` says whether its way passes clear of `way`. The pairs are looked at in that order, so the search
+// stops at the first that passes.
 export function wayBetween(starts, ends, size, way, keep = []) {
-  let best = null;
-  for (const start of starts) for (const end of ends) {
-    const words = typeof way === "function" ? way(start.spot) : way;
-    const fault = clearWay(start.spot, end.spot, size, words) ? 0 : clearWay(start.spot, end.spot, size, keep) ? 1 : 2;
-    const rank = [fault, start.tier + end.tier, start.cost + end.cost];
-    if (!best || sooner(rank, best.rank)) best = { rank, points: [start.spot, end.spot] };
-  }
-  return { points: best.points, clear: best.rank[0] === 0 };
+  const pairs = starts.flatMap(start => ends.map(end => ({ start, end, tier: start.tier + end.tier,
+    cost: start.cost + end.cost })));
+  pairs.sort((p, q) => p.tier - q.tier || p.cost - q.cost);
+  const words = new Map();
+  const wordsFrom = start => {
+    if (typeof way !== "function") return way;
+    if (!words.has(start)) words.set(start, way(start.spot));
+    return words.get(start);
+  };
+  const clear = pairs.find(({ start, end }) => clearWay(start.spot, end.spot, size, wordsFrom(start)));
+  const best = clear ?? pairs.find(({ start, end }) => clearWay(start.spot, end.spot, size, keep)) ?? pairs[0];
+  return { points: [best.start.spot, best.end.spot], clear: Boolean(clear) };
 }
-// Whether one ranking comes before another, its first values first.
-const sooner = (a, b) => {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-  return false;
-};
 // Whether a way of straight legs passes clear of `words`, and how much of them it covers on its way, looked at every
 // 4px: the share of the pill each line is under, and one more for a line that runs on past its ends.
 const clearRoute = (points, size, words) =>
@@ -127,6 +210,107 @@ const crossed = (points, size, words) => {
   });
   return sum;
 };
+// A box's edges, and with `size` its width and height, as plain numbers, so a plan of a pill's way needs no page.
+const edges = (box, size = false) => size
+  ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height }
+  : { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+
+// The way of one pill, in page pixels, from what the page measured as it set off (transfer): `a` and `b`, the boxes it
+// leaves and reaches; its `size`; the scene's `bounds`; `lines`, the lines of words the scene shows now, and `was`,
+// those it showed before the frame, each { box, cell, node, mine, target, home }: the cell it is in, the number of the
+// element that holds it, and whether it is the source's, the target's, or in the place the pill leaves; `changed` and
+// `moments`, when each cell changes (motionPlan); `depart` and `travel`, when it sets off and how long it takes. With
+// a `path` it goes by right angles: `home`, `places`, the place it leaves and the one it reaches, `rows`, the other
+// places' rows, `beside`, those places, and `lane`; without one it goes straight, from about `start` to about `end`.
+export function planTransfer({ depart, travel: T, size, a, b, bounds, lines: after, was, changed: changes, moments,
+  path, home, places, rows, beside, lane, start: [startX, startY] = [], end: [endX, endY] = [] }) {
+  const { width } = size;
+  // The words on screen between two moments of its way, `t0` and `t1`: a cell's old words until it has changed, its
+  // new ones once it changes; words in no cell, before and after alike.
+  const changed = new Set(changes);
+  const moment = ({ cell }) => cell !== null && changed.has(cell) ? moments[cell] : null;
+  // Whether two lines of words are one, the same words where they stood; a line in no cell that the scene showed
+  // before stays on screen unless it shows now as well.
+  const oneLine = line => other => other.node === line.node && Math.abs(other.box.left - line.box.left) < 0.5
+    && Math.abs(other.box.top - line.box.top) < 0.5;
+  const holding = new Map();
+  for (const line of after) holding.set(line.node, holding.get(line.node) ?? []).get(line.node).push(line);
+  const stays = new Set(was.filter(line => line.cell === null && !holding.get(line.node)?.some(oneLine(line))));
+  const onScreen = (t0, t1) => [
+    ...after.filter(line => moment(line) === null || moment(line) < t1),
+    ...was.filter(line => moment(line) === null ? stays.has(line) : moment(line) + MOTION.fade > t0),
+  ];
+  const gone = depart + T;
+  // It opens 6px off every line of words it does not cover, its source's own included where it can, and else over
+  // those but off every other cell's; it lands 6px off every line on screen as it lands, its source's and its
+  // target's, where it can, else 2px. On its way it covers no words but those it opened over, where it can help it.
+  const mine = line => line.mine;
+  const boxes = list => list.map(line => line.box);
+  const others = list => boxes(list.filter(line => !mine(line)));
+  const lines = onScreen(depart + 0.15 * T, depart + 0.8 * T);
+  const opening = onScreen(depart, depart);
+  const [opens, lands] = [others(opening), boxes(onScreen(gone, gone))];
+  const room = { left: bounds.left + 1, top: bounds.top + 1, right: bounds.right - 1, bottom: bounds.bottom - 1 };
+  const rests = [[[...opens, ...boxes(opening.filter(mine))], APART], [opens, APART], [opens, CLEAR]];
+  const landings = [[lands, APART], [lands, CLEAR]];
+  // The words of its source it covers as it opens at `start`, which it may leave; any other it keeps off.
+  const left = start => line => mine(line) && meets(boxAt(start, size), line.box, CLEAR);
+  // Where a way by right angles may set out or end, each at its `cost`: the strictest spot over the cell and those
+  // off its sides in the strictest tier they have. A line is cheap to leave only near the spot that opened over it.
+  const restsFor = (spots, cost) => {
+    const over = spots.find(rest => rest.side === "over"), off = spots.filter(rest => rest.side !== "over");
+    return [over, ...off.filter(rest => rest.tier === off[0]?.tier)].filter(Boolean)
+      .map(rest => [rest.spot, cost(rest, rest === over)]);
+  };
+  const tolls = (starts, toll) => lines.map(line => ({ box: line.box, toll: toll(line),
+    leaves: starts.map(([spot]) => spot).filter(spot => left(spot)(line)) }));
+  const wayFrom = start => boxes(lines.filter(line => !left(start)(line)));
+
+  if (path) {
+    // It opens over its cell where it may, what goes by right angles is seen to leave the row it comes from, and else
+    // off the side whose way covers least: of the spots over the cell the strictest, and of those off its sides the
+    // strictest tier's.
+    const starts = restsFor(restsAt([a.left + a.width / 2, a.top + a.height / 2], a, size, rests, room),
+      (rest, over) => 60 * rest.tier + (over ? 0 : 120));
+    const start = starts[0][0];
+    // It reaches a place by the edge that faces the way it comes: from the lane, from below.
+    const below = path === "lane" || b.top + b.height / 2 < start[1];
+    const x = path === "lane" ? b.right - width / 2
+      : Math.max(b.left + width / 2, Math.min(b.right - width / 2, start[0]));
+    // It gets off what it opened over by the shortest way, and crosses its own place's words before any other.
+    const toll = line => line.cell === null && line.home ? 150 : 400;
+    const land = { box: b, edge: below ? "bottom" : "top", ideal: [x, below ? b.bottom : b.top], home };
+    return routeAround(starts, land, size, {
+      words: tolls(starts, toll), lands, places, others: rows, beside, bounds: room,
+      ways: path === "lane" ? [lane] : undefined,
+    });
+  }
+  // Of the spots it may open at, over its source or off one of its sides, and those it may land at, the pair whose
+  // straight way passes clear of the words on screen, or else of its target's; where none passes clear, it goes by
+  // right angles round the words (routeAround) if that crosses none, or covers far less than the straight way.
+  const keep = boxes(lines.filter(line => line.target));
+  const openings = restsAt([startX, startY], a, size, rests, room);
+  const endings = restsAt([endX, endY], b, size, landings, room);
+  const way = wayBetween(openings, endings, size, wayFrom, keep);
+  let points = way.points;
+  if (!way.clear) {
+    // By right angles it may open and land at any of the spots, the strictest and nearest the ideal first, inside
+    // 160px round them.
+    const cost = rest => 60 * rest.tier + Math.sqrt(rest.cost);
+    const [departs, at] = [restsFor(openings, cost), restsFor(endings, cost)];
+    const all = [...departs, ...at].map(([spot]) => spot);
+    const [xs, ys, reach] = [all.map(spot => spot[0]), all.map(spot => spot[1]), 160];
+    const near = {
+      left: Math.max(room.left, Math.min(...xs) - reach), right: Math.min(room.right, Math.max(...xs) + reach),
+      top: Math.max(room.top, Math.min(...ys) - reach), bottom: Math.min(room.bottom, Math.max(...ys) + reach),
+    };
+    const round = routeAround(departs, { at }, size, { bounds: near, words: tolls(departs, () => 400) });
+    const over = crossed(points, size, wayFrom(points[0])), by = crossed(round, size, wayFrom(round[0]));
+    if (clearRoute(round, size, wayFrom(round[0])) || by < over / 2) points = round;
+  }
+  return points;
+}
+
 // The way a pill takes by right angles from `start`, a point, or the cheapest of a list of [point, cost] where it may
 // set out, to the edge of `land.box` that faces it (`land.edge`, "top" or "bottom"), from inside the place it stands in
 // (`land.home`, its index in `places`, or -1 for none), or to the spot `land.at`, or the cheapest of a list of [point,
@@ -189,58 +373,121 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
     const k = pointAt(spot);
     if (k >= 0 && !(setOut.get(k) <= cost)) setOut.set(k, cost);
   }
-  const home = new Int8Array(nx * ny), toll = new Float32Array(nx * ny);
+  const home = new Int8Array(nx * ny), toll = new Float32Array(nx * ny), known = new Uint8Array(nx * ny);
   const goal = new Float32Array(nx * ny).fill(Infinity);
-  // What each column of the grid may meet, looked up once.
+  const { width, height } = size, area = size.width * size.height;
+  // The rows of the grid each line of words may come within 10px of, and a pixel more: from the first row below
+  // `from`, to the last above `to`.
+  const rowAfter = v => {
+    let [low, high] = [0, ny];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (ys[middle] <= v) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const rows = words.map(({ box: line }) => [rowAfter(line.top - 10 - height / 2 - 1),
+    rowAfter(line.bottom + 10 + height / 2 + 1) - 1]);
+  // Where the pill opens over a line of words, the boxes it stands in there.
+  const opened = words.map(line => line.leaves?.map(spot => boxAt(spot, size)));
+  // What each column of the grid may meet, looked up the first time the way comes to it: the words, by their place in
+  // `words`, those each of its rows may meet listed one row after another (`starting` says where each row's start),
+  // in the order of `words`; the walls; and the places beside, with their edges 4px in.
   const reach = (list, box, i, gap) => list.filter(item => box(item).left < xs[i] + size.width / 2 + gap
     && box(item).right > xs[i] - size.width / 2 - gap);
-  const columns = xs.map((x, i) => ({ words: reach(words, line => line.box, i, 10), walls: reach(walls, w => w, i, 0),
-    beside: reach(beside, place => inset(place), i, 0) }));
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-    const k = j * nx + i, point = [xs[i], ys[j]], pill = boxAt(point, size), column = columns[i];
-    home[k] = places.findIndex(place => within(place, point));
+  // The columns each line of words may come within 10px of, from the first to the one past the last: the grid's
+  // columns stand in order, so those are one run of them.
+  const columnAfter = holds => {
+    let [low, high] = [0, nx];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (holds(middle)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  };
+  const spans = words.map(({ box: line }) => [columnAfter(i => line.left < xs[i] + size.width / 2 + 10),
+    columnAfter(i => !(line.right > xs[i] - size.width / 2 - 10))]);
+  const columns = [];
+  const columnAt = i => {
+    if (columns[i]) return columns[i];
+    const near = [], starting = new Array(ny + 1).fill(0);
+    for (let index = 0; index < words.length; index++) {
+      if (spans[index][0] <= i && i < spans[index][1]) near.push(index);
+    }
+    for (const index of near) for (let j = rows[index][0]; j <= rows[index][1]; j++) starting[j + 1]++;
+    for (let j = 0; j < ny; j++) starting[j + 1] += starting[j];
+    const listed = new Array(starting[ny]), filled = starting.slice(0, ny);
+    for (const index of near) for (let j = rows[index][0]; j <= rows[index][1]; j++) listed[filled[j]++] = index;
+    return (columns[i] = { starting, listed, walls: reach(walls, w => w, i, 0),
+      beside: reach(beside, place => inset(place), i, 0).map(inset) });
+  };
+  // Which place a point of the grid stands in, and what a pixel of way through it costs, worked out the first time the
+  // way comes to it.
+  const look = k => {
+    if (known[k]) return;
+    known[k] = 1;
+    const i = k % nx, j = (k - i) / nx, column = columnAt(i), x = xs[i], y = ys[j];
+    const left = x - width / 2, top = y - height / 2, right = x + width / 2, bottom = y + height / 2;
+    home[k] = -1;
+    for (let n = 0; n < places.length && home[k] < 0; n++) if (holds(places[n], x, y, 0)) home[k] = n;
     // Into another place it leans, by no more than half its width past the edge of its own, never deeper.
-    const into = home[k] < 0 && beside.some(place => within(place, point));
-    const leans = into && places.some(place => place && point[0] >= place.left - size.width / 2
-      && point[0] <= place.right + size.width / 2 && point[1] >= place.top && point[1] <= place.bottom);
-    if (!setOut.has(k) && (column.walls.some(wall => meets(pill, wall)) || into && !leans
-      || ways && home[k] < 0 && !leans && !ways.some(way => point[1] >= way.top && point[1] <= way.bottom))) {
+    let into = false, leans = false, walled = false, kept = !ways;
+    for (let n = 0; home[k] < 0 && !into && n < beside.length; n++) into = holds(beside[n], x, y, 0);
+    for (let n = 0; into && !leans && n < places.length; n++) leans = holds(places[n], x, y, size.width / 2);
+    for (let n = 0; !walled && n < column.walls.length; n++) {
+      walled = touches(left, top, right, bottom, column.walls[n], 0);
+    }
+    for (let n = 0; !kept && n < ways.length; n++) kept = y >= ways[n].top && y <= ways[n].bottom;
+    if (!setOut.has(k) && (walled || into && !leans || ways && home[k] < 0 && !leans && !kept)) {
       toll[k] = Infinity;
-      continue;
+      return;
     }
     // Over words, the toll grows with how much of the pill they are under, and more where a line runs on past either
-    // of its ends, the more the more of it the pill hides, so where it must cross a row it crosses the row's end, by as
-    // little of it as it can, or a short line whole, rather than its middle.
+    // of its ends, the more the more of it the pill hides, so where it must cross a row it crosses the row's end, by
+    // as little of it as it can, or a short line whole, rather than its middle.
     let over = 0, close = false;
-    for (const line of column.words) {
-      if (!meets(pill, line.box, 10)) continue;
+    for (let at = column.starting[j]; at < column.starting[j + 1]; at++) {
+      const index = column.listed[at], line = words[index], { box: word } = line;
+      if (!touches(left, top, right, bottom, word, 10)) continue;
       close = true;
-      if (!meets(pill, line.box, CLEAR)) continue;
-      const covered = Math.max(0, Math.min(pill.right, line.box.right + CLEAR)
-        - Math.max(pill.left, line.box.left - CLEAR))
-        * Math.max(0, Math.min(pill.bottom, line.box.bottom + CLEAR) - Math.max(pill.top, line.box.top - CLEAR));
-      const hidden = Math.min(pill.right, line.box.right) - Math.max(pill.left, line.box.left);
-      const cut = meets(pill, line.box) && (line.box.left < pill.left - 1 || line.box.right > pill.right + 1)
+      if (!touches(left, top, right, bottom, word, CLEAR)) continue;
+      const covered = Math.max(0, Math.min(right, word.right + CLEAR) - Math.max(left, word.left - CLEAR))
+        * Math.max(0, Math.min(bottom, word.bottom + CLEAR) - Math.max(top, word.top - CLEAR));
+      const hidden = Math.min(right, word.right) - Math.max(left, word.left);
+      const cut = touches(left, top, right, bottom, word, 0) && (word.left < left - 1 || word.right > right + 1)
         ? 0.5 + hidden / 12 : 0;
-      const leaving = line.leaves?.some(spot => meets(pill, boxAt(spot, size)));
-      over += (leaving ? 8 : line.toll) * (0.2 + covered / (size.width * size.height) + cut);
+      let leaving = false;
+      for (let n = 0; !leaving && n < (opened[index]?.length ?? 0); n++) {
+        leaving = touches(left, top, right, bottom, opened[index][n], 0);
+      }
+      over += (leaving ? 8 : line.toll) * (0.2 + covered / area + cut);
     }
     // Over another place, where it goes only where its own leaves no clear way, each pixel costs a little more.
-    toll[k] = over + (column.beside.some(place => meets(pill, inset(place))) ? 3 : 0) || (close ? 0.6 : 0);
-  }
+    let leant = false;
+    for (let n = 0; !leant && n < column.beside.length; n++) {
+      leant = touches(left, top, right, bottom, column.beside[n], 0);
+    }
+    toll[k] = over + (leant ? 3 : 0) || (close ? 0.6 : 0);
+  };
   // It lands on the target's edge from inside the target's place, which that edge may bound to the pixel, or at its
   // spot; 6px off the words on screen where it can, else 2px.
   const landing = gap => {
     if (spots) {
       for (const [spot, cost] of spots) {
         const k = pointAt(spot);
+        if (k >= 0) look(k);
         if (k >= 0 && toll[k] < Infinity) goal[k] = Math.min(goal[k], cost);
       }
       return goal.some(cost => cost < Infinity);
     }
+    const j = ys.indexOf(near(edgeY));
     for (let i = 0; i < nx; i++) {
-      const j = ys.indexOf(near(edgeY)), k = j * nx + i, point = [xs[i], ys[j]], pill = boxAt(point, size);
-      if (j < 0 || toll[k] === Infinity) continue;
+      const k = j * nx + i, point = [xs[i], ys[j]], pill = boxAt(point, size);
+      if (j < 0) continue;
+      look(k);
+      if (toll[k] === Infinity) continue;
       const lands = (landsIn < 0 ? home[k] < 0 : within(places[landsIn], point, 1))
         && pill.right > box.left && pill.left < box.right && !landWords.some(line => meets(pill, line, gap));
       if (lands) goal[k] = 0.3 * Math.abs(xs[i] - ideal[0]);
@@ -248,77 +495,19 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
     return goal.some(cost => cost < Infinity);
   };
   if (!landing(APART)) landing(CLEAR);
-  // A* over (point, heading), a turn costing as much as 40px of way, guided by the least way left to the edge or the
-  // spot; the way ends at the cheapest goal.
-  const TURN = 40, steps = [[1, 0], [-1, 0], [0, 1], [0, -1]], SINK = nx * ny * 5;
-  const best = new Float64Array(SINK + 1).fill(Infinity), back = new Int32Array(SINK + 1).fill(-1);
-  // A binary heap of states by cost, kept in typed arrays that double as they fill.
-  let costs = new Float64Array(1024), states = new Int32Array(1024), queued = 0;
-  const push = (cost, state) => {
-    if (queued === costs.length) {
-      const [c, s] = [new Float64Array(queued * 2), new Int32Array(queued * 2)];
-      c.set(costs);
-      s.set(states);
-      [costs, states] = [c, s];
-    }
-    let c = queued++;
-    while (c > 0 && costs[(c - 1) >> 1] > cost) {
-      const p = (c - 1) >> 1;
-      costs[c] = costs[p];
-      states[c] = states[p];
-      c = p;
-    }
-    costs[c] = cost;
-    states[c] = state;
-  };
-  const pop = () => {
-    const top = [costs[0], states[0]], cost = costs[--queued], state = states[queued];
-    let p = 0;
-    for (;;) {
-      let m = 2 * p + 1;
-      if (m >= queued) break;
-      if (m + 1 < queued && costs[m + 1] < costs[m]) m++;
-      if (costs[m] >= cost) break;
-      costs[p] = costs[m];
-      states[p] = states[m];
-      p = m;
-    }
-    costs[p] = cost;
-    states[p] = state;
-    return top;
-  };
-  const remaining = state => {
-    if (state === SINK) return 0;
-    const k = Math.floor(state / 5), x = xs[k % nx], y = ys[Math.floor(k / nx)];
+  // The least way left from a point to the edge, or to the nearest spot.
+  const [toX, toY] = [Float64Array.from(spots ?? [], ([p]) => p[0]), Float64Array.from(spots ?? [], ([p]) => p[1])];
+  const toward = k => {
+    const x = xs[k % nx], y = ys[Math.floor(k / nx)];
     if (!spots) return Math.abs(y - edgeY);
-    let least = Infinity;
-    for (const [p] of spots) least = Math.min(least, Math.abs(x - p[0]) + Math.abs(y - p[1]));
-    return least;
+    let left = Infinity;
+    for (let n = 0; n < toX.length; n++) left = Math.min(left, Math.abs(x - toX[n]) + Math.abs(y - toY[n]));
+    return left;
   };
-  const offer = (cost, state, from) => {
-    if (cost >= best[state]) return;
-    best[state] = cost;
-    back[state] = from;
-    push(cost + remaining(state), state);
-  };
-  for (const [k, cost] of setOut) if (cost < best[k * 5 + 4]) offer(cost, k * 5 + 4, -1);
-  while (queued) {
-    const [rank, state] = pop(), cost = best[state];
-    if (rank > cost + remaining(state) + 1e-6) continue;
-    if (state === SINK) break;
-    const k = Math.floor(state / 5), heading = state % 5;
-    if (goal[k] < Infinity) offer(cost + goal[k], SINK, state);
-    const [i, j] = [k % nx, Math.floor(k / nx)];
-    for (let turn = 0; turn < 4; turn++) {
-      const [ni, nj] = [i + steps[turn][0], j + steps[turn][1]];
-      if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
-      const n = nj * nx + ni;
-      // From one of its places to the other only by the way out of both.
-      if (toll[n] === Infinity || home[k] >= 0 && home[n] >= 0 && home[k] !== home[n]) continue;
-      const length = Math.abs(xs[ni] - xs[i]) + Math.abs(ys[nj] - ys[j]);
-      offer(cost + length * (1 + toll[n]) + (heading !== 4 && heading !== turn ? TURN : 0), n * 5 + turn, state);
-    }
-  }
+  // How far each line of the grid stands from the next, either way.
+  const across = Float64Array.from(xs.slice(1), (x, i) => Math.abs(x - xs[i]));
+  const down = Float64Array.from(ys.slice(1), (y, j) => Math.abs(y - ys[j]));
+  const SINK = nx * ny * 5, back = search(nx, ny, across, down, setOut, { toll, home, known, look, goal, toward });
   if (back[SINK] < 0) return [starts[0][0], [ideal[0], edgeY]];
   const way = [];
   for (let state = back[SINK]; state >= 0; state = back[state]) {
@@ -331,6 +520,105 @@ export function routeAround(start, land, size, { words = [], lands: landWords = 
     const [p, q] = [way[index - 1], way[index + 1]];
     return !(p[0] === point[0] && q[0] === point[0]) && !(p[1] === point[1] && q[1] === point[1]);
   });
+}
+
+// A binary heap of states by cost, kept in typed arrays that double as they fill; `pop` leaves the cheapest state and
+// its cost in `state` and `cost`.
+class Queue {
+  constructor() {
+    this.costs = new Float64Array(1024);
+    this.states = new Int32Array(1024);
+    this.size = 0;
+    this.cost = 0;
+    this.state = 0;
+  }
+
+  push(cost, state) {
+    if (this.size === this.costs.length) {
+      const [costs, states] = [new Float64Array(this.size * 2), new Int32Array(this.size * 2)];
+      costs.set(this.costs);
+      states.set(this.states);
+      [this.costs, this.states] = [costs, states];
+    }
+    const { costs, states } = this;
+    let c = this.size++;
+    while (c > 0 && costs[(c - 1) >> 1] > cost) {
+      const p = (c - 1) >> 1;
+      costs[c] = costs[p];
+      states[c] = states[p];
+      c = p;
+    }
+    costs[c] = cost;
+    states[c] = state;
+  }
+
+  pop() {
+    const { costs, states } = this;
+    this.cost = costs[0];
+    this.state = states[0];
+    const size = --this.size, cost = costs[size], state = states[size];
+    let p = 0;
+    for (;;) {
+      let m = 2 * p + 1;
+      if (m >= size) break;
+      if (m + 1 < size && costs[m + 1] < costs[m]) m++;
+      if (costs[m] >= cost) break;
+      costs[p] = costs[m];
+      states[p] = states[m];
+      p = m;
+    }
+    costs[p] = cost;
+    states[p] = state;
+  }
+}
+
+// A* over (point, heading) on a grid of `nx` by `ny` points, `across` and `down` apart: a state is a point's number
+// times 5 and its heading (0 right, 1 left, 2 down, 3 up, 4 none yet), past them all the goal. The way sets out from
+// `setOut`, each point and what setting out from it costs; a step costs its length times one and the `toll` of the
+// point it reaches, a turn as much as 40px of way, and the way ends at a point of `goal`, for what that costs, guided
+// by `toward(k)`, the least way left from point `k`. `look(k)` works out a point's `toll` and `home`, the place it
+// stands in, the first time the way comes to it (`known`). Returns the state each state was reached from.
+function search(nx, ny, across, down, setOut, { toll, home, known, look, goal, toward }) {
+  const TURN = 40, SINK = nx * ny * 5;
+  const best = new Float64Array(SINK + 1).fill(Infinity), back = new Int32Array(SINK + 1).fill(-1);
+  const queue = new Queue();
+  // The least way left from each point, worked out once for each.
+  const least = new Float64Array(nx * ny).fill(-1);
+  const remaining = state => {
+    if (state === SINK) return 0;
+    const k = Math.floor(state / 5);
+    return least[k] >= 0 ? least[k] : (least[k] = toward(k));
+  };
+  const offer = (cost, state, from) => {
+    if (cost >= best[state]) return;
+    best[state] = cost;
+    back[state] = from;
+    queue.push(cost + remaining(state), state);
+  };
+  // A step from `state`, at `cost`, to the point `n` beside it, `length` away, heading `turn`: from one of its places
+  // to the other only by the way out of both.
+  const step = (state, cost, heading, from, n, length, turn) => {
+    if (!known[n]) look(n);
+    if (toll[n] === Infinity || from >= 0 && home[n] >= 0 && from !== home[n]) return;
+    offer(cost + length * (1 + toll[n]) + (heading !== 4 && heading !== turn ? TURN : 0), n * 5 + turn, state);
+  };
+  for (const [k, cost] of setOut) if (cost < best[k * 5 + 4]) offer(cost, k * 5 + 4, -1);
+  while (queue.size) {
+    queue.pop();
+    const { cost: rank, state } = queue, cost = best[state];
+    if (rank > cost + remaining(state) + 1e-6) continue;
+    if (state === SINK) break;
+    const k = Math.floor(state / 5), heading = state % 5;
+    if (goal[k] < Infinity) offer(cost + goal[k], SINK, state);
+    if (!known[k]) look(k);
+    const i = k % nx, j = Math.floor(k / nx), from = home[k];
+    // Right, left, down and up, in that order.
+    if (i + 1 < nx) step(state, cost, heading, from, k + 1, across[i], 0);
+    if (i > 0) step(state, cost, heading, from, k - 1, across[i - 1], 1);
+    if (j + 1 < ny) step(state, cost, heading, from, k + nx, down[j], 2);
+    if (j > 0) step(state, cost, heading, from, k - nx, down[j - 1], 3);
+  }
+  return back;
 }
 
 const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail === b.detail
@@ -468,7 +756,88 @@ export function motionPlan(before, after, diagram, mode = "play", slots = []) {
   return { mode, changed, clock, bars, coverage, transfers, lines, moments, placeholders, end, evidence };
 }
 
+// How a pill goes along `points`, page pixels, drawn in the scene's own: a scene scaled to its card by `zoom` draws
+// in its own pixels, which are the page's divided by its zoom, from the corner of its `bounds`. It opens where it
+// leaves (`left`, `top`), whole from its middle out, so the words it leaves from never show through it; eases into its
+// way, keeps one speed round its corners, eases out and fades as it lands. Returns where it stands and its keyframes.
+export function flight(points, bounds, zoom) {
+  const local = points.map(([px, py]) => [(px - bounds.left) / zoom, (py - bounds.top) / zoom]);
+  const [sx, sy] = local[0];
+  const legs = local.slice(1).map(([px, py], i) => Math.hypot(px - local[i][0], py - local[i][1]));
+  const total = legs.reduce((sum, leg) => sum + leg, 0) || 1;
+  const shares = legs.map((_, i) => legs.slice(0, i + 1).reduce((sum, leg) => sum + leg, 0) / total);
+  const point = share => {
+    const i = Math.max(0, shares.findIndex(end => share <= end + 1e-9));
+    const start = i ? shares[i - 1] : 0, part = shares[i] > start ? (share - start) / (shares[i] - start) : 1;
+    const [ax, ay] = local[i], [bx, by] = local[i + 1];
+    return [ax + (bx - ax) * part, ay + (by - ay) * part];
+  };
+  const pose = (share, opacity) => {
+    const [px, py] = point(share);
+    return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
+  };
+  // It opens nearly where it stands, and lands nearly where it fades: a long way moves it no more than a few pixels
+  // while it opens or fades.
+  const [lead, tail] = [Math.min(0.05, 6 / total), 1 - Math.min(0.02, 4 / total)];
+  const corners = shares.slice(0, -1).filter(share => share > lead + 0.01 && share < tail - 0.01);
+  const when = share => 0.14 + (LANDS - 0.14) * (share - lead) / (tail - lead);
+  return { left: sx, top: sy, keyframes: [
+    { ...pose(0, 1), ...SHUT, offset: 0, easing: MOTION.fadeEase },
+    { ...pose(lead, 1), ...OPEN, offset: 0.14,
+      easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
+    ...corners.map((share, i) => ({ ...pose(share, 1), ...OPEN, offset: when(share),
+      easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.58, 1)" : "linear" })),
+    { ...pose(tail, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
+    { ...pose(1, 0), ...OPEN, offset: 1 },
+  ] };
+}
+
 const clipTo = elapsed => `inset(0 ${(1 - elapsed) * 100}% 0 0)`;
+
+// Three pills of a made-up scene, as planTransfer takes them: three places side by side, each of three cells with two
+// lines of words, a lane under them and a board under that. One goes straight from the first place to the last and
+// finds no clear way, one goes by right angles down to the board, and one along the lane to the first place.
+export function rehearsals() {
+  const size = { width: 64, height: 26 }, bounds = { left: 0, top: 0, right: 690, bottom: 430 };
+  const places = [0, 1, 2].map(n => ({ left: 20 + 210 * n, top: 20, right: 220 + 210 * n, bottom: 250 }));
+  const cells = places.map(({ left, right }) => [0, 1, 2].map(row =>
+    ({ left: left + 15, top: 30 + 70 * row, right: right - 15, bottom: 86 + 70 * row, width: 170, height: 56 })));
+  const board = { left: 30, top: 330, right: 650, bottom: 370, width: 620, height: 40 };
+  const words = cells.flatMap((column, n) => column.flatMap((cell, row) => [0, 1].map(line => ({
+    box: { left: cell.left + 10, top: cell.top + 8 + 22 * line, right: cell.left + 140,
+      bottom: cell.top + 22 + 22 * line },
+    cell: `${n}-${row}`, node: 6 * n + 2 * row + line, home: false,
+  }))));
+  words.push({ box: { left: 40, top: 342, right: 300, bottom: 358 }, cell: null, node: 18, home: true });
+  const lines = (from, to) => words.map(({ box, cell, node, home }) =>
+    ({ box, cell, node, mine: cell === from, target: cell === to, home }));
+  const rows = n => cells[n].slice(0, 2).map(({ left, top, right, bottom }) => ({ left, top, right, bottom }));
+  const pill = (from, to, a, b, route) => ({ depart: 0, travel: 900, size, a, b, bounds, lines: lines(from, to),
+    was: lines(from, to), changed: ["1-2"], moments: { "1-2": 300 }, ...route });
+  return [
+    pill("0-0", "2-2", cells[0][0], cells[2][2], { start: [193, 58], end: [455, 198] }),
+    pill("1-1", null, cells[1][1], board, { path: "column", home: -1, places: [places[1], null],
+      rows: [...rows(0), ...rows(2)], beside: [places[0], places[2]], lane: null }),
+    pill("2-0", "0-2", cells[2][0], cells[0][2], { path: "lane", home: 1, places: [places[2], places[0]], rows: rows(1),
+      beside: [places[1]], lane: { left: 20, top: 250, right: 650, bottom: 280 } }),
+  ];
+}
+
+// Planning a pill's way is work over numbers that an engine runs three or four times faster once it has run it a few
+// times, so the first Next a reader pressed would plan with code not yet compiled. Once a page shows a lesson diagram,
+// it plans the made-up scene twice (rehearsals), a pill each idle moment: it measures nothing and keeps nothing.
+let rehearsed = false;
+function rehearse() {
+  if (rehearsed) return;
+  rehearsed = true;
+  const idle = globalThis.requestIdleCallback ?? (work => setTimeout(work, 100));
+  const pills = [...rehearsals(), ...rehearsals()];
+  const next = () => {
+    planTransfer(pills.shift());
+    if (pills.length) idle(next);
+  };
+  idle(next);
+}
 
 export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   const overlay = scene.querySelector(".diagram-motions");
@@ -478,7 +847,8 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   // The rows each placeholder holds the place of: the cells beside it.
   const slots = empties.map(node => [...node.parentElement.querySelectorAll(":scope > [data-cell]")].map(row => row.dataset.cell));
   const runner = motionRunner(scene);
-  const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade } = runner;
+  const { reduced, animate, shown, look, words, fadeIn, fadeOut, recolor, crossfade, together } = runner;
+  if (!reduced.matches) rehearse();
 
   function clear() {
     runner.clear();
@@ -506,10 +876,14 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     };
   }
 
-  // Whether two lines of words are one, the same words where they stood.
-  const oneLine = line => other => other.node === line.node && Math.abs(other.box.left - line.box.left) < 0.5
-    && Math.abs(other.box.top - line.box.top) < 0.5;
-  // The lines of words the scene shows now, in page pixels, each with the cell it is in: a pill keeps off them.
+  // The lines of words the scene shows now, in page pixels, each with the cell it is in and its holder, named by a
+  // number that stays the holder's from frame to frame: a pill keeps off them.
+  const ids = new WeakMap();
+  let named = 0;
+  const idOf = node => {
+    if (!ids.has(node)) ids.set(node, named++);
+    return ids.get(node);
+  };
   function wordLines() {
     const lines = [], range = document.createRange();
     const walker = document.createTreeWalker(scene, NodeFilter.SHOW_TEXT);
@@ -519,7 +893,9 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       if (getComputedStyle(holder).visibility !== "visible") continue;
       range.selectNodeContents(text);
       const cell = holder.closest("[data-cell]");
-      for (const box of range.getClientRects()) if (box.width && box.height) lines.push({ box, cell, node: holder });
+      for (const box of range.getClientRects()) {
+        if (box.width && box.height) lines.push({ box, cell, node: holder, id: idOf(holder) });
+      }
     }
     return lines;
   }
@@ -529,9 +905,11 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   // edge that faces where it goes, and else by the end that does, and lands at the edge of the target that faces it;
   // where no straight way is clear it goes by right angles round the words. With a `path` it goes by right angles
   // (`routeAround`): it opens over the middle of its source, or beside it, goes along the empty ways between rows, out
-  // of every other place's rows, and turns down or up only where the way is clear.
-  function transfer(move, plan, snapshot, state) {
-    const { from, to, fromAnchor, toAnchor, text } = move;
+  // of every other place's rows, and turns down or up only where the way is clear. What it measures here, planTransfer
+  // plans from, without the page. `token` is the pill, already in the page, and `lines` the lines of words the scene
+  // shows (wordLines): every pill of a frame is put in the page, and the page read for them all, before any sets off.
+  function transfer(move, token, lines, plan, snapshot, state) {
+    const { from, to, fromAnchor, toAnchor } = move;
     const bounds = scene.getBoundingClientRect();
     const anchor = (cellId, part) => {
       const child = part && cells.get(cellId).querySelector(`[data-anchor="${CSS.escape(part)}"]`);
@@ -543,77 +921,35 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       return new DOMRect(box.left, box.top, Math.max(2, box.width * elapsed), box.height);
     };
     const a = anchor(from, fromAnchor), b = anchor(to, toAnchor);
-    const token = document.createElement("span");
-    token.className = "diagram-transfer";
-    token.textContent = text;
-    overlay.append(token);
     const { width, height } = token.getBoundingClientRect();
-    const size = { width, height };
-    // The words on screen between two moments of its way, `t0` and `t1`: a cell's old words until it has changed, its
-    // new ones once it changes; words in no cell, before and after alike.
     const source = cells.get(from), target = cells.get(to);
-    const changed = new Set(plan.changed), after = wordLines();
-    const moment = ({ cell }) => cell && changed.has(cell.dataset.cell) ? plan.moments[cell.dataset.cell] : null;
-    const onScreen = (t0, t1) => [
-      ...after.filter(line => moment(line) === null || moment(line) < t1),
-      ...snapshot.lines.filter(line => moment(line) === null ? !line.cell && !after.some(oneLine(line))
-        : moment(line) + MOTION.fade > t0),
-    ];
-    const T = travelMs(move), gone = move.depart + T;
-    // It opens 6px off every line of words it does not cover, its source's own included where it can, and else over
-    // those but off every other cell's; it lands 6px off every line on screen as it lands, its source's and its
-    // target's, where it can, else 2px. On its way it covers no words but those it opened over, where it can help it.
-    const mine = line => line.cell === source || source.contains(line.cell);
-    const boxes = list => list.map(line => line.box);
-    const others = list => boxes(list.filter(line => !mine(line)));
-    const lines = onScreen(move.depart + 0.15 * T, move.depart + 0.8 * T);
-    const opening = onScreen(move.depart, move.depart);
-    const [opens, lands] = [others(opening), boxes(onScreen(gone, gone))];
-    const room = { left: bounds.left + 1, top: bounds.top + 1, right: bounds.right - 1, bottom: bounds.bottom - 1 };
-    const rests = [[[...opens, ...boxes(opening.filter(mine))], APART], [opens, APART], [opens, CLEAR]];
-    const landings = [[lands, APART], [lands, CLEAR]];
-    // The words of its source it covers as it opens at `start`, which it may leave; any other it keeps off.
-    const left = start => line => mine(line) && meets(boxAt(start, size), line.box, CLEAR);
-    // Where a way by right angles may set out or end, each at its `cost`: the strictest spot over the cell and those
-    // off its sides in the strictest tier they have. A line is cheap to leave only near the spot that opened over it.
-    const restsFor = (spots, cost) => {
-      const over = spots.find(rest => rest.side === "over"), off = spots.filter(rest => rest.side !== "over");
-      return [over, ...off.filter(rest => rest.tier === off[0]?.tier)].filter(Boolean)
-        .map(rest => [rest.spot, cost(rest, rest === over)]);
+    const place = node => node.closest("[data-member]");
+    const [leaves, reaches] = move.path ? [place(source), place(target)] : [];
+    // Each line of words, with the cell it is in, and whether it is the source's, the target's, or in the place the
+    // pill leaves.
+    const label = lines => lines.map(({ box, cell, node, id }) => ({
+      box: edges(box), cell: cell?.dataset.cell ?? null, node: id,
+      mine: cell === source || source.contains(cell), target: cell === target || target.contains(cell),
+      home: Boolean(leaves?.contains(node)),
+    }));
+    const measured = {
+      depart: move.depart, travel: travelMs(move), size: { width, height }, a: edges(a, true), b: edges(b, true),
+      bounds: edges(bounds), lines: label(lines), was: label(snapshot.lines), changed: plan.changed,
+      moments: plan.moments,
     };
-    const tolls = (starts, toll) => lines.map(line => ({ box: line.box, toll: toll(line),
-      leaves: starts.map(([spot]) => spot).filter(spot => left(spot)(line)) }));
-    const wayFrom = start => boxes(lines.filter(line => !left(start)(line)));
-
-    let points;
+    let route;
     if (move.path) {
-      const place = node => node.closest("[data-member]");
-      const [leaves, reaches] = [place(source), place(target)];
       // Another place's rows it never stands over; the empty rest of that place it may cross where its own leaves no
       // clear way.
       const beside = [...scene.querySelectorAll("[data-member]")].filter(node => node !== leaves && node !== reaches);
       const rows = beside.flatMap(node => [...node.querySelectorAll("[data-cell]")]).filter(node => shown(node))
-        .map(node => node.getBoundingClientRect());
-      // It opens over its cell where it may, what goes by right angles is seen to leave the row it comes from, and else
-      // off the side whose way covers least: of the spots over the cell the strictest, and of those off its sides the
-      // strictest tier's.
-      const starts = restsFor(restsAt([a.left + a.width / 2, a.top + a.height / 2], a, size, rests, room),
-        (rest, over) => 60 * rest.tier + (over ? 0 : 120));
-      const start = starts[0][0];
-      // It reaches a place by the edge that faces the way it comes: from the lane, from below.
-      const below = move.path === "lane" || b.top + b.height / 2 < start[1];
-      const x = move.path === "lane" ? b.right - width / 2
-        : Math.max(b.left + width / 2, Math.min(b.right - width / 2, start[0]));
-      // It gets off what it opened over by the shortest way, and crosses its own place's words before any other.
-      const toll = line => !line.cell && leaves?.contains(line.node) ? 150 : 400;
-      const land = { box: b, edge: below ? "bottom" : "top", ideal: [x, below ? b.bottom : b.top],
-        home: !reaches ? -1 : reaches === leaves ? 0 : 1 };
-      points = routeAround(starts, land, size, {
-        words: tolls(starts, toll), lands,
-        places: [leaves, reaches].map(node => node?.getBoundingClientRect()),
-        others: rows, beside: beside.map(node => node.getBoundingClientRect()), bounds: room,
-        ways: move.path === "lane" ? [scene.querySelector("[data-lane]").getBoundingClientRect()] : undefined,
-      });
+        .map(node => edges(node.getBoundingClientRect()));
+      route = {
+        path: move.path, home: !reaches ? -1 : reaches === leaves ? 0 : 1,
+        places: [leaves, reaches].map(node => node ? edges(node.getBoundingClientRect()) : null),
+        rows, beside: beside.map(node => edges(node.getBoundingClientRect())),
+        lane: move.path === "lane" ? edges(scene.querySelector("[data-lane]").getBoundingClientRect()) : null,
+      };
     } else {
       let startX = a.left + a.width / 2, endX = b.left + b.width / 2;
       let startY = a.top + a.height / 2, endY = b.top + b.height / 2;
@@ -639,70 +975,28 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         startX = Math.max(low, Math.min(high, startX));
         endX = Math.max(b.left + width / 2, Math.min(b.right - width / 2, startX));
       }
-      // Of the spots it may open at, over its source or off one of its sides, and those it may land at, the pair whose
-      // straight way passes clear of the words on screen, or else of its target's; where none passes clear, it goes
-      // by right angles round the words (routeAround) if that crosses none, or covers far less than the straight way.
-      const keep = boxes(lines.filter(line => line.cell === target || target.contains(line.cell)));
-      const openings = restsAt([startX, startY], a, size, rests, room);
-      const endings = restsAt([endX, endY], b, size, landings, room);
-      const way = wayBetween(openings, endings, size, wayFrom, keep);
-      points = way.points;
-      if (!way.clear) {
-        // By right angles it may open and land at any of the spots, the strictest and nearest the ideal first, inside
-        // 160px round them.
-        const cost = rest => 60 * rest.tier + Math.sqrt(rest.cost);
-        const [departs, at] = [restsFor(openings, cost), restsFor(endings, cost)];
-        const all = [...departs, ...at].map(([spot]) => spot);
-        const [xs, ys, reach] = [all.map(spot => spot[0]), all.map(spot => spot[1]), 160];
-        const near = {
-          left: Math.max(room.left, Math.min(...xs) - reach), right: Math.min(room.right, Math.max(...xs) + reach),
-          top: Math.max(room.top, Math.min(...ys) - reach), bottom: Math.min(room.bottom, Math.max(...ys) + reach),
-        };
-        const round = routeAround(departs, { at }, size, { bounds: near, words: tolls(departs, () => 400) });
-        const over = crossed(points, size, wayFrom(points[0])), by = crossed(round, size, wayFrom(round[0]));
-        if (clearRoute(round, size, wayFrom(round[0])) || by < over / 2) points = round;
-      }
+      route = { start: [startX, startY], end: [endX, endY] };
     }
-    fly(token, points, travelMs(move), move.depart, bounds);
+    return { ...measured, ...route };
   }
 
-  // The pill goes along `points`, page pixels, drawn in the scene's own: a scene scaled to its card draws in its own
-  // pixels, which are the page's divided by its zoom. It opens where it leaves, whole from its middle out, so the
-  // words it leaves from never show through it; eases into its way, keeps one speed round its corners, eases out and
-  // fades as it lands, at the moment the plan says.
-  function fly(token, points, duration, delay, bounds) {
-    const zoom = overlay.currentCSSZoom || 1;
-    const local = points.map(([px, py]) => [(px - bounds.left) / zoom, (py - bounds.top) / zoom]);
-    const [sx, sy] = local[0];
-    token.style.left = sx + "px";
-    token.style.top = sy + "px";
-    const legs = local.slice(1).map(([px, py], i) => Math.hypot(px - local[i][0], py - local[i][1]));
-    const total = legs.reduce((sum, leg) => sum + leg, 0) || 1;
-    const shares = legs.map((_, i) => legs.slice(0, i + 1).reduce((sum, leg) => sum + leg, 0) / total);
-    const point = share => {
-      const i = Math.max(0, shares.findIndex(end => share <= end + 1e-9));
-      const start = i ? shares[i - 1] : 0, part = shares[i] > start ? (share - start) / (shares[i] - start) : 1;
-      const [ax, ay] = local[i], [bx, by] = local[i + 1];
-      return [ax + (bx - ax) * part, ay + (by - ay) * part];
-    };
-    const pose = (share, opacity) => {
-      const [px, py] = point(share);
-      return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
-    };
-    // It opens nearly where it stands, and lands nearly where it fades: a long way moves it no more than a few pixels
-    // while it opens or fades.
-    const [lead, tail] = [Math.min(0.05, 6 / total), 1 - Math.min(0.02, 4 / total)];
-    const corners = shares.slice(0, -1).filter(share => share > lead + 0.01 && share < tail - 0.01);
-    const when = share => 0.14 + (LANDS - 0.14) * (share - lead) / (tail - lead);
-    animate(token, [
-      { ...pose(0, 1), ...SHUT, offset: 0, easing: MOTION.fadeEase },
-      { ...pose(lead, 1), ...OPEN, offset: 0.14,
-        easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
-      ...corners.map((share, i) => ({ ...pose(share, 1), ...OPEN, offset: when(share),
-        easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.58, 1)" : "linear" })),
-      { ...pose(tail, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
-      { ...pose(1, 0), ...OPEN, offset: 1 },
-    ], duration, { delay, easing: "linear", finish: () => token.remove() });
+  // The ways the last frames planned, by everything each was planned from, so a frame played again, as after a step
+  // back, plans none of them again: a way is the same wherever what it was planned from is.
+  const planned = new Map();
+  const wayOf = measured => {
+    const key = JSON.stringify(measured);
+    if (!planned.has(key)) planned.set(key, planTransfer(measured));
+    while (planned.size > 32) planned.delete(planned.keys().next().value);
+    return planned.get(key);
+  };
+
+  // The pill goes along `points` (flight), opening where it leaves and fading as it lands, at the moment the plan says;
+  // `zoom` is the scene's, as the page draws it.
+  function fly(token, points, duration, delay, bounds, zoom) {
+    const { left, top, keyframes } = flight(points, bounds, zoom);
+    token.style.left = left + "px";
+    token.style.top = top + "px";
+    animate(token, keyframes, duration, { delay, easing: "linear", finish: () => token.remove() });
   }
 
   // The plan of the last change entered, whose times a view that goes from move to move follows (`planned`).
@@ -736,20 +1030,37 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         { transform: `scaleX(${item.from})` }, { transform: `scaleX(${item.to})` },
       ], item.duration, { delay: item.delay, easing: item.easing });
     }
-    for (const move of plan.transfers) transfer(move, plan, snapshot, after);
+    // Each pill is put in the page and measured, all of them before any sets off, so the page lays itself out once.
+    const tokens = plan.transfers.map(({ text }) => {
+      const token = document.createElement("span");
+      token.className = "diagram-transfer";
+      token.textContent = text;
+      overlay.append(token);
+      return token;
+    });
+    const lines = tokens.length ? wordLines() : [];
+    const ways = plan.transfers.map((move, index) => transfer(move, tokens[index], lines, plan, snapshot, after));
+    const zoom = overlay.currentCSSZoom || 1;
+    ways.forEach((way, index) => {
+      const move = plan.transfers[index];
+      fly(tokens[index], wayOf(way), travelMs(move), move.depart, way.bounds, zoom);
+    });
 
-    for (const key of plan.changed) {
-      const node = cells.get(key), was = snapshot.cells.get(key), delay = plan.moments[key];
-      const now = shown(node);
-      if (!was.shown && now) fadeIn(node, delay);
-      else if (was.shown && !now) fadeOut(node, delay, was.look);
-      if (!was.shown || !now) continue;
-      recolor(node, was.look, delay);
-      recolor(node.querySelector(".diagram-name"), was.name, delay);
-      if (was.fill) recolor(node.querySelector(".schedule-elapsed"), was.fill.look, delay);
-      crossfade(node.querySelector(".diagram-status > span"), was.status, delay, { apart: true });
-      crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
-    }
+    // The old words of every cell are laid over its new ones together, once each cell has been read (together).
+    together(() => {
+      for (const key of plan.changed) {
+        const node = cells.get(key), was = snapshot.cells.get(key), delay = plan.moments[key];
+        const now = shown(node);
+        if (!was.shown && now) fadeIn(node, delay);
+        else if (was.shown && !now) fadeOut(node, delay, was.look);
+        if (!was.shown || !now) continue;
+        recolor(node, was.look, delay);
+        recolor(node.querySelector(".diagram-name"), was.name, delay);
+        if (was.fill) recolor(node.querySelector(".schedule-elapsed"), was.fill.look, delay);
+        crossfade(node.querySelector(".diagram-status > span"), was.status, delay, { apart: true });
+        crossfade(node.querySelector(".diagram-detail"), was.detail, delay);
+      }
+    });
 
     // A placeholder goes before its place's first row shows, and comes back once the last has gone (motionPlan).
     empties.forEach((node, index) => {
@@ -796,6 +1107,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     resume: runner.resume,
     dispose() {
       clear();
+      planned.clear();
       reduced.removeEventListener("change", reduceMotion);
     },
   };
