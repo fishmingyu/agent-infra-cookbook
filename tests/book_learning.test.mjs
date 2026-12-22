@@ -35,9 +35,11 @@ test("search finds a lesson by its stage and by the headings it is read under, t
   // A heading inside a lesson finds it, after the lessons whose own title or summary holds the words.
   const tracing = leadSections("tracing").find((section) => section.title === "Span");
   assert.ok(tracing && find("span").includes("tracing"));
-  const found = find("checkpoint");
+  // "check" is in the title of Checkpoints, and in Final State's heading "The grader and its checks".
+  const found = find("check");
   assert.equal(found[0], "checkpoints");
-  assert.ok(found.length > 1);
+  assert.ok(leadSections("final-state").some((section) => section.title === "The grader and its checks"));
+  assert.ok(found.includes("final-state"));
   // Every lesson finds itself by its title, first.
   for (const lesson of pages) assert.equal(find(lesson.title)[0], lesson.id, lesson.title);
   // Words no lesson holds find nothing.

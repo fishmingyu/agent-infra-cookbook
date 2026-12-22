@@ -58,7 +58,7 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.equal(cellText("Files the **file tools** change"), "Files the <strong>file tools</strong> change");
   // A meaning in a list of terms answers first the same way.
   const evaluation = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "eval"));
-  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">the multiply task’s trial 3<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
+  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">trial 3 of multiply<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
   // Every table in the course reads the same with its marks taken out: a split adds a line break and nothing else, so a
   // screen reader and a copy keep every word and stop.
   const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
@@ -145,7 +145,7 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   // The toned verdicts of a few words, and a column of leads alone; never a table of values that are all a few words,
   // whose values compare at one width, nor a toned column whose cells argue at length, as Resolved's clean grader's.
   assert.deepEqual(verdicts, [
-    ["trajectory: Six trials of one task, told apart by their records", "Outcome"],
+    ["trajectory: Six trials of one task, told apart by their records", "In the score"],
     ["optimize: How others keep a prompt change", "What changes"],
     ["self-edit: What the claims of recursive self-improvement rest on", "Holds?"],
   ]);
@@ -177,12 +177,12 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.ok(nameShare(cachingTable) * 1.5 > 40);
   assert.match(tableShares(cachingTable), /--name-narrow: 40%$/);
   // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
-  // the model frozen." needs. Trajectory's "Outcome" takes what "Budget exceeded" needs, and its trials, beside one
+  // the model frozen." needs. Trajectory's "In the score" takes what its heading needs, and its trials, beside one
   // column of records, stand on one line (R9-C3).
   const selfEdit = tables["self-edit: What the claims of recursive self-improvement rest on"];
   const trajectory = tables["trajectory: Six trials of one task, told apart by their records"];
   assert.deepEqual([nameShare(selfEdit), verdictShare(selfEdit)], [26, 21]);
-  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 17]);
+  assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 15]);
   // A verdict needs a column of sentences beside it, and the names keep 26% where those sentences need the room.
   const short = { columns: ["Claim", "Holds?", "Evidence"], rowTones: ["ok", "bad"], toneColumn: "Holds?" };
   assert.equal(verdictColumn({ ...short, rows: [["a", "**Yes**", "b"], ["c", "**No**", "d"]] }), -1);

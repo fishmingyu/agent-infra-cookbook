@@ -829,7 +829,7 @@ export const lessonDiagrams = {
   // batch is c4 to c10, the rest of the evolution's 6,000 tokens, of which c8 and c9 copy earlier code and are refused
   // by the archive before any run. A bar that stands for several children shows the best of them. A
   // child runs the smoke test (3 small instances), then the search split (8); the winner's held-out run is a run in
-  // the sandbox too, graded by the harness. x1 is a scripted candidate, written for the example and never proposed
+  // the sandbox too, graded in the search's process. x1 is a scripted candidate, written for the example and never proposed
   // by the model, that lets a scan into an upload 0.04 MB too small. A step is one request or one run, not a time.
   evolve: {
     title: "The July Scans’ Packing Rule, Proposed and Graded",
@@ -840,7 +840,7 @@ export const lessonDiagrams = {
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
     axis: "Steps",
     rows: [row("Model"), row("Smoke Test"), row("Search Split"), row("Archive"), row("Held-Out")],
-    groups: [0, { name: "Sandbox", part: "sandbox", rows: [1, 2, 4] }, { name: "Harness", rows: [3] }],
+    groups: [0, { name: "Sandbox", part: "sandbox", rows: [1, 2, 4] }, { name: "Search", rows: [3] }],
     cells: [
       bar("propose-c1", 0, 0, 1, "c1, c2"),
       bar("smoke-c1", 1, 1, 1, "c1, c2"),
@@ -1033,7 +1033,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Validate",
-        frame("Draft 1 says the empty-report test fails until the fix, so the grader runs its tests **with no fix**.", {
+        frame("Before any agent, the task is checked: draft 1 lists the empty-report test as FAIL_TO_PASS, so its tests run **with no fix**.", {
           "draft-1": state("Running"),
         }, { time: 0 }),
         frame("That test **passes without a fix**, so it shows no bug: draft 1 is **rejected**, and no agent runs on it.", {

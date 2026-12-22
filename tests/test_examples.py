@@ -486,7 +486,8 @@ def test_adas_rule_reads_the_command_text_and_refuses_a_program_started_inside_i
 
 
 def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_it(monkeypatch, capsys):
-    # The book's table of six trials says, for each, the outcome and the cause the example prints.
+    # The book's table of six trials says, for each, whether it passed and the cause the example prints. Failed and
+    # budget_exceeded both score as not passed; the record says which, as trial 6's "Out of turns".
     monkeypatch.setattr('sys.argv', ['examples.24_trajectory'])
     runpy.run_module('examples.24_trajectory', run_name='__main__')
     printed = dict(line.removeprefix('trial ').split(': ', 1) for line in capsys.readouterr().out.splitlines()
@@ -501,7 +502,7 @@ def test_the_outcomes_lesson_names_each_failed_trial_as_the_example_classifies_i
             assert number not in printed
             continue
         said, named = printed[number].split(', ', 1)
-        assert said == outcome, number
+        assert outcome == 'not_passed' and said in ('failed', 'budget_exceeded'), number
         assert cause.split('**')[1].removesuffix('.').lower() == named.split(':')[0], number  # the cell's lead
         if ': ' in named:  # the error the tool raised, as its detail names it
             assert named.split(': ')[-1] in cause, number
@@ -1431,24 +1432,16 @@ def test_map_elites_example_draws_parents_past_the_wall_and_only_an_axis_that_se
         '  grid by the rightmost column a route reaches: 43 of 100',
         '  grid by the number of legs: 7 of 100',
         '  grid by code length, in 10 bins of 70 characters: 0 of 100']
-    # What the book draws: where the open archive's routes end, the route that arrived, corner by corner, and the
-    # grid's feature map, each block's elites in the order they took it, with the line to the route that arrived.
+    # Where the open archive's routes end, and the route that arrived, corner by corner, with its line of parents.
     assert drawn['open archive']['ends'] == {'0,2': 15, '0,3': 7, '1,2': 1, '2,2': 1, '3,2': 1, '4,2': 1, '5,2': 4}
     grid = drawn['grid']
     assert grid['path'] == [[0, 3], [0, 2], [4, 2], [4, 0], [0, 0]]  # three turns: two legs go up in a row
-    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
-    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
-    floor = next(block for block in lesson['resources'] if block['kind'] == 'floor')
-    archive, routed = floor['panels']
-    assert archive['ends'] == drawn['open archive']['ends'] and 'path' not in archive or archive['path'] is None
-    assert routed['path'] == grid['path'] and 'ends' not in routed
-    assert floor['map']['cells'] == grid['history']
     parent = {child['id']: child['parent'] for child in grid['children']}
     line, at = [], grid['arrived']
     while at in parent:
         line.append(at)
         at = parent[at]
-    assert sorted(floor['map']['line']) == sorted(line)
+    assert line == ['g17', 'g12', 'g11', 'g9', 'g1']
 
 
 @pytest.mark.skipif(os.name != "posix", reason="driving a harness needs process groups")

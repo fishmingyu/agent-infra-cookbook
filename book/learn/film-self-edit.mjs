@@ -6,13 +6,13 @@ const SELF_EDIT_CODE = [
   "child.code = apply_diff(parent.code, text)",
   "policy = Policy(child_dir, writable=True, ...)",
   "result = run(command, sandbox, policy)  # smoke",
-  "score = grade(result)  # the harness's own log",
+  "score = grade(result)  # the grader's own log",
   "except TokenBudgetExceeded: next generation",
 ];
 
 export const ALLOWANCE = 1500;
 // examples/63_self_edit.py, generation by generation: each child's parent, what its diff did, its tokens and what
-// the harness found. A kept child reads `kept` of the 10 task lines right; a refused one never enters the archive.
+// the grader found. A kept child reads `kept` of the 10 task lines right; a refused one never enters the archive.
 export const GENERATIONS = [
   { spent: 1213, children: [
     { id: "c1", from: "c0", did: "a decimal comma", tokens: 384, kept: 5 },
@@ -89,7 +89,7 @@ function selfEditFilm() {
   });
 
   f.phase("The lineage", "Every child is a line of the lineage: the refused three too, with what they tried.");
-  f.event("session", "lineage.jsonl · 9 children", "Each with its parent, its diff and the harness’s verdict, for a person to read.", { size: "9 lines" });
+  f.event("session", "lineage.jsonl · 9 children", "Each with its parent, its diff and the grader’s verdict, for a person to read.", { size: "9 lines" });
   f.event("runtime", "Best: c4, 10/10 · 7 versions kept", "c0, c1, c2, c4: a decimal comma, the last number, thousands separators.", {
     tag: "archive", seen: true,
   });

@@ -365,6 +365,21 @@ their claims rest on:
 | [AlphaEvolve](https://arxiv.org/abs/2506.13131) | Whole files, in evolve blocks, by SEARCH/REPLACE diffs | A cascade of stages; held-out workloads and kernel shapes; experts or formal checks | 0.7% of Google's fleet compute; 4×4 complex matrices in 48 multiplications |
 | [OpenEvolve](https://huggingface.co/blog/codelion/openevolve), [ShinkaEvolve](https://arxiv.org/abs/2509.19349) | The same loop, open source | The user's evaluator; ShinkaEvolve found OpenEvolve's circle check allowed 1×10⁻⁶ of slack | 26 circles: 2.634, and 2.63598 in about 150 samples |
 
+## Research agents
+
+The same loop runs on research, and what decides what is kept is the part to
+read first:
+
+| Agent | What it changes | What decides | Reported |
+| --- | --- | --- | --- |
+| [autoresearch](https://github.com/karpathy/autoresearch), March 2026 | One training file, 5 minutes a change | Validation bits per byte: a change stays only if they fall, otherwise `git reset`; program.md forbids editing the evaluation | About 20 of 700 changes kept over two days; [time to GPT-2](https://x.com/karpathy/status/2031135152349524125) fell from 2.02 to 1.80 hours |
+| [The AI Scientist-v2](https://arxiv.org/abs/2504.08066), 2025 | The idea, the experiments and the paper | Its own reviewer model, then three papers sent to an ICLR 2025 workshop | One scored 6, 7 and 6, withdrawn as agreed; people had chosen which ideas and drafts went on |
+| [AI co-scientist](https://arxiv.org/abs/2502.18864), 2025 | Research hypotheses | An Elo tournament in which its agents debate pairs, which its authors call auto-evaluated; labs test the top ones | KIRA6 against leukaemia cells, an IC50 of 13 nM in one cell line; 2 of 3 fibrosis targets worked in organoids |
+
+A grader within the agent's reach is no grader: the first AI Scientist edited
+its own code to extend its time limit, and an Elo score is the system judging
+itself.
+
 ## Boundaries
 
 - A fixture's results say nothing about a model. Example 09 runs evaluations

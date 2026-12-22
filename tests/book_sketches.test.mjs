@@ -194,7 +194,10 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   assert.ok(lines.includes(`the last turn each has seen: claude ${seen("claude", SWITCH.length)}, codex ${seen("codex", SWITCH.length)}`));
   assert.ok(lines.includes(`with no session to resume, turn 6 would be ${SWITCH_COLD} characters`));
   assert.match(example, /^LIMIT = 400\b/m);
-  assert.match(lesson("switch").resources[1].text, /limit of 400 characters/);
+  // The limit holds the earlier turns alone: turn 5 carries three of them under it, and the line that introduces
+  // them and the question on top, 471 characters in all.
+  assert.match(lesson("switch").resources[1].text, /held to \*\*400 characters\*\*; the line that introduces them and the question come on top/);
+  assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
   const runtime = read("agent/ext/orchestration/conversation.py");
   const cases = sketchMarkup(lesson("switch").resources[2]);
