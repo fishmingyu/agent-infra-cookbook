@@ -857,8 +857,8 @@ const LEAD = {
       },
       {
         title: "A revision resets what needs it",
-        text: "The model asks to run a step, or to **revise** one with new arguments. A revision sends that step, "
-          + "and every step that needs it, back to **pending**, waiting to run.",
+        text: "The model calls **run_step** to run a step, or **revise_step** to change its arguments. A revision "
+          + "sends that step, and every step that needs it, back to **pending**, waiting to run.",
       },
     ],
   },
@@ -985,7 +985,7 @@ const LEAD = {
         title: "What an always-on agent is made of",
         sub: "Here, a report assistant that files receipts with no one typing",
         text: "**AlwaysOn**, the runtime’s runner, sleeps until a **webhook**, a **finished child** or its hourly tick "
-          + "wakes it. Then it runs one **turn** of the agent, from that wake to its answer.",
+          + "wakes it. Then the agent gets a **turn**, one run from that wake to its answer.",
         figure: map([[0, 0, outside("Webhook, child")], [1, 0, part("interface", "AlwaysOn")],
           [2, 0, part("loop", "Agent")], [3, 0, outside("App")], [2, 1, part("session", "Session")]],
         [{ from: [0, 0], to: [1, 0], there: "put()" }, { from: [1, 0], to: [2, 0], there: "one turn" },
@@ -995,7 +995,7 @@ const LEAD = {
     ],
     // After the idea to keep: the parts Anthropic's article names, each against where it is in this runtime, with the
     // runner's own default (max_events=20); then how three other products wake an agent with no one at the keyboard,
-    // and what they do with a run that comes due during a turn. The reading list links each one's page.
+    // and what they do with a turn that comes due while another runs. The reading list links each one's page.
     end: [
       {
         title: "The parts Anthropic names",
@@ -1011,12 +1011,12 @@ const LEAD = {
             "nothing: the turn lock is that one reader"],
           ["Timers: schedules and follow-ups", "the schedule: a tick every hour by AlwaysOn’s clock",
             "follow-ups: the agent cannot set its own next wake"],
-          ["Memory: what carries over between runs",
+          ["Memory: what carries over between turns",
             "one Session, kept between turns, so each turn reads what the last one did",
             "a store of its own: a long Session is compacted, and facts worth keeping need Saved Facts"],
-          ["Permissions: what a run may do alone",
-            "the approval hook, as in any run; a turn paused for a person’s decision resumes at the next wake, "
-              + "before any new event is stored",
+          ["Permissions: what the agent may do alone",
+            "the approval hook, which every turn runs with; a turn paused for a person’s decision resumes at the "
+              + "next wake, before any new event is stored",
             "a credential proxy, which keeps keys out of the agent’s reach"],
           ["Outbox: what the agent sends out",
             "`on_run`, which hands the app each turn’s answer; `AlwaysOn.runs`, a list, keeps what woke each turn "
@@ -1026,16 +1026,16 @@ const LEAD = {
       {
         title: "With no one at the keyboard",
         sub: "How three other products run an agent on a schedule",
-        text: "Each wakes an agent **on a schedule** and can keep **one conversation** across runs. They differ on a run "
-          + "that comes due **during a turn**.",
+        text: "Each wakes an agent **on a schedule** and can keep **one conversation** across turns. They differ on "
+          + "a turn that comes due **while another runs**.",
         figure: table(["", "Wakes it", "Conversation", "Due during a turn"],
           ["This runtime", "ticks, and events from `put()` or a finished child", "one Session, kept between turns",
             "waits until the turn ends"],
           ["Claude Code /loop", "a cron schedule, in an open session", "the same session",
-            "runs once the current turn ends; missed runs fire once"],
+            "runs once the current turn ends; missed ones fire once"],
           ["ChatGPT scheduled tasks", "a schedule; on the web and mobile, a Gmail, Slack or GitHub event too",
-            "the same chat, or a new chat each run", "not stated; matching events close together may make one run"],
-          ["LangSmith Agent Server", "a cron job, or a run that code sends", "one thread, or a new thread each run",
+            "the same chat, or a new chat each time", "not stated; matching events close together may make one turn"],
+          ["LangSmith Agent Server", "a cron job, or a run that code sends", "one thread, or a new thread each time",
             "queued (`enqueue`) unless set to `reject`, `interrupt` or `rollback`"]),
       },
     ],

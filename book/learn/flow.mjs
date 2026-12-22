@@ -471,7 +471,7 @@ const planMode = {
           planFile: hidden(PLAN.file, PLAN.plan), metrics: { mode: "plan", changed: "none" } },
         { caption: "The model asks to read report_export.py.", ...toGate("read")[0] },
         { caption: "Plan mode allows every read.", ...toGate("read")[1] },
-        { caption: "Permissions lets it through, and Tools runs read_file.", read: { at: [PLAN.run, SAFE.call] } },
+        { caption: "Tools runs read_file.", read: { at: [PLAN.run, SAFE.call] } },
         { caption: "It reads report_export.py from the Workspace, changing nothing.", active: ["read"] },
         { caption: "Seven lines come back: total() and reminders() skip the first expense.",
           read: { show: false }, lines: { show: true }, active: [] },
@@ -2160,12 +2160,13 @@ const durable = {
 // call of the response's batch at once, before any runs. A call that needs a person's decision then gets that
 // decision saved as pending, and no attempt is spent. The run pauses: that ends it, with both in the journal, and the
 // worker exits. The next worker resumes the run, finds the same decision pending and pauses again (Paused), asking
-// nobody. The decision is saved
-// with the call it is for, and the app resumes the run once more, so the tool runs once it is approved, and the
-// second call, saved since the start, gets a decision of its own only then. Each order has two rows of the journal,
-// its call and then its decision, and order 41's result joins its decision's row. The question leaves the call it is
-// about along "ask" and rests in the Reviewer; the decision leaves the Reviewer along "decide" and lands on the
-// pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
+// nobody. The app saves Kim's decision with the call it is for (DurableSession.resolve, a trusted host's call), and
+// resumes the run once more, so the tool runs once it is approved, and the second call, saved since the start, gets
+// a decision of its own only then. Each order has two rows of the journal,
+// its call and then its decision, and order 41's result joins its decision's row. Kim reviews in the app, which is
+// drawn as one part with her, so the decision reaches the journal from the app and not from Kim herself. The question
+// leaves the call it is about along "ask" and rests in that part; the decision leaves it along "decide" and lands on
+// the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
   subtitle: "Process A stops while Kim reviews order 41, and Process B picks up the same call",
@@ -2180,7 +2181,7 @@ const approvals = {
   ],
   parts: [
     ...holdParts("Process", "Run Journal", "Order System").filter((part) => part.id !== "outside"),
-    { id: "reviewer", label: "Reviewer · Kim", box: [744, 20, 276, 132], top: true, family: "yours" },
+    { id: "reviewer", label: "App · where Kim reviews", box: [744, 20, 276, 132], top: true, family: "yours" },
     { id: "outside", label: "Order System", box: [744, 176, 276, 120], top: true, outside: true },
   ],
   focus: [],
@@ -2278,7 +2279,7 @@ const approvals = {
           active: [] },
         { caption: "Only now is its decision saved as pending: Kim gets one call at a time.", call99: { is: "" },
           pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
-        // As with order 41, the question rests in the Reviewer, and the run pauses on it.
+        // As with order 41, the question rests in the app, where Kim reviews, and the run pauses on it.
         { caption: "Kim is asked to review order 99.", asked99: { show: true }, active: ["ask"] },
         { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
       ],
@@ -2977,7 +2978,7 @@ const workspace = {
     {
       name: "Search",
       frames: [
-        { caption: "Ada, who uses the agent, asks for the report total to be fixed.", about: ["task"],
+        { caption: "Ada, who uses the agent, says the total leaves out the first expense.", about: ["task"],
           ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
             got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
             edited: wsInTools() }),
@@ -2985,7 +2986,7 @@ const workspace = {
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { caption: "Tools searches the workspace’s two .py files, the code and its tests.", active: ["read"] },
+        { caption: "Tools searches both .py files, report_export.py and its tests.", active: ["read"] },
         { caption: "One line of report_export.py matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
         { caption: "The match enters Context as the result: 1 of the file’s 15 lines.", found: { at: ctxRow(1) },
@@ -3027,7 +3028,7 @@ const workspace = {
         { caption: "It widens old_text with more of line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
           active: ["call"] },
         { caption: "Tools finds that text once, on line 5, and writes the file.", active: ["write"] },
-        { caption: "Line 5 changes; line 15 stays: reminders() skips the first on purpose.", askEdit2: { show: false },
+        { caption: "Only line 5 changes; reminders() is meant to skip the first expense.", askEdit2: { show: false },
           l5: { show: false }, l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
         { caption: "Tools returns where the edit landed.", edited: { show: true }, active: [] },
         { caption: "The model is told which lines changed: from line 5, 1 line.", edited: { at: ctxRow(5) },
@@ -3172,7 +3173,7 @@ const cmdNote = (n) => [550, 224 + n * 34];
 const fileCard = (tone, ...rows) =>
   `<div class="flow-card ${tone}">${rows.map((row) => `<span class="flow-row">${row}</span>`).join("")}</div>`;
 const commands = {
-  title: "One Command, Bounded",
+  title: "Each Command, Bounded",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -3245,8 +3246,8 @@ const commands = {
     {
       name: "Long output",
       frames: [
-        { caption: "The model runs the export script.", result1: { show: false }, ask2: { show: true }, active: [],
-          metrics: { exit: "—", kept: "—", timed: "—" } },
+        { caption: "The model runs export_log.py, which logs every row, then fails.", result1: { show: false },
+          ask2: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { caption: "The script starts in a new shell, as every command does.", ask2: { at: inProc },
           active: ["start"] },
         { caption: "It prints 2,000,000 bytes of log.", ask2: { show: false },
@@ -3277,7 +3278,7 @@ const commands = {
       name: "Too slow",
       tag: "problem",
       frames: [
-        { caption: "The model runs the slow test and gives it 1 second.", result5: { show: false },
+        { caption: "The model runs test_slow_export, a slow test, and gives it 1 second.", result5: { show: false },
           ask3: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { caption: "The test starts with 1 second to finish.", ask3: { at: inProc }, active: ["start"] },
         { caption: "The test needs 2 seconds.", ask3: { show: false }, slow: { show: true }, active: ["reads"] },

@@ -779,7 +779,7 @@ export const lessonDiagrams = {
       stage("Follow-up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
-        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
+        }, { time: 10, during: "**The follow-up** joins request 3.", transfers: [move("follow", "request-3", "Summarize the answer")] }),
         frame("The reply to request 3 answers the follow-up; with **nothing queued**, the run ends.", {
           "request-3": state("Summary", "ok"),
         }, { time: 13, during: "The model **summarizes its answer**." })),
@@ -823,7 +823,7 @@ export const lessonDiagrams = {
         frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the agent’s inbox.", {
           reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
         }, { time: 4, during: "The agent **sleeps** while the receipt reader works.", transfers: [move("reader", "turn-2", "Answer")] })),
-      stage("Mid-run event",
+      stage("Mid-turn event",
         frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
           receipt: state("Waiting", "quiet"),
         }, { time: 6, during: "Turn 2 **files three receipts**." }),
