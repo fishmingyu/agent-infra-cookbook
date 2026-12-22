@@ -455,7 +455,7 @@ components with decorative metaphors. Layout carries information.
 The home page provides a runtime architecture map at one level of detail: parts,
 not functions. Six main parts carry a run: the loop, context, the session, the
 model client, tools and the MCP client. The loop saves each step to the session,
-context selects from that history and gives the loop the model's view, and the
+context builds from that history the model's view it gives the loop, and the
 loop exchanges requests with the model client and tool calls with tools. A
 smaller part sits above the main part it belongs to (hooks, memory). Multi-agent
 work stands alone inside the runtime: it is more runs of the same picture, not

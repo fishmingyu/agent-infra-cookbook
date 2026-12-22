@@ -128,8 +128,8 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.match(leadSections("stream")[0].text, /^In this text reply to Ada, the person using the agent, each \*\*text/);
   assert.ok(!/tool call/.test(leadSections("stream")[0].text));
   // The panel's reply is another one than the picture's, and only its text goes on at once.
-  assert.match(leadSections("stream")[2].text, /^Below is another reply, text and then an \*\*add\*\* tool call\./);
-  assert.match(leadSections("stream")[2].text, /The text reaches the Loop at once; the call waits in the Model Client/);
+  assert.match(leadSections("stream")[2].text, /^Below, \*\*Response\*\* fills as the Model Client gathers another reply, text and then a call\./);
+  assert.match(leadSections("stream")[2].text, /The Loop gets the text at once, the call only when \*\*Tool call\*\* reads Ready to run\./);
   // The first lesson's picture keeps moving too: a request rides one arrow there and a response rides the other
   // back, each named on itself, so no arrow carries a word.
   const trip = leadIn("request", "before");

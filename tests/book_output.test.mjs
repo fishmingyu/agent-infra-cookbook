@@ -239,8 +239,8 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // line under the map's heading names it as the third place.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes (strict mode), by Tools when the answer is a tool call, "
-    + "and in this runtime by a check of every answer"));
+  assert.ok(ways.includes("At the provider as the model writes (strict mode), in Claude Code by checking a tool call, "
+    + "and in this runtime by checking every answer"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));
