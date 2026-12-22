@@ -7,12 +7,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { carryStop } from "../book/learn/flow-motion.mjs";
 import {
-  FRAME_MS, MOTION, motionPlan, restsAt, routeAround, spotAt, unitMs, wayBetween,
+  FRAME_MS, flight, MOTION, motionPlan, planTransfer, rehearsals, restsAt, routeAround, spotAt, unitMs, wayBetween,
 } from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
@@ -220,6 +221,57 @@ test("by right angles a pill sets out from its cheapest spot, leans into the nex
       assert.ok(!meet(pillAt([x0 + (x1 - x0) * share, y0 + (y1 - y0) * share], size), far.box), `${round}`);
     }
   }
+});
+
+// Every pill of every lesson diagram, at 1440, 1024 and 390 wide, as the page planned and drew it on each Next from
+// the first frame to the last: what the page measured as the pill set off (`given`: the boxes it leaves and reaches,
+// the lines of words on screen before and after the frame, each with its cell and holder, and the other places'
+// rows), the points of its way and its keyframes, which hold its rest spots, its timing and its fade.
+// Each scene keeps its boxes and its cells' names once; a line of words is four numbers: its box, its cell (-1 for
+// none), its holder and its flags (1 the source's, 2 the target's, 4 in the place the pill leaves).
+const recorded = JSON.parse(gunzipSync(readFileSync(new URL("./book_diagram_routes.json.gz", import.meta.url))));
+const wordsOf = (scene, flat) => Array.from({ length: flat.length / 4 }, (_, i) => {
+  const [box, cell, node, flags] = flat.slice(4 * i, 4 * i + 4), [left, top, right, bottom] = scene.boxes[box];
+  return { box: { left, top, right, bottom }, cell: cell < 0 ? null : scene.cells[cell], node,
+    mine: Boolean(flags & 1), target: Boolean(flags & 2), home: Boolean(flags & 4) };
+});
+
+test("every pill takes the way, the rest spots, the timing and the fade the page drew, at 1440, 1024 and 390 wide", () => {
+  const sent = Object.keys(lessonDiagrams).filter(id => steps.some(step => step.id === id && step.after.transfers.length));
+  assert.deepEqual(recorded.scenes.map(scene => `${scene.lesson} ${scene.width}`),
+    sent.flatMap(id => [1440, 1024, 390].map(width => `${id} ${width}`)));
+  let pills = 0;
+  for (const scene of recorded.scenes) {
+    for (const { step, given, zoom, points, keyframes } of scene.pills) {
+      const where = `${scene.lesson} at ${scene.width}, Next ${step}`;
+      const way = planTransfer({ ...given, lines: wordsOf(scene, given.lines), was: wordsOf(scene, given.was) });
+      assert.deepEqual(way, points, where);
+      assert.deepEqual(flight(way, given.bounds, zoom).keyframes, keyframes, where);
+      assert.equal(given.travel, Math.round(MOTION.travel * 1.45 * (given.path === "lane" ? 1.5 : 1)), where);
+      pills++;
+    }
+  }
+  assert.equal(pills, 216);
+  // The page is read once for all of a frame's pills before any is planned, and the old words of all its cells are
+  // laid over the new ones together, so it lays itself out once for each.
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /const lines = tokens\.length \? wordLines\(\) : \[\];/);
+  assert.match(player, /together\(\(\) => \{\n\s+for \(const key of plan\.changed\) \{/);
+});
+
+test("a page with a lesson diagram plans a made-up scene in idle time, by the ways a reader's first Next plans", () => {
+  // The straight pill finds no clear way and goes by right angles round the words, the others go by their paths, so
+  // the rehearsal runs every part of the planner a frame's pills do; it keeps nothing, and the page measures nothing.
+  const pills = rehearsals();
+  assert.deepEqual(pills.map(pill => pill.path ?? "straight"), ["straight", "column", "lane"]);
+  const [straight, column, lane] = pills.map(planTransfer);
+  assert.ok(straight.length > 2, JSON.stringify(straight));
+  assert.ok(lane.length > 3, JSON.stringify(lane));
+  assert.deepEqual(column.at(-1), [column.at(-1)[0], pills[1].b.top]);
+  const player = read("lesson-diagram-motion.mjs");
+  assert.match(player, /if \(!reduced\.matches\) rehearse\(\);/);
+  assert.match(player, /const idle = globalThis\.requestIdleCallback \?\? /);
+  assert.match(player, /planTransfer\(pills\.shift\(\)\);\n\s+if \(pills\.length\) idle\(next\);/);
 });
 
 test("in a figure that grows, a new end's line is drawn from its parent and the end stands as the line reaches it", () => {
