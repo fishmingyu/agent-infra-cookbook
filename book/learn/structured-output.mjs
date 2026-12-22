@@ -468,8 +468,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes, or by a check after it; this runtime asks for
-          the first and always runs its own check</p></div>
+        <p class="so-subtitle">At the provider as the model writes, or by Tools when the answer comes as a tool call;
+          this runtime asks for the first, then checks each answer itself, without a tool</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">

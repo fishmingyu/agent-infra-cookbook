@@ -227,12 +227,13 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     for (const requests of Object.values(conversations))
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
     assert.match(drawn.text[1], new RegExp("in its three conversations\\. Each question takes two requests, one that " +
-      "calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three\\. "));
+      "calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary " +
+      "request\\. The rows draw the first two or three, and for that one, its summary request and the two after it\\. "));
     assert.ok(!drawn.note.includes("Each question takes two requests"));
     assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
       ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
     assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the first’s, so its rows " +
-      "start where it compacts, with the summary request\\. That request repeats request 4 up to the end of the first " +
+      "start where it compacts\\. Its summary request repeats request 4 up to the end of the first " +
       "answer, then adds the instruction to summarize the first question and answer, so its first " +
       `${compacts.summary.split(" of ")[0]} tokens come from the cache\\.`));
     // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.

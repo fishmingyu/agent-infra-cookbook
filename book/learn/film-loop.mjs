@@ -40,6 +40,9 @@ export const TASKS = {
   },
 };
 
+// Small counts in words, as the notes say them.
+const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
+
 function loopFilm({ task = "sum" } = {}) {
   const { ask, turns } = TASKS[task] ?? TASKS.sum;
   let requests = 0;
@@ -69,9 +72,14 @@ function loopFilm({ task = "sum" } = {}) {
         : "A reply that asks for tools is not the answer: the loop runs them and asks again.",
     );
     requests = n;
+    // What the request carries besides your message: every earlier reply and the results of its calls, counted.
+    const results = turns.slice(0, index).reduce((total, earlier) => total + earlier.calls.length, 0);
+    const carried = n === 2
+      ? `the first reply and its ${COUNT[results]} ${results === 1 ? "result" : "results"}`
+      : `${n === 3 ? "both" : `all ${COUNT[n - 1]}`} earlier replies and their ${COUNT[results]} results`;
     f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
       ? "The request sends the system prompt, your message and the tools on offer, add among them."
-      : "The same line of code as before. This time the request also carries the earlier replies and their results.", {
+      : `The same line of code as before. This time the request also carries ${carried}.`, {
       line: 1,
     });
     // A reply that asks for tools waits, with their results, until the whole batch is appended.
@@ -101,17 +109,26 @@ function loopFilm({ task = "sum" } = {}) {
       });
       break;
     }
-    for (const [tool, asked, result] of turn.calls) {
+    for (const [at, [tool, asked, result]] of turn.calls.entries()) {
       ran += 1;
       history.push(f.segment("tool", String(result), 1, { pending: true }));
-      f.event("tool", `${asked} → ${result}`, "Tools runs the function. The result waits with the reply until the whole batch, the reply and all its results, is in.", {
+      // A result waits for the rest of its batch; the last one makes the batch whole.
+      const last = at === turn.calls.length - 1;
+      f.event("tool", `${asked} → ${result}`, !last
+        ? "Tools runs the function. The result waits with the reply until the whole batch, the reply and all its "
+          + "results, is in."
+        : turn.calls.length === 1
+          ? "Tools runs the function. Its one result completes the batch: the reply and this result."
+          : `Tools runs the function. With this result the batch is whole: the reply and ${
+            turn.calls.length === 2 ? "both" : `all ${COUNT[turn.calls.length]}`} results.`, {
         ...call(tool),
         line: 4,
       });
     }
     for (const message of history) delete message.pending;
     f.event("loop", `messages.extend(run_calls(response)) · ${plural(history.length, "msg")}`,
-      "The reply and all its results enter the list together, before the next request is built.", {
+      `The reply and ${turn.calls.length === 1 ? "its result" : "all its results"} enter the list together, `
+        + "before the next request is built.", {
         line: 4,
         size: `+${turn.calls.length + 1} msgs`,
       });
