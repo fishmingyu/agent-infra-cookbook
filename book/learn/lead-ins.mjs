@@ -317,7 +317,7 @@ const LEAD = {
         sub: "What goes to the model, and what comes back",
         text: "Each is **one JSON body**. The workbench below shows them whole, under **Raw request** and **Raw response**.",
         figure: table(["", "Its fields"],
-          ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content"],
+          ["The request", "`model`, the model to ask, and `messages`, the conversation so far, each message a role and its content; options such as `stream` and `max_tokens` go beside them"],
           ["The response", "`choices[0].message`, the reply; `finish_reason`, why the model stopped; `usage`, the tokens of the request and the reply"]),
       },
       // A heading of its own hands the reader the workbench under it, as heavy as the workbench is.
@@ -343,16 +343,19 @@ const LEAD = {
   stream: {
     before: [
       {
-        // The lesson's own title and line say what this is; the section is its picture and what the picture leaves
-        // out: a tool call's pieces, which the accumulator keeps (agent/model/stream.py) until the response ends.
+        // The lesson's own title and line say what this is; the section is its picture, a reply of text alone, and
+        // what the picture leaves out: a tool call's pieces, which the accumulator keeps (agent/model/stream.py) until
+        // the response ends. The panel under it shows those.
         bare: "Streaming: each piece of the reply goes on to the Loop as it arrives",
         figureFirst: true,
         figure: streaming(),
-        text: "Each **text piece** goes on through the Model Client to the Loop as it arrives. A **tool call**’s pieces wait in the Model Client until the response ends.",
+        text: "In this text reply, each **text piece** goes on through the Model Client to the Loop as it arrives. A **tool call**’s pieces wait in the Model Client until the response ends.",
       },
-      // The panel under it streams a different reply, a call of the add tool (stream-replay.mjs), so the reader is told
-      // what to watch.
-      { text: "Below, the request offers an **add** tool and the reply is a call to it: **Tool call** reads Arriving until the last piece, then Ready to run." },
+      // What the panel's raw lines are, before the panel shows them.
+      { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply." },
+      // The panel under it streams a different reply, which ends in a call of the add tool (stream-replay.mjs), so the
+      // reader is told what to watch: the pane fills with the call as it arrives, but the Loop gets it only at the end.
+      { text: "Below, the reply ends in an **add** tool call. The Response pane shows what the Model Client has gathered, and the Loop gets the call only when **Tool call** reads Ready to run." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. At its end, after its
@@ -500,7 +503,7 @@ const LEAD = {
       {
         title: "BM25",
         sub: "How the search scores a passage",
-        text: "The search is **BM25** over an **inverted index**, which lists for each word the passages that hold it. [Search Indexes](#/lesson/indexes/0) scores by meaning and context too.",
+        text: "The search is **BM25** over an **inverted index**, which lists for each word the passages that hold it. Scoring by meaning and by context comes in [Search Indexes](#/lesson/indexes/0).",
         figure: table(["A passage’s score", "BM25"],
           ["Rises with", "each word of the question it holds; each repeat of a word adds less than the last"],
           ["Rises more for", "a rare word: one that few passages hold"],
@@ -531,6 +534,9 @@ const LEAD = {
             "How long do I have to file a mileage claim?", "Do I need approval before booking travel?",
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
+      // The demo under it has a tab for each index; one line names what each scores, before the sections that take
+      // them in turn.
+      { text: "**BM25** scores shared words, **Vectors** meaning, **Hybrid** adds their ranks, and **Contextual** indexes each passage with a line a model wrote; the sections below take each in turn." },
     ],
   },
   memory: {
@@ -561,7 +567,7 @@ const LEAD = {
         // The newer wish was said in another conversation, which no later one carries: only the saved entry is found.
         title: "Entries go stale",
         sub: "Why a saved entry needs a way out",
-        text: "Last week you asked for Rust examples, in a conversation the next one does not carry. A model that still finds the old entry will **follow it**.",
+        text: "Last month the assistant saved “Use Python examples.” Last week you asked for Rust in a conversation that saved nothing. Today the model **follows the saved entry**.",
         figure: `<div class="sf-compare is-rows">
           ${held("memory", "Knowledge", rows("Saved last month", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
@@ -584,6 +590,9 @@ const LEAD = {
         sub: "Why a delete is one more save",
         text: "The key **deadline** was saved with Friday, then with Monday. If a delete removed the Monday save, Friday would be found again, so a delete is **a new save** that hides the key.",
       },
+      // The week of examples/19_retrieval.py, which the figure under it draws: why the second language save ends, and
+      // the delete the section above explains.
+      { text: "In the week below, you ask on Wednesday for **Rust examples until Friday**, for a Rust course that ends then, and the deadline is **deleted** on Saturday." },
     ],
   },
   skills: {
@@ -1439,8 +1448,9 @@ const LEAD = {
       },
     ],
     after: [
-      // What examples/07_observe.py prints after it compacts a short run.
-      { text: "Run examples/07_observe.py: the session holds **7 entries**, then **8** once compacted, and the model is sent **1 message**, the summary." },
+      // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
+      // itself for kept turns, less than the run's one turn, so unlike the figure's request it keeps no turn.
+      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window is too small to keep its one turn, so the model is sent **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.
@@ -1456,6 +1466,9 @@ const LEAD = {
         </div>`,
         note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
       },
+    ],
+    // After the idea: a summary written while the run goes on, and when it may still go in.
+    end: [
       {
         // What Agent.compact_while_running does with a summary made on another thread (agent/runtime.py), and what
         // agent/context/publication.py records for a durable summary job.
@@ -1466,7 +1479,7 @@ const LEAD = {
           ["only gained messages", "adds the summary, and sends the new messages whole"],
           ["changed or lost a message the summary read", "discards the summary"],
           ["stored another summary", "discards this one, since the newer one already stands"]),
-        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves a receipt with each summary it adds, so a restart never adds one twice.",
+        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves, with each summary it adds, a **receipt** that records the summary as added, so a restart never adds it twice.",
       },
     ],
   },

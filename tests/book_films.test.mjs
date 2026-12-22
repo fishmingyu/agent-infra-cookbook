@@ -47,8 +47,9 @@ test("a film's code box names the file and the lines that hold its code, says th
   assert.deepEqual([films.messages.source, films.messages.lines], ["examples/66_message_history.py", [32, 46]]);
   const loop = events("loop");
   assert.equal(loop.code[0], "for turn in range(max_turns):");
-  assert.match(loop.phases.at(-1).takeaway, /3 requests: max_turns only caps the count, and the replies decide it\./);
-  assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /1 request: max_turns only caps the count/);
+  // It says in a clause what max_turns is, since the film plays before the section that tells it.
+  assert.match(loop.phases.at(-1).takeaway, /The run took 3 requests; max_turns, the most it may send, is only a cap\./);
+  assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /The run took 1 request; max_turns/);
   const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
   assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
 });

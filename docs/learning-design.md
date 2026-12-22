@@ -70,10 +70,12 @@ in the first lesson, where a box named request rides one arrow there and a box
 named response rides the other back, over and over; and in the lesson on the loop a block of four: the Loop
 and Tools above, the Model Client and the model below. Streaming opens on a
 picture that keeps moving, with no control and no word on its arrows: the
-model sends one small piece after another without waiting for the one before,
-each a gray box; under the Model Client they are one box, which rises behind
-the Model Client and rides the arrow to the Loop while the next pieces are
-already on their way. In both pictures a box comes out from under the part it
+model sends one small piece of a text reply after another without waiting for
+the one before, each a gray box, and each goes on from the Model Client to the
+Loop as it arrives while the next pieces are already on their way. The sentence
+under it says what the picture leaves out: a tool call's pieces wait in the
+Model Client until the response ends, as the workbench below shows. Two sentences
+then lead into the workbench: what server-sent events are, and what to watch. In both pictures a box comes out from under the part it
 leaves and goes in under the part it reaches. A picture that stands right over a
 workbench is followed by a heading of its own, Try It, with one line beside it
 that hands the workbench to the reader. Structured
@@ -333,14 +335,15 @@ Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`, and the note under the figure says so: with strict tool calling
 the provider would constrain the input as it does an answer.
 
-The cookbook's own way, "In this cookbook", comes right after the request fields, before the two
+The cookbook's own way, "In this cookbook", comes right after the response formats, before the two
 places others enforce a schema: `output_schema` puts the schema in `response_format`, and asks for strict mode
 only when every object in it requires all its fields and allows no others and it uses only keywords
 `parse_output` reads; `parse_output` checks each answer, and one that fails goes back as a `notice`, which the page
 defines where it first uses it. Its rows are what `examples/13_output.py`
 prints, three answers and two notices, each with its role's chip, which
-`tests/book_output.test.mjs` compares with the example run for real. The lesson
-is in the newer form, with no idea to keep, as a deep dive.
+`tests/book_output.test.mjs` compares with the example run for real; a line
+under them says `parse_output` strips the third answer's code fence. The lesson is a
+deep dive, and ends on its idea to keep.
 
 A step lasts as long as its box travels at 200 pixels a second, slow enough to
 read its name on the way, then holds for 0.8 seconds; the six reach acceptance

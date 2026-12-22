@@ -46,7 +46,7 @@
     {
       "id": "long-running",
       "label": "Long-Running Work",
-      "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across worker processes.",
+      "description": "Verify each plan step before dependent steps run, and recover pending work and approvals after a restart. Steer a run while it works, wake an agent on a schedule or an event, and trace its work across processes.",
       "milestone": "The assistant checks source data before comparing expenses, survives a restart without repeating an effect that may already have happened or losing a pending approval, takes your notes while it works, files receipts with no one at the keyboard, and leaves spans that show what a crashed worker was doing.",
       "checkpoint": "For one report job, name the steps that need verified prerequisites, the rule each result is checked against, and which steps wait when a check fails."
     },
@@ -419,8 +419,8 @@
       "takeaway": "With streaming, the response **arrives in pieces**, a tool call’s arguments too. The app can **show text as it arrives**, but the Loop runs a tool call **only after the whole response has finished normally**.",
       "concepts": [
         {
-          "title": "Server-sent events",
-          "text": "A streamed response arrives as **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply. The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. With usage on, as the client asks for by default, one more piece follows it with the token counts and no choices."
+          "title": "How a stream ends",
+          "text": "The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. With usage on, as the client asks for by default, one more piece follows it with the token counts and no choices."
         }
       ],
       "source": "agent/model/stream.py",
@@ -465,7 +465,7 @@
       "resources": [
         {
           "kind": "specimen",
-          "title": "A 429, and what the client makes of it",
+          "title": "A 429, and what the Model Client makes of it",
           "parts": [
             {
               "label": "The API’s answer to attempt 1",
@@ -484,8 +484,9 @@
               "label": "What the client does",
               "mark": "client",
               "lines": [
-                "Sleeps **exactly 2 s**, as asked; only a wait it picks itself is randomized.",
-                "Sends the same request again: **attempt 2 of 3**."
+                "Sleeps **exactly 2 s**, as asked.",
+                "Sends the same request again: **attempt 2 of 3**.",
+                "With no retry-after it **backs off**: it waits 0.5 s, then 1 s, doubling up to 8 s, each cut by up to a quarter at random."
               ]
             }
           ],
@@ -807,7 +808,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "A provider charges less for the tokens it reads from **its cache**, and answers sooner. It reads a request from the cache **up to the first part that differs** from an earlier one. Below, examples/55_prompt_cache.py puts Ada’s three July questions to an assistant in three conversations. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends.",
+          "text": "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. It reads a request from the cache **up to the first part that differs** from an earlier one. Below, in examples/55_prompt_cache.py, the report assistant answers the same three July questions from Ada, who is preparing her expense report, in three conversations. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -1144,7 +1145,7 @@
               "read from the cache"
             ]
           ],
-          "note": "Each conversation sends six requests. The rows draw the first ones, and the third conversation, which begins as the first does, from its compaction on. The request that asks for the summary repeats the part of the last request the summary replaces, then adds the instruction, so all but the instruction comes from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
+          "note": "Each conversation sends six requests. The rows draw the first ones, and the third conversation, which begins as the first does, from its compaction on. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, and adds the instruction, so all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
         },
         {
           "kind": "specimen",
@@ -1213,7 +1214,7 @@
         },
         {
           "title": "The automatic cache alone",
-          "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s, from 1,024 tokens on its newer models. Claude caches only where a request asks."
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, the field Claude’s API uses to mark a cached prefix, so it gets only **the provider’s automatic cache**, such as OpenAI’s, from 1,024 tokens on its newer models. Claude caches only where a request asks."
         }
       ],
       "source": "agent/context/compaction.py",
@@ -1283,7 +1284,7 @@
       "concepts": [
         {
           "title": "Only between batches",
-          "text": "A fork or a rewind lands where a batch is complete, never between a tool call and its result."
+          "text": "A fork or a rewind lands where a **batch**, a reply’s tool calls and all their results, is complete, never between a tool call and its result."
         },
         {
           "title": "A session moves a pointer",
@@ -1337,7 +1338,7 @@
       ],
       "project": "Try a second way to summarize the report without losing the first.",
       "referenceLabel": "API reference · Context branches",
-      "codeAbout": "In the code a session is a **cursor** in one journal of messages, and its **head** is the message it ends at, the pill the figure draws. `fork` makes a cursor with a new id whose head is the fork point. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
+      "codeAbout": "In the code a session is a cursor in one journal of messages, and its head is the message it ends at, the pill the figure draws. `fork` makes a cursor with a new id whose head is the fork point. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
     },
     {
       "id": "retrieval",
@@ -1572,7 +1573,7 @@
         },
         {
           "title": "Context, once",
-          "text": "A passage’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider can read a long one **from its cache**: with Claude’s prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no `cache_control`, and the example’s handbook is **too short for any cache**."
+          "text": "A passage’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider can read a long one **from its cache**: with Claude’s prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no `cache_control`, the field Claude’s API uses to mark a cached prefix, and the example’s handbook is **too short for any cache**."
         }
       ],
       "source": "agent/ext/memory/indexes.py",
@@ -2302,7 +2303,7 @@
       "group": "safety",
       "title": "Isolation Levels",
       "short": "Isolation Levels",
-      "summary": "The less a sandbox shares with the host, the more an escape requires.",
+      "summary": "The less a sandbox shares with the machine, the more an escape requires.",
       "resources": [
         {
           "kind": "diagram",

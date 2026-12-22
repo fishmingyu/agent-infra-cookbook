@@ -36,12 +36,12 @@ function systemFilm() {
   }));
   f.bars.request = request;
   f.bars.kept = kept;
-  // The rules are the app's, set outside the conversation: they take the app's color, not the Session's. However
+  // The rules are the app's, set outside the conversation: they take the app's color, not the history's. However
   // many files join it, the system prompt is one message, so it is one part of the bar.
   const head = f.segment("runtime", current.short, 1, { message: { role: "system", content: current.text } });
   const send = () => request.splice(0, request.length, head, ...kept.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);
-  // The panel shows the request: before it is sent, the one the app would build now from the rules and the session;
+  // The panel shows the request: before it is sent, the one the app would build now from the rules and the history;
   // once sent, the one the Request bar holds. Each message stands on two lines, its role and then its content, so no
   // line passes the film's 52 characters; a content of several lines goes on in strings Python joins, one a line.
   // `at` marks a line: "rule" or "project" the line that sets it, a number that message of the request.
@@ -85,11 +85,12 @@ function systemFilm() {
     at: "project",
   });
 
-  f.phase("Request 1", "The app puts the rules at the front of the request and the session behind it. Only the session grows.");
+  f.phase("Request 1", "The app puts the rules at the front of the request and its message history, the list "
+    + "messages, behind it. Only the history grows.");
   kept.push(f.segment("you", "context window?", 1, {
     message: { role: "user", content: "What is a context window?" },
   }));
-  record("you", '"What is a context window?"', 'Your message joins the session, with role "user".', {
+  record("you", '"What is a context window?"', 'Your message joins the history, with role "user".', {
     size: "+1 msg",
     seen: true,
     line: 4,
@@ -108,21 +109,21 @@ function systemFilm() {
   record("model", '"Context window: all a model reads."', "One sentence that begins with its term, as the two rules ask.",
     { seen: true, line: 7 });
   commit();
-  record("runtime", 'messages.append(r["message"]) · 2 msgs', "The session holds your question and the reply. The rules are not in it.", {
+  record("runtime", 'messages.append(r["message"]) · 2 msgs', "The history holds your question and the reply. The rules are not in it.", {
     ...APP,
     size: "+1 msg",
     line: 8,
   });
 
   f.phase("Request 2", "The model kept nothing, the rules included. The app builds the request again: "
-    + "the same rules in front, the longer session behind it.");
+    + "the same rules in front, the longer history behind it.");
   // Nothing of the first request is left, as in the film before this one: the next is built when chat() sends it.
   request.length = 0;
   preview = true;
   kept.push(f.segment("you", "a token?", 1, {
     message: { role: "user", content: "And what is a token?" },
   }));
-  record("you", '"And what is a token?"', "Your second message joins the session, which now holds 3 messages.", {
+  record("you", '"And what is a token?"', "Your second message joins the history, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
     line: 4,
@@ -130,7 +131,7 @@ function systemFilm() {
   });
   send();
   preview = false;
-  record("runtime", "chat([system, *messages]) · rule + 3 messages", "The same rules, sent again, in front of the whole session.", {
+  record("runtime", "chat([system, *messages]) · rule + 3 messages", "The same rules, sent again, in front of the whole history.", {
     ...APP,
     line: 6,
     at: 0,
@@ -143,7 +144,7 @@ function systemFilm() {
   }));
   record("model", '"Token: a piece of a word."', "One sentence, its term first, again.", { seen: true, line: 7 });
   commit();
-  record("runtime", 'messages.append(r["message"]) · 4 msgs', "The session grew by one exchange. The rules are still outside it.", {
+  record("runtime", 'messages.append(r["message"]) · 4 msgs', "The history grew by one exchange. The rules are still outside it.", {
     ...APP,
     size: "+1 msg",
     line: 8,
@@ -157,11 +158,11 @@ export const film = {
   source: "examples/47_system_prompt.py",
   shows: "the request it builds",
   // As the film before it: one line of head, the setting at its right, the bars named at their left. The lesson
-  // before taught the list of messages and its name, so here it is the Session.
+  // before taught the list of messages as the message history, so here it has that name.
   lean: true,
   bars: [
     { key: "request", label: "Request", capacity: 4, unit: "message" },
-    { key: "kept", label: "Session", capacity: 4, unit: "message" },
+    { key: "kept", label: "Message history", capacity: 4, unit: "message" },
   ],
   // The lesson compares nothing, so the film has no setting: a rule is set once and stays.
   controls: [],
