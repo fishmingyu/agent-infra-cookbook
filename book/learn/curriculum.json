@@ -148,7 +148,7 @@
       "concepts": [
         {
           "title": "The project’s file",
-          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file **once** and joins it to the system prompt. It holds for everyone on the project; **Saved Facts** are what the runtime keeps for one person."
+          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file **once** and joins it to the system prompt. It holds for everyone on the project; the facts the runtime saves for one person come in the Saved Facts lesson."
         },
         {
           "title": "Whose orders",
@@ -160,7 +160,7 @@
         "agent/runtime.py::join_project_instructions",
         "agent/loop.py::Request.chat_messages"
       ],
-      "codeAbout": "`join_project_instructions` makes one system prompt: the app’s rule, then the rules of AGENTS.md. `chat_messages` puts that prompt in front of the history for each request; if the app’s system message is unchanged, it is sent as written.",
+      "codeAbout": "`join_project_instructions` makes one system prompt: the app’s rule, then the rules of AGENTS.md. `chat_messages` puts that prompt in front of the history for each request.",
       "codeSteps": {
         "The rules": [
           "return \"\\n\\n\".join(part for part in (system_prompt, f\"{PROJECT_HEADING}\\n{instructions}\") if part)"
@@ -206,13 +206,13 @@
       "group": "basics",
       "title": "Tools & Execution",
       "short": "Tools & Execution",
-      "summary": "The model asks for a tool call; the app runs it.",
+      "summary": "The model asks for a tool call; Tools runs it.",
       "minutes": 6,
       "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Tools** runs the function; the app sends the result back as a **tool message**.",
       "concepts": [
         {
           "title": "One reply, several calls",
-          "text": "A reply may carry more than one tool call. The app runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
+          "text": "A reply may carry more than one tool call. Tools runs each and returns one tool message per call, matched by its id. The calls together with all their results are a **batch**: the next request needs every one of them, so they are saved as one."
         }
       ],
       "source": "agent/tools/registry.py",
@@ -423,7 +423,7 @@
       "concepts": [
         {
           "title": "How a stream ends",
-          "text": "The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. With usage on, as the client asks for by default, one more piece follows it with the token counts and no choices."
+          "text": "The stream ends with `data: [DONE]`; if the lines stop before it, the connection was cut and the runtime raises. The piece that carries **finish_reason** says whether the model **finished normally**: `stop` for an answer, `tool_calls` for calls to run. The client asks for usage by default (`stream_options`), so one more piece follows it with the token counts and no choices."
         }
       ],
       "source": "agent/model/stream.py",
@@ -432,7 +432,7 @@
         "agent/model/response.py::_streamed",
         "agent/model/stream.py::StreamAccumulator.feed"
       ],
-      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line, a piece, which the code calls a chunk, until `[DONE]`. A stream that ends before `[DONE]` raises. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
+      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line until `[DONE]`; the code calls such a piece a chunk. A stream that ends before `[DONE]` raises. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
       "codeFolds": [
         [
           "finally:\nclose = getattr(lines, \"close\", None)",
@@ -597,7 +597,7 @@
         "agent/model/client.py::_should_retry",
         "agent/model/client.py::_backoff"
       ],
-      "codeAbout": "`_with_retries` sends the request with `dispatch`. When that fails, `_should_retry` says whether another try can succeed; if it can, the client waits the delay `_backoff` gives and sends again, up to `max_retries` times. The `receipt` lines let an observer, such as a token budget, record each try. An error the observer raises, before a try or while recording it, is never retried.",
+      "codeAbout": "`_with_retries` sends the request with `dispatch`. When that fails, `_should_retry` says whether another try can succeed; if it can, the client waits the delay `_backoff` gives and sends again, up to `max_retries` times. The `receipt` lines serve a later lesson, Shared Budget.",
       "codeFolds": [
         [
           "code = status() if status is not None else None",
@@ -856,7 +856,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. It reads a request from the cache **up to the first part that differs** from an earlier one. Below, in examples/55_prompt_cache.py, the report assistant answers the same three July questions from Ada, who is preparing her expense report, in three conversations. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends.",
+          "text": "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one. Below, in examples/55_prompt_cache.py, the report assistant answers the same three July questions from Ada, who is preparing her expense report, in three conversations. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -1193,7 +1193,7 @@
               "read from the cache"
             ]
           ],
-          "note": "Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six. The rows draw the first two or three. The third conversation starts as the first, so its rows begin at the summary request after request 4. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, then adds the instruction: all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
+          "note": "Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six. The rows draw the first two or three. The third conversation begins as the first, so its rows start at its summary request, sent after request 4. That request resends request 4 from its start through the messages the summary replaces, then adds the instruction: all but the instruction is read from the cache. This form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
         },
         {
           "kind": "specimen",
@@ -1262,7 +1262,7 @@
         },
         {
           "title": "The automatic cache alone",
-          "text": "This runtime speaks Chat Completions and sends no **cache_control**, the field Claude’s API uses to mark a cached prefix, so it gets only **the provider’s automatic cache**, such as OpenAI’s, from 1,024 tokens on its newer models. Claude caches only where a request asks."
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, the field Claude’s API uses to mark a cached prefix. So it gets only **the provider’s automatic cache**: OpenAI’s newer models cache a request of 1,024 tokens or more, and Claude caches only where a request asks."
         }
       ],
       "source": "agent/context/compaction.py",
@@ -1536,7 +1536,7 @@
             "BM25",
             "Vectors",
             "Hybrid",
-            "Contextual hybrid"
+            "Contextual"
           ],
           "rows": [
             [
@@ -1790,7 +1790,7 @@
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
-      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. A `before_request` hook runs on every request before it is sent: `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` ends the first request past its mark, `at` of the window, with the reminder.",
+      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` ends the first request past `at` × the window (0.6 in the figure) with the reminder.",
       "codeFolds": [
         [
           "if not isinstance(text, str) or not text.strip():",
@@ -8096,7 +8096,7 @@
       "agent/model/client.py::_build_request",
       "agent/model/extract.py::extract_response"
     ],
-    "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads the reply, why the model stopped and the token counts out of the response. It also keeps reasoning, a refusal and any tool calls, which later lessons use. With `include_message` it returns the message itself too, for the app to add to the history.",
+    "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads three things out of the response: the reply, why the model stopped, and the token counts. It also keeps reasoning, a refusal and any tool calls, which later lessons use. With `include_message` it also returns the message itself, which the next lesson keeps in the conversation.",
     "codeFolds": [
       [
         "if error := choice.get(\"error\"):",

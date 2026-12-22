@@ -92,7 +92,7 @@ function messagesFilm({ history = true } = {}) {
     "model",
     history ? '"Your name is Ada."' : `"I don't know your name."`,
     history
-      ? "An answer grounded in the request."
+      ? "The name is in the request, as messages[0]."
       : "A model might guess a name. Saying it has no evidence is the correct answer to this request.",
     { seen: true, line: 7 },
   );

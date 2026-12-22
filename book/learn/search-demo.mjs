@@ -197,15 +197,16 @@ export function explain(index, question) {
   }
   const target = preset ? CHUNKS.findIndex((chunk) => chunk.text === preset[1]) : result.order[0];
   const chunk = CHUNKS[target], rank = result.ranks[target];
+  // A text that means none of the ideas the embedder counts has a vector of zeros, which points nowhere.
+  const means = (text) => concepts(text).length ? `means ${quoted(concepts(text))}`
+    : "holds none of the ideas the embedder counts, so its vector is all zeros";
   if (!rank) {
     return index === "vectors"
-      ? `Vectors **cannot find** the answer: the question means ${
-        quoted(concepts(question)) || "no idea the embedder counts"}, and ${chunk.id} means ${
-        quoted(concepts(chunk.text)) || "no idea the embedder counts"}.`
+      ? `Vectors **cannot find** the answer: the question ${means(question)}, and ${chunk.id} ${means(chunk.text)}.`
       : index === "bm25" ? `BM25 **cannot find** the answer: ${chunk.id} shares no word with the question.`
-        : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and means ${
-          quoted(concepts(chunk.text)) || "no idea the embedder counts"} where the question means ${
-          quoted(concepts(question)) || "none"}.`;
+        : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and ${
+          concepts(chunk.text).length ? `${means(chunk.text)} where the question ${means(question)}`
+            : means(chunk.text)}.`;
   }
   const lead = `${named(index)} ranks ${preset ? `the answer, ${chunk.id},` : chunk.id} **${ordinal(rank)}**`;
   const top = result.order[0];

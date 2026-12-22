@@ -75,9 +75,9 @@ picture that keeps moving, with no control and no word on its arrows: the
 model sends one small piece of a text reply after another without waiting for
 the one before, each a gray box, and each goes on from the Model Client to the
 Loop as it arrives while the next pieces are already on their way. The sentence
-under it says what the picture leaves out: a tool call's pieces wait in the
-Model Client until the response ends, as the workbench below shows. Two sentences
-then lead into the workbench: what server-sent events are, and what to watch. In both pictures a box comes out from under the part it
+under it says whose reply it is, Ada's. Two sentences then lead into the
+workbench: what server-sent events are, and what to watch, a reply that ends in
+a tool call, whose pieces wait in the Model Client until the response ends. In both pictures a box comes out from under the part it
 leaves and goes in under the part it reaches. A picture that stands right over a
 workbench is followed by a heading of its own, Try It, with one line beside it
 that hands the workbench to the reader. Structured
@@ -310,16 +310,16 @@ the right shows a native Claude assistant `tool_use` block with an `input` objec
 without string-encoding the JSON. Both code panes use the small reading size.
 
 The figure plays on the parts of the runtime, which stand over the two panes:
-the Interface, the Loop and Tools above, the Model Client and the model below,
+the App, the Loop and Tools above, the Model Client and the model below,
 each link one line with a head at both ends. A narrower figure closes up the
 columns while the widest box still rests on a line between two parts; narrower
-still the parts stand in three rows of two (the Interface over the Loop over the
+still the parts stand in three rows of two (the App over the Loop over the
 Model Client, Tools and the model beside them), and where even then a line is
 shorter than the box, as on a phone, the box travels as a dot in its color. One gray box rides those lines as
 the steps go, named for what it is: the prompt and the schema go from the
-Interface through the Loop and the Model Client to the model; a tool call comes
+App through the Loop and the Model Client to the model; a tool call comes
 back to the Loop and goes on to Tools; a refused call returns to the model as an
-error; an accepted one goes through the Loop to the Interface as the answer.
+error; an accepted one goes through the Loop to the App as the answer.
 The box is under the parts, so it comes out of one and goes into the next, and
 each step starts under the part the last one ended under. What Tools found
 stands under Tools in a box of its own, the reason on red or a tick on green,

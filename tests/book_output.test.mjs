@@ -184,7 +184,7 @@ test("a bad input is marked, rejected and returned as a matching tool result bef
 test("the tool figure plays on Claude Code's parts, where the answer is a tool call: one box rides along them", () => {
   const [send, , inspect, rejected, retry, accepted] = TOOL_FRAMES;
   // The stage has the five parts, and each step's box starts under the part the last one ended under.
-  for (const part of ["Interface", "Loop", "Tools", "Model Client"])
+  for (const part of ["App", "Loop", "Tools", "Model Client"])
     assert.ok(toolCallMarkup(send).includes(`</svg>${part}</span>`), part);
   assert.ok(toolCallMarkup(send).includes('class="sf-part is-outside">Model<'));
   for (const [index, frame] of TOOL_FRAMES.entries())
@@ -237,7 +237,8 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
   // The runtime's own check, In this cookbook, comes last, so the Code card that shows parse_output follows it.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
-  assert.ok(ways.includes("In the model as it writes, when the request asks for strict mode, or by Tools"));
+  assert.ok(ways.includes("In the model as it writes, when the request asks for strict mode (constrained decoding, "
+    + "below), or by Tools"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));

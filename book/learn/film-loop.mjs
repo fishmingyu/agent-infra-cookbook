@@ -89,7 +89,9 @@ function loopFilm({ task = "sum" } = {}) {
     f.event(
       "loop",
       done ? "no tool calls → this reply is the answer" : `execute the ${turn.calls.length === 1 ? "tool" : "tools"}`,
-      `After every reply the loop asks one thing: are there tool calls? ${done ? "There are none, so it stops asking." : "There are, so it goes on."}`,
+      `After every reply the loop asks one thing: are there tool calls? ${done ? "There are none, so it stops asking."
+        : turn.calls.length === 1 ? "There is one, so the loop executes it."
+          : "There are, so the loop executes them."}`,
       { line: 2 },
     );
     if (done) {

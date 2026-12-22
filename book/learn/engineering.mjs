@@ -407,7 +407,7 @@ export const STAGE_CHANGES = {
       ["sandbox", "a candidate’s code, or a copy of the agent’s own tool, run with the grader out of reach"]] },
 };
 // The name each part of the home map carries.
-export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
+export const MAP_PARTS = { interface: "App", multi: "Multi-Agent", loop: "Loop", context: "Context",
   session: "Session", client: "Model Client", tools: "Tools", mcp: "MCP Client", hooks: "Hooks", memory: "Memory",
   sandbox: "Sandbox", provider: "Model API", world: "Internet / File System", servers: "MCP Servers" };
 const STAGES = Object.keys(STAGE_CHANGES);
@@ -637,7 +637,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       // a tool reaches out.
       // Wider than the parts under it, so its eight tabs and the mark of the change Self-Improvement makes all fit
       // on its top edge.
-      part("interface", col.L, runtime.y - 24, "Interface", "", {
+      part("interface", col.L, runtime.y - 24, "App (your code)", "", {
         family: "yours",
         edge: "Agent runtime",
         w: W + 48,

@@ -107,24 +107,24 @@ const last = tokenChoices([
 export const DECODING_FRAMES = [
   decode("", "start", "Start with an **empty answer**."),
   decode(PREFIX, "prefix", "Generate `title`, then begin `total`."),
-  decode(PREFIX, "score", "Calculate **next-token probabilities** for the text so far.", first),
-  decode(PREFIX, "filter", "**Block invalid tokens.** Rescale the remaining probabilities to 100%.", first),
-  decode(PREFIX, "sample", "Select `1` from the **allowed tokens**.", first, { selected: "1" }),
-  decode(PREFIX + "1", "append", "Add `1` to the generated text.", first, { appended: "1" }),
-  decode(PREFIX + "1", "score", "Update the choices after `1`.", second),
+  decode(PREFIX, "score", "Calculate the **next-token probabilities** for the text so far.", first),
+  decode(PREFIX, "filter", "**Filter by schema:** block invalid tokens, rescale the rest to 100%.", first),
+  decode(PREFIX, "sample", "Choose `1` from the **allowed tokens**.", first, { selected: "1" }),
+  decode(PREFIX + "1", "append", "Append `1` to the generated text.", first, { appended: "1" }),
+  decode(PREFIX + "1", "score", "Calculate the probabilities after `1`.", second),
   decode(PREFIX + "1", "filter", "`total` already has a number, so `}` is **allowed**.", second),
   decode(PREFIX + "1", "sample", "Choose `2`, the **most likely allowed token**.", second,
     { selected: "2" }),
   decode(PREFIX + "12", "append", "Append `2` to continue `total`.", second,
     { appended: "2" }),
-  decode(PREFIX + "12", "score", "Update the choices after `12`.", third),
+  decode(PREFIX + "12", "score", "Calculate the probabilities after `12`.", third),
   decode(PREFIX + "12", "filter", "`]` cannot close this object: **its probability becomes 0**.", third),
-  decode(PREFIX + "12", "sample", "Select `5` from the remaining probabilities.", third, { selected: "5" }),
-  decode(PREFIX + "125", "append", "`total` is now `125`.", third, { appended: "5" }),
-  decode(PREFIX + "125", "score", "Update the choices after `125`.", last),
-  decode(PREFIX + "125", "filter", "**No extra fields:** `,` cannot start another field.", last),
-  decode(PREFIX + "125", "sample", "Select `}` to **close the object**.", last, { selected: "}" }),
-  decode(PREFIX + "125}", "append", "Add `}` to finish the JSON object.", last, { appended: "}" }),
+  decode(PREFIX + "12", "sample", "Choose `5` from the remaining probabilities.", third, { selected: "5" }),
+  decode(PREFIX + "125", "append", "Append `5`: `total` is now `125`.", third, { appended: "5" }),
+  decode(PREFIX + "125", "score", "Calculate the probabilities after `125`.", last),
+  decode(PREFIX + "125", "filter", "**No extra fields:** the comma that would start one is blocked.", last),
+  decode(PREFIX + "125", "sample", "Choose `}` to **close the object**.", last, { selected: "}" }),
+  decode(PREFIX + "125}", "append", "Append `}` to finish the JSON object.", last, { appended: "}" }),
   decode(PREFIX + "125}", "complete", "**Schema matched:** required fields, correct types, no extras.", [],
     { complete: true }),
 ];
@@ -166,7 +166,7 @@ export const TOOL_RETRY_REQUEST = { messages: [REPORT_REQUEST.messages[0], badMe
 // still the parts stand in three rows of two. Where even then a line is shorter than the box, the box travels as a
 // dot: a name is shown whole or not at all.
 const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["client", "model"]];
-const NAMES = { interface: "Interface", loop: "Loop", tools: "Tools", client: "Model Client" };
+const NAMES = { interface: "App", loop: "Loop", tools: "Tools", client: "Model Client" };
 // The widest box, "prompt + schema" (130px), and a pixel either side of it on a line.
 const REST = 132;
 // The least width a part of the three-row layout takes: Model Client's mark and name, 113px, and 4px each side, as a
@@ -468,8 +468,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Two places a schema is enforced</h2>
-        <p class="so-subtitle">In the model as it writes, when the request asks for strict mode, or by Tools, when
-          the answer is a tool call</p></div>
+        <p class="so-subtitle">In the model as it writes, when the request asks for strict mode (constrained decoding,
+          below), or by Tools, when the answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
@@ -484,8 +484,8 @@ export function structuredOutputMarkup() {
         <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
         <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
-        Code checks the call. This runtime has no such tool. The film draws Claude Code on the parts these lessons
-        name, in Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in
+        Code checks the call. This runtime has no such tool. The figure names Claude Code’s parts as these lessons
+        do, and shows Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in
         <code>input</code>.</p>
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
