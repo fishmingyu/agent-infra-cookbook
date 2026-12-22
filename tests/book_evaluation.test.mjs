@@ -87,8 +87,8 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The error bar the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
-  assert.match(term(scores, "Its error bar"),
-    /^One task gives none\. Over three tasks, pass@1 averages 22%, standard error 22%: three tasks say little\.$/);
+  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. It is measured across `
+    + String.raw`tasks: over three, pass@1 averages 22% with a standard error of 22%\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -272,8 +272,8 @@ test("Final State names its words before its figure, and its table and Run trace
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const dash = (text) => text.replace(" to ", "–");
   assert.equal(level, "95%");
-  assert.ok(trust.endsWith(`six of six passed on two tasks, ${dash(clustered)} by task, ${dash(independent)} `
-    + "if trials were independent."), trust);
+  assert.ok(trust.endsWith(`passed 6 of 6, on only two tasks: its ${level} interval is ${dash(clustered)} `
+    + `counting each task once, ${dash(independent)} if the six trials were independent.`), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

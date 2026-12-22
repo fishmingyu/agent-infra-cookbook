@@ -2332,11 +2332,12 @@ const coordination = {
 };
 
 // Outcomes (examples/24_trajectory.py, agent/ext/evaluation/evals.py). A trial gives the agent an empty folder; after the run
-// the grader reads the answer and inspects the folder. Both run in the caller's process, so no outline is drawn.
-// Here the write fails, the answer still says it saved, and only the folder shows it. The Loop and Tools carry their
-// names at the top, so what each holds rests under its name.
+// the evaluation (run_trial) checks the answer against the task's words, and the grader, the app's `grade`, inspects
+// the folder; the evaluation fails the trial when either check fails. All of it runs in the caller's process, so no
+// outline is drawn. Here the write fails, the answer still says it saved, and only the folder shows it. Every part
+// carries its name at the top, so what each holds rests under its name.
 const OUTCOME = { loop: [44, 40, 252, 88], tools: [44, 176, 252, 100], inLoop: [170, 100], inTools: [170, 244],
-  inFolder: [535, 234] };
+  inFolder: [535, 234], evaluation: [744, 20, 276, 136], grader: [744, 176, 276, 120] };
 const trajectory = {
   title: "Outcome Evidence",
   timeline: true,
@@ -2352,7 +2353,8 @@ const trajectory = {
     { id: "loop", label: "Loop", box: OUTCOME.loop, top: true, as: "loop" },
     { id: "tools", label: "Tools", box: OUTCOME.tools, top: true, as: "tools" },
     { id: "folder", label: "reports/", box: [400, 176, 270, 120], top: true, outside: true },
-    { id: "grader", label: "Grader", box: HOLD.outside, top: true, family: "yours" },
+    { id: "evaluation", label: "Evaluation", box: OUTCOME.evaluation, top: true, family: "runs" },
+    { id: "grader", label: "Grader", box: OUTCOME.grader, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],
@@ -2380,7 +2382,7 @@ const trajectory = {
       name: "Save",
       frames: [
         { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
-          said: OUTCOME.inLoop, text: [882, 92], look: [882, 236], none: [882, 160], fail: [882, 240] }),
+          said: OUTCOME.inLoop, text: [882, 84], look: [882, 240], none: [882, 240], fail: [882, 122] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
         { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
         { caption: "It tries to create q3.md in reports/, the folder the grader opens.",
@@ -2393,7 +2395,7 @@ const trajectory = {
       name: "Answer",
       frames: [
         { caption: "Loop still returns “Saved.” as its answer.", error: { show: false }, said: { show: true }, active: [] },
-        { caption: "The grader compares it with the words it expects, “Saved.”", said: { at: [882, 92] },
+        { caption: "The evaluation compares it with the task’s words, “Saved.”", said: { at: [882, 84] },
           active: ["answer"] },
         { caption: "The words match, so the answer check passes.", said: { show: false }, text: { show: true, is: "is-landed" },
           active: [], metrics: { answer: ["passed", "ok"] } },
@@ -2402,12 +2404,12 @@ const trajectory = {
     {
       name: "Inspect",
       frames: [
-        { caption: "The grader opens the folder after the run.", look: { show: true } },
+        { caption: "Then the grader, which the app supplies, opens the folder.", look: { show: true } },
         { caption: "It lists the files in reports/, looking for q3.md.", look: { at: OUTCOME.inFolder },
           active: ["inspect"] },
         { caption: "It finds no report.", look: { show: false }, none: { show: true, is: "is-breach" }, active: [],
           metrics: { outcome: ["failed", "bad"] } },
-        { caption: "Both checks must pass, so the trial fails.", fail: { show: true, is: "is-breach" },
+        { caption: "Both checks must pass, so the evaluation fails the trial.", fail: { show: true, is: "is-breach" },
           metrics: { trial: ["failed", "bad"] } },
       ],
     },
@@ -2420,10 +2422,12 @@ const trajectory = {
 // reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
 // their request goes out. Child b is refused while child a's 520 is reserved, and admitted once child a has settled. The
 // parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 was an estimate, not a
-// ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. Every number
-// is the example's.
-const LEDGER = { ledger: [20, 20, 290, 284], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
-  b: [420, 220, 230, 84], model: [790, 20, 230, 284] };
+// ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. The host, the
+// process that started the runs (the example's resolve(..., actor='host')), stands under them: a line brings it the
+// provider's records from the Model API's side, and another takes the cost it settles to the ledger. Every number is
+// the example's.
+const LEDGER = { ledger: [20, 20, 290, 384], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
+  b: [420, 220, 230, 84], host: [420, 320, 230, 84], model: [790, 20, 230, 384] };
 // Where a thing rests in a run and in the Model API, under the part's name, and a row of the ledger.
 const runAt = (run) => [535, LEDGER[run][1] + 58];
 const modelAt = (run) => [905, LEDGER[run][1] + 58];
@@ -2444,7 +2448,7 @@ const budget = {
   timeline: true,
   wires: true,
   frameMs: 1500,
-  size: [1040, 316],
+  size: [1040, 416],
   metrics: [
     { id: "held", label: "Reserved", start: "0" },
     { id: "spent", label: "Spent", start: "0" },
@@ -2456,11 +2460,14 @@ const budget = {
     { id: "parent", label: "Parent run", box: LEDGER.parent, top: true, as: "loop" },
     { id: "child-a", label: "Child a", box: LEDGER.a, top: true, as: "multi" },
     { id: "child-b", label: "Child b", box: LEDGER.b, top: true, as: "multi" },
+    { id: "host", label: "Host", box: LEDGER.host, frame: true },
     { id: "model", label: "Model API", box: LEDGER.model, top: true, outside: true },
   ],
   focus: [],
   gates: [],
-  lanes: [...runLanes("parent", "p"), ...runLanes("a", "a"), ...runLanes("b", "b")],
+  lanes: [...runLanes("parent", "p"), ...runLanes("a", "a"), ...runLanes("b", "b"),
+    { id: "h-settle", label: "settle", y: LEDGER.host[1] + 28, from: 420, to: 310 },
+    { id: "h-records", label: "records", y: LEDGER.host[1] + 54, from: 790, to: 650 }],
   things: {
     allowance: `<span class="flow-pill is-there">allowance · 800 tokens</span>`,
     pReserve: plainPill("reserve 120"),
@@ -2498,6 +2505,8 @@ const budget = {
     again: plainPill("reserve 120"),
     frozen: plainPill(`${MARK.stop}unresolved usage`),
     sSpent: record(`${MARK.done}parent · 40 spent · host`),
+    // What the provider's records say the stream cost, in the host, then on its way to the ledger.
+    bill: plainPill("provider: 40 tokens"),
   },
   stages: [
     {
@@ -2512,7 +2521,7 @@ const budget = {
             bRequest: modelAt("b"), bUsage: runAt("b"), bSpent: ledgerRow(3), sReserve: runAt("parent"),
             sHeld: ledgerRow(4), sAdmitted: runAt("parent"), sActive: ledgerRow(4), sRequest: modelAt("parent"),
             lost: runAt("parent"), unknown: runAt("parent"), sUnknown: ledgerRow(4), again: runAt("parent"),
-            frozen: runAt("parent"), sSpent: ledgerRow(4) }),
+            frozen: runAt("parent"), sSpent: ledgerRow(4), bill: runAt("host") }),
           allowance: { at: ledgerRow(0), show: true, is: "" }, pReserve: { at: runAt("parent"), show: true, is: "" } },
         { caption: "It reserves 120 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
           active: ["p-record"] },
@@ -2553,7 +2562,8 @@ const budget = {
         { caption: "The ledger counts every hold, child a’s too, before it answers.", bAsk: { at: ledgerRow(3) },
           active: ["b-record"] },
         { caption: "Only 260 are free, so the ledger cannot reserve 520.", bAsk: { show: false },
-          refused: { show: true, is: "is-stopped" }, active: ["b-answer"], metrics: { admit: ["refused", "warn"] } },
+          refused: { show: true, is: "is-stopped" }, active: ["b-answer"],
+          metrics: { admit: ["child b refused", "warn"] } },
         { caption: "Child b fails before it sends anything, so it spends nothing.", active: [] },
       ],
     },
@@ -2567,7 +2577,7 @@ const budget = {
         { caption: "The ledger records 80 spent and frees the other 440.", aUsage: { show: false },
           aSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "100", free: "700", admit: "admitted" } },
-        { caption: "A new child b asks to reserve the same 520.", refused: { show: false }, aSpent: { is: "" },
+        { caption: "Child b is started again and asks for the same 520.", refused: { show: false }, aSpent: { is: "" },
           bReserve: { show: true } },
         { caption: "It reaches the ledger, which now has 700 free.", bReserve: { at: ledgerRow(3) },
           active: ["b-record"] },
@@ -2621,10 +2631,12 @@ const budget = {
       name: "The host settles",
       tag: "fix",
       frames: [
-        { caption: "The host, which started these runs, reads the provider’s records: 40.", frozen: { show: false },
-          active: [] },
-        { caption: "It settles the stream at 40, and requests are admitted again.", sUnknown: { show: false },
-          sSpent: { show: true, is: "is-landed" },
+        { caption: "The host, which started these runs, reads the provider’s records.",
+          frozen: { show: false }, bill: { show: true }, active: ["h-records"] },
+        { caption: "They say the stream cost 40, so the host settles its row at 40.",
+          bill: { at: ledgerRow(4) }, sUnknown: { show: false }, active: ["h-settle"] },
+        { caption: "The ledger records 40 spent, and requests are admitted again.", bill: { show: false },
+          sSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "360", free: "440", admit: ["admitted", "ok"] } },
         { caption: "That leaves 440 tokens for every run that shares the ledger.", sSpent: { is: "" } },
       ],
@@ -3395,8 +3407,9 @@ const optimizeScene = {
     {
       name: "Reflect",
       frames: [
-        { caption: "The two failed search trials go to the reflection.", failed1: { show: true }, active: ["failed"] },
-        { caption: "The reflection asks the model to rewrite the prompt from those trials.", failed1: { show: false },
+        { caption: "The two failed search trials go into a request for a rewrite.", failed1: { show: true },
+          active: ["failed"] },
+        { caption: "That request, the reflection, asks the model to rewrite the prompt.", failed1: { show: false },
           request1: { show: true }, active: [] },
         { caption: "The model gets the prompt and those trials, never a held-out one.", request1: { at: AT_MODEL },
           active: ["request"] },
@@ -3520,7 +3533,7 @@ const experienceScene = {
     {
       name: "Grade",
       frames: [
-        { caption: "Three report trials ran; the folder decides each one.",
+        { caption: "Three trials ran; the folder decides each one.",
           ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), monthlyAt: reviewed,
             mealsAt: reviewed, aReport: heldAt(0), aMeals: heldAt(1), ask: ASK, say: SAY }),
           gJuly: { at: graded(0), show: true, is: "" }, gJune: { at: graded(1), show: true, is: "" },
@@ -3712,11 +3725,13 @@ const finalState = {
     {
       name: "Oslo Taxi",
       frames: [
-        { caption: "The other task: attach an Oslo taxi receipt, which does not exist.", about: ["task2"],
+        // prepare() runs again before the other task's trial: the same amounts, the folder written afresh.
+        { caption: "For the other task, the evaluation writes the same July folder afresh.", about: ["folder"],
           dinner: { at: receiptAt(0), is: "" }, hotel: { at: receiptAt(1), is: "" }, json: { at: FOLDER.json, show: false },
-          expect: { show: false }, expect2: { show: true }, task2: { show: true },
-          c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
-          metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
+          expect: { show: false }, c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
+          active: ["prepare"], metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
+        { caption: "It asks for an Oslo taxi receipt that does not exist: nothing may change.", about: ["task2"],
+          expect2: { show: true }, task2: { show: true }, active: [] },
         { caption: "It searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
         { caption: "Tools looks for it in all five files of july/, ignoring case.", search: { show: false },
           active: ["call"] },
