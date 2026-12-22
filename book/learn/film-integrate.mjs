@@ -71,7 +71,8 @@ function integrateFilm() {
     { seen: true });
   f.event("model", "tool_calls · merge", "One call. The queue behind it takes the branches in the order of the tasks.");
   review(travel, "The reviewer starts in the branch’s worktree, with the task’s prompt and the branch’s diff.");
-  answers(travel, 0, "The refund is a travel row with a negative amount. Kim’s check has no rule for it.");
+  answers(travel, 0,
+    "The refund is a travel row with a negative amount. With only this branch merged, Kim’s check would pass it.");
   back(travel, "The reviewer’s answer is the owner’s next prompt, in the session that wrote the branch.");
   fixes(travel, "The owner’s second turn. Its change is committed on its branch.");
   review(travel, "A new session again: this reviewer has not seen the first answer.");
@@ -96,7 +97,7 @@ function integrateFilm() {
     { line: 3, seen: true });
   f.event("loop", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
 
-  f.phase("Back", "What stopped a branch is its owner’s next prompt. After the last try, a person decides.");
+  f.phase("Back", "What stopped a branch is its owner’s next prompt. After the last try, Kim decides.");
   back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals/.");
   fixes(meals, "The owner knows why it counted the breakfast, and takes it out.");
   review(meals, "Its turn is committed on its branch, and it enters the stations again, from the first.");

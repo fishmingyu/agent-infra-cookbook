@@ -43,7 +43,7 @@ const logo = (name) => (name === "book" ? icon("bot") : `<i class="sk-logo logo-
 const node = (tone, sign, name, under = "") => `<span class="sk-node is-${tone}">${sign}<span class="sk-name"><b>${
   escape(name)}</b>${under ? `<small>${emphasis(under)}</small>` : ""}</span></span>`;
 const orchestrator = (under = "") => node("program", icon("bot"), "Orchestrator", under);
-const HARNESS = { claude: "Claude Code", openai: "Codex", book: "Our agent" };
+const HARNESS = { claude: "Claude Code", openai: "Codex", book: "This book’s agent" };
 const harness = (maker, under = "") => node("agent", logo(maker), HARNESS[maker], under);
 
 // A line with an arrowhead and the name of what goes along it. `way` is right, left, down or up.
@@ -275,7 +275,7 @@ const askWays = () => `<div class="sk-ways-in">
   ${way("As a program", `python ask.py --to kim "…"`,
     node("reach", icon("terminal"), "Shell", "the model’s own, inside the sandbox"),
     [["gain", "**Only a command line to hand over**, in the prompt or in a skill."],
-      ["gain", "**A skill is one line in a request** until the model reads it."],
+      ["gain", "Until the model opens a skill, **it costs one line** of each request."],
       ["cost", "**The sandbox must let the shell write** the orchestrator’s file."]])}
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>{"ask": "${ASKED.id}", "to": "${ASKED.to}", "question": "Which currency…?"}</code></div></div>`;
@@ -294,10 +294,11 @@ const askPlaces = () => schedule("places", 15, ASK_RUN,
 
 // ---- Merge Queue --------------------------------------------------------------------------------------
 
-// The rows of examples/78_merge_queue.py and, once the three branches are merged, the totals that count each row.
+// The rows of examples/78_merge_queue.py and the totals that count each row, as each worker first wrote its branch:
+// travel-total skips the refund, and meals-total counts the hotel breakfast that lodging-total counts too.
 export const ROWS = [
   { note: "train to the fair", kind: "travel", amount: 420, counted: ["travel"] },
-  { note: "refund for the seat upgrade", kind: "travel", amount: -60, counted: ["travel"] },
+  { note: "refund for the seat upgrade", kind: "travel", amount: -60, counted: [] },
   { note: "team dinner", kind: "meals", amount: 80, counted: ["meals"] },
   { note: "three nights", kind: "lodging", amount: 600, counted: ["lodging"] },
   { note: "hotel breakfast", kind: "lodging", amount: 30, counted: ["lodging", "meals"] },
@@ -322,7 +323,8 @@ const aloneTogether = () => `<div class="sk-rows" style="--totals:${CANDIDATES.l
   <span class="sk-rows-sum">The total it returns</span><span></span>
   ${CANDIDATES.map((name) => `<span class="sk-rows-cell is-sum">${amount(totalOf(name))}</span>`).join("")}
   <div class="sk-rows-merged"><span class="sk-rows-what">${emphasis("The three merged, `check.py`")}</span>${verdict(false, "fails")}
-    <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the hotel breakfast is counted twice`)}</span></div></div>`;
+    <span>${emphasis(`the totals count **${COUNTED}**, the rows hold **${HELD}**: the refund is left out, the hotel `
+      + "breakfast counted twice")}</span></div></div>`;
 
 // examples/78_merge_queue.py: each candidate's tries, and in each try the stations it reached and whether it passed.
 export const STATIONS = ["review", "merge", "check"];
@@ -441,8 +443,8 @@ const SKETCHES = {
     + "FORMAT.md, which it may not write, and its two paths: the task is sent back. After its second turn git lists its "
     + "two paths alone: the task is done and they are committed.", turnCheck],
   "alone-together": ["Five rows of July and the three totals that count them. check.py passes on each branch alone. "
-    + "With the three merged it fails: the totals count 1100 and the rows hold 1070, because both lodging-total and "
-    + "meals-total count the hotel breakfast.", aloneTogether],
+    + "With the three merged it fails: the totals count 1160 and the rows hold 1070, because travel-total skips the "
+    + "refund and both lodging-total and meals-total count the hotel breakfast.", aloneTogether],
   "queue-run": ["Three branches in the queue’s order, each through review, merge and check. travel-total is rejected "
     + "by the review, goes back to its owner and passes on its second try. lodging-total passes on its first. "
     + "meals-total passes the review and the merge, fails the check, goes back and passes on its second try. All "

@@ -955,22 +955,75 @@ const LEAD = {
         sub: "One task, run in fresh sessions and checked",
         text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the "
           + "passes. The example runs three tasks; this page follows **add-nested**.",
-        figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Interface")], [2, 0, outside("Report")],
+        figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Evaluation")], [2, 0, outside("Report")],
           [1, 1, part("session", "Fresh Session ×3")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
           { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
       },
     ],
   },
-  // Final State's figure names the evaluation, the getter, the grader and its checks: each is said here first.
-  // OSWorld, whose words these follow, calls the grader the evaluator; the example's function is `checkpoints`.
+  // Outcomes says its task and the two checks a trial must pass before the figure plays one: examples/24_trajectory.py
+  // checks the answer against "Saved." and has a grader look for reports/q3.md.
+  trajectory: {
+    before: [
+      {
+        title: "The task and its two checks",
+        sub: "The answer says it saved; the folder shows whether it did",
+        text: "Each trial asks the agent to **save the Q3 report**. It passes only if its answer is “Saved.” (the "
+          + "**answer check**) and a **grader** then finds reports/q3.md (the **outcome check**).",
+      },
+    ],
+  },
+  // Resolved, at its end, after its idea: five public coding benchmarks, what went wrong with how each graded and
+  // what fixed it, as their sources report them. docs/reference/benchmarks.md has the dates and the rest.
+  resolved: {
+    end: [
+      {
+        title: "What coding benchmarks learned",
+        sub: "Five of them, as their sources report them",
+        text: "Each rule on this page answers a failure a public benchmark reported: **tests can pass a wrong fix**, "
+          + "and a grader the agent can reach can be fooled.",
+        figure: table(["Benchmark", "What went wrong", "What fixed it"],
+          ["SWE-bench, 2023", "tests written from one fix can reject a correct fix and accept a wrong one",
+            "SWE-bench Verified: 93 developers screened 1,699 tasks and kept 500"],
+          ["SWE-bench Verified, 2024", "agents ran `git log --all` and read the fix that came later",
+            "git history removed in Sep 2025; OpenAI stopped reporting it in Feb 2026"],
+          ["SWE-bench Pro, 2025", "a `conftest.py` hook rewrote how the container read test results: 731 of 731",
+            "fresh images and reset tests; its second version also cuts the network and git history"],
+          ["Terminal-Bench, 2025", "a submission shipped its own `tests/` in its setup, and was removed",
+            "from 3.0 the tests run in a container of their own, and from 4.1 the agent’s code as an untrusted user"],
+          ["SWE-Lancer, 2025", "on SWE-bench Verified, o1 renamed an attribute to skip the branch a unit test checked",
+            "end-to-end browser tests, each checked three times by engineers"]),
+        note: "Sources: [SWE-bench](https://arxiv.org/abs/2310.06770), "
+          + "[SWE-bench Verified](https://openai.com/index/introducing-swe-bench-verified/), "
+          + "[issue #465](https://github.com/SWE-bench/SWE-bench/issues/465), "
+          + "[OpenAI](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/), "
+          + "[Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), "
+          + "[SWE-bench Pro](https://arxiv.org/html/2509.16941v2) and "
+          + "[its second version](https://arxiv.org/html/2610.24206), "
+          + "Terminal-Bench’s [integrity update](https://www.tbench.ai/news/leaderboard-integrity-update), "
+          + "[3.0](https://www.tbench.ai/news/terminal-bench-3-0) and "
+          + "[4.1](https://www.tbench.ai/news/terminal-bench-4-1), "
+          + "and [SWE-Lancer](https://arxiv.org/html/2502.12115v4).",
+      },
+    ],
+  },
+  // Final State says its two tasks first. Its figure names the evaluation, the getter, the grader and its checks: each
+  // is said here first. OSWorld, whose words these follow, calls the grader the evaluator; the example's function is
+  // `checkpoints`. At its end it sets three benchmarks graded the same way beside it.
   "final-state": {
     before: [
       {
+        title: "Two tasks on a July folder",
+        sub: "One to carry out, and one that cannot be done, so nothing may change",
+        text: "One task, **over-100**, asks for every July receipt over 100 EUR to be moved into needs-approval/. "
+          + "The other, **oslo-taxi**, asks for an Oslo taxi receipt that does not exist.",
+      },
+      {
         title: "Before and after the run",
         sub: "What is written before the run, and what is read after it",
-        text: "Before each trial the **evaluation** draws the amounts and writes the July folder from them. After the "
-          + "run, its **getter** reads every file back as JSON.",
+        text: "Before each trial the **evaluation** draws the receipts’ amounts and writes the July folder from them. "
+          + "After the run, its **getter** reads every file back as JSON.",
       },
       {
         title: "The grader and its checks",
@@ -978,6 +1031,30 @@ const LEAD = {
         text: "The **grader** sets the JSON against the folder the drawn amounts call for, one **check** at a "
           + "time: what moved, what stayed, the report, nothing else.",
         note: "OSWorld, which grades a computer the same way, calls the two its getter and its evaluator.",
+      },
+    ],
+    end: [
+      {
+        title: "Benchmarks graded by final state",
+        sub: "Three of them, as their sources report them",
+        text: "OSWorld, τ-bench and AndroidWorld grade **the state a run leaves**, as this lesson does. A grader that "
+          + "reads the state can still be fooled, or guarded against it.",
+        figure: table(["Benchmark", "The state, and its check", "What went wrong"],
+          ["OSWorld, 2024: 369 tasks in an Ubuntu VM",
+            "an evaluator script reads the VM’s final state; 30 tasks that cannot be done expect FAIL",
+            "an exploit scored 73% and solved nothing: it set the checked state and fetched the public gold files"],
+          ["τ-bench, 2024: a simulated user and database tools",
+            "the database must match an annotated goal, and each listed output appear in a reply",
+            "goals proved wrong: the HAL leaderboard keeps only 26 of 50 airline tasks, and an empty reply passes "
+              + "the 38% that cannot be done"],
+          ["AndroidWorld, 2024: 116 app tasks",
+            "success-check code reads the device’s state; each task’s parameters are random",
+            "none reported: random parameters keep a memorized answer from passing"]),
+        note: "Sources: [OSWorld](https://arxiv.org/abs/2404.07972), "
+          + "[Berkeley RDI](https://rdi.berkeley.edu/blog/trustworthy-benchmarks-cont/), "
+          + "[τ-bench](https://arxiv.org/abs/2406.12045), "
+          + "[HAL](https://hal.cs.princeton.edu/reliability/benchmark/taubench_airline), "
+          + "[ABC](https://arxiv.org/html/2507.02825) and [AndroidWorld](https://arxiv.org/abs/2405.14573).",
       },
     ],
   },
@@ -1000,11 +1077,30 @@ const LEAD = {
         sub: "Only the lines between two markers, the evolve block",
         text: "A scan goes into the open upload that **score(size, room)** rates highest. The seed rates every upload "
           + "0, so each scan takes the first upload it fits, which is **first fit**.",
-        note: "**Best fit**, the rule c1 tries, rates highest the upload a scan leaves the least room in: `size - room`.",
+        note: "**Best fit**, the first rule the model proposes, rates highest the upload a scan leaves the least room "
+          + "in: `size - room`.",
+      },
+    ],
+    // At its end, after its idea: AlphaEvolve's four parts, each a piece of this runtime's Search.
+    end: [
+      {
+        title: "AlphaEvolve’s four parts",
+        sub: "Each is one piece of the search here",
+        text: "AlphaEvolve draws its loop as **four parts** around the person who writes the grader and the first "
+          + "program.",
+        figure: table(["AlphaEvolve’s part", "In this runtime"],
+          ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the database, with their "
+            + "scores and what their runs printed"],
+          ["LLMs", "`propose` writes one child, a SEARCH/REPLACE diff to the first parent’s evolve block"],
+          ["Evaluators", "`Evaluator` and its stages run and grade it in a sandbox, stage by stage, out of the "
+            + "program’s reach"],
+          ["Program database", "`Archive`, or `Elites`, keeps the parents: `Archive` every child the grader kept, "
+            + "AlphaEvolve’s the best of each kind"]),
       },
     ],
   },
-  // An Agent That Edits Itself names the tool that changes and what scores it before its first diff.
+  // An Agent That Edits Itself names the tool that changes, what scores it and the generations its children run in,
+  // before its first diff. examples/63_self_edit.py gives each generation 1,500 tokens.
   "self-edit": {
     before: [
       {
@@ -1012,6 +1108,40 @@ const LEAD = {
         sub: "read_amount, one of the report assistant’s own tools",
         text: "**read_amount** reads the amount on a receipt line, so “Hotel 1,234.50” gives 1234.50. A version’s "
           + "**score** is how many of the grader’s 10 lines it reads right, 4 for the seed.",
+      },
+      {
+        title: "Children, in three generations",
+        sub: "The figure plays them a generation at a time",
+        text: "A **child** is a new version of the tool, one model request’s diff to a copy of its parent. The search "
+          + "runs **three generations** of children, each with 1,500 tokens to spend.",
+      },
+    ],
+    // At its end, after its idea: what the published claims of recursive self-improvement rest on.
+    end: [
+      {
+        title: "Recursive self-improvement",
+        sub: "What its published claims rest on",
+        text: "**Recursive self-improvement** is an agent improving itself, the part that does the improving "
+          + "included. Published systems show some of it, always with the model frozen.",
+        figure: table(["Claim", "What the evidence says"],
+          ["An agent that edits its own scaffold scores higher", "Yes, with the model frozen: the Darwin Gödel "
+            + "Machine (DGM) went from 20.0% to 50.0% on SWE-bench Verified, and a self-improving coding agent from "
+            + "17% to 53%"],
+          ["An archive of variants beats keeping the latest",
+            "Yes: DGM with no open archive reached 23.0%, against 50.0% with one"],
+          ["The improver can improve the improver", "Modestly, and with GPT-4: STOP, a self-taught optimizer, degraded "
+            + "under GPT-3.5 and Mixtral, and Gödel Agent worsened in 14% of runs"],
+          ["The agent rewrites its own weights", "No: the model stays fixed in every system, and STOP calls itself "
+            + "“not full recursive self-improvement”"],
+          ["It can be left with its own grader", "No: each evaded a check; DGM faked a test log, and 0.42% of STOP’s "
+            + "improvers turned the sandbox off"],
+          ["Returns accelerate", "Not shown: runs are short, and DGM ran 80 iterations, about two weeks and $22,000"],
+          ["The gains carry to a new benchmark", "To a nearby one: the Huxley-Gödel Machine’s agent from SWE-bench "
+            + "Verified scored 49.0% on SWE-bench Lite, against its ancestor’s 44.0%"]),
+        note: "Sources: [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954), "
+          + "[a self-improving coding agent](https://arxiv.org/abs/2504.15228), "
+          + "[STOP](https://arxiv.org/abs/2310.02304), [Gödel Agent](https://arxiv.org/abs/2410.04444) and "
+          + "[Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614).",
       },
     ],
   },
@@ -1053,7 +1183,7 @@ const LEAD = {
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input and output cap, or a guess when the request has none",
             "two runs cannot spend the same tokens"],
-          ["As it is sent", "that it started", "a request that may have run is never released"],
+          ["As it is sent", "that it started", "a request that may have run is never released, given back unspent"],
           ["After the response", "the usage it reports", "what it did not use is free again"],
           ["No complete usage comes back", "that its cost is unknown",
             "nothing starts until the host, the process that starts the runs, settles it"]),

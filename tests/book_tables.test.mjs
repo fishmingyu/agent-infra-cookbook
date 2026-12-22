@@ -61,7 +61,7 @@ test("a cell that opens with a bold span answers first: the span is its lead, th
   assert.equal(cellText("Files the **file tools** change"), "Files the <strong>file tools</strong> change");
   // A meaning in a list of terms answers first the same way.
   const evaluation = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "eval"));
-  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">trial 3 of multiply<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
+  assert.match(evaluation, /<dt>A lost connection<span class="cell-sep">: <\/span><span class="row-detail">trial 3 of another task, multiply<\/span><\/dt><dd><strong class="cell-lead">Not scored<\/strong><span class="cell-sep">\. <\/span><span class="cell-detail">Two scored trials/);
   // Every table in the course reads the same with its marks taken out: a split adds a line break and nothing else, so a
   // screen reader and a copy keep every word and stop.
   const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'")
@@ -150,7 +150,6 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.deepEqual(verdicts, [
     ["trajectory: Six trials of one task, told apart by their records", "In the score"],
     ["optimize: How others keep a prompt change", "What changes"],
-    ["self-edit: What the claims of recursive self-improvement rest on", "Holds?"],
   ]);
   for (const [key, block] of Object.entries(tables)) {
     const markup = tableOf(block);
@@ -181,8 +180,27 @@ test("a verdict beside its grounds takes what its longest line needs, and the gr
   assert.match(tableShares(cachingTable), /--name-narrow: 40%$/);
   // Self-Edit's "Holds?" stood 388px wide for "Yes" and "No" beside its evidence at 1440 (R9-C2): it takes what "With
   // the model frozen." needs. Trajectory's "In the score" takes what its heading needs, and its trials, beside one
-  // column of records, stand on one line (R9-C3).
-  const selfEdit = tables["self-edit: What the claims of recursive self-improvement rest on"];
+  // column of records, stand on one line (R9-C3). Self-Edit's claims now close its page as a table of two columns;
+  // the table they made, kept here, still pins how a toned verdict beside its grounds is shared.
+  const selfEdit = { title: "Claims", columns: ["Claim", "Holds?", "Evidence"], toneColumn: "Holds?",
+    rowTones: ["ok", "ok", "", "bad", "bad", "bad", ""], rows: [
+      ["An agent that edits its own scaffold scores higher", "**Yes.** With the model frozen.",
+        "**20.0% → 50.0%.** The Darwin Gödel Machine (DGM) on SWE-bench Verified; a self-improving coding agent, "
+          + "17% → 53%."],
+      ["An archive of variants beats keeping the latest", "**Yes**",
+        "**23.0% without it.** DGM with no open archive, against 50.0% with one."],
+      ["The improver can improve the improver", "**Modestly**",
+        "**With GPT-4.** STOP, a self-taught optimizer, degraded under GPT-3.5 and Mixtral; Gödel Agent worsened in 14% "
+          + "of runs."],
+      ["The agent rewrites its own weights", "**No**",
+        "**The model stays fixed.** In every system; STOP calls itself “not full recursive self-improvement”."],
+      ["It can be left with its own grader", "**No**",
+        "**Each evaded a check.** DGM faked a test log; 0.42% of STOP’s improvers turned the sandbox off."],
+      ["Returns accelerate", "**Not shown**", "**Runs are short.** DGM ran 80 iterations, about two weeks and $22,000."],
+      ["The gains carry to a new benchmark", "**To a nearby one**",
+        "**44.0% → 49.0%.** The Huxley-Gödel Machine’s agent from SWE-bench Verified, against its ancestor, on SWE-bench "
+          + "Lite."]] };
+  assert.equal(verdictColumn(selfEdit), 1);
   const trajectory = tables["trajectory: Six trials of one task, told apart by their records"];
   assert.deepEqual([nameShare(selfEdit), verdictShare(selfEdit)], [26, 21]);
   assert.deepEqual([nameShare(trajectory), verdictShare(trajectory)], [40, 15]);

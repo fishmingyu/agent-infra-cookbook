@@ -45,7 +45,18 @@ test("the page says what is evolved and how it is scored before anything is evol
   assert.ok(lesson.moreExamples.some((item) => item.example.endsWith("examples.71_map_elites")));
   // The grader the subtitle names comes right after the figure.
   const at = lesson.resources.findIndex((item) => item.kind === "diagram");
-  assert.equal(lesson.resources[at + 1].title, "The grader one writes first, and the one that holds");
+  assert.equal(lesson.resources[at + 1].title, "A loose grader, and the hardened one");
+  // The specimen says what a child is, its name and the archive before it shows one; the note under the rule names
+  // no child, since none is drawn yet.
+  assert.match(block("specimen").text,
+    /^Each model request proposes one \*\*child\*\*, a diff to a parent’s evolve block, named c1, c2/);
+  assert.match(block("specimen").text, /The \*\*archive\*\* keeps every child the grader kept/);
+  assert.doesNotMatch(rule.note, /\bc\d/);
+  // AlphaEvolve's four parts stand at the lesson's end, after its idea, each a piece of Search.
+  assert.ok(!lesson.resources.some((item) => /AlphaEvolve/.test(item.title ?? "")));
+  const parts = leadSections("evolve").find((section) => section.title === "AlphaEvolve’s four parts");
+  for (const name of ["Prompt sampler", "LLMs", "Evaluators", "Program database"])
+    assert.ok(parts.figure.includes(`>${name}</th>`), name);
 });
 
 test("a child is proposed, then graded in the sandbox stage by stage, and only what the grader scores is kept", () => {
@@ -110,7 +121,7 @@ test("the winner is checked on held-out instances only after the search, and the
   assert.match(frames[held].caption, /\*\*24 instances\*\* the search never saw/);
   // The exploit the loose grader would accept is refused by the hardened one, with the load the example prints.
   assert.deepEqual([end["smoke-x1"].tone, end["smoke-x1"].status], ["bad", "10.02 MB"]);
-  const table = block("comparison", "The grader one writes first");
+  const table = block("comparison", "A loose grader");
   const rows = Object.fromEntries(table.rows.map(([name, loose, hardened]) => [name.split(":")[0], [loose, hardened]]));
   for (const exploit of ["x1", "x2"]) {
     assert.match(rows[exploit][0], /^\*\*Accepted\b/, exploit);

@@ -2524,7 +2524,7 @@ const budget = {
           aActive: { show: false }, active: ["a-record"] },
         { aUsage: { show: false }, aSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "100", free: "700", admit: "admitted" } },
-        { caption: "Child b is started again, and now 520 fit.", refused: { show: false }, aSpent: { is: "" },
+        { caption: "A new child b reserves 520, and now it fits.", refused: { show: false }, aSpent: { is: "" },
           bReserve: { show: true } },
         { bReserve: { at: ledgerRow(3) }, active: ["b-record"] },
         { caption: "The ledger admits it, and child b’s request goes out.", bReserve: { show: false },

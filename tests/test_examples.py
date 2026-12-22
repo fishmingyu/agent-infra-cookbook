@@ -1209,7 +1209,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     assert winner == 'c5' and book['last']['held']['status'] == held
     assert f"{held}, against the seed’s {seed_held}" in captions
     # The two exploits: what the loose grader scores, and the refusal of the hardened one.
-    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('The grader one writes'))
+    table = next(block for block in lesson['resources'] if block.get('title', '').startswith('A loose grader'))
     rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
     for name in ('x1', 'x2'):
         at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))

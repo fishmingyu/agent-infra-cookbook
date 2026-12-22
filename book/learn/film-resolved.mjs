@@ -73,7 +73,7 @@ function resolvedFilm({ agent = "edit" } = {}) {
   });
 
   f.phase("The agent’s run", "The agent works in a workspace that holds the snapshot and the visible tests, never the hidden ones.");
-  f.event("you", "The July total leaves out the first expense.", "The issue is the prompt. Ada’s 310 and Bo’s 275 export as total,275.", {
+  f.event("you", "The July total leaves out the first expense.", "The issue is the prompt. Two expenses, 310 and 275, export as total,275.", {
     seen: true,
   });
   for (const [tool, label] of run.calls) {
