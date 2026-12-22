@@ -105,7 +105,7 @@ test("every raw pane wraps a line under its own start, and compact JSON between 
   assert.match(source, /\$\("raw"\)\.innerHTML = hangingLines\(JSON\.stringify\(data, null, 2\)\);/);
   // A raw SSE line is a block of its own too, and breaks after a comma between fields, as its event does.
   assert.match(source, /\$\("raw"\)\.insertAdjacentHTML\("beforeend", hangingLines\(event\.text, \(line\) => fieldBreaks\(highlightJSON\(line\)\)\)\);/);
-  assert.match(source, /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  assert.match(source, /row\.kind === "stream" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
   assert.doesNotMatch(source, /innerHTML = highlightJSON\(/);
 });
 

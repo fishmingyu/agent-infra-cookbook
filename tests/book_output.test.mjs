@@ -237,12 +237,12 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
   // The runtime's own check, In this cookbook, comes straight after the provider's way, before the mechanism this
   // runtime lacks; Claude Code's tool call is an aside after it, the last section. The line under the map's heading
-  // names the two ways by the part that does each, then says which this runtime asks for and that its own check of
-  // each answer is neither: it uses no tool.
+  // names the two ways by the part that does each, then says which this runtime asks for by name, the provider, and
+  // that it checks each answer itself as well.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes, or by Tools when the answer comes as a tool call; "
-    + "this runtime asks for the first, then checks each answer itself, without a tool"));
+  assert.ok(ways.includes("At the provider as the model writes, or in Tools when the answer comes as a tool call; "
+    + "this runtime asks the provider, then checks each answer itself</p>"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   assert.ok(markup.indexOf('id="so-decoding-title"') < markup.indexOf('id="so-example-title"'));
@@ -301,11 +301,11 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   assert.ok(!markup.includes("sf-exchange") && !first.includes("lead-figure"));
   assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(first));
   // The first section is its heading and the line beside it, which says what a schema is and names JSON Schema
-  // as the way one is written; then the request. No paragraph repeats the line, and nothing stops to define JSON,
-  // which the reader has used since lesson 01.
+  // as the way one is written, and says what the request's `strict` asks for before the request shows it; then the
+  // request. No paragraph repeats the line, and nothing stops to define JSON, which the reader has used since lesson 01.
   const opening = markup.slice(markup.indexOf('id="so-shape-title"'), markup.indexOf('class="so-contract"'));
   assert.ok(opening.startsWith('id="so-shape-title">Schema</h2>'));
-  assert.ok(/class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</.test(opening));
+  assert.ok(/class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema;\s+<code>strict<\/code> asks the provider to enforce it</.test(opening));
   assert.equal(opening.split("<p").length - 1, 1, "the line beside the heading is the only sentence before the request");
   assert.ok(!/JSON is|JSON stands/i.test(markup));
   // It gives no example before the request has shown the report: `total` and "125" come under the request.

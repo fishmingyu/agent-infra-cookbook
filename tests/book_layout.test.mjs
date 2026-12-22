@@ -721,8 +721,9 @@ test("on a phone an event's data takes its whole row in Events, and an SSE event
   const phone = block(read("request.css"), "@media (max-width: 600px)", ".rq-events li");
   assert.match(phone, /\.rq-events li \{ grid-template-columns: 64px 1fr;/);
   assert.match(phone, /\.rq-events li > span \{ grid-column: 1 \/ -1;/);
-  for (const file of ["request-ui.mjs", "stream-replay.mjs"])
-    assert.match(read(file), /row\.kind === "SSE" \? fieldBreaks\(highlightJSON\(row\.detail\)\)/);
+  // The request page, which never says SSE, names its rows "stream"; Streaming, which explains SSE, names them so.
+  for (const [file, kind] of [["request-ui.mjs", "stream"], ["stream-replay.mjs", "SSE"]])
+    assert.match(read(file), new RegExp(`row\\.kind === "${kind}" \\? fieldBreaks\\(highlightJSON\\(row\\.detail\\)\\)`));
   assert.ok(read("highlight.mjs").includes('export const fieldBreaks = (markup) => markup.replace(/,(?![^<]*>)|(?<=<\\/span>):/g, "$&<wbr>");'));
   // An event's data that wraps hangs under its own start, as a raw line does.
   assert.match(read("request.css"), /\n\.rq-events li > span \{ padding-left: 2ch; text-indent: -2ch; \}/);

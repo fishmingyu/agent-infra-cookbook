@@ -586,15 +586,19 @@ const LEAD = {
           ["Reaches", "that conversation", "every later one"],
           ["Enters the request", "message by message", "as one list after the system prompt, in every request"]),
       },
-      // The figure's panels are Context's, and its last stage compacts a long conversation: the two words it leans on.
-      { text: "**Context** builds each request from Session and the saved facts. Late in a long conversation, older "
-          + "**turns**, each a message of yours and what answers it, become a summary." },
+      // The figure's panels are Context's, and its last stage compacts a long conversation: the two words it leans on,
+      // and why a summary matters here, which that stage answers by saving the fact first.
+      { text: "**Context** builds each request from Session and the saved facts. In a long conversation, a summary "
+          + "replaces older **turns** (your message and its answer) and can drop a fact." },
     ],
     after: [
       {
         title: "Memory has a cost",
         sub: "Why it stays short",
-        text: "Every saved fact is sent with **every request**. One that stops being true goes on being sent until the model calls the **forget** tool with its id.",
+        // Each request lists the facts as they stood when its conversation began (agent/ext/memory/memory.py
+        // `_listing`), so a forget shows from the next conversation on, as examples/14_memory.py prints.
+        text: "Every saved fact is sent with **every request**. Once the model calls **forget** on a fact, it stays "
+          + "listed to the end of that conversation; the next one starts without it.",
       },
     ],
   },

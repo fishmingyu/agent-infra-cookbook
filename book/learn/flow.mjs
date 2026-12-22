@@ -1229,7 +1229,7 @@ const compaction = {
           sent: { at: [BAR.x, BAR.sent], show: true, is: "",
             set: { ...none(...SPOKEN, "sum"), ...wide("sys", "tools", "u1", "c1") } },
           ask: { at: [BAR.x, BAR.ask], show: true, set: none("ins", "out", ...OLD) } },
-        { caption: "Each new message is saved to Session and sent in the next request.", ...grow("q3"),
+        { caption: "Session saves the travel receipts, a tool result, for the next request.", ...grow("q3"),
           about: [stretch([...OWN, "u1", "c1"], ["q3"])] },
         { caption: "The model’s reply is saved and sent in the next request too.", ...grow("r1"),
           about: [stretch([...OWN, "u1", "c1", "q3"], ["r1"])] },

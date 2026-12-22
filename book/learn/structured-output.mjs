@@ -449,7 +449,8 @@ export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
       <div class="so-intro-heading"><h2 id="so-shape-title">Schema</h2>
-        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</p></div>
+        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema;
+          <code>strict</code> asks the provider to enforce it</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${hangingLines(requestParts().before)}</code></pre>
@@ -468,8 +469,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes, or by Tools when the answer comes as a tool call;
-          this runtime asks for the first, then checks each answer itself, without a tool</p></div>
+        <p class="so-subtitle">At the provider as the model writes, or in Tools when the answer comes as a tool call;
+          this runtime asks the provider, then checks each answer itself</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
