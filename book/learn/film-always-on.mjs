@@ -25,7 +25,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
   const queue = [];
   const f = recorder(() => ({
     value: clock,
-    label: "the runner’s clock",
+    label: "AlwaysOn’s clock",
     detail: `${plural(turns, "turn")} · ${plural(queue.length, "event")} waiting`,
   }));
   f.bars.history = history;
@@ -40,7 +40,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
     clock = time;
     turns += 1;
     queue.splice(0);
-    f.event("runtime", `${time} step() → turn ${turns} · woken by ${woke}`, note, { tag: "runner", line: 4 });
+    f.event("runtime", `${time} step() → turn ${turns} · woken by ${woke}`, note, { tag: "AlwaysOn", line: 4 });
     for (const [actor, label, size] of stored) add(actor, label, size);
     f.event("session", `store · ${stored.map(([, label]) => label).join(" + ")}`, "One batch, before the turn’s first request: the agent resumes on it.", {
       size: `+${stored.length} msg${stored.length > 1 ? "s" : ""}`,
@@ -62,9 +62,9 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
     for (const part of history) delete part.pending;
   };
 
-  f.phase("Asleep", "The runner holds the agent, its session and an hourly schedule. Nothing runs until something is due.");
-  f.event("runtime", "AlwaysOn(every=3600) · next tick 09:00", "No one types. The runner sleeps in wait() until a tick or an event.", {
-    tag: "runner",
+  f.phase("Asleep", "AlwaysOn holds the agent, its Session and an hourly schedule. Nothing runs until something is due.");
+  f.event("runtime", "AlwaysOn(every=3600) · next tick 09:00", "No one types. AlwaysOn sleeps in wait() until a tick or an event.", {
+    tag: "AlwaysOn",
     line: 2,
   });
 
@@ -84,7 +84,7 @@ function alwaysOnFilm({ arrival = "during" } = {}) {
   queue.push(f.segment("tool", "child", 1));
   f.event("tool", "agent-1 completed · 3 receipts", "on_finish puts an event with no text: the report is in the inbox.", child("completed"));
   wake("09:20", "child", [["runtime", "[Subagent finished]", 60]],
-    "The runner reads the inbox as the turn starts, so the idle agent hears the report.");
+    "AlwaysOn reads the inbox as the turn starts, so the idle agent hears the report.");
   ask("The report is in the request.");
   fileReceipts(3, during ? "Three receipts to file. Meanwhile a webhook brings a fourth." : "Three receipts to file.");
   if (during) {

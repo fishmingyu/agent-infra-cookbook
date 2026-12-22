@@ -40,7 +40,15 @@ test("the figures of state holders say each step in one sentence, and mark a pro
   assert.deepEqual(tags("trajectory"), []);
   assert.deepEqual(tags("budget"), ["problem", "fix"]);
   assert.deepEqual(tags("tracing"), ["problem", "fix"]);
-  for (const id of CODING.filter((id) => id !== "testloop")) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  for (const id of CODING.filter((id) => !["testloop", "checkpoints"].includes(id))) {
+    assert.deepEqual(tags(id), ["problem", "fix"], id);
+  }
+  // In Checkpoints a second change to the file adds no copy, as it should: the problem starts at the edit that breaks
+  // the export.
+  assert.deepEqual(tags("checkpoints"), ["fix"]);
+  const broken = frames("checkpoints").filter((state) => state.stage === "A broken edit");
+  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "problem"]);
+  assert.match(broken[2].caption, /^Edit 2 breaks the export/);
   // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
   // failure the run finds.
   assert.deepEqual(tags("testloop"), ["fix"]);
@@ -132,8 +140,9 @@ test("a crash takes the worker process and its memory, and the journal and the o
 test("the Session gets a call only with its result, which is why the journal is what a new process reads", () => {
   const terms = lesson("durable").resources.find((block) => block.title === "What each place knows after a crash");
   const [session, journal] = terms.items.map(([, meaning]) => meaning);
-  assert.match(session, /A call enters only with its result, once the batch ends/);
-  assert.match(journal, /Each call is saved before it runs/);
+  assert.match(session, /A call enters only with its result and whole batch/);
+  // The call is saved first, before it runs, and then each attempt, which the page names as one start of its tool.
+  assert.match(journal, /It saves the call first, then each \*\*attempt\*\*, one start of its tool, and its result\./);
   const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
   assert.match(source, /Only complete batches enter conversation history\./);
   assert.match(source, /reruns only if its tool was replay-safe both at admission and now/);
@@ -184,11 +193,18 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   const orderAt = run.findIndex((state) => state.things.order.show);
   assert.ok(approvedAt > 0 && orderAt > readAt && readAt > approvedAt);
   assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
-  // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
+  // Both calls of the batch reach the journal in one step, as DurableSession.begin saves them, before any decision;
+  // order 99's decision is saved only once order 41's result is, and the run pauses on it.
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source.slice(source.indexOf("    def begin(")), /^\s+self\._db\.executemany\("INSERT INTO durable_calls/m);
+  const savedAt = run.findIndex((state) => state.things.call99.show);
+  assert.ok(savedAt > 0 && run[savedAt].things.call.show && !run[savedAt - 1].things.call.show
+    && run[savedAt].active.includes("save") && !run[savedAt].things.pending.show);
   const resultAt = run.findIndex((state) => state.things.result41.show);
-  assert.ok(resultAt > orderAt && resultAt < run.findIndex((state) => state.things.call99.show));
+  const decidedAt = run.findIndex((state) => state.things.pending99.show);
+  assert.ok(resultAt > orderAt && decidedAt > resultAt && run.slice(savedAt).every((state) => state.things.call99.show));
   const last = run.at(-1);
-  assert.ok(last.things.pending99.show && last.things.approved.show);
+  assert.ok(last.things.pending99.show && last.things.paused.show && last.things.result41.show);
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
 });
 

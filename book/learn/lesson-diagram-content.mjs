@@ -388,7 +388,7 @@ export const lessonDiagrams = {
           compare: state("Waiting for inputs", "quiet"),
         })),
       stage("Date Checks",
-        frame("A’s read succeeds, but its export stops on **August 31**, so **its check fails**.", {
+        frame("A’s read runs without error, but its export stops on **August 31**, so **its check fails**.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
         frame("B reaches **September 30** and passes. Only one input is verified.", {
@@ -793,7 +793,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Tick",
-        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with the task and a wake notice.", {
+        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with its task, filing receipts, and a wake notice.", {
           "tick-1": state("", "ok"), "turn-1": state("Running"),
         }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
         frame("Turn 1 starts **a child, the receipt reader**, and ends. Nothing is due, so **the agent sleeps**.", {
@@ -814,7 +814,7 @@ export const lessonDiagrams = {
         frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
           "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
         }, { time: 10, during: "Turn 3 **files the receipt**." }),
-        frame("At 10:00 **the next tick** wakes it, on the same session.", {
+        frame("At 10:00 **the next tick** wakes it, on the same Session.", {
           "tick-2": state("", "ok"), "turn-4": state("Running"),
         }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
         frame("A tick always runs a turn, and turn 4 finds **nothing new**. Four turns, never two at once.", {

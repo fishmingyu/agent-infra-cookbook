@@ -575,9 +575,9 @@ test("on a phone a scene of places goes with its pill, ends on a cascade's effec
 test("on a phone the view glides to a pill that sets off far away, and the frame waits for it to arrive", () => {
   // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the Reviewer,
   // some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms (ML4-02).
-  const kim = flowFocusAt("approvals", 6, 7);
-  const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 7);
-  assert.match(flowState("approvals", stage, 7 - offsets[stage]).caption, /^Kim approves order 41/);
+  const kim = flowFocusAt("approvals", 7, 8);
+  const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 8);
+  assert.match(flowState("approvals", stage, 8 - offsets[stage]).caption, /^Kim approves order 41/);
   const { start } = followPath(onPhone(kim), { ...PHONE, left: 0 });
   assert.ok(start > 400, String(start));
   assert.equal(GLIDE_FROM, 24);
@@ -585,7 +585,7 @@ test("on a phone the view glides to a pill that sets off far away, and the frame
   assert.equal(glideFor(start, start - 20), 0);
   // Meanwhile the frame holds its motion: every change moves that much later, the pill's departure, the sentence and
   // the frame's end with it; a plan with nothing to wait for is the same plan.
-  const plan = flowMotionPlan("approvals", 6, 7);
+  const plan = flowMotionPlan("approvals", 7, 8);
   const held = deferPlan(plan, MOTION.travel);
   assert.equal(deferPlan(plan, 0), plan);
   assert.deepEqual([held.wait, held.end, held.metrics],
