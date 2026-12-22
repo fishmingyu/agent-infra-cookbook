@@ -214,7 +214,7 @@ test("the messages film sends only what the app puts in the request", () => {
   const [, last] = alone.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(last.bars.request), ["What is my name?"]);
   assert.ok(labels(last.bars.kept).includes("My name is Ada."), "the fact is kept but not sent");
-  assert.ok(alone.some((e) => e.skipped && e.actor === "runtime" && e.label.includes("My name is Ada")));
+  assert.ok(alone.some((e) => e.skipped && e.actor === "app" && e.label.includes("My name is Ada")));
   assert.ok(alone.some((e) => e.actor === "model" && e.seen && e.label.includes("don't know")));
   assert.equal(alone.at(-1).counter.value, "1 / 4");
 });

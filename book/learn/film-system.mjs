@@ -21,7 +21,6 @@ const SYSTEM_CODE = [
 ];
 
 // Three parties, as in the film before this one: you, the app and the model. The app's rows are not messages.
-const APP = { tag: "app", aside: true };
 
 function systemFilm() {
   const code = SYSTEM_CODE;
@@ -70,17 +69,15 @@ function systemFilm() {
 
   f.phase("The rules", "The app sets one rule. A second comes from AGENTS.md, a file of rules kept in the repository "
     + "the agent works in.");
-  record("runtime", 'system = "Answer in one sentence."', "This rule guides every reply. Each request carries it as a system message.", {
-    ...APP,
+  record("app", 'system = "Answer in one sentence."', "This rule guides every reply. Each request carries it as a system message.", {
     line: 0,
     at: "rule",
   });
   current = JOINED;
   head.label = current.short;
   head.message.content = current.text;
-  record("runtime", `${PROJECT.file} · ${JSON.stringify(PROJECT.text)}`,
+  record("app", `${PROJECT.file} · ${JSON.stringify(PROJECT.text)}`,
     "The project’s own rule, read once from its file. It joins yours under a heading that names the file.", {
-    ...APP,
     line: 2,
     at: "project",
   });
@@ -98,8 +95,7 @@ function systemFilm() {
   });
   send();
   preview = false;
-  record("runtime", "chat([system, *messages]) · rules + 1 msg", 'The rules go first, in one message with role "system". Your message follows.', {
-    ...APP,
+  record("app", "chat([system, *messages]) · rules + 1 msg", 'The rules go first, in one message with role "system". Your message follows.', {
     line: 6,
     at: 0,
   });
@@ -109,8 +105,7 @@ function systemFilm() {
   record("model", '"Context window: all a model reads."', "One sentence that begins with its term, as the two rules ask.",
     { seen: true, line: 7 });
   commit();
-  record("runtime", 'messages.append(r["message"]) · 2 msgs', "The history holds your question and the reply. The rules are not in it.", {
-    ...APP,
+  record("app", 'messages.append(r["message"]) · 2 msgs', "The history holds your question and the reply. The rules are not in it.", {
     size: "+1 msg",
     line: 8,
   });
@@ -131,8 +126,7 @@ function systemFilm() {
   });
   send();
   preview = false;
-  record("runtime", "chat([system, *messages]) · rules + 3 msgs", "The same rules, sent again, in front of the whole history.", {
-    ...APP,
+  record("app", "chat([system, *messages]) · rules + 3 msgs", "The same rules, sent again, in front of the whole history.", {
     line: 6,
     at: 0,
   });
@@ -144,8 +138,7 @@ function systemFilm() {
   }));
   record("model", '"Token: a piece of a word."', "One sentence, its term first, again.", { seen: true, line: 7 });
   commit();
-  record("runtime", 'messages.append(r["message"]) · 4 msgs', "The history grew by one exchange. The rules are still outside it.", {
-    ...APP,
+  record("app", 'messages.append(r["message"]) · 4 msgs', "The history grew by one exchange. The rules are still outside it.", {
     size: "+1 msg",
     line: 8,
   });

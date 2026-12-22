@@ -100,7 +100,8 @@ function cachingFilm({ change = "history" } = {}) {
   ask(time ? "2,126 tokens, and only the 1,046 of the tool definitions from the cache."
     : "Only the call and the 424 tokens of receipts are new.", time ? 2 : 7);
   add("model", "meals total", SIZE.mealsTotal);
-  f.event("model", "Meals came to 397.50 EUR over 12 receipts.", "The second answer ends the second turn.", { seen: true });
+  f.event("model", "Meals came to 397.50 EUR over 12 receipts.",
+    "The second answer ends the second turn: a question and all that answers it.", { seen: true });
 
   if (change === "history") {
     f.phase("Compact", "The summary request repeats the request it replaces, so the cache covers all but the instruction.");

@@ -81,7 +81,7 @@ const SHIELD = { waiting: "shield-alert", approved: "shield-check", rejected: "s
 const KIND_ICON = { call: (event) => toolIcon(event.tool), approval: (event) => SHIELD[event.status], child: () => "network" };
 // A Confirmation's shield takes the color of where it stands, as its status does.
 const who = (event, kind) => KIND_ICON[kind]
-  ? `<span class="player-who actor-${event.actor}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
+  ? `<span class="player-who actor-${actorOf(event.actor)}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
     icon(KIND_ICON[kind](event))}${escape(event.tag || ACTORS[event.actor])}</span>`
   : chip(event.actor, event.tag);
 
@@ -105,7 +105,7 @@ export function logMarkup(run, at, trace) {
         : "";
       phase = event.phase;
       const kind = eventKind(event);
-      return `${head}<li class="player-row is-${kind} actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
+      return `${head}<li class="player-row is-${kind} actor-${actorOf(event.actor)}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
         index > at ? "hidden" : ""
       }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${who(
         event,

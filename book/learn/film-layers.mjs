@@ -94,24 +94,24 @@ function layersFilm({ writer = "edit_file" } = {}) {
 
     if (!second) {
       f.phase("Discard", "diff() shows Lena’s row gone. Kim drops the layer, and the workspace was never touched.");
-      f.event("loop", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the change before anything reaches the workspace.", {
+      f.event("app", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the change before anything reaches the workspace.", {
         line: 3,
         seen: true,
       });
       changes = [];
       upper.length = 0;
-      f.event("loop", "discard() → july_report.csv", "The copies go. The workspace’s report still has all four rows.", { line: 4 });
+      f.event("app", "discard() → july_report.csv", "The copies go. The workspace’s report still has all four rows.", { line: 4 });
       return;
     }
     f.phase("Commit", command
       ? "The command wrote the workspace itself: the diff is empty, and a discard would not undo it."
       : "diff() shows the one line. A commit writes the copy down, after checking the workspace did not change.");
     if (command) {
-      f.event("loop", "diff · no change", "The layer holds nothing: the command’s write is in no diff.", { line: 3, seen: true });
-      f.event("loop", "commit() → nothing", "There is no copy to write. The workspace already says 1005, unreviewed.", { line: 5 });
+      f.event("app", "diff · no change", "The layer holds nothing: the command’s write is in no diff.", { line: 3, seen: true });
+      f.event("app", "commit() → nothing", "There is no copy to write. The workspace already says 1005, unreviewed.", { line: 5 });
       return;
     }
-    f.event("loop", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the one changed line.", {
+    f.event("app", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the one changed line.", {
       line: 3,
       seen: true,
     });
@@ -119,7 +119,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
     changes = [];
     upper.length = 0;
     draw(workspace, workspaceText, ["total,,1005"]);
-    f.event("loop", "commit() → july_report.csv", "The workspace’s report held what the layer first copied, so the copy replaces it whole.", {
+    f.event("app", "commit() → july_report.csv", "The workspace’s report held what the layer first copied, so the copy replaces it whole.", {
       line: 5,
     });
   });

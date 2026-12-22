@@ -377,7 +377,7 @@ export const PART_LESSONS = {
 export const STAGE_CHANGES = {
   basics: { line: "One loop: ask the model, run the tools, ask again.",
     adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
-  context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
+  context: { line: "The conversation is saved, kept small enough for one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
       ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old messages"],
       ["context", "the start of each request kept unchanged for the provider’s cache"]] },

@@ -52,9 +52,9 @@ function remoteFilm({ parent = "waits" } = {}) {
   const ask = () => { requests += 1; };
 
   f.phase("Read the card", "RemoteAgent reads the card at the well-known path and picks the JSON-RPC interface of A2A 1.0.");
-  f.event("loop", "GET /.well-known/agent-card.json", "The card is public, even when the calls need a token.", { line: 0 });
+  f.event("runtime", "GET /.well-known/agent-card.json", "The card is public, even when the calls need a token.", { line: 0 });
   server(`card · ${REMOTE.card[0]} · ${REMOTE.face}`, "It names the agent, its skills, and where and how to reach it.", { seen: true });
-  f.event("loop", 'Subagent("policy", remote.about(), remote)', "about() turns the card’s description and skills into the line the parent model reads.");
+  f.event("app", 'Subagent("policy", remote.about(), remote)', "about() turns the card’s description and skills into the line the parent model reads.");
 
   f.phase("Delegate", "The parent spawns the remote agent as a local child. run() sends the task and polls it.");
   here.push(f.segment("you", "question", 60));
@@ -64,7 +64,7 @@ function remoteFilm({ parent = "waits" } = {}) {
   f.event("model", "tool_calls · spawn_agent(policy)", "The same tool as for a local child, with the task in its own words.");
   state = short("TASK_STATE_SUBMITTED");
   there.push(f.segment("you", "task", 60));
-  f.event("loop", "SendMessage · returnImmediately", "Every request carries A2A-Version: 1.0. The answer comes back at once, with the task’s id.", {
+  f.event("runtime", "SendMessage · returnImmediately", "Every request carries A2A-Version: 1.0. The answer comes back at once, with the task’s id.", {
     ...child("running", { tag: "agent-1" }),
     line: 1,
   });
@@ -84,7 +84,7 @@ function remoteFilm({ parent = "waits" } = {}) {
     state = short("TASK_STATE_COMPLETED");
     there.push(f.segment("model", "answer", 60));
     server("COMPLETED · artifact “answer”", "The run’s answer becomes the task’s artifact and its last history message.", { line: 8 });
-    f.event("loop", "GetTask · COMPLETED", "The poll waited 50 ms, then twice as long each time, up to a second.", { line: 3 });
+    f.event("runtime", "GetTask · COMPLETED", "The poll waited 50 ms, then twice as long each time, up to a second.", { line: 3 });
 
     f.phase("Answer", "Only the answer crossed. The task holds 2 messages; the tool call stayed on the server.");
     here.push(f.segment("tool", "answer", 60));
@@ -98,7 +98,7 @@ function remoteFilm({ parent = "waits" } = {}) {
     f.event("model", REMOTE.parent, "The parent answers from what the remote agent said: it cannot see how.", { size: "+1 msg", seen: true });
 
     f.phase("Stream", "stream() keeps the connection open: the task, each update, then the server closes it.");
-    f.event("loop", "SendStreamingMessage · a taxi question", "The same client, a new context. Each update arrives as one SSE line.");
+    f.event("runtime", "SendStreamingMessage · a taxi question", "The same client, a new context. Each update arrives as one SSE line.");
     for (const [kind, text] of REMOTE.streamed) {
       const note = {
         task: "First the task as it was submitted.",
@@ -113,7 +113,7 @@ function remoteFilm({ parent = "waits" } = {}) {
     ask();
     here.push(f.segment("model", "cancel_agent", 40));
     f.event("model", "tool_calls · cancel_agent(agent-1)", "The user no longer needs the answer.");
-    f.event("loop", "CancelTask · the task’s id", "run() polls with the cancel event, so it sees it within one pause.", { line: 3 });
+    f.event("runtime", "CancelTask · the task’s id", "run() polls with the cancel event, so it sees it within one pause.", { line: 3 });
     state = short("TASK_STATE_CANCELED");
     server("CANCELED · the run stops", "The server sets the run’s cancel event, and the loop stops at its next check.", { line: 7 });
     here.push(f.segment("tool", "status", 30));

@@ -14,7 +14,6 @@ const MESSAGES_CODE = [
 ];
 
 // Three parties: you, the app that keeps the list and sends requests, and the model. The app's rows are not messages.
-const APP = { tag: "app", aside: true };
 
 function messagesFilm({ history = true } = {}) {
   const request = [];
@@ -39,18 +38,14 @@ function messagesFilm({ history = true } = {}) {
   });
   send(kept);
   requests = 1;
-  f.event("runtime", "chat(messages) · 1 message", "One request. Everything the model reads is inside it.", {
-    ...APP,
-    line: 1,
-  });
+  f.event("app", "chat(messages) · 1 message", "One request. Everything the model reads is inside it.", { line: 1 });
   kept.push(f.segment("model", "Hello, Ada.", 1, { pending: true }));
   f.event("model", '"Hello, Ada."', "The model answers from that one message. The reply is in no list yet.", {
     seen: true,
     line: 2,
   });
   commit();
-  f.event("runtime", 'messages.append(r["message"]) · 2 msgs', 'The app records the reply itself, with role "assistant". Skip this line and no later request can carry it.', {
-    ...APP,
+  f.event("app", 'messages.append(r["message"]) · 2 msgs', 'The app records the reply itself, with role "assistant". Skip this line and no later request can carry it.', {
     size: "+1 msg",
     line: 3,
   });
@@ -72,16 +67,15 @@ function messagesFilm({ history = true } = {}) {
   send(history ? kept : kept.slice(-1));
   requests = 2;
   f.event(
-    "runtime",
-    history ? "chat(messages) · 3 messages" : "chat(messages[-1:]) · 1 message",
+    "app",
+    history ? "chat(sent) · 3 messages" : "chat(sent) · 1 message",
     history
       ? "The whole list goes into the request, in order: your fact, the reply, then the question."
       : "The slice keeps only the last message. Both earlier messages stay behind.",
-    { ...APP, line: 6 },
+    { line: 6 },
   );
   if (!history) {
-    f.event("runtime", '"My name is Ada." · left out of the request', "The fact is still in the app’s list. It never leaves the app, so the model cannot read it.", {
-      ...APP,
+    f.event("app", '"My name is Ada." · left out of the request', "The fact is still in the app’s list. It never leaves the app, so the model cannot read it.", {
       skipped: true,
       line: 5,
     });
@@ -104,12 +98,12 @@ function messagesFilm({ history = true } = {}) {
   );
   commit();
   f.event(
-    "runtime",
+    "app",
     'messages.append(r["message"]) · 4 msgs',
     history
       ? "The list grows by two messages per request: yours and the reply. The next request will carry all 4, plus the new one."
       : "The app’s list is complete and correct. It just was not sent.",
-    { ...APP, size: "+1 msg", line: 8 },
+    { size: "+1 msg", line: 8 },
   );
   return { id: "messages", code: MESSAGES_CODE, phases: f.phases };
 }

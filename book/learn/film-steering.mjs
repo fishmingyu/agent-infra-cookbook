@@ -144,7 +144,7 @@ function steeringFilm({ mode = "steering" } = {}) {
     tag: "journal",
     line: 6,
   });
-  f.event("loop", "run(agent) again → None", "With nothing queued, a new activation finds no work.");
+  f.event("app", "run(agent) again → None", "With nothing queued, a new activation finds no work.");
   return { id: "steering", code: STEERING_CODE, phases: f.phases };
 }
 

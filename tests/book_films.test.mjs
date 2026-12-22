@@ -15,8 +15,23 @@ function settingsOf(spec) {
   );
 }
 
-test("a chip names you and the model by the role of their messages, and the loop as the app", () => {
-  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
+test("a chip names you and the model by the role of their messages, and the app and the loop as themselves", () => {
+  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.app, ACTORS.loop],
+    ["user", "assistant", "tool", "app", "loop"]);
+});
+
+// The loop's chip names the runtime's Loop and the app's names the reader's own code: a row is the one or the other,
+// so the films whose rows are the runtime's requests never say app, and the films that play an example's own code do.
+test("a row of the app's own code says app, and a model request the loop sends says loop", () => {
+  const said = (id, start) => events(id).events.filter((e) => e.label.startsWith(start))
+    .map((e) => e.tag || ACTORS[e.actor]);
+  for (const [id, start] of [["retries", "request #"], ["caching", "request "], ["loop", "request #"]])
+    assert.ok(said(id, start).length && said(id, start).every((chip) => chip === "loop"), id);
+  const app = [["messages", "chat("], ["messages", "messages.append"], ["system", "chat("], ["indexes", "cut "]];
+  for (const [id, start] of app)
+    assert.ok(said(id, start).length && said(id, start).every((chip) => chip === "app"), `${id}: ${start}`);
+  // The contexts are asked for by the runtime's contextualize, not by the loop or the example's own lines.
+  assert.deepEqual(said("indexes", "12 requests"), ["runtime"]);
 });
 
 test("a film's code box names the file and the lines that hold its code, says the code is an outline, or says what it holds", async () => {

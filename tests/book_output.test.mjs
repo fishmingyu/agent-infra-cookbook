@@ -220,7 +220,7 @@ test("the same request under three response formats: what is JSON, and what is t
     [{ json: false, schema: false }, { json: true, schema: false }, { json: true, schema: true }]);
   assert.equal(reportProblem(JSON.parse(FORMAT_ANSWERS[1].answer)), "total must be a number.");
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
-  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-example-title"'));
+  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-ways-title"'));
   assert.equal(formats.split('class="so-format"').length - 1, 3);
   assert.deepEqual([...formats.matchAll(/<li class="is-(met|unmet)">/g)].map((match) => match[1]),
     ["unmet", "unmet", "met", "unmet", "met", "met"]);
@@ -232,19 +232,23 @@ test("the same request under three response formats: what is JSON, and what is t
 test("the two ways stand side by side on the Loop's four parts, each marked where the schema is enforced", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   const ways = markup.slice(markup.indexOf('id="so-ways-title"'), markup.indexOf('id="so-decoding-title"'));
-  // The runtime's own check, In this cookbook, comes right after the formats, and says in a clause what strict mode
-  // is, which Constrained decoding then plays. The map of the two ways outside this runtime comes after it, before
-  // the two sections it is a map of, under their titles; the tool call is said to be Claude Code's, not this
-  // runtime's, and its film is titled so and says it uses Claude's own message format.
-  assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('class="so-formats"'));
-  assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('id="so-example-title"'));
-  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('id="so-ways-title"'));
+  // The map of the two ways comes right after the formats, before the two sections it is a map of, under their
+  // titles; strict mode is said to be asked for by the request and enforced by the provider. The tool call is said
+  // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
+  // The runtime's own check, In this cookbook, comes last, so the Code card that shows parse_output follows it.
+  assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
+  assert.ok(ways.includes("In the model as it writes, when the request asks for strict mode, or by Tools"));
+  assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
+  assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
+  assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));
+  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'));
+  assert.ok(!cookbook.includes('class="so-section'), "In this cookbook is the last section, right over the Code card");
   assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
   assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
-  assert.ok(cookbook.includes("In <strong>strict mode</strong> the provider holds the model to the schema as it writes"));
+  assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so <code>parse_output</code>"
+    + " checks each answer"));
   assert.ok(cookbook.includes("<code>parse_output</code> strips the code fence around the third answer"));
-  assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
-  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'));
+  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'), markup.indexOf('id="so-example-title"'));
   assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
@@ -299,7 +303,7 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   assert.ok(!/total|125/.test(opening.replace(/<[^>]+>/g, "")));
   assert.ok(markup.indexOf("is a string where the schema asks for a number") > markup.indexOf('class="so-example"'));
   for (const text of ["JSON Schema", "the type of each", "response_format",
-    "message.content", "before sampling", "outside the runtime", "input_schema",
+    "message.content", "before sampling", "at the provider", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
 });

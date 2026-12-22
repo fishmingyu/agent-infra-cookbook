@@ -376,12 +376,12 @@ const LEAD = {
     end: [
       {
         title: "Sent again, run twice",
-        sub: "Why no answer does not mean nothing ran",
+        sub: "A failed request may still have run",
         text: "A request with **no answer in time** may still have run on the server. Sending it again is safe only "
           + "when it is **idempotent**, when two runs leave what one did.",
         figure: table(["Sent twice", "The second run leaves", "Who sends it again"],
           ["A model request", "a second answer, and nothing else changed", "this client, at most twice"],
-          ["A tool that writes", "a second order, payment or email", "not the loop, but the model, or a run restarted after a crash, may call it again"]),
+          ["A tool that writes", "a second order, payment or email", "the model, or a run restarted after a crash, may call it again"]),
         note: "So this client sends a model request again as it is. A write has to be made safe to repeat on the "
           + "side that does the work, in one of three ways.",
       },
@@ -608,7 +608,7 @@ const LEAD = {
       },
       // The week of examples/19_retrieval.py, which the figure under it draws: why the second language save ends, and
       // the delete the section above explains.
-      { text: "In the week below, you ask on Wednesday for **Rust examples until Friday**, for a Rust course that ends then, and the deadline is **deleted** on Saturday." },
+      { text: "In the week below, you ask on Wednesday for **Rust examples through Thursday**, when a Rust course ends, and the deadline is **deleted** on Saturday." },
     ],
   },
   skills: {
