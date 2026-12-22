@@ -1000,8 +1000,8 @@ const LEAD = {
       },
     ],
   },
-  // Outcomes says its task and the two checks a trial must pass before the figure plays one: examples/24_trajectory.py
-  // checks the answer against "Saved." and has a grader look for reports/q3.md.
+  // Outcomes says its task and the two checks a trial must pass before the figure plays one: in
+  // examples/24_trajectory.py the evaluation checks the answer against "Saved." and a grader looks for reports/q3.md.
   trajectory: {
     before: [
       {
@@ -1026,7 +1026,8 @@ const LEAD = {
             "SWE-bench Verified: 93 developers screened 1,699 tasks and kept 500"],
           ["SWE-bench Verified, 2024", "agents ran `git log --all` and read the fix that came later",
             "git history removed in Sep 2025; OpenAI stopped reporting it in Feb 2026"],
-          ["SWE-bench Pro, 2025", "a `conftest.py` hook rewrote how the container read test results: 731 of 731",
+          ["SWE-bench Pro, 2025",
+            "a `conftest.py` hook overwrote the parser of test results, so all 731 tasks scored as solved",
             "fresh images and reset tests; its second version also cuts the network and git history"],
           ["Terminal-Bench, 2025", "a submission shipped its own `tests/` in its setup, and was removed",
             "from 3.0 the tests run in a container of their own, and from 4.1 the agent’s code as an untrusted user"],
@@ -1082,8 +1083,8 @@ const LEAD = {
           + "met or trials passed, and whether every trial must pass.",
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
-            "Count each task once: six of six passed on two tasks, 34%–100% by task, 61%–100% if trials were "
-              + "independent.",
+            "The agent that reads the report passed 6 of 6, on only two tasks: its 95% interval is 34%–100% counting "
+              + "each task once, 61%–100% if the six trials were independent.",
             "Standard error about 0.11: 8 tasks × 3 rollouts, mean 0.46, clustered by task (Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
@@ -1175,8 +1176,9 @@ const LEAD = {
         sub: "The figure plays them a round at a time",
         text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
           + "search runs **three rounds** of 1,500 tokens each.",
-        note: "A parent is drawn by chance, weighted by **its score ÷ (1 + the candidates it already has)**. The code "
-          + "calls a candidate a child, and the example prints each round as a generation.",
+        note: "A parent is drawn by chance from the **archive**, the seed and every candidate the grader kept, "
+          + "weighted by **its score ÷ (1 + the candidates it already has)**. The code calls a candidate a child, "
+          + "and the example prints each round as a generation.",
       },
     ],
     // At its end, after its idea: what the published claims of recursive self-improvement rest on.

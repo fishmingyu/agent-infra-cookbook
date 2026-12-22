@@ -244,7 +244,7 @@ const turnCheck = () => `<div class="sk-check">
     TASKS[1].writes.map((path) => fileName(path)).join("")}</span>
     <p>${emphasis("Its worker also edits `FORMAT.md` in its first turn.")}</p></div>
   ${checked(1, [["FORMAT.md", false], ["meals/total.py", true], ["tests/test_meals.py", true]], "back", "sent back",
-    "The next prompt names `FORMAT.md`, in the same session.")}
+    "The next prompt, in the same session, names `FORMAT.md` and asks the worker to undo that change.")}
   <span class="sk-carry">${wire("right", "turn 2")}</span>
   ${checked(2, [["meals/total.py", true], ["tests/test_meals.py", true]], "ok", "done",
     "Both are committed on the branch `meals-total`.")}</div>`;
@@ -280,7 +280,7 @@ const askWays = () => `<div class="sk-ways-in">
   ${way("As a program", `python ask.py --to kim "…"`,
     node("reach", icon("terminal"), "Shell", "the model’s own, inside the sandbox"),
     [["gain", "**Only a command line to hand over**, in the prompt or in a skill."],
-      ["gain", "Until the model opens a skill, **it costs one line** of each request."],
+      ["gain", "Put in a skill, **the command costs one line** of each request until the model opens that skill."],
       ["cost", "**The sandbox must let the shell write** the orchestrator’s file."]])}
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>${[`{"ask": "${ASKED.id}",`, `"to": "${ASKED.to}",`, `"question": "Which currency…?"}`].map((field) =>
@@ -355,7 +355,7 @@ const queueRun = () => [`<div class="sk-queue">
   <span></span>${[...Array(TRIES)].map((_, at) => `<span class="sk-queue-try">Try ${at + 1}</span>${at + 1 < TRIES ? "<span></span>" : ""}`).join("")}<span></span>
   <span class="sk-head">Branch, in the queue’s order</span>
   ${[...Array(TRIES)].map((_, at) => STATIONS.map((name) => `<span class="sk-head is-station">${name}</span>`).join("")
-    + (at + 1 < TRIES ? `<span class="sk-head is-station">back to its owner</span>` : "")).join("")}
+    + (at + 1 < TRIES ? `<span class="sk-head is-station">back to its worker</span>` : "")).join("")}
   <span class="sk-head">Then</span>
   ${QUEUE_RUN.map(([name, tries]) => `<span class="sk-rows-branch">${icon("branch", 14)}<b>${name}</b></span>
     ${[...Array(TRIES)].map((_, at) => attempt(tries[at]) + (at + 1 < TRIES ? `<span class="sk-queue-back">${
@@ -466,7 +466,7 @@ const SKETCHES = {
     + "refund and both lodging-total and meals-total count the hotel breakfast.", aloneTogether,
     "The rows of July and the totals that count them"],
   "queue-run": ["Three branches in the queue’s order, each through review, merge and check. travel-total is rejected "
-    + "by the review, goes back to its owner and passes on its second try. lodging-total passes on its first. "
+    + "by the review, goes back to its worker and passes on its second try. lodging-total passes on its first. "
     + "meals-total passes the review and the merge, fails the check, goes back and passes on its second try. All "
     + "three are merged.", queueRun, "The queue, a row for each branch"],
   "ask-path": ["Four steps. The worker travel-total asks and ends its turn; the question stands in the orchestrator’s "

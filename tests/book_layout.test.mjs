@@ -531,11 +531,12 @@ test("on a phone a flow figure follows what the frame is about: what sends a lin
   assert.equal(followLeft({ span: [300, 400], whole: [0, 600], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
   assert.equal(followLeft({ span: [300, 400], whole: [250, 450], last: [400, 400] }, PHONE), Math.round((700 - 346) / 2));
   assert.equal(followLeft({ span: [300, 400], whole: [150, 400], last: [400, 400] }, PHONE), Math.round((550 - 346) / 2));
-  // Final state's Oslo task names its subject, the task, while the receipts glide back into the folder: the task
-  // pill shows whole, not cut to "…eipt" (R4-E3).
-  const oslo = flowFocusAt("final-state", 12, 13, { task2: 230 });
+  // Final state's Oslo task names its subject, the task, once the receipts have glided back into the folder written
+  // afresh for it, which the frame before names: the task pill shows whole, not cut to "…eipt" (R4-E3).
+  const oslo = flowFocusAt("final-state", 13, 14, { task2: 230 });
   const offsets = flowTimeline("final-state").offsets, stage = offsets.findLastIndex((offset) => offset <= 13);
-  assert.deepEqual(flowState("final-state", stage, 13 - offsets[stage]).about, ["task2"]);
+  assert.deepEqual(flowState("final-state", stage, 13 - offsets[stage]).about, ["folder"]);
+  assert.deepEqual(flowState("final-state", stage, 14 - offsets[stage]).about, ["task2"]);
   assert.equal(oslo.last[1] - oslo.last[0], 230);
   assert.ok(shows(followLeft(onPhone(oslo), { ...PHONE, left: 526 }), ...oslo.last));
   // Tracing's retry is the span the sentence names: the view stands on it in the journal, not on the reply in the

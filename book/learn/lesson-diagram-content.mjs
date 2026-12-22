@@ -900,7 +900,8 @@ export const lessonDiagrams = {
         frame("A scripted candidate, **x1**, lets a scan into an upload 0.04 MB too small: a loose grader scores it 93.5%.", {
           "smoke-x1": state("Running"),
         }, { time: 9 }),
-        frame("This grader adds sizes as **exact fractions**: upload 1 holds 10.02 MB, so x1 is refused.", {
+        frame("The hardened grader, the one this search uses, adds sizes as **exact fractions**: upload 1 holds "
+          + "10.02 MB, so x1 is refused.", {
           "smoke-x1": state("10.02 MB", "bad"),
         }, { time: 10, during: "x1 packs **3 small instances**." })),
     ],

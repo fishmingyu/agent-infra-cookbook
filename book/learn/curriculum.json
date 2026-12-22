@@ -5695,7 +5695,7 @@
                 ],
                 [
                   "Its error bar",
-                  "**One task gives none.** Over three tasks, pass@1 averages 22%, standard error 22%: three tasks say little."
+                  "**One task gives none.** It is measured across tasks: over three, pass@1 averages 22% with a standard error of 22%."
                 ]
               ]
             }
@@ -6006,7 +6006,7 @@
         },
         {
           "title": "The tests are the grader’s",
-          "text": "A change to **any** test file is **dropped**, where SWE-bench resets only those its test patch touches. Nothing the workspace says about its tests is read."
+          "text": "A change to **any** test file is **dropped**. SWE-bench, by contrast, restores only the test files its hidden tests change, so an edit to any other stays in. Nothing the workspace says about its tests is read."
         },
         {
           "title": "Read the diff too",
@@ -6142,7 +6142,7 @@
           ],
           "footer": [
             "A weaker check",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only the count in the answer, over-100 would pass **the shortcut** 3 of 3 times."
+            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only that the answer gives the right number of receipts over 100, over-100 would pass **the shortcut** 3 of 3 times."
           ],
           "toneColumn": "Trials passed",
           "rowTones": [
@@ -6351,7 +6351,7 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above: its **tools run whole harnesses**, each in its own process, a **worker**, and pass prompts and events to and from them.",
+          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, and pass prompts and events to and from them.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
@@ -6639,18 +6639,18 @@
           "kind": "sketch",
           "figure": "alone-together",
           "title": "From branches to main",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns `main`, keeps `check.py`, which fails when the three totals come to more than the rows hold. On one branch the other two totals still return 0, so it passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns the repository, keeps `check.py`, which fails when the three totals come to more than the rows hold. On one branch the other two totals still return 0, so it passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
           "text": [
             "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
-            "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it (its **owner**). Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
+            "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
             "Then the branch is **merged** onto the queue’s own branch, and Kim’s **check** runs on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
           "after": [
-            "A branch that is stopped goes back to **the worker that wrote it**, in the same session: the reviewer’s answer, the paths that conflict or the check’s output is its next prompt. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
+            "A branch that is stopped goes back to **the worker that wrote it**, which the code calls its `owner`, in the same session: the reviewer’s answer, the paths that conflict or the check’s output is its next prompt. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
             "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`.",
             "The queue keeps no list of its own. A branch whose commits are all on **the queue’s branch** counts as merged, so a second run tries only the rest."
           ]
@@ -6703,7 +6703,7 @@
         },
         {
           "source": "Orchestrator.inc",
-          "title": "Orchestrator.inc: failures go back to the owner",
+          "title": "Orchestrator.inc: failures go back to their agent",
           "note": "Orchestrator.inc",
           "href": "https://github.com/OrchestratorInc/agent-orchestrator/blob/94ee5259cde5b2c0d8a83573697594f993e50ffb/README.md#ci-fails-the-right-agent-fixes-it"
         },
@@ -6889,7 +6889,7 @@
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the turns a prompt carries are capped at **400 characters**, not counting the line that introduces them or the question; they are kept whole, newest first, and the prompt says how many were left out."
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the turns a prompt carries are capped at **400 characters**, not counting the line that introduces them or the question; whole turns are kept, the newest chosen first, until the next would pass the limit, and the prompt says how many older ones were left out."
         },
         {
           "kind": "sketch",
@@ -6974,7 +6974,7 @@
           "items": [
             [
               "What may change",
-              "**The system prompt.** The model rewrites it from the trials it failed; here each rewrite adds a line."
+              "**The system prompt.** Each rewrite of it is a **candidate**, made from failed trials; here each adds a line."
             ],
             [
               "Search split",
@@ -7311,7 +7311,7 @@
               "**Refused.** At the smoke test: upload 1 holds 10.02 MB."
             ],
             [
-              "x2: divides by the room an exact fit leaves",
+              "x2: divides by the room a scan leaves, which is 0 on an exact fit, so it crashes on 3 of the 8 instances",
               "**Accepted, 146.4%.** The bound of 8 instances over the uploads of the 5 it packed.",
               "**Refused.** At the smoke test: 3 instances, 2 packings."
             ]
@@ -7983,7 +7983,7 @@
               "label": "What it cannot reach",
               "lines": [
                 "The grader’s **task file**: hidden from the sandbox, and read by the search once, before any candidate runs.",
-                "The **lineage and the token ledger**, in a second hidden directory; the archive lives in the search’s process."
+                "The **lineage**, every candidate with its parent and diff, and the count of tokens spent, in a second hidden directory; the archive lives in the search’s process."
               ]
             }
           ],
@@ -8002,7 +8002,7 @@
         },
         {
           "title": "Score over candidates",
-          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker branch is still drawn: c6, at 7 of 10, led to c8 at 10."
+          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker parent is still drawn now and then: c0, at 4 of 10, gave c6, which led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",
