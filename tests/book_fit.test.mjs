@@ -724,10 +724,10 @@ test("on a phone Agent Teams' member and what a frame changes there and on the B
   // member's head and T3 were 753px apart (ML8-04); over them it stands the scene's 14px gap above their heads.
   const MEMBERS = { height: 488, lead: [0, 56], "lead-task": [87, 113], "lead-heard-1": [116, 208],
     "lead-said-1": [211, 237], "lead-heard-2": [240, 314], "lead-said-2": [317, 343], "lead-heard-3": [346, 421],
-    "lead-mail": [431, 459], checker: [0, 56], "checker-task": [87, 128], "checker-refused": [131, 189],
-    "checker-note": [192, 266], "checker-mail": [431, 488], drafter: [0, 56], "drafter-task": [87, 128],
+    "lead-mail": [431, 459], checker: [0, 56], "checker-task": [87, 128], "checker-refused": [131, 205],
+    "checker-note": [208, 283], "checker-mail": [431, 488], drafter: [0, 56], "drafter-task": [87, 128],
     lane: [488, 518] };
-  const BOARD = { height: 235, t1: [42, 99], t2: [102, 160], t3: [163, 220] };
+  const BOARD = { height: 288, t1: [42, 116], t2: [119, 195], t3: [198, 273] };
   const phone = block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".team-board-head");
   const over = /\n\s*\.team-board \{[^}]*\border: -1;/.test(phone);
   const at = over ? { board: 0, members: BOARD.height + 14 } : { members: 0, board: MEMBERS.height + 45 };
