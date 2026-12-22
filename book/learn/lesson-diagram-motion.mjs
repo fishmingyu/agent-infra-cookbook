@@ -13,7 +13,9 @@ export const unitMs = diagram => Math.round((diagram.frameMs ?? FRAME_MS) * MOTI
 // for one that goes by the lane between two places (down, across and up), so its speed stays near a straight trip's. A transfer's `path` says how it goes: none, straight from
 // where it leaves to where it lands; "column", straight down or up its own column; "lane", down its column to the
 // scene's lane, along the lane and up the column it goes to (Agent Teams).
-export const travelMs = move => Math.round(MOTION.travel * 1.45 * (move.path === "lane" ? 1.5 : 1));
+export // A pill opens from its middle out, at full strength, rather than fading in over the words it leaves from.
+const SHUT = { clipPath: "inset(0 50% round 999px)" }, OPEN = { clipPath: "inset(0 0% round 999px)" };
+const travelMs = move => Math.round(MOTION.travel * 1.45 * (move.path === "lane" ? 1.5 : 1));
 
 const same = (a, b) => a.status === b.status && a.tone === b.tone && a.detail === b.detail
   && (a.elapsed ?? 0) === (b.elapsed ?? 0) && a.coverage === b.coverage;
@@ -225,17 +227,17 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       const [px, py] = point(share);
       return { transform: `translate(-50%, -50%) translate(${px - sx}px, ${py - sy}px)`, opacity };
     };
-    // It fades in where it leaves, eases into its way, keeps one speed round its corners, eases out and fades as it
-    // lands, at the moment the plan says.
+    // It opens where it leaves, whole from its middle out, so the words it leaves from never show through it; eases
+    // into its way, keeps one speed round its corners, eases out and fades as it lands, at the moment the plan says.
     const corners = shares.slice(0, -1).filter(share => share > 0.06 && share < 0.97);
     const when = share => 0.14 + (LANDS - 0.14) * (share - 0.05) / 0.93;
     animate(token, [
-      { ...pose(0, 0), offset: 0, easing: MOTION.fadeEase },
-      { ...pose(0.05, 1), offset: 0.14, easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
-      ...corners.map((share, i) => ({ ...pose(share, 1), offset: when(share),
+      { ...pose(0, 1), ...SHUT, offset: 0, easing: MOTION.fadeEase },
+      { ...pose(0.05, 1), ...OPEN, offset: 0.14, easing: corners.length ? "cubic-bezier(0.42, 0, 1, 1)" : MOTION.flightEase },
+      ...corners.map((share, i) => ({ ...pose(share, 1), ...OPEN, offset: when(share),
         easing: i === corners.length - 1 ? "cubic-bezier(0, 0, 0.58, 1)" : "linear" })),
-      { ...pose(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
-      { ...pose(1, 0), offset: 1 },
+      { ...pose(0.98, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
+      { ...pose(1, 0), ...OPEN, offset: 1 },
     ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
   }
 
@@ -267,9 +269,16 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     if (cells.get(to).classList.contains("is-wide")) endX = across(startX, b);
     else if (cells.get(from).classList.contains("is-wide")) startX = across(endX, a);
     // A scene scaled to its card draws in its own pixels, which are the page's divided by its zoom.
+    // One over the other, the pill leaves by the edge that faces where it goes and lands at that place's near edge,
+    // so it never stands over the words of the row it leaves or of the one it reaches.
+    let startY = a.top + a.height / 2, endY = b.top + b.height / 2;
+    if (a.right >= b.left && b.right >= a.left) {
+      if (b.bottom <= a.top) [startY, endY] = [a.top, b.bottom];
+      else if (a.bottom <= b.top) [startY, endY] = [a.bottom, b.top];
+    }
     const zoom = overlay.currentCSSZoom || 1;
-    const x = (startX - bounds.left) / zoom, y = (a.top + a.height / 2 - bounds.top) / zoom;
-    const dx = (endX - startX) / zoom, dy = (b.top + b.height / 2 - bounds.top) / zoom - y;
+    const x = (startX - bounds.left) / zoom, y = (startY - bounds.top) / zoom;
+    const dx = (endX - startX) / zoom, dy = (endY - bounds.top) / zoom - y;
     const token = document.createElement("span");
     token.className = "diagram-transfer";
     token.textContent = text;
@@ -279,12 +288,13 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     const travel = (fraction, opacity) => ({
       transform: `translate(-50%, -50%) translate(${dx * fraction}px, ${dy * fraction}px)`, opacity,
     });
-    // Each leg keeps its own easing, so the pill is in the air for the planned time and lands when the plan says.
+    // Each leg keeps its own easing, so the pill is in the air for the planned time and lands when the plan says. It
+    // opens whole where it leaves, as a routed one does.
     animate(token, [
-      { ...travel(0, 0), offset: 0, easing: MOTION.fadeEase },
-      { ...travel(0.05, 1), offset: 0.14, easing: MOTION.flightEase },
-      { ...travel(0.98, 1), offset: LANDS, easing: MOTION.fadeEase },
-      { ...travel(1, 0), offset: 1 },
+      { ...travel(0, 1), ...SHUT, offset: 0, easing: MOTION.fadeEase },
+      { ...travel(0.05, 1), ...OPEN, offset: 0.14, easing: MOTION.flightEase },
+      { ...travel(0.98, 1), ...OPEN, offset: LANDS, easing: MOTION.fadeEase },
+      { ...travel(1, 0), ...OPEN, offset: 1 },
     ], travelMs(move), { delay, easing: "linear", finish: () => token.remove() });
   }
 
