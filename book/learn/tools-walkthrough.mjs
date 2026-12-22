@@ -119,7 +119,8 @@ const stages = [
     // followStage). The stage's title stands in the held foot there, so it is always in view.
     name: "Receive a call", title: "The model **names a tool**. **Tools** turns it into a **function call**.",
     effect: ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note",
-    note: "**Nothing has added the numbers yet.** The next stage runs the add function with a=2 and b=3.",
+    note: "The call’s **arguments** arrive as a JSON string, which Tools parses. **Nothing has added the numbers yet**: "
+      + "the next stage runs add with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
       pane("Tools · resolve and call", code([

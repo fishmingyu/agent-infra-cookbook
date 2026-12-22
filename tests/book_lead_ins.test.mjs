@@ -85,8 +85,11 @@ test("a lesson defines the words its figure uses before the figure", () => {
   for (const part of ["Session", "Context", "Model Client"])
     assert.equal(placed.split(`</svg>${part}</span>`).length - 1, 2, part);
   // A summary made in the background goes in apart from being written: its table says what the runtime does with
-  // each way the session can have moved, in the reader's words, not the code's ("publication").
-  const published = leadIn("compaction", "after");
+  // each way the session can have moved, in the reader's words, not the code's ("publication"). It stands after the
+  // idea to keep, which it would delay, and says what the receipt it names is.
+  assert.ok(!leadIn("compaction", "after").includes("in the background"));
+  const published = leadIn("compaction", "end");
+  assert.ok(published.includes("a <strong>receipt</strong> that records the summary as added"));
   assert.ok(published.includes("<strong>in the background</strong>") && published.includes("<th>The runtime</th>"));
   assert.ok(!/publication/i.test(published.replace(/<[^>]+>/g, "")));
   assert.equal(published.split("<th>").length - 1, 2 + 3);

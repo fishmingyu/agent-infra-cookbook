@@ -67,8 +67,8 @@ function loopFilm({ task = "sum" } = {}) {
     f.phase(
       `Request ${n} · ${done ? "the answer" : "tool calls"}`,
       done
-        ? `A reply with no tool calls is the answer, and the loop stops there. ${plural(n, "request")}: max_turns `
-          + "only caps the count, and the replies decide it."
+        ? `A reply with no tool calls is the answer, and the loop stops. The run took ${plural(n, "request")
+          }; max_turns, the most it may send, is only a cap.`
         : "A reply that asks for tools is not the answer: the loop runs them and asks again.",
     );
     requests = n;

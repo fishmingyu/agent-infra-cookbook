@@ -153,8 +153,11 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     const sent = Number(observed.match(/model context messages after compaction: (\d+)/)[1]);
     assert.deepEqual([before, after, sent], [7, 8, 1]);
     const [said] = leadSections("compaction").filter((section) => !section.title);
-    assert.equal(said.text, `Run examples/07_observe.py: the session holds **${before} entries**, then **${after}** once ` +
-      `compacted, and the model is sent **${sent} message**, the summary.`);
+    // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
+    // the sentence says so, so the one message sent does not contradict the figure.
+    assert.equal(said.text, `In examples/07_observe.py the session holds **${before} entries**, then **${after}** once ` +
+      `compacted. Its window is too small to keep its one turn, so the model is sent **${sent} message**, the summary.`);
+    assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
     const end = frames("compaction").at(-1).things;
     assert.ok(end.stored.set.entry > 0 && end.sent.set.sum === end.stored.set.entry);

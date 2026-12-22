@@ -380,7 +380,7 @@ export const TOOL_EFFECT = Object.fromEntries(TOOL_FRAMES.map(({ phase }) => [ph
 const scenes = {
   decoding: { name: "constrained decoding", title: "The Model Writes the Report’s Total, One Token at a Time",
     frames: DECODING_FRAMES, view: decodingView, effect: DECODING_EFFECT },
-  tool: { name: "answer via tool call", title: "A Total Sent as a String Goes Back for Another Try",
+  tool: { name: "answer via tool call", title: "In Claude Code: A Total Sent as a String Goes Back for Another Try",
     frames: TOOL_FRAMES, view: toolCallMarkup, effect: TOOL_EFFECT },
 };
 // A figure is a stage: its title in a band over the scene, and its caption over the transport in a band under it,
@@ -423,8 +423,9 @@ function cookbookRun() {
     ROLE_ACTOR[role]}">${role}</span><code>${escape(text)}</code></li>`;
   return `<ol class="concept-rows so-run" aria-label="The messages of the run examples/13_output.py makes">${row("user", COOKBOOK_RUN.task)}${
     COOKBOOK_RUN.messages.map(([role, text]) => row(role, text)).join("")}</ol>
-    <p class="so-run-result"><code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${
-      COOKBOOK_RUN.turns} model requests.</p>`;
+    <p class="so-run-result"><code>parse_output</code> strips the code fence around the third answer, so
+      <code>result.output</code> is <code>${escape(COOKBOOK_RUN.output)}</code>, after ${COOKBOOK_RUN.turns} model
+      requests.</p>`;
 }
 
 export function requestParts() {
@@ -465,10 +466,22 @@ export function structuredOutputMarkup() {
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
+    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
+      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
+        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
+      <p><code>output_schema</code> puts the schema in <code>response_format</code>, and sets <code>strict</code> only
+        for a closed schema: every object requires all its fields and allows no others. In <strong>strict mode</strong>
+        the provider holds the model to the schema as it writes (constrained decoding, below), but not every model
+        has it, so <code>parse_output</code> checks each answer. One that fails goes back to the model as a
+        <strong>notice</strong>, an entry the runtime adds in a role of its own and sends as a user message, saying what
+        is wrong. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
+      ${cookbookRun()}
+      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
+    </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
-        <p class="so-subtitle">Inside the model as it generates, or, in a harness such as Claude Code, by Tools when the
-          answer is a tool call</p></div>
+        <p class="so-subtitle">Outside this runtime: in the model as it generates, or, in a harness such as Claude Code,
+          by Tools when the answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
@@ -483,22 +496,12 @@ export function structuredOutputMarkup() {
         <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
         <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
-        Code checks the call. This runtime has no such tool: the next section shows how it checks an answer.</p>
+        Code checks the call. This runtime has no such tool. The film draws Claude Code on the parts these lessons
+        name, in Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in
+        <code>input</code>.</p>
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>
-    </section>
-    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
-      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
-        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p><code>output_schema</code> puts the schema in <code>response_format</code>. Strict mode needs a closed schema,
-        whose every object requires all its fields and allows no others, so <code>output_schema</code> asks for it only
-        then. Strict mode is the provider’s, and not every model has it, so <code>parse_output</code> checks each
-        answer. One that fails goes back to the model as a <strong>notice</strong>, an entry the runtime adds in a role
-        of its own and sends as a user message, saying what is wrong. In <code>examples/13_output.py</code> the
-        scripted model needs three answers:</p>
-      ${cookbookRun()}
-      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
 }

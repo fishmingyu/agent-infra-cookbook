@@ -220,11 +220,19 @@ export function explain(index, question) {
   const parts = Object.entries(result.parts[target]);
   const sum = parts.map(([, r]) => `1 / (60 + ${r})`).join(" + ");
   const from = parts.map(([name, r]) => `${name === "bm25" ? "BM25" : "vectors"} ${ordinal(r)}`).join(", ");
-  const gained = index === "contextual"
-    ? shared(question, chunk.context).filter((word) => !words(chunk.text).includes(word)) : [];
-  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${gained.length
-    ? ` Its context gives it ${quoted(gained)}, which the passage alone lacks.` : ""}`;
+  // What a passage's context adds: where Hybrid already ranks the answer as high, only words such as "is" and "a",
+  // so the sentence sends the reader to the mileage question, where the context finds what no other index does;
+  // else the question's words the context gives it, past those small ones.
+  const without = preset && index === "contextual" ? search("hybrid", question).ranks[target] : null;
+  const gained = index === "contextual" ? shared(question, chunk.context)
+    .filter((word) => !words(chunk.text).includes(word) && !SMALL.includes(word)) : [];
+  const after = without && without <= rank
+    ? " Hybrid ranks it as high without the context: the mileage question shows what a context adds."
+    : gained.length ? ` Its context gives it ${quoted(gained)}, which the passage alone lacks.` : "";
+  return `${lead}: ${sum} = **${score(index, result.scores[target])}**, from ${from}.${after}`;
 }
+const SMALL = ["a", "an", "and", "are", "do", "for", "how", "i", "in", "is", "it", "of", "on", "or", "the", "to", "what",
+  "when"];
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
