@@ -740,7 +740,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           [col.M + W, row.a + H / 2],
           [col.R - 2, row.a + H / 2],
         ],
-        "selects from",
+        "builds from",
         { x: (col.M + W + col.R) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
       )] : []),
       // Its names stand on the line of the loop's "execute", clear of the model client's tabs.

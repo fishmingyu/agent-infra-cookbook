@@ -380,9 +380,10 @@ const LEAD = {
       // What the panel's raw lines are, before the panel shows them.
       { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply." },
       // The panel under it streams a different reply, which ends in a call of the add tool (stream-replay.mjs), so the
-      // reader is told what to watch: the pane fills with the call as it arrives, but the Loop gets it only at the end.
-      { text: "Below is another reply, text and then an **add** tool call. The text reaches the Loop at once; the "
-          + "call waits in the Model Client until **Tool call** reads Ready to run." },
+      // reader is told what to watch: Response shows what the Model Client has gathered, the call's pieces too, but
+      // the Loop gets the call only at the end.
+      { text: "Below, **Response** fills as the Model Client gathers another reply, text and then a call. The Loop "
+          + "gets the text at once, the call only when **Tool call** reads Ready to run." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. At its end, after its
@@ -412,8 +413,9 @@ const LEAD = {
           ["Dedupe table", "the ID of each request it ran, saved with the work", "finds the ID and runs nothing"],
           ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
         note: "Stripe keeps each key’s first result, 500 errors included, for at least 24 hours. "
-          + "[Durable Execution](#/lesson/durable/0) keeps such a table for your messages: one sent again under a "
-          + "message ID it has seen runs once. The chapter, under Go deeper, writes the third way out in SQL.",
+          + "[Durable Execution](#/lesson/durable/0) keeps such a table for messages sent to an agent: one sent "
+          + "again under a message ID it has seen starts no second run. The chapter, under Go deeper, writes the "
+          + "third way out in SQL.",
       },
     ],
   },
@@ -564,8 +566,8 @@ const LEAD = {
       },
       // One line names what each index scores, before the sections that take them in turn and the demo, which has a
       // tab for each; a second says what an embedder is, which the vectors' section and the demo lean on.
-      { text: "**BM25** scores the words a passage shares with a question, **Vectors** its meaning. **Hybrid** adds "
-          + "both rankings; **Contextual** does too, over passages a model gave a line of context." },
+      { text: "**BM25** scores the words a passage shares with a question, **Vectors** its meaning. **Hybrid** merges "
+          + "the two rankings; **Contextual** does too, over passages a model added context to." },
       { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
           + "angle between two says how alike they are, 1 at most." },
     ],
@@ -625,9 +627,9 @@ const LEAD = {
         text: "The key **deadline** was saved with Friday, then with Monday. If a delete removed the Monday save, Friday would be found again, so a delete is **a new save** that hides the key.",
       },
       // The week of examples/19_retrieval.py, which the figure under it draws: the second language save replaces the
-      // first and then ends, so Python is not found again, and the delete the section above explains.
-      { text: "In the week below, Wednesday’s save of **Rust examples through Thursday** replaces the Python one, so from "
-          + "Friday no language is found. The deadline is **deleted** on Saturday." },
+      // first and then ends, so Python is not found again. The figure marks the delete the section above explains.
+      { text: "In the week below, **Use Rust examples** is saved on Wednesday to hold through Thursday. It replaces "
+          + "the Python save, so once it **expires** on Friday no language is found." },
     ],
   },
   skills: {
@@ -1564,7 +1566,8 @@ const LEAD = {
         title: "Compaction",
         sub: "A summary is sent in place of the oldest turns",
         text: "A **turn** is a message of yours and all that answers it. In **compaction**, Context has the model summarize the oldest, and Session adds the summary at its end.",
-        note: "Session stores the summary as one entry, a **marker**. **Session still holds every message.**",
+        note: "Session stores the summary as one entry with a role of its own, `compaction`: a **marker** the next "
+          + "requests start from. **Session still holds every message.**",
         figure: sides(
           ["Every request", map([[0, 0, part("context", "Context")], [1, 0, part("client", "Model Client")], [0, 1, part("session", "Session")]],
             [{ from: [0, 1], to: [0, 0], there: "messages" }, { from: [0, 0], to: [1, 0], there: "request" }])],
@@ -1576,7 +1579,8 @@ const LEAD = {
     after: [
       // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
       // itself for kept turns, less than the run's one turn, so unlike the figure's request it keeps no turn.
-      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window is so small that even its one turn is summarized, so the model is sent **1 message**." },
+      { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window "
+          + "cannot keep even its one turn, so the next request is **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.

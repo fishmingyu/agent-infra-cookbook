@@ -205,11 +205,11 @@ export const lessonDiagrams = {
         }, { time: 0 }),
         frame("The 429 carries **retry-after: 2**, so the client waits **exactly 2 s**, as the server asks.", {
           "attempt-1": state("429", "bad"), "wait-retry-after": state("2 s"),
-        }, { time: 1, during: "The API answers **attempt 1** with a 429.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
-      stage("Backoff",
+        }, { time: 1, during: "The API answers **attempt 1** with a 429.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] }),
         frame("The client sends **attempt 2**: the same request, byte for byte.", {
           "wait-retry-after": state("2 s", "quiet"), "attempt-2": state(""),
-        }, { time: 3, during: "The client **waits 2 s**." }),
+        }, { time: 3, during: "The client **waits 2 s**." })),
+      stage("Backoff",
         frame("A **503** names no wait, so the client backs off: **1 s** for the second retry, less up to a quarter at random.", {
           "attempt-2": state("503", "bad"), "wait-backoff": state("≤1 s"),
         }, { time: 4, during: "The API answers **attempt 2** with a 503.", transfers: [move("attempt-2", "wait-backoff", "503")] }),

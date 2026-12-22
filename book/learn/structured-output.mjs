@@ -468,8 +468,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes (strict mode), by Tools when the answer is a tool
-          call, and in this runtime by a check of every answer</p></div>
+        <p class="so-subtitle">At the provider as the model writes (strict mode), in Claude Code by checking a tool
+          call, and in this runtime by checking every answer</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
@@ -484,9 +484,8 @@ export function structuredOutputMarkup() {
         <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
         <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
-        Code checks the call. This runtime has no such tool. The figure names Claude Code’s parts as these lessons
-        do, and shows Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in
-        <code>input</code>.</p>
+        Code checks the call. This runtime has no such tool. The figure draws Claude Code with this book’s parts, in
+        Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in <code>input</code>.</p>
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>

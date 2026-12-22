@@ -222,11 +222,11 @@ function resource(block, id, share = 0) {
     case "sketch":
       return sketchMarkup(block);
     // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends. Their sizes are
-    // the book's, not an example's, and the `note` under them says so.
+    // the book's, not an example's, and the `note` under them says so. `text` is a paragraph or a list of them.
     case "context":
       return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
-        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}${requestBars(block.groups, block.legend)}${
-        block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
+        ${[block.text ?? []].flat().map((one) => `<p>${emphasis(one)}</p>`).join("")}${
+        requestBars(block.groups, block.legend)}${block.note ? `<p class="lead-note">${emphasis(block.note)}</p>` : ""}</section>`;
   }
 }
 
