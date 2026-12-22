@@ -392,6 +392,8 @@ const capabilities = {
 // the model reads the module, its edit is refused, and it writes plan.md. Ada approves the plan and the
 // application starts the next run in build mode, on the same session; nothing else in the picture changes, and the
 // same edit goes through, once that run has read plan.md back.
+// The first result and the refusal stop past Permissions on their way back, to show its rules are for calls; each
+// later result goes straight to Loop, in the frame where the model reads it.
 // A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
 const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
 const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
@@ -500,8 +502,7 @@ const planMode = {
           planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
         { caption: "Tools answers that it created plan.md.", created: { show: true }, planFile: { is: "" },
           active: [] },
-        { caption: "The result goes back to Loop, which hands it to the model.", ...back("created")[0] },
-        { caption: "The model ends the run with “The plan is in plan.md.”", ...back("created")[1],
+        { caption: "The model reads it and ends the run: “The plan is in plan.md.”", ...back("created")[1],
           planAnswer: { show: true } },
       ],
     },
@@ -526,7 +527,6 @@ const planMode = {
           active: ["read"] },
         { caption: "Its two lines come back: fix total(), and leave reminders() alone.", reread: { show: false },
           planLines: { show: true }, planFile: { is: "" }, active: [] },
-        { caption: "They pass Permissions on their way back to Loop.", ...back("planLines")[0] },
         { caption: "Loop hands the plan to the model, which asks for the edit again.", ...back("planLines")[1],
           ...toGate("rebuild")[0] },
         { caption: "This time Permissions lets the edit pass.", ...toGate("rebuild")[1] },
@@ -537,8 +537,7 @@ const planMode = {
           metrics: { changed: ["plan.md and report_export.py", "ok"] } },
         { caption: "Tools answers that line 2 was replaced.", edited: { show: true }, reportNew: { is: "" },
           active: [] },
-        { caption: "It goes back to Loop, which hands it to the model.", ...back("edited")[0] },
-        { caption: "The model ends the run, saying reminders() is unchanged.", ...back("edited")[1],
+        { caption: "The model reads it and ends the run, saying reminders() is unchanged.", ...back("edited")[1],
           buildAnswer: { show: true } },
       ],
     },
@@ -2277,8 +2276,8 @@ const approvals = {
       frames: [
         { caption: "The run goes on to order 99, whose call was saved at the start.", call99: { is: "is-read" },
           active: [] },
-        { caption: "Only now is its decision saved as pending.", call99: { is: "" }, pending99: { show: true },
-          active: ["save"], metrics: { pending: "1" } },
+        { caption: "Only now is its decision saved as pending: Kim gets one call at a time.", call99: { is: "" },
+          pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
         // As with order 41, the question rests in the Reviewer, and the run pauses on it.
         { caption: "Kim is asked to review order 99.", asked99: { show: true }, active: ["ask"] },
         { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
@@ -2986,8 +2985,8 @@ const workspace = {
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { caption: "Tools looks through every .py file in the workspace.", active: ["read"] },
-        { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
+        { caption: "Tools searches the workspace’s two .py files, the code and its tests.", active: ["read"] },
+        { caption: "One line of report_export.py matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
         { caption: "The match enters Context as the result: 1 of the file’s 15 lines.", found: { at: ctxRow(1) },
           active: ["result"], metrics: { seen: "1 of 15" } },
@@ -3262,7 +3261,7 @@ const commands = {
     {
       name: "Saved whole",
       frames: [
-        { caption: "All 2,000,000 bytes are saved in the file the marker names.", saved: { show: true },
+        { caption: "Tools itself saves all 2,000,000 bytes in the file the marker names.", saved: { show: true },
           active: [] },
         { caption: "The model searches that file for a row from the middle.", result2end: { show: false },
           ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
@@ -3377,7 +3376,7 @@ const checkpoints = {
       frames: [
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
-          metrics: { copies: "1 copy, 1 new file" } },
+          metrics: { copies: "1 copy; notes.md noted as new" } },
         { caption: "Only then does the write go on to the workspace.", ask3: { at: inWorkspace }, active: ["write"] },
         { caption: "The workspace now holds notes.md, a file it did not have.", ask3: { show: false },
           notes: { show: true }, active: [] },

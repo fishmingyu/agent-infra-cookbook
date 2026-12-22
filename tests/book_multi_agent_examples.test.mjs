@@ -340,15 +340,18 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   assert.equal(metricText(atEnd("Build"), "changed"), "plan.md and report_export.py ok");
   assert.match(printed, /^total\(\) now: return sum\(expense\["amount"\] for expense in expenses\)$/m);
   // Each run ends on its answer, drawn as a pill in the frame that says so: the example's words, the second's from
-  // its end. The plan run's answer goes once the next run starts.
+  // its end. That frame also brings the last result back to Loop, so no frame only carries it. The plan run's answer
+  // goes once the next run starts.
   const answers = Object.fromEntries(lines(printed).map((line) => line.match(/^(plan|build) +answer: (.+)$/))
     .filter(Boolean).map(([, mode, text]) => [mode, text]));
   assert.equal(words("planAnswer"), `“${answers.plan}”`);
   assert.ok(answers.build.endsWith(words("buildAnswer").replace(/^“… /, "").replace(/”$/, "")));
   for (const [name, key] of [["Write the plan", "planAnswer"], ["Build", "buildAnswer"]]) {
     const ended = atEnd(name);
-    assert.match(ended.caption, /^The model ends the run/);
+    assert.match(ended.caption, /^The model reads it and ends the run/);
     assert.ok(ended.things[key].show && !states[states.indexOf(ended) - 1].things[key].show, name);
+    const result = name === "Build" ? "edited" : "created";
+    assert.ok(!ended.things[result].show && states[states.indexOf(ended) - 1].things[result].show, name);
   }
   assert.ok(!atEnd("Approve").things.planAnswer.show);
   // Tools' answer to write_file, as files.py words it, is the pill and the sentence of the same frame.
@@ -375,7 +378,7 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   // Two kinds of plan, each said before its figure: the app's list of checked steps above the table, and, between the
   // two figures, the model's own plan.md, which the one rule keeps to itself until a person approves. The subtitle
   // says the app checks the steps; it never says the model's plan is verified.
-  assert.match(leadSections("planning")[0].text, /\*\*tool steps\*\* fixed by the app/);
+  assert.match(leadSections("planning")[0].text, /\*\*tool steps\*\* the app sets before the run/);
   const twoModes = lesson.resources.find((block) => block.kind === "terms");
   assert.match(twoModes.text, /the plan is \*\*the model’s own\*\*/);
   assert.deepEqual(twoModes.items.map(([name]) => name), ["Plan mode", "Build mode"]);

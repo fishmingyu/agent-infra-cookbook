@@ -175,18 +175,28 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
 });
 
 test("the lesson opens on the parts of an always-on agent, and sets the article's parts beside this runtime's", () => {
-  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, and the
-  // answer on_run hands the application.
+  // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, what woke
+  // the agent, which the runner stores in the Session itself, and the answer on_run hands the application. The clock
+  // is the runner's own, so the opening says "its hourly tick" and draws no clock apart from it.
   const [opening] = leadSections("always-on");
-  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "App"])
+  for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
-  for (const name of ["put()", "tick, hourly", "one turn", "what woke it", "history", "answer, on_run"])
+  assert.ok(!opening.figure.includes("Clock</span>"));
+  assert.match(opening.text, /^\*\*AlwaysOn\*\*, the runtime’s runner, sleeps until .* or its hourly tick wakes it\./);
+  for (const name of ["put()", "one turn", "what woke it", "history", "answer, on_run"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
+  // The wire that says what woke the agent leaves AlwaysOn, down from its middle and across into the Session: the
+  // one way down in the wide block starts under AlwaysOn, the block's second part.
+  const wide = opening.figure.match(/<svg class="is-wide"[^>]*><path d="([^"]+)"/)[1];
+  const middle = (1 * (148 + 100) + 74), under = 44 + 6;
+  assert.ok(wide.includes(`M${middle} ${under}V`), wide);
   // The figure says no word the page has not said yet: a notice is defined in the terms under it.
   assert.ok(!/notice/.test(opening.figure + opening.text), "the opening names no notice before the terms define it");
   const source = read("agent/ext/long_running/always_on.py");
   assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
   assert.ok(source.includes("self.on_run(record)"));
+  assert.ok(source.includes("self.session.add_items([*entries, *told, *news])"));
+  assert.match(source, /clock: Callable\[\[\], float\] = time\.monotonic/);
   // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults. The page keeps
   // "inbox" for where a child's answer waits and "worker" for a process that runs a harness, so the article's inbox
   // and its worker are a queue and its one reader. It stands after the idea to keep, under a sentence that names the

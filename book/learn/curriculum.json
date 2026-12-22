@@ -4384,6 +4384,12 @@
       },
       "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
+      "moreExamples": [
+        {
+          "example": "uv run python -m examples.72_plan_mode",
+          "note": "Plan mode, as “One Rule, Two Modes” plays: only plan.md is written until Ada approves"
+        }
+      ],
       "reading": [
         {
           "source": "Claude Code",
@@ -4474,7 +4480,7 @@
       "concepts": [
         {
           "title": "At most once, or at least once",
-          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**. It runs again after a restart only if it was marked safe when its call was saved and still is, and never more than max_attempts times, 3 by default. **Exactly once** is the order system’s to give, through the operation ID."
+          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**. After a restart it runs again only if it was marked safe when its call was saved and is still marked safe now. It runs at most max_attempts times in all, 3 by default. **Exactly once** is the order system’s to give, through the operation ID."
         },
         {
           "title": "Your message has an ID too",
@@ -4886,7 +4892,7 @@
       },
       "doc": "docs/reference/interactive-inputs.md",
       "example": "uv run python -m examples.38_interactive_inputs",
-      "exampleAbout": "Offline: the run stops once your first message is in the conversation, before any request, and starts again from what was saved. While the sources are read, a steering message and a follow-up are queued, and each joins a request of its own.",
+      "exampleAbout": "Offline: while the sources are read, a steering message and a follow-up are queued, and each joins a request of its own. Before that, the example stops the run once your first message is saved, then reopens the journal and goes on: the message is neither lost nor sent twice, as “The queue is a journal” says below.",
       "reading": [
         {
           "source": "Pi",
@@ -5524,7 +5530,7 @@
       "concepts": [
         {
           "title": "Commands write the workspace",
-          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could show commands the workspace with the layer’s copies on top, as **overlayfs** does; this one does not."
+          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. To show commands the layer’s copies too, a sandbox would have to lay them over the workspace, as Linux’s overlayfs can; the runtime’s sandboxes do not."
         },
         {
           "title": "A commit checks first",
