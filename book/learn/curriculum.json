@@ -4949,7 +4949,7 @@
       "concepts": [
         {
           "title": "A child that finishes mid-turn",
-          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still arrives afterward, but the inbox is empty by then, so AlwaysOn **starts no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
+          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn **starts no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
         },
         {
           "title": "Kept in memory",
