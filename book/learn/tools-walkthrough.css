@@ -212,9 +212,12 @@
    lesson diagram, a flow and a walkthrough, keeps its foot, the sentence over the controls, at the screen's foot
    while any of it shows, the two as one: the scene passes under them, fading into the sentence's ground as it goes.
    On a phone the foot holds the sentence and the transport's one row: the track and the stages' names under it hang
-   past the screen's foot (`--foot-hung`), so the frame keeps the room. At rest, where the figure's foot is on the
-   screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds its sentence
-   over its controls, and a film, which has no sentence, holds its transport. */
+   past the screen's foot (`--foot-hung`, set on the foot), so the frame keeps the room. At rest, where the figure's
+   foot is on the screen, it stands where it always does, whole. Structured Output's foot is its caption, which holds
+   its sentence over its controls, and a film, which has no sentence, holds its transport. Neither length the foot is
+   held by is inherited, so measuring it restyles nothing in the scene. */
+@property --foot-hung { syntax: "*"; inherits: false; }
+@property --foot-held { syntax: "*"; inherits: false; }
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
   position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
 }

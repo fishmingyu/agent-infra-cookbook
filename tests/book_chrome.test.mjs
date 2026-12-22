@@ -200,7 +200,9 @@ test("the interface calls a page a lesson, links on in title case with a drawn a
   for (const part of ["Previous lesson", "All lessons", 'data-action="finish"', "Completed", "Next lesson", "Review the course", "is-done"])
     assert.ok(footer.includes(part), part);
   // The first lesson's page is drawn from one template, so every render draws its row again for the progress now.
-  assert.match(app, /if \(route\.id === "request"\) \{[^}]*\.lesson-footer"\)\.outerHTML = lessonFooter\(curriculum\.introduction\)/);
+  assert.match(app,
+    /function requestPage\(main\) \{[^}]*\.lesson-footer"\)\.outerHTML = lessonFooter\(curriculum\.introduction\)/);
+  assert.equal(app.match(/if \(route\.id === "request"\) requestPage\(main\);/g)?.length, 2);
   assert.ok(!app.includes("completion-card") && !app.includes("finishButton"));
   assert.ok(!/completion-(card|symbol|actions)|film-check/.test(learn("styles.css")));
   assert.match(learn("styles.css"), /\.lesson-footer\.is-done \.footer-next \{[^}]*background: var\(--accent-pale\)/);

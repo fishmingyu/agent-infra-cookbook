@@ -97,9 +97,14 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   const timeline = read("timeline.mjs");
   assert.match(timeline, /const hung = tall && phone\.matches && row\n\s+\? footHung\(foot\.getBoundingClientRect\(\)\.bottom, row\.getBoundingClientRect\(\)\.bottom\) : 0;/);
   assert.match(timeline, /const held = foot\.offsetHeight - hung;\n\s+el\.classList\.toggle\("is-tall", tall\);/);
-  assert.match(timeline, new RegExp(String.raw`for \(const \[name, length\] of \[\["--foot-hung", hung\], ` +
-    String.raw`\["--foot-held", held\]\]\)\n\s+if \(el\.style\.getPropertyValue\(name\) !== ` +
-    "`\\$\\{length\\}px`" + String.raw`\) el\.style\.setProperty\(name, `));
+  assert.match(timeline, new RegExp(String.raw`for \(const \[node, name, length\] of ` +
+    String.raw`\[\[foot, "--foot-hung", hung\], ` +
+    String.raw`\[el, "--foot-held", held\]\]\)\n\s+if \(node\.style\.getPropertyValue\(name\) !== ` +
+    "`\\$\\{length\\}px`" + String.raw`\) node\.style\.setProperty\(name, `));
+  // Neither length is inherited, so measuring a figure as it is first laid out restyles no node of its scene.
+  const walkthrough = read("tools-walkthrough.css");
+  for (const name of ["--foot-hung", "--foot-held"])
+    assert.match(walkthrough, new RegExp(`@property ${name} \\{ syntax: "\\*"; inherits: false; \\}`));
   // The figure is first measured as it is first laid out, before it is painted, by the observer of its size.
   assert.match(timeline, /const sizes = new ResizeObserver\(measure\);\n\s+sizes\.observe\(el\);/);
   for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs"])
@@ -443,7 +448,7 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   // The Tools walkthrough's panes, as the four definitions a request sends (R5-12).
   assert.match(read("tools-walkthrough.mjs"), /pane\.dataset\.fade = "y";\n\s+markEdges\(pane\);/);
   // The home map scrolls inside its column on a phone and fades the edge it holds more past, as a figure does (R5-H1).
-  assert.match(read("app.mjs"), /watchEdges\(app\.querySelector\("\.runtime-map > \.engineering-viewport"\), "x"\)/);
+  assert.match(read("app.mjs"), /watchEdges\(main\.querySelector\("\.runtime-map > \.engineering-viewport"\), "x"\)/);
   // A scroll target stops on a line top the box can reach (R5-07).
   assert.equal(snapToLine(90, [8, 27, 46, 65, 84], 66), 65);
 });
@@ -873,7 +878,7 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
     /\.lead-figure\[data-motion="still"\] :is\(\.sf-trip \.sf-there, \.sf-trip \.sf-back\) \{\s+transform:/]) assert.match(css, still);
   // Without motion a piece the picture does not show takes no room, so the frame never scrolls for it.
   assert.match(css, /\.sf-piece:nth-child\(n \+ 4\) \{ display: none; \}/);
-  assert.match(read("app.mjs"), /const \[stills, loops\] = \[fitStills\(app\), restLoops\(app\)\];/);
+  assert.match(read("app.mjs"), /const \[stills, loops\] = \[fitStills\(main\), restLoops\(main\)\];/);
   // A picture scaled before the book's fonts loaded passed its box by a pixel at 820px wide: the scale was worked
   // out from a width the fonts then changed, and from a width rounded to a whole pixel. It fits again once the fonts
   // have loaded, from its width in fractions of a pixel, and the scale is rounded down. A page drawn once they have
@@ -942,14 +947,17 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   assert.match(app, /const seen = \(\{ target, skipped \}\) => \{ if \(!skipped\) drawn\.add\(target\); \};/);
   assert.match(app, /if \(!drawn\.has\(block\)\) block\.removeAttribute\("data-arriving"\);/);
   assert.match(app, raw(String.raw`const arriving = opening && route\.id && route\.id !== previous `,
-    String.raw`\? arrive\(app\.querySelector\("#main"\)\) : \(\) => \{\};`));
+    String.raw`\? arrive\(main\) : \(\) => \{\};`));
   assert.match(app,
     /render\(false, \{ opening: performance\.getEntriesByType\("navigation"\)\[0\]\?\.type === "navigate" \}\);/);
   assert.match(app, /render\(false\);\n\s+window\.scrollTo\(0, scroll\);/);
-  assert.match(read("styles.css"), raw(String.raw`\[data-arriving\] \{\n {2}content-visibility: auto;\n {2}`,
+  const styles = read("styles.css");
+  assert.match(styles, raw(String.raw`\[data-arriving\] \{\n {2}content-visibility: auto;\n {2}`,
     String.raw`contain-intrinsic-block-size: auto 600px;\n {2}overflow-clip-margin: 24px;\n\}`));
   // The sidebar keeps its place before any figure is fitted, so it reads a page no figure has changed.
-  assert.ok(app.indexOf("const place = laidOut(") < app.indexOf("releaseWalk = mountLessonResources(app"));
+  const render = app.slice(app.indexOf("function render("));
+  assert.ok(render.indexOf("const place = laidOut(") < render.indexOf("switchTo(page, topbar)"));
+  assert.ok(render.indexOf("const place = laidOut(") < render.indexOf("mountFigure(main)"));
   // A figure measures itself as it is first laid out: a lesson diagram, a flow's stage, its foot and guides, Agent
   // Swarm's slots, the code card's box and every faded edge. None reads the page as it is mounted.
   const edges = read("edges.mjs");
@@ -967,4 +975,52 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
     assert.doesNotMatch(read(name), /document\.fonts\?\.ready/, name);
     assert.match(read(name), /afterFonts\(/, name);
   }
+  // The system's fonts for a character the book's own lack, as Tracing's ↳, are asked for once the book is idle, in
+  // the code font, so no switch waits on them (it waited 20ms at 1x CPU).
+  assert.match(app, /\(window\.requestIdleCallback \?\? setTimeout\)\(askFallbacks\);/);
+  const text = read("text.mjs");
+  assert.match(text, /probe\.style\.cssText = "position: absolute; visibility: hidden; font: 13px var\(--mono\)";/);
+  assert.match(text, /probe\.textContent = "\\u21b3";/);
+});
+
+test("a switch to another page prepares it out of sight, a part a frame, and shows it whole in one", () => {
+  // The page left stands as it is while the next is parsed, laid out at the window's top under it, unseen, a few of
+  // its blocks a frame until it is whole, then has its figure mounted, then the rest it holds, each part after a frame
+  // of its own, so a still fitted to its box moves nothing as the page shows. At 4x CPU the longest frame of a switch
+  // was 205ms (Agent Swarm), with the page drawn and mounted in one task.
+  const [app, styles] = [read("app.mjs"), read("styles.css")];
+  const raw = (...parts) => new RegExp(parts.join(""));
+  assert.match(app, /const switching = kept && focus && route\.id !== previous;/);
+  assert.match(app, /task = setTimeout\(\(\) => \{\n(?:.*\n)*?\s+if \(parts\[0\]\(\) !== false\) parts\.shift\(\);/);
+  const switching = app.slice(app.indexOf("function switchTo("), app.indexOf("function release("));
+  const order = ["holder.innerHTML = page;", "admit = holdBlocks(main);", "admit();",
+    'main.classList.add("is-staged");', "old.after(main);", "if (admit()) return false;", "mountFigure(main);",
+    "() => { mounted = mountRest(main); },", "preparing = null;", 'app.querySelector(".topbar").outerHTML = topbar;',
+    "old.remove();",
+    'main.classList.remove("is-staged");', 'main.classList.add("is-arriving");',
+    'window.scrollTo({ top: 0, behavior: "instant" });', "main.focus({ preventScroll: true });"];
+  for (const [at, step] of order.entries()) {
+    assert.ok(switching.includes(step), step);
+    if (at) assert.ok(switching.indexOf(order[at - 1]) < switching.indexOf(step), step);
+  }
+  // A switch made meanwhile drops the page being prepared, and the page left cannot complete the next lesson.
+  assert.match(app, /function release\(\) \{\n\s+preparing\?\.\(\);\n\s+preparing = null;/);
+  assert.match(app, /preparing = \(\) => \{ stop\(\); main\?\.remove\(\); \};/);
+  assert.match(app, /action === "finish" && route\.id && !preparing/);
+  // It stands where it will stand, unseen under the page left, which takes every press; it is staged by opacity,
+  // stacking and a clip alone, so its arrival restyles nothing it holds, and the page left is drawn as it was, to the
+  // letter (its text was drawn anew while a page lay under it unclipped). A held block waits its turn, about 400
+  // elements a frame, and every block is laid out before the page shows, so a jump to its foot finds it whole.
+  assert.match(styles, /\.main\.is-staged \{\n {2}position: fixed;\n {2}top: 0;\n {2}left: 0;\n {2}z-index: -1;\n/);
+  assert.match(styles, /z-index: -1;\n {2}opacity: 0;\n {2}clip-path: inset\(0 0 100% 0\);\n\}/);
+  assert.match(styles, /\[data-held\] \{ content-visibility: hidden; \}/);
+  assert.match(app,
+    /function holdBlocks\(main, room = 400\) \{\n\s+const held = \[\.\.\.main\.querySelectorAll\(HELD\)\];/);
+  // Unseen, Structured Output's and Streaming's figures are held part by part too.
+  assert.match(app, raw(String.raw`const HELD = \`\$\{BLOCKS\}, #main > \.lesson-body > \.lesson-primary > `,
+    String.raw`:is\(\.so-lesson, \.stream-replay\) > \*\`;`));
+  assert.match(app, /if \(used && used \+ size > room\) break;/);
+  // The lengths an edge's fade is drawn with are the box's own, so marking a box that scrolls restyles nothing in it.
+  for (const name of ["--fade-in", "--fade-out", "--more-above", "--more-below", "--more-left", "--more-right"])
+    assert.match(styles, new RegExp(`@property ${name} \\{ syntax: "\\*"; inherits: false; \\}`), name);
 });
