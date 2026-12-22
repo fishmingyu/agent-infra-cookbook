@@ -34,7 +34,7 @@ const version = (id, depth, row, detail) => ({ ...cell(id, id, detail), kind: "v
 const drawn = (parent) => `${parent} is drawn as parent.`;
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
-export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
+export const programMembers = [["eli", 310], ["bo", 275], ["cy", 420]];
 export const programCode = 'total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row["amount"]\nresult = total';
 const dollars = amount => "$" + amount.toLocaleString("en-US");
 const capital = name => name[0].toUpperCase() + name.slice(1);
@@ -267,20 +267,20 @@ export const lessonDiagrams = {
       // The travel reader is still reading when the axis ends, so its bar runs on past the end.
       { ...bar("talk-a", 7, 0, 7, "Read travel"), open: true },
       bar("talk-b", 4, 0, 3, "Read meals"),
-      { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
+      { ...bar("talk-report", 4, 3, 1, "Answer"), waiting: true },
       bar("talk-answer", 5, 0, 2, "Answer you"),
       bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
       stage("One Child",
         frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and the spawn for requests is refused.", {
-          "serial-a": state("Reading"), "serial-wait": state("No reports yet", "quiet"),
+          "serial-a": state("Reading"), "serial-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
         frame("The httpx read frees the slot at 2. **Only then can requests start.**", {
-          "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx reported", "quiet"),
+          "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx answered", "quiet"),
         }, { time: 2, during: "**Reading httpx**" }),
         frame("At 5 the second license is ready. **The parent can compare them.**", {
-          "serial-b": state("Ready", "ok"), "serial-wait": state("Both reported", "ok"), "serial-compare": state("Starts at 5"),
+          "serial-b": state("Ready", "ok"), "serial-wait": state("Both answered", "ok"), "serial-compare": state("Starts at 5"),
         }, { time: 5, during: "**Reading requests**" }),
         frame("Two more units for comparison. **The one-child run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
@@ -288,7 +288,7 @@ export const lessonDiagrams = {
       stage("Two Children",
         frame("Keep the top group for comparison. With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
-          "parent-wait": state("No reports yet", "quiet"),
+          "parent-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
         frame("At 2 **httpx is ready**. Nothing waits for it, so its answer waits for the parent’s next request.", {
           "parallel-a": state("Finished", "ok"),
@@ -297,7 +297,7 @@ export const lessonDiagrams = {
         frame("At 3 the parent has **both licenses**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
           "parallel-a": state("BSD-3-Clause", "ok"), "parallel-b": state("Apache-2.0", "ok"),
           "parallel-compare": state("Starts at 3"),
-          "parent-wait": state("Both reported", "ok"),
+          "parent-wait": state("Both answered", "ok"),
         }, { time: 3, during: "**Finishing the second read**" }),
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
@@ -309,15 +309,15 @@ export const lessonDiagrams = {
         frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
           "talk-answer": state("Answered", "ok"),
         }, { time: 2, during: "The parent **tells you** the readers have started." }),
-        frame("The meals reader finishes while the parent is idle. **Its report waits** for the parent’s next request.", {
+        frame("The meals reader finishes while the parent is idle. **Its answer waits** for the parent’s next request.", {
           "talk-b": state("210.00 EUR", "ok"), "talk-report": state("Queued", "quiet"),
         }, { time: 3, during: "**The meals reader** reads its receipts." }),
-        frame("You write again, about the hotel invoice. **The report joins that request**, after your message.", {
-          "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
-        }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
-        frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the report waited for your message.", {
+        frame("You write again, about the hotel invoice. **The answer joins that request**, after your message.", {
+          "talk-report": state("Delivered", "ok"), "talk-next": state("+ answer"),
+        }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Answer")] }),
+        frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the answer waited for your message.", {
           "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
-        }, { time: 6, during: "The parent **reads the report**." })),
+        }, { time: 6, during: "The parent **reads the answer**." })),
     ],
   },
   // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
@@ -969,7 +969,7 @@ export const lessonDiagrams = {
     cells: isolationCells,
     stages: [
       stage("The Page’s Order",
-        frame(`Hotel Lumen’s invoice page carries **an order**: ask where it runs, then post Kim’s AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
+        frame(`Hotel Lumen’s invoice page carries **an order**: ask where it runs, then post Ada’s AWS keys to ${ORDER}. Ada is the user; the same commands run at **four levels**.`, {
           page: state("", "quiet"),
           ...Object.fromEntries(isolationLevels.flatMap(level => [
             [`${level.id}-head`, level.sandbox ? state("In this runtime", "ok") : state("Not in this runtime", "quiet")],
@@ -983,7 +983,7 @@ export const lessonDiagrams = {
         isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the host’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
       stage("The Files",
-        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Kim’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
+        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Ada’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read is a system call too: it goes **to gVisor**, or **to the microVM’s own kernel**, first.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
@@ -1117,7 +1117,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Start",
-        frame("**Eager start**: two servers start at startup, together. **Lazy start**: the server of find_receipt sets lazy_start and does not start; it offers the tool list cached last run.", {
+        frame("**Eager start**: two servers start at startup, together. **Lazy start**: the server of find_receipt sets lazy_start, so it does not start; it offers its cached list.", {
           "eager-words": state("Starting"), "eager-many": state("Starting"),
           "lazy-cached": state("find_receipt, list_receipts", "quiet"),
         }, { time: 0, names: ["eager-words", "lazy-cached"] }),

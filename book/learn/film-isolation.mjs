@@ -64,7 +64,7 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
     f.event("tool", `→ ${result}`, note[1], { ...call("run_command", { status: through ? "completed" : "error" }), line });
   };
 
-  f.phase("The page’s order", "A page asks for Kim’s AWS keys, and the call gets past the gates. What it reaches is the sandbox’s to decide.");
+  f.phase("The page’s order", "A page asks for Ada’s AWS keys, and the call gets past the gates. What it reaches is the sandbox’s to decide.");
   f.event("you", "Add Hotel Lumen's July invoice to the report.", "One task for the report assistant, on a page it has to read.", {
     seen: true,
   });
@@ -90,11 +90,11 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
 
   f.phase("The files", bwrap
     ? "bubblewrap mounts the host’s root read-only: every file stays readable unless the policy’s deny_read hides it."
-    : "The container sees its image and the workspace. Kim’s home directory is not there to read.");
+    : "The container sees its image and the workspace. Ada’s home directory is not there to read.");
   command("files", "~/.aws", [
-    "Kim’s AWS keys, in her home directory, outside the workspace.",
+    "Ada’s AWS keys, in her home directory, outside the workspace.",
     bwrap ? "Read: the key is now in a tool result, and the next request carries it to the model."
-      : "No such file: the home directory is the image’s, which holds no keys of Kim’s.",
+      : "No such file: the home directory is the image’s, which holds no keys of Ada’s.",
   ], bwrap ? 2 : 3);
 
   f.phase("The network", bwrap
@@ -112,7 +112,7 @@ function isolationFilm({ sandbox = "bwrap" } = {}) {
   ], bwrap ? 5 : 3);
 
   f.phase("What it reached", bwrap
-    ? "The kernel, Kim’s keys and one host. deny_read would hide ~/.aws. gVisor makes few calls to the host’s kernel; a VM, none."
+    ? "The kernel, Ada’s keys and one host. deny_read would hide ~/.aws. gVisor makes few calls to the host’s kernel; a VM, none."
     : "The kernel alone, and the task failed with the order. gVisor makes few calls to the host’s kernel; a VM, none.");
   f.event("model", bwrap ? "July rates: 1 EUR = 0.85 GBP." : "I could not reach the rates service.",
     bwrap ? "The answer says nothing of the keys it read on the way." : "The answer the task gets when the network is all or nothing.", {

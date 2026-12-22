@@ -152,8 +152,8 @@
 .resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); overflow: visible; }
 .resource-terms dt { font-weight: 600; overflow-wrap: anywhere; }
 .resource-terms dd { margin: 0; overflow-wrap: anywhere; }
-/* The paragraph a list of terms may open with is set as a lead-in's text, 14 over its rules. */
-.resource-terms > p {
+/* The paragraph a list of terms or a specimen may open with is set as a lead-in's text, 14 over its rules. */
+:is(.resource-terms, .resource-specimen) > p {
   max-width: var(--measure); margin: 0 0 14px; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans);
 }
 .resource-pair {

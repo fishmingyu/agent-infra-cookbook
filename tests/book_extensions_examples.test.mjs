@@ -210,12 +210,12 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   assert.match(out, /"content": "4"/);
   assert.ok(figure.includes("&quot;4&quot;") || figure.includes('"4"'));
   // A listed tool still needs approval unless the server is trusted and the tool only reads, as McpServer.tools sets
-  // it. The concept says so in its title. Approval is taught after MCP, so the text links that lesson.
+  // it. The concept says so in its title. Approval is the next lesson, so the text says so and links it.
   assert.match(read("agent/mcp/server.py"), /not \(self\.trusted and read_only\)\)/);
   const [concept, more] = lesson("mcp").concepts;
   assert.equal(concept.title, "A call can ask first");
   assert.match(concept.text,
-    /A call asks first, as \[Approval\]\(#\/lesson\/safety\/0\) shows, unless the application trusts the server and the tool says it only reads\./);
+    /Each call is put to the user before it runs, unless the app \*\*trusts the server\*\* and the tool says it only reads: the next lesson, \[Approval\]\(#\/lesson\/safety\/0\), is that question\./);
   // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
   // concept says so, since the figure draws only tools.
   assert.match(out, /^resource: note:\/\/style /m);
@@ -558,12 +558,11 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   const [, terms, table] = program.resources;
   assert.equal(terms.title, "Code Mode");
   assert.match(terms.text, /^\*\*Code Mode\*\* is Cloudflare’s name, from September 2025, /);
-  // Each source is a link at an address that does not move (a post, the API's docs, an arXiv abstract), and its words
-  // say whose it is and what it holds, as Go deeper's titles do.
-  const SOURCES = ["https://arxiv.org/abs/2402.01030", "https://blog.cloudflare.com/code-mode/", "https://www.anthropic.com/research/code-execution-with-mcp",
-    "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling",
-    "https://www.anthropic.com/research/advanced-tool-use", "https://blog.cloudflare.com/code-mode-mcp/",
-    "https://arxiv.org/abs/2608.06370"];
+  // Three sources, each with what it measured, and the chapter for the rest. Each is a link at an address that does
+  // not move (a post or an arXiv abstract), and its words say whose it is and what it holds, as Go deeper's titles do.
+  assert.match(terms.text, /Three reports measured what it saves; the chapter has more\.$/);
+  const SOURCES = ["https://arxiv.org/abs/2402.01030", "https://www.anthropic.com/research/advanced-tool-use",
+    "https://blog.cloudflare.com/code-mode-mcp/"];
   const link = /^\[([^\]]+)\]\((https:\/\/[^)]+)\)/;
   assert.deepEqual(terms.items.map(([source]) => source.match(link)[2]), SOURCES);
   for (const [source] of terms.items) assert.match(source.match(link)[1], /^[A-Z][\w. ]+: \S+( \S+){2,5}$/, source);
@@ -600,7 +599,7 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
   for (const text of [table.footer[1], program.takeaway])
     assert.ok(text.includes("**judge each result**") && plain(text).includes("call one tool at a time"), text);
   // The page draws every source as a link. Go deeper opens with the post that named Code Mode and the API's own page,
-  // both among the section's sources, then keeps its three pages from other agents.
+  // both among the chapter's sources, then keeps its three pages from other agents.
   const markup = lessonResourcesMarkup(program);
   assert.match(markup, /<section class="resource-terms"><h2>Code Mode<\/h2>\s*<p><strong>Code Mode<\/strong> is /);
   for (const href of [...SOURCES, "https://www.anthropic.com/research/advanced-tool-use",
@@ -608,7 +607,8 @@ test("Programmatic Tools: Code Mode follows the figure, from its sources, set be
     assert.ok(markup.includes(`<a href="${href}" rel="noopener">`), href);
   assert.deepEqual(program.reading.map((item) => item.source),
     ["Cloudflare", "Claude API", "DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
-  for (const { href } of program.reading.slice(0, 2)) assert.ok(SOURCES.includes(href), href);
+  assert.deepEqual(program.reading.slice(0, 2).map(({ href }) => href), ["https://blog.cloudflare.com/code-mode/",
+    "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"]);
   // The chapter has the same section, with every source the page cites.
   const chapter = read(program.doc);
   assert.match(chapter, /^## Code Mode$/m);

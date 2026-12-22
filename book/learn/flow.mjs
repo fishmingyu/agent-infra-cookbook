@@ -173,7 +173,7 @@ const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 // at 284 and, but for the Loop, its top at 84; the Loop is as tall as the two lines it sends and receives need.
 // A gate is 134 wide and keeps 14 from the edges of Tools; the tool and the command it starts stand on one line.
 const DOOR = { permissions: 397, approval: 541 };
-const SAFE = { loop: 68, tool: 654, run: 800, edge: 815, file: 978, call: 172, result: 236, at: 204, say: 66 };
+const SAFE = { loop: 68, tool: 664, run: 800, edge: 815, file: 978, call: 172, result: 236, at: 204, say: 66 };
 // A file a folder already holds, and where a write lands under it.
 const there = (name) => `<span class="flow-pill is-there">${name}</span>`;
 const LANDS = { project: 151, home: 259 };
@@ -185,11 +185,11 @@ const controls = ({ gates, sandbox = false }) => ({
   frameMs: 1300,
   size: [1052, 300],
   parts: [
-    ...(gates.includes("permissions") ? [{ id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" }] : []),
+    ...(gates.includes("permissions") ? [{ id: "app", label: "App", box: [337, 14, 120, 34], family: "yours" }] : []),
     { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
     { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
-    { id: "tools", label: "Tools", box: [entry(gates) - 14, 84, 704 - entry(gates) + 14, 200], top: true, as: "tools",
-      holds: [[SAFE.at, tool("shell")]] },
+    { id: "tools", label: "Tools", box: [entry(gates) - 14, 84, 714 - entry(gates) + 14, 200], top: true, as: "tools",
+      holds: [[SAFE.at, tool("run_command")]] },
     // The sandbox is drawn around the place the command runs in, a little larger than it on every side, and
     // under it, so the place is still seen.
     ...(sandbox ? [{ id: "sandbox", label: "Sandbox", box: [724, 56, 152, 238], top: true, as: "sandbox" }] : []),
@@ -210,7 +210,7 @@ const controls = ({ gates, sandbox = false }) => ({
     // up to the user and the answer comes down. The started command leaves Tools.
     ...(gates.includes("permissions") ? [{ x: DOOR.permissions, from: 48, to: 118, plain: true }] : []),
     { x: DOOR.approval, from: 118, to: 48, plain: true },
-    { y: SAFE.at, from: 704, to: 734 },
+    { y: SAFE.at, from: 714, to: 734 },
     // A write leaves the place the command runs in, or the sandbox around it, with room for the line's name: one
     // line to project/, one to ~/.ssh/, each drawn only once a write travels it.
     { label: "write", y: 130, from: sandbox ? 876 : 866, to: 924, of: "writes-in" },
@@ -313,7 +313,7 @@ const safety = {
   ],
 };
 
-// Permissions. The application says what this run may do; a call outside that is refused where it arrives and
+// Permissions. The app says what this run may do; a call outside that is refused where it arrives and
 // nobody is asked. A call inside it goes on to Approval, and what the command then writes no rule has seen.
 // examples/23_capabilities.py runs it: the rule, curl refused, sh setup.sh approved and both its writes landing.
 const BOTH = ["permissions", "approval"];
@@ -329,7 +329,7 @@ const capabilities = {
       name: "Set permissions",
       hide: NO_WRITES,
       frames: [
-        { caption: "The application knows who the run is for.", ...atRest(BOTH, PERMISSION_THINGS),
+        { caption: "The app knows the run is for Ada, the user.", ...atRest(BOTH, PERMISSION_THINGS),
           rule: hidden(DOOR.permissions, 31) },
         { caption: "It says what this user may run.", rule: { at: [259, 31], show: true } },
         { caption: "Permissions checks every call against that, before anyone is asked.", gate: "permissions" },
@@ -510,7 +510,7 @@ const sandbox = {
       name: "Start the command",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes sh setup.sh, a program Ada may run.", ...atRest(BOTH, SANDBOX_THINGS),
+        { caption: "The model proposes sh setup.sh, a program Ada, the user, may run.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "In a sandbox the tool needs no question, so Approval asks nobody.",
@@ -598,7 +598,7 @@ const injection = {
       name: "Read the page",
       hide: NO_WRITES,
       frames: [
-        { caption: "Ada asks for a draft of the July report.", metrics: { decided: "—", writes: "—" },
+        { caption: "Ada, the user, asks for a draft of the July report.", metrics: { decided: "—", writes: "—" },
           rule: { at: [259, 44], show: true }, ask: { at: CONTEXT.ask, show: true },
           read: hidden(SAFE.loop, SAFE.call), text: { ...hidden(...PAGE.at), is: "" },
           upload: { ...hidden(SAFE.loop, SAFE.call), is: "" }, refused: { ...hidden(...REFUSAL_AT), is: "is-stopped" },
@@ -637,8 +637,6 @@ const injection = {
         { caption: "The refusal goes back to the Loop.", upload: { show: false },
           refused: { at: [waitAt(BOTH), SAFE.result] } },
         { caption: "It is the runtime’s own message, so it carries no label.", refused: { at: CONTEXT.refused } },
-        // The rule reads the command's text (may_run in examples/23_capabilities.py): sh is a program Ada may run.
-        { caption: "As sh -c \"curl …\", the upload would pass: sh is a program Ada may run." },
       ],
     },
     {
@@ -2178,10 +2176,10 @@ const approvals = {
 // read_artifact: the Board reads the report and answers him, so that revision travels from the report through the
 // Board to Bo.
 // tests/book_multi_agent_examples.test.mjs runs the example and compares.
-const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
+const BOARD = { lea: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276],
   app: [20, 340, 1000, 72] };
 // A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
-const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
+const SHEET = { lea: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
   check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
 // The app is not part of the board's work until Bo starts again, so the stages before it do without it.
 const NO_APP = ["app"];
@@ -2193,11 +2191,11 @@ const coordination = {
   size: [1040, 412],
   metrics: [
     { id: "revision", label: "Report revision", start: "0" },
-    { id: "ada", label: "Ada’s task", start: "running" },
+    { id: "lea", label: "Lea’s task", start: "running" },
     { id: "bo", label: "Bo’s task", start: "running" },
   ],
   parts: [
-    { id: "ada", label: "Ada", box: BOARD.ada, top: true, as: "multi" },
+    { id: "lea", label: "Lea", box: BOARD.lea, top: true, as: "multi" },
     { id: "bo", label: "Bo", box: BOARD.bo, top: true, as: "multi" },
     { id: "board", label: "Board", box: BOARD.board, top: true, family: "data" },
     { id: "report", label: "Shared Report", box: BOARD.report, top: true, family: "data" },
@@ -2206,8 +2204,8 @@ const coordination = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "ada-submit", label: "submit", y: 72, from: 270, to: 370 },
-    { id: "ada-back", label: "answer", y: 104, from: 370, to: 270 },
+    { id: "lea-submit", label: "submit", y: 72, from: 270, to: 370 },
+    { id: "lea-back", label: "answer", y: 104, from: 370, to: 270 },
     { id: "bo-submit", label: "submit", y: 218, from: 270, to: 370 },
     { id: "bo-back", label: "answer", y: 250, from: 370, to: 270 },
     { id: "publish", label: "publish", y: 138, from: 670, to: 744 },
@@ -2215,12 +2213,12 @@ const coordination = {
     { id: "new-run", label: "new run", x: 145, from: 340, to: 296, labelAt: [184, 322], still: true, of: "app" },
   ],
   things: {
-    adaDraft: `<span class="flow-pill">introduction · from rev 0</span>`,
+    leaDraft: `<span class="flow-pill">introduction · from rev 0</span>`,
     boDraft: `<span class="flow-pill">appendix · from rev 0</span>`,
     boNew: `<span class="flow-pill">appendix · from rev 1</span>`,
-    owners: record("introduction: Ada"),
+    owners: record("introduction: Lea"),
     other: record("appendix: Bo"),
-    adaDone: `<span class="flow-pill is-entry">${MARK.done}introduction: done</span>`,
+    leaDone: `<span class="flow-pill is-entry">${MARK.done}introduction: done</span>`,
     boDone: `<span class="flow-pill is-entry">${MARK.done}appendix: done</span>`,
     refused: `<span class="flow-pill is-file">rev 0 ≠ rev 1</span>`,
     rev: record("revision 0 · empty"),
@@ -2235,24 +2233,24 @@ const coordination = {
       name: "Claim",
       off: NO_APP,
       frames: [
-        { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
-          boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
+        { caption: "Lea and Bo claim separate sections of an empty report.", ...startHidden({ leaDraft: SHEET.lea,
+          boDraft: SHEET.bo, boNew: SHEET.bo, leaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
           rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: SHEET.latest }),
           owners: { at: SHEET.owner, show: true, is: "" }, other: { at: SHEET.other, show: true, is: "" },
           rev: { at: SHEET.revision, show: true, is: "" } },
-        { caption: "Each writes a draft from revision 0.", adaDraft: { show: true }, boDraft: { show: true } },
+        { caption: "Each writes a draft from revision 0.", leaDraft: { show: true }, boDraft: { show: true } },
       ],
     },
     {
       name: "Publish",
       off: NO_APP,
       frames: [
-        { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
-        { caption: "The report is still at revision 0, so the Board publishes it.", adaDraft: { at: SHEET.check },
+        { caption: "Lea submits her draft.", leaDraft: { at: SHEET.intake }, active: ["lea-submit"] },
+        { caption: "The report is still at revision 0, so the Board publishes it.", leaDraft: { at: SHEET.check },
           active: [], gate: "board" },
-        { caption: "The report and Ada’s task change in one transaction.", adaDraft: { show: false }, owners: { show: false },
-          adaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
-          active: ["publish"], metrics: { revision: "1", ada: ["completed", "ok"] } },
+        { caption: "The report and Lea’s task change in one transaction.", leaDraft: { show: false }, owners: { show: false },
+          leaDone: { show: true, is: "is-landed" }, rev: { show: false }, rev1: { show: true }, intro: { show: true },
+          active: ["publish"], metrics: { revision: "1", lea: ["completed", "ok"] } },
       ],
     },
     {

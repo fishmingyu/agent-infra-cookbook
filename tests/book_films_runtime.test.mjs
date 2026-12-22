@@ -319,8 +319,8 @@ test("the code's box shows the line that ran clear of its faded foot, and again 
 test("a Run trace's panel names a call whole or breaks it after its bracket, never inside a name (R5-08)", () => {
   const source = readFileSync(new URL("../book/learn/player.mjs", import.meta.url), "utf8");
   assert.match(source, /<code title="\$\{escape\(event\.label\)\}">\$\{\s+trace \? rowLabel\(event\.label\) : escape\(event\.label\)\}<\/code>/);
-  assert.equal(rowLabel('expense(member="ada") → amount 310'),
-    '<span class="player-call">expense(<wbr>member=&quot;ada&quot;)</span> → amount 310');
+  assert.equal(rowLabel('expense(member="eli") → amount 310'),
+    '<span class="player-call">expense(<wbr>member=&quot;eli&quot;)</span> → amount 310');
   const css = readFileSync(new URL("../book/learn/player.css", import.meta.url), "utf8");
   assert.match(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: break-word;/);
   assert.doesNotMatch(css, /\.player\[data-run-trace\] \.player-now-head code \{[^}]*overflow-wrap: anywhere/);

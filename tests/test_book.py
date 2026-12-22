@@ -339,7 +339,7 @@ def test_the_swarm_lesson_compares_what_the_runtime_does():
                 assert name in names[column], (column, name)
     assert lead["Subagents"][0].startswith("spawn_agent ") and lead["Swarm"][0].startswith("run_swarm ")
     past = [row[0] for row in table["rows"]].index("Past max_running")
-    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Waits its turn."
+    assert lead["Subagents"][past] == "Refused." and lead["Swarm"][past] == "Queued."
     subagents.spawn("worker", "hold")
     with pytest.raises(ValueError, match="already running"):
         subagents.spawn("worker", "another")

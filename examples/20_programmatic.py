@@ -6,7 +6,7 @@ from agent import Agent, ScriptedClient, Tool
 from agent.ext.scale.program import ProgramTools
 from examples._offline import sequence_chat
 
-amounts = {'ada': 310, 'bo': 275, 'cy': 420}
+amounts = {'eli': 310, 'bo': 275, 'cy': 420}
 program = ProgramTools([Tool('members', 'List members', {}, lambda: list(amounts)),
     Tool('expense', 'Get approved expenses', {}, lambda member: {'amount': amounts[member],
                                                                'detail': 'private intermediate'})])

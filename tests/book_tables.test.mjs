@@ -33,7 +33,7 @@ test("a row's name written \"Name: detail\" parts at its first \": \" outside a 
   assert.match(markup, /<th scope="row"[^>]*>A shadow git repository<span class="cell-sep">: <\/span><span class="row-detail">Cline<\/span><\/th>/);
   // Code Mode's sources keep their linked names whole.
   const program = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "program"));
-  assert.match(program, /<dt><a href="https:\/\/blog\.cloudflare\.com\/code-mode\/" rel="noopener">Cloudflare: tools as a TypeScript API<\/a>, Sep 2025<\/dt>/);
+  assert.match(program, /<dt><a href="https:\/\/blog\.cloudflare\.com\/code-mode-mcp\/" rel="noopener">Cloudflare: an entire API in two tools<\/a>, Feb 2026<\/dt>/);
 });
 
 test("a cell that opens with a bold span answers first: the span is its lead, the rest its detail", () => {

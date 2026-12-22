@@ -214,7 +214,7 @@ test("the board publishes a draft only against its own revision and keeps a refu
   assert.ok(refused.things.intro.show && !refused.things.appendix.show && refused.things.refused.show);
   assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 1).things.boDraft.at, "the draft is back with Bo");
   const done = frames("coordination").at(-1);
-  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
+  assert.deepEqual([metric(done, "revision"), metric(done, "lea"), metric(done, "bo")], ["2", "completed ok", "completed ok"]);
   assert.ok(done.things.intro.show && done.things.appendix.show && done.things.rev2.show && !done.things.rev1.show);
 });
 

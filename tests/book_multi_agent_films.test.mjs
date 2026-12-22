@@ -129,7 +129,7 @@ test("Handoffs' trace plays examples/52_handoffs.py: each request's role, messag
 test("Agent Coordination's trace plays examples/22_coordination.py: drafts, publications, the refusal and the mail", skip, () => {
   const out = run("22_coordination");
   const film = labels("coordination");
-  for (const worker of ["ada", "bo"]) {
+  for (const worker of ["lea", "bo"]) {
     assert.ok(film.includes(`write_draft("report.md") → drafts/${worker}/report.md`), worker);
     assert.match(out, new RegExp(`^${worker} +write_draft report\\.md: in ${worker}'s own folder$`, "m"));
   }
@@ -144,13 +144,13 @@ test("Agent Coordination's trace plays examples/22_coordination.py: drafts, publ
   // After the refusal Bo reads the newer revision with his own tool, as the example's Bo does.
   assert.ok(film.includes('read_artifact("report") → revision 1 · intro'));
   assert.match(out, /^bo {3}read_artifact report: revision 1: Introduction: /m);
-  // Bo's mail, sent through his own tool; Ada reads it twice, acknowledges it, and her inbox is empty.
+  // Bo's mail, sent through his own tool; Lea reads it twice, acknowledges it, and her inbox is empty.
   const [, to, text] = film.find(label => label.startsWith("send_mail(")).match(/^send_mail\("(\w+)", "(.+)"\)$/);
   assert.match(out, new RegExp(`^bo +send_mail ${to}: mail 1 from bo$`, "m"));
-  assert.equal(lines(out).filter(line => line === `ada  read_mail: mail 1 from bo: ${text}`).length, 2);
+  assert.equal(lines(out).filter(line => line === `lea  read_mail: mail 1 from bo: ${text}`).length, 2);
   assert.ok(film.includes("read_mail() → mail 1 from bo · again → the same"));
   assert.ok(film.includes("ack_mail(1) → read_mail() → nothing"));
-  assert.match(out, /^ada {2}ack_mail 1: mail 1 acknowledged\nada {2}read_mail: nothing$/m);
+  assert.match(out, /^lea {2}ack_mail 1: mail 1 acknowledged\nlea {2}read_mail: nothing$/m);
   // The board bar names each task by the board's own status, and both end completed, as the example's do.
   const statuses = new Set(["merge", "refuse", "unchecked"].flatMap(publish => events("coordination", { publish }).events
     .flatMap(event => event.bars.board.map(segment => segment.label.split(" ")[1]))));
