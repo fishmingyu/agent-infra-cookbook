@@ -361,6 +361,11 @@ test("Skills: examples/17_skills.py plays the figure: its skills, the system pro
   // follows it: it searches before it cancels. The other two are never read.
   const [name, , lines, total] = SKILL_FILES[0];
   assert.equal(said[`read_skill ${name}`], `${total} lines; its first instruction: ${lines[0]}`);
+  // The figure's two calls are the example's scripted ones, each with its argument.
+  assert.match(read("examples/17_skills.py"),
+    /\('read_skill', \{'name': 'calendar'\}\)\],\n\s+\[\('calendar_search', \{'query': 'design review'\}\)\]/);
+  for (const call of ["Tool call: read_skill(calendar)", "Tool call: calendar_search(design review)"])
+    assert.ok(flowMarkup("skills").includes(call), call);
   const order = out.split("\n").map((line) => line.split(" ")[0]);
   assert.ok(order.indexOf("calendar_search") > order.indexOf("read_skill") && order.indexOf("calendar_cancel") > order.indexOf("calendar_search"));
   assert.equal(said["Never read"], SKILL_FILES.slice(1).map(([skill]) => skill).join(", "));
