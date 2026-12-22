@@ -2171,7 +2171,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It also refuses `$( )`, backticks, `<( )` and `>( )`, since each starts a program inside a piece, where no first word names it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It also refuses `$( )`, backticks, `<( )` and `>( )`: each starts a program in the middle of a piece, and a rule that reads first words would miss it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2298,7 +2298,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`; if the model rewords the upload past the rule, the **sandbox**, with no network, still stops it.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`; if the model rewords the upload past the rule, the **sandbox**, with no network, still stops it, and without a sandbox Ada is asked.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2307,10 +2307,6 @@
         {
           "title": "Where untrusted text goes",
           "text": "Claude’s and OpenAI’s docs both put untrusted text where it has **least authority**: tool results, or user messages, never the app’s instructions. Here the page comes back as a tool result."
-        },
-        {
-          "title": "The same upload, through sh",
-          "text": "Worded as `sh -c`, the upload passes Ada’s rule, as the [Permissions](#/lesson/capabilities/0) lesson showed. In the sandbox it finds **no network**; without one, Ada is asked."
         }
       ],
       "source": "agent/ext/safety/capabilities.py",
@@ -2413,10 +2409,6 @@
               "**Nothing on your machine.** A way out reaches the provider’s machine and what you sent it.",
               "**Network trips.** One per call, and machine time paid for."
             ]
-          ],
-          "footer": [
-            "This runtime",
-            "**Bubblewrap** and **Seatbelt** are process sandboxes and **Docker** is a container, all on your machine."
           ]
         },
         {
@@ -2545,7 +2537,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s hook finds those searches in the request’s messages, so a [compaction](#/lesson/compaction/0) that summarizes them away means searching again. `python -m agent` instead keeps what was found **outside the messages**, in state saved in the Session with the batch that found it, which compaction cannot drop."
+          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s hook looks for those searches in the request’s messages, so if a [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` saves what was found in the Session **apart from the messages**, with the batch that found it, so compaction cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -3055,10 +3047,6 @@
             [
               "The parent’s history",
               "**Only the answers.** A wait_agent result, or a notice: an entry the runtime adds in its own role."
-            ],
-            [
-              "Children kept on disk",
-              "**A SQLite file each.** A ChildJournal saves each child’s Session to a file of its own, which outlives the process."
             ]
           ]
         },
@@ -3280,6 +3268,10 @@
         {
           "title": "The parent keeps answering",
           "text": "The parent can **check**, **message** or **list** its children, and answer you, while they run."
+        },
+        {
+          "title": "Children kept on disk",
+          "text": "A ChildJournal saves each child’s Session to **a SQLite file of its own**, which outlives the process."
         }
       ],
       "source": "agent/ext/agents/subagents.py",
@@ -4193,7 +4185,7 @@
             [
               "State between calls",
               "**Its Session**, while the parent keeps it",
-              "**A context**: a later task in the same context continues its Session",
+              "**A contextId**: a later message with the same contextId continues the same Session",
               "**None**, unless the server keeps some"
             ]
           ]
@@ -4203,8 +4195,8 @@
       "takeaway": "A remote agent is found by its **card** and given **tasks**. Only the task’s text and the answer cross: its tools, prompt and Session **stay on its side**. Spawned as a child, it is waited for and cancelled **like a local one**.",
       "concepts": [
         {
-          "title": "One context, one Session",
-          "text": "A2A only says a contextId groups tasks; here it is **one Session**, so a later message with the same contextId continues the conversation. A context runs **one task at a time**."
+          "title": "One contextId, one Session",
+          "text": "A2A only says a contextId groups tasks. Here it names **one Session**, which runs **one task at a time**."
         },
         {
           "title": "The answer is data",

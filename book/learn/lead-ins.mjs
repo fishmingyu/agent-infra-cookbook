@@ -930,8 +930,8 @@ const LEAD = {
       },
       {
         title: "The Board numbers each version",
-        sub: "A shared database of tasks, their owners and the report",
-        text: "The **Board** numbers each report version it accepts, its **revision**, and takes a published section only if the revision it started from is still current: **compare-and-set**.",
+        sub: "A shared database of tasks, each claimed by its owner, and the report",
+        text: "Each report version the **Board** accepts gets a number, its **revision**. A section is taken only if its draft’s revision is still current, which is called **compare-and-set**.",
       },
     ],
   },
