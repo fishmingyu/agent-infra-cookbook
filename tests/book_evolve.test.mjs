@@ -35,7 +35,7 @@ test("the page says what is evolved and how it is scored before anything is evol
   const cells = [...task.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td[^>]*><span>([^<]+)<\/span><\/td><td[^>]*><span>([^<]+)<\/span>/g)]
     .map((match) => match.slice(1));
   const [[, bound], [seed, uploads, score]] = cells;
-  assert.equal(seed, "First fit, the seed");
+  assert.equal(seed, "First fit, the seed: the program the search starts from");
   const share = (over, under) => `${(Math.round(over / under * 1000) / 10).toFixed(1)}%`;
   assert.equal(score, `${bound} ÷ ${uploads} = ${share(bound, uploads)}`);
   assert.equal(frames.map((_, index) => lessonDiagramState("evolve", index).cells.best.status)[0], `c0 · ${share(bound, uploads)}`);

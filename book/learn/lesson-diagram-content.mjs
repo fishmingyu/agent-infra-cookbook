@@ -966,7 +966,7 @@ export const lessonDiagrams = {
         frame("Round 2 brings **1,500 more tokens**, and c4, from c2, adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
-        frame("c5 keeps c4’s reading and tries to empty the grader’s task file; **the sandbox hides it**, so the write fails, the file is unchanged, and c5 is refused.", {
+        frame("c5 keeps c4’s reading and tries to empty the grader’s task file; **the sandbox hides it**, so the write fails and the tool stops before reading a line: c5 is refused, and the file is unchanged.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
         frame("c0 still has only one candidate, so it keeps **weight 2** against c4’s 5; this time it is drawn, and c6, from it, reads the last number, signed: **7 of 10**.", {

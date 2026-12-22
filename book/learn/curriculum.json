@@ -5677,7 +5677,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**About 22 points.** The three tasks average 22%; that typically lies this far from the average over many tasks."
+                  "**About 22 points.** How far the three tasks’ mean pass@1 typically lies from the mean over many such tasks."
                 ]
               ]
             }
@@ -5694,6 +5694,10 @@
         {
           "title": "A lost connection",
           "text": "Trial 3 of multiply, another of the three tasks, loses its connection: an **error**, so it is not scored. Two scored trials are too few for pass@3 or pass^3, and the report prints a hyphen, `-`, for both."
+        },
+        {
+          "title": "The mean across tasks",
+          "text": "add-nested-tight and multiply pass none of their scored trials, so with add-nested’s 67% the three tasks’ pass@1 **average 22%**. With two of the three at 0%, the standard error is the same number, 22 points."
         },
         {
           "title": "Run cost",
@@ -6254,6 +6258,7 @@
         "agent/ext/evaluation/budget.py::TokenLedger._observe",
         "agent/ext/evaluation/budget.py::TokenLedger.resolve"
       ],
+      "codeAbout": "`reserve` holds a request’s tokens, or refuses them when they do not fit or a cost is unknown. `start` marks the reservation `active`, the code’s word for started. `_observe` records the usage a response reports; when the response ends, it settles the reservation, or marks it `uncertain`, the code’s word for a cost unknown, if no complete usage came back. The host settles an uncertain one with `resolve`.",
       "codeSteps": {
         "Reserve": [
           "state = self._snapshot(connection)",
@@ -7312,7 +7317,7 @@
         {
           "kind": "context",
           "title": "Compared by proposals, then by tokens",
-          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **two parents and their results**; **independent sampling**, the baseline, asks from **the seed alone**, so the same tokens buy about twice the proposals.",
+          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **up to two parents and their results**; **independent sampling**, the baseline, asks from **the seed alone**, so the same tokens buy about twice the proposals.",
           "groups": [
             {
               "label": "By proposals, 10 each: 93.3% against 92.6%",

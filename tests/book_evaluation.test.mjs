@@ -91,11 +91,21 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  // It is taken across tasks, so the page gives it in points, then says what it is of: the three tasks' mean, 22%,
-  // whose other two tasks the page names only under its code. A standard error estimates the spread of that mean, so
-  // the page says how far it typically lies from the mean over many tasks, and promises nothing of any one set of three.
+  // It is taken across tasks, so the page gives it in points, then says what it is of: the three tasks' mean pass@1.
+  // A standard error estimates the spread of that mean, so the page says how far it typically lies from the mean over
+  // many tasks, and promises nothing of any one set of three. The cell gives no mean: the page reaches the other two
+  // tasks only under its code, so a 22% beside the 22 points could not be checked there.
   assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
-    + String.raw`The three tasks average 22%; that typically lies this far from the average over many tasks\.$`));
+    + String.raw`How far the three tasks’ mean pass@1 typically lies from the mean over many such tasks\.$`));
+  assert.doesNotMatch(term(scores, "Across tasks · standard error"), /%/);
+  // The mean itself is a note under the code, after the notes that name the other two tasks, with this task's 67%
+  // and the report's mean; it says why the standard error is the same number: with p, 0 and 0 both are p / 3.
+  const titles = lesson("eval").concepts.map(({ title }) => title);
+  assert.ok(titles.indexOf("The mean across tasks") > Math.max(titles.indexOf("A run at its limit"),
+    titles.indexOf("A lost connection")));
+  assert.equal(notes["The mean across tasks"], "add-nested-tight and multiply pass none of their scored trials, so "
+    + "with add-nested’s 67% the three tasks’ pass@1 average 22%. With two of the three at 0%, the standard error "
+    + "is the same number, 22 points.");
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on

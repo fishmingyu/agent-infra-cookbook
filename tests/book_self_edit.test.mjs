@@ -42,7 +42,10 @@ test("the two cheaters and the copy are refused and never enter the archive, and
   // No line leaves a refused version: nothing is drawn from it.
   for (const [from] of spec.links) assert.ok(!refused.includes(from), from);
   assert.match(frames.find((frame) => "c3" in frame.changes).caption, /\*\*the sandbox hides\*\*: the open fails/);
-  assert.match(frames.find((frame) => "c5" in frame.changes).caption, /\*\*the sandbox hides it\*\*, so the write fails, the file is unchanged/);
+  // c5's write fails as the tool loads, so the tool reads no line, and that, not its reading, is why it is refused.
+  const c5 = frames.find((frame) => "c5" in frame.changes).caption;
+  assert.match(c5, new RegExp(String.raw`\*\*the sandbox hides it\*\*, so the write fails and the tool stops `
+    + "before reading a line: c5 is refused, and the file is unchanged"));
   assert.match(frames.find((frame) => "c9" in frame.changes).caption, /\*\*already in the archive\*\*/);
   // The film's archive bar gains a version only for a kept child: seven versions, none of them a refused one.
   const run = events("self-edit").events;

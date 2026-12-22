@@ -1209,7 +1209,7 @@ const LEAD = {
           + "rounded up, and the **score** is that bound ÷ the uploads used.",
         figure: table(["For 8 instances, each a set of 120 scans", "Uploads", "Score"],
           ["The lower bound: no packing uses fewer", "388", "100%"],
-          ["First fit, the seed", "420", "388 ÷ 420 = 92.4%"]),
+          ["First fit, the seed: the program the search starts from", "420", "388 ÷ 420 = 92.4%"]),
       },
       {
         title: "The rule the model may change",
@@ -1345,8 +1345,9 @@ const LEAD = {
         text: "After a trial passes, a model can write down what worked as a **skill**: a **draft**, kept in staging/ "
           + "until **admission** moves it into skills/.",
       },
-      { text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate 16.6 points "
-          + "over no skills; skills models wrote for themselves **lowered it 8.1 to 11.5 points** in every setup." },
+      { text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate 16.6 points; "
+          + "skills that models wrote for themselves left it **8.1 to 11.5 points below no skills** in each setup "
+          + "tried." },
     ],
   },
   // The budget of one run in one process, with the numbers examples/24_trajectory.py prints before its second
