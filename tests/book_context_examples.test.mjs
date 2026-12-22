@@ -154,9 +154,9 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     assert.deepEqual([before, after, sent], [7, 8, 1]);
     const said = leadSections("compaction").find((section) => !section.title && section.text.includes("07_observe"));
     // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
-    // the sentence says the marker keeps no turn, so the one message sent does not contradict the figure.
-    assert.equal(said.text, `In examples/07_observe.py the window is so small that the marker keeps no turn. The ` +
-      `session goes from **${before} entries** to **${after}**, and the next request is **${sent} message**, the summary.`);
+    // the sentence says the summary replaces every turn, so the one message sent does not contradict the figure.
+    assert.equal(said.text, `In examples/07_observe.py the window is so small that the summary replaces every turn. ` +
+      `The session goes from **${before} entries** to **${after}**; the next request is **${sent} message**, the summary.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
     const end = frames("compaction").at(-1).things;
@@ -226,17 +226,18 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     assert.ok(!drawn.text.join(" ").includes("summarize_with_prefix"));
     for (const requests of Object.values(conversations))
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
-    assert.match(drawn.text[1], new RegExp("in its three conversations\\. Each question takes two requests, one that " +
-      "calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary " +
-      "request\\. The figure draws the first three requests of the stable conversation and the first two of the one " +
-      "with a clock; of the one that compacts, it draws its summary request and the two after it\\. "));
-    assert.ok(!drawn.note.includes("Each question takes two requests"));
+    // Two requests a question, a row for each request drawn, and only a few of each conversation's: the note
+    // under the rows says why the third's rows start at its summary request.
+    assert.match(drawn.text[1], new RegExp("in its three conversations, each question in two requests: one calls a " +
+      "tool, one answers\\. A row is one request, and the figure draws a few of each conversation’s\\. "));
+    assert.ok(!drawn.note.includes("each question in two requests"));
     assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
       ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
     assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the first’s, so its rows " +
-      "start where it compacts\\. Its summary request repeats request 4 up to the end of the first " +
-      "answer, then adds the instruction to summarize the first question and answer, so its first " +
-      `${compacts.summary.split(" of ")[0]} tokens come from the cache\\.`));
+      "start where it compacts\\. Its summary request is request 4 cut after the first answer, then an instruction " +
+      "to summarize that first question and answer\\. All but the instruction comes from the cache: " +
+      // The example's own count, cached of sent: "1,606 of 1,788".
+      `${compacts.summary.replace(" of ", " of its ")} tokens\\.`));
     // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.
     const summaryParts = segmentsOf("A conversation that compacts", "Summary request").map(([, , tone]) => tone);
     assert.deepEqual(summaryParts.slice(2), ["user cached", "assistant cached", "tool cached", "assistant cached", "user"]);
@@ -281,10 +282,12 @@ test("Sessions says what examples/06_session.py prints: a resumed run answers fr
     assert.equal(new Set(calls.map(([call]) => call)).size, 2);
     assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
     const [said] = leadSections("sessions").filter((section) => !section.title);
-    assert.equal(said.text, "examples/06_session.py plays this with an add tool. " +
-      `Its second run is made to fail after add returns ${result}; resumed, it answers **${result}** in ` +
-      `**${turns} model request**, ` +
-      "not calling add again.");
+    // The two questions are the example's, 2 + 3 and then 3 more; its second run fails once the add has answered.
+    assert.deepEqual(calls.map(([, a, b]) => [Number(a), Number(b)]).filter((pair, i, all) =>
+      all.findIndex((other) => other.join() === pair.join()) === i), [[2, 3], [5, 3]]);
+    assert.equal(said.text, "examples/06_session.py asks for 2 + 3, then 3 more. " +
+      `The second run fails after the add tool returns **${result}**; resumed, it answers ${result} in ` +
+      `**${turns} model request**, not calling add again.`);
     // The code card is the store that writes each batch through, and what a resumed run reads back.
     assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",
       "agent/context/session.py::SQLiteSession.get_log"]);

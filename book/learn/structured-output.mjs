@@ -496,10 +496,11 @@ export function structuredOutputMarkup() {
     <section class="so-section" aria-labelledby="so-tool-title">
       <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
         <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
-      <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
-        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
-        Code checks the call. This runtime has no such tool. The figure draws Claude Code with this book’s parts, in
-        Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in <code>input</code>.</p>
+      <p>Claude Code, Anthropic’s coding agent, takes the map’s other way. It adds a tool named
+        <strong><code>StructuredOutput</code></strong>, whose <strong><code>input_schema</code> is your output
+        schema</strong>: the model answers by calling it, and Claude Code checks the call. This runtime has no such
+        tool. The figure draws Claude Code with this book’s parts, in Claude’s own message format: a call is a
+        <code>tool_use</code> block, its arguments in <code>input</code>.</p>
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>

@@ -91,10 +91,12 @@ test("a lesson defines the words its figure uses before the figure", () => {
     assert.equal(placed.split(`</svg>${part}</span>`).length - 1, 2, part);
   // A summary made in the background goes in apart from being written: its table says what the runtime does with
   // each way the session can have moved, in the reader's words, not the code's ("publication"). It stands after the
-  // idea to keep, which it would delay, and says what the receipt it names is.
+  // idea to keep, which it would delay, and calls what the code names a receipt a record, since the page's receipts
+  // are expense receipts: one saved with the summary, in the same transaction (agent/context/publication.py).
   assert.ok(!leadIn("compaction", "after").includes("in the background"));
   const published = leadIn("compaction", "end");
-  assert.ok(published.includes("a <strong>receipt</strong> with each summary it adds, a record that the summary went in"));
+  assert.ok(published.includes("a <strong>record</strong> with each summary it adds, in the same transaction, so a restart never adds it twice"));
+  assert.ok(!/\breceipt\b/.test(published.replace(/<[^>]+>/g, "")));
   assert.ok(published.includes("<strong>in the background</strong>") && published.includes("<th>The runtime</th>"));
   assert.ok(!/publication/i.test(published.replace(/<[^>]+>/g, "")));
   assert.equal(published.split("<th>").length - 1, 2 + 3);
