@@ -176,7 +176,8 @@ what its reply brings ("Request 1 · tool calls", "Request 3 · the answer") and
 marks the lines of `Loop.run` that request runs: the turn, the request built
 and sent, the check for calls, then the batch or the recorded answer and
 `return run`; its folds keep each request's lines inside the code's box. Tracing and Workspace Tools fold the
-error handling, argument checks and lookups their figures do not teach the same way. A question whose code is not the runtime's, the scripted model of
+error handling, argument checks and lookups their figures do not teach the same way, and Durable Execution the
+approval lines of `claim`, which the next lesson teaches. A question whose code is not the runtime's, the scripted model of
 Edit, Test, Fix, the provider's cache Prompt Caching stands in for or the task Final State grades, says what it is in
 `codeAbout`, which the Code tab shows over the code and the copied Markdown
 keeps; the copied Markdown also lists a note's rows. The build adds `exampleAbout`, without a leading phase number, the first paragraph of

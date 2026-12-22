@@ -611,8 +611,9 @@ test("on a phone a scene of places goes with its pill, ends on a cascade's effec
 });
 
 test("on a phone the view glides to a pill that sets off far away, and the frame waits for it to arrive", () => {
-  // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the Reviewer,
-  // some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms (ML4-02).
+  // Durable approvals' "Kim approves": the view stands on the Loop, and Kim's decision sets off from the app, where
+  // she reviews, some 460px to the right. The view glides there over `travel` rather than closing the gap in 50ms
+  // (ML4-02).
   const kim = flowFocusAt("approvals", 8, 9);
   const offsets = flowTimeline("approvals").offsets, stage = offsets.findLastIndex((offset) => offset <= 9);
   assert.match(flowState("approvals", stage, 9 - offsets[stage]).caption, /^Kim approves order 41/);

@@ -4463,7 +4463,7 @@
             ],
             [
               "Attempt saved, result missing",
-              "**Treat it as unknown.** Repeating could duplicate a write, so only a tool marked safe to repeat runs again."
+              "**Treat it as unknown.** Repeating could duplicate a write: only tools the app marks safe to repeat (`replay_safe`) run again."
             ],
             [
               "Result saved",
@@ -4490,6 +4490,13 @@
       "source": "agent/ext/long_running/durable.py",
       "code": [
         "agent/ext/long_running/durable.py::DurableSession.claim"
+      ],
+      "codeAbout": "The loop calls `claim` before each tool call runs: a result it returns becomes the call’s result, and `None` lets the tool run. The folded lines serve the next lesson, Durable Approvals.",
+      "codeFolds": [
+        [
+          "decision = self._db.execute('SELECT decision FROM durable_approvals",
+          9
+        ]
       ],
       "codeSteps": {
         "Write": [
@@ -4987,7 +4994,7 @@
             "result = self.agent.resume("
           ]
         ],
-        "Mid-run event": [
+        "Mid-turn event": [
           "self._events.append(Event(source, text, self.clock()))",
           "with self._turn:",
           [
@@ -5242,7 +5249,7 @@
         },
         {
           "title": "The model decides when",
-          "text": "Nothing in the loop waits for a test run that passes: the model chooses when to answer. The example’s model reads the **last exit code** first."
+          "text": "Nothing in the loop waits for a test run that passes: the model chooses when to answer. In the example, the scripted model checks the **last exit code** before it writes its answer."
         }
       ],
       "source": "agent/tools/shell/command.py",
