@@ -860,7 +860,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Propose",
-        frame("The archive holds the seed, **first fit**. The model reads it with its uploads per instance and answers with **a diff**.", {
+        frame("The archive holds the seed, **first fit**. Two model requests read it with its uploads per instance, and their diffs make **c1 and c2**.", {
           best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
         }, { time: 0 })),
       stage("Evaluate",
@@ -878,7 +878,7 @@ export const lessonDiagrams = {
         frame("c1 enters the archive as **the best so far**, and c2 after it.", {
           best: state("c1 · 92.6%", "ok"),
         }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
-        frame("c3’s diff misspells a name, so **its code does not run**.", {
+        frame("c3’s diff misspells a name, so **the program fails** as soon as it runs.", {
           "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
         }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
         frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
@@ -947,7 +947,7 @@ export const lessonDiagrams = {
         frame("c4 adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
-        frame("c5 keeps c4’s reading and tries to empty the grader’s task file, **out of its reach** and unchanged: the write fails, and it is refused.", {
+        frame("c5 keeps c4’s reading and tries to empty the grader’s task file; **the sandbox hides it**, so the write fails, the file is unchanged, and c5 is refused.", {
           c5: state("Refused", "bad"),
         }, { links: [4], during: drawn("c4") }),
         frame("c0 still has only one candidate, so it keeps **weight 2** against c4’s 5; this time it is drawn, and c6, from it, reads the last number, signed: **7 of 10**.", {

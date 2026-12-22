@@ -72,7 +72,7 @@ const worker = (maker) => `<div class="sk-worker"><span class="sk-frame-name">${
 const orchestratorParts = () => `<div class="sk-orchestrator">
   <div class="sk-orchestrator-head">${icon("bot")}<b>Orchestrator</b><small>an agent</small></div>
   <div class="sk-orchestrator-tools"><span class="sk-tools-name">${partMark("tools", 14)}<b>Tools</b></span>${
-    [["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the record"]].map(
+    [["play", "Start a worker"], ["list", "Read its events"], ["file", "Keep the log"]].map(
     ([sign, does]) => `<span class="sk-job">${icon(sign, 14)}${does}</span>`).join("")}</div></div>`;
 const harnessParts = () => `<div class="sk-parts">
   <div class="sk-parts-you">${node("outside", icon("person"), "You")}<div class="sk-pair is-upright">${
@@ -188,7 +188,7 @@ const branchRow = (row, name, under, writes) => `<div class="sk-branch-row">${br
 const taskBranches = () => `<div class="sk-branches" style="--rows:${TASKS.length + 1}">
   <span class="sk-head">Branch, and its worktree</span><span class="sk-head">Commits</span><span class="sk-head">Its task may write</span>
   ${branchRow(0, "main", "Kim’s own checkout",
-    `${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task</small>`)}
+    `${fileName("FORMAT.md", "shared")}${fileName("report.py", "shared")}<small>no task may write these</small>`)}
   ${TASKS.map((task, at) => branchRow(at + 1, task.name, `<code>worktrees/${task.name}</code>`,
     task.writes.map((path) => fileName(path)).join(""))).join("")}
   <span class="sk-graph-key"><span><i class="sk-dot is-main"></i>Kim’s commit</span>
@@ -287,14 +287,14 @@ const askWays = () => `<div class="sk-ways-in">
       `<span class="sk-field">${field}</span>`).join(" ")}</code></div></div>`;
 
 // examples/79_call_orchestrator.py with one slot: two workers ask and are parked, the third task runs, Kim answers,
-// and a second run wakes the two in the order they asked.
+// and a second call of run_tasks wakes the two in the order they asked.
 export const ASK_RUN = [
   ["travel-total", [[1, 4, "run", "turn 1", "asked"], [4, 12, "parked", "parked"], [12, 14, "run", "turn 2", "done"]]],
   ["meals-total", [[1, 4, "wait"], [4, 7, "run", "turn 1", "asked"], [7, 14, "parked", "parked"], [14, 16, "run", "turn 2", "done"]]],
   ["lodging-total", [[1, 7, "wait"], [7, 10, "run", "turn 1", "done"]]],
 ];
 const askPlaces = () => schedule("places", 15, ASK_RUN,
-  [[1, 10, "The first run"], [10, 12, "Kim answers", "outside"], [12, 16, "The second run"]], [
+  [[1, 10, "The first call"], [10, 12, "Kim answers", "outside"], [12, 16, "The second call"]], [
     ["run", "a turn"], ["run", "asked, and ended its turn", "asked"], ["parked", "parked: no process, no slot"],
     ["wait", "no slot free"], ["run", "committed on its branch", "done"]]);
 
@@ -440,9 +440,9 @@ const promptCases = () => `<div class="sk-cases">
 // outside that box; every other sketch stands its columns one under another there (sketches.css).
 const SKETCHES = {
   "harness-parts": ["You send a request to an orchestrator and read its answer. The orchestrator is an agent. "
-    + "Its tools start a worker, read its events and keep the record: they send a prompt to each of three workers "
+    + "Its tools start a worker, read its events and keep the log: they send a prompt to each of three workers "
     + "and read the events each prints. A worker is one harness in one directory. The three here "
-    + "are Claude Code, Codex and our agent.", harnessParts],
+    + "are Claude Code, Codex and this book’s agent.", harnessParts],
   "harness-turn": ["One turn of Codex. The orchestrator starts a process with the prompt. The process reports its "
     + "events: its session id, " + SESSION_ID + ", messages, a file change, a test command and the event that completes "
     + "the turn. Then the process ends.", harnessTurn],
@@ -476,8 +476,8 @@ const SKETCHES = {
     + "harness started writes the line. As a program, the model runs ask.py in its shell. Either way the file gets "
     + "the same line.", askWays],
   "ask-places": ["Three tasks with one slot. travel-total asks in its first turn and is parked; meals-total then "
-    + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second run wakes "
-    + "travel-total, then meals-total, and both are committed.", askPlaces, "Three tasks with one slot, over time"],
+    + "asks and is parked; lodging-total runs and is committed. No harness runs while Kim answers. A second call of "
+    + "run_tasks wakes travel-total, then meals-total, and both are committed.", askPlaces, "Three tasks with one slot, over time"],
   "two-records": ["The orchestrator’s record of the conversation holds six questions and their answers: turns 1 to 4 "
     + "and 6 were asked of Claude Code, turn 5 of Codex. Claude Code’s session holds the five turns it ran, its tool "
     + "calls and the files it read; Codex’s session holds turn 5 and its own.", twoRecords],

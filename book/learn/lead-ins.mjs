@@ -1129,7 +1129,7 @@ const LEAD = {
         sub: "July’s receipt scans in as few 10 MB uploads as possible",
         text: "The program puts each scan into an upload of at most 10 MB. The **lower bound** is the total size ÷ 10 MB, "
           + "rounded up, and the **score** is that bound ÷ the uploads used.",
-        figure: table(["For 8 instances of 120 scans", "Uploads", "Score"],
+        figure: table(["For 8 instances, each a set of 120 scans", "Uploads", "Score"],
           ["The lower bound: no packing uses fewer", "388", "100%"],
           ["First fit, the seed", "420", "388 ÷ 420 = 92.4%"]),
       },
@@ -1278,7 +1278,7 @@ const LEAD = {
         text: "A **ledger** in a file holds one allowance for a run, its children and their compaction summaries. "
           + "Each request is **reserved** there before it is sent.",
         figure: table(["", "The ledger records", "So that"],
-          ["Before a request", "its estimated input and output cap, or a guess when the request has none",
+          ["Before a request", "its estimated input and output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],
           ["As it is sent", "that it started", "a request that may have run is never released, given back unspent"],
           ["After the response", "the usage it reports", "what it did not use is free again"],

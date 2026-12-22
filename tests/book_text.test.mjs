@@ -148,7 +148,7 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
 // Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  resolved: ["Two drafts of the task, and two graders", "Four agents, two graders"],
+  resolved: ["Two drafts of the task, two graders and an audit", "Four agents, two graders"],
   evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the machine"],
   subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],

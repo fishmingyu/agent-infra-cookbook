@@ -87,8 +87,10 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The error bar the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
-  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. It is measured across `
-    + String.raw`tasks: over three, pass@1 averages 22% with a standard error of 22%\.$`));
+  // It names this task's rate, 67%, beside the other two's, 0% each, which the mean is taken over.
+  assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
+  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. Over the three tasks, this one `
+    + String.raw`67% and two 0%, pass@1 averages 22%, standard error 22%\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -295,18 +297,16 @@ test("a table's tone colors the column that holds its verdict, and every toned r
 });
 
 test("Outcomes names the causes its six trials show as the example prints them, and Evaluation asks its question", (t) => {
-  // The concept lists what these trials show, in the runtime's words, and says so; failure_cause has more.
-  const notes = Object.fromEntries(lesson("trajectory").concepts.map(({ title, text }) => [title, plain(text)]));
-  const [, failing, causes] = notes["Read the failures"].match(/the (\w+) here that do not pass show (.+)\.$/);
-  const listed = causes.split(/, | and /);
+  // The table's last column names each trial's cause as failure_cause does, in the runtime's words.
+  const six = lesson("trajectory").resources.find((block) => block.footer?.[0] === "Score");
+  const listed = six.rows.slice(1).map((row) => plain(row[2]).match(/^([A-Z][a-z ]+)\./)[1].toLowerCase());
   const command = lesson("trajectory").example.split(" ");
   const out = python(...command.slice(command.indexOf("-m") + 1));
   if (out === null) return t.skip("python3 is not installed");
   const trials = [...out.matchAll(/^trial (\d+): \w+, (.+)$/gm)];
   assert.equal(Number(out.match(/^trials: passed (\d+)/m)[1]) + trials.length, 6);
   const kinds = trials.map(([, , cause]) => cause.replace(/: \w+$/, ""));
-  assert.deepEqual(listed, [...new Set(kinds)]);
-  assert.equal(failing, ["zero", "one", "two", "three", "four", "five", "six"][trials.length]);
+  assert.deepEqual(listed, kinds);
   // The table's footer counts the same: every trial that did not pass, the causes they name, and the one named twice.
   const footer = plain(lesson("trajectory").resources.find((block) => block.footer?.[0] === "Score").footer[1]);
   const spelled = ["zero", "one", "two", "three", "four", "five", "six"];

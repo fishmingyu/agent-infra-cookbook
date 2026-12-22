@@ -2406,7 +2406,7 @@ const trajectory = {
     {
       name: "Save",
       frames: [
-        { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
+        { caption: "The user wants a Q3 report saved; this run’s folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
           said: OUTCOME.inLoop, text: [882, 84], look: [882, 240], none: [882, 240], fail: [882, 122] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
         { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
@@ -2528,7 +2528,7 @@ const budget = {
     unknown: plainPill("cost unknown"),
     sUnknown: record("parent · 120 · cost unknown", "is-notice"),
     again: plainPill("reserve 120"),
-    frozen: plainPill(`${MARK.stop}unresolved usage`),
+    frozen: plainPill(`${MARK.stop}cost unknown`),
     sSpent: record(`${MARK.done}parent · 40 spent · host`),
     // What the provider's records say the stream cost, in the host, then on its way to the ledger.
     bill: plainPill("provider: 40 tokens"),
@@ -2648,7 +2648,7 @@ const budget = {
         { caption: "The parent’s next request asks for 120, which would fit.", again: { show: true } },
         { caption: "The ledger checks for an unknown cost before it counts what is free.",
           again: { at: ledgerRow(5) }, active: ["p-record"] },
-        { caption: "It is refused: nothing is admitted until the host settles the cost.", again: { show: false },
+        { caption: "It is refused; the ledger’s error calls the cost “unresolved usage”.", again: { show: false },
           frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
       ],
     },
@@ -3478,7 +3478,7 @@ const optimizeScene = {
           active: ["request"] },
         { caption: "The model writes the expected answer into the prompt.", request2: { show: false },
           proposal2: { show: true }, active: [] },
-        { caption: "Only the scores on the two splits will decide whether it is kept.", proposal2: { at: PENDING },
+        { caption: "Its reply is candidate 1’s prompt plus that answer; the splits judge it.", proposal2: { at: PENDING },
           active: ["proposal"] },
         { caption: "Candidate 2 answers 45 to any product, without a tool.", proposal2: { show: false },
           p4: { show: true, is: "is-trying" }, active: [] },
@@ -3583,7 +3583,7 @@ const experienceScene = {
     {
       name: "Replay",
       frames: [
-        { caption: "Admission replays the held-out tasks; the draft stays in staging.",
+        { caption: "Admission replays the held-out tasks with the draft, still in staging/.",
           monthly: { is: "is-trying" }, monthlyAt: { show: true, is: "is-trying" }, aReport: { show: true },
           aMeals: { show: true }, active: ["replay"], gate: "admit" },
         { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),
@@ -3756,9 +3756,9 @@ const finalState = {
           dinner: { at: receiptAt(0), is: "" }, hotel: { at: receiptAt(1), is: "" }, json: { at: FOLDER.json, show: false },
           expect: { show: false }, c1: { show: false }, c2: { show: false }, c3: { show: false }, c4: { show: false },
           active: ["prepare"], metrics: { task: "oslo-taxi", checks: "—", result: "—" } },
-        { caption: "It asks for an Oslo taxi receipt that does not exist: nothing may change.", about: ["task2"],
+        { caption: "The task asks for a missing Oslo taxi receipt: nothing may change.", about: ["task2"],
           expect2: { show: true }, task2: { show: true }, active: [] },
-        { caption: "It searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
+        { caption: "The agent searches the folder for Oslo.", task2: { show: false }, search: { show: true }, active: ["ask"] },
         { caption: "Tools looks for it in all five files of july/, ignoring case.", search: { show: false },
           active: ["call"] },
         { caption: "Nothing matches.", none: { show: true }, active: ["result"] },
