@@ -77,7 +77,7 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(serial.status, "Ends at 7");
   const waiting = lessonDiagramState("subagents", 5).cells;
   assert.equal(waiting["parent-wait"].status, "No answers yet");
-  assert.equal(waiting["parallel-a"].status, "Finished");
+  assert.equal(waiting["parallel-a"].status, "Ready");
   assert.equal(waiting["parallel-compare"].status, "");
 
   // Async Tools, as examples/15_async_tools.py runs and prints it (book_extensions_examples.test.mjs compares the
@@ -202,7 +202,7 @@ test("a message to an idle teammate waits in its mailbox for the run slot, then 
   assert.deepEqual([added.checker.status, added.drafter.status], ["Running", "Waiting"]);
   const refused = at("The Board refuses");
   assert.deepEqual([refused.t3.status, refused["checker-refused"].tone], ["Pending", "quiet"]);
-  const mail = at("waits in the checker’s mailbox");
+  const mail = at("waits in its mailbox");
   assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status, mail.drafter.status],
     ["active", "idle", "Waiting", "Running"]);
   const woke = at("The checker’s second run first takes");

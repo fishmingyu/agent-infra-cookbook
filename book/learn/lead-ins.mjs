@@ -637,7 +637,7 @@ const LEAD = {
       {
         title: "Skill",
         sub: "A folder: a file of instructions, and any files it bundles",
-        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; a script beside it is read only when the model asks, as `SKILL.md` tells it to. Open each to see.",
+        text: "`SKILL.md` starts with the skill’s **name** and **one line** on its purpose; a bundled script stays on disk until the model reads it or runs it with `run_command`. Open each to see.",
         // A skill may bundle files, as expenses does a script; the tree draws one, which the example's skills lack.
         figure: `<div class="sf-compare has-tree">
           ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
@@ -783,10 +783,12 @@ const LEAD = {
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
       },
-      // After the table, a limit of the sandbox the figure does not draw: where a command's temporary files go.
+      // After the table, a limit of the sandbox the figure does not draw: where a command's temporary files go
+      // (agent/tools/shell/sandbox.py: bwrap and Docker mount a tmpfs at /tmp; Seatbelt allows TMP and /private/tmp).
       {
         title: "Temporary files still land",
-        text: "bubblewrap gives each command a **fresh /tmp**, and Docker the container’s own. Seatbelt lets it write the machine’s **/tmp and $TMPDIR**, where macOS tools keep files.",
+        sub: "A sandboxed command may still write to /tmp, outside the project",
+        text: "bubblewrap’s **fresh /tmp** is gone when the command ends, Docker’s with its container. Seatbelt allows the machine’s **/tmp and $TMPDIR**, so writes there outlive the command.",
       },
     ],
   },
@@ -797,14 +799,11 @@ const LEAD = {
       {
         text: "A sandbox shares part of **the machine** it runs on, often its **kernel**, which answers each **system call**: a program’s request to read a file or open a connection.",
       },
+      // The four levels, with the one word the figure's microVM column and the table lean on: the hypervisor.
       {
         title: "Four levels on your machine",
         sub: "Each shares less with it than the one before",
-        text: "A **process sandbox** and a **container** share the machine’s kernel. A **user-space kernel**, gVisor, answers system calls itself.",
-      },
-      // The fourth level, and the one word the figure's microVM column and the table lean on.
-      {
-        text: "A **microVM** is a small virtual machine with its own kernel; it shares only the **hypervisor**, the layer that runs it.",
+        text: "A **process sandbox** and a **container** share the machine’s kernel; gVisor, a **user-space kernel**, answers system calls itself. A **microVM** shares only the **hypervisor** that runs it.",
       },
     ],
   },
@@ -916,21 +915,22 @@ const LEAD = {
       },
     ],
   },
-  // Two agents write one report from the same revision. Without a check the later write erases the earlier, as the
-  // Run trace's "lands" setting plays it; the Board, which the figure then plays, is that check.
+  // Two agents write one report from the same revision. Written directly, the later write erases the earlier, as the
+  // Run trace's "lands" setting plays it; the Board, which the figure then plays, takes a section only by
+  // compare-and-set.
   coordination: {
     before: [
       {
         title: "The last writer wins",
-        sub: "Two agents, one report and no check",
-        text: "Two agents, **Lea and Bo**, each write a section from the empty report. Without a check, Bo’s later write **replaces the whole report**, and Lea’s introduction is lost silently.",
-        figure: table(["Without a check", "Writes, from the empty report", "The report then holds"],
+        sub: "One report, and nothing between its writers",
+        text: "Two agents, **Lea and Bo**, each write a section from the empty report. Bo writes later, so his write **replaces the whole report**, and Lea’s introduction is lost silently.",
+        figure: table(["Agent, in order", "Writes, from the empty report", "The report then holds"],
           ["Lea, first", "the introduction", "the introduction"], ["Bo, second", "the appendix", "the appendix alone"]),
       },
       {
-        title: "The Board checks each write",
+        title: "The Board numbers each version",
         sub: "A shared database of tasks, their owners and the report",
-        text: "The **Board** tracks task owners and numbers each accepted write of the report, its **revision**. It takes only a write made from the current one, a check called **compare-and-set**.",
+        text: "The **Board** numbers each report version it accepts, its **revision**, and takes a published section only if the revision it started from is still current: **compare-and-set**.",
       },
     ],
   },
@@ -961,12 +961,12 @@ const LEAD = {
       {
         title: "Agent2Agent",
         sub: "One agent hands a task to another over HTTP",
-        text: "**A2A** (Agent2Agent) is an open protocol for that. Each agent publishes an **agent card** saying what it does and where to send tasks.",
+        text: "**A2A** (Agent2Agent) is an open protocol for handing a task to an agent in another process. Each agent publishes an **agent card** saying what it does and where to send tasks.",
       },
       {
         // The two sides the figure names, by the classes of agent/ext/agents/a2a.py that are them.
         title: "One class on each side",
-        text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child, and the **A2A server** is `A2AServer`, which serves the policy agent.",
+        text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child; the **A2A server**, `A2AServer`, serves a policy agent that answers travel-policy questions.",
       },
     ],
   },
