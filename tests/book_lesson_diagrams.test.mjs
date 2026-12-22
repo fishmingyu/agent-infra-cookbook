@@ -118,8 +118,11 @@ test("a parent that does not wait answers you while its child reads, and the rep
   for (const state of states.slice(0, delivered)) assert.equal(state.cells["talk-next"].tone, "idle");
   // The runtime's loop reads the inbox before every request, and spawn_agent returns before the child has done anything.
   const loop = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8");
-  const turn = loop.slice(loop.indexOf("for turn in range(1, self.max_turns + 1):"));
-  assert.ok(turn.indexOf("self._commit(run, self.inbox())") < turn.indexOf("response = yield from self._respond(run, request)"));
+  const method = (name) => { const at = loop.indexOf(`    def ${name}(`); return loop.slice(at, loop.indexOf("\n    def ", at)); };
+  const turn = method("run").slice(method("run").indexOf("for turn in range(1, self.max_turns + 1):"));
+  assert.ok(turn.indexOf("yield from self._begin_turn(run, input_ready)") < turn.indexOf("yield from self._send(run, request)"));
+  assert.ok(method("_begin_turn").includes("self._commit(run, self.inbox())"));
+  assert.ok(method("_send").includes("yield from self._respond(run, request)"));
   const subagents = readFileSync(new URL("../agent/ext/agents/subagents.py", import.meta.url), "utf8");
   const spawn = subagents.slice(subagents.indexOf("    def spawn("), subagents.indexOf("    def wait("));
   assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));

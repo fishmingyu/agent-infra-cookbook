@@ -321,11 +321,8 @@
       "codeSteps": {
         "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
-          [
-            "sent = model_messages(run.messages) if self.prepare is None",
-            "request = self.prepare_request(run, sent)"
-          ],
-          "try:\nresponse = yield from self._respond(run, request)",
+          "request = yield from self._build(run)",
+          "request, response = yield from self._send(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
@@ -337,11 +334,8 @@
         ],
         "Request 2 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
-          [
-            "sent = model_messages(run.messages) if self.prepare is None",
-            "request = self.prepare_request(run, sent)"
-          ],
-          "try:\nresponse = yield from self._respond(run, request)",
+          "request = yield from self._build(run)",
+          "request, response = yield from self._send(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
@@ -353,11 +347,8 @@
         ],
         "Request 3 · the answer": [
           "for turn in range(1, self.max_turns + 1):",
-          [
-            "sent = model_messages(run.messages) if self.prepare is None",
-            "request = self.prepare_request(run, sent)"
-          ],
-          "try:\nresponse = yield from self._respond(run, request)",
+          "request = yield from self._build(run)",
+          "request, response = yield from self._send(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
@@ -370,11 +361,8 @@
         ],
         "Request 1 · the answer": [
           "for turn in range(1, self.max_turns + 1):",
-          [
-            "sent = model_messages(run.messages) if self.prepare is None",
-            "request = self.prepare_request(run, sent)"
-          ],
-          "try:\nresponse = yield from self._respond(run, request)",
+          "request = yield from self._build(run)",
+          "request, response = yield from self._send(run, request)",
           [
             "calls = response.tool_calls",
             "if not calls:"
@@ -388,24 +376,8 @@
       },
       "codeFolds": [
         [
-          "if self.checkpoint is not None and (pending := self.checkpoint.pending())",
-          19
-        ],
-        [
-          "self._stop_if_cancelled(\"before a model request\")\ncontinuing = self.continuing",
-          20
-        ],
-        [
-          "if self.recheck is not None:\nwhile (smaller := (yield from self.recheck(run, request, sent)))",
-          5
-        ],
-        [
-          "except ContextLimitExceeded as error:",
-          13
-        ],
-        [
-          "if self.output_schema is not None:",
-          10
+          "if not (yield from self._output(run, response, turn)):",
+          2
         ],
         [
           "if turn < self.max_turns and (yield from self._inputs(run, \"idle\")):",
