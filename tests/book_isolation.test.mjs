@@ -33,7 +33,9 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   assert.deepEqual(levels.rows.map(([level]) => level.split(":")[0]),
     ["Process sandbox", "Container", "User-space kernel", "MicroVM", "Remote machine"]);
   assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
-  for (const missing of ["gVisor", "microVM", "remote"]) assert.match(runtime, new RegExp(missing));
+  // What it lacks is said once: a remote machine here, gVisor and a microVM in the note under the figure.
+  assert.match(plain(runtime), /all on your machine/);
+  assert.match(lesson.resources.find((block) => block.kind === "diagram").note, /no gVisor or microVM/);
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
   assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot class="is-conclusion">/);
 });
@@ -209,13 +211,13 @@ test("the page says which run each line comes from, and its Run meets a sandbox'
   // The note under the figure says where its lines come from. The levels this runtime has print the film's recorded
   // outputs; the two it lacks print nothing.
   const { note } = lesson.resources.find((block) => block.kind === "diagram");
-  assert.match(note, /bubblewrap and Docker lines are what this runtime’s run_command returned/);
+  assert.match(note, /bubblewrap and Docker lines are real run_command output from a Linux host/);
   assert.match(note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
   for (const level of isolationLevels.filter((item) => !item.sandbox))
     for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
   // The Run tab runs the figure's three commands in the machine's own sandbox, as the note says.
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
-  assert.match(note, /Its example, on the Run tab, runs the same three commands in the sandbox your machine has/);
+  assert.match(note, /this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox/);
 });
 
 test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {

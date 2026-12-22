@@ -591,10 +591,12 @@ const LEAD = {
       {
         title: "Skill",
         sub: "A folder: a file of instructions, and any files it bundles",
-        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; files beside it are read only when it points to them. Open each file to see.",
+        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; a file beside it, such as a script, is read only when `SKILL.md` points to it. Open each to see.",
+        // A skill may bundle files, as expenses does a script; the tree draws one, which the example's skills lack.
         figure: `<div class="sf-compare has-tree">
           ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
-            [2, "file", "SKILL.md", { pick, label: `Open ${name}/SKILL.md` }]]), [1, "more"])}
+            [2, "file", "SKILL.md", { pick, label: `Open ${name}/SKILL.md` }],
+            ...(name === "expenses" ? [[2, "folder", "scripts"], [3, "file", "total.py"]] : [])]), [1, "more"])}
           <div class="sf-stack">${SKILL_FILES.map(([name, does, lines, total], pick) => `<div data-pick="${pick}">${
             doc(`${name}/SKILL.md`, [`name: ${name}`, "listed"], [`description: ${does}`, "listed"], "",
               ...lines.map((line) => [line, "body"]), [`… ${total - 3 - lines.length} more lines`, "more"])}</div>`).join("")}</div>
@@ -607,6 +609,7 @@ const LEAD = {
           </div>
         </div>
         ${legend(["listed", "listed in every request"], ["body", "read only when the model asks"])}`,
+        note: "Listed, the three skills take **one line each** in every request; loaded whole, they would take **185 lines**.",
       },
     ],
   },
@@ -628,7 +631,7 @@ const LEAD = {
       {
         title: "A tool that finds tools",
         plain: true,
-        text: "The request names the **groups** of the other tools. A search matches words in each tool’s **name and description**, so a tool described in other words is **missed**.",
+        text: "The request names the app’s **groups** of other tools, such as calendar. A search matches words in a tool’s **name and description**, so one described in other words is **missed**.",
         figure: `<div class="sf-compare">
           ${held("tools", "Tools", doc("A tool’s definition", ["name: calendar_cancel", "listed"],
             ["description: Cancel a calendar event.", "listed"], ["schema: { event_id: string, notify: boolean }", "body"]))}
@@ -726,7 +729,7 @@ const LEAD = {
     end: [
       {
         title: "Four things that can stop a call",
-        sub: "Hooks (permissions is one), then approval, then the sandbox",
+        sub: "Permissions is a hook; approval follows; the sandbox acts last",
         text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
@@ -828,9 +831,10 @@ const LEAD = {
           ["Where it runs", "in the agent’s process", "a V8 isolate in a Worker", "Anthropic’s container"],
           ["What comes back", "the result and the call count", "what the code logs", "what the code prints"],
           ["When a call fails", "earlier calls stand", "they stand, unless rolled back", "they stand"]),
-        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024; "
-          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) and "
-          + "[Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) measured what it saves. "
+        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024. With programmatic tool calling, "
+          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) measured complex research tasks falling "
+          + "from 43,588 tokens to 27,297; with Code Mode, [Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) offers "
+          + "its whole API, over 2,500 endpoints, in about 1,000 tokens instead of 1.17 million. "
           + "The chapter, under Go deeper, compares the three in full.",
       },
     ],
@@ -887,7 +891,7 @@ const LEAD = {
       {
         title: "A teammate stays",
         sub: "How a teammate differs from a subagent",
-        text: "A subagent ends with its task. A **teammate** stays under its name, keeps its Session between tasks, and takes work from **the task list on the Board** and from messages.",
+        text: "A subagent ends with its task. A **teammate** stays, with its name and Session, and takes work from messages and from **the Board**, the shared task list of [Agent Coordination](#/lesson/coordination/0).",
       },
       {
         title: "An idle notice wakes the lead",

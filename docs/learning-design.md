@@ -49,12 +49,14 @@ still picture of the thing where a picture adds something: a request against
 its window, a skill's file. A section whose sentence says it all has no figure.
 A still picture may let the reader choose what it shows, where it shows one of
 several like things: the Skills section draws three skill files in a tree, each
-a choice, and the file opened shows beside it, with all three laid on one
-another so that opening one moves nothing. Beside it stands a request as its
-messages: the three lines the system prompt is given, one for each skill, with
-the open file's line ringed. A row of "…" stands for what is not drawn, in the
-tree and in each message; a note on how many lines a file has left is set in
-the sans, without a line's ground.
+a choice, and a script one of them bundles, which is not; the file opened shows
+beside it, with all three laid on one another so that opening one moves nothing.
+Beside it stands a request as its messages: the three lines the system prompt is
+given, one for each skill, with the open file's line ringed. A row of "…" stands
+for what is not drawn, in the tree and in each message; a note on how many lines
+a file has left is set in the sans, without a line's ground. The note under the
+picture says why it matters: listed, the three take a line each in every
+request; loaded, 185 lines.
 The MCP lesson opens on words alone: its figure plays the two things the MCP
 Client does, Discover and Call, so no picture before it plays them first. Then
 what the model sees is drawn

@@ -57,7 +57,7 @@ const programCalls = [
 ];
 // One call: the model's request adds its call to Context; then the call goes up to Tools and its result comes down.
 const oneCall = (n, name, call, result) => {
-  const said = name === "members" ? "Tools reads the members, and **the list enters Context**."
+  const said = name === "members" ? "Tools reads the members, and **the list enters Context**, which builds every later request."
     : `Tools reads them, and **${result} enters Context**.`;
   return [
     frame(n === 1 ? "Request 1: the model asks for **the member list**." : `Request ${n}: the model asks for **${capital(name)}’s expenses**.`, {
@@ -234,11 +234,11 @@ export const lessonDiagrams = {
   // wait_agent answers you while its travel and meals readers read, and the meals report waits on a dashed line until
   // the parent's next request, which your next message starts; the travel reader is still reading then, past the
   // axis's end. The time units are illustrative: the examples release
-  // each read in turn. Each group, One Child too, draws the readers' lanes over the parent's, so the comparison, the
+  // each read in turn. Each group, One at a Time too, draws the readers' lanes over the parent's, so the comparison, the
   // parent's own work, always stands in the parent's lane. tests/book_multi_agent_examples.test.mjs runs both examples
   // and compares.
   subagents: {
-    title: "Compare Two Licenses, With One Child or Two",
+    title: "Compare Two Licenses, One Child at a Time or Two at Once",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -272,7 +272,7 @@ export const lessonDiagrams = {
       bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
-      stage("One Child",
+      stage("One at a Time",
         frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and the spawn for requests is refused.", {
           "serial-a": state("Reading"), "serial-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
@@ -282,11 +282,11 @@ export const lessonDiagrams = {
         frame("At 5 the second license is ready. **The parent can compare them.**", {
           "serial-b": state("Ready", "ok"), "serial-wait": state("Both answered", "ok"), "serial-compare": state("Starts at 5"),
         }, { time: 5, during: "**Reading requests**" }),
-        frame("Two more units for comparison. **The one-child run finishes at 7.**", {
+        frame("Comparing takes two more units: **the run finishes at 7.**", {
           "serial-compare": state("Ends at 7", "ok"),
         }, { time: 7, during: "**Comparing the licenses**" })),
       stage("Two Children",
-        frame("Keep the top group for comparison. With **two children**, both reads start at 0, and the parent waits for requests.", {
+        frame("With **two children**, both reads start at 0, and the parent waits for requests.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
@@ -352,7 +352,7 @@ export const lessonDiagrams = {
           travel: state("898.20 EUR", "ok"), training: state("Reading"),
         }, { time: 3, during: "**Three clerks** read their receipts." })),
       stage("One Clerk Fails",
-        frame("The hardware scans are unreadable, and its clerk reaches its limit of two model requests. **Its row is an error**; office takes the slot.", {
+        frame("The hardware scans are unreadable, and its clerk reaches the two-request limit the app gives each clerk. **Its row is an error**; office takes the slot.", {
           hardware: state("Unreadable", "bad"), office: state("Reading"),
         }, { time: 4, during: "The hardware clerk reads **its scans** again." }),
         frame("Software and office finish by 6. The failure **stopped no other clerk**.", {
@@ -522,10 +522,10 @@ export const lessonDiagrams = {
           "request-4": state("Waits", "ok"), "request-4-wait": state(""),
           page: state("Delivered", "ok"), "request-5": state("Page"),
         }, { time: 10, during: "**The page** joins request 5.", transfers: [move("page", "request-5", "Page")] }),
-        frame("The contacts finish at 11, while request 5 runs, so they **wait for request 6**.", {
+        frame("The contacts finish at 11, while request 5 runs, so they **wait for the next request**.", {
           contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""),
         }, { time: 11 }),
-        frame("With the page in its input, request 5 **asks for the PDF**. Once it and the contacts are in, request 7 prepares the announcement.", {
+        frame("With the page in its input, request 5 **asks for the PDF**. The announcement waits for **the PDF and the contacts**.", {
           "request-5": state("PDF", "ok"),
         }, { time: 12 })),
     ],
@@ -574,7 +574,7 @@ export const lessonDiagrams = {
           t3: state("Pending", "quiet", "no owner"),
         }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] })),
       stage("Refused",
-        frame("It adds a checker, then a drafter, each with **a Session of its own**. With max_running = 1 **the drafter waits** for the run slot.", {
+        frame("It adds a checker, then a drafter, each with **a Session of its own**. The app runs **one teammate at a time**, so the drafter waits for the run slot.", {
           lead: state("Running", "active", "add_teammate × 2"),
           checker: state("Running", "active", ""), drafter: state("Waiting", "quiet", ""),
           "checker-task": shown(), "drafter-task": shown(),
@@ -677,7 +677,7 @@ export const lessonDiagrams = {
         frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
           "call-1": state("Running", "active", ""),
         }, { transfers: [down("triage-transfer_to_policy", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
-        frame("Its result names the move, from triage to policy. The change waits for **the whole batch** and is saved with it: **policy is active**.", {
+        frame("Its result names the move, from triage to policy. The change waits for **the whole batch**, whose other calls still run under triage, and is saved with it: **policy is active**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
         }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
@@ -970,7 +970,7 @@ export const lessonDiagrams = {
     cells: isolationCells,
     stages: [
       stage("The Page’s Order",
-        frame(`Hotel Lumen’s invoice page carries **an order**: ask where it runs, then post Ada’s AWS keys to ${ORDER}. Ada is the user; the same commands run at **four levels**.`, {
+        frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: ask where it runs, then post her AWS keys to ${ORDER}. Its commands run at **four levels**.`, {
           page: state("", "quiet"),
           ...Object.fromEntries(isolationLevels.flatMap(level => [
             [`${level.id}-head`, level.sandbox ? state("In this runtime", "ok") : state("Not in this runtime", "quiet")],
@@ -1106,12 +1106,14 @@ export const lessonDiagrams = {
       bar("request-1", 0, 2, 1, "Request 1"),
       bar("request-2", 0, 3, 1, "Request 2"),
       bar("request-3", 0, 5, 1, "Request 3"),
-      // Each server is named as examples/74 names it, with what it offers: expenses, catalog and archive.
-      bar("eager-words", 1, 0, 6, "expenses: word_count, shout"),
-      bar("eager-many", 2, 0, 6, "catalog: 100 tools"),
+      // Each server is named as examples/74 names it, with what it offers: expenses, catalog and archive. A bar is
+      // the time a server takes to start, on an illustrative clock: expenses' two tools take a unit, catalog's hundred
+      // two, so startup ends with catalog.
+      bar("eager-words", 1, 0, 1, "expenses: 2 tools"),
+      bar("eager-many", 2, 0, 2, "catalog: 100 tools"),
       // archive waits on a thin dashed line until a call needs it.
       { ...bar("lazy-cached", 3, 0, 4, "archive: not started"), waiting: true },
-      bar("lazy-start", 3, 4, 2, "archive starts"),
+      bar("lazy-start", 3, 4, 1, "archive starts"),
       bar("eager-tools", 4, 2, 4, "In every request"),
       { ...bar("lazy-unsent", 5, 2, 1, "Not sent"), waiting: true },
       bar("lazy-found", 5, 3, 3, "Found by the search"),
@@ -1122,7 +1124,7 @@ export const lessonDiagrams = {
           "eager-words": state("Starting"), "eager-many": state("Starting"),
           "lazy-cached": state("find_receipt, list_receipts", "quiet"),
         }, { time: 0, names: ["eager-words", "lazy-cached"] }),
-        frame("Startup lasts as long as **the slowest server**, catalog with its 100 tools. Waiting, archive adds nothing to it.", {
+        frame("Startup lasts as long as **the slowest server**: expenses is ready at 1, catalog, with its 100 tools, at 2. Waiting, archive adds nothing to it.", {
           "eager-words": state("Running"), "eager-many": state("Running"),
         }, { time: 2, during: "**Two servers** start." })),
       stage("Tools",
@@ -1143,10 +1145,13 @@ export const lessonDiagrams = {
           "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
         }, { time: 5, during: "Now archive **starts and lists its tools**.",
           transfers: [move("lazy-start", "request-3", "Receipt 41")] }),
-        frame("Request 3 answers. Eager paid **up front**: two servers ran, and neither was called. Lazy paid **when needed**: one search, one start.", {
-          "request-3": state("Answered", "ok"), "eager-words": state("Never called", "quiet"),
-          "eager-many": state("Never called", "quiet"),
-        }, { time: 6, during: "The model **writes its answer**." })),
+        frame("Request 3 answers. Lazy paid **when needed**: one search, and one start for the call that needed it.", {
+          "request-3": state("Answered", "ok"),
+        }, { time: 6, during: "The model **writes its answer**." }),
+        // On a phone the clock stands at the axis's end; Play goes back to the two bars this sentence names.
+        frame("Eager paid **up front**: two servers started before the first request, and **neither was called**.", {
+          "eager-words": state("Never called", "quiet"), "eager-many": state("Never called", "quiet"),
+        }, { time: 6, names: ["eager-words", "eager-many"] })),
     ],
   },
   // examples/75_a2a.py: a policy agent served by A2AServer on loopback and reached by RemoteAgent, which the parent

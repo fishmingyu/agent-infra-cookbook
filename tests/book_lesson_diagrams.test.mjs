@@ -103,7 +103,7 @@ test("a parent that does not wait answers you while its child reads, and the rep
   const end = id => cell(id).column + cell(id).span;
   assert.equal(diagram.stages.at(-1).name, "Without Waiting");
   // The three stages before it keep their parent, which waits for both results.
-  assert.deepEqual(diagram.stages.map(stage => stage.name), ["One Child", "Two Children", "Compare", "Without Waiting"]);
+  assert.deepEqual(diagram.stages.map(stage => stage.name), ["One at a Time", "Two Children", "Compare", "Without Waiting"]);
   // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
   assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
   const answering = states.find(state => state.cells["talk-answer"].status === "Answering");
@@ -128,7 +128,7 @@ test("a parent that does not wait answers you while its child reads, and the rep
   assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
   // The lesson's code card marks the lines that stage runs.
   const lesson = lessons.find(item => item.id === "subagents");
-  assert.deepEqual(Object.keys(lesson.codeSteps), ["One Child", "Two Children", "Compare", "Without Waiting"]);
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["One at a Time", "Two Children", "Compare", "Without Waiting"]);
 });
 
 test("a plan refuses the comparison until the revised read passes its check", () => {
@@ -190,8 +190,9 @@ test("a swarm runs three clerks at most, starts them in item order, and a failed
 test("a message to an idle teammate waits in its mailbox for the run slot, then starts its next run", () => {
   const frames = lessonDiagrams.teams.stages.flatMap(stage => stage.frames);
   const at = words => lessonDiagramState("teams", frames.findIndex(frame => frame.caption.includes(words))).cells;
-  // max_running = 1: the drafter waits while the checker runs, and the checker waits while the drafter runs.
-  const added = at("max_running = 1");
+  // One teammate at a time (max_running = 1): the drafter waits while the checker runs, and the checker waits while
+  // the drafter runs.
+  const added = at("one teammate at a time");
   assert.deepEqual([added.checker.status, added.drafter.status], ["Running", "Waiting"]);
   const refused = at("The Board refuses");
   assert.deepEqual([refused.t3.status, refused["checker-refused"].tone], ["Pending", "quiet"]);
