@@ -15,6 +15,24 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const holders = (boxes, [x, y]) => boxes
   .filter(({ box: [left, top, width, height] }) => x >= left - 1 && x <= left + width + 1 && y >= top - 1 && y <= top + height + 1)
   .sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3]).map(({ id }) => id);
+// The share of its way, from `from` to `to`, at which a thing of `size`, [width, height], centered on its way, first
+// meets `box`, [left, top, width, height]: 0 where it meets it already, 1 where it never does. A thing carried into a
+// part stops there, at the part's edge, so it never stands over the part's name (planFlowMotion's `into`).
+export function carryStop(from, to, [width, height], [left, top, boxWidth, boxHeight]) {
+  let low = 0, high = 1;
+  for (const [start, end, half, near, far] of [[from[0], to[0], width / 2, left, left + boxWidth],
+    [from[1], to[1], height / 2, top, top + boxHeight]]) {
+    const run = end - start;
+    if (!run) {
+      if (start + half <= near || start - half >= far) return 1;
+      continue;
+    }
+    const [a, b] = [(near - half - start) / run, (far + half - start) / run];
+    low = Math.max(low, Math.min(a, b));
+    high = Math.min(high, Math.max(a, b));
+  }
+  return low <= high ? low : 1;
+}
 // How a part looks in a state: in use, faded, left out, or a process that has exited.
 const partLook = (state, id) => [state.active.includes(id) || state.gate === id, state.off.includes(id),
   state.hide.includes(id), state.down.includes(id)].join();
@@ -90,6 +108,11 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     // A thing a step starts to use lights up: what the step does is there, as on a line it starts to use.
     if (kind) things[key] = { kind, look, from: was.at, to: now.at, lit: now.show && after.active.includes(key)
       && !before.active.includes(key) };
+    // A thing carried into a part goes as far as its edge, the innermost part it goes into: the box it stops at.
+    if (kind === "carry") {
+      const into = holders(boxes, now.at).find(id => !holders(boxes, was.at).includes(id));
+      if (into !== undefined) things[key].into = boxes.find(({ id }) => id === into).box;
+    }
   }
   const ids = boxes.map(({ id }) => id);
   const changed = new Set(ids.filter(id => partLook(before, id) !== partLook(after, id)));
@@ -518,11 +541,14 @@ export function mountFlowMotion(root) {
         ], duration, { delay: depart, easing: "linear" });
         if (item.look) restyle(node, was, land, { emerging: true });
       } else if (kind === "carry") {
-        // It travels as it was, and fades as it arrives.
+        // It travels as it was, as far as the edge of the part it goes into, where the line meets it, and fades there
+        // as it arrives, so it never stands over the part's name.
+        const stop = item.into ? carryStop(item.from, item.to, [node.offsetWidth, node.offsetHeight], item.into) : 1;
         animate(node, [
           { transform: was.transform, opacity: was.opacity, offset: 0, easing: MOTION.flightEase },
-          { transform: between(was.transform, to, 0.98), opacity: was.opacity, offset: LANDS, easing: MOTION.fadeEase },
-          { transform: to, opacity: 0, offset: 1 },
+          { transform: between(was.transform, to, 0.98 * stop), opacity: was.opacity, offset: LANDS,
+            easing: MOTION.fadeEase },
+          { transform: between(was.transform, to, stop), opacity: 0, offset: 1 },
         ], duration, { delay: depart, easing: "linear" });
       } else if (kind === "appear") {
         fadeIn(node, moment, opacity);

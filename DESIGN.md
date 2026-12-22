@@ -276,7 +276,8 @@ follows it on narrow screens.
   sidebar stage opens and closes by its height over `fade` where the browser can tween it, and at once elsewhere or
   under reduced motion. A change of theme lands in one frame: no color eases from the old theme.
 - Play moves at once on a page just opened: its first move waits only for what is left of the shown sentence's time.
-- A box that travels along an arrow fades in at the arrow's start and out at its end; it never slides under a part.
+- A box that travels along an arrow fades in at the arrow's start and out at its end, the edge of the part the arrow
+  goes into; it never slides under a part, nor stands over the part's name.
 
 **A figure fits its card at every width.** Nothing in a figure, a still picture, a table or a Run trace stands past
 its card's edge, and nothing is cut where the reader cannot scroll to it. `tests/book_layout.test.mjs` pins these
@@ -987,7 +988,7 @@ control in it is a group, not an image, so its controls stay in reach.
 | `fade` | 200ms, `ease-out` | Something that appears fades in in the room kept for it; something that leaves fades out where it stood, as it looked; a changed look recolors; changed words, a count, a metric, a tag or a sentence cross-fade, the old words laid over the new where they stood. A lesson diagram's status, whose words stand on one spot, fades apart: the old words out over the first half, the new in over the second, so two words never share it. |
 | `unit` | 35% of the figure's `frameMs` per unit, linear | The clock: the cursor travels from one frame's time to the next, and a bar grows from where the cursor meets it, so its edge is the cursor. Equal units take equal time. |
 | `travel` | 560ms, `cubic-bezier(0.32, 0, 0.22, 1)` | A glide of the page or of a figure's view to what a frame changes. |
-| `flight` | 812ms to 1232ms by distance (`travelFor`), `cubic-bezier(0.42, 0, 0.58, 1)` | A transfer: the pill opens whole from its middle out over its source, at the spot nearest the cell's middle where it covers no other cell's words, so no words show through it and it mixes with none; travels by a way clear of the words on screen; and fades out beside its target's words, at the target's edge that faces where it comes from, never over them; what it carries appears there once it has gone, so its words and the new ones never show together, and so does any other change it causes (`then`), as the parent's wait ending with the table it waited for; a flow figure's thing that was not shown opens the same way where it sets off; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it. Every trip of a frame takes one time, set by its longest, at least 1.45 times `travel` and at most 2.2 times, so none flashes by; the even curve never darts across the middle. On its way a message stands over everything it passes, on its own ground with a soft shadow that rises as it sets off and settles as it lands, so its words never mix with those it passes. A lesson diagram's pill takes 1.45 times `travel`, half again by a lane. Things leaving one place together set off 120ms (`stagger`) apart. |
+| `flight` | 812ms to 1232ms by distance (`travelFor`), `cubic-bezier(0.42, 0, 0.58, 1)` | A transfer: the pill opens whole from its middle out over its source, at the spot nearest the cell's middle where it covers no other cell's words, so no words show through it and it mixes with none; travels by a way clear of the words on screen; and fades out beside its target's words, at the target's edge that faces where it comes from, never over them; where it opens and where it lands it stands 6px off the words beside it, its source's own included, where any spot near the cell leaves that much, so it never reads as one phrase with them, and where none does it stands off its side whose way is clear; between two rows one over the other it goes straight across, and opens and lands just inside each row that has the room, never on the seam between two that touch; what it carries appears there once it has gone, so its words and the new ones never show together, and so does any other change it causes (`then`), as the parent's wait ending with the table it waited for; a flow figure's thing that was not shown opens the same way where it sets off; a flow figure's thing travels from where it stood to where it stands, and a line a step starts to use draws with it. Every trip of a frame takes one time, set by its longest, at least 1.45 times `travel` and at most 2.2 times, so none flashes by; the even curve never darts across the middle. On its way a message stands over everything it passes, on its own ground with a soft shadow that rises as it sets off and settles as it lands, so its words never mix with those it passes. A lesson diagram's pill takes 1.45 times `travel`, half again by a lane. Things leaving one place together set off 120ms (`stagger`) apart. |
 | `grow` | 480ms, `cubic-bezier(0.16, 1, 0.3, 1)` | A seek: the cursor, the bars and a flow figure's things glide to the frame reached, and a measure (a plan's coverage, a request's segments, a score) fills. |
 
 Within a frame, cause comes before effect: the clock runs first, since a transfer happens at the frame's time; a
@@ -1008,16 +1009,22 @@ A step is read as one cause and its effects, so at most one pill travels in it: 
 ("claim T1, T2 at revision 0"), and a call that only makes something appear sends none; it shows on its caller, and
 what it makes fades in where it stands, each a `stagger` after the one before (a frame's `cascade`). Where a figure's
 places stand in columns, as Agent Teams' members and the Handoffs roles do, a pill goes by right angles: from over
-its cell into the gap between rows, along the gaps and the column's empty edge, turning only where the way is clear,
-and in Agent Teams down to the lane under the members' mailboxes, along it and up into the column it goes to, never
-over another member's place; it crosses a row's words only where no way is clear, and then at the row's end, where
-it covers least. A trip by the lane takes half again the `travel`, so its speed stays near a straight trip's. A
-straight trip also goes by a way clear of the words on screen where its source and its target leave one.
+its cell into the gap between rows, or from beside it where leaving it over its own words would cross another's,
+along the gaps and the column's empty edge, turning only where the way is clear, and in Agent Teams down to the lane
+under the members' mailboxes, along it and up into the column it goes to, never over another member's rows; where
+its own column leaves no clear way it may lean into the empty edge of the next, by no more than half its width. It
+crosses a row's words only where no way is clear, however long the way round, and then at the row's end, where it
+hides least of them, against whatever stands there, or over a short line whole, as a role's Active, never through
+the middle of a line whose ends would show beside it. A trip by the lane takes half again the `travel`, so its
+speed stays near a straight trip's. A straight trip also goes by a way clear of the words on screen where its source
+and its target leave one; where they leave none it goes by right angles round the words, by a gap between panels if
+it must, where that crosses none or far fewer.
 
 A flow figure moves the same way. A thing that changes place travels; a thing a frame put out of sight at a place
 of its own comes out of there, opening whole from its middle out on its own ground as it sets off, so the words it
-stands over never show through it, and one taken out of sight somewhere else travels there and
-fades as it arrives, except at a stage's first frame, which lets go of what the stage before left where it stands. A
+stands over never show through it, and one taken out of sight somewhere else travels there as far as the edge of the
+part it goes into, where the line meets it, and fades there as it arrives, so it never stands over the part's name,
+except at a stage's first frame, which lets go of what the stage before left where it stands. A
 thing that appears fades in where it will stand, and one that leaves fades out where it stood; where the thing that
 appears holds every word of the one that leaves just where it stands, as Skills' listed system prompt holds the
 prompt's line, the old one stays under it until it has faded in, so those words stand still and only the new lines
