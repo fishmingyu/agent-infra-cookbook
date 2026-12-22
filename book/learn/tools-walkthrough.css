@@ -104,6 +104,10 @@
 .flow-part.is-focus > span:first-child { position: absolute; inset-inline: 0; text-align: center; transform: translateY(-50%); }
 .flow-card.is-message { min-width: 118px; }
 .flow[data-flow="branches"] .flow-card.is-message { width: 200px; }
+/* The messages a frame names, such as the two both sessions share, take the accent as an active part does. */
+.flow[data-flow="branches"] .flow-thing.is-active .flow-card.is-message {
+  border-color: var(--accent); background: var(--accent-pale);
+}
 /* Branches' phone layout (flow.mjs): a card 136 wide holds its role over its words. */
 .flow[data-flow="branches"][data-layout="phone"] .flow-card.is-message { width: 136px; }
 .flow[data-flow="branches"][data-layout="phone"] .flow-card.is-message .flow-row {
