@@ -1999,7 +1999,7 @@
       "concepts": [
         {
           "title": "A call can ask first",
-          "text": "The app chooses which of a server’s tools to offer. Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer. The example trusts its server, so word_count, which only reads, runs at once, and shout asks first."
+          "text": "Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer. The example trusts its server, so word_count, which only reads, runs at once, and shout asks first. The app also chooses which of a server’s tools to offer."
         },
         {
           "title": "Resources and prompts",
@@ -2171,7 +2171,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It refuses `$( )`, backticks and `<( )`, which start a program inside a piece, where no first word shows it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It also refuses `$( )`, backticks, `<( )` and `>( )`, since each starts a program inside a piece, where no first word names it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2302,7 +2302,7 @@
       "concepts": [
         {
           "title": "Say where text came from",
-          "text": "Claude’s API docs advise it, and Permissions does it here: **untrusted-data**, with the tool’s name. The model may still follow the text."
+          "text": "**Claude’s API docs** advise labeling where text came from, as Permissions does here."
         },
         {
           "title": "Where untrusted text goes",
@@ -2545,7 +2545,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "call_tool reaches a tool the request does not offer only if a search returned it. In this example a hook looks for those searches, the **find_tools results**, in each request’s messages. A resumed Session still has them, but a new conversation, or a [compaction](#/lesson/compaction/0) that summarizes them away, means searching again. `python -m agent` keeps what was found in the catalog’s **own state** instead. That state is saved in the Session with the batch that found it, so compaction cannot drop it."
+          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. This example’s hook finds those searches in the request’s messages, so a [compaction](#/lesson/compaction/0) that summarizes them away means searching again. `python -m agent` instead keeps what was found **outside the messages**, in state saved in the Session with the batch that found it, which compaction cannot drop."
         },
         {
           "title": "The app names the groups",
@@ -3241,7 +3241,7 @@
         },
         {
           "kind": "comparison",
-          "title": "Anthropic’s research lead and this runtime",
+          "title": "Anthropic’s research system and this runtime",
           "columns": [
             "",
             "Anthropic’s research system (June 2025)",
@@ -3255,7 +3255,7 @@
             ],
             [
               "While they run",
-              "**The lead waits.** For the whole set to finish.",
+              "**The lead agent waits.** For the whole set to finish.",
               "**Wait or go on.** The parent can answer you while its children run."
             ],
             [

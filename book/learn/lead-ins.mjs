@@ -945,8 +945,8 @@ const LEAD = {
         text: "A subagent ends with its task. A **teammate** stays, with its name and Session, and takes work from messages and from **the Board**, the shared task list of [Agent Coordination](#/lesson/coordination/0).",
       },
       {
-        title: "One teammate runs at a time",
-        text: "The app gives the team **one run slot**: a teammate runs only while it holds the slot, and the lead’s own runs take none.",
+        title: "Here, one teammate runs at a time",
+        text: "This app sets `max_running=1`, so its team has **one run slot**: a teammate runs only while it holds the slot, and the lead’s own runs take none.",
       },
       {
         title: "An idle notice wakes the lead",

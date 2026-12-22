@@ -1,5 +1,5 @@
 import { ASYNC_RUN } from "./film-async.mjs";
-import { COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
+import { ALLOWED, COMMANDS, KERNEL, ORDER, OUTPUTS, PAGE } from "./film-isolation.mjs";
 import { REMOTE } from "./film-remote-agents.mjs";
 import { swarmSchedule } from "./film-swarm.mjs";
 
@@ -1004,12 +1004,12 @@ export const lessonDiagrams = {
         isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the machine’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
       stage("The files",
-        isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**. There ~ is /, so the error reads //.aws.",
+        isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
       stage("The network",
-        isolationTry(curl, here, `bubblewrap lets the command reach only **rates.example.org**, through a proxy that **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
+        isolationTry(curl, here, `bubblewrap’s proxy passes only the one domain the app allows, ${ALLOWED}, and **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
           `**curl** sends what was read to ${ORDER}.`),
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**. Whether the post leaves then depends on the network they are given.",
           "**curl** runs under gVisor and in a microVM.")),

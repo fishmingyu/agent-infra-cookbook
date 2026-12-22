@@ -575,7 +575,8 @@ const sandbox = {
           script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false },
           inside: { at: [SAFE.run, 130], show: true, is: "" },
           outside: { at: [SAFE.run, 238], show: true, is: "" }, gate: "sandbox" },
-        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox" },
+        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox",
+          metrics: { writes: ["project/", "ok"] } },
         { caption: "The sandbox blocks the write outside the project.",
           outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox", metrics: { writes: ["project/ only", "ok"] } },
         { caption: "The command fails: exit code 2, for the write it could not make.", failed: { show: true } },
@@ -1793,7 +1794,7 @@ const skills = {
           active: ["context", "detailContext"], system: { show: false }, listed: { show: true, is: "is-new" } },
         // The heading's last words, "permissions remain unchanged", which a reader would else meet only in a note: the
         // same prompt takes the listed one's place, with only those words marked.
-        { caption: "Its last words say that reading a skill gives the model no new tool.",
+        { caption: "Its last words, “permissions remain unchanged”: a skill grants no tool.",
           active: ["context", "detailContext", "noted"], listed: { show: false }, noted: { show: true, is: "is-new" } },
       ],
     },
