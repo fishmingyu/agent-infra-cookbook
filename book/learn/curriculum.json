@@ -4650,6 +4650,7 @@
       },
       "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
+      "exampleAbout": "Offline: order 41’s decision is saved as pending, and the run pauses before anything is recorded. Then the run journal is opened again, as Process B does: the decision is still pending, so the run pauses again. Kim approves that exact call, order 41 is recorded, and order 99 waits for a decision of its own. The attempts printed stay 0 through each pause; recording order 41 spends one.",
       "reading": [
         {
           "source": "LangGraph",

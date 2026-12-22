@@ -2734,7 +2734,8 @@ const budget = {
 // at a request is a span of its own, and the first gets an HTTP 503, as in the example. A worker that stops leaves
 // the reader's input active in the child journal, and agent/ext/scheduling/children.py runs no input that is still active: a new
 // worker's activation would come back blocked. So the host first recovers the input (ChildJournal.recover), which
-// queues it again since no answer was saved and the reader is replay-safe. That step changes the child journal, not
+// queues it again: no answer was saved, the reader is replay-safe and it has attempts left (max_attempts, 3 by
+// default; the caption's "runs left", an activation being a child's run). That step changes the child journal, not
 // the trace, and no worker runs while the host takes it: the input's status, drawn in the reader, goes from active to
 // queued, and Worker B comes in after. Its activation then runs the reader again, and its request is sent anew: a
 // new request, whose attempts count from 1 again (TraceObserver.new_series). Marking the old span interrupted runs
@@ -2883,7 +2884,7 @@ const tracing = {
       hide: [...AFTER_CRASH, ...BEFORE_CRASH],
       off: ["reader"],
       frames: [
-        { caption: "The host queues the child’s input again, since no answer was saved.", requeue: { show: true },
+        { caption: "The host queues the input again: it is safe to repeat and has runs left.", requeue: { show: true },
           inActive: { show: false }, inQueued: { show: true }, metrics: { input: "queued" }, about: ["reader"] },
         { caption: "Process B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
           requeue: { show: false }, inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
@@ -2897,7 +2898,7 @@ const tracing = {
         // phone goes from the reader to the journal.
         { caption: "This time the Model API sends a response.", request2: { show: false },
           replied2: { show: true }, active: ["reply"] },
-        { caption: "Its span ends, but the first activation is still open.", replied2: { show: false },
+        { caption: "The attempt’s span ends as a response; the first activation stays open.", replied2: { show: false },
           rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"], metrics: { open: ["2", "warn"] } },
         { caption: "The child saves its answer and finishes, and its span ends.",
           act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
@@ -2986,7 +2987,7 @@ const workspace = {
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { caption: "Tools searches both .py files, report_export.py and its tests.", active: ["read"] },
+        { caption: "Tools looks through every .py file in the workspace.", active: ["read"] },
         { caption: "One line of report_export.py matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
         { caption: "The match enters Context as the result: 1 of the file’s 15 lines.", found: { at: ctxRow(1) },
