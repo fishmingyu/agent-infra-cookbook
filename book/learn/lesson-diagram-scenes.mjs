@@ -63,7 +63,7 @@ function schedule(id, spec, cell) {
           ${item.rows.map(lane).join("")}
         </div>`).join("") : id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         <div class="schedule-group">
-          ${name("One Child", "multi")}
+          ${name("One at a Time", "multi")}
           ${lane(0)}${lane(6)}
         </div>
         <div class="schedule-group">

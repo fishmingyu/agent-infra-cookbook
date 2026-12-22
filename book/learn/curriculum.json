@@ -1922,11 +1922,11 @@
       "concepts": [
         {
           "title": "A call can ask first",
-          "text": "The app chooses which of a server’s tools to offer. Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), is that question."
+          "text": "The app chooses which of a server’s tools to offer. Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer."
         },
         {
           "title": "Resources and prompts",
-          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the user to pick and fill in. The server in `examples/11_mcp.py` has one of each, and its model reads the style note before it calls a tool."
+          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the user to pick and fill in. The server in `examples/11_mcp.py` has one of each: a style note, which its model reads before it calls a tool, and a prompt that, filled in, is the request."
         },
         {
           "title": "Loaded when needed",
@@ -2088,7 +2088,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which hide one. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
+          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which can start a program the rule never sees. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2162,10 +2162,6 @@
       "takeaway": "A call that looks harmless can start a script that writes outside the project. The **sandbox** stops the write itself, since it acts on **what the command does**, which no reader of the call can see.",
       "concepts": [
         {
-          "title": "A hook acts before and after",
-          "text": "A hook can refuse a call before it starts, and change its result after. While the command runs, only the sandbox acts."
-        },
-        {
           "title": "Temporary files still land",
           "text": "bubblewrap gives each command a **fresh /tmp**, gone when it ends, and Docker the container’s own. Seatbelt lets it write the host’s **/tmp and $TMPDIR**, as Codex does, since macOS tools keep their files there."
         }
@@ -2236,7 +2232,7 @@
         },
         {
           "title": "Where untrusted text goes",
-          "text": "Claude’s docs say **tool results**, never the system prompt or the user’s own text. OpenAI’s, for workflows that paste it into a prompt, say **user messages**, never developer messages, which carry the app’s instructions. Each picks the place with the least authority; here a page comes back as a tool result."
+          "text": "Claude’s and OpenAI’s docs both put untrusted text where it has **least authority**: tool results, or user messages, never the app’s instructions. Here the page comes back as a tool result."
         },
         {
           "title": "The same upload, through sh",
@@ -2307,7 +2303,7 @@
       "resources": [
         {
           "kind": "diagram",
-          "note": "The bubblewrap and Docker lines are what this runtime’s run_command returned on a Linux host, and the Run trace replays them. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing. Its example, on the Run tab, runs the same three commands in the sandbox your machine has, with a stand-in key file."
+          "note": "The bubblewrap and Docker lines are real run_command output from a Linux host. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing; this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox, with a stand-in key file."
         },
         {
           "kind": "comparison",
@@ -2346,7 +2342,7 @@
           ],
           "footer": [
             "This runtime",
-            "**Bubblewrap** and **Seatbelt** are process sandboxes and **Docker** is a container. It has no gVisor, microVM or remote backend."
+            "**Bubblewrap** and **Seatbelt** are process sandboxes and **Docker** is a container, all on your machine."
           ]
         },
         {
@@ -2375,7 +2371,7 @@
               ]
             }
           ],
-          "text": "Say the July report also calls **rates.example.org**, with a key in RATES_API_KEY. A sandbox that hides your files can still leak **a key you hand the command**, so where the key is kept decides it."
+          "text": "Say a command Ada runs for the July report calls **rates.example.org**, with a key in RATES_API_KEY. A sandbox that hides her files can still leak **a key handed to the command**; where the key is kept decides whether it can."
         }
       ],
       "minutes": 7,
@@ -2383,7 +2379,7 @@
       "concepts": [
         {
           "title": "Allowed domains still carry data",
-          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. Over HTTPS the proxy sees only the domain a connection opens with; inside, a request can name another site of the same provider, a trick called **domain fronting**."
+          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. Inside a connection to an allowed domain, a request can even name another site of the same provider: **domain fronting**."
         },
         {
           "title": "A key over HTTPS",
@@ -2827,7 +2823,7 @@
                 ],
                 [
                   "Result: when ready",
-                  "**The finished data.** It is queued until the next model request, which it joins."
+                  "**The finished data.** It joins the next request as a **notice**: an entry in a role of its own."
                 ],
                 [
                   "wait_tasks: while nothing is in",
@@ -2930,6 +2926,7 @@
         {
           "kind": "specimen",
           "title": "One request, two child conversations",
+          "text": "The parent’s model calls **spawn_agent** to start a child and **wait_agent** to collect its answer; **max_running** caps how many children run at once.",
           "parts": [
             {
               "label": "Parent’s conversation",
@@ -3180,7 +3177,7 @@
       "concepts": [
         {
           "title": "Starting a child",
-          "text": "The parent receives a **child ID** immediately. **max_running** caps how many children run at once; a spawn past it is refused, as a tool error. To run **one task over many items**, a swarm queues the items past the cap instead."
+          "text": "The parent receives a **child ID** immediately. A spawn past **max_running** is refused, as a tool error. To run **one task over many items**, a swarm queues the items past the cap instead."
         },
         {
           "title": "Collecting answers",
@@ -3200,7 +3197,7 @@
         "agent/ext/agents/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
-        "One Child": [
+        "One at a Time": [
           [
             "running = sum(child.status == \"running\"",
             "raise ValueError(f\"{running} subagents are already running"
@@ -4127,7 +4124,7 @@
             [
               "State between calls",
               "**Its Session**, while the parent keeps it",
-              "**A context**: the same contextId continues it",
+              "**A context**: a later task with the same contextId continues its Session",
               "**None**, unless the server keeps some"
             ]
           ]

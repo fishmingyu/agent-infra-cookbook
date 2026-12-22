@@ -228,7 +228,7 @@ test("a still figure draws runtime parts as the flow figures do, and carries no 
   // heading says so: the loop runs the hooks in order, then approval, then the command in its sandbox.
   assert.equal(leadIn("sandbox", "after"), "");
   const table = leadIn("sandbox", "end");
-  assert.ok(table.includes("<p>Hooks (permissions is one), then approval, then the sandbox</p>"));
+  assert.ok(table.includes("<p>Permissions is a hook; approval follows; the sandbox acts last</p>"));
   const capabilities = readFileSync(new URL("../agent/ext/safety/capabilities.py", import.meta.url), "utf8");
   assert.match(capabilities, /^class Capabilities\(Hook\):/m);
   for (const name of ["Hook", "Approval", "Sandbox", "Permissions"]) assert.ok(table.includes(`<th>${name}</th>`), name);

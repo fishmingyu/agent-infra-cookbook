@@ -90,7 +90,7 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
   const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
   const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
   assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
-  assert.deepEqual(notTitleCase("Compare Two Licenses, With One Child or Two"), []);
+  assert.deepEqual(notTitleCase("Compare Two Licenses, One Child at a Time or Two at Once"), []);
   assert.deepEqual(notTitleCase("setup.sh Writes Outside the Project, and the Sandbox Stops It"), []);
   assert.deepEqual(notTitleCase("A Lead, A Checker"), ["A"]);
   const headings = (markup) => [...markup.matchAll(/<(?:h2|h3 id="so-\w+-figure")[^>]*>([^<]+)<\/h[23]>/g)].map(([, title]) => title);

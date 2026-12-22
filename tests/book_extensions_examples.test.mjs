@@ -215,7 +215,7 @@ test("MCP: the figure's server offers the example server's tools, and Tools hold
   const [concept, more] = lesson("mcp").concepts;
   assert.equal(concept.title, "A call can ask first");
   assert.match(concept.text,
-    /Each call is put to the user before it runs, unless the app \*\*trusts the server\*\* and the tool says it only reads: the next lesson, \[Approval\]\(#\/lesson\/safety\/0\), is that question\./);
+    /Each call is put to the user before it runs, unless the app \*\*trusts the server\*\* and the tool says it only reads: the next lesson, \[Approval\]\(#\/lesson\/safety\/0\), shows how the call waits for the user’s answer\./);
   // The example's server lists a resource and a prompt as well, and its model reads the resource first: the second
   // concept says so, since the figure draws only tools.
   assert.match(out, /^resource: note:\/\/style /m);
@@ -247,8 +247,11 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
     .sort(([, a], [, b]) => a.at[1] - b.at[1]).map(([key]) => ({ finder: "find_tools", caller: "call_tool" })[key]
       ?? key.replace(/_offered$/, ""));
   assert.deepEqual(rows, offered);
-  // The caption names the three by the names the example prints, the search tool too.
-  assert.equal(state.caption, `The request offers ${offered.slice(0, -1).join(", ")} and ${offered.at(-1)}.`);
+  // The caption names the three by the names the example prints, the search tool too, and says the first is one of
+  // the hundred the runtime holds, as the figure's count of definitions read says.
+  assert.equal(state.caption, `The request offers ${offered[0]}, one of the hundred, and ${offered.slice(1, -1).join(", ")} `
+    + `and ${offered.at(-1)}, which reach the rest.`);
+  assert.equal(state.metrics.offered[0], `1 of ${total}`);
   // The two controls are described in the runtime's own words: each row is the start of the description, cut after
   // a sentence or a clause and marked so.
   const controls = JSON.parse(pythonCode("import json; from agent.ext.scale.skills import CALL_TOOL, Catalog; " +
