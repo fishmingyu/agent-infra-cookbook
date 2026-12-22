@@ -5658,7 +5658,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**About 22 points.** This task’s 67% and the others’ 0% average 22%; other tasks could move it that far."
+                  "**About 22 points.** The tasks average 22% (67%, 0%, 0%); three others could average that much higher or lower."
                 ]
               ]
             }
@@ -5687,6 +5687,7 @@
       ],
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
+      "exampleAbout": "Offline: three tasks, three trials each, with scripted replies written to show every outcome. The report gives each task’s outcomes, pass rates and model requests, then their mean over the tasks and the standard error of pass@1.",
       "reading": [
         {
           "source": "Pi",
@@ -6024,6 +6025,7 @@
       },
       "doc": "docs/phase25-benchmarks.md",
       "example": "uv run python -m examples.64_resolved",
+      "exampleAbout": "Offline: both drafts of the July total task are checked before any agent runs. Then four scripted agents’ patches go to the naive grader, the clean grader and the audit.",
       "reading": [
         {
           "source": "OpenAI",
@@ -6124,7 +6126,7 @@
         }
       ],
       "minutes": 8,
-      "takeaway": "Grade **the state a run leaves**, with a grader that works out what it should be from the evaluation’s own parameters. Try the grader on **a null agent** and **a shortcut** before trusting a score.",
+      "takeaway": "Grade **the state a run leaves**, with a grader that works out what it should be from the amounts the evaluation drew. Try the grader on **a null agent** and **a shortcut** before trusting a score.",
       "concepts": [
         {
           "title": "Parameters per trial",
@@ -6175,6 +6177,7 @@
       },
       "doc": "docs/phase25-benchmarks.md",
       "example": "uv run python -m examples.65_final_state",
+      "exampleAbout": "Offline: the grader is tested first, on the folder the task should leave and three wrong ones. Then five scripted agents run three trials of each task, each graded by the folder it leaves and, on oslo-taxi, by its answer.",
       "reading": [
         {
           "source": "Anthropic",
@@ -6713,7 +6716,7 @@
         {
           "kind": "sketch",
           "figure": "ask-ways",
-          "text": "The model needs a command it can call from inside its harness. The orchestrator offers that command two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line to one file**, where whoever answers finds every question."
+          "text": "The model needs a command it can call from inside its harness. The orchestrator offers that command two ways, **as an MCP tool** or **as a program** in the model’s shell, and both write **one line** to the orchestrator’s **file of asks**, which holds every question."
         },
         {
           "kind": "sketch",
@@ -7278,7 +7281,7 @@
             ],
             [
               "x2: divides by the room a scan leaves, which is 0 on an exact fit, so it crashes on 3 of the 8 instances",
-              "**Accepted, 146.4%.** The bound of 8 instances over the uploads of the 5 it packed.",
+              "**Accepted, 146.4%.** It counts 8 instances’ bounds but only 5 instances’ uploads, so the score tops 100%.",
               "**Refused.** At the smoke test: 3 instances, 2 packings."
             ]
           ]
@@ -7886,6 +7889,7 @@
       },
       "doc": "docs/phase24-evolve-programs.md",
       "example": "uv run python -m examples.62_evolve_program",
+      "exampleAbout": "Offline: a scripted model evolves the packing rule from first fit, beside independent sampling on the same tokens. The winner is scored on held-out instances, and x1 and x2 try both graders. It needs bubblewrap or Seatbelt to hide the grader’s files; without either it stops, unless run with `--sandbox none`.",
       "reading": [
         {
           "source": "OpenAI API",
@@ -8027,6 +8031,7 @@
       },
       "doc": "docs/phase24-evolve-programs.md",
       "example": "uv run python -m examples.63_self_edit",
+      "exampleAbout": "Offline: a scripted model edits copies of read_amount over three rounds of 1,500 tokens; the two candidates that cheat are refused, and the best version is reported with its line from the seed. It needs bubblewrap or Seatbelt to hide the grader’s task file; without either it stops, unless run with `--sandbox none`.",
       "reading": [
         {
           "source": "Anthropic",

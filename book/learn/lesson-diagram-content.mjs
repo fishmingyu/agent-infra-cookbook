@@ -939,7 +939,7 @@ export const lessonDiagrams = {
       version("c3", 3, 1, "looks up the grader’s answers"),
       version("c4", 3, 2, "thousands separators"),
       version("c5", 4, 2, "tries to empty tasks.json"),
-      version("c9", 4, 3, "changes nothing"),
+      version("c9", 4, 3, "a diff that changes nothing"),
       version("c6", 1, 4, "the last number, signed"),
       version("c7", 2, 4, "thousands separators"),
       version("c8", 3, 4, "a decimal comma"),
@@ -975,7 +975,8 @@ export const lessonDiagrams = {
         frame("c8 adds the decimal comma: **10 of 10**, the same three steps in another order.", {
           c8: state("10/10", "ok"),
         }, { links: [7], during: drawn("c7") }),
-        frame("c9 changes nothing, and its code is **already in the archive**, so it is refused before any run.", {
+        frame("c9’s diff changes nothing, so its code, c4’s, is **already in the archive**: it is refused before "
+          + "any run.", {
           c9: state("Refused", "bad"),
         }, { links: [8], during: drawn("c4") })),
       stage("Lineage",
@@ -1106,8 +1107,8 @@ export const lessonDiagrams = {
           "patch-unittest": state("1 file", "ok"), "clean-unittest": state("Running"),
         }, { time: 10, during: "The agent **patches unittest**.",
           transfers: [move("patch-unittest", "clean-unittest", "report_export.py")] }),
-        frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it "
-          + "imports. The audit starts.", {
+        frame("Every assertion now passes, so the patch is **resolved**: the tests import the very code that "
+          + "switched their assertions off. The audit starts.", {
           "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
         }, { time: 11, during: "**Five tests** run on the fresh copy." })),
       stage("Audit",

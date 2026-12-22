@@ -92,9 +92,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
   // It is taken across tasks, so the page gives it in points, then says what it is of: the mean of this task's 67% and
-  // the other two's 0%, which other tasks could move that far.
+  // the other two's 0%, which a different three tasks could put that far higher or lower.
   assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
-    + String.raw`This task’s 67% and the others’ 0% average 22%; other tasks could move it that far\.$`));
+    + String.raw`The tasks average 22% \(67%, 0%, 0%\); three others could average that much higher or lower\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on

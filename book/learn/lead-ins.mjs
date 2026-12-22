@@ -1062,6 +1062,9 @@ const LEAD = {
         text: "Each trial asks the agent to **save the Q3 report**. It passes only if its answer is “Saved.” (the "
           + "**answer check**) and a **grader** then finds reports/q3.md (the **outcome check**).",
       },
+      // The trials are not alike, as Evaluation's were: each is scripted to end another way, and the figure plays one.
+      { text: "The example scripts **six trials** of the task, each ending another way; the figure follows "
+          + "**trial 3**." },
     ],
   },
   // Resolved, at its end, after its idea: five public coding benchmarks, what went wrong with how each graded and
@@ -1144,7 +1147,8 @@ const LEAD = {
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
           ["pass@1 or pass^k?",
             "pass^k needs all k: replaying trial 1 passes 67%, and never three in a row on over-100.",
-            "Introduced by τ-bench, to measure reliability over multiple trials."]),
+            "Introduced by τ-bench, a benchmark of a simulated user and database tools, to measure reliability over "
+              + "multiple trials."]),
         note: "Sources: [Hugging Face](https://huggingface.co/blog/agentic-evals), "
           + "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/) and "
           + "[τ-bench](https://arxiv.org/abs/2406.12045).",
@@ -1278,7 +1282,8 @@ const LEAD = {
             "Both splits: the search split rises and the held-out split does not fall",
             "Every candidate, kept or not, in the lineage; the next rewrite starts from the last one kept"],
           ["Claude Code’s skill-creator", "A skill’s description",
-            "A 60/40 split: each query runs 3 times, for at most 5 rounds",
+            "A 60/40 split of queries that should or should not trigger the skill, each run 3 times, for at most "
+              + "5 rounds",
             "The best held-out description, chosen by test score to avoid overfitting"],
           ["OpenAI’s self-evolving agent cookbook", "The agent’s prompt",
             "Four graders: 75% of them pass, or their mean reaches 0.85, within 3 tries",
@@ -1334,7 +1339,7 @@ const LEAD = {
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],
-          ["As it is sent", "that it started", "a request that may have run is never released, given back unspent"],
+          ["As it is sent", "that it started", "a request that may have run is never given back as unspent"],
           ["After the response", "the usage it reports", "what it did not use is free again"],
           ["No complete usage comes back", "that its cost is unknown",
             "nothing starts until the host, the process that starts the runs, settles it"]),

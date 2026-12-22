@@ -125,7 +125,7 @@ const ENDS = [
   ["interrupted", 40, "held", "stop", "**the orchestrator stops it**: an interrupt, a time limit",
     "Resume the session and ask what was done."],
   ["exited", 62, "none", "", "the process ends with **no final event**", "Count the work as not done, whatever the exit code."],
-  ["unknown", 30, "lost", "", "**the orchestrator stops** before the harness does",
+  ["unknown", 30, "lost", "", "**the orchestrator itself is stopped** while the harness runs",
     "Start nothing until its process is gone; then `Worker.recover()` closes the turn as exited."],
 ];
 const endRow = ([status, run, tone, sign, saw, next]) => `<div class="sk-end is-${tone}">

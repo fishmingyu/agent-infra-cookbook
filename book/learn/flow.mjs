@@ -3650,7 +3650,8 @@ const experienceScene = {
     {
       name: "Replay",
       frames: [
-        { caption: "Admission replays the held-out tasks with the draft, still in staging/.",
+        { caption: "Admission replays each held-out task twice, without the draft and with it; the draft stays in "
+            + "staging/.",
           monthly: { is: "is-trying" }, monthlyAt: { show: true, is: "is-trying" }, aReport: { show: true },
           aMeals: { show: true }, active: ["replay"], gate: "admit" },
         { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),

@@ -267,6 +267,16 @@ test("a Run tab whose example's docstring uses another lesson's words says the r
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
   }
+  // examples/09_eval.py runs versioned tasks, which Evaluation never names; examples/64_resolved.py's task is shaped as
+  // SWE-bench's, and examples/65_final_state.py checks as OSWorld and τ-bench do: each page names those only in its
+  // notes. examples/62_evolve_program.py and examples/63_self_edit.py stop where no sandbox can hide the grader's
+  // files, which their pages say only in a row or a note, so their tabs say it.
+  const later = { eval: /version/i, resolved: /SWE-bench/, "final-state": /OSWorld|τ-bench/ };
+  for (const id of ["eval", "resolved", "final-state", "evolve", "self-edit"]) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !(later[id] ?? /SWE-bench|OSWorld|τ-bench/).test(about), id);
+    if (["evolve", "self-edit"].includes(id)) assert.match(about, /bubblewrap or Seatbelt.*`--sandbox none`/, id);
+  }
 });
 
 // Every phase a film plays under any of its settings, one setting changed at a time.
