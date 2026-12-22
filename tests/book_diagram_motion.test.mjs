@@ -347,9 +347,16 @@ test("the cursor stands under the bars, which are opaque, and a bar's words stay
   // One rule for a whole diagram: where one bar cannot hold the widest status it ever takes with its dot, every
   // status starts without it, so the dot never comes and goes with the length of a word.
   const source = read("lesson-diagrams.mjs");
-  assert.match(source, /if \(tight\) status\.className = "is-tight";/);
-  assert.match(source, /tight = bars\.some\(bar => \{[\s\S]*?\[\.\.\.statuses\.get\(bar\.dataset\.cell\)\]\.some\(words => \{/);
-  assert.match(source, /if \(bars\.length\) measureTight\(\);/);
+  assert.match(source, /const forms = tight \? \["is-tight"\] : PILL_FORMS;/);
+  assert.match(source, new RegExp(String.raw`status\.className = words \? ` +
+    String.raw`forms\.find\(narrowed => widthOf\(cell, words, narrowed\) <= space\) \?\? "is-dot" : "";`));
+  assert.match(source, /const PILL_FORMS = \["", "is-tight"\];/);
+  assert.match(source, new RegExp(String.raw`tight = seen\.some\(\(\{ cell, space \}\) =>\s+` +
+    String.raw`\[\.\.\.statuses\.get\(cell\.dataset\.cell\)\]\.some\(words => widthOf\(cell, words\) > space\)\);`));
+  // Each status a bar takes is measured in a copy of its pill laid out of the flow beside it, every width in one
+  // layout, and the bars are fitted to those widths as the scene is.
+  assert.match(source, /copy\.style\.cssText = "position: absolute; visibility: hidden";\n\s+pill\.after\(copy\);/);
+  assert.match(source, /widths = pillWidths\(bars, statuses\);[\s\S]*?fitBars\(\);\n\s+reserve\(\);/);
 });
 
 test("one set of tokens: both figures move with figure-motion.mjs, and every stylesheet with its --motion-* mirror", () => {

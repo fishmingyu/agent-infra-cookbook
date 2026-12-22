@@ -20,3 +20,11 @@ export const plain = (value) =>
     .replace(/\*\*/g, "")
     .replace(/`([^`]+)`/g, "$1")
     .replace(LESSON_LINK, "$1");
+
+// What a page measures of its words holds once the book's fonts have loaded. `refit` runs when they have, where they
+// are still loading as it is called; a page drawn after they loaded, as every lesson after the first is, does not wait
+// for `document.fonts.ready`, whose reading lays out the whole page at once. Call it after the page's first measuring,
+// which starts the loading of any face its words need.
+export function afterFonts(refit) {
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(refit);
+}

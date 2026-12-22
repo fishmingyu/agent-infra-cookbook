@@ -193,13 +193,22 @@ test("a stage whose marked lines stand further apart than the box shows folds th
 
 test("as the page opens, each code box stands at the first lines the figure's stage marks, without moving the page", () => {
   const card = readFileSync(new URL("../book/learn/code-card.mjs", import.meta.url), "utf8");
-  // On mount the stage the figure shows is marked and each snippet's box scrolls to it at once; as the figure moves
-  // on, smoothly. Only the box scrolls.
-  assert.match(card, /if \(figure\) mark\(figure\.dataset\.figureStage, "instant"\);/);
-  assert.match(card, /root\.addEventListener\("figure-stage", \(event\) => mark\(event\.detail\.name, "smooth"\)/);
+  // On mount the stage the figure shows is marked, and each snippet's box scrolls to it at once as the card's panels
+  // are first laid out, before they are painted; as the figure moves on, smoothly. Only the box scrolls.
+  assert.match(card, new RegExp(String.raw`if \(figure\) \{\n\s+mark\(figure\.dataset\.figureStage, false\);\n\s+` +
+    String.raw`const stop = laidOut\(card\.querySelector\("\.code-panels"\), \(\) => \{ ` +
+    String.raw`if \(marked !== null\) mark\(marked, "instant"\); \}\);`));
+  assert.match(card, new RegExp(String.raw`root\.addEventListener\("figure-stage", \(event\) => \{ ` +
+    String.raw`if \(card\.isConnected\) mark\(event\.detail\.name, "smooth"\); \}`));
+  assert.match(card, /if \(!scroll\) continue;\n\s+const block = snippet\.querySelector\("\.code-block"\);/);
   // It stops on the top of a line it can reach, so its upper edge never cuts a line through its letters (R5-04), and
   // the edge it holds more past fades over a line's height, so a mark in that band is not yet in view (showLines).
-  assert.match(card, /const to = showLines\(\{ top: first\.offsetTop, bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+at: block\.scrollTop, height: block\.clientHeight, max: block\.scrollHeight - block\.clientHeight,\s+fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+if \(scroll && to !== null\)\s+block\.scrollTo\(\{ top: to,/);
+  assert.match(card, new RegExp(String.raw`const to = showLines\(\{ top: first\.offsetTop, ` +
+    String.raw`bottom: last\.offsetTop \+ last\.offsetHeight, tops,\s+` +
+    String.raw`at: block\.scrollTop, height: block\.clientHeight, ` +
+    String.raw`max: block\.scrollHeight - block\.clientHeight,\s+` +
+    String.raw`fade: parseFloat\(getComputedStyle\(block\)\.getPropertyValue\("--fade"\)\) \|\| 0 \}\);\s+` +
+    String.raw`if \(to !== null\) block\.scrollTo\(\{ top: to,`));
   // Code scrolls sideways past a long line on a phone, and at 1024 in Updates & Expiry, Indexes, Retrieval and Caching:
   // the box fades each edge it holds more past, on both axes (R6C-01, ML6-01).
   assert.match(card, /\[\.\.\.card\.querySelectorAll\("\.code-block"\)\]\.map\(\(block\) => watchEdges\(block, "xy"\)\)/);

@@ -95,15 +95,19 @@ export function mountSwarmSlots(root) {
   if (!el) return;
   const bars = el.querySelector(".ss-bars");
   let shown = START;
-  // A status stays only where the bar, at the width it is moving to, holds it whole.
+  // A status stays only where the bar, at the width it is moving to, holds it whole. Every bar is read before any
+  // changes, so the chart is laid out once; it is first fitted as it is first laid out, before it is painted (`laid`).
+  let laid = false;
   const fit = () => {
+    if (!laid) return;
     const plan = swarmSchedule(shown), unit = bars.clientWidth / axisSpan(shown);
     const spans = [...plan.lanes.map((lane) => [lane.item, lane.end - lane.start]), ["wait", plan.table],
       ["answer", plan.answer - plan.table]];
-    for (const [key, span] of spans) {
+    const tight = spans.map(([key, span]) => {
       const bar = el.querySelector(`[data-bar="${key}"]`);
-      bar.classList.toggle("is-tight", bar.querySelector("span").scrollWidth + BAR_INSET > span * unit);
-    }
+      return [bar, bar.querySelector("span").scrollWidth + BAR_INSET > span * unit];
+    });
+    for (const [bar, is] of tight) bar.classList.toggle("is-tight", is);
   };
   const show = (maxRunning) => {
     shown = maxRunning;
@@ -166,7 +170,11 @@ export function mountSwarmSlots(root) {
   // scroll through, which the chart's own size does not show and the bars' does, so as they glide to the pick's span
   // the chart says again whether it holds more. Above a phone it clips without scrolling and says nothing (markEdges).
   const chart = el.querySelector(".ss-chart");
-  if (typeof ResizeObserver === "function") new ResizeObserver(() => { fit(); markEdges(chart, "x"); }).observe(bars);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => {
+    laid = true;
+    fit();
+    markEdges(chart, "x");
+  }).observe(bars);
   if (typeof ResizeObserver === "function") watchEdges(chart, "x", { fade: "right" });
   // The keyboard's focus brings the figure into view, as it does every figure (timeline.mjs): a Tab onto a pick from
   // 1024 to 1440 left the slots' last rows under the screen's foot.

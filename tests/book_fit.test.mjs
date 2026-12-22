@@ -96,7 +96,12 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.equal(footHung(844, 840), 0);
   const timeline = read("timeline.mjs");
   assert.match(timeline, /const hung = tall && phone\.matches && row\n\s+\? footHung\(foot\.getBoundingClientRect\(\)\.bottom, row\.getBoundingClientRect\(\)\.bottom\) : 0;/);
-  assert.match(timeline, /el\.style\.setProperty\("--foot-held", `\$\{foot\.offsetHeight - hung\}px`\);/);
+  assert.match(timeline, /const held = foot\.offsetHeight - hung;\n\s+el\.classList\.toggle\("is-tall", tall\);/);
+  assert.match(timeline, new RegExp(String.raw`for \(const \[name, length\] of \[\["--foot-hung", hung\], ` +
+    String.raw`\["--foot-held", held\]\]\)\n\s+if \(el\.style\.getPropertyValue\(name\) !== ` +
+    "`\\$\\{length\\}px`" + String.raw`\) el\.style\.setProperty\(name, `));
+  // The figure is first measured as it is first laid out, before it is painted, by the observer of its size.
+  assert.match(timeline, /const sizes = new ResizeObserver\(measure\);\n\s+sizes\.observe\(el\);/);
   for (const file of ["flow.mjs", "lesson-diagrams.mjs", "tools-walkthrough.mjs"])
     assert.match(read(file), /const releaseFoot = holdFoot\(el\);/, file);
   assert.match(read("player.mjs"), /player\.releaseFoot = holdFoot\(el\);/);
@@ -430,7 +435,10 @@ test("every scroller fades the edge it holds more past, and pinned names fade in
   assert.match(read("swarm-slots.mjs"), /watchEdges\(chart, "x", \{ fade: "right" \}\)/);
   // A pick changes how much time there is to scroll through: as the bars glide to its span the chart says again
   // whether it holds more, so no edge stays faded and no stop stays, after a pick that fits (ML8-06).
-  assert.match(read("swarm-slots.mjs"), /new ResizeObserver\(\(\) => \{ fit\(\); markEdges\(chart, "x"\); \}\)\.observe\(bars\);/);
+  assert.match(read("swarm-slots.mjs"), new RegExp(String.raw`new ResizeObserver\(\(\) => \{\n\s+laid = true;\n\s+` +
+    String.raw`fit\(\);\n\s+markEdges\(chart, "x"\);\n\s+\}\)\.observe\(bars\);`));
+  // Every bar is read before any is marked tight, and none is read before the chart is first laid out.
+  assert.match(read("swarm-slots.mjs"), /for \(const \[bar, is\] of tight\) bar\.classList\.toggle\("is-tight", is\);/);
   assert.match(block(read("lesson-diagrams.css"), "@media (max-width: 600px)", ".ss-chart"), /\.ss-name::after \{[^}]*left: 100%; width: 16px;/);
   // The Tools walkthrough's panes, as the four definitions a request sends (R5-12).
   assert.match(read("tools-walkthrough.mjs"), /pane\.dataset\.fade = "y";\n\s+markEdges\(pane\);/);
@@ -862,9 +870,13 @@ test("a picture that keeps moving plays its cycles on the screen, then rests, an
   assert.match(read("app.mjs"), /const \[stills, loops\] = \[fitStills\(app\), restLoops\(app\)\];/);
   // A picture scaled before the book's fonts loaded passed its box by a pixel at 820px wide: the scale was worked
   // out from a width the fonts then changed, and from a width rounded to a whole pixel. It fits again once the fonts
-  // have loaded, from its width in fractions of a pixel, and the scale is rounded down.
+  // have loaded, from its width in fractions of a pixel, and the scale is rounded down. A page drawn once they have
+  // loaded, as every lesson after the first is, does not wait for them: reading `document.fonts.ready` lays out the
+  // whole page.
   const lead = read("lead-ins.mjs");
-  assert.match(lead, /document\.fonts\?\.ready\.then\(\(\) => \{ if \(root\.isConnected\) fit\(\); \}\);/);
+  assert.match(lead, /if \(first\) afterFonts\(\(\) => \{ if \(root\.isConnected\) fit\(\); \}\);/);
+  assert.match(read("text.mjs"),
+    /if \(document\.fonts && document\.fonts\.status !== "loaded"\) document\.fonts\.ready\.then\(refit\);/);
   assert.match(lead, /const width = node\.getBoundingClientRect\(\)\.width \+/);
   assert.match(lead, /Math\.floor\(room \/ width \* 1000\) \/ 1000/);
 });
@@ -907,4 +919,46 @@ test("on a small phone (360px) a card's head, a file, an answer and a map stand 
   assert.equal(toolLayout(284).part, 122);
   assert.match(read("structured-output.mjs"),
     /figure\.querySelectorAll\("\.so-map-frame"\)\]\.map\(\(frame\) => watchEdges\(frame, "x"\)\)/);
+});
+
+test("a lesson's page opens on its first screen, and each figure is fitted as it is first laid out", () => {
+  // The blocks of a lesson's column further down wait to be laid out, at a guessed height below the window, and are
+  // laid out one a frame once the page has been painted; a page drawn again where the reader stands is drawn whole.
+  const app = read("app.mjs");
+  const raw = (...parts) => new RegExp(parts.join(""));
+  assert.match(app, raw(String.raw`const BLOCKS = \["#main > \.lesson-body > \.lesson-primary > `,
+    String.raw`:not\(\.lesson-resources, \.so-lesson, \.stream-replay\)",`));
+  assert.match(app, raw(String.raw`"#main > \.lesson-body > \.lesson-primary > \.lesson-resources > \*", `,
+    String.raw`"#main > \.lesson-more", "#main > \.lesson-footer"\]`));
+  assert.match(app, /for \(const block of blocks\) block\.dataset\.arriving = "";/);
+  assert.match(app, /let frame = requestAnimationFrame\(\(\) => \{ frame = requestAnimationFrame\(next\); \}\);/);
+  // A block the browser has already drawn stays as it was drawn, so nothing on the screen is laid out anew.
+  assert.match(app, /const seen = \(\{ target, skipped \}\) => \{ if \(!skipped\) drawn\.add\(target\); \};/);
+  assert.match(app, /if \(!drawn\.has\(block\)\) block\.removeAttribute\("data-arriving"\);/);
+  assert.match(app, raw(String.raw`const arriving = opening && route\.id && route\.id !== previous `,
+    String.raw`\? arrive\(app\.querySelector\("#main"\)\) : \(\) => \{\};`));
+  assert.match(app,
+    /render\(false, \{ opening: performance\.getEntriesByType\("navigation"\)\[0\]\?\.type === "navigate" \}\);/);
+  assert.match(app, /render\(false\);\n\s+window\.scrollTo\(0, scroll\);/);
+  assert.match(read("styles.css"), raw(String.raw`\[data-arriving\] \{\n {2}content-visibility: auto;\n {2}`,
+    String.raw`contain-intrinsic-block-size: auto 600px;\n {2}overflow-clip-margin: 24px;\n\}`));
+  // The sidebar keeps its place before any figure is fitted, so it reads a page no figure has changed.
+  assert.ok(app.indexOf("const place = laidOut(") < app.indexOf("releaseWalk = mountLessonResources(app"));
+  // A figure measures itself as it is first laid out: a lesson diagram, a flow's stage, its foot and guides, Agent
+  // Swarm's slots, the code card's box and every faded edge. None reads the page as it is mounted.
+  const edges = read("edges.mjs");
+  assert.match(edges, raw(String.raw`export function laidOut\(node, measure\) \{\n\s+`,
+    String.raw`const first = new ResizeObserver\(\(\) => \{\n\s+first\.disconnect\(\);\n\s+measure\(\);`));
+  assert.match(edges, /const content = new MutationObserver\(\(\) => \{ if \(seen\) mark\(\); \}\);/);
+  const diagrams = read("lesson-diagrams.mjs");
+  assert.match(diagrams, /const sizing = new ResizeObserver\(\(\) => fitScene\(\)\);/);
+  assert.doesNotMatch(diagrams, /\n {2}fitScene\(\);\n/);
+  assert.match(diagrams, /if \(!bars\.length \|\| fitted < 0\) return;/);
+  assert.doesNotMatch(read("timeline.mjs"), /\n {2}draw\(\);\n|\n {2}measure\(\);\n/);
+  assert.match(read("flow.mjs"), /\n {2}paint\(\);\n {2}\/\/ The first fit, as the stage is first laid out/);
+  // No figure waits on `document.fonts.ready` once the fonts have loaded (afterFonts, text.mjs).
+  for (const name of ["lesson-diagrams.mjs", "lead-ins.mjs", "player.mjs"]) {
+    assert.doesNotMatch(read(name), /document\.fonts\?\.ready/, name);
+    assert.match(read(name), /afterFonts\(/, name);
+  }
 });

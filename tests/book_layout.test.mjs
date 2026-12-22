@@ -294,7 +294,7 @@ test("on a phone a flow figure keeps what each frame acts on in view, as a sched
   assert.match(flow, /paint\(\);\n {4}stopPan\(\);\n {4}const wait = follows \? Math\.max\(follow\(mode\), followRows\(before, mode\)\) : 0;/);
   assert.match(flow, /const instant = mode === "open" \|\| motion\.reduced\.matches;/);
   assert.match(flow, /viewport\.scrollTo\(\{ left, behavior: instant \? "instant" : "smooth" \}\)/);
-  assert.match(flow, /if \(opening\) follow\("open"\);/);
+  assert.match(flow, /if \(!opening\) return;\n\s+rule\(current\);\n\s+follow\("open"\);/);
   assert.match(flow, /seek\(timelineSeek\(plan, Number\(event\.target\.value\)\), \{ follows: false \}\);/);
   assert.match(flow, /addEventListener\("change", \(event\) => \{\n\s+if \(!timeline \|\| !event\.target\.matches\('input\[type="range"\]'\)\) return;\n\s+follow\("jump"\);\n\s+const from = prior\(\);\n\s+if \(from\) followRows\(stateFor\(scene, from\.stage, from\.frame\), "jump"\);/);
 });
@@ -658,8 +658,9 @@ test("on a phone a schedule keeps its clock and the bars a frame changes in view
   // A bar wider than the view, as Evolve's archive is, keeps its name and status pinned just inside the view's left
   // edge, so "Best so far · c5 · 93.3%" shows wherever the clock stands; the clock leaves it out, and a pill sent to or
   // from it goes straight across the rows, never to a part of it out of view (R5-S1).
-  assert.match(diagrams, new RegExp(String.raw`cell\.classList\.toggle\("is-wide",\n\s+cell\.getBoundingClientRect\(\)`
-    + String.raw`\.width > el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth\);`));
+  assert.match(diagrams, /const view = el\.querySelector\("\.lesson-diagram-scroll"\)\.clientWidth;/);
+  assert.match(diagrams, /wide: cell\.getBoundingClientRect\(\)\.width > view,/);
+  assert.match(diagrams, /cell\.classList\.toggle\("is-wide", wide\);/);
   assert.match(diagrams,
     /\.filter\(cell => cell\?\.classList\.contains\("schedule-bar"\) && !cell\.classList\.contains\("is-wide"\)/);
   assert.match(rule(read("lesson-diagrams.css"), ".schedule-bar.is-wide > :is(.diagram-name, .diagram-status)"),

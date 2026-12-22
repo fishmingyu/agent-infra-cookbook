@@ -6,6 +6,7 @@ import { CODE_BREAKS, codeBreaks, hangStyle, highlightPython } from "./highlight
 import { onGitHub } from "./learning-path.mjs";
 import { glidePage } from "./figure-motion.mjs";
 import { announceStage, holdFoot, playState, roomFor, timecode, timelineMarkup, timelinePlan } from "./timeline.mjs";
+import { afterFonts } from "./text.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -610,8 +611,9 @@ export function mountPlayer(root) {
   // A film taller than the screen, as every one is on a phone, keeps its transport at the screen's foot.
   player.releaseFoot = holdFoot(el);
   reserveLegends(el, spec, runs);
-  // Names are measured in the book's own fonts, which may arrive after the player is drawn.
-  document.fonts?.ready.then(() => {
+  // Names are measured in the book's own fonts, which may arrive after the player is drawn: it is drawn again once
+  // they have, where they are loading.
+  afterFonts(() => {
     if (active !== player || !el.isConnected) return;
     reserveLegends(el, spec, runs);
     show(where.at);

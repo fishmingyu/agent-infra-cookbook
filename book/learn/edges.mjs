@@ -92,20 +92,36 @@ export function nameScroller(box, scrolls) {
   }
 }
 
+/** Calls `measure` once, as `node` is first laid out and before that frame is painted, which a ResizeObserver tells
+ *  of: what it reads then costs no layout of its own, so a page drawn anew is laid out once, by the browser, however
+ *  many figures measure themselves on it. Returns a function that stops waiting. */
+export function laidOut(node, measure) {
+  const first = new ResizeObserver(() => {
+    first.disconnect();
+    measure();
+  });
+  first.observe(node);
+  return () => first.disconnect();
+}
+
 /** Keeps `box`'s `data-more` true as it scrolls, as it or what it holds changes size, and as what it holds changes,
  *  and marks it `data-fade` with the edges the stylesheet fades: both of its `axis` (all four for "xy"), or `right`
- *  alone where its left edge holds names pinned over what scrolls under them. Returns a function that stops
- *  watching. */
+ *  alone where its left edge holds names pinned over what scrolls under them. It is first marked as its size is first
+ *  observed, as it is laid out and before that frame is painted; what changes in it before then waits for that.
+ *  Returns a function that stops watching. */
 export function watchEdges(box, axis = "y", { fade = axis } = {}) {
   if (!box) return () => {};
   box.dataset.fade = fade;
+  let seen = false;
   const mark = () => markEdges(box, axis);
-  const sizes = new ResizeObserver(mark);
+  const sizes = new ResizeObserver(() => {
+    seen = true;
+    mark();
+  });
   sizes.observe(box);
-  const content = new MutationObserver(mark);
+  const content = new MutationObserver(() => { if (seen) mark(); });
   content.observe(box, { childList: true, subtree: true, characterData: true, attributeFilter: ["hidden", "open"] });
   box.addEventListener("scroll", mark, { passive: true });
-  mark();
   return () => {
     sizes.disconnect();
     content.disconnect();

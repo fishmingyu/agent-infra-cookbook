@@ -329,7 +329,9 @@ export function lessonDiagramScene(id, spec, state, stage) {
   const byId = new Map(spec.cells.map(item => [item.id, item]));
   const cell = (key, options = {}) => datum(byId.get(key), state.cells[key], options);
   const item = key => [byId.get(key), state.cells[key]];
-  return `<div class="diagram-scene" data-frame="${state.position}" data-stage="${stage}" data-settled="true">
+  // A schedule's scene is as wide as its units of time (`--columns`, lesson-diagrams.css).
+  const columns = scenes[id] === schedule ? ` style="--columns:${spec.columns}"` : "";
+  return `<div class="diagram-scene"${columns} data-frame="${state.position}" data-stage="${stage}" data-settled="true">
     ${scenes[id](id, spec, cell, item)}
     ${spec.links ? dependencyPaths(id, spec.links) : ""}
     <div class="diagram-motions" aria-hidden="true"></div>
