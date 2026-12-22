@@ -103,7 +103,8 @@ const hooks = {
         { caption: "Before it is sent, the request passes the hook.", request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds a line to the system prompt.", request: { is: "has-line" }, gate: "hooks" },
         { caption: "The request goes on to Model Client.", request: { at: [AHEAD, LANE.request] } },
-        { caption: "Model Client sends it, and the model reads the added line.", request: hidden(AWAY, LANE.request) },
+        { caption: "Model Client sends it, and the model reads the added line.", request: hidden(AWAY, LANE.request),
+          gate: "model" },
         // The model answers: the reply, with its two calls, is in the loop, where the next place starts. The request
         // card goes home unseen. The next request is built again from what is stored: the line is not in it until the
         // hook adds it again.
@@ -295,7 +296,7 @@ const safety = {
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { caption: "The call reaches Approval, inside Tools, before anything runs.",
           plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "Without the sandbox a later lesson adds, run_command asks each time.", gate: "approval" },
+        { caption: "run_command asks about every call here: no sandbox bounds it yet.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the call is rejected.", plain: { is: "is-stopped" },
@@ -790,7 +791,8 @@ const mcp = {
         { caption: "The server counts four words in “the quick brown fox”.", result: { at: [SLOT.out, WIRE.result], show: true } },
         { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
         { caption: "Tools hands the count back to Loop.", result: { at: [SLOT.back, WIRE.result] } },
-        { caption: "Loop gets “4”, as it would from any local tool.", result: hidden(79, WIRE.result) },
+        // The count rests in the Loop, which now has it.
+        { caption: "Loop gets “4”, as it would from any local tool.", result: { at: [79, WIRE.result] } },
       ],
     },
   ],
@@ -1695,6 +1697,11 @@ export const SKILLS_HEADING = "Available skills (read_skill loads instructions; 
 export const skillLine = ([name, does]) => `- ${name}: ${does}`;
 const promptWith = (first, added) => `<div class="flow-line is-block">${chip("system")}<span class="flow-said-lines">${
   [first, ...added].map((text, index) => `<span${index ? ' class="is-added"' : ""}>${escape(text)}</span>`).join("")}</span></div>`;
+// The same message with only some words of its lines marked, as the heading's "permissions remain unchanged".
+const markWords = (text, words) =>
+  escape(text).replace(escape(words), `<span class="is-added">${escape(words)}</span>`);
+const promptMarking = (lines, words) => `<div class="flow-line is-block">${chip("system")}<span
+  class="flow-said-lines">${lines.map((text) => `<span>${markWords(text, words)}</span>`).join("")}</span></div>`;
 const skills = {
   title: "Thursday’s Review, Cancelled With the Calendar Skill",
   timeline: true,
@@ -1739,6 +1746,9 @@ const skills = {
     // The system prompt, before and after the catalog lists the skills in it.
     system: line("system", "You are a helpful assistant."),
     listed: promptWith("You are a helpful assistant.", [SKILLS_HEADING, ...SKILL_FILES.map(skillLine)]),
+    // That prompt again, where only the heading's last words are marked.
+    noted: promptMarking(["You are a helpful assistant.", SKILLS_HEADING, ...SKILL_FILES.map(skillLine)],
+      "permissions remain unchanged"),
     asked: line("user", "Cancel Thursday’s design review."),
     call: line("assistant", "Tool call: read the calendar skill"),
     loaded: line("tool", SKILL_FILES[0][2][0]),
@@ -1754,15 +1764,17 @@ const skills = {
         // block's lower edge and the message's upper one, as every rule does.
         { caption: "Three skills are on disk, each a file of instructions.", active: ["files", "detailFiles"],
           calendar: onDisk(0), expenses: onDisk(1), travel: onDisk(2), body: onDisk(0, false),
-          system: inPrompt(0), listed: inPrompt(1.075, false), asked: inPrompt(3.15, false),
+          system: inPrompt(0), listed: inPrompt(1.075, false), noted: inPrompt(1.075, false),
+          asked: inPrompt(3.15, false),
           call: inPrompt(4.15, false), loaded: inPrompt(5.15, false), use: inPrompt(6.15, false) },
         { caption: "Only each skill’s name and its line on what it is for go to Context.",
           active: ["files", "list", "context", "detailFiles", ...SKILL_FILES.map(([name]) => name)] },
         { caption: "The system prompt lists them under a heading that says how to read one.",
           active: ["context", "detailContext"], system: { show: false }, listed: { show: true, is: "is-new" } },
-        // The heading's last words, "permissions remain unchanged", which a reader would else meet only in a note.
-        { caption: "The heading also says that reading a skill grants no permission.",
-          active: ["context", "detailContext", "listed"] },
+        // The heading's last words, "permissions remain unchanged", which a reader would else meet only in a note: the
+        // same prompt takes the listed one's place, with only those words marked.
+        { caption: "Its last words say that reading a skill gives the model no new tool.",
+          active: ["context", "detailContext", "noted"], listed: { show: false }, noted: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1770,7 +1782,7 @@ const skills = {
       frames: [
         { caption: "The user asks for something a skill covers.",
           active: ["loop", "keep", "session", "load", "context", "detailContext"],
-          listed: { is: "" }, asked: { show: true, is: "is-new" } },
+          listed: { show: true, is: "" }, noted: { show: false }, asked: { show: true, is: "is-new" } },
         { caption: "Loop sends the request Context builds to the model.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "listed"], asked: { is: "" } },
         { caption: "The model asks to read the calendar skill.",
@@ -1895,7 +1907,7 @@ const discovery = {
           active: ["held", "offered", "finder", "caller", ...NEEDED.map(([name]) => `${name}_offered`)],
           finder: { show: true, is: "is-new" }, caller: { show: true, is: "is-new" }, noneOffered: { show: false },
           ...Object.fromEntries(NEEDED.map(([name], row) => [`${name}_offered`, { ...inOffered(row), is: "is-new" }])),
-          metrics: { offered: "1 of 100", list: "3 tools" } },
+          metrics: { list: "3 tools" } },
         { caption: "It names the groups of the rest, and none of their tools.", active: ["said", "groups"],
           finder: { is: "" }, caller: { is: "" }, ...Object.fromEntries(NEEDED.map(([name]) => [`${name}_offered`, { is: "" }])),
           groups: { show: true, is: "is-new" }, noMessages: { show: false } },
@@ -1906,13 +1918,16 @@ const discovery = {
     {
       name: "Search",
       frames: [
+        // The model has read a definition once a request that carries it has gone out: as it answers the first, the
+        // one offered; as it answers the next, the three a search found.
         { caption: "No calendar tool is offered, but there is a calendar group, so the model searches.",
-          active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" } },
+          active: ["said", "groups", "offered", "finder"], asked: { is: "" }, search: { show: true, is: "is-new" },
+          metrics: { offered: "1 of 100" } },
         { caption: "The search reads every name and description.", active: ["held"], about: ["held"],
           search: { is: "" } },
         { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
         { caption: "The result names them, with their definitions.", active: ["said", "found"],
-          found: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
+          found: { show: true, is: "is-new" } },
       ],
     },
     {
@@ -1921,7 +1936,7 @@ const discovery = {
         { caption: "The next request still offers only run_command, find_tools and call_tool.", active: ["offered"], found: { is: "" },
           metrics: { list: "the same 3 tools" } },
         { caption: "The model calls calendar_search through call_tool.", active: ["said", "use", "offered", "caller"],
-          use: { show: true, is: "is-new" } },
+          use: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
         { caption: "The runtime unwraps call_tool and runs calendar_search, as if the model had called it by name.", active: ["held", "calendar_search", "said", "ran"],
           use: { is: "" }, ran: { show: true, is: "is-new" } },
         { caption: "It cancels the meeting through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
@@ -2349,7 +2364,10 @@ const coordination = {
       name: "Start again",
       tag: "fix",
       frames: [
-        { caption: "Bo’s model ends its run on the refusal, so the app starts another.", refused: { show: false }, active: ["new-run"] },
+        // A reply with no tool call ends a run: Bo's model answers after the refusal, and the app starts a new run,
+        // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
+        { caption: "Bo replies with no call, so his run ends; the app starts one to merge.", refused: { show: false },
+          active: ["new-run"] },
         { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },

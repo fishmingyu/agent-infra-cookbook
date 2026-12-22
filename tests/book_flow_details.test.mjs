@@ -44,8 +44,9 @@ test("figures with an overview and detail name the runtime's parts as the home m
     for (const name of ["Model Client", "Loop", "Tools", "Context"]) assert.ok(figure.includes(`${name}</span>`), `${id}: ${name}`);
     assert.ok(figure.includes("has-detail") && figure.includes("flow-timeline"), id);
     // No setting to choose, no code, and no line of the figure names a class, a method or a file of the runtime.
-    // A tool's name stands only where the runtime's own text says it to the model: the skills catalog's heading.
-    const said = figure.replaceAll(SKILLS_HEADING, "");
+    // A tool's name stands only where the runtime's own text says it to the model: the skills catalog's heading,
+    // whole or with some of its words marked.
+    const said = figure.replace(/<span class="is-added">([^<]*)<\/span>/g, "$1").replaceAll(SKILLS_HEADING, "");
     assert.ok(!/player-setting|Knowledge|SQLite|search_knowledge|read_skill|\.put\(|\.json|\(\)/.test(said), id);
     // Every step says what is happening, in one sentence.
     const captions = frames(id).map((state) => state.caption);

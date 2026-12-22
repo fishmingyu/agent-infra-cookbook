@@ -287,7 +287,7 @@ export const lessonDiagrams = {
           "serial-compare": state("Ends at 7", "ok"),
         }, { time: 7, during: "**Comparing the licenses**" })),
       stage("Two children",
-        frame("With **two children**, both reads start at 0, and the parent waits for requests.", {
+        frame("With **two children**, both reads start at 0, and the parent waits for requests, the slower read.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
@@ -1002,10 +1002,14 @@ export const lessonDiagrams = {
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**. Whether the post leaves then depends on the network they are given.",
           "**curl** runs under gVisor and in a microVM.")),
       stage("A way out",
-        frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: the command prints it, and the output goes back to the model, which the order can tell to send it on.",
+        frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug lets a command out of either.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
+        // The read of Ada's keys reached bubblewrap's kernel and was answered: no bug was needed to get them.
+        frame("A key bubblewrap leaves readable **needs no bug**: the command prints it, and the model, following the order, **can send it on** in a later call.",
+          { "p-kernel": state(cat.reaches, "active") }),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
-          Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),
+          { "p-kernel": state("", "quiet"),
+            ...Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])) })),
     ],
   },
   // examples/64_resolved.py: the July total task. Draft 1 is rejected before any trial; draft 2 passes its checks.
@@ -1146,11 +1150,12 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
       stage("The first call",
-        // The call wakes archive: its cached list gives way once the call has reached it.
+        // The call wakes archive, and the wake shows where it happens, on the bar at 4: the cached list keeps its
+        // place at 0, as what archive offered until then.
         frame("The model calls **find_receipt(41)** through call_tool, so archive **starts now**.", {
-          "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
+          "request-2": state("find_receipt(41)", "ok"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
-          transfers: [move("request-2", "lazy-start", "find_receipt(41)")], then: ["lazy-cached"] }),
+          transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
         frame("Once started, archive lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
           "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
         }, { time: 5, during: "Now archive **starts and lists its tools**.",
@@ -1227,7 +1232,7 @@ export const lessonDiagrams = {
           "parent-answer": state("Answered", "ok"),
         }, { time: 7, during: "The parent model **writes its answer**." })),
       stage("Stream",
-        frame(`Then the app itself, not the parent, asks “${REMOTE.second}” with SendStreamingMessage: instead of polling, the A2A client **keeps the connection open**.`, {
+        frame(`To show streaming, which wait_agent does not use, the app then asks “${REMOTE.second}” itself, with SendStreamingMessage: the A2A client **keeps the connection open** instead of polling.`, {
           "client-stream": state("Open"), "task-2": state("Submitted"),
         }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
         frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {
