@@ -361,12 +361,14 @@ const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${esc
   <code class="tw-part is-takes">${takes.map((one) => `<span>${escape(one)}</span>`).join("")}</code></div></div>`;
 // A table that sets two or more things side by side: the first row names them. One of three or more columns stacks
 // on a phone, each value under the name of its column (`data-label`), as a lesson's resource table does.
+// A value written in backticks is code, set as the lesson's text sets it.
 const table = (head, ...body) => {
   const label = (index) => head.length >= 3 && head[index] ? ` data-label="${escape(head[index])}"` : "";
+  const value = (cell) => escape(cell).replace(/`([^`]+)`/g, "<code>$1</code>");
   return `<table class="sf-table${head.length >= 3 ? " is-stacking" : ""}"><thead><tr>${head.map((cell) =>
     `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
     `<tr><th${label(0)}>${escape(name)}</th>${cells.map((cell, index) => `<td${label(index + 1)}>${
-      head.length >= 3 ? `<span>${escape(cell)}</span>` : escape(cell)}</td>`).join("")}</tr>`)
+      head.length >= 3 ? `<span>${value(cell)}</span>` : value(cell)}</td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
 };
 const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}<span>${escape(text)}</span></div>`;
@@ -385,6 +387,18 @@ export const requestBars = (groups, keys = []) => {
     lines.map(([name, segments, note]) => bar(name, segments, { note, scale, window: false })).join("")}</div>`).join("")}</div>${
     keys.length ? legend(...keys) : ""}`;
 };
+
+// Three writes that a second run leaves alone, to an orders table keyed by its order number: what the Retries
+// lesson's last section shows, and what tests/book_retries.test.mjs runs twice against SQLite. `second` is the row
+// count the second run reports.
+export const STATE_WRITES = [
+  { way: "Absolute value", sql: "UPDATE orders SET status = 'paid' WHERE order_no = 41",
+    then: "writes the same value", second: 1 },
+  { way: "Guarded change", sql: "UPDATE orders SET status = 'paid' WHERE order_no = 41 AND status = 'pending'",
+    then: "matches 0 rows", second: 0 },
+  { way: "Natural key", sql: "INSERT INTO orders VALUES (41, 'pending') ON CONFLICT (order_no) DO NOTHING",
+    then: "finds the row and inserts nothing", second: 0 },
+];
 
 const LEAD = {
   // The first lesson's page is the workbench itself, so its one still section stands above it: the two parts the
@@ -409,6 +423,47 @@ const LEAD = {
         bare: "Streaming: the parts the pieces pass",
         figureFirst: true,
         figure: streaming(),
+      },
+    ],
+  },
+  // The client sends a model request again because a second one changes nothing outside. After the film, the
+  // lesson says why that holds for a model request and not for a write, and the three layers that make a write
+  // safe to repeat; docs/phase1-model.md has the sources.
+  retries: {
+    after: [
+      {
+        title: "Sent again, run twice",
+        sub: "Why no answer does not mean nothing ran",
+        text: "A request with **no answer in time** may still have run on the server. Sending it again is safe only "
+          + "when it is **idempotent**, when two runs leave what one did.",
+        figure: table(["Sent twice", "The second run leaves", "Who sends it again"],
+          ["A model request", "a second answer, and nothing else changed", "this client, at most twice"],
+          ["A tool that writes", "a second order, payment or email", "not the loop, but the model or a resumed run may call it again"]),
+        note: "So this client sends a model request again as it is, with no key. A write is made idempotent on the "
+          + "side that does the work.",
+      },
+      {
+        title: "Three layers of idempotency",
+        sub: "How the side that does the work stops a repeat",
+        text: "The first two layers **remember** what ran and skip a repeat. The third keeps no record, and shapes "
+          + "the write so that **a second run changes nothing**.",
+        figure: table(["Layer", "What it keeps", "The second time"],
+          ["Idempotency key", "the key the caller sends, with the first result", "returns that result"],
+          ["Dedupe table", "the ID of each message it ran, saved with the work", "finds the ID and runs nothing"],
+          ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
+        note: "Stripe keeps each key’s first result, 500 errors included, for at least 24 hours. "
+          + "[Durable Execution](#/lesson/durable/0) keeps a table: its journal admits each request ID once.",
+      },
+      {
+        title: "State idempotency",
+        sub: "Three ways to write a change that a repeat leaves alone",
+        text: "With no record to check, the write holds the guard itself: an **absolute value**, a **guarded change** "
+          + "or a **natural key** that the input decides.",
+        figure: table(["Way", "For example", "The second time"],
+          ...STATE_WRITES.map(({ way, sql, then }) => [way, `\`${sql}\``, then])),
+        note: "An absolute value repeats safely but blindly: a late copy would set a refunded order back to paid, "
+          + "where the guard matches 0 rows. This runtime stores each configuration snapshot under the digest of its "
+          + "JSON, with `INSERT OR IGNORE`.",
       },
     ],
   },
