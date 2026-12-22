@@ -24,10 +24,10 @@
 /* A still figure, a table among them, stands on the page with no frame. A figure that is played or operated (a
    control in it, or a round trip, a stream or a flow line that keeps playing) is a card. */
 .lead-figure { display: grid; gap: 14px; margin-top: 18px; }
-.lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) {
+.lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream) {
   padding: 20px 24px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent;
 }
-.lead-figure > .sf-map:only-child:not(:has(.sf-trip, .sf-stream, .sf-flowline)) { margin-inline: 0; }
+.lead-figure > .sf-map:only-child:not(:has(.sf-trip, .sf-stream)) { margin-inline: 0; }
 /* A note under a figure: smaller and fainter than the text, with no rule beside it (DESIGN.md, no side stripes). */
 .lead-note {
   max-width: var(--measure); margin: 14px 0 0;
@@ -312,21 +312,21 @@
 .lead-section.is-figure-first { padding-bottom: 20px; }
 /* A played figure, then the sentence that hands over to the panel under it: a hairline parts the two, so the
    definition and the part to try are two things. */
-.lead-section.is-figure-first > .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) { margin-bottom: 0; }
-.lead-section.is-figure-first > .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) + .lead-text {
+.lead-section.is-figure-first > .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream) { margin-bottom: 0; }
+.lead-section.is-figure-first > .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream) + .lead-text {
   margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line);
 }
 .sf-compare + .sf-legend { padding-left: 0; }
 .sf-doc + .sf-legend { padding-left: 0; }
 /* A picture of two or three parts is a small figure: as wide as its parts, not as the page. */
 .lead-section.is-figure-first .lead-figure, .lead-figure.is-small { width: fit-content; }
-.lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
-.lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) { padding: 16px 20px; }
+.lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream),
+.lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream) { padding: 16px 20px; }
 .lead-figure.is-small { margin: 0 0 18px; }
 /* On a phone a small picture's card takes the column's width, as every card under it does, the picture centered. */
 @media (max-width: 600px) {
-  .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline),
-  .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream, .sf-flowline) {
+  .lead-section.is-figure-first .lead-figure:has(button, input, select, [role="tab"], .sf-trip, .sf-stream),
+  .lead-figure.is-small:has(button, input, select, [role="tab"], .sf-trip, .sf-stream) {
     width: auto; justify-items: center;
   }
 }
@@ -449,103 +449,9 @@
 .sf-held .sf-list h4 { font-weight: 400; color: var(--muted); }
 .lead-figure:has(> .sf-held:only-child) { width: fit-content; max-width: 100%; }
 .lead-figure > .sf-held:only-child:has(.sf-list) { min-width: min(640px, 100%); }
-/* One picture in several forms. The choices stand over it as one control; the form chosen shows. */
-.sf-switch { display: grid; gap: 18px; justify-items: start; }
-/* The choices are a track of tabs, as the Code and Run card's are: a pill of `--stage`, and the chosen one raised on
-   it, on the surface. */
-.sf-forms { display: inline-flex; padding: 3px; border-radius: var(--radius-pill); background: var(--stage); }
-.sf-forms label {
-  min-height: 28px; padding: 4px 12px; border-radius: var(--radius-pill);
-  font: 500 var(--text-sm) / 1.45 var(--sans); color: var(--muted); cursor: pointer;
-}
-.sf-forms label:hover { color: var(--ink); }
-.sf-forms label:has(input:checked) {
-  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
-}
-.sf-forms label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The card that holds the picture is as wide as the lesson's figure under it; the parts keep their places. */
-.lead-figure:has(> .sf-switch .sf-flowline) { width: auto; }
-.sf-forms input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.sf-switch:has(input[value="0"]:checked) .sf-stack > [data-pick="0"],
-.sf-switch:has(input[value="1"]:checked) .sf-stack > [data-pick="1"],
-.sf-switch:has(input[value="2"]:checked) .sf-stack > [data-pick="2"] { visibility: visible; }
-/* Parts in a row and one stream at a time between them. Nothing joins the parts until a stream does: it draws its
-   own line and the heads of its arrows, and runs along the border of every part it meets, which rings the part in
-   the accent. A stream is a thin solid line of the accent, uncovered from its first part to its last; nothing
-   glows, as in every figure, and nothing along it repeats, so it never reads as a dashed line. Its name comes up
-   over it as it sets off. When it has arrived it fades and the stream back begins. One cycle is 7.6 seconds. */
-.sf-flowline { position: relative; }
-/* On a phone the parts stand in a column at their own size, and the stream runs down it: a row scaled to the column
-   would leave its words too small to read. */
-.sf-flowline.is-tall { display: none; }
-@media (max-width: 600px) {
-  .sf-flowline.is-wide { display: none; }
-  .sf-flowline.is-tall { display: block; }
-  .sf-flowline.is-tall > small, .sf-flowline.is-tall .sf-flow-tools .player-chip { font-size: var(--text-xs); }
-}
-.sf-flowline > svg { position: absolute; inset: 0; z-index: 2; overflow: visible; fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
-.sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); stroke-width: 2; }
-.sf-flowline .is-reveal { stroke: #fff; stroke-width: 56; stroke-linecap: butt; stroke-dasharray: 100; stroke-dashoffset: 100; }
-.sf-flowline .is-reveal.is-out { animation: sf-reveal-out 7.6s linear infinite; }
-.sf-flowline .is-reveal.is-back { animation: sf-reveal-back 7.6s linear infinite; }
-.sf-flowline .sf-run.is-out { animation: sf-run-out 7.6s linear infinite; }
-.sf-flowline .sf-run.is-back { opacity: 0; animation: sf-run-back 7.6s linear infinite; }
-.sf-flowline > .sf-spot { z-index: 1; }
-.sf-flowline > .sf-spot.is-idle { opacity: 0.4; }
-/* A stream's name, large enough to be read at a glance: it rises into place as the stream sets off and goes with it. */
-.sf-flowline > small {
-  position: absolute; z-index: 3; opacity: 0; transform: translate(-50%, -100%); white-space: nowrap;
-  font: 600 var(--text-body) / 1.2 var(--sans); color: var(--accent-ink);
-}
-.sf-flowline > small.is-out { animation: sf-name-out 7.6s linear infinite; }
-.sf-flowline > small.is-back { animation: sf-name-back 7.6s linear infinite; }
-/* What Tools holds, a tool a line under it. A tool the stream brings drops into the list as the stream arrives. */
-.sf-flow-tools { position: absolute; z-index: 1; display: grid; justify-items: start; gap: 6px; width: 148px; padding-left: 8px; }
-.sf-flow-tools .player-chip { padding: 3px 8px; font: 400 var(--text-sm) / 1.2 var(--mono); }
-.sf-flow-tools .is-new { opacity: 0; animation: sf-register 7.6s linear infinite; animation-delay: calc(var(--i) * 0.3s); }
-/* The line sets off slowly, runs and slows into the last part. */
-@keyframes sf-reveal-out {
-  0% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
-  30.3%, 42.1% { stroke-dashoffset: 0; } 42.2%, 100% { stroke-dashoffset: 100; }
-}
-@keyframes sf-reveal-back {
-  0%, 43.4% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
-  73.7%, 99.9% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; }
-}
-@keyframes sf-run-out { 0%, 38.2% { opacity: 1; } 42.1%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes sf-run-back { 0%, 43.3% { opacity: 0; } 43.4%, 90.8% { opacity: 1; } 96.1%, 100% { opacity: 0; } }
-@keyframes sf-name-out {
-  0% { opacity: 0; transform: translate(-50%, calc(-100% + 10px)); }
-  5.9%, 38.2% { opacity: 1; transform: translate(-50%, -100%); }
-  42.1%, 100% { opacity: 0; transform: translate(-50%, -100%); }
-}
-@keyframes sf-name-back {
-  0%, 43.4% { opacity: 0; transform: translate(-50%, calc(-100% + 10px)); }
-  49.3%, 90.8% { opacity: 1; transform: translate(-50%, -100%); }
-  96.1%, 100% { opacity: 0; transform: translate(-50%, -100%); }
-}
-@keyframes sf-register {
-  0%, 71.7% { opacity: 0; transform: translateY(-10px); }
-  77.0%, 90.8% { opacity: 1; transform: none; }
-  95.4%, 100% { opacity: 0; transform: none; }
-}
-/* Without motion the stream out stands whole under its name, and Tools holds every tool.
-   A moving picture rests so too once it has played its cycles on the screen (`data-motion="still"`, restLoops). */
-@media (prefers-reduced-motion: reduce) {
-  .sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new { animation: none; }
-  .sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new { stroke-dashoffset: 0; opacity: 1; }
-}
-.lead-figure[data-motion="still"]
-  :is(.sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new) {
-  animation: none;
-}
-.lead-figure[data-motion="still"]
-  :is(.sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new) {
-  stroke-dashoffset: 0; opacity: 1;
-}
 /* A moving picture off the screen holds where it is, and goes on from there when it is back; so does one its reader
    has paused with its control. A rule that sets the `animation` shorthand sets the play state too, back to running,
-   so the hold outranks every one of them, as the MCP Client's streams' are (R7-01). */
+   so the hold outranks every one of them (R7-01). */
 .lead-figure:is([data-motion="paused"], [data-motion="held"]) * { animation-play-state: paused !important; }
 /* The control that pauses a moving picture and plays it on: a circle in its card's top right corner, its icon the
    transport's. It stands only where the picture moves by itself. */

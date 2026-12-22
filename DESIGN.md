@@ -966,8 +966,7 @@ of tokens, so the book has one motion and not two: a lesson diagram plans its fr
 and a flow figure in `flow-motion.mjs`, and both play them with the same runner. A stylesheet that moves something
 itself reads the same tokens as `--motion-*` in `tokens.css`.
 
-A picture that moves by itself, with no Play to stop it (Talk to an LLM's round trip, Streaming's pieces, the MCP
-Client's two streams), moves only while it is on the screen, holding where it is while it is off it, and after three
+A picture that moves by itself, with no Play to stop it (Talk to an LLM's round trip, Streaming's pieces), moves only while it is on the screen, holding where it is while it is off it, and after three
 of its cycles there rests as it stands without motion; choosing what it shows plays it again. A round control in its
 card's top right corner, with the transport's pause and play icons, pauses it where it stands and plays it on, or
 plays it again once it rests, so nothing moves for longer than a reader can stop it (WCAG 2.2.2); a picture with a
