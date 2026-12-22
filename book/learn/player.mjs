@@ -31,7 +31,10 @@ const breakable = codeBreaks;
 // at 360px Search Indexes read "cut handbook." / "md · 12 chunks" (R8C-02), and Isolation "--" / "unshare-net".
 const drawn = (markup) => markup.replace(/&[#\w]+;/g, "x").replace(/[),:;\]]+$/, "").length;
 const FILE = String.raw`[\w-]+\.(?:md|py|json|jsonl|txt|db|toml|yaml|sh)\b`;
-const WORD = new RegExp(`${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
+// A count and the word after it ("1 message", "1,788 tokens", "2.0 s") stand on one line too: at 390px Messages read
+// "chat(messages) · 1" / "message".
+const COUNT = String.raw`(?<![\w.,])\d[\d,.]*\d? (?!(?:of|to|and|or|in|at|on|by|for|is)\b)[A-Za-z]+\b`;
+const WORD = new RegExp(`${COUNT}|${FILE}|(?<![\\w-])-{1,2}[A-Za-z][\\w-]*|\\w+(?:-\\w+)+`, "g");
 const wordsIn = (markup) => markup.replace(WORD, '<span class="player-word">$&</span>');
 const unbroken = (markup) => markup.replace(/<span class="player-word">.*?<\/span>/g, (word) => word.replaceAll("<wbr>", ""));
 const words = (markup) => unbroken(breakable(wordsIn(markup)));

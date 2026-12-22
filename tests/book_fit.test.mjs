@@ -577,16 +577,19 @@ test("on a 360px phone a schedule keeps its bars' names, and a film keeps the ro
   assert.match(read("player.css"), /\.player-track:is\(\.has-cache, \.can-cache\) \{\n {2}margin-bottom: 12px;\n\}/);
   // At 360 a Run trace's row leaves its label a column of 148px. Search Indexes' first row broke its file name at the
   // dot, "cut handbook." / "md · 12 chunks, 96 words", though "handbook.md" alone, about 86px, fits a line: a file's
-  // name is one word, so the row breaks only at its spaces, "cut" / "handbook.md · 12" / "chunks, 96 words" (R8C-02).
+  // name is one word, and so is a count with the word it counts, so the row breaks only at its other spaces, "cut" /
+  // "handbook.md · 12 chunks," / "96 words" (R8C-02).
   // A call's file name stays whole too, with the bracket that closes the call.
   const label = rowLabel("cut handbook.md · 12 chunks, 96 words");
-  assert.equal(label, 'cut <span class="player-word">handbook.md</span> · 12 chunks, 96 words');
+  assert.equal(label, 'cut <span class="player-word">handbook.md</span> · <span class="player-word">12 chunks</span>, '
+      + '<span class="player-word">96 words</span>');
   const breaks = (markup) => markup.replace(/<span class="player-word">[^<]*<\/span>/g, "W").match(/<wbr>| /g) ?? [];
-  assert.deepEqual(breaks(label), [" ", " ", " ", " ", " ", " "], "only its spaces");
+  assert.deepEqual(breaks(label), [" ", " ", " ", " "], "only its spaces");
   assert.ok("handbook.md".length * 7.8 < 148);
   assert.equal(rowLabel("move_file(receipts/hotel-lyon.txt)"),
     'move_file(<wbr>receipts/<span class="player-word">hotel-lyon.txt)</span>');
-  assert.equal(rowLabel("lineage.jsonl · 9 children"), '<span class="player-word">lineage.jsonl</span> · 9 children');
+  assert.equal(rowLabel("lineage.jsonl · 9 children"),
+    '<span class="player-word">lineage.jsonl</span> · <span class="player-word">9 children</span>');
   // An attribute or a call between names keeps its break at the dot.
   assert.match(rowLabel("index.search(query)"), /index\.<wbr>search/);
   // A command's flag is one word as well, in a row and in a film's code: Isolation's Run trace read "--" /

@@ -6351,7 +6351,7 @@
         {
           "kind": "sketch",
           "figure": "harness-turn",
-          "title": "Non-Interactive Mode",
+          "title": "Non-interactive mode",
           "sub": "A harness with no one at its terminal",
           "text": "The orchestrator starts the harness with **one prompt**. A **turn** is one prompt and all the harness does for it; each step comes out as a **JSON event** until a final one ends it. Then the process ends, and the next turn **resumes the session** by its id.",
           "note": "The next turn: `codex exec -s workspace-write resume 01a24f61-528d… --json -`."
@@ -6359,13 +6359,13 @@
         {
           "kind": "sketch",
           "figure": "turn-ends",
-          "title": "How a Turn Ends",
+          "title": "How a turn ends",
           "text": "Only a **final event** says the work is done; a process can exit with code 0 without one. The orchestrator gives each turn one of **five statuses**, by what it saw. It records each turn’s start before launching it, so a start with no end means the orchestrator itself was stopped mid-turn, and the turn is **unknown**."
         },
         {
           "kind": "sketch",
           "figure": "drive-ways",
-          "title": "Ways to Drive a Harness",
+          "title": "Ways to drive a harness",
           "sub": "What each gives, and what it costs",
           "text": "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between turns, so a message can reach it **mid-turn**."
         }
@@ -6528,7 +6528,7 @@
         {
           "kind": "sketch",
           "figure": "task-branches",
-          "title": "From Request to Branches",
+          "title": "From request to branches",
           "text": "Kim, who reviews the work and owns the repository, asks for three totals in the July report. The orchestrator splits her request into **tasks**, one for each worker. A worker gets three things: **a prompt** with its change; **the files it may write**, here a directory and its tests; and **a worktree**, a checkout of its own on a branch of its own.",
           "after": "No two tasks write **the same file**, or their branches would conflict when they meet. What every task relies on, such as what a column is called, is written down **before any worker starts**, in `FORMAT.md`, which no task may write."
         },
@@ -6632,7 +6632,7 @@
         {
           "kind": "sketch",
           "figure": "alone-together",
-          "title": "From Branches to Main",
+          "title": "From branches to main",
           "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns `main`, keeps `check.py`, which fails when the three totals come to more than the rows hold. On one branch the other two totals still return 0, so it passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
         },
         {

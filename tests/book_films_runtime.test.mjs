@@ -80,11 +80,17 @@ test("the tool walkthrough cross-fades from stage to stage, and its slider steps
 test("a film's row wraps code between its calls and fields, never inside a name or a number", () => {
   // A short call keeps the brackets that close after it, so no line of the row starts with ")".
   assert.equal(rowLabel("messages.extend(run_calls(response)) · 5 msgs"),
-    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response))</span> · 5 msgs');
+    'messages.<wbr>extend(<span class="player-call">run_calls(<wbr>response))</span> · <span class="player-word">5 msgs</span>');
   assert.equal(rowLabel('{"a":2,"b":3}'), "{&quot;a&quot;:2,<wbr>&quot;b&quot;:3}");
-  assert.equal(rowLabel("waits 2.0 s, then 0.5 s"), "waits 2.0 s, then 0.5 s");
+  assert.equal(rowLabel("waits 2.0 s, then 0.5 s"),
+    'waits <span class="player-word">2.0 s</span>, then <span class="player-word">0.5 s</span>');
   // A thousands separator is part of its number: "1,606" never breaks.
-  assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"), "summary request · 1,788 tokens · 1,606 cached");
+  assert.equal(rowLabel("summary request · 1,788 tokens · 1,606 cached"),
+    'summary request · <span class="player-word">1,788 tokens</span> · <span class="player-word">1,606 cached</span>');
+  // A count keeps the word it counts on its line, "1 message" never "1" / "message"; a small word after it is not counted.
+  assert.equal(rowLabel("chat(messages) · 1 message"),
+    '<span class="player-call">chat(<wbr>messages)</span> · <span class="player-word">1 message</span>');
+  assert.equal(rowLabel("turn 3 of 4"), "turn 3 of 4");
   // A short call stays whole, with the comma or colon after it, so a row breaks between calls and not inside
   // "add(4, 5)", and no line starts with the comma; only a row narrower than the call breaks it, where code may
   // break, so the call never runs over the row's status.
@@ -102,9 +108,10 @@ test("a film's row wraps code between its calls and fields, never inside a name 
   // A call too long to stay whole keeps its last word with the brackets that close it, so at 360px Message History
   // reads `append(` / `r["message"])`, never `r["message"]` / `)` (R7-05).
   assert.equal(rowLabel('messages.append(r["message"]) · 2 msgs'),
-    'messages.<wbr>append(<wbr>r[&quot;<span class="player-word">message&quot;])</span> · 2 msgs');
+    'messages.<wbr>append(<wbr>r[&quot;<span class="player-word">message&quot;])</span> · <span class="player-word">2 msgs</span>');
   // An empty call is never parted from its closing bracket.
-  assert.equal(rowLabel("ask_model() · 1 msg"), '<span class="player-call">ask_model()</span> · 1 msg');
+  assert.equal(rowLabel("ask_model() · 1 msg"),
+    '<span class="player-call">ask_model()</span> · <span class="player-word">1 msg</span>');
   // A line may break before and after a call's box (a word's span is no box): in every film's every row, the box
   // holds the punctuation that follows a call, so no drawn line starts with it.
   const boxes = (label) => rowLabel(label).replace(/<span class="player-word">([^<]*)<\/span>/g, "$1");
