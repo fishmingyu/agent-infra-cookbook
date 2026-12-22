@@ -1018,7 +1018,7 @@ export const lessonDiagrams = {
         frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug lets a command out of either.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         // The read of Ada's keys reached bubblewrap's kernel and was answered: no bug was needed to get them.
-        frame("A key bubblewrap leaves readable **needs no bug**: the command prints it, and the model, following the order, **can send it on** in a later call.",
+        frame("Reading Ada’s keys under bubblewrap **needs no bug**: the command prints them, and the model, following the order, **can send them on** in a later call.",
           { "p-kernel": state(cat.reaches, "active") }),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           { "p-kernel": state("", "quiet"),

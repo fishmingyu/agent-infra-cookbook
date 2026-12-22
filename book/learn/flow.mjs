@@ -141,8 +141,10 @@ const hooks = {
         { caption: "Loop sends the second call.", write: { show: true } },
         { caption: "The write reaches the hook before Tools can run it.", write: { at: [GATE, LANE.call] } },
         { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },
-        // The refusal is the call's result: it goes straight back to the loop.
-        { caption: "The refusal goes back to Loop as the call’s result.", write: { at: [HOME, LANE.call] } },
+        // The refusal is the call's result: it goes straight back to the loop, where a result lands, and never reaches
+        // Tools.
+        { caption: "The hook stops the call before Tools: its refusal goes back to Loop as the call’s result.",
+          write: { at: [HOME, LANE.result] } },
       ],
     },
     {

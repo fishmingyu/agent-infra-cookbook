@@ -26,18 +26,19 @@ const backends = Object.fromEntries([...sandbox.matchAll(/^class (\w+)\(Sandbox\
 
 test("the levels table names every sandbox this runtime has, at its level, and no level it lacks", () => {
   assert.deepEqual(Object.keys(backends).sort(), ["Bubblewrap", "Docker", "Seatbelt"]);
-  const [, runtime] = levels.footer;
-  for (const name of Object.keys(backends)) assert.match(runtime, new RegExp(`\\*\\*${name}\\*\\*`), name);
-  assert.match(plain(runtime), /Bubblewrap and Seatbelt are process sandboxes and Docker is a container/);
   // The levels, from the one that shares most with the machine to the one that shares nothing local.
   assert.deepEqual(levels.rows.map(([level]) => level.split(":")[0]),
     ["Process sandbox", "Container", "User-space kernel", "MicroVM", "Remote machine"]);
   assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
-  // What it lacks is said once: a remote machine here, gVisor and a microVM in the note under the figure.
-  assert.match(plain(runtime), /all on your machine/);
+  // Each backend is named in the row of its level: bubblewrap and Seatbelt are process sandboxes, Docker a container.
+  const named = (row) => levels.rows[row][0].split(":")[1].toLowerCase();
+  assert.ok(["bubblewrap", "seatbelt"].every((name) => named(0).includes(name)) && named(1).includes("docker"));
+  // Which levels this runtime has is said once, by the figure's marks on its levels (the test below): the table
+  // adds no line repeating it, and the note under the figure says what it lacks, gVisor and a microVM.
+  assert.ok(!("footer" in levels));
+  assert.doesNotMatch(lessonResourcesMarkup(lesson), /<tfoot/);
   assert.match(lesson.resources.find((block) => block.kind === "diagram").note, /no gVisor or microVM/);
   assert.ok(!/gvisor|firecracker|runsc/i.test(sandbox), "the runtime has no gVisor or microVM backend");
-  assert.match(lessonResourcesMarkup(lesson), /<table[\s\S]*<tfoot class="is-conclusion">/);
 });
 
 test("a command never gets a variable named like a credential, as the page says", () => {

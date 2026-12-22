@@ -427,11 +427,16 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.deepEqual(answered.things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const later = flowMarkup("hooks").match(/<span class="flow-row flow-later">(.*?)<\/span><\/div>/s)[1];
   assert.deepEqual([...later.matchAll(/>(\w+)<\/span>/g)].map((match) => match[1]), ["assistant", "tool", "tool"]);
-  // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result;
-  // the other call reaches the tools.
+  // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result,
+  // on the result line and to where a result lands, as the masked result does after a tool call; the other call
+  // reaches the tools.
   const calls = frames(1);
   const refused = calls.filter((state) => state.things.write.show).map((state) => state.things.write);
-  assert.ok(refused.every((write) => write.at[0] <= 397 && write.at[1] === refused[0].at[1]), "back along its own lane");
+  assert.ok(refused.every((write) => write.at[0] <= 397), "it never passes the gate");
+  assert.ok(refused.slice(0, -1).every((write) => write.at[1] === refused[0].at[1]), "it goes out on the call line");
+  assert.deepEqual(refused.at(-1).at, frames(2).at(-1).things.result.at, "it comes back as a result does");
+  assert.notEqual(refused.at(-1).at[1], refused[0].at[1]);
+  assert.match(calls.at(-1).caption, /before Tools: its refusal goes back to Loop as the call’s result/);
   assert.equal(refused.at(-1).is, "is-stopped");
   assert.ok(calls.some((state) => state.things.read.at[0] > 397));
   // After a tool call: the result passes the gate and is masked there, before it reaches the loop.
