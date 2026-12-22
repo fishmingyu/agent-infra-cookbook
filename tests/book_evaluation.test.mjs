@@ -91,11 +91,11 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  // It is taken across tasks, so the page gives it in points, then says what it is of: the mean of this task's 67% and
-  // the other two's 0%. A standard error estimates the spread of that mean, so the page says how far it typically lies
-  // from the mean over many such tasks, and promises nothing of any one set of three.
+  // It is taken across tasks, so the page gives it in points, then says what it is of: the three tasks' mean, 22%,
+  // whose other two tasks the page names only under its code. A standard error estimates the spread of that mean, so
+  // the page says how far it typically lies from the mean over many tasks, and promises nothing of any one set of three.
   assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^About 22 points\. `
-    + String.raw`The 22% average \(67%, 0%, 0%\) typically lies this far from that of many such tasks\.$`));
+    + String.raw`The three tasks average 22%; that typically lies this far from the average over many tasks\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -278,11 +278,11 @@ test("Final State names its words before its figure, and its table and Run trace
   const checklist = leadSections("final-state").find((section) => section.title === "Before you trust a headline score");
   assert.ok(leadIn("final-state", "end").includes("Before you trust a headline score"));
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
-  const dash = (text) => text.replace(" to ", "–");
+  const from = (text) => `from ${text}`;
   assert.equal(level, "95%");
-  assert.ok(trust.endsWith(`passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its ${level} interval, `
-    + `the pass rates these results leave plausible, is ${dash(clustered)}; treating the six trials as independent `
-    + `gives ${dash(independent)}.`), trust);
+  assert.ok(trust.endsWith(`passed 6 of 6, but on only two tasks. Counting each task once, the pass rates these results `
+    + `leave plausible (its ${level} interval) run ${from(clustered)}; counting the six trials as independent, `
+    + `${from(independent)}.`), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));

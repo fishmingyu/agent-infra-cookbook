@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import {
   ASKED, ASK_RUN, CANDIDATES, CAP_RUN, COUNTED, ENDINGS, HELD, QUEUE_RUN, ROWS, STATIONS, SWITCH,
@@ -28,11 +29,19 @@ const steps = (rows) => rows.flatMap(([task, segments], row) => {
 }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map((step) => step[3]);
 
 const LESSONS = ["harness", "workers", "integrate", "ask", "switch"];
+// A lesson's sections drawn as sketches: its resources, then those at its end, after its idea to keep (lead-ins.mjs).
+const ended = (id) => leadSections(id).filter((section) => section.sketch)
+  .map(({ sketch, ...section }) => ({ kind: "sketch", figure: sketch, ...section }));
+const sketched = (id) => [...lesson(id).resources, ...ended(id)];
 
 test("the five lessons are sections with a picture each, and every picture is used once", () => {
-  const blocks = LESSONS.flatMap((id) => lesson(id).resources);
+  const blocks = LESSONS.flatMap(sketched);
   assert.ok(blocks.every((block) => block.kind === "sketch"));
   assert.deepEqual(blocks.map((block) => block.figure), sketchIds());
+  // Harness as a Worker builds one of four ways to drive a harness: the four stand at its end, after its idea, beside
+  // the lesson's own, and each lead-in sketch reads its own width as a resource's does.
+  assert.deepEqual(LESSONS.flatMap((id) => ended(id).map((block) => [id, block.figure])), [["harness", "drive-ways"]]);
+  assert.match(leadIn("harness", "end"), /^<div class="lead-in is-end"><div class="lead-section"><section class="resource-sketch">/);
   for (const id of LESSONS) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.doesNotMatch(markup, /\*\*|undefined|<table|<dl>/, id);
@@ -237,7 +246,7 @@ test("in a section too narrow for a sketch's columns they stand one under anothe
   assert.ok(blocks.length >= 12);
   // Its words keep their size: a narrow layout moves things and never sets a font smaller.
   for (const { rules } of blocks) assert.doesNotMatch(rules, /font(-size)?:|zoom|scale\(/);
-  const sections = LESSONS.flatMap((id) => lesson(id).resources);
+  const sections = LESSONS.flatMap(sketched);
   for (const block of sections) {
     const markup = sketchMarkup(block);
     const root = markup.match(/role="img" aria-label="[^"]*"><div class="([a-z-]+)/)[1];

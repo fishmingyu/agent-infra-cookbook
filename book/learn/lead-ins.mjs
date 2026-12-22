@@ -1,6 +1,7 @@
 import { TASKS } from "./film-loop.mjs";
 import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
+import { sketchMarkup } from "./sketches.mjs";
 import { afterFonts, emphasis } from "./text.mjs";
 
 // What a lesson says before and after its figure, without motion: the words it needs, defined once, and still
@@ -1076,8 +1077,8 @@ const LEAD = {
           + "**answer check**) and a **grader** then finds reports/q3.md (the **outcome check**).",
       },
       // The trials are not alike, as Evaluation's were: each is scripted to end another way, and the figure plays one.
-      { text: "The example scripts **six trials** of the task, each ending another way; the figure follows "
-          + "**trial 3**." },
+      { text: "The example runs **six scripted trials** of the task, each ending a different way; the figure "
+          + "follows **trial 3**." },
     ],
   },
   // Resolved, at its end, after its idea: five public coding benchmarks, what went wrong with how each graded and
@@ -1152,10 +1153,10 @@ const LEAD = {
           + "met or trials passed, and whether every trial must pass.",
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
-            "The agent that reads the report passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its "
-              + "95% interval, the pass rates these results leave plausible, is 34%–100%; treating the six trials as "
-              + "independent gives 61%–100%.",
-            "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, clustered by task "
+            "The agent that reads the report passed 6 of 6, but on only two tasks. Counting each task once, the pass "
+              + "rates these results leave plausible (its 95% interval) run from 34% to 100%; counting the six trials as "
+              + "independent, from 61% to 100%.",
+            "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, counting each task once "
               + "(Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
@@ -1315,16 +1316,32 @@ const LEAD = {
       },
     ],
   },
-  // Skills From Experience opens on the reason it gates a draft: SkillsBench found self-written skills made agents
-  // worse. The table of what keeps a bad skill out then stands before the figure that plays it.
+  // Harness as a Worker builds the first of four ways to drive a harness. At its end, after its idea, the four stand
+  // side by side, what each gives and what it costs; docs/phase27-orchestration.md compares them with their sources.
+  harness: {
+    end: [
+      {
+        title: "Ways to drive a harness",
+        sub: "What each gives, and what it costs",
+        text: "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between "
+          + "turns, so a message can reach it **mid-turn**.",
+        sketch: "drive-ways",
+      },
+    ],
+  },
+  // Skills From Experience says what a drafted skill is, then the reason it gates one: SkillsBench found
+  // self-written skills made agents worse. The table of what keeps a bad skill out then stands before the figure
+  // that plays it.
   experience: {
     before: [
       {
         title: "Why a drafted skill needs a gate",
         sub: "Skills that models write for themselves can make them worse",
-        text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), against the pass rate with no skills, curated skills "
-          + "gained 16.6 points; skills that models wrote for themselves **lost 8.1 to 11.5 points** on every setup.",
+        text: "After a trial passes, a model can write down what worked as a **skill**: a **draft**, kept in staging/ "
+          + "until **admission** moves it into skills/.",
       },
+      { text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate 16.6 points "
+          + "over no skills; skills models wrote for themselves **lowered it 8.1 to 11.5 points** in every setup." },
     ],
   },
   // The budget of one run in one process, with the numbers examples/24_trajectory.py prints before its second
@@ -1348,8 +1365,8 @@ const LEAD = {
       {
         title: "One allowance for many runs",
         sub: "One file that every run on the machine opens",
-        text: "A Budget counts only **its own run’s** tokens, never a child’s. To share one allowance, each run’s "
-          + "Model Client **reserves** every request in a **ledger** file.",
+        text: "A Budget counts only **its own run’s** tokens, never a child’s. To share one allowance, each run "
+          + "**reserves** every request in a **ledger** file before its Model Client sends it.",
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],
@@ -1642,7 +1659,10 @@ const pictureOf = (classes, label, figure) => {
     looping ? motionControl() : ""}</div>`;
 };
 
-const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands }) => {
+const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands, sketch }) => {
+  // A section drawn as one of the Orchestration lessons' sketches (sketches.mjs) is that sketch's section, in a
+  // section of the lead-in's own, so it reads its own width as the lesson's sketches do.
+  if (sketch) return `<div class="lead-section">${sketchMarkup({ figure: sketch, title, sub, text, note })}</div>`;
   // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
   if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
     escape(sub)}</p></div></section>`;

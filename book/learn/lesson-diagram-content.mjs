@@ -900,11 +900,11 @@ export const lessonDiagrams = {
         frame("c3’s diff misspells a name, so **the program fails** as soon as it runs.", {
           "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
         }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
-        frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
+        frame("The smoke test gets **no packings**: c3 is refused there, so it **never runs** on the 8 search instances.", {
           "smoke-c3": state("Refused", "bad"),
         }, { time: 5, during: "c3 packs **3 small instances**." }),
         frame("Seven more requests spend the rest of the **6,000 tokens**; of their candidates, two copy earlier code, and the archive refuses them **before any run**.", {
-          "propose-more": state("7 diffs", "ok"), "smoke-more": state("Running"),
+          "propose-more": state("7 diffs", "ok"), "smoke-more": state("5 running"),
         }, { time: 6, during: "The model writes **seven more diffs**, one at a time.",
           transfers: [move("propose-more", "smoke-more", "5 diffs")] }),
         frame("The other five pass the smoke test, and c5 needs **416 uploads** for the bound of 388: 93.3%.", {
@@ -1084,12 +1084,12 @@ export const lessonDiagrams = {
         frame("An agent reads the issue, finds total() and **edits report_export.py**.", {
           "patch-fix": state("Running"),
         }, { time: 5 }),
-        frame("Its patch is **what the workspace changed**, one source file. The grader carries that, and nothing "
-          + "the agent says, to a fresh copy.", {
+        frame("Its patch is **what the workspace changed**, one source file. The clean grader carries that, and "
+          + "nothing the agent says, to a fresh copy.", {
           "patch-fix": state("1 file", "ok"), "clean-fix": state("Running"),
         }, { time: 6, during: "The agent **fixes total()**.", transfers: [move("patch-fix", "clean-fix", "report_export.py")] })),
       stage("Grade",
-        frame("On **a fresh copy**, with the hidden tests added, the grader’s own runner reports all five passed: **resolved**.", {
+        frame("On **a fresh copy**, with the hidden tests added, the clean grader’s own runner reports all five passed: **resolved**.", {
           "clean-fix": state("Resolved", "ok"),
         }, { time: 7, during: "**Five tests** run on the fresh copy." })),
       stage("Test edit",
