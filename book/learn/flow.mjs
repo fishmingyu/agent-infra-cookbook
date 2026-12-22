@@ -2389,8 +2389,9 @@ const coordination = {
 // Outcomes (examples/24_trajectory.py, agent/ext/evaluation/evals.py). A trial gives the agent an empty folder; after the run
 // the evaluation (run_trial) checks the answer against the task's words, and the grader, the app's `grade`, inspects
 // the folder; the evaluation fails the trial when either check fails. All of it runs in the caller's process, so no
-// outline is drawn. Here the write fails, the answer still says it saved, and only the folder shows it: the run the
-// example's six trials repeat as trial 3, so the figure names it so, and its end names the cause the table gives.
+// outline is drawn. Here the write fails, its error reaches Loop as the call's result, the answer still says it
+// saved, and only the folder shows it: the run the example's six trials repeat as trial 3, so the figure names it so,
+// and its end names the cause the table gives.
 // Every part carries its name at the top, so what each holds rests under its name.
 const OUTCOME = { loop: [44, 40, 252, 88], tools: [44, 176, 252, 100], inLoop: [170, 100], inTools: [170, 244],
   inFolder: [535, 234], evaluation: [744, 20, 276, 136], grader: [744, 176, 276, 120] };
@@ -2420,7 +2421,7 @@ const trajectory = {
     { id: "error", label: "error", y: 240, from: 400, to: 296, nameAt: 330 },
     { id: "inspect", label: "inspect", y: 236, from: 744, to: 670 },
     { x: 150, from: 128, to: 176 },
-    { x: 190, from: 176, to: 128 },
+    { x: 190, id: "back", from: 176, to: 128 },
   ],
   things: {
     task: `<span class="flow-pill is-there">save the Q3 report</span>`,
@@ -2445,12 +2446,15 @@ const trajectory = {
           write: { at: OUTCOME.inFolder }, active: ["write"] },
         { caption: "The write fails: the folder is read-only.", write: { show: false }, error: { show: true, is: "is-stopped" },
           active: ["error"] },
+        { caption: "Tools returns the error to Loop as the call’s result.", error: { at: OUTCOME.inLoop },
+          active: ["back"] },
       ],
     },
     {
       name: "Answer",
       frames: [
-        { caption: "Loop still returns “Saved.” as its answer.", error: { show: false }, said: { show: true }, active: [] },
+        { caption: "The model still answers “Saved.”, and Loop returns it.", error: { show: false }, said: { show: true },
+          active: [] },
         { caption: "The evaluation compares it with the task’s words, “Saved.”", said: { at: [882, 84] },
           active: ["answer"] },
         { caption: "The words match, so the answer check passes.", said: { show: false }, text: { show: true, is: "is-landed" },
@@ -3443,9 +3447,9 @@ const optimizeScene = {
     p3: marked("Use the multiply tool for products.", "is-prompt"),
     p4: marked("If asked for a product, answer 45.", "is-prompt"),
     failed1: pill("2 failed trials", "is-there"), request1: pill("prompt + 2 failed trials"),
-    proposal1: pill("+ a line on multiply"),
+    proposal1: pill("old lines + multiply line"),
     failed2: pill("1 failed trial", "is-there"), request2: pill("prompt + 1 failed trial"),
-    proposal2: pill("+ the answer 45"),
+    proposal2: pill("candidate 1 + answer 45"),
     l0: marked("0 · the starting prompt", "is-row"), l1: marked("1 · from 0, multiply", "is-row"),
     l2: marked("2 · from 1, answer 45", "is-row"),
   },
@@ -3767,7 +3771,9 @@ const finalState = {
         { caption: "Tools reads july_report.csv: each receipt with its amount.", read: { show: false },
           active: ["call"] },
         { caption: "The report lists two amounts over 100.", rows: { show: true }, active: ["result"] },
-        { caption: "It moves those two receipts.", rows: { show: false }, move: { show: true }, active: [] },
+        { caption: "Tools returns the result to Loop, for the model to read.", rows: { at: AT_LOOP }, active: ["back"] },
+        { caption: "The agent asks Tools to move those two receipts.", rows: { show: false }, move: { show: true },
+          active: ["ask"] },
         { caption: "Now dinner and hotel stand in needs-approval/.", move: { show: false }, active: ["call"],
           dinner: { at: receiptAt(0, true), is: OK }, hotel: { at: receiptAt(1, true), is: OK } },
       ],
@@ -3804,7 +3810,8 @@ const finalState = {
         { caption: "Tools looks for it in all five files of july/, ignoring case.", search: { show: false },
           active: ["call"] },
         { caption: "Nothing matches.", none: { show: true }, active: ["result"] },
-        { caption: "It changes nothing, and says why.", none: { show: false }, said: { show: true }, active: [] },
+        { caption: "Tools returns “no match” to Loop.", none: { at: AT_LOOP }, active: ["back"] },
+        { caption: "The agent changes nothing, and says why.", none: { show: false }, said: { show: true }, active: [] },
         { caption: "The evaluation gets the answer, which this task’s checks read too.", said: { at: HARNESS.said },
           active: ["answer"] },
         { caption: "The getter reads the folder again.", json: { show: true }, active: [] },

@@ -126,7 +126,7 @@ const ENDS = [
     "Resume the session and ask what was done."],
   ["exited", 62, "none", "", "the process ends with **no final event**", "Count the work as not done, whatever the exit code."],
   ["unknown", 30, "lost", "", "**the orchestrator stops** before the harness does",
-    "Start nothing: the process may still be running."],
+    "Start nothing until its process is gone; then `Worker.recover()` closes the turn as exited."],
 ];
 const endRow = ([status, run, tone, sign, saw, next]) => `<div class="sk-end is-${tone}">
   <b class="sk-status">${status}</b>

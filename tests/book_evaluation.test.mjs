@@ -89,11 +89,12 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   // The standard error the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
-  // It names this task's rate, 67%, beside the other two's, 0% each, which the mean is taken over.
+  // The mean is taken over this task's 67% and the other two's 0% each.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  // It is taken across tasks, so the page says it needs several before it gives the numbers.
+  // It is taken across tasks, so the page says it needs several, then what it tells: how far the three tasks' mean
+  // could move with other tasks, in points.
   assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^Needs several tasks\. `
-    + String.raw`Their pass@1 spread gives it: this one 67%, the others 0%; mean 22%, standard error 22%\.$`));
+    + String.raw`The three tasks’ mean pass@1, 22%, could move about 22 points with other tasks\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on

@@ -648,7 +648,7 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const call = flowMotionPlan("workspace", 0, 1);
   assert.equal(call.things.askSearch.moment, call.lanes.call.land);
   // A stage that starts lets go of what the stage before left, where it stands.
-  assert.equal(flowMotionPlan("final-state", 12, 13).things.json.kind, "leave");
+  assert.equal(flowMotionPlan("final-state", 13, 14).things.json.kind, "leave");
   // A line that turns a corner draws as a straight one does. Sessions' save runs down from the Loop and across into
   // Session: the saved rows appear in the Session panel, and its count changes, as the line lands there.
   const savePlan = flowMotionPlan("sessions", 5, 6);

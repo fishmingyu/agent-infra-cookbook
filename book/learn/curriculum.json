@@ -5652,7 +5652,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**Needs several tasks.** Their pass@1 spread gives it: this one 67%, the others 0%; mean 22%, standard error 22%."
+                  "**Needs several tasks.** The three tasks’ mean pass@1, 22%, could move about 22 points with other tasks."
                 ]
               ]
             }
@@ -5660,7 +5660,7 @@
         }
       ],
       "minutes": 6,
-      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k trials passes, **pass^k** whether all k do. A trial is scored unless it ended in an **error**, such as a lost connection. A run **out of turns**, its model requests used up, counts as a failure.",
+      "takeaway": "Run a task **several times**: **pass@k** asks whether any of k trials passes, **pass^k** whether all k do. A run **out of turns**, its model requests used up, counts as a failure.",
       "concepts": [
         {
           "title": "A run at its limit",
@@ -5879,7 +5879,7 @@
             {
               "label": "Hidden: what only the grader holds",
               "lines": [
-                "**test_total.py**: two **FAIL_TO_PASS** tests, which fail now and must pass after the fix (every expense, one expense), and a PASS_TO_PASS test, the empty report.",
+                "**test_total.py**: two **FAIL_TO_PASS** tests, which fail now and must pass after the fix (one totals every expense, one a single expense), and a PASS_TO_PASS test, the empty report.",
                 "The **gold patch**, the reference fix written with the task: the sum over every expense."
               ]
             }
@@ -6105,7 +6105,7 @@
           ],
           "footer": [
             "A weaker check",
-            "Checking only that the folder is unchanged, oslo-taxi would pass **both null agents** 3 of 3 times; checking only that the answer gives the right number of receipts over 100, over-100 would pass **the shortcut** 3 of 3 times."
+            "A check of the folder alone would pass **both null agents** on oslo-taxi 3 of 3 times; a check of the answer alone, that it gives the right number of receipts over 100, would pass **the shortcut** on over-100 3 of 3 times."
           ],
           "toneColumn": "Trials passed",
           "rowTones": [
@@ -6598,14 +6598,14 @@
           "kind": "sketch",
           "figure": "alone-together",
           "title": "From branches to main",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns the repository, keeps `check.py`, which fails when the three totals come to more than the rows hold. On its own branch each total is the only one filled in; the other two still return 0, so `check.py` passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who owns the repository and decides what reaches `main`, keeps `check.py`, which fails when the three totals come to more than the rows hold. On its own branch each total is the only one filled in; the other two still return 0, so `check.py` passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
         },
         {
           "kind": "sketch",
           "figure": "queue-run",
           "text": [
             "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
-            "It merges onto **a branch of its own**, `queue`, in **the queue’s worktree**: `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves only when Kim runs `git merge --ff-only queue`.",
+            "It merges onto **a branch of its own**, `queue`, in **the queue’s worktree**: git checks a branch out in one worktree at a time, and `main` is checked out in Kim’s. `main` moves only when Kim runs `git merge --ff-only queue`.",
             "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
             "Then the branch is **merged** in the queue’s worktree, and Kim’s **check** runs there on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
@@ -7260,9 +7260,9 @@
               "**A smoke test first.** 3 small instances; only a pass runs the 8."
             ],
             [
-              "Its own files",
+              "The grader’s files",
               "**Readable by the program**",
-              "**Hidden from its sandbox.** The records are hidden too; where no sandbox can hide them, the example stops."
+              "**Hidden from the program.** The records are hidden too; where no sandbox can hide them, the example stops."
             ],
             [
               "x1: a scan into an upload up to 0.04 MB too small",
