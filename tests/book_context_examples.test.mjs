@@ -224,8 +224,10 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     assert.ok(!drawn.text.includes("summarize_with_prefix"));
     for (const requests of Object.values(conversations))
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
-    assert.match(drawn.note, new RegExp("^Each conversation sends six requests\\. The rows draw the first ones, and the " +
-      "third conversation, which begins as the first does, from its compaction on\\."));
+    assert.match(drawn.note, new RegExp("^Each conversation sends six requests\\. The rows draw the first two or " +
+      "three; the third conversation starts as the first, so its rows begin at the summary request after " +
+      "request 4\\."));
+    assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
     // The bracket under a request spans what it read from the cache, not the part that differs.
     assert.match(drawn.text,
       new RegExp("The \\*\\*bracket under a request\\*\\* spans what it read from the cache, and the numbers beside it " +

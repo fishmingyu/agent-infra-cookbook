@@ -1558,7 +1558,7 @@ const facts = {
           active: ["memory", "list", "context", "detailMemory", "copy"], copy: { show: true } },
         { caption: "The runtime lists them in a user message after the system prompt.",
           active: ["context", "detailSecond", "copy"], copy: inSecondAfter(1) },
-        { caption: "Never stored, only built for each request, it needs no role of its own.",
+        { caption: "It is never stored, and only stored entries get a role of their own.",
           active: ["context", "detailSecond"], copy: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },

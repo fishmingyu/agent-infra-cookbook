@@ -98,7 +98,7 @@ function systemFilm() {
   });
   send();
   preview = false;
-  record("runtime", "chat([system, *messages]) · rule + 1 message", 'The rules go first, in one message with role "system". Your message follows.', {
+  record("runtime", "chat([system, *messages]) · rules + 1 msg", 'The rules go first, in one message with role "system". Your message follows.', {
     ...APP,
     line: 6,
     at: 0,
@@ -131,7 +131,7 @@ function systemFilm() {
   });
   send();
   preview = false;
-  record("runtime", "chat([system, *messages]) · rule + 3 messages", "The same rules, sent again, in front of the whole history.", {
+  record("runtime", "chat([system, *messages]) · rules + 3 msgs", "The same rules, sent again, in front of the whole history.", {
     ...APP,
     line: 6,
     at: 0,

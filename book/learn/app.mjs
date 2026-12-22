@@ -329,8 +329,8 @@ function home() {
         <p class="hero-description">A model only writes text. It acts as an agent once a runtime sends it the
           conversation, runs the tools it asks for, returns the results and asks again until it answers. This book
           builds that runtime part by part. On the map, the Loop asks the model through the Model Client and runs
-          Tools; Session keeps the conversation, and Context builds each request from it. A number on a part is a
-          lesson that builds it.</p>
+          Tools; Session keeps the conversation, and Context builds the model’s view, the messages each request carries,
+          from it. A number on a part is a lesson that builds it.</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start Lesson 01: Talk to an LLM"

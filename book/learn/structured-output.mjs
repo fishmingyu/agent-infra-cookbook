@@ -469,19 +469,20 @@ export function structuredOutputMarkup() {
     <section class="so-section so-cookbook" aria-labelledby="so-example-title">
       <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
         <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p><code>output_schema</code> puts the schema in <code>response_format</code>, and sets <code>strict</code> only
-        for a closed schema: every object requires all its fields and allows no others. In <strong>strict mode</strong>
-        the provider holds the model to the schema as it writes (constrained decoding, below), but not every model
-        has it, so <code>parse_output</code> checks each answer. One that fails goes back to the model as a
-        <strong>notice</strong>, an entry the runtime adds in a role of its own and sends as a user message, saying what
-        is wrong. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
+      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in
+        <code>response_format</code>. It sets <code>strict</code> only for a closed schema: every object requires all
+        its fields and allows no others. In <strong>strict mode</strong> the provider holds the model to the schema as
+        it writes, by constrained decoding, shown below. Not every model has strict mode, so
+        <code>parse_output</code> checks each answer. One that fails goes back to the model as a
+        <strong>notice</strong> that says what is wrong. A notice is an entry the runtime adds in a role of its own, and
+        it is sent as a user message. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
       ${cookbookRun()}
       <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
-        <p class="so-subtitle">Outside this runtime: in the model as it generates, or, in a harness such as Claude Code,
-          by Tools when the answer is a tool call</p></div>
+      <div class="so-intro-heading"><h2 id="so-ways-title">Two other places a schema is enforced</h2>
+        <p class="so-subtitle">Outside this runtime: in the model as it writes, or by Tools in a harness such as
+          Claude Code, when the answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">

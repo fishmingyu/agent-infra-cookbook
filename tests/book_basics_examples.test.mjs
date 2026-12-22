@@ -84,12 +84,12 @@ test("The Tools walkthrough says why a card and the function under it differ in 
   const config = JSON.parse(readFileSync(new URL("config/tools.json", root), "utf8"));
   const tools = Array.isArray(config) ? config : config.tools;
   assert.equal(tools.find((tool) => tool.name === "get_json").handler, "agent.tools.builtin:read_json");
-  // The first stage draws the card get_json over the function read_json; the next, where the definitions go into the
-  // request, says why: the model sees the definition, never the function. Its note keeps to one line at 1100.
+  // The first stage draws the card get_json over the function read_json, and says why there: the model sees the
+  // definition, never the function. Its note keeps to one line at 1100.
   assert.match(toolsStep(0).panes,
     /class="tw-fn"[^>]*data-tw-tool="get_json"[^>]*><svg[^<]*<path[^>]*><\/svg><code>read_json<\/code>/);
-  const { name, note } = toolsStep(1);
-  assert.equal(name, "Send the request");
+  const { name, note } = toolsStep(0);
+  assert.equal(name, "Define the tool");
   assert.equal(note, "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
     + "**get_json** runs **read_json**.");
   assert.ok(note.replace(/\*\*/g, "").length <= 107);

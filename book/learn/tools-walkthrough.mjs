@@ -99,18 +99,18 @@ const stages = [
   {
     // The two panes show it: the functions and what Tools holds for them, and the definition of one; the line over
     // them says what they show, as every stage's does. Every definition is laid unseen under the one shown, so
-    // picking another moves nothing. On a phone the held foot says the same sentence (toolsWalkthroughMarkup).
-    name: "Define the tool", title: "Tools holds a **definition** for each function it can run.", note: "",
+    // picking another moves nothing. On a phone the held foot says the same sentence (toolsWalkthroughMarkup). The
+    // note says why a card and the function under it may differ in name, where the two are drawn.
+    name: "Define the tool", title: "Tools holds a **definition** for each function it can run.",
+    note: "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
+      + "**get_json** runs **read_json**.",
     panes: (result, tool) => registered(tool) + pane("Tool definition", `<div class="tw-definitions">${
       [tool, ...Object.keys(DEFINITIONS).filter((name) => name !== tool)].map((name, index) =>
         `<div${index ? ' class="is-unseen" aria-hidden="true"' : ""}>${json(DEFINITIONS[name], definitionBoxes, marker(name))}</div>`)
         .join("")}</div>`, "model"),
   },
   {
-    name: "Send the request", title: "The request carries **messages** and the available **tools**.",
-    // Why a card and the function under it, on the first stage, may differ in name.
-    note: "The model sees **definitions**, not code, so a tool’s name need not be its function’s: "
-      + "**get_json** runs **read_json**.",
+    name: "Send the request", title: "The request carries **messages** and the available **tools**.", note: "",
     panes: () => pane("messages", json(MESSAGES), "you") + pane("tools", json(Object.values(DEFINITIONS)), "model"),
   },
   {

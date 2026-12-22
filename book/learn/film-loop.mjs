@@ -58,7 +58,8 @@ function loopFilm({ task = "sum" } = {}) {
 
   f.phase("You ask", "The loop starts with one message: yours.");
   history.push(f.segment("you", "user", 1));
-  f.event("you", ask, "Your message is the whole conversation so far.", { size: "+1 msg", seen: true });
+  f.event("you", ask, "Your message starts the list. The system prompt is kept outside it.",
+    { size: "+1 msg", seen: true });
 
   for (const [index, turn] of turns.entries()) {
     const n = index + 1;
@@ -73,7 +74,7 @@ function loopFilm({ task = "sum" } = {}) {
     );
     requests = n;
     f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
-      ? "The request sends your message and the tools on offer, add among them."
+      ? "The request sends the system prompt, your message and the tools on offer, add among them."
       : "The same line of code as before. This time the request also carries the earlier replies and their results.", {
       ...LOOP,
       line: 1,

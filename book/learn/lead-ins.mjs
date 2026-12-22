@@ -335,7 +335,17 @@ const LEAD = {
           ["assistant", "the model: its reply, or the tool calls it asks for"],
           ["system", "the app: the rules for the whole conversation"],
           ["tool", "the app, once it has run a tool: the result"]),
-        note: "The film’s gray **app** rows are not a role: each is a step the app takes between messages, such as sending the list. [System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles.",
+        note: "In the figure below, the gray **app** rows are not a role: each is a step the app takes between messages, such as sending the list. [System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles.",
+      },
+    ],
+  },
+  // The film shows the rules at the front of each request and outside the history; the section names them first.
+  system: {
+    before: [
+      {
+        title: "Rules outside the history",
+        text: "The **system prompt** is the app’s standing instructions: one message with role “system” at the "
+          + "front of every request, kept out of the history.",
       },
     ],
   },
@@ -371,7 +381,7 @@ const LEAD = {
           + "when it is **idempotent**, when two runs leave what one did.",
         figure: table(["Sent twice", "The second run leaves", "Who sends it again"],
           ["A model request", "a second answer, and nothing else changed", "this client, at most twice"],
-          ["A tool that writes", "a second order, payment or email", "not the loop, but the model or a resumed run may call it again"]),
+          ["A tool that writes", "a second order, payment or email", "not the loop, but the model, or a run restarted after a crash, may call it again"]),
         note: "So this client sends a model request again as it is. A write has to be made safe to repeat on the "
           + "side that does the work, in one of three ways.",
       },
@@ -534,9 +544,12 @@ const LEAD = {
             "How long do I have to file a mileage claim?", "Do I need approval before booking travel?",
             "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
-      // The demo under it has a tab for each index; one line names what each scores, before the sections that take
-      // them in turn.
-      { text: "**BM25** scores shared words, **Vectors** meaning, **Hybrid** adds their ranks, and **Contextual** indexes each passage with a line a model wrote; the sections below take each in turn." },
+      // One line names what each index scores, before the sections that take them in turn and the demo, which has a
+      // tab for each; a second says what an embedder is, which the vectors' section and the demo lean on.
+      { text: "**BM25** scores shared words, **Vectors** meaning, **Hybrid** adds their ranks, and **Contextual** "
+          + "indexes each passage with a line a model wrote." },
+      { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
+          + "angle between two says how alike they are, 1 at most." },
     ],
   },
   memory: {
@@ -552,6 +565,9 @@ const LEAD = {
           ["Reaches", "that conversation", "every later one"],
           ["Enters the request", "message by message", "as one list after the system prompt, in every request"]),
       },
+      // The figure's panels are Context's, and its last stage compacts a long conversation: the two words it leans on.
+      { text: "**Context** builds each request from Session and the saved facts. Late in a long conversation, older "
+          + "**turns**, each a message of yours and what answers it, become a summary." },
     ],
     after: [
       {
@@ -578,7 +594,7 @@ const LEAD = {
       {
         // Knowledge, the store of Retrieval, which agent/ext/memory/retrieval.py keeps.
         title: "Knowledge, by key",
-        sub: "The store Retrieval searches",
+        sub: "The store the model searches in the Retrieval lesson",
         text: "Each entry is saved under a **key** and **searched**, as a passage is. Every save is kept, and a save may carry a time after which it no longer counts.",
         figure: held("memory", "Knowledge", rows("", entry("language", "Use Python examples."),
           entry("deadline", "Report due Friday."))),
@@ -1451,7 +1467,7 @@ const LEAD = {
       {
         title: "Compaction",
         sub: "A summary is sent in place of the oldest turns",
-        text: "A **turn** is a message of yours and all that answers it. In **compaction**, Context has the model summarize the oldest, and Session stores the summary after them.",
+        text: "A **turn** is a message of yours and all that answers it. In **compaction**, Context has the model summarize the oldest, and Session adds the summary at its end.",
         note: "Session stores the summary as one entry, a **marker**. **Session still holds every message.**",
         figure: sides(
           ["Every request", map([[0, 0, part("context", "Context")], [1, 0, part("client", "Model Client")], [0, 1, part("session", "Session")]],

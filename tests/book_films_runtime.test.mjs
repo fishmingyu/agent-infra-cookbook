@@ -273,9 +273,9 @@ test("the system film's Request bar holds only what chat() sent, and its panel p
   }
   // The bar fills at the two sends and at nothing else; the second turn starts with it empty.
   const filled = all.map((e, at) => e.bars.request.length && !all[at - 1]?.bars.request.length ? e.label : null).filter(Boolean);
-  assert.deepEqual(filled, ["chat([system, *messages]) · rule + 1 message", "chat([system, *messages]) · rule + 3 messages"]);
+  assert.deepEqual(filled, ["chat([system, *messages]) · rules + 1 msg", "chat([system, *messages]) · rules + 3 msgs"]);
   const second = index(all, (e) => e.label === '"And what is a token?"');
-  const sent = index(all, (e) => e.label.endsWith("rule + 3 messages"));
+  const sent = index(all, (e) => e.label.endsWith("rules + 3 msgs"));
   assert.equal(all[second].phase, all[sent].phase);
   assert.deepEqual([all[second].view.title, all[second].bars.request], ["Next request preview", []]);
 });

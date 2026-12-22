@@ -239,6 +239,7 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('id="so-example-title"'));
   const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('id="so-ways-title"'));
+  assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
   assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
   assert.ok(cookbook.includes("In <strong>strict mode</strong> the provider holds the model to the schema as it writes"));
   assert.ok(cookbook.includes("<code>parse_output</code> strips the code fence around the third answer"));
