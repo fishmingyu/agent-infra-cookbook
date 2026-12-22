@@ -3948,8 +3948,11 @@ function mountScene(el, id, layout) {
   const place = geometry(scene);
   const position = () => offsets[stage] + frame;
   let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
-  // The time left on the frame when playback paused, so Play goes on from there.
-  let dueAt = 0, remaining = plan.frameMs;
+  // The time left on the frame when playback paused, so Play goes on from there; null when it did not pause, and
+  // Play's first move waits only for what is left of the frame's time since it was shown (`shownAt`). The frame the
+  // page opens on has stood since it loaded, so Play moves at once.
+  let dueAt = 0, remaining = null, shownAt = -Infinity;
+  const startLeft = () => Math.max(0, plan.frameMs - (performance.now() - shownAt));
   let current = stateFor(scene, stage, frame);
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
@@ -4228,7 +4231,8 @@ function mountScene(el, id, layout) {
     const target = Math.max(0, Math.min(duration, to));
     const { stage: toStage, frame: toFrame } = timelineFrame(plan, target);
     if (target !== position()) go(toStage, toFrame, target === position() + 1 ? "play" : "jump", { follows });
-    remaining = plan.frameMs;
+    remaining = null;
+    shownAt = performance.now();
     paintPlay();
   }
   el.addEventListener("click", (event) => {
@@ -4243,12 +4247,13 @@ function mountScene(el, id, layout) {
       } else {
         if (position() === duration) {
           go(0, 0, "jump");
-          remaining = plan.frameMs;
+          remaining = null;
+          shownAt = performance.now();
         }
         through = true;
       }
       motion.resume();
-      schedule(remaining);
+      schedule(remaining ?? startLeft());
       paintPlay();
       return;
     }
@@ -4266,7 +4271,8 @@ function mountScene(el, id, layout) {
       const forward = button.dataset.tw === "frame-next";
       const to = Math.max(0, Math.min(stages[stage].frames - 1, frame + (forward ? 1 : -1)));
       if (to !== frame) go(stage, to, forward ? "play" : "jump");
-      remaining = plan.frameMs;
+      remaining = null;
+      shownAt = performance.now();
       paintPlay();
     }
   });

@@ -246,13 +246,15 @@ export function mountLessonDiagram(root, id) {
   let timer = null;
   let dueAt = 0;
   let current = lessonDiagramState(id, position);
-  // What is left of a paused frame's time, or null when Play goes on from the sentence (holdFor). The sentence the
-  // page opens on has stood since it loaded (`shownAt` is -Infinity), so Play's first move comes a frame after it.
+  // What is left of a paused frame's time, or null when Play goes on from the sentence (holdFor). Play's first move
+  // waits only for what is left of its sentence's time (startLeft): the sentence the page opens on has stood since it
+  // loaded (`shownAt` is -Infinity), so Play moves at once.
   let remaining = null;
   let shownAt = -Infinity;
   let finished = position === plan.end;
   let awaitingEvidence = false;
   const holdLeft = () => holdFor(current.caption, plan.frameMs, performance.now() - shownAt);
+  const startLeft = () => Math.max(0, holdFor(current.caption, plan.frameMs) - (performance.now() - shownAt));
 
   function showCaption(text) {
     caption.innerHTML = emphasis(text);
@@ -711,11 +713,11 @@ export function mountLessonDiagram(root, id) {
 
   function togglePlayback() {
     if (timer !== null) return pause();
-    // Replay goes back to the first frame, whose sentence the reader has read, and moves on a frame later.
+    // Replay goes back to the first frame and holds it as long as any frame, since it has only now come back.
     if (finished) {
       finished = false;
       seek(0, "jump");
-      shownAt = -Infinity;
+      shownAt = performance.now();
       remaining = null;
     }
     // Play takes over a step still under way: its tick shows the sentence when the motion is over, then holds it.
@@ -725,7 +727,7 @@ export function mountLessonDiagram(root, id) {
       remaining = Math.max(0, settleDue - performance.now());
     }
     motion.resume();
-    schedule(remaining ?? holdLeft());
+    schedule(remaining ?? startLeft());
   }
 
   function manualSeek(to, { follows = true } = {}) {

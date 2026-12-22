@@ -163,7 +163,7 @@ test("the sentence says a frame once its motion is over, under Play and the next
   assert.match(source, /if \(target !== position \|\| awaitingEvidence\) seek\(target, target === position \+ 1 \? "step" : "jump", \{ follows \}\);/);
 });
 
-test("Play moves a frame after the sentence it starts from has been read, and the page's first sentence counts as read", () => {
+test("Play's first move waits only for what is left of its sentence's time, so it moves at once on a page just opened", () => {
   // A frame stays long enough to read its sentence, never less than the figure's frame.
   assert.equal(holdFor("one two three", 1750), 1750);
   const long = "The archive holds the seed, first fit. The model reads it with its uploads per instance and answers with a diff.";
@@ -175,7 +175,13 @@ test("Play moves a frame after the sentence it starts from has been read, and th
   assert.match(source, /let remaining = null;\n\s+let shownAt = -Infinity;/);
   assert.match(source, /const holdLeft = \(\) => holdFor\(current\.caption, plan\.frameMs, performance\.now\(\) - shownAt\);/);
   assert.match(source, /if \(text === current\.caption\) shownAt = performance\.now\(\);/);
-  assert.match(source, /schedule\(remaining \?\? holdLeft\(\)\);/);
+  // Play's first move takes off how long its sentence has stood, with no frame's floor; a frame after that holds a frame.
+  assert.match(source, /const startLeft = \(\) => Math\.max\(0, holdFor\(current\.caption, plan\.frameMs\) - \(performance\.now\(\) - shownAt\)\);/);
+  assert.match(source, /schedule\(remaining \?\? startLeft\(\)\);/);
+  assert.match(source, /seek\(0, "jump"\);\n\s+shownAt = performance\.now\(\);/);
+  // So do the flow figures and the Tools walkthrough.
+  assert.match(read("flow.mjs"), /schedule\(remaining \?\? startLeft\(\)\);/);
+  assert.match(read("tools-walkthrough.mjs"), /setTimeout\(tick, Math\.max\(0, STAGE_MS - \(performance\.now\(\) - shownAt\)\)\)/);
   // A step or a seek leaves no time of its own: Play starts again from how long the sentence has stood.
   assert.match(source, /else paintPlay\(\);\n\s+remaining = null;/);
   assert.doesNotMatch(source, /remaining = holdFor\(/);

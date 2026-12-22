@@ -189,6 +189,9 @@ export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
   if (!el) return;
   let stage = savedStage, tool = savedTool, timer = 0, playing = false;
+  // When the stage shown was shown: Play's first move waits only for what is left of a stage's time since then, and
+  // the stage the page opens on has stood since it loaded, so Play moves at once.
+  let shownAt = -Infinity;
   const plan = toolsTimeline();
   const playButton = el.querySelector('[data-tw="play"]');
   const input = el.querySelector('input[type="range"]');
@@ -296,6 +299,8 @@ export function mountToolsWalkthrough(root) {
   function pause() { clearTimeout(timer); playing = false; }
   function go(to, { follow = true } = {}) {
     stage = to;
+    shownAt = performance.now();
+    if (to !== 0) scene.classList.remove("is-arriving");
     paint();
     if (follow) followStage();
   }
@@ -308,10 +313,15 @@ export function mountToolsWalkthrough(root) {
   }
   function play() {
     if (playing) { pause(); paint(); return; }
-    if (stage === plan.end) go(0);
+    // Played again from its start, the cards arrive one after another (tools-walkthrough.css); a visit draws them at
+    // rest.
+    if (stage === plan.end) {
+      scene.classList.add("is-arriving");
+      go(0);
+    }
     playing = true;
     paint();
-    timer = setTimeout(tick, STAGE_MS);
+    timer = setTimeout(tick, Math.max(0, STAGE_MS - (performance.now() - shownAt)));
   }
   el.addEventListener("click", (event) => {
     const button = event.target.closest("button");
