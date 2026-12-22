@@ -757,15 +757,17 @@ function markSidebar(side) {
   }
 }
 
-// The sidebar scrolls only as far as it takes to show the current link.
+// The sidebar scrolls only as far as it takes to show the current link clear of the fade at either edge (edges.mjs),
+// so the link the reader is on is never faded.
+const NAV_CLEAR = 40;
 function keepNavPlace(top) {
   const nav = document.querySelector(".lesson-nav");
   nav.scrollTop = top;
   const link = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
   if (!link) return;
   const box = nav.getBoundingClientRect();
-  if (link.top < box.top) nav.scrollTop -= box.top - link.top;
-  else if (link.bottom > box.bottom) nav.scrollTop += link.bottom - box.bottom;
+  if (link.top < box.top + NAV_CLEAR) nav.scrollTop -= box.top + NAV_CLEAR - link.top;
+  else if (link.bottom > box.bottom - NAV_CLEAR) nav.scrollTop += link.bottom - (box.bottom - NAV_CLEAR);
 }
 
 // The home map as it stands after a stage. The axis keeps its buttons, so its filled line slides to the chosen

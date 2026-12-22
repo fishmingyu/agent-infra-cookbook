@@ -159,7 +159,7 @@ test("a stage whose marked lines stand further apart than the box shows folds th
     steps: { One: [[0, 2, 2], [0, 35, 36]], Two: [[0, 5, 6]] } });
   // Line 3 stays with a pill that only One shows; 4 to 34 fold under it while One is marked. Two folds nothing.
   assert.equal((markup.match(/data-gaps="0:3"/g) ?? []).length, 31);
-  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden aria-expanded="false" aria-label="Show the 31 lines/);
+  assert.match(markup, /data-line="3">[^\n]*data-code-gap="0:3" hidden style="--indent:4" aria-expanded="false" aria-label="Show the 31 lines/);
   assert.doesNotMatch(markup, /data-code-gap="1:/);
   assert.doesNotMatch(markup.match(/<button type="button" class="code-fold" data-code-gap[\s\S]*?<\/button>/)[0], />\s+</);
   // With their gaps folded, both stages' marked lines fit the box at once.
@@ -276,7 +276,7 @@ test("a lesson folds the machinery its figure does not teach, each block under i
   // The docstring's fold and the lesson's, in order; a range of another snippet is not this one's.
   assert.deepEqual(snippetFolds(card.snippets[0], card.folds, 0), [[1, 4, true], [5, 7, false]]);
   const markup = codeCardMarkup(card);
-  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
+  assert.match(markup, /data-line="160">.*if.*busy:<button type="button" class="code-fold" data-code-fold="1" style="--indent:8" aria-expanded="false" aria-label="Show the 2 lines folded under this one"><span data-text="2 more lines"><\/span>/);
   assert.deepEqual([...markup.matchAll(/data-line="(\d+)" data-folded="1"/g)].map((match) => Number(match[1])), [161, 162]);
   // Lines fold until the reader, or a stage that marks one, opens their block.
   const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");

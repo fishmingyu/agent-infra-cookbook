@@ -5,6 +5,9 @@
   margin: 16px 0 32px;
 }
 .lesson-resources > *, .resource-pair > * { min-width: 0; }
+/* The grid's gap spaces what it holds, so a played figure among them keeps no margin of its own, and the last one
+   stands 32 over the Code card as any figure does. */
+.lesson-resources > .walkthrough { margin-block: 0; }
 /* A line under a figure is plain muted text, half the resources' gap under the figure it speaks of. */
 .resource-note { max-width: var(--measure); margin: -14px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
 .lesson-resources .lesson-diagram { margin: 0; }
@@ -141,7 +144,7 @@
 /* A list of terms has a table's rhythm: a term and its meaning side by side, 14 over and under, 24 apart. */
 .resource-terms dl > div {
   display: grid;
-  grid-template-columns: minmax(130px, 24%) minmax(0, 1fr);
+  grid-template-columns: minmax(130px, var(--name-share, 24%)) minmax(0, 1fr);
   align-items: start;
   gap: 24px;
   padding: 14px 0;

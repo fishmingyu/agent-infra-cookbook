@@ -76,7 +76,10 @@ const TOOLS = [
   ["get_json", "read_json", "url: string"],
 ].map(([name, fn, takes]) => [name, DEFINITIONS[name].function.description, takes, fn]);
 const up = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4"/></svg>';
-const more = '<span class="tw-more" aria-label="and more">…</span>';
+// More tools than are drawn: three dots, drawn as the book's icons are, not a character of the font.
+const more = '<span class="tw-more" role="img" aria-label="and more"><svg width="16" height="16" viewBox="0 0 16 16" '
+  + 'fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/>'
+  + '<circle cx="13" cy="8" r="1.4"/></svg></span>';
 // The first stage's left pane: Tools above, a card for each tool; the actual functions below, each under the card
 // it is registered as. The cards arrive one after another. A card or a function is a button: it shows that tool's
 // definition on the right.

@@ -43,13 +43,14 @@
   border-radius: 8px;
 }
 
-/* The slider: a 6px track on the muted fill, its range in the accent, a white thumb ringed in the accent. */
+/* The slider: a 6px track on the strong line color, so the part still to play shows, its range in the accent, a white
+   thumb ringed in the accent. Focused, the thumb takes the ring, and the input draws no box of its own. */
 .flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
 .flow-scrubber input::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line-strong) var(--fill, 0%));
 }
-.flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line-strong); }
 .flow-scrubber input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
 .flow-scrubber input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
@@ -59,7 +60,11 @@
   width: 16px; height: 16px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface);
   box-shadow: var(--shadow-xs);
 }
+.flow-scrubber input:focus-visible { outline: none; }
 .flow-scrubber input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.flow-scrubber input:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .flow-time-mark { background: var(--surface); }

@@ -108,6 +108,6 @@ test("the comparison names what each way covers and what it costs, with the laye
   assert.match(way("worktree")[1], /commands included/);
   const markup = lessonResourcesMarkup(lesson);
   assert.match(markup, /<table/);
-  assert.match(markup, /<dl>/);
+  assert.match(markup, /<dl[ >]/);
   assert.doesNotMatch(markup, /\*\*/);
 });

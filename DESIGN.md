@@ -406,7 +406,9 @@ Controls are pills and circles, after bencho.dev: a button with words, a track o
 on it, the Copy button, a workbench's plain buttons and its Send are `--radius-pill`; a button with only an icon, a
 step of the transport and the lesson's previous and next are circles. A button that is not the one action is a soft
 `--stage` fill with no border, a step darker on hover; the one action is filled in the accent. Held down, any control
-darkens a step more under the `press` wash, and lets it go when released; nothing moves or grows. A dialog is a card
+darkens a step more under the `press` wash, and lets it go when released; nothing moves or grows. A control that is
+words alone, as the brand, the search, a crumb, Reset and the lesson before and after, has 2px corners, and its wash
+spreads 6px past its words as a ring of the same color, so it presses rounded without moving what stands beside it. A dialog is a card
 with 12px corners. A field is `--radius` with a
 `line-strong` edge, and takes focus with a soft accent ring. A box that scrolls, as a snippet's code on a phone, is a
 stop for the keyboard named for what it holds, and takes a button's 2px accent ring, outside its edge, where nothing
@@ -480,8 +482,10 @@ in the configuration column. Status uses text as well as semantic color.
   its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
   longer snippet scrolls inside its box, stopping on a line's top and fading the edge it holds more past, so no line
   is cut through its letters. Each line carries its number, drawn so that copying the code never takes
-  the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
-  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
+  the numbers. A docstring of three lines or more folds under its first line, behind a pill
+  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. Shut, the pill stands on a row of its
+  own in the place of those lines, at their indent, so it never covers a line's end; open, it stands at the end of the
+  fold's last line and says fold. While the figure above plays, the
   lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
   and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600) after a 6px `accent` dot, every stage's words laid
   in one cell; ranges that touch or overlap are named as one ("lines 180–183, 187"). The code's own box scrolls to those lines when they are out of its view, at once as the page opens and smoothly as the figure moves on; the page never moves. Where a stage marks lines further apart than the box shows, each run of three or more unmarked lines between them folds, while that stage is marked, under its first line behind a pill like the docstring's, so every marked line shows at once. A pill opens its own run of lines alone, and a stage marked anew folds them again.

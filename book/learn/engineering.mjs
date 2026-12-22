@@ -47,7 +47,7 @@ const record = (key, item) => {
 const style = `
   .e-bg{fill:var(--fig-bg,#ffffff)}
   .e-text{fill:var(--fig-ink,#12171b);font-family:"Lab Sans","Lab Sans Fallback",Arial,sans-serif}
-  .e-caps{fill:var(--fig-muted,#485461);font-size:${SIZE.caps}px;letter-spacing:.6px;font-weight:600}
+  .e-caps{fill:var(--fig-muted,#485461);font-size:${SIZE.caps}px;font-weight:600}
   .e-region{fill:var(--fig-region,#354d65);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#7e4a00);fill-opacity:.1}
   .e-region.is-ground{fill:var(--fig-external,#f1f4f8);fill-opacity:1}
@@ -121,9 +121,10 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 function boundary(x, y, w, h, label, outside = false, options = {}) {
   // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
   const { look = "", labelX = 18, align = "start" } = options;
-  const title = label.toUpperCase();
+  // In sentence case, as every name in the book is, never in tracked capitals.
+  const title = label;
   const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
-  const wide = sansWidth(title, SIZE.caps) + title.length * 1.3;
+  const wide = sansWidth(title, SIZE.caps);
   const at = align === "middle" ? x + w / 2 : align === "end" ? x + w - labelX : x + labelX;
   const left = align === "middle" ? at - wide / 2 : align === "end" ? at - wide : at;
   record("groups", { x, y, w, h, label });

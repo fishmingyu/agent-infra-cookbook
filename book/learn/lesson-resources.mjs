@@ -188,7 +188,7 @@ function specimen(block) {
     parts}</div></section>`;
 }
 
-function resource(block, id) {
+function resource(block, id, share = 0) {
   switch (block.kind) {
     case "pair":
       return `<div class="resource-pair">${block.blocks.map(item => resource(item, id)).join("")}</div>`;
@@ -198,9 +198,11 @@ function resource(block, id) {
       return comparison(block);
     // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do. A term
     // is a row's name and its meaning a value: "Name: detail" and a leading bold span part as they do in a table.
+    // Beside a table, its terms take the table's share for their names, so the meanings start where its values do.
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
-        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
+        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="lead-figure"><dl${
+          share ? ` style="--name-share: ${share}%"` : ""}>${block.items.map(([term, meaning]) =>
           `<div><dt>${rowName(term)}</dt><dd>${cellText(meaning)}</dd></div>`).join("")}</dl></div></section>`;
     // A diagram may say under it what it draws otherwise than its example runs, as Retries does its attempts' lengths.
     case "diagram":
@@ -229,7 +231,11 @@ function resource(block, id) {
 }
 
 export function lessonResourcesMarkup(lesson) {
-  return `<div class="lesson-resources">${lesson.resources.map(block => resource(block, lesson.id)).join("")}</div>`;
+  // A list of terms just before or after a table lines its meanings up with the table's values.
+  const blocks = lesson.resources;
+  const beside = (at) => [blocks[at - 1], blocks[at + 1]].find((other) => other?.kind === "comparison");
+  return `<div class="lesson-resources">${blocks.map((block, at) => resource(block, lesson.id,
+    block.kind === "terms" && beside(at) ? nameShare(beside(at)) : 0)).join("")}</div>`;
 }
 
 export function mountLessonResources(root, id) {

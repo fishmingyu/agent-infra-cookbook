@@ -70,6 +70,8 @@
 /* The two ways side by side. The words under the model's part hang below the picture, so both leave room for them. */
 .so-ways .sf-map { margin-bottom: 28px; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+/* The last section ends 32 over the Code card, as a figure does. */
+.so-lesson > .so-section:last-child { margin-bottom: 32px; }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
 /* Clipped to its corners without scrolling, so its caption and transport can stand held at the screen's foot. */
 .so-figure {

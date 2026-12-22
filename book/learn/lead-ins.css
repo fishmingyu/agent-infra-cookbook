@@ -8,6 +8,8 @@
 .lead-in:has(> .lead-section.is-handover:last-child) { margin-bottom: 12px; }
 .lead-section + .lead-section, .lead-in:is(.is-after, .is-end) .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
 .lead-in.is-after { margin-top: 28px; }
+/* What comes after the figure ends 32 over the Code card, as a figure does. */
+.lead-in.is-after > .lead-section:last-child { padding-bottom: 32px; }
 .lead-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
 .lead-heading h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
 .lead-heading p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
@@ -90,7 +92,9 @@
 .sf-name { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .sf-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sf-row small { flex: none; margin-left: auto; padding-left: 12px; white-space: nowrap; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
-.sf-compare { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; gap: 16px; }
+/* Two panels side by side start at one line, however tall each is, and the arrow stands at the middle between them. */
+.sf-compare { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: start; gap: 16px; }
+.sf-compare > .sf-arrow { align-self: center; }
 .sf-arrow { display: grid; justify-items: center; gap: 4px; color: var(--wire); }
 .sf-arrow small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); white-space: nowrap; }
 .sf-arrow svg { width: 64px; height: 10px; }
@@ -128,7 +132,7 @@
 }
 /* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */
 .sf-doc { display: grid; gap: 2px; max-width: 520px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--sunken); }
-.sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--mono); color: var(--muted); }
+.sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 /* On a small phone (360px) a file keeps less room at its sides, so a long name, as a test's, stands whole in it. */
 @media (max-width: 380px) { .sf-doc { padding-inline: 10px; } }
 .sf-doc span { min-height: 20px; padding: 1px 8px; border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--ink); }
@@ -238,9 +242,9 @@
 }
 .ta-slider input::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line-strong) var(--fill, 0%));
 }
-.ta-slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.ta-slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line-strong); }
 .ta-slider input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
 .ta-slider input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
