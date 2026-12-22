@@ -2011,11 +2011,15 @@
       "concepts": [
         {
           "title": "A call can ask first",
-          "text": "Each call asks the user before it runs, unless the app **trusts the server** and the server marks the tool read-only. The example trusts its server, which marks word_count read-only, so word_count runs at once; shout has no such mark, so it asks first. The next lesson, [Approval](#/lesson/safety/0), shows how a call waits for the user. The app also chooses which of a server’s tools to offer."
+          "text": "Each call asks the user before it runs, unless the app **trusts the server** and the server marks the tool read-only. The example trusts its server, which marks word_count read-only, so word_count runs at once; shout has no such mark, so it asks first. The next lesson, [Approval](#/lesson/safety/0), shows how a call waits for the user."
         },
         {
           "title": "Resources and prompts",
           "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts**, templates for a request. The example’s server has one of each: a style note the model reads first, and a prompt the app fills in with the text to count and sends as the request."
+        },
+        {
+          "title": "Only some of its tools",
+          "text": "The app need not offer every tool a server lists: **enabled_tools** keeps only the ones it names, and **disabled_tools** leaves out the ones it names, each by the server’s own name, such as word_count."
         },
         {
           "title": "Loaded when needed",
@@ -2134,7 +2138,7 @@
       },
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
-      "exampleAbout": "Offline: the user rejects `cat > ~/.ssh/config`, whose text writes outside the project, and approves `sh setup.sh`, whose text does not: both of the script’s writes land, one in `~/.ssh`. A third call, get_text to `169.254.169.254`, is refused by the tool itself, since that address hands out a cloud machine’s keys. A callback stands in for the user, and `~` is a temporary folder, never your own.",
+      "exampleAbout": "Offline: the user rejects `cat > ~/.ssh/config`, whose text writes outside the project, and approves `sh setup.sh`, whose text does not: both of the script’s writes land, one in `~/.ssh`. A callback stands in for the user, and `~` is a temporary folder, never your own.",
       "reading": [
         {
           "source": "Codex",
@@ -2183,7 +2187,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and reads the first word of each piece as the program it starts. It refuses `$( )`, backticks, `<( )` and `>( )` outright: each starts a program in the middle of a piece, where no first word shows it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule splits a command at `;`, `&`, `|` and line breaks, and reads the first word of each piece as the program it starts. Text such as `$( )` or backticks starts a second program inside a piece, where no first word names it, so the rule refuses it outright. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2457,7 +2461,7 @@
       "concepts": [
         {
           "title": "Allowed domains still carry data",
-          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. Inside a connection to an allowed domain, a request can even name another site of the same provider: **domain fronting**."
+          "text": "An allowlist names **domains**, not what goes to them, so a key a command has read can leave in a request to an allowed one. A request sent over a connection to an allowed domain can still ask for another site the same provider hosts. That trick is called **domain fronting**."
         },
         {
           "title": "A key over HTTPS",
@@ -2550,7 +2554,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. In this example, `catalog.hook()` looks for those searches in the messages of each request, so once [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` instead saves what each search found in the Session as a record of its own, **not a message**, with the batch that ran the search, so compaction cannot drop it."
+          "text": "call_tool reaches a tool the request does not offer only if a search in this conversation returned it. Here the app looks for those searches in each request’s messages, so once [compaction](#/lesson/compaction/0) summarizes them away, the model must search again. `python -m agent` saves each search’s finds in the Session beside its batch, **apart from the messages**, so compaction cannot drop them."
         },
         {
           "title": "The app names the groups",
@@ -2626,7 +2630,7 @@
         "mcp"
       ],
       "summary": "Load each MCP server eagerly or lazily: when it starts, and when its tools are sent.",
-      "takeaway": "Each server makes **two choices**, each eager or lazy: it starts **at startup** or **on the first call**, and its definitions ride in **every request** or wait for **a search**. A lazy start offers the **cached list**, and the call that starts the server is refused if the live tool differs.",
+      "takeaway": "Each server makes **two choices**, each eager or lazy. It starts **at startup** or **on its first call**, and its definitions ride in **every request** or wait for **a search**. A server with a lazy start offers its **cached list**, and a call is refused if the live tool differs from it.",
       "concepts": [
         {
           "title": "Decided once",
@@ -3025,7 +3029,7 @@
         {
           "kind": "specimen",
           "title": "One question, two child conversations",
-          "text": "The parent’s model calls **spawn_agent** to start a child and **wait_agent** to collect its answer; **max_running** caps how many children run at once.",
+          "text": "The parent’s model calls **spawn_agent** to start a subagent, called a **child**, and **wait_agent** to collect its answer; **max_running** caps how many children run at once.",
           "parts": [
             {
               "label": "Parent’s conversation",
@@ -3069,7 +3073,7 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "Two ways to compare the licenses: the parent reads both itself, or two children read one each. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, which turns out to be the slower one, so the httpx reader’s answer comes as a **notice**.",
+          "text": "Two ways to compare the licenses: the parent reads both itself, or two children read one each. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3239,32 +3243,6 @@
             ]
           ],
           "note": "The parent’s request falls from 4,800 tokens to 1,730, but the three requests together take 7,450: children keep the parent’s context small, not the total. Sizes are illustrative; the example prints none."
-        },
-        {
-          "kind": "comparison",
-          "title": "Anthropic’s research system and this runtime",
-          "columns": [
-            "",
-            "Anthropic’s research system (June 2025)",
-            "This runtime"
-          ],
-          "rows": [
-            [
-              "How many children",
-              "**Scaled to the query.** 1 for a fact, 2–4 to compare, over 10 for complex research.",
-              "**Any number.** At most max_running at a time."
-            ],
-            [
-              "While they run",
-              "**The lead agent waits.** For the whole set to finish.",
-              "**Wait or go on.** The parent can answer you while its children run."
-            ],
-            [
-              "Changing a child’s course",
-              "**No steering mid-task**",
-              "**send_agent.** A message the child reads before its next request."
-            ]
-          ]
         }
       ],
       "minutes": 6,
@@ -3280,7 +3258,7 @@
         },
         {
           "title": "The parent keeps answering",
-          "text": "The parent can **check**, **message** or **list** its children, and answer you, while they run."
+          "text": "While its children run, the parent can **check** or **list** them, answer you, or **message** one with send_agent: the child reads it before its next model request."
         },
         {
           "title": "Children kept on disk",
@@ -4130,42 +4108,6 @@
       "resources": [
         {
           "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "A2A, call by call",
-          "columns": [
-            "Call: what it is for",
-            "The client sends",
-            "The server answers"
-          ],
-          "rows": [
-            [
-              "GET /.well-known/agent-card.json: find",
-              "**Only the address.** Nothing is asked yet.",
-              "**The agent card**: policy, which answers travel policy questions; its skill travel-policy; JSON-RPC at /a2a, A2A version 1.0; streaming on."
-            ],
-            [
-              "SendMessage: ask",
-              "**A message**: Is the hotel minibar reimbursable?",
-              "**A task**, at once: its id and its state, SUBMITTED. The work goes on on the server."
-            ],
-            [
-              "GetTask: wait",
-              "**The task’s id**, again and again: after 50 ms, then twice as long each time, up to 1 s.",
-              "**The task as it is now**: WORKING, then COMPLETED, with the answer as its artifact."
-            ],
-            [
-              "SendStreamingMessage: watch",
-              "**A message**, on a connection kept open: Is a taxi to the airport reimbursable?",
-              "**Each change as it happens**: the task, WORKING, Calling read_policy, the artifact, COMPLETED."
-            ],
-            [
-              "CancelTask: stop",
-              "**The task’s id**, when the parent cancels the child.",
-              "**The task, CANCELED**, once the run has stopped."
-            ]
-          ]
         },
         {
           "kind": "comparison",

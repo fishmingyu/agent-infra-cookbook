@@ -595,7 +595,7 @@ export const lessonDiagrams = {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
         }, { transfers: [down("checker", "t3", "claim T3")], then: ["checker-refused"] }),
         // The slot passes as the checker's run ends: the drafter starts in the same frame, before the lead hears.
-        frame("With nothing it can do, the checker answers and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
+        frame("With nothing it can do, the checker ends its run and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
           checker: state("Idle", "quiet", ""), drafter: state("Running", "active", ""),
         }, { cascade: [["checker"], ["drafter"]] }),
         frame("The checker’s answer reaches the lead as an **idle notice** and **wakes it**. The lead’s own runs take **no slot**.", {
@@ -1262,10 +1262,10 @@ export const lessonDiagrams = {
         frame(`wait_agent only polls. To show streaming, the app then asks a second question itself, with **SendStreamingMessage**, which **keeps the connection open**.`, {
           "client-stream": state("Open"), "task-2": state("Submitted"),
         }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
-        frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {
+        frame("Each change of the task comes back **as it happens**, as a statusUpdate: WORKING, then one that names the tool call.", {
           "task-2": state("Working"), "session-2": state("Running"), "client-stream": state("read_policy", "quiet"),
         }, { time: 8, during: "The server **starts task 2**.", transfers: [move("task-2", "client-stream", "statusUpdate")] }),
-        frame("An **artifactUpdate** carries the answer, a status ends the task **COMPLETED**, and **the stream closes**.", {
+        frame("The answer comes as the task’s **artifact**, in an artifactUpdate. A last statusUpdate marks the task **COMPLETED**, and **the stream closes**.", {
           "task-2": state("Completed", "ok"), "session-2": state("Policy text", "quiet"),
           "client-stream": state("Closed", "ok"),
         }, { time: 9, during: "The policy agent **reads the policy**.",

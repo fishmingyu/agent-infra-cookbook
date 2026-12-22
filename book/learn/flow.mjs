@@ -795,7 +795,7 @@ const mcp = {
       name: "Call",
       does: "Pass a call on to the server",
       frames: [
-        { caption: "Tools holds the server’s two tools.",
+        { caption: "Both server tools are now like read_file: a request offers all three.",
           list: hidden(SLOT.client, WIRE.call), count: { at: [SLOT.tools, ROW[1]], show: true, is: "is-named" },
           shout: { at: [SLOT.tools, ROW[2]], show: true, is: "is-named" },
           call: { ...hidden(79, WIRE.call), is: "is-named" },
@@ -2391,7 +2391,7 @@ const coordination = {
       frames: [
         // A reply with no tool call ends a run: Bo's model answers after the refusal, and the app starts a new run,
         // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
-        { caption: "Bo’s run ends: his reply has no call. The app starts a new run to merge.", refused: { show: false },
+        { caption: "Bo’s reply has no call, so his run ends. The app starts one to merge.", refused: { show: false },
           active: ["new-run"] },
         { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },

@@ -151,7 +151,7 @@ const WORDED = {
   resolved: ["Two drafts of the task, two graders and an audit", "Four agents, two graders"],
   evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the machine"],
-  subagents: ["Where each history is kept", "Anthropic’s research system and this runtime"],
+  subagents: ["Where each history is kept"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
   optimize: ["What may change, and what decides"],
   swarm: ["Subagents or a swarm"],
