@@ -2115,11 +2115,10 @@ const durable = {
       // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
       // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
       frames: [
-        { caption: "The same crash with an operation ID, record_order still safe to repeat.", second: { show: false },
+        { caption: "The same crash, but attempt 1 sent an operation ID, kept with order 41.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
           active: [], metrics: { orders: "1" } },
-        { caption: "Attempt 1 sent the ID with order 41, and the order system kept both." },
-        { caption: "Attempt 2 sends the same operation ID.", keyed: { show: true } },
+        { caption: "The tool is still safe to repeat: attempt 2 sends the same operation ID.", keyed: { show: true } },
         { caption: "The order system finds order 41 under it and records nothing new.",
           keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
           metrics: { orders: ["1", "ok"] } },
@@ -2250,7 +2249,7 @@ const approvals = {
       name: "A second call",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "The run goes on to order 99, saved with order 41 from the start.", call99: { is: "is-read" },
+        { caption: "The run goes on to order 99, whose call was saved at the start.", call99: { is: "is-read" },
           active: [] },
         { caption: "Only now is its decision saved as pending.", call99: { is: "" }, pending99: { show: true },
           active: ["save"], metrics: { pending: "1" } },
@@ -2889,7 +2888,8 @@ const tracing = {
 // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
 // The file is the example's report_export.py: 15 lines, with expenses[1:] on line 5 and on line 15. A call or a
 // result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a line
-// between parts that stand closer than it is long.
+// between parts that stand closer than it is long. Context is named for what it holds, what the model sees, so a call
+// that leaves it is the model's, made from what Context gave it.
 const WS = { files: [20, 20, 270, 276], tools: [370, 20, 290, 276], context: [730, 20, 290, 276] };
 const fileRow = (n) => [155, 72 + n * 40];
 const toolName = (n) => [515, 148 + n * 34];
@@ -2909,7 +2909,7 @@ const workspace = {
   parts: [
     { id: "files", label: "Workspace · report_export.py", box: WS.files, top: true, outside: true },
     { id: "tools", label: "Tools", box: WS.tools, top: true, as: "tools" },
-    { id: "context", label: "Context", box: WS.context, top: true, as: "context" },
+    { id: "context", label: "Context · what the model sees", box: WS.context, top: true, as: "context" },
   ],
   focus: [],
   gates: [],
@@ -3005,8 +3005,8 @@ const workspace = {
 
 // Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
 // is its evidence. It names the total, so the model searches for def total and reads two lines from there. Its first
-// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone. Those
-// two edits are Workspace Tools' lesson, so this figure passes them quickly.
+// edit names text that occurs twice and is refused; the second names more of line 5 and changes that line alone. The
+// search, the read and the edits are Workspace Tools' lesson, so this figure passes them in three frames.
 // The tests run again and pass. When to answer is the model's choice: this one answers once the last run's exit code
 // is 0. The calls are the example's six, in its order. A call rests in the part it goes to, the workspace's calls
 // below the file's lines.
@@ -3083,37 +3083,32 @@ const testloop = {
       ],
     },
     {
+      // Workspace Tools draws the search, the read and the two edits a step at a time; here they pass in three
+      // frames, and the time goes to the tests. The search and the read land together, one under the other.
       name: "Read what it names",
       frames: [
-        { caption: "The failure names the total, so the model searches for it.", fail: { show: false },
-          search: { show: true }, active: [] },
-        { caption: "Tools searches the workspace’s files for def total.", search: { at: inFiles }, active: ["edit"] },
-        { caption: "One line matches: def total, on line 4.", search: { show: false }, l4: { is: "is-read" },
-          active: [] },
-        { caption: "It reads two lines from there.", read: { show: true } },
-        { caption: "Tools reads lines 4 and 5 of report_export.py.", read: { at: inFiles }, active: ["edit"] },
-        { caption: "Line 5 starts the sum at the second expense.", read: { show: false }, l5: { is: "is-read" },
-          active: [] },
+        { caption: "The model finds the total the failure names, and reads lines 4 and 5.", fail: { show: false },
+          search: { show: true, at: fixRow(4) }, read: { show: true, at: fixRow(5) }, l4: { is: "is-read" },
+          l5: { is: "is-read" }, active: ["edit"] },
       ],
     },
     {
-      // Workspace Tools draws these two edits a step at a time; here they pass in three frames, and the time goes to
-      // the tests.
       name: "Change one line",
       frames: [
-        { caption: "Its first edit is refused: expenses[1:] is on lines 5 and 15.",
-          edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" }, active: ["edit"] },
-        { caption: "The second names more of line 5, text that occurs once.", edit1: { show: false }, l15: { is: "" },
-          edit2: { show: true, at: inFiles }, active: ["edit"] },
-        { caption: "Line 5 changes, and no other line does.", edit2: { show: false }, l5: { show: false },
-          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+        { caption: "Its first edit is refused: expenses[1:] is on lines 5 and 15.", search: { show: false },
+          read: { show: false }, edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" },
+          active: ["edit"] },
+        { caption: "Its second edit names more of line 5, which now adds every expense.", edit1: { show: false },
+          l15: { is: "" }, edit2: { show: true, at: inFiles }, l5: { show: false },
+          l5new: { show: true, is: "is-landed" }, metrics: { changed: ["1", "ok"] } },
       ],
     },
     {
       name: "Run again",
       tag: "fix",
       frames: [
-        { caption: "It runs the tests again.", run2: { show: true }, l4: { is: "" }, l5new: { is: "" } },
+        { caption: "It runs the tests again.", edit2: { show: false }, run2: { show: true }, l4: { is: "" },
+          l5new: { is: "" } },
         { caption: "The tests run again in the sandbox and import the changed code.", run2: { show: false },
           running: { show: true }, active: ["run", "reads"] },
         { caption: "The test that failed now passes: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
@@ -3335,7 +3330,7 @@ const checkpoints = {
       frames: [
         { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
         { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
-          metrics: { copies: "1 file" } },
+          metrics: { copies: "1 copy" } },
         { caption: "Only then does the edit go on to the workspace.", ask1: { at: inWorkspace }, active: ["write"] },
         { caption: "The edit is written: report_export.py now holds edit 1.", ask1: { show: false },
           found: { show: false }, edit1: { show: true }, active: [],
@@ -3347,7 +3342,7 @@ const checkpoints = {
       frames: [
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
-          metrics: { copies: "2 files" } },
+          metrics: { copies: "1 copy, 1 new file" } },
         { caption: "Only then does the write go on to the workspace.", ask3: { at: inWorkspace }, active: ["write"] },
         { caption: "The workspace now holds notes.md, a file it did not have.", ask3: { show: false },
           notes: { show: true }, active: [] },

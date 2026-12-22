@@ -165,7 +165,10 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
   }
   const sent = replay.findIndex((state) => state.things.keyed.show);
   assert.ok(sent > 0, "the key is on the call before attempt 2 sends it");
-  assert.match(replay[sent].caption, /^Attempt 2 sends the same operation ID\.$/);
+  // The replay's first frame says what the ID is, kept with the order, before attempt 2 runs and sends it.
+  assert.match(replay[0].caption, /attempt 1 sent an operation ID, kept with order 41\.$/);
+  assert.equal(sent, 1);
+  assert.match(replay[sent].caption, /^The tool is still safe to repeat: attempt 2 sends the same operation ID\.$/);
   const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
   assert.match(found.caption, /^The order system finds order 41 under it/);
   // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
