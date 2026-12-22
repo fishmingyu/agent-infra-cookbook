@@ -674,6 +674,12 @@ in the configuration column. Status uses text as well as semantic color.
   and a station a candidate passed or failed is the same sign alone. A prompt a harness is sent is a card in the
   model's pale fill with the harness's mark over it, and what it quotes is a `surface` line inside. A turn of a
   conversation is a numbered square in the model's fill, or an empty outlined one when the prompt left it out.
+  A sketch reads its section's width, not the window's: where its columns do not fit side by side they stand one
+  under another, a line that ran right running down and one that ran left running up, every word at its size. A grid
+  of time or of values that cannot stand in one column (the schedules, the rows and their totals, the queue, the
+  cursors) scrolls sideways in its own box, which fades the edge it holds more past and is a stop for the keyboard
+  only while it scrolls; its key or note stands under it outside that box, and a schedule's names stand over their
+  rows, pinned at its left edge.
 - **Lesson pages:** every lesson page has one scale. The title is `2xl`; the line that says what the lesson is
   about stands under it, `body` and `muted`, without a full stop, so every lesson's heading is as tall as any
   other's and a switch between lessons leaves the page under it where it was. The lesson's part and its buttons stand
@@ -748,7 +754,9 @@ in the configuration column. Status uses text as well as semantic color.
   completed; new part, changed part), and the keys stand on five equal columns, so each row lines up under the
   first. The key stands outside the map's own box: on a phone, where the map scrolls sideways, it wraps on two
   columns under it. The change mark is drawn, Lucide's pencil on a `warn-pale` disc, and its title, which shows on
-  hover, and its name for a screen reader say what the stage changes there.
+  hover, and its name for a screen reader say what the stage changes there. A part's tabs stand on its top edge,
+  inside its corners and 6 or more from each line that meets that edge: where lines meet it, as the loop's meet
+  Tools and the Model Client, the tabs split to either side of them, and a part is as wide as its tabs need.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colors read
   `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 

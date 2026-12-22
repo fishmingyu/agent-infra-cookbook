@@ -159,3 +159,34 @@ test("the map at every stage keeps text inside its parts and labels clear of one
       assert.ok(!overlaps(a, b), `${stage}: "${a.text}" / "${b.text}"`)));
   }
 });
+
+test("at every stage a part's tabs stand inside its corners, to either side of the lines that meet its top edge", () => {
+  for (const stage of [null, ...stages]) {
+    const { layout } = engineeringSpec({ id: "runtime", lessons: pages, stage });
+    for (const box of layout.boxes) {
+      const tabs = layout.labels.filter((label) => label.owner === box.id && /^\d\d$/.test(label.text));
+      // Where a line comes down onto the part's top edge: its last point, or its first for a reply that leaves it.
+      const ports = layout.wires.flatMap(({ points }) => [points.slice(-2), points.slice(0, 2).reverse()])
+        .filter(([[ax, ay], [bx, by]]) => ax === bx && ay < by && by >= box.y - 3 && by <= box.y && bx > box.x
+          && bx < box.x + box.w)
+        .map(([, [x]]) => x);
+      for (const tab of tabs) {
+        // The right corner keeps room for the mark of a change.
+        assert.ok(tab.x >= box.x && tab.x + tab.w <= box.x + box.w - 12, `${stage}: ${box.id} ${tab.text} overhangs`);
+        for (const x of ports) {
+          assert.ok(tab.x >= x + 6 || tab.x + tab.w <= x - 6, `${stage}: ${box.id} ${tab.text} touches the line at ${x}`);
+        }
+      }
+    }
+  }
+  // The parts the loop's lines meet from above have tabs to both sides of them.
+  const { layout } = engineeringSpec({ id: "runtime", lessons: pages, stage: null });
+  const sides = (id, x) => {
+    const xs = layout.labels.filter((label) => label.owner === id && /^\d\d$/.test(label.text)).map((tab) => tab.x);
+    return [xs.filter((at) => at < x).length, xs.filter((at) => at > x).length];
+  };
+  const box = (id) => layout.boxes.find((item) => item.id === id);
+  assert.deepEqual(sides("tools", box("tools").x + box("tools").w / 2), [4, 4]);
+  assert.deepEqual(sides("sandbox", box("sandbox").x + box("sandbox").w / 2), [2, 2]);
+  assert.deepEqual(sides("context", box("context").x + box("context").w / 2), [3, 3]);
+});

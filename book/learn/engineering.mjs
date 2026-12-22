@@ -175,7 +175,7 @@ function wire(points, label = "", options = {}) {
     start = false,
   } = options;
   const state = blocked ? "is-blocked" : active ? "is-active" : faint ? "is-faint" : "";
-  record("wires", { active, policy, blocked, reply });
+  record("wires", { active, policy, blocked, reply, points });
   const suffix = blocked ? "-BLOCKED" : active ? "-ACTIVE" : faint ? "-FAINT" : "";
   const markers =
     (arrow ? ` marker-end="url(#ARROW${suffix})"` : "") + (start ? ` marker-start="url(#ARROW${suffix})"` : "");
@@ -435,14 +435,42 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   const W = 184,
     H = 54;
   const TAB = { w: 22, step: 25 }; // a lesson's tab on a part's top edge, and the distance to the next one
+  const CLEAR = 6; // the least room between a tab and a line that meets the edge it stands on
   const col = { L: 44, M: 320, R: 596 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
   const row = { a: 226, b: 408, out: 614 };
   const d = 5; // half the gap between a call and its reply
 
+  // Where a part's tabs stand on its top edge, as their left ends: inside its corners, 12 in from each, and CLEAR or
+  // more from each line that meets that edge (`ports`, left to right). The lines part the edge into stretches, and the
+  // tabs are dealt to them in turn from the left, in the order of their lessons, so they stand to either side of where
+  // the lines meet the part. A stretch at one corner holds its tabs against it, one that reaches both corners against
+  // the right one, as on a part no line meets, and one between two lines centers them.
+  const tabPlaces = (x, w, ports, count) => {
+    const ends = [x + 12, ...ports.flatMap((at) => [at - CLEAR, at + CLEAR]), x + w - 12];
+    const stretches = ends.filter((_, i) => i % 2 === 0).map((from, i, all) => ({ from, to: ends[2 * i + 1],
+      room: Math.max(0, Math.floor((ends[2 * i + 1] - from - TAB.w) / TAB.step) + 1), tabs: 0, first: !i,
+      last: i === all.length - 1 }));
+    for (let dealt = 0; dealt < count; ) {
+      const open = stretches.filter((stretch) => stretch.tabs < stretch.room);
+      // Tabs past what every stretch holds go to the last one and grow from where it holds them: on a small part, into
+      // its left inset. The layout tests check that each tab stays on its part and clear of the lines.
+      for (const stretch of open.length ? open : stretches.slice(-1)) {
+        if (dealt === count) break;
+        stretch.tabs += 1;
+        dealt += 1;
+      }
+    }
+    return stretches.flatMap(({ from, to, tabs, first, last }) => {
+      const span = tabs * TAB.step - TAB.step + TAB.w;
+      const start = last ? to - span : first ? from : Math.round((from + to - span) / 2);
+      return Array.from({ length: tabs }, (_, i) => start + i * TAB.step);
+    });
+  };
+
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
   const part = (id, x, y, name, sub, options = {}) => {
-    const { kind = "process", lesson = "", questions = [], tabs = "right", inset = 12, family = "",
+    const { kind = "process", lesson = "", questions = [], ports = [], family = "",
       active = false, minor = false, edge = "", w = W, h = H } = options;
     if (!present.has(id)) return "";
     const lid = kind === "store" ? LID : 0;
@@ -485,14 +513,11 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         return tabs;
       }, []);
     if (asked.length) record("badges", id);
+    // 12 in from the right corner, the last tab stands 4 from the mark of a change.
+    const places = tabPlaces(x, w, ports, asked.length);
     const badges = asked
       .map((q, i) => {
-        // Split tabs stand in two groups, from the left corner and up to the right one, so the lines that meet the
-        // part's middle pass between them and the right corner keeps room for the mark of a change.
-        const left = Math.ceil(asked.length / 2);
-        const bx = tabs === "split"
-          ? (i < left ? x + i * TAB.step : x + w - 16 - TAB.w - (asked.length - 1 - i) * TAB.step)
-          : tabs === "left" ? x + inset + i * TAB.step : x + w - inset - (asked.length - i) * TAB.step + TAB.step - TAB.w;
+        const bx = places[i];
         record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
         // A tab is filled once the reader has completed every lesson it opens.
         const finished = q.ids.every((lesson) => done.has(lesson));
@@ -545,14 +570,15 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       { x: x + d + 8, y, anchor: "start", reply: true, active },
     ),
   ];
-  const across = (left, right, y, call, reply) => [
+  // Their names stand centered from `from`, which a mark at the left part's corner moves right of itself.
+  const across = (left, right, y, call, reply, from = left) => [
     wire(
       [
         [left, y - d],
         [right - 2, y - d],
       ],
       call,
-      { x: (left + right) / 2, y: y - d - 7, anchor: "middle" },
+      { x: (from + right) / 2, y: y - d - 7, anchor: "middle" },
     ),
     wire(
       [
@@ -560,19 +586,26 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         [left + 2, y + d],
       ],
       reply,
-      { x: (left + right) / 2, y: y + d + 17, anchor: "middle", reply: true },
+      { x: (from + right) / 2, y: y + d + 17, anchor: "middle", reply: true },
     ),
   ];
   const run = row.b - 48;
   const leave = col.L + W - 8; // where the loop's lines to the session and to tools leave it
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
-  const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
+  const enter = mid.M; // where the loop's lines enter tools, between its two groups of tabs
+  const ask = mid.L - 40; // where the loop's request and its response meet the model client
   const gate = 38;
   const runtime = { x: 20, y: 96, w: 784, h: 474 };
   const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
   const GATE = 176; // the sandbox's width, which holds four tabs and a change mark
+  // Tools is wider than the parts beside it: its eight tabs stand four to each side of the loop's lines, which meet
+  // it at its middle, as the sandbox's leave it below. Multi-Agent's ten stand on one row from its right corner.
+  const TOOLS = 240;
+  const MULTI = 272;
+  const hooksAt = col.L + W - SMALL / 2; // where the hooks' line meets the loop, right of the interface's lines
+  const memoryAt = mid.M; // where the memory's line meets the context, between its tabs
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
@@ -612,25 +645,26 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         questions: PART_LESSONS.interface,
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 128, "Multi-Agent", "", {
+      part("multi", col.R + W - MULTI, 128, "Multi-Agent", "", {
         family: "runs",
         lesson: "subagents",
-        w: W,
+        w: MULTI,
         h: 48,
         questions: PART_LESSONS.multi,
       }),
+      // The interface's two lines meet the loop at its left and the hooks' line right of them; its tabs stand
+      // between and after.
       part("loop", col.L, row.a, "Loop", "", {
         family: "loop",
         lesson: "loop",
         active: true,
-        tabs: "left",
-        inset: 34,
+        ports: [...(has("interface") ? [col.L + 16 - d, col.L + 16 + d] : []), ...(has("hooks") ? [hooksAt] : [])],
         questions: PART_LESSONS.loop,
       }),
       part("context", col.M, row.a, "Context", "", {
         family: "data",
         lesson: "compaction",
-        tabs: "left",
+        ports: has("memory") ? [memoryAt] : [],
         questions: PART_LESSONS.context,
       }),
       part("session", col.R, row.a, "Session", "", {
@@ -642,15 +676,14 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       part("client", col.L, row.b, "Model Client", "", {
         family: "reach",
         lesson: "stream",
+        ports: has("loop") ? [ask - d, ask + d] : [],
         questions: PART_LESSONS.client,
       }),
-      // Eight tabs are wider than the part: they start at its left corner, and the last stands past its right one,
-      // clear of the names on the line to the MCP Client.
-      part("tools", col.M, row.b, "Tools", "", {
+      part("tools", mid.M - TOOLS / 2, row.b, "Tools", "", {
         family: "reach",
         lesson: "tools",
-        tabs: "left",
-        inset: 0,
+        w: TOOLS,
+        ports: has("loop") ? [enter - d, enter + d] : [],
         questions: PART_LESSONS.tools,
       }),
       part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
@@ -659,7 +692,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
       part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
         family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks, minor: true, w: SMALL, h: 40,
       }),
-      part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
+      part("memory", memoryAt - SMALL / 2, row.a - over - 44, "Memory", "", {
         kind: "store", family: "data", lesson: "memory", questions: PART_LESSONS.memory, minor: true, w: SMALL, h: 44,
       }),
       part("sandbox", mid.M - GATE / 2, bottom - gate / 2, "Sandbox", "", {
@@ -668,7 +701,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         edge: "Agent runtime",
         lesson: "sandbox",
         questions: PART_LESSONS.sandbox,
-        tabs: "split",
+        ports: has("world") ? [mid.M - d, mid.M + d] : [],
         w: GATE,
         h: gate,
       }),
@@ -710,7 +743,8 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         "selects from",
         { x: (col.M + W + col.R) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
       )] : []),
-      ...(has("loop", "client") ? down(mid.L - 40, row.a + H, row.b, "request", "response", row.b - 14, true) : []),
+      // Its names stand on the line of the loop's "execute", clear of the model client's tabs.
+      ...(has("loop", "client") ? down(ask, row.a + H, row.b, "request", "response", run + d + 17, true) : []),
       // Both legs keep the reply on the right, as every vertical pair does, so the reply takes the upper run.
       ...(has("loop", "tools") ? [wire(
         [
@@ -732,7 +766,9 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         "result",
         { x: (exit + enter) / 2, y: run - d - 7, anchor: "middle", reply: true, active: true },
       )] : []),
-      ...(has("tools", "mcp") ? across(col.M + W, col.R, row.b + H / 2, "execute", "result") : []),
+      // Its names stand between the mark a stage that changes Tools puts at its corner and the MCP Client.
+      ...(has("tools", "mcp")
+        ? across(mid.M + TOOLS / 2, col.R, row.b + H / 2, "execute", "result", mid.M + TOOLS / 2 + 8) : []),
       ...(has("client", "provider") ? down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26) : []),
       // Before the sandbox, Tools reaches the systems below directly; once it is there, the sandbox is the way out.
       ...(has("sandbox", "world")
@@ -740,8 +776,8 @@ function architecture(lessons = [], stage = null, done = new Set()) {
           wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false })]
         : has("tools", "world") ? down(mid.M, row.b + H, row.out, "access", "data", 516) : []),
       ...(has("mcp", "servers") ? down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26) : []),
-      ...(has("hooks", "loop") ? [stub(col.L + W - SMALL / 2)] : []),
-      ...(has("memory", "context") ? [stub(col.M + W - SMALL / 2)] : []),
+      ...(has("hooks", "loop") ? [stub(hooksAt)] : []),
+      ...(has("memory", "context") ? [stub(memoryAt)] : []),
     ],
   };
 }
