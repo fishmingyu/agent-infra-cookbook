@@ -67,8 +67,11 @@ test("a schedule on a phone keeps a least width for each unit of time, scrolls, 
   assert.equal(leastUnit([{ content: 30, span: 1 }], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 20, after: 20 }]), 68);
   assert.equal(leastUnit([], [{ at: 0, before: 0, after: 40 }, { at: 1, before: 0, after: 0 }, { at: 2, before: 20, after: 20 }]), 34);
   const css = read("lesson-diagrams.css");
-  const phone = block(css, "@container (max-width: 560px)", "--unit-min");
-  assert.match(phone, /min-width: calc\(var\(--columns, 1\) \* var\(--unit-min, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
+  const phone = block(css, "@container (max-width: 560px)", "--schedule-unit");
+  assert.match(phone,
+    /min-width: calc\(var\(--columns, 1\) \* var\(--schedule-unit, 0px\) \+ 2 \* var\(--scene-padding\)\)/);
+  // The scene alone reads its unit, so the unit is not inherited, and measuring it restyles no node in the scene.
+  assert.match(css, /@property --schedule-unit \{ syntax: "\*"; inherits: false; \}/);
   // A lane's name stays 12px in from the card's edge while the axis scrolls under it, its surface reaching to the
   // edge, so it never sits flush on it ("Slot 1", "Time Units", ML6-04).
   assert.match(phone, /\.diagram-schedule \.schedule-group > \.diagram-name \{\n {4}position: sticky; left: 12px; z-index: 3;[^}]*box-shadow: -12px 0 var\(--surface\);/);

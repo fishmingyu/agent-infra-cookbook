@@ -247,8 +247,10 @@ export function holdFoot(el) {
   if (!foot) return focusShows(el);
   const phone = matchMedia(PHONE_QUERY);
   // Everything is read before anything is written, so the figure is laid out once; holding the foot changes where it
-  // stands, not how tall it is. The two lengths every node in the figure inherits are written only as they change.
-  // The figure is first measured as it is first laid out, before it is painted (`sizes`).
+  // stands, not how tall it is. The two lengths are written only as they change, each where it is read: how far the
+  // foot hangs on the foot, and how tall it stands on the figure, and neither is inherited (tools-walkthrough.css), so
+  // a write restyles no node of the scene. The figure is first measured as it is first laid out, before it is
+  // painted (`sizes`).
   const measure = () => {
     const tall = isTall(el.offsetHeight, innerHeight, headerHeight());
     const row = foot.querySelector(".flow-transport");
@@ -256,8 +258,8 @@ export function holdFoot(el) {
       ? footHung(foot.getBoundingClientRect().bottom, row.getBoundingClientRect().bottom) : 0;
     const held = foot.offsetHeight - hung;
     el.classList.toggle("is-tall", tall);
-    for (const [name, length] of [["--foot-hung", hung], ["--foot-held", held]])
-      if (el.style.getPropertyValue(name) !== `${length}px`) el.style.setProperty(name, `${length}px`);
+    for (const [node, name, length] of [[foot, "--foot-hung", hung], [el, "--foot-held", held]])
+      if (node.style.getPropertyValue(name) !== `${length}px`) node.style.setProperty(name, `${length}px`);
   };
   const sizes = new ResizeObserver(measure);
   sizes.observe(el);

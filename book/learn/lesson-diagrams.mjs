@@ -827,7 +827,7 @@ export function mountLessonDiagram(root, id) {
     canvas.style.zoom = "";
     if (bars.length) {
       widths = pillWidths(bars, statuses);
-      canvas.style.setProperty("--unit-min", `${scheduleUnit(canvas, diagram, widths)}px`);
+      canvas.style.setProperty("--schedule-unit", `${scheduleUnit(canvas, diagram, widths)}px`);
     }
     const least = parseFloat(getComputedStyle(canvas).minWidth) || 0;
     const zoom = stageZoom(scroller.clientWidth, least, phone.matches, 1, 0);

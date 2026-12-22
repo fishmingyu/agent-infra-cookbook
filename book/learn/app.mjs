@@ -22,7 +22,7 @@ import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
-import { emphasis } from "./text.mjs";
+import { askFallbacks, emphasis } from "./text.mjs";
 import { codeCardMarkup, lessonMarkdown, mountCodeCard, needsKey } from "./code-card.mjs";
 import { commandWords } from "./highlight.mjs";
 import { laidOut, watchEdges } from "./edges.mjs";
@@ -669,67 +669,30 @@ function arrive(main) {
   return () => cancelAnimationFrame(frame);
 }
 
-// `opening` says the page opens at its top, as a new lesson does: it is drawn part by part (arrive).
-function render(focus = true, { opening = focus } = {}) {
-  stopPlayer();
-  releaseTools?.();
-  releaseTools = null;
-  releaseStream?.();
-  releaseStream = null;
-  releaseWalk?.();
-  releaseWalk = null;
-  releaseRequest?.();
-  releaseRequest = null;
-  releaseStills?.();
-  releaseStills = null;
-  if (searchDialog.open) searchDialog.close();
-  const previous = route.id;
-  const pageTop = window.scrollY;
-  const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
-  document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
-  route = readRoute();
-  if (route.id && route.id !== previous) stageChoices.set(coursePages().find((lesson) => lesson.id === route.id).group, true);
-  if (route.id) {
-    progress.last = route.id;
-    persist();
-  }
-  document.title = route.id
-    ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
-    : "The Agent Lab — Learn by asking";
-  const topbar = header(route.id && coursePages().find((lesson) => lesson.id === route.id));
-  const page = route.id === "request" ? requestMarkup
-    : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
-  // The sidebar stays drawn while the reader's progress is the same, so a switch lays out the new page alone and the
-  // sidebar keeps its scroll; only which link is current, and which stages are open, change on it.
-  const side = app.querySelector(".sidebar");
-  if (side && sidebarDrawnFor === progressKey()) {
-    app.querySelector(".topbar").outerHTML = topbar;
-    markSidebar(side);
-    app.querySelector("#main").outerHTML = page;
-  } else {
-    app.innerHTML = topbar + sidebar() + page;
-    sidebarDrawnFor = progressKey();
-  }
-  setMenu(false, { focus: false });
-  // A page just opened comes up from a faint copy of itself (styles.css, "Page switch").
-  if (route.id !== previous) document.querySelector("#main").classList.add("is-arriving");
-  // A new lesson opens at its top, part by part; a page drawn again where the reader stands is drawn whole at once.
-  const arriving = opening && route.id && route.id !== previous ? arrive(app.querySelector("#main")) : () => {};
-  // The sidebar keeps its place as it is first laid out, before it is painted and before its edges are marked. It is
-  // measured before the page's figures, which are each fitted as they are first laid out, so it reads a page that no
-  // figure has yet changed.
-  const place = laidOut(app.querySelector(".lesson-nav"), () => keepNavPlace(navTop));
-  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
-  const map = watchEdges(app.querySelector(".runtime-map > .engineering-viewport"), "x");
-  // So does the sidebar's list of lessons, so a row past its edge is never cut through its letters (R7-G1).
-  const nav = watchEdges(app.querySelector(".lesson-nav"));
-  // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every
-  // lesson's page, and its last row is drawn again for the reader's progress now.
-  if (route.id === "request") {
-    document.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
-    document.querySelector(".lesson-footer").outerHTML = lessonFooter(curriculum.introduction);
-  }
-  if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
+// A page prepared out of sight (switchTo) is laid out a few blocks at a time, in order, about `room` elements a frame,
+// the others held unlaid (`data-held`, styles.css), so no one frame lays it all out, and it shows whole: every block
+// at its height, wherever the reader scrolls or jumps to as it shows. Unseen, a figure that holds what stands outside
+// it, as Structured Output's and Streaming's do, is held part by part too. Returns a function that lets in the next
+// few and says whether any was held.
+const HELD = `${BLOCKS}, #main > .lesson-body > .lesson-primary > :is(.so-lesson, .stream-replay) > *`;
+function holdBlocks(main, room = 400) {
+  const held = [...main.querySelectorAll(HELD)];
+  for (const block of held) block.dataset.held = "";
+  return () => {
+    if (!held.length) return false;
+    for (let used = 0; held.length;) {
+      const size = held[0].getElementsByTagName("*").length;
+      if (used && used + size > room) break;
+      used += size;
+      held.shift().removeAttribute("data-held");
+    }
+    return true;
+  };
+}
+
+// A page's figure, mounted on `main`.
+function mountFigure(main) {
+  if (route.id === "request") releaseRequest = mountRequest(main, {
     onSend() {
       if (progress.introDone) return;
       progress.introDone = true;
@@ -751,20 +714,175 @@ function render(focus = true, { opening = focus } = {}) {
 
     },
   });
-  else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
-  else if (route.id === "stream") releaseStream = mountStreamReplay(app);
-  else if (route.id === "output") releaseWalk = mountStructuredOutput(app);
-  else if (app.querySelector(".lesson-resources")) releaseWalk = mountLessonResources(app, route.id);
-  else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
-  else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
-  else mountPlayer(app);
-  mountCodeCard(app);
-  const [stills, loops] = [fitStills(app), restLoops(app)];
-  releaseStills = () => { arriving(); place(); stills(); loops(); map(); nav(); };
+  else if (route.id === "tools") releaseTools = mountToolsWalkthrough(main);
+  else if (route.id === "stream") releaseStream = mountStreamReplay(main);
+  else if (route.id === "output") releaseWalk = mountStructuredOutput(main);
+  else if (main.querySelector(".lesson-resources")) releaseWalk = mountLessonResources(main, route.id);
+  else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(main);
+  else if (hasFlow(route.id)) releaseWalk = mountFlow(main, route.id);
+  else mountPlayer(main);
+}
+
+// What a page holds beside its figure: its code card, and what fits its stills to their boxes. Returns a function that
+// releases it.
+function mountRest(main) {
+  mountCodeCard(main);
+  // The home map scrolls inside its column on a phone, and fades the edge past which it holds more, as a figure does.
+  const map = watchEdges(main.querySelector(".runtime-map > .engineering-viewport"), "x");
+  const [stills, loops] = [fitStills(main), restLoops(main)];
+  return () => { stills(); loops(); map(); };
+}
+
+// The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every lesson's
+// page, and its last row is drawn again for the reader's progress now.
+function requestPage(main) {
+  main.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
+  main.querySelector(".lesson-footer").outerHTML = lessonFooter(curriculum.introduction);
+}
+
+// What a switch does after each frame is painted, one part in a task of its own, so that no frame holds more than one
+// part's work. A part that returns false is not ready, and runs again after the next frame. Returns a function that
+// stops before the next part.
+function afterFrames(parts) {
+  let frame = 0, task = 0;
+  const next = () => {
+    frame = requestAnimationFrame(() => {
+      task = setTimeout(() => {
+        if (parts[0]() !== false) parts.shift();
+        if (parts.length) next();
+      });
+    });
+  };
+  next();
+  return () => { cancelAnimationFrame(frame); clearTimeout(task); };
+}
+
+// A page being prepared out of sight (switchTo): the function that drops it.
+let preparing = null;
+
+// A switch from one page to another, where the sidebar stays drawn: the page the reader leaves stands as it is while
+// the next is prepared out of sight, a part a frame (afterFrames): parsed, then laid out where it will stand, at the
+// window's top (`is-staged`, styles.css), a few blocks a frame (holdBlocks) until it is whole, then its figure is
+// mounted and fitted as it is first laid out, then the rest it holds, its stills fitted to their boxes. Then it takes
+// the old page's place in one frame, with the top bar it goes with, and comes up from a faint copy of itself; nothing
+// on it moves after that. A switch made meanwhile drops it (render).
+function switchTo(page, topbar) {
+  const old = app.querySelector("#main");
+  const holder = document.createElement("div");
+  let main, admit, mounted = () => {};
+  const stop = afterFrames([
+    () => {
+      holder.innerHTML = page;
+      main = holder.firstElementChild;
+      if (route.id === "request") requestPage(main);
+      admit = holdBlocks(main);
+      admit();
+    },
+    () => {
+      main.classList.add("is-staged");
+      main.style.width = `${old.getBoundingClientRect().width}px`;
+      old.after(main);
+    },
+    () => {
+      if (admit()) return false;
+      mountFigure(main);
+    },
+    () => { mounted = mountRest(main); },
+    () => {
+      preparing = null;
+      app.querySelector(".topbar").outerHTML = topbar;
+      old.remove();
+      main.classList.remove("is-staged");
+      main.style.width = "";
+      main.classList.add("is-arriving");
+      window.scrollTo({ top: 0, behavior: "instant" });
+      main.focus({ preventScroll: true });
+      // A link from a lesson's part lands on that part, not at the top of the home page.
+      if (!route.id && route.part) showPart(route.part);
+    },
+  ]);
+  preparing = () => { stop(); main?.remove(); };
+  return () => mounted();
+}
+
+function release() {
+  preparing?.();
+  preparing = null;
+  stopPlayer();
+  releaseTools?.();
+  releaseTools = null;
+  releaseStream?.();
+  releaseStream = null;
+  releaseWalk?.();
+  releaseWalk = null;
+  releaseRequest?.();
+  releaseRequest = null;
+  releaseStills?.();
+  releaseStills = null;
+}
+
+// `opening` says the page opens at its top, as a new lesson does: it is drawn part by part (arrive).
+function render(focus = true, { opening = focus } = {}) {
+  release();
+  if (searchDialog.open) searchDialog.close();
+  const previous = route.id;
+  const pageTop = window.scrollY;
+  const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
+  document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
+  route = readRoute();
+  if (route.id && route.id !== previous) stageChoices.set(coursePages().find((lesson) => lesson.id === route.id).group, true);
+  if (route.id) {
+    progress.last = route.id;
+    persist();
+  }
+  document.title = route.id
+    ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
+    : "The Agent Lab — Learn by asking";
+  const topbar = header(route.id && coursePages().find((lesson) => lesson.id === route.id));
+  const page = route.id === "request" ? requestMarkup
+    : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
+  // The sidebar stays drawn while the reader's progress is the same, so a switch lays out the new page alone and the
+  // sidebar keeps its scroll; only which link is current, and which stages are open, change on it, at once.
+  const side = app.querySelector(".sidebar");
+  const kept = side && sidebarDrawnFor === progressKey();
+  // A switch to another page prepares it out of sight while the page left stands (switchTo).
+  const switching = kept && focus && route.id !== previous;
+  if (kept) {
+    markSidebar(side);
+    if (!switching) {
+      app.querySelector(".topbar").outerHTML = topbar;
+      app.querySelector("#main").outerHTML = page;
+    }
+  } else {
+    app.innerHTML = topbar + sidebar() + page;
+    sidebarDrawnFor = progressKey();
+  }
+  setMenu(false, { focus: false });
+  // The sidebar keeps its place as it is first laid out, before it is painted and before its edges are marked. It is
+  // measured before the page's figures, which are each fitted as they are first laid out, so it reads a page that no
+  // figure has yet changed.
+  const place = laidOut(app.querySelector(".lesson-nav"), () => keepNavPlace(navTop));
+  // The sidebar's list of lessons fades the edge past which it holds more, so a row past its edge is never cut through
+  // its letters (R7-G1).
+  const nav = watchEdges(app.querySelector(".lesson-nav"));
+  if (switching) {
+    const switched = switchTo(page, topbar);
+    releaseStills = () => { switched(); place(); nav(); };
+    return;
+  }
+  const main = app.querySelector("#main");
+  // A page just opened comes up from a faint copy of itself (styles.css, "Page switch").
+  if (route.id !== previous) main.classList.add("is-arriving");
+  if (route.id === "request") requestPage(main);
+  // A new lesson opens at its top, part by part; a page drawn again where the reader stands is drawn whole at once.
+  const arriving = opening && route.id && route.id !== previous ? arrive(main) : () => {};
+  mountFigure(main);
+  const mounted = mountRest(main);
+  releaseStills = () => { arriving(); mounted(); place(); nav(); };
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
     window.scrollTo({ top: route.id && route.id === previous ? pageTop : 0, behavior: "instant" });
-    document.querySelector("#main")?.focus({ preventScroll: true });
+    main.focus({ preventScroll: true });
     // A link from a lesson's part lands on that part, not at the top of the home page.
     if (!route.id && route.part) showPart(route.part);
   }
@@ -976,7 +1094,8 @@ document.addEventListener("click", (event) => {
     persist();
     resetDialog.close();
     render(false);
-  } else if (action === "finish" && route.id) {
+  } else if (action === "finish" && route.id && !preparing) {
+    // While the next page is prepared, the page being left would complete the next lesson: its button does nothing.
     if (route.id === curriculum.introduction.id) progress.introDone = true;
     else if (!progress.completed.includes(route.id)) progress.completed.push(route.id);
     persist();
@@ -1111,6 +1230,7 @@ try {
   persist();
   // A page opened anew starts at its top; one reloaded, or reached back or forward, may be put back where it was.
   render(false, { opening: performance.getEntriesByType("navigation")[0]?.type === "navigate" });
+  (window.requestIdleCallback ?? setTimeout)(askFallbacks);
 } catch (error) {
   app.innerHTML = html`<main id="main" class="boot">
     <h1>The workbench could not open.</h1>
