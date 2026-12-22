@@ -40,7 +40,7 @@
           <button type="button" class="rq-help-trigger" aria-label="Explain streaming" aria-describedby="stream-help">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="stream-help" class="rq-tooltip" role="tooltip">On: show reply text as it arrives. Off: wait for the full response, then display it at once.</span></span></span>
-          <input id="stream" type="checkbox" role="switch" aria-describedby="stream-help" checked></div></div>
+          <input id="stream" type="checkbox" role="switch" aria-describedby="stream-help"></div></div>
         <div class="rq-option"><div class="rq-toggle-row rq-limit-row">
           <span class="rq-label-with-help"><label for="limit-on" title="max_tokens">Output limit <code>max_tokens</code></label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain output limit" aria-describedby="limit-help">
@@ -98,7 +98,7 @@
         <div id="response-error" class="rq-error" role="alert" hidden></div>
         <div class="rq-output-panel" id="panel-answer" role="tabpanel" aria-labelledby="tab-answer" data-scroll-name="">
           <div id="empty" class="rq-empty"><svg width="42" height="42" viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M8 10h26v22H8zM8 17h26M14 24l4 3-4 3m9 0h5" stroke="currentColor" stroke-width="1.5"/></svg>
-            <h3>The reply will appear here.</h3><p>Try the same message with streaming on and off.<br>Raw request updates before you send.</p></div>
+            <h3>The reply will appear here.</h3><p>Send the request, then open Raw response for the JSON that came back.<br>Raw request shows the body as you set it.</p></div>
           <div id="answer-result" hidden><pre id="answer" class="rq-prose"></pre>
             <section id="calls-section" hidden><h3>Proposed tool calls</h3><pre id="calls"></pre><p class="rq-help">No tool has been executed.</p></section>
             <p id="finish" class="rq-help"></p></div>

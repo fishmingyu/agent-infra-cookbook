@@ -4,7 +4,7 @@
     {
       "id": "basics",
       "label": "Basic Agent",
-      "description": "Follow a request from the model’s proposal to a checked tool result.",
+      "description": "Send a request, keep the conversation, give the model tools, and loop until it answers.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
       "checkpoint": "Trace one proposed expense lookup through parsing, execution and the next request."
     },
@@ -88,11 +88,11 @@
       "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
-      "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime stores that history in a **Session**.",
+      "takeaway": "The model has **no memory**. It knows what was said before only because the app **sends the message history with every request**. The runtime stores that history in a **Session**.",
       "concepts": [
         {
           "title": "Every message has a role",
-          "text": "The **role** says who wrote a message: you, the model or your program.",
+          "text": "The **role** says who wrote a message: you, the model or the app.",
           "rows": [
             {
               "actor": "you",
@@ -107,12 +107,12 @@
             {
               "actor": "runtime",
               "tag": "system",
-              "text": "Written by your program: the rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
+              "text": "Written by the app: the rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
             },
             {
               "actor": "tool",
               "tag": "tool",
-              "text": "Written by your program once it has run a tool: the result. See [Tools & Execution](#/lesson/tools/0)."
+              "text": "Written by the app once it has run a tool: the result. See [Tools & Execution](#/lesson/tools/0)."
             },
             {
               "actor": "runtime",
@@ -170,7 +170,7 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being part of the conversation. A project’s own rules, in its **AGENTS.md**, join it there.",
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of the messages in every request**, so it holds across turns without being stored in the history. A project’s own rules, in its **AGENTS.md**, join it there.",
       "concepts": [
         {
           "title": "The project’s file",
@@ -231,13 +231,13 @@
       "group": "basics",
       "title": "Tools & Execution",
       "short": "Tools & Execution",
-      "summary": "The model asks for a tool call; your program runs it.",
+      "summary": "The model asks for a tool call; the app runs it.",
       "minutes": 6,
-      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
+      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **The app runs the function** and sends the result back as a tool message.",
       "concepts": [
         {
           "title": "One reply, several calls",
-          "text": "A reply may carry more than one tool call. The program runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
+          "text": "A reply may carry more than one tool call. The app runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
         }
       ],
       "source": "agent/tools/registry.py",
@@ -267,6 +267,28 @@
           "return ToolExecution(_message(call, bounded), failed"
         ]
       },
+      "codeFolds": [
+        [
+          "except Exception as error:  # the name and arguments",
+          2
+        ],
+        [
+          "if refusal is not None:",
+          3
+        ],
+        [
+          "if tool._requires_approval(arguments):",
+          6
+        ],
+        [
+          "except Exception as error:\nfailed, text = True, False",
+          3
+        ],
+        [
+          "finally:\n_cancel.reset(tokens[0])",
+          3
+        ]
+      ],
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
       "reading": [
@@ -303,7 +325,7 @@
       "short": "The Agent Loop",
       "summary": "Run the calls, send the results back, and ask again until the model answers.",
       "minutes": 10,
-      "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
+      "takeaway": "The **Loop** **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
           "title": "The loop has a name",
@@ -438,9 +460,9 @@
       "group": "basics",
       "title": "Streaming",
       "short": "Streaming",
-      "summary": "Text shows as it arrives; a call waits for the whole response.",
+      "summary": "Text shows as it arrives; a tool call waits for the whole response.",
       "minutes": 5,
-      "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
+      "takeaway": "With streaming, the response **arrives in pieces**, a tool call’s arguments too. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
       "concepts": [
         {
           "title": "Server-sent events",
@@ -563,7 +585,7 @@
         },
         {
           "kind": "diagram",
-          "note": "Example 54’s server answers at once. The figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
+          "note": "Only the waits are to scale: the example’s server answers at once, and the figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
         }
       ],
       "minutes": 8,
@@ -658,7 +680,7 @@
       "group": "basics",
       "title": "Structured Output",
       "short": "Structured Output",
-      "summary": "Make the model’s answer match a schema, so a program can read it.",
+      "summary": "Make the model’s answer match a schema, so the app can read it.",
       "minutes": 6,
       "takeaway": "A schema in the request asks for a shape. The runtime still **checks every answer** with `parse_output` and **sends a wrong one back** as a notice. An answer of the right shape can still hold a wrong value.",
       "concepts": [],
@@ -702,7 +724,7 @@
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
       "minutes": 8,
-      "takeaway": "The **Loop** saves each completed reply and tool exchange to **Session**, and **Context** is read from Session for every request. Resume loads Session into Context and goes on from there.",
+      "takeaway": "The **Loop** saves each **batch**, a reply and the results of its tool calls, to **Session**, and **Context** builds every request from Session. A resumed run reads Session back and goes on from there.",
       "concepts": [
         {
           "title": "Completed tool calls",
@@ -772,7 +794,7 @@
       "concepts": [
         {
           "title": "What a summary drops",
-          "text": "A fact only a **later conversation** needs can drop out of the summary. [Saved Facts](#/lesson/memory/0) reminds the model to **save it first**."
+          "text": "A fact only a **later conversation** needs can drop out of the summary. The runtime can remind the model to **save it first**, as [Saved Facts](#/lesson/memory/0) shows."
         }
       ],
       "source": "agent/context/compaction.py",
@@ -831,7 +853,7 @@
         {
           "kind": "context",
           "title": "What each request reads from the cache",
-          "text": "The same July questions in three conversations, as examples/55_prompt_cache runs them. A provider reads a request from its cache **up to the first part that differs** from an earlier one; the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third asks for its summary **in the prefix form** (`summarize_with_prefix`), which resends the last request up to the turn it keeps, then the instruction. By default a summary request is a new prompt, and nothing of it is cached.",
+          "text": "A provider charges less for the tokens it reads from **its cache**, and answers sooner. It reads a request from the cache **up to the first part that differs** from an earlier one. Below, an assistant that helps Kim prepare the monthly expense report answers the same three questions about July in three conversations, as examples/55_prompt_cache.py runs them: the **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends. The third conversation compacts. Its summary request repeats the last request up to the turn the summary keeps, then adds the instruction, so all but the instruction comes from the cache; that form is an option, `summarize_with_prefix`, and without it nothing of a summary request is cached.",
           "groups": [
             {
               "label": "A stable system prompt",
@@ -1310,7 +1332,7 @@
         },
         {
           "title": "A session moves a pointer",
-          "text": "A stored message is not edited or removed. A session only points at the last one it holds."
+          "text": "A stored message is not edited or removed. A session only points at the last one it holds: each stored message records the one before it, so the last is enough to read the whole line."
         }
       ],
       "source": "agent/context/branches.py",
@@ -1369,7 +1391,12 @@
       "summary": "Search your documents and send only the passages a question needs.",
       "minutes": 6,
       "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "Or no search",
+          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic’s advice is to skip retrieval and send the whole knowledge base in every request, where **the prompt cache** keeps it cheap and fast to send again."
+        }
+      ],
       "source": "agent/ext/memory/retrieval.py",
       "code": [
         "agent/ext/memory/retrieval.py::Knowledge.search",
@@ -1419,14 +1446,14 @@
       "group": "context",
       "title": "Search Indexes",
       "short": "Search Indexes",
-      "summary": "Score a chunk by its words or its meaning, and index it with its context.",
+      "summary": "Score a passage by its words or its meaning, and index it with its context.",
       "resources": [
         {
           "kind": "search"
         },
         {
           "kind": "specimen",
-          "title": "Three scores for one chunk",
+          "title": "Three scores for one passage",
           "parts": [
             {
               "label": "A question and its answer",
@@ -1439,14 +1466,15 @@
               "label": "BM25: the words they share",
               "lines": [
                 "One word in common: **covered**",
-                "Score **1.74**, ranked **3rd**, behind chunks that share a, to and is"
+                "Score **1.74**, ranked **3rd**, behind passages that share a, to and is"
               ]
             },
             {
               "label": "Vectors: the angle between meanings",
               "lines": [
+                "The example’s embedder counts a few ideas: **cab** counts as taxi, **airport** as flight.",
                 "Question: **taxi** 1, flight 1",
-                "Chunk: **taxi** 1, train 1",
+                "Passage: **taxi** 1, train 1",
                 "Cosine **0.50**, ranked **1st**"
               ]
             },
@@ -1462,7 +1490,7 @@
         },
         {
           "kind": "specimen",
-          "title": "One chunk, without and with its context",
+          "title": "One passage, without and with its context",
           "parts": [
             {
               "label": "As cut from the handbook",
@@ -1561,7 +1589,7 @@
               "49%"
             ],
             [
-              "Both, then a reranker takes the top 150 to 20",
+              "Both, then a model picks the best 20 of the top 150",
               "1.9%",
               "67%"
             ]
@@ -1573,19 +1601,15 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "An index turns a question and a chunk into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search adds the two rankings, and a chunk indexed with **its context** is found by what its own text leaves out.",
+      "takeaway": "An index turns a question and a passage into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search adds the two rankings, and a passage indexed with **its context** is found by what its own text leaves out.",
       "concepts": [
         {
           "title": "Your embedder",
-          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example’s is a table of phrases, **not a model**."
+          "text": "The runtime takes the embedder as **a function**, since embeddings come from an API of their own, not from a chat request. The example’s embedder is a table of phrases, **not a model**."
         },
         {
           "title": "Context, once",
-          "text": "A chunk’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider can read a long one **from its cache**: with Claude’s prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no `cache_control`, and the example’s handbook is **too short for any cache**."
-        },
-        {
-          "title": "Or no index",
-          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic’s advice is to skip retrieval and send the whole knowledge base, read from the cache."
+          "text": "A passage’s context is **one request**, made when the document is indexed. The document comes first in each, so a provider can read a long one **from its cache**: with Claude’s prompt caching, Anthropic put the cost at $1.02 per million document tokens. This runtime sends no `cache_control`, and the example’s handbook is **too short for any cache**."
         }
       ],
       "source": "agent/ext/memory/indexes.py",
@@ -1613,7 +1637,7 @@
           "idf = math.log(1 + (len(self.chunks)",
           "entry[\"score\"] += 1 / (k + rank)"
         ],
-        "A chunk alone": [
+        "A passage alone": [
           "return f\"{self.context}\\n{self.text}\""
         ],
         "Plain questions": [
@@ -1653,7 +1677,7 @@
       "reading": [
         {
           "source": "Anthropic",
-          "title": "Anthropic: a context written for each chunk",
+          "title": "Anthropic: a context written for each passage",
           "note": "Introducing Contextual Retrieval",
           "href": "https://www.anthropic.com/news/contextual-retrieval"
         },
@@ -1675,7 +1699,7 @@
         "caching",
         "retrieval"
       ],
-      "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
+      "project": "Find the July report’s answers in the expense handbook by their words, by their meaning and by the context each passage was indexed with.",
       "referenceLabel": "Retrieval memory"
     },
     {
@@ -1722,12 +1746,8 @@
       "short": "Saved Facts",
       "summary": "Keep chosen facts across conversations.",
       "minutes": 5,
-      "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
+      "takeaway": "A Session keeps **one conversation**. The **saved facts** reach every later one: the runtime lists them after the system prompt in **every request**.",
       "concepts": [
-        {
-          "title": "One of four layers",
-          "text": "Anthropic stacks transcripts, notes, linked pages and **a short text every conversation starts with**. Memory is the notes and that top layer at once: every saved fact is listed, so the list has to stay short."
-        },
         {
           "title": "Save before compaction",
           "text": "A summary keeps what **this conversation** needs, not what a later one will. As the window nears the point where compaction starts, **one request ends with a reminder**, and the model can save a fact first."
@@ -8773,8 +8793,26 @@
     "minutes": 5,
     "doc": "docs/phase1-model.md",
     "source": "agent/model/client.py",
+    "takeaway": "A request is **one JSON body**: the model’s name and **the messages so far**. The response holds **the reply**, **why the model stopped** and **the tokens it used**. The **Model Client** is the part that sends the one and reads the other.",
+    "concepts": [],
     "code": [
-      "agent/model/client.py::chat"
+      "agent/model/client.py::_build_request",
+      "agent/model/extract.py::extract_response"
+    ],
+    "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads the reply, why the model stopped and the token counts out of the response.",
+    "codeFolds": [
+      [
+        "if error := choice.get(\"error\"):",
+        2
+      ],
+      [
+        "if calls is not None and not isinstance(calls, list):",
+        2
+      ],
+      [
+        "except ExtractionError as error:",
+        4
+      ]
     ],
     "path": "introduction",
     "referenceLabel": "Model requests",

@@ -325,7 +325,11 @@ function home() {
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">What turns a model into an agent?</h1>
-        <p class="hero-description">The runtime around a model, built up from one request</p>
+        <p class="hero-description">A model only writes text. It acts as an agent once a runtime sends it the
+          conversation, runs the tools it asks for, returns the results and asks again until it answers. This book
+          builds that runtime part by part. On the map, the Loop asks the model through the Model Client and runs
+          Tools; Session keeps the conversation, and Context builds each request from it. A number on a part is a
+          lesson that builds it.</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start Lesson 01: Talk to an LLM"
@@ -617,6 +621,7 @@ function lessonBody(lesson) {
       ${leadIn(lesson.id, "after")}
       ${codeCardMarkup(lesson)}
       ${ideaToKeep(lesson, opensOnIdea(lesson))}
+      ${leadIn(lesson.id, "end")}
       ${progress.completed.includes(lesson.id) ? stageCheckpoint(lesson) : ""}
     </div>
   </div>`;
@@ -990,9 +995,11 @@ try {
   for (const link of requestMain.querySelectorAll("a[href]")) {
     link.href = new URL(link.getAttribute("href"), new URL("./request.html", import.meta.url)).href;
   }
-  // The chapter is the first entry under "Go deeper". Under it, the page ends on the row every lesson ends on.
+  // As on every lesson's page, the code card and the idea to keep stand over "Go deeper", whose first entry is the
+  // chapter. Under it, the page ends on the row every lesson ends on.
   const footer = requestMain.querySelector(".rq-footer");
-  footer.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction) + goDeeper(curriculum.introduction));
+  footer.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction) + ideaToKeep(curriculum.introduction)
+    + goDeeper(curriculum.introduction));
   footer.outerHTML = lessonFooter(curriculum.introduction);
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
   // As on every lesson's page, the title's line ends on the lesson's part; the top bar and render() add where the

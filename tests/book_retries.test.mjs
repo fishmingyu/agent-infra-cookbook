@@ -181,11 +181,12 @@ for sql in json.loads(sys.argv[1]):
 print(json.dumps(out))
 `, JSON.stringify(writes), seed], { encoding: "utf8", timeout: 30000 }));
 
-test("the Retries lesson says why a timeout leaves a write unknown, and the three layers that make a repeat safe", () => {
+test("the Retries lesson says why a timeout leaves a write unknown, and the three ways that make a repeat safe", () => {
   assert.deepEqual(leadSections("retries").map(section => section.title),
-    ["Sent again, run twice", "Three layers of idempotency", "State idempotency"]);
-  assert.equal(leadIn("retries", "before"), "");
-  const markup = leadIn("retries", "after");
+    ["Sent again, run twice", "A write made safe to repeat", "Writes a repeat leaves alone"]);
+  // They stand at the lesson's end, after its idea to keep: the retries come first, and the writes after them.
+  assert.equal(leadIn("retries", "before") + leadIn("retries", "after"), "");
+  const markup = leadIn("retries", "end");
   // The lesson's own words: what the client does, and its limit, as the table above them gives it.
   assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));
   for (const { sql } of STATE_WRITES) assert.ok(markup.includes(`<code>${sql.replace(/'/g, "&#39;")}</code>`), sql);

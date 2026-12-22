@@ -355,8 +355,9 @@ kbd {
   font: 600 var(--text-display) / 1.1 var(--sans);
   letter-spacing: -0.02em;
 }
-/* One line under the title; the button under it stands 28 over the map. */
+/* The title's answer under it, at the measure of running text; the button under it stands 28 over the map. */
 .hero-description {
+  max-width: var(--measure);
   margin: 0 0 24px;
   color: var(--muted);
   font-size: var(--text-body);

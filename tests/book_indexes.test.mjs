@@ -76,17 +76,22 @@ test("the film and the page hold what the example prints", { skip: printed === n
   assert.deepEqual(table.rows.map((row) => row.slice(1).map(plain)),
     printed.ranks.map((row) => row.map((rank) => ORDINAL[rank] ?? "not found")));
   assert.deepEqual(table.footer.slice(1), printed.found.map((count) => count.replace("/", " of ")));
-  // The scores of the first section are the example's for the cab question and the taxi chunk.
+  // The scores of the first section are the example's for the cab question and the taxi passage.
   const [cab] = printed.questions;
-  const scores = resource("Three scores for one chunk");
+  const scores = resource("Three scores for one passage");
   assert.deepEqual(part(scores, "A question"), [cab.question, cab.answerText]);
   const bm25 = parseHit(cab.hits.bm25[answerRank("bm25", 0) - 1]);
   const ranked = ORDINAL[answerRank("bm25", 0)];
   assert.match(part(scores, "BM25").join(" "), new RegExp(`Score ${bm25.score}, ranked ${ranked}`));
-  assert.deepEqual(part(scores, "Vectors").slice(0, 2),
-    [`Question: ${cab.vectors.asked}`, `Chunk: ${cab.vectors.chunk}`]);
-  // The second section's context is the one the example's model wrote, in front of the chunk's own text.
-  const [, with_] = resource("One chunk, without and with its context").parts;
+  // The vectors say first what the example's embedder counts: the question's words as its concepts.
+  const [embedder, ...vectors] = part(scores, "Vectors");
+  for (const [word, concept] of [["cab", "taxi"], ["airport", "flight"]]) {
+    assert.ok(CONCEPTS[concept].includes(word), `${word} is one of ${concept}’s phrases`);
+    assert.ok(embedder.includes(`${word} counts as ${concept}`) || embedder.includes(`${word} as ${concept}`), embedder);
+  }
+  assert.deepEqual(vectors.slice(0, 2), [`Question: ${cab.vectors.asked}`, `Passage: ${cab.vectors.chunk}`]);
+  // The second section's context is the one the example's model wrote, in front of the passage's own text.
+  const [, with_] = resource("One passage, without and with its context").parts;
   assert.deepEqual(with_.lines.slice(0, 2).map(plain), [printed.context, printed.text]);
   assert.match(printed.questions[2].hits.contextual[0], /^handbook\.md:17 \S+ \(bm25 1, vectors 1\)$/);
   // The document and the questions above them are the example's, with each answer marked where it stands.
@@ -104,13 +109,13 @@ test("the film and the page hold what the example prints", { skip: printed === n
 });
 
 test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank) for each ranking", () => {
-  const scores = resource("Three scores for one chunk");
+  const scores = resource("Three scores for one passage");
   // The vectors are named by their concepts; the cosine of the two is the score the page gives.
   const vector = (line) => Object.fromEntries(line.replace(/^\w+: /, "").split(", ").map((pair) => {
     const [name, value] = pair.split(" ");
     return [name, Number(value)];
   }));
-  const [asked, chunk, result] = part(scores, "Vectors");
+  const [, asked, chunk, result] = part(scores, "Vectors");
   const [a, b] = [vector(asked), vector(chunk)];
   const norm = (v) => Math.sqrt(Object.values(v).reduce((sum, x) => sum + x * x, 0));
   const dot = Object.keys(a).reduce((sum, name) => sum + a[name] * (b[name] ?? 0), 0);
@@ -154,21 +159,21 @@ test("the film plays each index's run: what it finds first, and how many answers
     assert.equal(run.at(-1).counter.value, `${found} of 5 found`);
     assert.deepEqual(run.at(-1).bars.found.map((segment) => segment.actor === "tool"),
       HITS[index].map((_, number) => answerRank(index, number) === 1));
-    // Only the contextual index asks the model, once a chunk, before any question, and reads the contexts in front
-    // of the chunks: the bar of what the index reads grows by them, and the chunks' own words stay as they were.
+    // Only the contextual index asks the model, once a passage, before any question, and reads the contexts in front
+    // of the passages: the bar of what the index reads grows by them, and the passages' own words stay as they were.
     const contexts = run.filter((event) => event.actor === "model");
     const question = run.findIndex((event) => event.actor === "you");
     const index_ = run.at(-1).bars.index;
     if (index === "contextual") {
       assert.ok(contexts.length && run.indexOf(contexts.at(-1)) < question);
       assert.deepEqual(index_.map((segment) => [segment.label, segment.size]),
-        [["contexts", HANDBOOK.withContexts - HANDBOOK.words], ["chunks", HANDBOOK.words]]);
+        [["contexts", HANDBOOK.withContexts - HANDBOOK.words], ["passages", HANDBOOK.words]]);
     } else {
       assert.equal(contexts.length, 0);
-      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]), [["chunks", HANDBOOK.words]]);
+      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]), [["passages", HANDBOOK.words]]);
     }
   }
-  // The deadline chunk is found first by the contextual index alone.
+  // The deadline passage is found first by the contextual index alone.
   assert.deepEqual(INDEXES.map((index) => answerRank(index, 2)), [0, 0, 0, 1]);
 });
 
@@ -214,7 +219,10 @@ test("Anthropic's numbers are marked as Anthropic's and linked, and the reductio
   const link = `<a href="${ARTICLE}" rel="noopener">Introducing Contextual Retrieval</a>`;
   assert.ok(lessonResourcesMarkup(lesson).includes(link));
   assert.ok(lesson.reading.some((item) => item.href === ARTICLE && item.source === "Anthropic"));
-  // The notes say what the page's tables leave out: the one-time cost, and when to send everything instead.
+  // The notes say what the page's tables leave out: the one-time cost here, and on Retrieval, where search starts,
+  // when to send everything instead.
   const notes = lesson.concepts.map((concept) => plain(concept.text)).join(" ");
-  assert.ok(notes.includes("$1.02 per million document tokens") && notes.includes("200,000 tokens"));
+  assert.ok(notes.includes("$1.02 per million document tokens"));
+  const retrieval = course.lessons.find((item) => item.id === "retrieval");
+  assert.ok(retrieval.concepts.some((concept) => plain(concept.text).includes("200,000 tokens")));
 });

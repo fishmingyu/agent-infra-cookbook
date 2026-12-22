@@ -101,7 +101,7 @@ function loopFilm({ task = "sum" } = {}) {
     for (const [tool, asked, result] of turn.calls) {
       ran += 1;
       history.push(f.segment("tool", String(result), 1, { pending: true }));
-      f.event("tool", `${asked} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+      f.event("tool", `${asked} → ${result}`, "Tools runs the function. The result waits with the reply until the whole batch is in.", {
         ...call(tool),
         line: 4,
       });

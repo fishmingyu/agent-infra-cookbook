@@ -114,7 +114,7 @@ const stages = [
     // What a stage ends on, where the scene is taller than the room a phone's held foot leaves: the lines that turn
     // the name into a call, and the tool message the return value becomes, each with the note under it (`effect`,
     // followStage). The stage's title stands in the held foot there, so it is always in view.
-    name: "Receive a call", title: "The model **names a tool**. The program turns it into a **function call**.",
+    name: "Receive a call", title: "The model **names a tool**. **Tools** turns it into a **function call**.",
     effect: ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note",
     note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
@@ -132,7 +132,7 @@ const stages = [
   {
     name: "Return the result", title: "The **return value** becomes a **tool message**.",
     effect: ".tw-pane:last-child, .tw-note",
-    note: "**tool_call_id** matches **sum** in the model response. The next request can carry this result back to the model.",
+    note: "**tool_call_id** is **sum**, the id of the call it answers. The next request can carry this result back to the model.",
     // What the function returned, as the tool message's content holds it.
     panes: (result) => pane("add(a=2, b=3) · return value", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
       escape(result.content) + "</span></code></pre>" +

@@ -239,8 +239,9 @@ test("Sessions says what examples/06_session.py prints: a resumed run answers fr
     assert.equal(new Set(calls.map(([call]) => call)).size, 2);
     assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
     const [said] = leadSections("sessions").filter((section) => !section.title);
-    assert.equal(said.text, `In examples/06_session, the second run stops after add has returned ${result}. Resumed, it ` +
-      `answers **${result}** in **${turns} model turn**, from the stored result, without calling add again.`);
+    assert.equal(said.text, "examples/06_session.py plays this with an add tool in place of the report. " +
+      `It fails after add returns ${result}; resumed, it answers **${result}** in **${turns} model request**, ` +
+      "not calling add again.");
     // The code card is the store that writes each batch through, and what a resumed run reads back.
     assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",
       "agent/context/session.py::SQLiteSession.get_log"]);
