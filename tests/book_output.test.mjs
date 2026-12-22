@@ -237,11 +237,12 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
   // The runtime's own check, In this cookbook, comes straight after the provider's way, before the mechanism this
   // runtime lacks; Claude Code's tool call is an aside after it, the last section. The line under the map's heading
-  // names the two ways, then says which this runtime asks for and that it always runs its own check.
+  // names the two ways by the part that does each, then says which this runtime asks for and that its own check of
+  // each answer is neither: it uses no tool.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes, or by a check after it; this runtime asks for the "
-    + "first and always runs its own check"));
+  assert.ok(ways.includes("At the provider as the model writes, or by Tools when the answer comes as a tool call; "
+    + "this runtime asks for the first, then checks each answer itself, without a tool"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   assert.ok(markup.indexOf('id="so-decoding-title"') < markup.indexOf('id="so-example-title"'));

@@ -201,11 +201,12 @@ test("the updates figure finds the newest save of a key or nothing, never an old
   assert.deepEqual(found("language"), ["Use Python examples.", "Use Python examples.", "Use Rust examples.",
     "Use Rust examples.", null, null, null]);
   assert.ok(searchAt("language", 4).why.includes("does not come back"));
-  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing, and
-  // the save the deleted one replaced does not come back either.
+  // Nothing before the first save; replaced on Thursday; and once the key is deleted on Saturday, nothing: the
+  // newest save is the delete, as the page says a delete is a new save, and the saves before it do not come back.
   assert.deepEqual(found("deadline"), [null, "Report due Friday.", "Report due Friday.", "Report due Monday.",
     "Report due Monday.", null, null]);
-  assert.ok(searchAt("deadline", 5).why.includes("does not come back"));
+  assert.equal(searchAt("deadline", 5).why,
+    "The newest save is a delete, which hides the key. The saves before it do not come back.");
   // Every save is drawn from the day it is made to the day something ends it, with how it ended.
   for (const { saves } of KEYS) for (const save of saves) {
     assert.ok(save.ends > save.day && figure.includes(`grid-column:${save.day + 2} / ${save.ends + 2}`));

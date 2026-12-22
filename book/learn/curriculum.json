@@ -174,6 +174,7 @@
       },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
+      "exampleAbout": "Offline: the app’s rule and AGENTS.md go in front of both requests as one system message, first on each `request:` line. The last line lists what the Session stores: the history, without the system message.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -583,7 +584,7 @@
         },
         {
           "title": "A stream that has begun",
-          "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code goes further: it sends a dropped stream again **even after its text has begun**, until a text block or a tool call in it has completed."
+          "text": "Unlike this client, Claude Code sends a dropped stream again **even after its text has begun**, until a text block or a tool call in it has completed."
         },
         {
           "title": "A quota used up",
@@ -751,6 +752,7 @@
       },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline --backend sqlite",
+      "exampleAbout": "Offline: the agent is asked “Compute 2 + 3.”, then “Add 3 to the previous result.”, in one Session stored in SQLite; `--backend json` stores it in a JSON file instead. The second run fails after add returns 8 and resumes from what Session saved.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -881,7 +883,7 @@
           "title": "What each request reads from the cache",
           "text": [
             "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
-            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
+            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary request. The rows draw the first two or three, and for that one, its summary request and the two after it. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
           ],
           "groups": [
             {
@@ -1219,7 +1221,7 @@
               "read from the cache"
             ]
           ],
-          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts, with the summary request. That request repeats request 4 up to the end of the first answer, then adds the instruction to summarize the first question and answer, so its first 1,606 tokens come from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
+          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request repeats request 4 up to the end of the first answer, then adds the instruction to summarize the first question and answer, so its first 1,606 tokens come from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
         },
         {
           "kind": "comparison",
@@ -1369,6 +1371,7 @@
       },
       "doc": "docs/reference/branches.md",
       "example": "uv run python -m examples.37_branches",
+      "exampleAbout": "Offline: fork a conversation at its first draft and rewind it. The first four lines are this lesson’s: what each session sends next, and that the formal draft stays stored. The rest go further; docs/reference/branches.md explains them.",
       "reading": [
         {
           "source": "Claude Code",

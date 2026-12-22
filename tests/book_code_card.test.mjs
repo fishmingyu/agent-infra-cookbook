@@ -267,6 +267,16 @@ test("a Run tab whose example's docstring uses another lesson's words says the r
     const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
     assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
   }
+  // examples/47_system_prompt.py calls the system prompt configuration, examples/06_session.py speaks of user
+  // requests and explicit failure recovery, and examples/37_branches.py names this page the Branches lesson and its
+  // later lines exploration branches and a paid summary: none of these words is on the pages, so each tab says its
+  // run in the page's own.
+  const own = { system: /configuration/, sessions: /user requests|failure recovery/,
+    branches: /Branches lesson|exploration|paid summary/ };
+  for (const [id, words] of Object.entries(own)) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !words.test(about), id);
+  }
   // examples/09_eval.py runs versioned tasks, which Evaluation never names; examples/64_resolved.py's task is shaped as
   // SWE-bench's, and examples/65_final_state.py checks as OSWorld and τ-bench do: each page names those only in its
   // notes. examples/62_evolve_program.py and examples/63_self_edit.py stop where no sandbox can hide the grader's

@@ -77,7 +77,7 @@ function systemFilm() {
   head.label = current.short;
   head.message.content = current.text;
   record("app", `${PROJECT.file} · ${JSON.stringify(PROJECT.text)}`,
-    "The project’s own rule, read once from its file. It joins yours under a heading that names the file.", {
+    "The project’s own rule, read once from its file. It joins the app’s rule under a heading that names the file.", {
     line: 2,
     at: "project",
   });

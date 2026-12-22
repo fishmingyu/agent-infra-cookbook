@@ -65,6 +65,16 @@ test("a film's code box names the file and the lines that hold its code, says th
   // It says in a clause what max_turns is, since the film plays before the section that tells it.
   assert.match(loop.phases.at(-1).takeaway, /The run took 3 requests; max_turns, the most it may send, is only a cap\./);
   assert.match(events("loop", { task: "hello" }).phases.at(-1).takeaway, /The run took 1 request; max_turns/);
+  // Each step has a sentence of its own: the last result of a batch makes it whole, and request #2 counts what it
+  // carries, the one earlier reply and its two results.
+  const note = (label) => loop.events.find((event) => event.label.startsWith(label)).note;
+  assert.match(note("add(2, 3)"), /The result waits with the reply until the whole batch/);
+  assert.match(note("add(4, 5)"), /With this result the batch is whole: the reply and both results\.$/);
+  assert.match(note("add(5, 9)"), /Its one result completes the batch/);
+  assert.match(note("request #2"), /also carries the first reply and its two results\.$/);
+  assert.match(note("request #3"), /also carries both earlier replies and their three results\.$/);
+  for (const [at, event] of loop.events.entries())
+    assert.notEqual(event.note, loop.events[at - 1]?.note, `${event.label}: a note of its own`);
   const card = curriculum.lessons.find((lesson) => lesson.id === "loop").codeSteps["Request 3 · the answer"];
   assert.equal(card[0], "for turn in range(1, self.max_turns + 1):");
 });
