@@ -303,7 +303,7 @@
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded. The code calls each request a turn; elsewhere a turn is one message of yours and the run that answers it."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. If the reply at the cap still asks for tools, the run ends with MaxTurnsExceeded. In later lessons a turn is one message of yours and the run that answers it, not one request."
         }
       ],
       "source": "agent/loop.py",
@@ -600,7 +600,7 @@
         "agent/model/client.py::_should_retry",
         "agent/model/client.py::_backoff"
       ],
-      "codeAbout": "`_with_retries` sends the request with `dispatch`. When that fails, `_should_retry` says whether another try can succeed; if it can, the client waits the delay `_backoff` gives and sends again, up to `max_retries` times. The `receipt` lines serve a later lesson, Shared Budget.",
+      "codeAbout": "`_with_retries` sends the request with `dispatch`. When that fails, `_should_retry` says whether another try can succeed; if it can, the client waits the delay `_backoff` gives and sends again, up to `max_retries` times. The `begin_attempt` line and the folded lines report each attempt to an optional observer, for a later lesson, Shared Budget; the code calls the observer’s record of an attempt its `receipt`.",
       "codeFolds": [
         [
           "code = status() if status is not None else None",
@@ -756,7 +756,7 @@
       },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline --backend sqlite",
-      "exampleAbout": "Offline: the agent is asked “Compute 2 + 3.”, then “Add 3 to the previous result.”, in one Session stored in SQLite; `--backend json` stores it in a JSON file instead. The second run fails after add returns 8 and resumes from what Session saved.",
+      "exampleAbout": "Offline: the agent is asked “Compute 2 + 3.”, then “Add 3 to the previous result.”, in one Session stored in SQLite; `--backend json` stores it in a JSON file instead. After add returns 8, the example makes the second run’s next model request fail on purpose, a simulated dropped connection, and the run resumes from what Session saved.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -803,7 +803,7 @@
         "agent/context/compaction.py::marker_from_summary",
         "agent/context/compaction.py::_view"
       ],
-      "codeAbout": "`marker_from_summary` turns the model’s summary into the marker, an entry with role `compaction` that says how many of the latest messages to keep. For a summary that failed or would not shrink the request, the marker it returns is `None`. `_view` builds what is sent: the summary as one user message, the turns the marker keeps, then everything after it. The folded lines shorten a kept turn too long to fit.",
+      "codeAbout": "`marker_from_summary` turns the model’s summary into the marker, an entry with role `compaction` that says how many of the latest messages to keep. For a summary that failed or would not shrink the request, the marker it returns is `None`. `_view` builds what is sent: the summary as one user message, the turns the marker keeps, then everything after it. When the kept messages start inside a turn, the folded lines repeat that turn’s request after the summary; when one kept turn is too long to fit, they shorten its request.",
       "codeFolds": [
         [
           "if kept and not is_request(kept[0]):",
@@ -861,7 +861,7 @@
         {
           "kind": "specimen",
           "title": "One system prompt, with and without a clock",
-          "text": "A provider reads a request from its cache only as far as it matches an earlier one, so a change near the start costs the most. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
+          "text": "A provider keeps **the prompt cache**, its store of what earlier requests began with, and reads a request from it only as far as the request matches an earlier one, so a change near the start costs the most. In examples/55_prompt_cache.py a report assistant helps Ada, who is preparing her expense report. One of its three conversations puts the time at the top of the system prompt.",
           "parts": [
             {
               "label": "Stable: the same in every request",
@@ -886,7 +886,7 @@
           "kind": "context",
           "title": "What each request reads from the cache",
           "text": [
-            "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
+            "A provider charges less for the tokens it reads from the prompt cache, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
             "Below, the report assistant answers the same three July questions from Ada in its three conversations, each question in two requests: one calls a tool, one answers. A row is one request, and the figure draws a few of each conversation’s. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
           ],
           "groups": [
@@ -1225,7 +1225,7 @@
               "read from the cache"
             ]
           ],
-          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request is request 4 cut after the first answer, then an instruction to summarize that first question and answer. All but the instruction comes from the cache: 1,606 of its 1,788 tokens. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
+          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request repeats the conversation up to the first answer, then adds an instruction to summarize that question and answer: all but the instruction, 1,606 of its 1,788 tokens, comes from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
         },
         {
           "kind": "comparison",
@@ -1302,6 +1302,7 @@
       },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.55_prompt_cache",
+      "exampleAbout": "Offline: the report assistant answers Ada’s three July questions three times: with a stable system prompt, with the time at its top, and in a conversation that compacts. For each request it prints the tokens sent and how many of them a simulated provider read from its cache.",
       "reading": [
         {
           "source": "Claude Code",
@@ -1345,7 +1346,7 @@
         },
         {
           "title": "A session moves a pointer",
-          "text": "A stored message is not edited or removed. A session only points at the last one it holds: each stored message records the one before it, so the last is enough to read the whole line."
+          "text": "A stored message is not edited or removed. Each one records the one before it, so the last message a session points at is enough to read its whole line."
         }
       ],
       "source": "agent/context/branches.py",
@@ -1592,41 +1593,6 @@
             "4 of 5",
             "5 of 5"
           ]
-        },
-        {
-          "kind": "comparison",
-          "title": "What Anthropic measured",
-          "columns": [
-            "Index",
-            "Missing from the top 20",
-            "Fewer misses than embeddings"
-          ],
-          "rows": [
-            [
-              "Embeddings (Vectors)",
-              "5.7%",
-              "the baseline"
-            ],
-            [
-              "Contextual embeddings",
-              "3.7%",
-              "35%"
-            ],
-            [
-              "Contextual embeddings and contextual BM25",
-              "2.9%",
-              "49%"
-            ],
-            [
-              "Both, then a model picks the best 20 of the top 150",
-              "1.9%",
-              "67%"
-            ]
-          ],
-          "footer": [
-            "Source",
-            "Anthropic, [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024: codebases, fiction and papers, contexts written by Claude 3 Haiku"
-          ]
         }
       ],
       "minutes": 7,
@@ -1835,6 +1801,7 @@
       },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
+      "exampleAbout": "Offline: the model saves a preference with `remember` once you approve it, and a new conversation lists it after the system prompt. Asked to forget it, the model calls `forget`, and the next conversation starts without it.",
       "reading": [
         {
           "source": "Anthropic",

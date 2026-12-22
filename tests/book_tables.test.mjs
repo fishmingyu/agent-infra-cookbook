@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { cellText, compactValues, leadParts, lessonResourcesMarkup, nameParts, nameShare, NARROW_MOST, rowName, tableShares,
   verdictColumn, verdictShare } from "../book/learn/lesson-resources.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 import { plain } from "../book/learn/text.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -124,9 +125,17 @@ test("a table's value columns share its width equally, after the row names' shar
   assert.equal(nameShare({ columns: ["Way", "A"], rows: [["A shadow git repository: Cline", "a"]] }), 22);
   // Search Indexes' names stood over two lines in 26%, "…top 150 to / 20", beside columns holding "1st" or "5.7%": at
   // 34% and 35% they stand on one line from 1024px up (271 and 290px of a 942px table). Beside two columns of
-  // sentences a name keeps 26%.
+  // sentences a name keeps 26%. Its table of what Anthropic measured stands at the lesson's end, a lead-in's table
+  // (lead-ins.mjs), which sets the shares a resource table of its rows would take.
   const indexes = Object.fromEntries(blocks("comparison").filter(([lesson]) => lesson.id === "indexes")
     .map(([, block]) => [block.title, nameShare(block)]));
+  const measured = leadSections("indexes").find((section) => section.title === "What Anthropic measured").figure;
+  const head = [...measured.split("</thead>")[0].matchAll(/<th>([^<]*)<\/th>/g)].map(([, cell]) => cell);
+  const rows = [...measured.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([^<]*)<\/span>/g)].map(([, cell]) => cell)]);
+  const block = { title: "What Anthropic measured", columns: head, rows };
+  indexes[block.title] = nameShare(block);
+  assert.match(measured, new RegExp(`^<table class="sf-table is-stacking" style="${tableShares(block)}">`));
   assert.ok(indexes["Where each index ranks the answer"] >= 34 && indexes["What Anthropic measured"] >= 34, JSON.stringify(indexes));
   const caching = blocks("comparison").find(([lesson]) => lesson.id === "caching")[1];
   assert.ok(nameShare(caching) >= 29, `caching: ${nameShare(caching)}`);

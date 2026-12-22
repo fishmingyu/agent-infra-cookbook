@@ -16,7 +16,7 @@ import { endsOf, holdsWords, lessonDiagramMarkup, lessonDiagramState, newestShow
   from "../book/learn/lesson-diagrams.mjs";
 import { cachedBars, codeMarkup, playerMarkup, rowLabel } from "../book/learn/player.mjs";
 import { newestScroll } from "../book/learn/stream-replay.mjs";
-import { DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_CHECKED_LINE, TOOL_EFFECT, TOOL_FRAMES,
+import { answerToolMarkup, DECODING_FRAMES, decodingView, structuredOutputMarkup, TOOL_CHECKED_LINE, TOOL_EFFECT, TOOL_FRAMES,
   TOOL_PLACES, toolCallMarkup, toolCompares, toolDefinitionText, toolLayout, toolResponseText }
   from "../book/learn/structured-output.mjs";
 import { toolsStep, toolsWalkthroughMarkup } from "../book/learn/tools-walkthrough.mjs";
@@ -87,7 +87,8 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   assert.match(css, /:is\(\.walkthrough, \.so-figure\)\.is-tall > \.figure-foot \{ background: var\(--surface\); \}/);
   // Structured Output's caption holds its sentence over its transport, one foot, so as the figure comes into view
   // from below the two never stand over each other (the layout smoke's R6-01 overlap).
-  assert.match(structuredOutputMarkup(), /<figcaption class="figure-foot"><div class="so-caption-stack">[\s\S]*?<\/div>\s*<footer class="tw-controls[\s\S]*?<\/footer><\/figcaption>\s*<\/figure>/);
+  for (const markup of [structuredOutputMarkup(), answerToolMarkup()])
+    assert.match(markup, /<figcaption class="figure-foot"><div class="so-caption-stack">[\s\S]*?<\/div>\s*<footer class="tw-controls[\s\S]*?<\/footer><\/figcaption>\s*<\/figure>/);
   assert.match(rule(read("player.css"), ".player"), /overflow: clip;/);
   assert.match(rule(read("structured-output.css"), ".so-figure"), /overflow: clip;/);
   assert.match(lessonDiagramMarkup("teams"), /<div class="figure-foot"><div class="flow-foot[^"]*">[\s\S]*?<footer class="tw-controls[\s\S]*?<\/footer><\/div>\s*<\/section>/);
@@ -499,7 +500,7 @@ test("a box that scrolls is a named stop for the keyboard and wears the book's r
   assert.match(flowMarkup("durable"),
     /<div class="scroll-frame"><div class="flow-viewport" data-scroll-name="Order 41 Across a Crash">/);
   assert.match(flowMarkup("hooks"), /<div class="scroll-frame"><div class="flow-viewport" role="tabpanel"/);
-  assert.match(structuredOutputMarkup(), /<div class="so-map-frame" data-scroll-name="The parts the answer passes between">/);
+  assert.match(answerToolMarkup(), /<div class="so-map-frame" data-scroll-name="The parts the answer passes between">/);
   assert.match(read("swarm-slots.mjs"), /<div class="scroll-frame"><div class="ss-chart" data-scroll-name="The slots over time">/);
   assert.match(read("time-axis.mjs"), /<div class="ta-scroll" data-scroll-name="The saves, day by day">/);
   for (const file of ["lesson-diagrams.mjs", "flow.mjs"]) assert.match(read(file), /markEdges\((scroller|viewport), "x"\)/, file);
