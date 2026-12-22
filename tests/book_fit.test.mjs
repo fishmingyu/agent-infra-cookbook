@@ -648,7 +648,7 @@ test("on a phone a frame's moves that do not show at once play in turn, and the 
   // that ends the lead's first run, after the view went on to the drafter. A frame that sends nothing and changes only
   // what stands out of view glides there first, and its change and its sentence wait for the view (ML8-03): the shared
   // follow does it, so neither frame holds a time of its own, which depended on how long a browser scrolls smoothly.
-  for (const index of [teamsAt("The lead’s run ends there"), down + 1]) {
+  for (const index of [teamsAt("the lead’s run ends"), down + 1]) {
     const after = lessonDiagramState("teams", index);
     assert.deepEqual(after.changed, ["lead"], after.caption);
     assert.equal(after.transfers.length, 0, after.caption);

@@ -149,18 +149,21 @@ test("the Agent Teams figure and trace hand a freed run slot on at once, as exam
   });
   // The example's order: the refused checker's run ends, and the drafter's first call comes next; the drafter's run
   // ends after its message, and the checker's claim comes next. In the figure each hand-over is one frame, the
-  // teammate that goes idle first, then the one that takes its slot, before the lead hears of the run that ended.
+  // teammate that goes idle first, then the one that takes its slot, before the lead hears of the run that ended. The
+  // drafter's hand-over wakes the checker with its message: the checker takes it in first, then the lead hears.
   const calls = lines(printed).filter(line => /^(lead|checker|drafter) +\w+_\w+ /.test(line));
   const next = prefix => calls[calls.findIndex(line => line.startsWith(prefix)) + 1];
   assert.match(next("checker  claim_task T3 refused"), /^drafter  claim_task T1 /);
   assert.match(next("drafter  send_message to checker"), /^checker  claim_task T3 at revision 0/);
-  for (const [from, to, heard] of [["checker", "drafter", "lead-heard-1"], ["drafter", "checker", "lead-heard-2"]]) {
+  for (const [from, to, heard, between] of [["checker", "drafter", "lead-heard-1", []],
+    ["drafter", "checker", "lead-heard-2", ["checker-note"]]]) {
     const handed = all.findIndex(frame => frame.changes[from]?.status === "Idle" && frame.changes[to]?.status === "Running");
     assert.ok(handed > 0, `${from} → ${to}`);
     assert.deepEqual(all[handed].cascade, [[from], [to]]);
     assert.equal(all[handed].transfers.length, 0);
     assert.equal(lessonDiagramState("teams", handed - 1).cells[to].status, "Waiting");
-    assert.equal(all.findIndex(frame => frame.changes[heard]?.tone === "ok"), handed + 1, heard);
+    assert.equal(all.findIndex(frame => frame.changes[heard]?.tone === "ok"), handed + 1 + between.length, heard);
+    between.forEach((key, i) => assert.equal(all[handed + 1 + i].changes[key]?.tone, "ok", key));
   }
   // The frame where the lead wakes while a teammate runs says the lead's runs take no slot.
   const woke = all.find(frame => frame.changes["lead-heard-1"]?.tone === "ok");

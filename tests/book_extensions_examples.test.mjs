@@ -281,7 +281,8 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
   const never = Number(said["Definitions never sent"]);
   assert.equal(never, total - offered.filter((name) => held.some(([tool]) => tool === name)).length - found.length);
   const last = flowState("discovery", stages.length - 1, stages.at(-1).frames - 1);
-  assert.equal(last.caption, `The other ${never} tools were never sent.`);
+  assert.equal(last.caption, `The model read ${total - never} of the ${total} definitions, run_command and the three found; `
+    + `${never} were never sent.`);
   assert.equal(last.metrics.offered[0], `${total - never} of ${total}`);
   // The rows drawn faint at the end are exactly those never sent: the held tools neither offered nor found, and the
   // rest of the hundred under "more tools". run_command, offered in every request, is not among them.

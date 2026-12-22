@@ -1996,7 +1996,7 @@
       "concepts": [
         {
           "title": "A call can ask first",
-          "text": "The app chooses which of a server’s tools to offer. Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer."
+          "text": "The app chooses which of a server’s tools to offer. Each call is put to the user before it runs, unless the app **trusts the server** and the tool says it only reads: the next lesson, [Approval](#/lesson/safety/0), shows how the call waits for the user’s answer. The example trusts its server, so word_count, which only reads, runs at once, and shout asks first."
         },
         {
           "title": "Resources and prompts",
@@ -2240,12 +2240,7 @@
       ],
       "summary": "Bound what a started command can reach.",
       "takeaway": "A call that looks harmless can start a script that writes outside the project. The **sandbox** stops the write itself, since it acts on **what the command does**, which no reader of the call can see.",
-      "concepts": [
-        {
-          "title": "Temporary files still land",
-          "text": "bubblewrap gives each command a **fresh /tmp**, gone when it ends, and Docker the container’s own. Seatbelt lets it write the machine’s **/tmp and $TMPDIR**, as Codex does, since macOS tools keep their files there."
-        }
-      ],
+      "concepts": [],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety --sandbox auto",
       "exampleAbout": "With `--sandbox auto` the commands run in bubblewrap or Seatbelt, where one is available, and nobody is asked: `setup.md` lands in the project, and the script’s write to `.ssh` stops in the sandbox. Without one, the first line says every command needs approval, and the script’s write outside lands. Where auto finds none but Docker runs, `--sandbox docker` shows the stop: `sh setup.sh` exits 2.",
@@ -2463,7 +2458,7 @@
         },
         {
           "title": "A key over HTTPS",
-          "text": "Over HTTPS a proxy sees **only the domain**, and the request itself is encrypted. To add a key it must decrypt the request, posing as the site with a certificate the sandbox trusts, which this one does not."
+          "text": "Over HTTPS a proxy sees **only the domain**, and the request itself is encrypted. To add a key it must decrypt the request, posing as the site. This runtime’s proxy **does not decrypt**, so over HTTPS it cannot add a key."
         },
         {
           "title": "Hide what stays readable",
@@ -2536,8 +2531,8 @@
       "takeaway": "A tool behind the search costs a request only its **group’s name** until a search **finds it**. Its definition then arrives in the search’s result, the model calls it through **call_tool**, and a tool no search finds is **never sent**.",
       "concepts": [
         {
-          "title": "A new conversation searches again",
-          "text": "What was found is read from the conversation’s own tool results. A new conversation starts again without it."
+          "title": "What was found lasts the conversation",
+          "text": "In this example a hook reads what was found from the conversation’s **find_tools results**, so a resumed Session keeps it and a new conversation searches again. `python -m agent` keeps it in the catalog’s **own state** instead, saved in the Session with the search’s result, so [compaction](#/lesson/compaction/0) cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -2621,7 +2616,7 @@
         },
         {
           "title": "The server says how fresh",
-          "text": "A server of MCP 2026-07-28 sends `ttlMs` with its list, how long it stays valid; a list it sends with 0, or with none, is **never reused**. A server of an older version has no such field, so its list is **kept a day**."
+          "text": "A server that speaks MCP version 2026-07-28 sends `ttlMs` with its list, how long it stays valid; a list it sends with 0, or with none, is **never reused**. A server of an older version has no such field, so its list is **kept a day**."
         }
       ],
       "resources": [
@@ -2932,7 +2927,7 @@
           "rows": [
             [
               "One call per request",
-              "**After its own read.** Each other read takes a model request of its own."
+              "**After its own read.** The three reads take a model request each, one after another."
             ],
             [
               "Together, in one batch",
@@ -3357,7 +3352,7 @@
         {
           "kind": "specimen",
           "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. `clerk` is the kind of child each item gets, and each clerk’s task is the template with its item in place of `{item}`. The app gives each clerk **two model requests** at most.",
+          "text": "The parent calls **run_swarm** once. `clerk` is the agent each item runs as, and each clerk’s task is the template with its item in place of `{item}`. The app gives each clerk **two model requests** at most.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",
@@ -3824,7 +3819,7 @@
             ],
             [
               "Work comes back",
-              "**Yes.** It returns as a result or a notice.",
+              "**Yes.** It returns as a result, or as a notice, an entry in its own role.",
               "**No.** Only a transfer back returns the conversation."
             ],
             [

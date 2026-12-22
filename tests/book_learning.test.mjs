@@ -512,9 +512,13 @@ test("the approval figure refuses one command, lets one through, and shows what 
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call.
+  // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call. The
+  // sandbox is two lessons on, so the sentence says a later lesson adds it.
   assert.ok(refuse.some((state) => state.things.rejected.show));
-  assert.ok(refuse.some((state) => /^With no sandbox around it, run_command asks about every call/.test(state.caption)));
+  assert.ok(refuse.some((state) => /^Without the sandbox a later lesson adds, run_command asks each time\./.test(state.caption)));
+  // The rejection goes back into the Loop and stays there, in sight, as the model is told.
+  const told = refuse.at(-1).things.rejected, loop = box("loop");
+  assert.ok(told.show && told.at[0] > loop[0] && told.at[0] < loop[0] + loop[2], "the Loop holds the rejection");
   // The one whose text hides it is let through and starts, with no sandbox in this lesson's picture: both its
   // writes land, the one outside the project too.
   assert.deepEqual(allow.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);
@@ -586,7 +590,10 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way. The
   // tool it names, by the name Tools holds it by, lights as it is made; MCP Client takes the server's name off
   // before it sends the call on, so the server gets it by its own name.
-  assert.deepEqual(xs(frames(1), "call"), [186, 629, 629, 789]);
+  assert.deepEqual(xs(frames(1), "call"), [186, 629, 629]);
+  // From the client the call goes on, in one step, over the transport into the server, which lights as it lands.
+  const sent = frames(1).findIndex((state, index) => index && !state.things.call.show && frames(1)[index - 1].things.call.show);
+  assert.deepEqual([frames(1)[sent].things.call.at[0], frames(1)[sent].gate], [932, "server"]);
   assert.ok(frames(1)[1].active.includes("count") && frames(1)[1].things.call.is === "is-named");
   const renamed = frames(1).findIndex((state) => state.things.call.show && state.things.call.is === "");
   assert.equal(frames(1)[renamed].things.call.at[0], 629);
