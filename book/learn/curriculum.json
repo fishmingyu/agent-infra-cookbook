@@ -4262,12 +4262,7 @@
       ],
       "minutes": 10,
       "takeaway": "A step counts only once **its result passes the app’s check**: A’s read succeeded and still failed. Plan mode adds no machinery: **one permission rule** lets the model write only its plan until Ada approves.",
-      "concepts": [
-        {
-          "title": "Revising a step",
-          "text": "Revising a step resets it and **every step that depends on it**. A step that does not depend on it keeps its verified result, as B’s read does."
-        }
-      ],
+      "concepts": [],
       "source": "agent/ext/long_running/planning.py",
       "code": [
         "agent/ext/long_running/planning.py::Plan.execute",
@@ -4411,11 +4406,11 @@
         }
       ],
       "minutes": 12,
-      "takeaway": "An **attempt** saved with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. To make this write safe to repeat, give it a **stable operation ID** that the order system records with the order.",
+      "takeaway": "An **attempt** saved with **no result** means the effect is **unknown**, so by default the call is not run again: the model is told it was interrupted. Give the write a **stable operation ID** that the order system records; only then mark its tool safe to repeat.",
       "concepts": [
         {
           "title": "At most once, or at least once",
-          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: the runtime runs it again, within its limit, if it was marked so both when the call was saved and after the restart. **Exactly once** is the order system’s to give, through the operation ID."
+          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: after a restart it runs again, up to max_attempts in all (3 by default), only if it was marked safe when the call was saved and still is. **Exactly once** is the order system’s to give, through the operation ID."
         },
         {
           "title": "Your message has an ID too",
@@ -4523,7 +4518,7 @@
         },
         {
           "title": "On resume",
-          "text": "A **rejection** blocks the tool. An approved call still has to pass the run’s permissions as they stand then."
+          "text": "A **rejection** becomes that call’s result, and the call never runs. An approved call still has to pass the run’s permissions as they stand then."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -4784,12 +4779,12 @@
           "text": "A request takes **at most one** queued input. Steering goes before follow-ups, and each kind keeps **the order you typed**."
         },
         {
-          "title": "A stop keeps the queue",
-          "text": "Cancelling a run stops it before its next call or request. What you queued **stays** until you start the next run."
+          "title": "The queue is a journal",
+          "text": "Each input is **stored once under its id**, so a restart neither loses it nor delivers it twice. A cancelled run stops before its next call or request, and what you queued **stays** for the next run."
         },
         {
           "title": "Pi’s two queues",
-          "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
+          "text": "Pi, a coding agent, names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
         }
       ],
       "source": "agent/ext/long_running/inputs.py",
@@ -4879,7 +4874,8 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "diagram",
+          "note": "An article by Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), names the parts of such an agent: a **queue of events** read one at a time, timers, memory, permissions and an outbox. The table says where each one is in this runtime."
         },
         {
           "kind": "comparison",
@@ -4891,14 +4887,14 @@
           ],
           "rows": [
             [
-              "Event inbox: where every source sends its events",
+              "Event queue: where every source sends its events",
               "**The waiting events**, in AlwaysOn. put() adds one, and a turn takes all that wait, up to 20.",
               "**A durable table.** An event not yet stored is lost with the process, and one put twice runs twice."
             ],
             [
-              "Worker: one at a time per inbox",
+              "One reader: one at a time per queue",
               "**serve() and step()**: one turn at a time, under one lock.",
-              "**Nothing**: the turn lock is the article’s single worker."
+              "**Nothing**: the turn lock is that one reader."
             ],
             [
               "Timers: schedules and follow-ups",
@@ -4923,7 +4919,7 @@
           ],
           "footer": [
             "Source",
-            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: an event inbox and its worker, timers, memory, permissions and an outbox"
+            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: a queue of events and its one reader, timers, memory, permissions and an outbox"
           ]
         }
       ],
@@ -4985,7 +4981,7 @@
       "reading": [
         {
           "source": "Anthropic",
-          "title": "Anthropic: inbox, timers, memory, permissions, outbox",
+          "title": "Anthropic: event queue, timers, memory, permissions, outbox",
           "note": "Building always-on agents",
           "href": "https://claude.com/resources/articles/building-always-on-agents"
         },
@@ -5023,7 +5019,7 @@
       "short": "Tracing",
       "summary": "Record what each run did as spans that outlive a restart.",
       "minutes": 6,
-      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. A child’s parent is saved in the trace journal **before the child’s work is accepted**, so a process that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host queues its input again.",
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. A child’s parent is saved in the trace journal **before the parent hands the child its work**, so a process that starts again joins **the same trace**. Marking an old span **interrupted** runs nothing: the work runs again only once the host queues its input again.",
       "concepts": [
         {
           "title": "A retry is a span of its own",
@@ -5038,10 +5034,6 @@
       "code": [
         "agent/ext/long_running/tracing.py::TraceJournal.span",
         "agent/ext/long_running/tracing.py::TraceJournal.admit_child",
-        "agent/ext/scheduling/children.py::ChildJournal.recover",
-        "agent/ext/long_running/tracing.py::TraceJournal.activate_child",
-        "agent/ext/long_running/tracing.py::TraceObserver.__call__",
-        "agent/ext/long_running/tracing.py::TraceReceipt.outcome",
         "agent/ext/long_running/tracing.py::TraceJournal.recover"
       ],
       "codeSteps": {
@@ -5054,29 +5046,15 @@
           "span.finish('ok')"
         ],
         "Attempts": [
-          "parent = self.parent(key)",
-          "with self.span('child.activation', parent=parent,",
           [
-            "span = self.journal.start(self.label, parent=self.parent,",
-            2
-          ],
-          [
-            "state = 'response' if kind in ('response', 'stream_complete')",
-            "local=lambda: self.span.finish(state"
+            "span = self.start(name, **options)",
+            "token = _CURRENT.set(span.context)"
           ]
         ],
         "Start again": [
-          "status = 'completed' if record else ('queued' if safe else 'uncertain')",
-          "parent = self.parent(key)",
-          "with self.span('child.activation', parent=parent,",
-          "span.finish(state, {'child_status': status",
           [
-            "span = self.journal.start(self.label, parent=self.parent,",
-            2
-          ],
-          [
-            "state = 'response' if kind in ('response', 'stream_complete')",
-            "local=lambda: self.span.finish(state"
+            "span = self.start(name, **options)",
+            "token = _CURRENT.set(span.context)"
           ]
         ],
         "Close": [
@@ -5087,26 +5065,6 @@
         [
           "except BaseException as error:\nif not span.done:\nstate = 'cancelled'",
           9
-        ],
-        [
-          "with self._connection() as db:",
-          8
-        ],
-        [
-          "if admitted is not None and admitted['status'] == 'completed':",
-          4
-        ],
-        [
-          "member = children.get(child)",
-          9
-        ],
-        [
-          "try:\ndelegate = self.admit(body)",
-          8
-        ],
-        [
-          "except BaseException as error:\nfor callback in",
-          8
         ]
       ],
       "doc": "docs/reference/tracing.md",
@@ -5324,13 +5282,13 @@
       "group": "coding",
       "title": "Commands & Tests",
       "short": "Commands & Tests",
-      "summary": "Run one command in the sandbox with a time limit; long output is cut and saved.",
+      "summary": "Run a command in the sandbox with a time limit; long output is cut and can be saved.",
       "minutes": 6,
-      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**, and the cut **names a file that keeps it**, up to 10 MB, for the model to search.",
+      "takeaway": "A test that hangs is killed at its **time limit**, with what it started. A test that floods its output sends back only **its start and its end**. Where the app saves output, as the example does, the cut **names a file that keeps it**, up to 10 MB, for the model to search.",
       "concepts": [
         {
           "title": "The saved output is read-only",
-          "text": "A stream longer than 16,000 bytes is also saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
+          "text": "When the app turns on **save_output**, as the example and the CLI do, a stream longer than 16,000 bytes is also saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
         },
         {
           "title": "What stops with the command",
@@ -5421,7 +5379,7 @@
       "concepts": [
         {
           "title": "Kept outside the workspace",
-          "text": "The copies live in a folder the file tools cannot reach, which must also be where commands cannot write. They outlast the process."
+          "text": "The copies live in a folder the file tools cannot reach; a sandbox must keep commands from writing it too. They outlast the process."
         },
         {
           "title": "Ada decides when",
@@ -5501,11 +5459,11 @@
           "text": "Told to keep every row and correct the total line instead, the model writes a new copy. Kim approves its diff, and **commit()** writes total,,1005 to the workspace.",
           "parts": [
             {
-              "label": "The workspace: july_report.csv",
+              "label": "Lower layer: the workspace",
               "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695"
             },
             {
-              "label": "Its copy, which edit_file wrote outside it",
+              "label": "Upper layer: the copy edit_file wrote",
               "code": "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,1005"
             },
             {
@@ -5546,7 +5504,7 @@
         },
         {
           "title": "A commit checks first",
-          "text": "A file the workspace changed **after the layer copied it** refuses the whole commit, so no edit is overwritten unseen."
+          "text": "If the workspace’s file changed **after the layer copied it**, the whole commit is refused, so no edit is overwritten unseen."
         }
       ],
       "source": "agent/ext/workspace/overlay.py",

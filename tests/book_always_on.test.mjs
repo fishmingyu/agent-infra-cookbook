@@ -177,16 +177,24 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   const [opening] = leadSections("always-on");
   for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
-  for (const name of ["put()", "tick, hourly", "one turn", "wake notices", "history", "answer, on_run"])
+  for (const name of ["put()", "tick, hourly", "one turn", "what woke it", "history", "answer, on_run"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
+  // The figure says no word the page has not said yet: a notice is defined in the terms under it.
+  assert.ok(!/notice/.test(opening.figure + opening.text), "the opening names no notice before the terms define it");
   const source = read("agent/ext/long_running/always_on.py");
   assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
   assert.ok(source.includes("self.on_run(record)"));
-  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults.
+  // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults. The page keeps
+  // "inbox" for where a child's answer waits and "worker" for a process that runs a harness, so the article's inbox
+  // and its worker are a queue and its one reader. The note that names the article stands over the table.
   const ARTICLE = "https://claude.com/resources/articles/building-always-on-agents";
   const table = lesson.resources.find((block) => block.title === "The article’s parts, in this runtime");
   assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
-    ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
+    ["Event queue", "One reader", "Timers", "Memory", "Permissions", "Outbox"]);
+  assert.ok(!/inbox|worker/i.test(JSON.stringify(table)), "the table says queue and reader");
+  const at = lesson.resources.indexOf(table);
+  assert.ok(lesson.resources[at - 1].note.startsWith(`An article by Anthropic, [Building always-on agents](${ARTICLE}), names`));
+  assert.match(lesson.resources[at - 1].note, /The table says where each one is in this runtime\.$/);
   assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
   // The note says that a running turn hears a child that finishes, since the loop reads the agent's inbox, and why a
   // tick always runs a turn while that child's wake runs nothing, as the runner's docstrings do.

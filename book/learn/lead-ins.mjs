@@ -796,8 +796,8 @@ const LEAD = {
       {
         title: "A call that waits for a person",
         sub: "Kim reviews each order before it is recorded",
-        text: "Recording an order needs **Kim’s approval**, which may come after the process that asked **has "
-          + "stopped**. So the call and its pending decision are saved in the run journal.",
+        text: "**Kim’s approval** may come after the process that asked **has stopped**. So the call and its pending "
+          + "decision go into the **run journal**, where each call is saved before it runs.",
       },
     ],
   },
@@ -907,8 +907,9 @@ const LEAD = {
     ],
   },
   // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event and the clock ticks,
-  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes to the app. The
-  // parts are those of Anthropic's "Building always-on agents"; the table under the figure says where each is here.
+  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes
+  // to the app. What woke a turn is a notice, a word the terms under the figure define. The parts are those of
+  // Anthropic's "Building always-on agents"; the note over the table of its parts names the article.
   "always-on": {
     before: [
       {
@@ -919,11 +920,8 @@ const LEAD = {
         figure: map([[0, 1, outside("Webhook, child")], [1, 0, outside("Clock")], [1, 1, part("interface", "AlwaysOn")],
           [2, 0, outside("App")], [2, 1, part("loop", "Agent")], [3, 1, part("session", "Session")]],
         [{ from: [0, 1], to: [1, 1], there: "put()" }, { from: [1, 0], to: [1, 1], there: "tick, hourly" },
-          { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "wake notices", back: "history" },
+          { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "what woke it", back: "history" },
           { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
-        note: "These are the parts of Anthropic’s [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents): "
-          + "an event inbox that one worker reads at a time, timers, memory, permissions and an outbox. The table under the "
-          + "figure says where each one is in this runtime.",
       },
     ],
     // After the idea to keep: how three other products wake an agent with no one at the keyboard, and what they do
@@ -1278,7 +1276,8 @@ const LEAD = {
       {
         title: "Every run is sent again",
         sub: "What two test runs add to a request",
-        text: "Each run’s output stays in **every later request**. A **quiet** test command prints little more than its failures.",
+        text: "Each run’s output stays in **every later request**. A **quiet** test command, such as unittest -q, prints "
+          + "little more than its failures.",
         figure: `${bars(["After one verbose run", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"]],
           { window: false, note: "4,400 tokens" }],
           ["After two verbose runs", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"], ["", 3000, "tool"]],
@@ -1292,8 +1291,8 @@ const LEAD = {
     after: [
       // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
       // callback, standing in for a person, lets the test command alone run and nothing enforces the read-only policy.
-      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without one, a callback standing in "
-          + "for you approves **only the test command**, which could write any file." },
+      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without one, the app approves "
+          + "**only the test command**, and nothing keeps that command from writing files." },
     ],
   },
   commands: {
@@ -1340,10 +1339,11 @@ const LEAD = {
       {
         title: "A change that waits for review",
         sub: "The first fix deletes a row, and the workspace never sees it",
-        text: "Told to make the July report add up, the model **deleted Lena’s row**. edit_file wrote that to a copy "
-          + "outside the workspace, so Kim, who reviews changes, **discarded** it.",
+        text: "The July report’s total line, 695, leaves out Lena’s 310. Told to make the report add up, the model "
+          + "**deleted Lena’s row**, and Kim, who reviews changes, **discarded** it.",
         figure: doc("The diff Kim reads", "july_report.csv modified", ["-Lena,travel,310", "listed"]),
-        note: "**discard()** drops the copy, and the workspace’s report keeps every row.",
+        note: "edit_file wrote that change to a copy outside the workspace: **discard()** drops the copy, and the "
+          + "workspace’s report keeps every row.",
       },
     ],
     end: [

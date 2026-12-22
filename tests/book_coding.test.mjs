@@ -184,8 +184,8 @@ test("Edit, test, fix marks the call each stage makes, tags only its fix, and sa
   assert.match(example, /"--sandbox", choices=\["auto", "bwrap", "seatbelt", "docker", "none"\], default="auto"/);
   assert.match(example, /approve=lambda call: json\.loads\(call\["function"\]\["arguments"\]\)\.get\(\s+"command"\) == TEST_COMMAND/);
   const after = leadIn("testloop", "after").replace(/<[^>]+>/g, "");
-  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without one, a callback "
-    + "standing in for you approves only the test command, which could write any file."), after);
+  assert.ok(after.includes("The example runs the tests read-only in bubblewrap or Seatbelt. Without one, the app "
+    + "approves only the test command, and nothing keeps that command from writing files."), after);
 });
 
 test("Commands & Tests shows a test's verdict once the import has brought the code into the shell", () => {

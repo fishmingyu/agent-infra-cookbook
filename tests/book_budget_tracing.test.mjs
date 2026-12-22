@@ -299,10 +299,13 @@ test("a worker that starts again runs the reader only once the host recovers its
   assert.ok(states.findIndex((state) => state.things.request2.show) > saved);
   assert.equal(states.at(-1).things.rerunDone.at[0] - states.at(-1).things.act2Done.at[0],
     states.at(-1).things.try1Done.at[0] - states.at(-1).things.act1Done.at[0]);
-  // The code card marks the line of ChildJournal.recover that queues the input again.
+  // The code card holds only what the page explains: a span saved before its work, the parent saved before a child
+  // is admitted, and the mark that ends an old span. Starting again marks the span that the new activation saves.
   const lesson = JSON.parse(read("book/learn/curriculum.json")).lessons.find((item) => item.id === "tracing");
-  assert.ok(lesson.code.includes("agent/ext/scheduling/children.py::ChildJournal.recover"));
-  assert.ok(lesson.codeSteps["Start again"].includes("status = 'completed' if record else ('queued' if safe else 'uncertain')"));
+  assert.deepEqual(lesson.code.map((anchor) => anchor.split("::")[1]),
+    ["TraceJournal.span", "TraceJournal.admit_child", "TraceJournal.recover"]);
+  assert.deepEqual(lesson.codeSteps["Start again"], [["span = self.start(name, **options)", "token = _CURRENT.set(span.context)"]]);
+  assert.match(read("agent/ext/long_running/tracing.py"), /with self\.span\('child\.activation', parent=parent,/);
   assert.match(read("agent/ext/scheduling/children.py"), /if item is None or item\['status'\] != 'queued':\n\s+return \{'id': child, 'status': 'blocked' if item else 'completed'\}/);
 });
 

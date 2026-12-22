@@ -439,8 +439,8 @@ const planMode = {
         { caption: "Plan mode allows every read.", ...toGate("read")[1] },
         { read: { at: [PLAN.run, SAFE.call] } },
         { active: ["read"] },
-        { caption: "Its seven lines come back: two functions skip the first expense.", read: { show: false },
-          lines: { show: true }, active: [] },
+        { caption: "Seven lines come back: total() skips the first expense by mistake, reminders() on purpose.",
+          read: { show: false }, lines: { show: true }, active: [] },
         ...back("lines"),
       ],
     },
@@ -2050,10 +2050,10 @@ const durable = {
       // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
       // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
       frames: [
-        { caption: "Run the same crash again, with the tool marked safe to repeat.", second: { show: false },
+        { caption: "Run the crash again: still safe to repeat, now with an operation ID.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
           active: [], metrics: { orders: "1" } },
-        { caption: "This time attempt 1 already sent an operation ID with the order." },
+        { caption: "Attempt 1 sent that ID, order-41, and the order system stored it." },
         { caption: "Attempt 2 sends the same operation ID.", keyed: { show: true } },
         { caption: "The order system finds order 41 under it and records nothing new.",
           keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
@@ -2688,7 +2688,7 @@ const tracing = {
         { hand: { at: NOTE_ROW }, active: ["p-save"] },
         { caption: "That note is not a span: it says where the child’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
-        { caption: "The parent run ends, and the child’s work waits for a process to run it.", run: { show: false },
+        { caption: "The parent run ends; the child’s input is queued for a process to run.", run: { show: false },
           runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
       ],
     },
@@ -2698,8 +2698,8 @@ const tracing = {
       frames: [
         { caption: "Process A starts the child, which reads its parent from the journal.", runDone: { is: "" },
           read: { show: true }, active: ["w-read"] },
-        { caption: "The child’s span, child.activation 1, is saved under parent.run.", read: { show: false }, act1: { show: true },
-          active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
+        { caption: "The child’s span is saved under parent.run, and its input is now active.", read: { show: false },
+          act1: { show: true }, active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
         { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
           active: ["w-save"], metrics: { spans: "3", open: "2" } },
         { request: { show: true }, active: ["send"] },
@@ -2828,7 +2828,7 @@ const workspace = {
     {
       name: "Search",
       frames: [
-        { caption: "The user asks for the report total to be fixed.", about: ["task"],
+        { caption: "Ada, who uses the agent, asks for the report total to be fixed.", about: ["task"],
           ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
             got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
             edited: wsInTools() }),
@@ -3099,7 +3099,7 @@ const commands = {
     {
       name: "Saved whole",
       frames: [
-        { caption: "All 2,000,000 bytes are saved in a file, and the cut names it.", saved: { show: true },
+        { caption: "The example saves all 2,000,000 bytes in a file, and the cut names it.", saved: { show: true },
           active: [] },
         { caption: "The model searches that file for a row from the middle.", result2: { show: false },
           ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
