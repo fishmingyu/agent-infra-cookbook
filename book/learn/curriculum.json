@@ -594,7 +594,7 @@
           "note": "Example 54’s server answers at once. The figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
         }
       ],
-      "minutes": 6,
+      "minutes": 8,
       "takeaway": "The client sends a request again only when **another try can succeed**, and at most **twice**. It waits what **retry-after** asks, or backs off from 0.5 s; an error it does not retry **reaches the loop** at once.",
       "concepts": [
         {

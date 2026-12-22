@@ -112,7 +112,8 @@ says what the figure leaves out: what a summary drops, that a server's code is
 not trusted, the four controls that can stop a call set side by side, where the
 loop comes from (ReAct's parsed text beside the film's messages, then chain of
 thought asked for in a prompt beside a model that reasons unasked, and what
-that reasoning leaves the runtime to do). A word is
+that reasoning leaves the runtime to do), why a request sent again may run
+twice (the three layers of idempotency, and writes a second run leaves alone). A word is
 used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.

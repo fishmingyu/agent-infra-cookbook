@@ -237,7 +237,7 @@ test("code in a lesson's words is set alike everywhere: in its notes, its resour
   assert.match(read("styles.css"), new RegExp(`\\.keep-idea code,\\n\\.takeaway-points code,\\n\\.keep-notes code \\{\\s*${inline.source}`));
   assert.match(rule(read("lesson-resources.css"),
     ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
-  assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code"), inline);
+  assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code, .sf-table code"), inline);
   // Evaluation's lost connection names the report's mark as code, which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
   assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints a hyphen, <code>-<\/code>/);

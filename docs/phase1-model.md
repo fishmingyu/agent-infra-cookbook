@@ -157,6 +157,74 @@ The limits of this policy:
   compacts and sends a smaller request once, as
   [Context and sessions](phase4-context.md#compact-a-long-conversation) describes.
 
+### When sending again is safe
+
+A request with no answer in time may still have run: the server can do the work
+and lose the reply. Sending it again is safe only when the request is
+*idempotent*, when two runs leave what one did. RFC 9110 defines this for HTTP
+methods: PUT, DELETE and the safe methods such as GET are idempotent, POST is
+not among them, and an idempotent request "can be repeated automatically if a
+communication failure occurs before the client is able to read the server's
+response".
+
+A model request is a POST, but it changes nothing outside: a second one gets a
+second answer, and the client reads only one. So `_with_retries` sends the same
+body again, with no key. A tool that writes is different, since a second order,
+payment or email cannot be taken back. The loop never retries a tool call, but
+the model may call the tool again, and a resumed run may repeat a call whose
+batch was not recorded ([Context and sessions](phase4-context.md#boundaries)).
+Such a tool is made idempotent on the side that does the work, in one of three
+layers:
+
+| Layer | What it keeps | The second time |
+| --- | --- | --- |
+| Idempotency key | the key the caller sends, with the first result | returns that result |
+| Dedupe table | the ID of each message it ran, saved with the work | finds the ID and runs nothing |
+| State | nothing: the write itself is idempotent | leaves the state as it was |
+
+- **Idempotency key.** Stripe accepts an `Idempotency-Key` header on every
+  POST. Once the endpoint has begun, it saves the status code and body of the
+  first request with that key and returns them to a retry, 500 errors included;
+  it errors when the parameters differ, and removes a key once it is at least
+  24 hours old. An IETF draft standardizes the header.
+- **Dedupe table.** The idempotent consumer pattern records the IDs of the
+  messages it has processed in the database, and discards a message whose ID
+  it finds. [Durable execution](phase8-durable.md#three-different-identities)
+  keeps one: its journal admits each `request_id` once.
+- **State.** No record is kept; the write is shaped so that a second run
+  changes nothing. There are three common ways:
+
+| Way | For example | The second time |
+| --- | --- | --- |
+| Absolute value, or declared state | `UPDATE orders SET status = 'paid' WHERE order_no = 41`; `kubectl apply`; `rsync --delete` | writes the same value |
+| Guarded change, a step of a state machine | `UPDATE orders SET status = 'paid' WHERE order_no = 41 AND status = 'pending'` | matches 0 rows |
+| Natural key, or an ID the input decides | `INSERT INTO orders VALUES (41, 'pending') ON CONFLICT (order_no) DO NOTHING` | finds the row and inserts nothing |
+
+An absolute value repeats safely but blindly: a copy that arrives after a
+refund sets the order back to paid, where the guarded change matches 0 rows.
+This runtime uses the third way: [`SnapshotStore.put`](../agent/context/configuration.py)
+stores a configuration snapshot under the digest of its JSON with
+`INSERT OR IGNORE`, and example 16's order system records its operation ID the
+same way. The Retries lesson's last table runs these three statements twice
+against SQLite in `tests/book_retries.test.mjs`.
+
+#### Sources
+
+Each was read on 12 December 2026.
+
+- [RFC 9110, HTTP Semantics, section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2),
+  June 2022: idempotent methods, and repeating one after a communication failure.
+- [Stripe API: Idempotent requests](https://docs.stripe.com/api/idempotent_requests):
+  the `Idempotency-Key` header on API v1 POST requests, the saved first result,
+  the parameter check and the 24-hour removal.
+- [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/),
+  draft 09 of the IETF httpapi working group, 21 November 2026: the header for
+  making POST and PATCH fault-tolerant.
+- [Pattern: Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html):
+  recording the IDs of processed messages and discarding duplicates.
+- [PostgreSQL: INSERT](https://www.postgresql.org/docs/current/sql-insert.html):
+  `ON CONFLICT DO NOTHING` avoids inserting a row as its alternative action.
+
 ## Boundaries
 
 `Client(on_attempt=...)` is called before each attempt is sent, retries

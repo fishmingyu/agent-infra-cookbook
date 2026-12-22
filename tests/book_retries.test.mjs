@@ -1,6 +1,7 @@
 // The Retries lesson keeps the contract of _with_retries, _should_retry and _backoff in agent/model/client.py, and
 // plays the answers examples/54_retries.py gets: what is sent again, how long the client waits, and when it stops.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ANSWERS, DEFAULT_MAX_RETRIES, DRAW, INITIAL_RETRY_DELAY, MAX_RETRY_AFTER, MAX_RETRY_DELAY, NEXT, backoff, shouldRetry }
@@ -8,6 +9,7 @@ import { ANSWERS, DEFAULT_MAX_RETRIES, DRAW, INITIAL_RETRY_DELAY, MAX_RETRY_AFTE
 import { events } from "../book/learn/films.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { STATE_WRITES, leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { MARKS } from "../book/learn/marks.mjs";
 
@@ -158,4 +160,50 @@ test("the film spends at most max_retries retries, waits as the client does, and
   const reply = full.findIndex(event => event.actor === "model");
   assert.equal(full[reply - 1].label, "attempt 3 → the same body again");
   assert.ok(full.findIndex(event => event.label.startsWith("request #2")) > full.findIndex(event => event.actor === "tool"));
+});
+
+// Each write in the state idempotency table, run twice against SQLite: the second run reports the row count the
+// table says and leaves the orders as the first run left them. A late copy of the absolute value overwrites a
+// refund, where the guarded change matches nothing, as the section's note says.
+const sqlite = (writes, seed) => JSON.parse(execFileSync(process.env.PYTHON ?? "python3", ["-c", `
+import json, sqlite3, sys
+out = []
+for sql in json.loads(sys.argv[1]):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE orders (order_no INTEGER PRIMARY KEY, status TEXT NOT NULL)")
+    if sys.argv[2]:
+        db.execute("INSERT INTO orders VALUES (41, ?)", (sys.argv[2],))
+    runs = []
+    for _ in range(2):
+        count = db.execute(sql).rowcount
+        runs.append([count, db.execute("SELECT * FROM orders").fetchall()])
+    out.append(runs)
+print(json.dumps(out))
+`, JSON.stringify(writes), seed], { encoding: "utf8", timeout: 30000 }));
+
+test("the Retries lesson says why a timeout leaves a write unknown, and the three layers that make a repeat safe", () => {
+  assert.deepEqual(leadSections("retries").map(section => section.title),
+    ["Sent again, run twice", "Three layers of idempotency", "State idempotency"]);
+  assert.equal(leadIn("retries", "before"), "");
+  const markup = leadIn("retries", "after");
+  // The lesson's own words: what the client does, and its limit, as the table above them gives it.
+  assert.match(markup, new RegExp(`this client, at most ${["once", "twice"][DEFAULT_MAX_RETRIES - 1]}`));
+  for (const { sql } of STATE_WRITES) assert.ok(markup.includes(`<code>${sql.replace(/'/g, "&#39;")}</code>`), sql);
+});
+
+test("each write in the state table leaves the orders as one run did, with the row count the table gives", () => {
+  const writes = STATE_WRITES.map(({ sql }) => sql);
+  const pending = sqlite(writes.slice(0, 2), "pending");
+  const created = sqlite(writes.slice(2), "");
+  for (const [{ way, then, second }, [first, again]] of STATE_WRITES.map((write, index) =>
+    [write, [...pending, ...created][index]])) {
+    assert.deepEqual(again[1], first[1], `${way}: the state after two runs is the state after one`);
+    assert.equal(again[0], second, `${way}: ${then}`);
+    if (second === 0) assert.match(then, /0 rows|nothing/);
+  }
+  assert.deepEqual(created[0][0][1], [[41, "pending"]]);
+  // A late copy after a refund: the absolute value writes paid again, the guard matches 0 rows.
+  const [blind, guarded] = sqlite(writes.slice(0, 2), "refunded");
+  assert.deepEqual(blind[0], [1, [[41, "paid"]]]);
+  assert.deepEqual(guarded[0], [0, [[41, "refunded"]]]);
 });
