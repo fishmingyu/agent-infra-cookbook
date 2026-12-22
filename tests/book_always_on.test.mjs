@@ -176,14 +176,15 @@ test("the lesson stands after Steering on the course, on the App, with a film, f
 
 test("the lesson opens on the parts of an always-on agent, and sets the article's parts beside this runtime's", () => {
   // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, what woke
-  // the agent, which the runner stores in the Session itself, and the answer on_run hands the application. The clock
+  // the agent, which the runner stores in the Session itself, and the answer, which reaches the app through on_run;
+  // the runner, not the agent, calls on_run (always_on.py), so the wire names only the answer. The clock
   // is the runner's own, so the opening says "its hourly tick" and draws no clock apart from it.
   const [opening] = leadSections("always-on");
   for (const name of ["Webhook, child", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
   assert.ok(!opening.figure.includes("Clock</span>"));
   assert.match(opening.text, /^\*\*AlwaysOn\*\*, the runtime’s runner, sleeps until .* or its hourly tick wakes it\./);
-  for (const name of ["put()", "one turn", "what woke it", "history", "answer, on_run"])
+  for (const name of ["put()", "one turn", "what woke it", "history", "answer"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
   // The wire that says what woke the agent leaves AlwaysOn, down from its middle and across into the Session: the
   // one way down in the wide block starts under AlwaysOn, the block's second part.
@@ -195,6 +196,7 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   const source = read("agent/ext/long_running/always_on.py");
   assert.ok(source.includes("def put(self, source: str, text: str | None = None)"));
   assert.ok(source.includes("self.on_run(record)"));
+  assert.ok(!opening.figure.includes("on_run"), "the map draws no on_run wire from the agent, which never calls it");
   assert.ok(source.includes("self.session.add_items([*entries, *told, *news])"));
   assert.match(source, /clock: Callable\[\[\], float\] = time\.monotonic/);
   // The table's rows are the article's parts, in its order, and its numbers are the runner's defaults. The page keeps

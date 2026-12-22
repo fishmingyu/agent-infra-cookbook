@@ -990,7 +990,7 @@ const LEAD = {
           [2, 0, part("loop", "Agent")], [3, 0, outside("App")], [2, 1, part("session", "Session")]],
         [{ from: [0, 0], to: [1, 0], there: "put()" }, { from: [1, 0], to: [2, 0], there: "one turn" },
           { from: [1, 0], to: [2, 1], there: "what woke it" }, { from: [2, 0], to: [2, 1], there: "history", back: "" },
-          { from: [2, 0], to: [3, 0], there: "answer, on_run" }], { gap: 100 }),
+          { from: [2, 0], to: [3, 0], there: "answer" }], { gap: 100 }),
       },
     ],
     // After the idea to keep: the parts Anthropic's article names, each against where it is in this runtime, with the
