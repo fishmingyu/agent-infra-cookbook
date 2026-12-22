@@ -1,4 +1,4 @@
-"""Phase 18, offline: an agent fixes the July report in an upper layer; the diff decides what reaches the workspace.
+"""Phase 18, offline: an agent fixes the July report in an upper layer; its diff is read before any of it lands.
 
 A temporary workspace holds the July expense report, whose total leaves out Lena's 310. The file tools write to an
 Overlay kept outside the workspace, so the report there stays as it was until a commit. Scripted replies stand in
