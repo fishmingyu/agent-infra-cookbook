@@ -71,11 +71,12 @@ function messagesFilm({ history = true } = {}) {
     history ? "chat(sent) · 3 messages" : "chat(sent) · 1 message",
     history
       ? "The whole list goes into the request, in order: your fact, the reply, then the question."
-      : "The slice keeps only the last message. Both earlier messages stay behind.",
+      : "One request, carrying 1 of the list’s 3 messages.",
     { line: 6 },
   );
   if (!history) {
-    f.event("app", '"My name is Ada." · left out of the request', "The fact is still in the app’s list. It never leaves the app, so the model cannot read it.", {
+    // The slice ran before the request it built: this row says what it did, on its line.
+    f.event("app", '"My name is Ada." · left out of the request', "The slice messages[-1:] kept only your question. The fact stays in the app’s list, where the model cannot read it.", {
       skipped: true,
       line: 5,
     });

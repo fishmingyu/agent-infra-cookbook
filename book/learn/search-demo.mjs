@@ -178,9 +178,19 @@ const list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1
 const quoted = (items) => list(items.map((item) => `**${item}**`));
 const shared = (question, text) => [...new Set(words(question))].filter((word) => words(text).includes(word));
 const concepts = (text) => meaning(text).map(([name]) => name);
-// The concepts a text means, as a list, each counted when it counts more than once: "**meal** and **code** twice".
-const counted = (text) => list(meaning(text).map(([name, n]) =>
-  `**${name}**${n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`}`));
+// The concepts a text means, as a list; where one counts more than once, every one says its count:
+// "**meal** once and **code** twice", but "**taxi** and **train**".
+const counted = (text) => {
+  const items = meaning(text), several = items.length > 1 && items.some(([, n]) => n > 1);
+  return list(items.map(([name, n]) => `**${name}**${n === 1 ? (several ? " once" : "") : n === 2 ? " twice" : ` ${n} times`}`));
+};
+// The words of a text that count as one concept, each once, as the embedder matches them: "card" and "statement".
+const counting = (text, name) => [...new Set((text.match(new RegExp(PATTERNS[Object.keys(CONCEPTS).indexOf(name)], "gi")) ?? [])
+  .map((word) => word.toLowerCase()))];
+// Where two words of the question count as one concept, which: "**card** and **statement** both count as **payment**".
+const alike = (question) => list(meaning(question).map(([name]) => [name, counting(question, name)])
+  .filter(([, found]) => found.length > 1)
+  .map(([name, found]) => `${quoted(found)} ${found.length === 2 ? "both" : "all"} count as **${name}**`));
 const score = (index, value) => value.toFixed(index === "bm25" || index === "vectors" ? 2 : 4);
 
 // The sentence under the demo: where the index puts the answer to a question of the lesson, and why; for a question
@@ -216,7 +226,8 @@ export function explain(index, question) {
       } against ${score(index, result.scores[target])}` : ""}.`;
   }
   if (index === "vectors") {
-    return `${lead}: the question means ${counted(question)}, the passage ${counted(chunk.text)
+    const why = alike(question);
+    return `${lead}: ${why ? `${why}, so ` : ""}the question means ${counted(question)}, the passage ${counted(chunk.text)
       }, a cosine of **${score(index, result.scores[target])}**${rank > 1
       ? `; ${CHUNKS[top].id} points closer, at ${score(index, result.scores[top])}` : ""}.`;
   }

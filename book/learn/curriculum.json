@@ -174,7 +174,7 @@
       },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
-      "exampleAbout": "Offline: the app’s rule and AGENTS.md go in front of both requests as one system message: in the output, each `request:` line starts with `system`. The last line lists what the Session stores: the history, without the system message.",
+      "exampleAbout": "Offline: the app’s rule and AGENTS.md go in front of both requests as one system message: in the output, each line that begins `request:` lists `system` first. The last line lists what the Session stores: the history, without the system message.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -260,7 +260,7 @@
       ],
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
-      "exampleAbout": "Offline: one model request asks for add(2, 3); the example runs that call and prints its result, 5, and sends nothing back to the model.",
+      "exampleAbout": "Offline: the model’s reply to one request asks for add(2, 3); the example runs that call and prints its result, 5, and sends nothing back to the model.",
       "reading": [
         {
           "source": "LangChain",
@@ -310,7 +310,7 @@
       "code": [
         "agent/loop.py::Loop.run"
       ],
-      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest serves later lessons, such as `extension_state`, `_resume`, `_output`, `_inputs` and `checkpoint`, the record Durable Execution keeps of each tool call.",
+      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest serves later lessons, such as `extension_state`, `_resume`, `_output`, `_inputs` and `checkpoint`, the code’s name for the journal of tool calls that Durable Execution keeps.",
       "codeSteps": {
         "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
@@ -375,7 +375,7 @@
       ],
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
-      "exampleAbout": "Offline: three model requests: two independent add calls, then add(5, 9) on their results, then the answer, (2 + 3) + (4 + 5) = 14.",
+      "exampleAbout": "Offline: three model requests. The first reply asks for two add calls, the second for add(5, 9) on their results, and the third answers (2 + 3) + (4 + 5) = 14.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -464,6 +464,7 @@
       ],
       "doc": "docs/reference/agent-loop.md",
       "example": "uv run python -m examples.67_stream_pieces",
+      "exampleAbout": "Offline: a streamed reply arrives in pieces. Its text can be shown as it comes; its call may run only once the stream has ended.",
       "reading": [
         {
           "source": "DeepSeek Harness",
@@ -586,7 +587,7 @@
         },
         {
           "title": "A stream that has begun",
-          "text": "Unlike this client, Claude Code sends a dropped stream again **even after its text has begun**, as long as no text block or tool call in it has completed."
+          "text": "Unlike this client, Claude Code, Anthropic’s coding agent, sends a dropped stream again **even after its text has begun**, as long as no text or tool call in it has finished."
         },
         {
           "title": "A quota used up",
@@ -684,9 +685,10 @@
       "code": [
         "agent/model/output.py::parse_output"
       ],
-      "codeAbout": "`parse_output` reads the answer as JSON, after stripping a code fence around it, and checks it against the schema. Its `ValueError` says what is wrong, and the Loop sends that back to the model as a notice.",
+      "codeAbout": "This runtime’s check is `parse_output`: it reads the answer as JSON, after stripping a code fence around it, and checks it against the schema. Its `ValueError` says what is wrong, and the Loop sends that back to the model as a notice.",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.13_output",
+      "exampleAbout": "Offline: the scripted model’s first two answers fail the check, one in prose and one with the population as text, and each goes back to it as a notice; the third matches the schema, after 3 model requests.",
       "reading": [
         {
           "source": "OpenAI",
@@ -885,7 +887,7 @@
           "title": "What each request reads from the cache",
           "text": [
             "A provider charges less for the tokens it reads from **the prompt cache**, its store of what earlier requests began with, and answers sooner. A request starts with the tool definitions, then the system prompt, then the messages, and the provider reads it from the cache **up to the first part that differs** from an earlier one.",
-            "Below, the report assistant answers the same three July questions from Ada in its three conversations. Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six; the one that compacts also sends a summary request. The figure draws the first three requests of the stable conversation and the first two of the one with a clock; of the one that compacts, it draws its summary request and the two after it. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
+            "Below, the report assistant answers the same three July questions from Ada in its three conversations, each question in two requests: one calls a tool, one answers. A row is one request, and the figure draws a few of each conversation’s. The **bracket under a request** spans what it read from the cache, and the numbers beside it are its cached tokens and all it sends."
           ],
           "groups": [
             {
@@ -1223,7 +1225,7 @@
               "read from the cache"
             ]
           ],
-          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request repeats request 4 up to the end of the first answer, then adds the instruction to summarize the first question and answer, so its first 1,606 tokens come from the cache. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
+          "note": "The third conversation’s first four requests are the first’s, so its rows start where it compacts. Its summary request is request 4 cut after the first answer, then an instruction to summarize that first question and answer. All but the instruction comes from the cache: 1,606 of its 1,788 tokens. It takes this form because the conversation sets the Agent option `summarize_with_prefix`; without it, a summary request begins unlike the others and none of it is cached."
         },
         {
           "kind": "comparison",
@@ -1421,7 +1423,7 @@
         "agent/ext/memory/retrieval.py::Knowledge.search",
         "agent/ext/memory/indexes.py::BM25Index.scores"
       ],
-      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, as Updates & Expiry explains. It also reads only the run’s scope, such as one user’s, so no scope sees another’s passages.",
+      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The SQL reads only the newest save under each key, as Updates & Expiry explains. Each run reads only its own scope, such as one user’s passages.",
       "codeSteps": {
         "Search": [
           "rows = self._db.execute(",
@@ -1584,7 +1586,7 @@
             ]
           ],
           "footer": [
-            "Answered first",
+            "Answer ranked 1st",
             "3 of 5",
             "3 of 5",
             "4 of 5",
@@ -1702,6 +1704,7 @@
       },
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.58_search_index",
+      "exampleAbout": "Offline: five questions about the July expense handbook, asked of four search indexes, and where each index ranks the passage that answers each one.",
       "reading": [
         {
           "source": "Anthropic",
@@ -1789,11 +1792,11 @@
       "concepts": [
         {
           "title": "One list per conversation",
-          "text": "Each request lists the facts **as they stood when the conversation began**, so its requests all start alike and the provider can read that start from **the prompt cache**. A fact saved or forgotten since shows as its tool call, until a summary replaces the call or a new conversation begins."
+          "text": "A fact saved or forgotten in a conversation shows as **its tool call**, not in the list, until a summary replaces the call or a new conversation begins. So the list stays the same, and the provider can read the start every request shares from **the prompt cache**."
         },
         {
           "title": "Save before compaction",
-          "text": "A summary keeps what **this conversation** needs, not what a later one will. Compaction starts when a request would pass **80% of the window**, the default. In the figure, the first request past **60%** ends with **a reminder**, so the model can save a fact before the summary comes."
+          "text": "A summary keeps what **this conversation** needs, not what a later one will. So the reminder comes at a share of the window **below compaction’s**, and the model can save a fact before the summary comes."
         }
       ],
       "source": "agent/ext/memory/memory.py",
@@ -1802,7 +1805,7 @@
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
-      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` adds the reminder to the end of the first request whose size reaches `at` times the window (0.6 in the figure).",
+      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. The other two are hooks, code the runtime runs on each request before sending it (the next lesson): `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` adds the reminder to the end of the first request whose size reaches the share `at` of the window, 0.6 in the figure.",
       "codeFolds": [
         [
           "if not isinstance(text, str) or not text.strip():",
@@ -8110,6 +8113,7 @@
     "path": "introduction",
     "referenceLabel": "Model requests",
     "example": "uv run python -m examples.01_chat",
+    "exampleAbout": "Sends one message to a real model and prints the raw response body, then what `extract_response` reads out of it: the reply, why the model stopped and the tokens it used.",
     "readingTitle": "From model providers",
     "reading": [
       {

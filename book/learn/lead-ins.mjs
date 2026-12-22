@@ -414,10 +414,9 @@ const LEAD = {
           ["Idempotency key", "the key the caller sends with a request, and the first result", "returns that result"],
           ["Dedupe table", "the ID of each request it ran, saved with the work", "finds the ID and runs nothing"],
           ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
-        note: "Stripe keeps each key’s first result, 500 errors included, for at least 24 hours. "
-          + "[Durable Execution](#/lesson/durable/0) keeps such a table for messages sent to an agent: one sent "
-          + "again under a message ID it has seen starts no second run. The chapter, under Go deeper, writes the "
-          + "third way out in SQL.",
+        note: "Stripe’s API accepts an idempotency key with every request that writes. [Durable Execution](#/lesson/durable/0) "
+          + "keeps a dedupe table: its journal admits each `request_id` once, so a message sent again starts no "
+          + "second run. The chapter, under Go deeper, writes the third way out in SQL.",
       },
     ],
   },
@@ -477,10 +476,11 @@ const LEAD = {
           { from: [2, 1], to: [2, 0], there: "load" }]),
       },
     ],
-    // What examples/06_session.py prints when its second run stops after the tool has answered.
+    // What examples/06_session.py prints when its second run, "Add 3 to the previous result.", stops after the
+    // tool has answered: the scripted request after the result fails once.
     after: [
-      { text: "examples/06_session.py plays this with an add tool. Its second run is made to fail after add returns "
-          + "8; resumed, it answers **8** in **1 model request**, not calling add again." },
+      { text: "examples/06_session.py asks for 2 + 3, then 3 more. The second run fails after the add tool returns "
+          + "**8**; resumed, it answers 8 in **1 model request**, not calling add again." },
     ],
   },
   branches: {
@@ -591,15 +591,20 @@ const LEAD = {
       // and why a summary matters here, which that stage answers by saving the fact first.
       { text: "**Context** builds each request from Session and the saved facts. In a long conversation, a summary "
           + "replaces older **turns** (your message and its answer) and can drop a fact." },
+      // The two marks the figure's last stage passes, as examples/73_memory_flush.py sets them: the reminder at 0.6
+      // of the window (flush_reminder's `at`), and compaction at the Agent's default, 0.8.
+      { text: "In the figure’s last stage, the first request past **60%** of the window ends with a **reminder** to save facts; "
+          + "before one passes **80%**, the default, older turns become a summary." },
     ],
     after: [
       {
         title: "Memory has a cost",
         sub: "Why it stays short",
-        // Each request lists the facts as they stood when its conversation began (agent/ext/memory/memory.py
-        // `_listing`), so a forget shows from the next conversation on, as examples/14_memory.py prints.
-        text: "Every saved fact is sent with **every request**. Once the model calls **forget** on a fact, it stays "
-          + "listed to the end of that conversation; the next one starts without it.",
+        // Each request lists the facts as they stood before the messages it carries (agent/ext/memory/memory.py
+        // `_listing`): a forget shows once a summary has replaced its call or a new conversation starts, as
+        // examples/14_memory.py prints for the second.
+        text: "Every saved fact is sent with **every request**. A fact the model **forgets** stays listed until a "
+          + "summary replaces the forget call or the conversation ends.",
       },
     ],
   },
@@ -1604,9 +1609,10 @@ const LEAD = {
     ],
     after: [
       // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
-      // itself for kept turns, less than the run's one turn, so unlike the figure's request the marker keeps no turn.
-      { text: "In examples/07_observe.py the window is so small that the marker keeps no turn. The session goes "
-          + "from **7 entries** to **8**, and the next request is **1 message**, the summary." },
+      // itself for kept turns, less than the run's one turn, so unlike the figure's request the summary replaces
+      // every turn (agent/context/compaction.py `split_point`: an answered conversation is summarized entirely).
+      { text: "In examples/07_observe.py the window is so small that the summary replaces every turn. The session "
+          + "goes from **7 entries** to **8**; the next request is **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.
@@ -1636,7 +1642,7 @@ const LEAD = {
           ["only gained messages", "adds the summary, and sends the new messages whole"],
           ["changed or lost a message the summary read", "discards the summary"],
           ["stored another summary", "discards this one, since the newer one already stands"]),
-        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves a **receipt** with each summary it adds, a record that the summary went in, so a restart never adds it twice.",
+        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves a **record** with each summary it adds, in the same transaction, so a restart never adds it twice.",
       },
     ],
   },
