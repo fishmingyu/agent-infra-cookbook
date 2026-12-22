@@ -10,7 +10,7 @@ import test from "node:test";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { FRAME_MS, MOTION, motionPlan, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
+import { FRAME_MS, MOTION, motionPlan, routeAround, spotAt, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
 
@@ -85,6 +85,66 @@ test("cause before effect: a transfer leaves once its source has changed and lan
     if (plan.evidence) assert.ok(plan.end <= plan.evidence, `${id} ${after.position}`);
   }
   assert.ok(moves > 25, moves);
+});
+
+test("what a pill causes besides its target waits for it: Swarm's parent, MCP's cached list, A2A's spawn", () => {
+  for (const [id, caption, key] of [["swarm", "Every clerk has stopped", "parent-wait"],
+    ["mcp-loading", "The model calls **find_receipt(41)**", "lazy-cached"],
+    ["remote-agents", "The client sends the question", "parent-spawn"],
+    ["remote-agents", "The client sends the question", "parent-wait"]]) {
+    const step = steps.find(each => each.id === id && each.after.caption.startsWith(caption));
+    assert.ok(step.after.then.includes(key), `${id} ${key}`);
+    const plan = motionPlan(step.before, step.after, step.diagram, "play");
+    assert.ok(plan.moments[key] >= Math.max(...plan.transfers.map(move => move.land)), `${id} ${key}`);
+  }
+});
+
+// A pill's place, as the motion module takes it: a box around its middle.
+const pillAt = ([x, y], { width, height }) => ({ left: x - width / 2, top: y - height / 2, right: x + width / 2,
+  bottom: y + height / 2 });
+const meet = (a, b, gap = 0) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap
+  && b.top < a.bottom + gap;
+
+test("a pill opens over its source and lands at its target's edge, beside words, never over them", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: -400, top: -400, right: 800, bottom: 800 };
+  // A source cell whose middle holds another cell's words, as a role's chip under another's: the pill opens on the
+  // cell, but off those words.
+  const cell = { left: 0, top: 0, right: 200, bottom: 60 }, words = { left: 60, top: 20, right: 140, bottom: 40 };
+  const opens = spotAt([100, 30], cell, size, [words], bounds);
+  assert.ok(!meet(pillAt(opens, size), words, 2), `${opens}`);
+  assert.ok(meet(pillAt(opens, size), cell, 6), `${opens}`);
+  // Coming from the left to a target whose words start at its left edge, it lands at that edge, before the words, on
+  // a way clear of them.
+  const target = { left: 300, top: 0, right: 500, bottom: 30 }, name = { left: 304, top: 6, right: 380, bottom: 24 };
+  const lands = spotAt([300, 15], target, size, [name], bounds, { from: [100, 15], keep: [name] });
+  const pill = pillAt(lands, size);
+  assert.ok(!meet(pill, name, 2) && pill.right <= name.left, `${lands}`);
+  assert.ok(meet(pill, target, 6), `${lands}`);
+});
+
+test("a pill by right angles goes round another's place by the gaps, and lands on its target's facing edge", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  // Its own column on the left, the target in the column on the right, and a third place standing between them.
+  const places = [{ left: 0, top: 0, right: 180, bottom: 400 }, { left: 420, top: 0, right: 600, bottom: 400 }];
+  const wall = { left: 200, top: 0, right: 400, bottom: 300 };
+  const target = { left: 440, top: 200, right: 580, bottom: 240 };
+  const way = routeAround([90, 40], { box: target, edge: "top", ideal: [510, 200], home: 1 }, size,
+    { places, others: [wall], bounds });
+  assert.deepEqual(way[0], [90, 40]);
+  assert.equal(way.at(-1)[1], 200);
+  for (let i = 1; i < way.length; i++) {
+    const [[x0, y0], [x1, y1]] = [way[i - 1], way[i]];
+    assert.ok(x0 === x1 || y0 === y1, `a slanted leg: ${way[i - 1]} → ${way[i]}`);
+    for (let share = 0; share <= 1; share += 0.05) {
+      const pill = pillAt([x0 + (x1 - x0) * share, y0 + (y1 - y0) * share], size);
+      assert.ok(!meet(pill, { left: 204, top: 4, right: 396, bottom: 296 }), `over the other place: ${way}`);
+    }
+  }
+  // Where it may, it crosses a line of words at its end, and with no way round it, still lands.
+  const row = { box: { left: 0, top: 100, right: 180, bottom: 120 }, toll: 60 };
+  const through = routeAround([90, 40], { box: { left: 0, top: 200, right: 180, bottom: 240 }, edge: "top",
+    ideal: [90, 200], home: 0 }, size, { words: [row], places: [places[0]], bounds: { ...bounds, right: 180 } });
+  assert.equal(through.at(-1)[1], 200);
 });
 
 test("in a figure that grows, a new end's line is drawn from its parent and the end stands as the line reaches it", () => {
@@ -524,6 +584,20 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const batchAt = offsets("memory")[1] - 1;
   const batch = flowMotionPlan("memory", batchAt - 1, batchAt);
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
+});
+
+test("a flow figure's thing that emerges opens on its own ground, and a line two things share stays still", () => {
+  const source = read("flow-motion.mjs");
+  // It opens whole from its middle out where it sets off, as a lesson diagram's pill does, its clip past its edges so
+  // its shadow shows; its ground is laid after its change of look, whose colors it holds until it lands.
+  assert.match(source, /const SHUT = \{ clipPath: "inset\(-24px 50%\)" \},/);
+  assert.match(source, /OPEN = \{ clipPath: "inset\(-24px -24px\)" \};/);
+  assert.match(source, /\{ transform: was\.transform, opacity, \.\.\.SHUT, offset: 0, easing: MOTION\.fadeEase \}/);
+  const look = source.indexOf('} else if (kind === "look") restyle(node, was, moment);');
+  assert.ok(look > 0 && source.indexOf("if (TRAVELS.has(kind)) fly(node, depart, duration);") > look);
+  // A thing that leaves where one appears with every word of it in place stays under that one until it has faded in.
+  assert.match(source, /\{ delay: kept\(ghost, moment, appearing\), finish: \(\) => ghost\.remove\(\) \}/);
+  assert.match(source, /MOTION\.fade, \{ delay: kept\(node, moment, appearing\) \}/);
 });
 
 test("a seek in a flow figure, backwards or across frames, sends nothing traveling and settles at once", () => {

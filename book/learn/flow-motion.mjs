@@ -8,6 +8,8 @@
 import { FLYING, LANDS, MOTION, motionRunner, travelFor } from "./figure-motion.mjs";
 
 const TRAVELS = new Set(["travel", "emerge", "carry"]);
+// A thing that sets off from where it was not shown opens from its middle out (enter).
+const SHUT = { clipPath: "inset(-24px 50%)" }, OPEN = { clipPath: "inset(-24px -24px)" };
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 // The parts that hold a point, the innermost first. A line ends on a part's edge, so an edge counts as inside.
 const holders = (boxes, [x, y]) => boxes
@@ -460,10 +462,29 @@ export function mountFlowMotion(root) {
     }
   }
 
+  // The words of a thing, each where its letters stand.
+  const wordsAt = node => inside(node).filter(each => !each.childElementCount && each.textContent.trim())
+    .map(each => {
+      const range = document.createRange();
+      range.selectNodeContents(each);
+      return { text: each.textContent.trim(), box: range.getBoundingClientRect() };
+    });
+  const over = (a, b) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
+  // When the thing that appears in a leaving thing's place holds every word of it just where it stands, the leaving
+  // one stays under it until it has faded in, and only then fades out: those words stand still, and none shows twice.
+  const kept = (node, moment, appearing) => {
+    const words = wordsAt(node);
+    const under = words.length && appearing.find(({ node: other, moment: at }) => at === moment
+      && words.every(word => wordsAt(other).some(each => each.text === word.text && over(each.box, word.box))));
+    return under ? moment + MOTION.fade : moment;
+  };
+
   function enter(plan, snapshot) {
     if (reduced.matches || plan.mode === "settle") return 0;
     // What a frame changes at its start waits with it while the view glides to it (deferPlan).
     const wait = plan.wait ?? 0;
+    const appearing = Object.entries(plan.things).filter(([, item]) => item.kind === "appear")
+      .map(([key, item]) => ({ node: things.get(key), moment: item.moment }));
     for (const [key, node] of things) {
       const was = snapshot.things.get(key), item = plan.things[key];
       const style = getComputedStyle(node);
@@ -477,7 +498,6 @@ export function mountFlowMotion(root) {
         continue;
       }
       const { kind, depart = 0, land = 0, moment, duration = MOTION.travel } = item;
-      if (kind === "travel" || kind === "emerge" || kind === "carry") fly(node, depart, duration);
       if (kind === "travel" || kind === "glide") {
         const glide = kind === "travel" ? { to, duration, easing: MOTION.flightEase, delay: depart }
           : { to, duration: MOTION.grow, easing: MOTION.ease, delay: 0 };
@@ -488,11 +508,13 @@ export function mountFlowMotion(root) {
           animate(node, [{ opacity: was.opacity }, { opacity }], MOTION.fade, { delay: wait });
         }
       } else if (kind === "emerge") {
-        // It fades in where it starts, travels, and takes its new look as it lands.
+        // It opens whole from its middle out where it starts, on its own ground (fly), so the words it stands over
+        // never show through it, as a lesson diagram's pill does; travels; and takes its new look as it lands. Its
+        // clip reaches past its edges, so its shadow shows.
         animate(node, [
-          { transform: was.transform, opacity: 0, offset: 0, easing: MOTION.fadeEase },
-          { transform: between(was.transform, to, 0.05), opacity, offset: 0.14, easing: MOTION.flightEase },
-          { transform: to, opacity, offset: 1 },
+          { transform: was.transform, opacity, ...SHUT, offset: 0, easing: MOTION.fadeEase },
+          { transform: between(was.transform, to, 0.05), opacity, ...OPEN, offset: 0.14, easing: MOTION.flightEase },
+          { transform: to, opacity, ...OPEN, offset: 1 },
         ], duration, { delay: depart, easing: "linear" });
         if (item.look) restyle(node, was, land, { emerging: true });
       } else if (kind === "carry") {
@@ -508,12 +530,16 @@ export function mountFlowMotion(root) {
         // It fades out where it stood, as it looked.
         if (was.className === node.className && was.cssText === node.style.cssText) {
           animate(node, [{ transform: was.transform, opacity: was.opacity }, { transform: was.transform, opacity: 0 }],
-            MOTION.fade, { delay: moment });
+            MOTION.fade, { delay: kept(node, moment, appearing) });
         } else {
           const ghost = ghostOf(node, was);
-          animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade, { delay: moment, finish: () => ghost.remove() });
+          animate(ghost, [{ opacity: was.opacity }, { opacity: 0 }], MOTION.fade,
+            { delay: kept(ghost, moment, appearing), finish: () => ghost.remove() });
         }
       } else if (kind === "look") restyle(node, was, moment);
+      // On its way it stands on its own ground, set after its change of look so that look's colors, held until it
+      // lands, never take the ground from under it.
+      if (TRAVELS.has(kind)) fly(node, depart, duration);
     }
 
     // The parts, lines and gates: each changes at its part's or its line's moment.
