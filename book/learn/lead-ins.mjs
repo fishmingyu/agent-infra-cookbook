@@ -844,20 +844,21 @@ const LEAD = {
       },
     ],
   },
-  // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps fixed before the
+  // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps set before the
   // run (examples/18_planning.py), then, after its figure, the model's own in plan mode (the terms block before the flow).
-  // What a revision does is said before the figure's Refresh stage plays one (Plan.revise).
+  // What a revision does is said before the figure's Refresh stage plays one (Plan.revise), and so is the word its
+  // Pending cell shows.
   planning: {
     before: [
       {
         title: "A plan of checked steps",
-        text: "A plan here is a list of **tool steps** fixed by the app, each naming the steps it needs and the "
-          + "**check** its result must pass.",
+        text: "A plan here is a list of **tool steps** the app sets before the run, each naming the steps it needs "
+          + "and the **check** its result must pass.",
       },
       {
         title: "A revision resets what needs it",
-        text: "The model asks to run a step, or to **revise** one with new arguments. A revision resets that step, "
-          + "and every step that needs it, to **pending**.",
+        text: "The model asks to run a step, or to **revise** one with new arguments. A revision sends that step, "
+          + "and every step that needs it, back to **pending**, waiting to run.",
       },
     ],
   },
@@ -971,22 +972,25 @@ const LEAD = {
       },
     ],
   },
-  // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event and the clock ticks,
-  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes
-  // to the app. What woke a turn is a notice, a word the terms under the figure define. The parts are those of
+  // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event, AlwaysOn holds what
+  // waits and ticks by its own clock, then stores what woke the agent in the Session itself
+  // (agent/ext/long_running/always_on.py, AlwaysOn._run) and runs one turn; the agent works on that Session, and each
+  // turn's answer goes to the app. The clock is drawn in AlwaysOn, where the code keeps it (`every`, `clock`): with a
+  // part of its own, AlwaysOn would have four neighbors, and no block of two rows can join them all without a wire
+  // crossing a part. What woke a turn is a notice, a word the terms under the figure define. The parts are those of
   // Anthropic's "Building always-on agents"; the note over the table of its parts names the article.
   "always-on": {
     before: [
       {
         title: "What an always-on agent is made of",
         sub: "Here, a report assistant that files receipts with no one typing",
-        text: "Nothing runs until a **webhook**, a **finished child** or the hourly tick wakes it. Then **AlwaysOn** "
-          + "runs one **turn**, a run of the agent from that wake to its answer, on one Session.",
-        figure: map([[0, 1, outside("Webhook, child")], [1, 0, outside("Clock")], [1, 1, part("interface", "AlwaysOn")],
-          [2, 0, outside("App")], [2, 1, part("loop", "Agent")], [3, 1, part("session", "Session")]],
-        [{ from: [0, 1], to: [1, 1], there: "put()" }, { from: [1, 0], to: [1, 1], there: "tick, hourly" },
-          { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "what woke it", back: "history" },
-          { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
+        text: "**AlwaysOn**, the runtime’s runner, sleeps until a **webhook**, a **finished child** or its hourly tick "
+          + "wakes it. Then it runs one **turn** of the agent, from that wake to its answer.",
+        figure: map([[0, 0, outside("Webhook, child")], [1, 0, part("interface", "AlwaysOn")],
+          [2, 0, part("loop", "Agent")], [3, 0, outside("App")], [2, 1, part("session", "Session")]],
+        [{ from: [0, 0], to: [1, 0], there: "put()" }, { from: [1, 0], to: [2, 0], there: "one turn" },
+          { from: [1, 0], to: [2, 1], there: "what woke it" }, { from: [2, 0], to: [2, 1], there: "history", back: "" },
+          { from: [2, 0], to: [3, 0], there: "answer, on_run" }], { gap: 100 }),
       },
     ],
     // After the idea to keep: the parts Anthropic's article names, each against where it is in this runtime, with the
@@ -1002,7 +1006,7 @@ const LEAD = {
         figure: table(["The article’s part", "In this runtime", "What it lacks"],
           ["Event queue: where every source sends its events",
             "the events waiting in AlwaysOn: `put()` adds one, and a turn takes all that wait, up to 20",
-            "a durable table: a waiting event is lost with the process, and one put twice runs twice"],
+            "a durable table: a waiting event is lost with the process, and an event put twice is queued twice"],
           ["One reader: one at a time per queue", "the turn lock: AlwaysOn runs one turn at a time",
             "nothing: the turn lock is that one reader"],
           ["Timers: schedules and follow-ups", "the schedule: a tick every hour by AlwaysOn’s clock",
@@ -1363,8 +1367,8 @@ const LEAD = {
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
-        note: "One task’s spans form a **trace**. Each span is saved **before** its work starts, so a crash leaves it "
-          + "open.",
+        note: "One task’s spans form a **trace**. Each span is saved in the **trace journal**, a SQLite file another "
+          + "process can open, **before** its work starts, so a crash leaves it open.",
       },
       // The figure's host recovers the child's input before a new process runs it: both words are said here first.
       {
