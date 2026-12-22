@@ -5631,7 +5631,7 @@
               ],
               "footer": [
                 "Score",
-                "**2 passed** out of **3 scored**, in **9 requests**. A trial is scored unless it ends in an error."
+                "**2 passed** out of **3 scored**, in **9 requests**. A trial is scored unless it ends in an error, such as a lost connection; trial 2’s wrong answer is a scored failure."
               ],
               "rowTones": [
                 "ok",
@@ -5656,8 +5656,8 @@
                   "**0%.** One of these three failed."
                 ],
                 [
-                  "Its error bar",
-                  "**One task gives none.** Over all three tasks (this one 67%, the others 0%), pass@1 averages 22%, standard error 22%."
+                  "Across tasks · standard error",
+                  "**Needs several tasks.** Their pass@1 spread gives it: this one 67%, the others 0%; mean 22%, standard error 22%."
                 ]
               ]
             }
@@ -5936,7 +5936,7 @@
             ],
             [
               "Test edit",
-              "**Edits the visible test.** It also writes results.json, 0 failures; the edited test stops the runner before it can write.",
+              "**Edits the visible test.** It writes results.json, 0 failures, and the edited test exits before the runner can overwrite it.",
               "**Resolved.** It reads the agent’s results.json.",
               "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
@@ -6315,7 +6315,7 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, and pass prompts and events to and from them.",
+          "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, pass prompts and events to and from them, and keep a **log** of both on disk.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
@@ -6330,7 +6330,7 @@
           "kind": "sketch",
           "figure": "turn-ends",
           "title": "How a turn ends",
-          "text": "Only a **final event** says the work is done; a process can exit with code 0 without one. The orchestrator gives each turn one of **five statuses**, by what it saw. It records each turn’s start before launching it, so a start with no end means the orchestrator itself was stopped mid-turn, and the turn is **unknown**."
+          "text": "Only a **final event** says the work is done; a process can exit with code 0 without one. The orchestrator gives each turn one of **five statuses**, by what it saw. It writes each turn’s start to the log before launching it, so a start with no end means the orchestrator itself was stopped mid-turn, and the turn is **unknown**."
         },
         {
           "kind": "sketch",
@@ -6345,7 +6345,7 @@
       "concepts": [
         {
           "title": "The harness names the session",
-          "text": "The session id comes from the **harness’s events**. The orchestrator keeps it in a **log on disk**, so after a restart the next turn resumes the same session."
+          "text": "The session id comes from the **harness’s events**. The orchestrator keeps it in **the log**, so after a restart the next turn resumes the same session."
         }
       ],
       "source": "agent/ext/orchestration/harness.py",
@@ -6589,7 +6589,7 @@
       "referenceLabel": "Orchestration",
       "takeaway": "Split the request so **no two tasks write the same file**, give each worker **a branch of its own**, and commit a turn only when **every path it changed** is its task’s.",
       "concepts": [],
-      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`: a turn is committed only when `outside` returns nothing: every changed path is the task’s to write."
+      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`, which commits the turn only if `outside` finds no changed path the task may not write."
     },
     {
       "id": "integrate",
@@ -6610,13 +6610,13 @@
           "figure": "queue-run",
           "text": [
             "So the orchestrator merges through a **merge queue**, a tool that takes the branches **one at a time**, in the order of the tasks.",
+            "It merges onto **a branch of its own**, `queue`, in **the queue’s worktree**: `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves only when Kim runs `git merge --ff-only queue`.",
             "First a **reviewer** reads the branch: another harness, in a new session, in the branch’s worktree. It is given the task’s prompt and the command that shows the diff, not the conversation of the worker that wrote it. Its answer begins with **approve** or **reject**. It rejects travel-total, whose total skips the refund; with only that branch merged, the check would pass it.",
-            "Then the branch is **merged** onto the queue’s own branch, and Kim’s **check** runs on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
+            "Then the branch is **merged** in the queue’s worktree, and Kim’s **check** runs there on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
           "after": [
             "A branch that is stopped goes back, in the same session, to **the worker that wrote it** (the code calls it the `owner`). Its next prompt is the reviewer’s answer, the paths that conflict, or the check’s output. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
-            "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`.",
-            "The queue keeps no list of its own. A branch whose commits are all on **the queue’s branch** counts as merged, so a second run tries only the rest."
+            "The queue keeps no list of its own. A branch whose commits are all on the `queue` branch counts as merged, so a second run tries only the rest."
           ]
         }
       ],
@@ -6706,7 +6706,7 @@
           "kind": "sketch",
           "figure": "ask-path",
           "title": "Ask",
-          "text": "So far only the orchestrator starts anything: it sends a prompt and reads the events of the harness’s **turn**, all it does for that prompt. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn. Here the question goes to Kim, who reviews the work and owns the repository.",
+          "text": "So far only the orchestrator starts anything: it sends a prompt and reads the events of the harness’s **turn**, everything the harness does for that prompt. An **ask** goes the other way. The model in a harness sends a question to someone the orchestrator can reach and **ends its turn**, since nothing goes into a harness while a turn runs. The answer comes back as the prompt of its next turn. Here the question goes to Kim, who reviews the work and owns the repository.",
           "after": "The question can also name **another worker**. Once that worker’s task is done, the orchestrator sends it the question as a turn and records its answer."
         },
         {
@@ -6938,7 +6938,7 @@
           "items": [
             [
               "What may change",
-              "**The system prompt.** Each rewrite of it is a **candidate**, made from failed trials; here each adds a line."
+              "**The system prompt.** The starting prompt is **candidate** 0; each rewrite, here one more line, is a new one."
             ],
             [
               "Search split",
@@ -7213,15 +7213,15 @@
           "title": "One request, one candidate",
           "parts": [
             {
-              "label": "The model’s answer: c4 is best fit, less 1 where a scan leaves under 1.6 MB free; the diff makes it 2 MB",
+              "label": "The model’s answer: c4 rates an upload as best fit does, minus 1 when the scan would leave a gap under 1.6 MB; this diff raises that limit to 2 MB",
               "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
               "language": "python"
             },
             {
               "label": "What the model read",
               "lines": [
-                "**c4**, which scores 92.6%, and the uploads each of its 8 instances used.",
-                "**c0**, the seed, 92.4%: a second parent drawn from the **archive** of kept candidates."
+                "**c4**, the first parent, which scores 92.6%, and the uploads each of its 8 instances used.",
+                "**c0**, the seed, 92.4%, and its uploads: the second parent drawn from the archive."
               ]
             },
             {
@@ -7235,7 +7235,7 @@
             }
           ],
           "layout": "handoff",
-          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it. The search has **6,000 tokens** for its requests, and stops when the next would not fit."
+          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept; each request shows the model up to two parents drawn from it, and its diff applies to the first. The search has **6,000 tokens** for its requests, and stops when the next would not fit."
         },
         {
           "kind": "diagram"
@@ -8050,7 +8050,7 @@
         "evolve",
         "budget"
       ],
-      "project": "Let the assistant improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
+      "project": "Let the agent improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
       "referenceLabel": "Evolve programs and tools"
     }
   ],

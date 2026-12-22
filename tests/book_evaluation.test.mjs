@@ -57,7 +57,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const table = resource("eval", "Trial results");
   assert.deepEqual(table.rows.map(([trial, , result]) => [trial, plain(result)]),
     [["1", "Passed"], ["2", "Failed"], ["3", "Passed"]]);
-  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests. A trial is scored unless it ends in an error.`);
+  // An error is told apart from trial 2's wrong answer where the footer says what is scored.
+  assert.equal(plain(table.footer[1]), `2 passed out of 3 scored, in ${requests} requests. A trial is scored unless `
+    + "it ends in an error, such as a lost connection; trial 2’s wrong answer is a scored failure.");
   const scores = resource("eval", "What the scores tell you");
   assert.match(term(scores, "One trial · pass@1"), /^About 67%\. 2 of 3 scored trials pass\.$/);
   assert.match(term(scores, "Any of 3 · pass@3"), /^100%/);
@@ -84,13 +86,14 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.match(notes["A run at its limit"], new RegExp("^add-nested-tight is the same sum with two model requests "
     + "allowed\\. All three of its trials use both without an answer, which the report counts as out of turns"));
   assert.ok(out.includes("not passed, by trace: wrong result 3, out of turns 3, unscored 1"));
-  // The error bar the page names is the one the report prints over the three tasks.
+  // The standard error the page names is the one the report prints over the three tasks.
   assert.ok(out.includes("standard error of pass@1, clustered by task: 0.22"));
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // It names this task's rate, 67%, beside the other two's, 0% each, which the mean is taken over.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. Over all three tasks \(this one `
-    + String.raw`67%, the others 0%\), pass@1 averages 22%, standard error 22%\.$`));
+  // It is taken across tasks, so the page says it needs several before it gives the numbers.
+  assert.match(term(scores, "Across tasks · standard error"), new RegExp(String.raw`^Needs several tasks\. `
+    + String.raw`Their pass@1 spread gives it: this one 67%, the others 0%; mean 22%, standard error 22%\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -275,8 +278,8 @@ test("Final State names its words before its figure, and its table and Run trace
   const trust = checklist.figure.match(/How many trials, and what interval\?<\/th><td[^>]*><span>([^<]+)<\/span>/)[1];
   const dash = (text) => text.replace(" to ", "–");
   assert.equal(level, "95%");
-  assert.ok(trust.endsWith(`passed 6 of 6, on only two tasks: its ${level} interval is ${dash(clustered)} `
-    + `counting each task once, ${dash(independent)} if the six trials were independent.`), trust);
+  assert.ok(trust.endsWith(`passed 6 of 6, but on two tasks. Counted by task, its ${level} interval is `
+    + `${dash(clustered)}; only if the six trials were independent is it ${dash(independent)}.`), trust);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");
   const markup = lessonResourcesMarkup(lesson("final-state"));
