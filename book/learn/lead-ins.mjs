@@ -396,7 +396,7 @@ const LEAD = {
         title: "Sent again, run twice",
         sub: "A failed request may still have run",
         text: "A request with **no answer in time** may still have run on the server. Sending it again is safe only "
-          + "when it is **idempotent**, when two runs leave what one did.",
+          + "when it is **idempotent**, when running it a second time changes nothing.",
         figure: table(["Sent twice", "The second run leaves", "Who sends it again"],
           ["A model request", "a second answer, and nothing else changed", "this client, at most twice"],
           ["A tool that writes", "a second order, payment or email", "the model, or a run restarted after a crash, may call it again"]),
@@ -1561,7 +1561,7 @@ const LEAD = {
       // What examples/07_observe.py prints after it compacts a short run. Its window, 800 tokens, keeps a quarter of
       // itself for kept turns, less than the run's one turn, so unlike the figure's request it keeps no turn.
       { text: "In examples/07_observe.py the session holds **7 entries**, then **8** once compacted. Its window "
-          + "cannot keep even its one turn, so the next request is **1 message**, the summary." },
+          + "is too small to keep its one turn, so the next request is **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.

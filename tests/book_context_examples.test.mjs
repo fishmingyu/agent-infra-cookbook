@@ -156,7 +156,7 @@ test("Context compaction names what examples/07_observe.py prints: every entry k
     // Its window is too small to keep the run's one turn, unlike the figure's request, which keeps its newest turns;
     // the sentence says that even that turn is summarized, so the one message sent does not contradict the figure.
     assert.equal(said.text, `In examples/07_observe.py the session holds **${before} entries**, then **${after}** ` +
-      `once compacted. Its window cannot keep even its one turn, so the next request is **${sent} message**, ` +
+      `once compacted. Its window is too small to keep its one turn, so the next request is **${sent} message**, ` +
       `the summary.`);
     assert.match(read("examples/07_observe.py"), /context_window=800\)/);
     // The figure does what the example does: the session gains the summary, and the request carries it instead.
@@ -220,16 +220,27 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // The compacting conversation asks for its summary in the prefix form, as the page says.
     assert.match(read("examples/55_prompt_cache.py"),
       /"A conversation that compacts", compact_at=[\d.]+, summarize_with_prefix=True/);
-    // The note under the rows says so, after the rows it explains: which requests are drawn, and the prefix form.
+    // How requests are counted comes before the rows; the note under them says why the third starts at its summary
+    // request, what that request resends, and that the prefix form is an option.
     const [drawn] = lesson("caching").resources;
     assert.ok(groups.length === 3 && drawn.note.includes("summarize_with_prefix"));
     assert.ok(!drawn.text.join(" ").includes("summarize_with_prefix"));
     for (const requests of Object.values(conversations))
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
-    assert.match(drawn.note, new RegExp("^Each question takes two requests, one that calls a tool and one that " +
-      "answers, so each conversation sends six\\. The rows draw the first two or three\\. The third conversation " +
-      "begins as the first, so its rows start at its summary request, sent after request 4\\. The summary request " +
-      "is request 4 cut where the summarized part ends, plus the instruction"));
+    assert.match(drawn.text[1], new RegExp("in three conversations\\. Each question takes two requests, one that " +
+      "calls a tool and one that answers, so each conversation sends six; the rows draw the first two or three\\. "));
+    assert.ok(!drawn.note.includes("Each question takes two requests"));
+    assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
+      ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
+    assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the same as the first " +
+      "conversation’s, so its rows start with the summary request it sends after request 4\\. That request resends " +
+      "request 4 up to the end of the first question’s answer, the part the summary replaces, then adds the " +
+      "instruction to summarize it\\. Everything before the instruction is read from the cache\\."));
+    // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.
+    const summaryParts = segmentsOf("A conversation that compacts", "Summary request").map(([, , tone]) => tone);
+    assert.deepEqual(summaryParts.slice(2), ["user cached", "assistant cached", "tool cached", "assistant cached", "user"]);
+    assert.deepEqual(segmentsOf("A conversation that compacts", "Request 5").slice(2, 4).map(([, , tone]) => tone),
+      ["summary", "user"]);
     // The segment the note calls the instruction is named so on the Summary request's bar.
     assert.equal(segmentsOf("A conversation that compacts", "Summary request").at(-1)[0], "instruction");
     assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);

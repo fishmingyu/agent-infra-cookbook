@@ -1655,7 +1655,7 @@ const facts = {
         { caption: "Tools saves the fact to Memory.",
           active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], fact2: { show: true, is: "is-new" } },
         // The reminder was part of one request: the next is built from Session, which never held it.
-        { caption: "Session keeps the call and its result, but not the reminder.",
+        { caption: "Context, reloaded from Session, has the call and result but no reminder.",
           active: ["tools", "return", "loop", "keep", "session", "load", "context", "detailLater"], fact2: { is: "" },
           reminder: { show: false }, call3: { show: true, is: "is-new" }, result3: { show: true, is: "is-new" } },
         { caption: "Part 5 would pass 80%, so older turns become a summary.",

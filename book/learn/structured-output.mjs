@@ -73,7 +73,7 @@ function waysMarkup() {
   return `<div class="lead-figure so-ways">${sides(
     ["Constrained decoding", way([part("tools", "Tools"), "idle"],
       [`${outside("Model")}<small>filters tokens</small>`, "on"])],
-    ["Answer via a tool call", way([`${part("tools", "Tools")}<small>validates the call</small>`, "on"],
+    ["Answer via a tool call (Claude Code)", way([`${part("tools", "Tools")}<small>validates the call</small>`, "on"],
       [outside("Model")], [{ from: [0, 0], to: [1, 0], there: "tool call", back: "error" }])])}</div>`;
 }
 
@@ -468,8 +468,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes (strict mode), in Claude Code by checking a tool
-          call, and in this runtime by checking every answer</p></div>
+        <p class="so-subtitle">At the provider as the model writes (strict mode), or by checking a tool call, as
+          Claude Code does; this runtime also checks every answer, as the last section shows</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">

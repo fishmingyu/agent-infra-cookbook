@@ -236,11 +236,11 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   // titles; strict mode is said to be asked for by the request and enforced by the provider. The tool call is said
   // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
   // The runtime's own check, In this cookbook, comes last, so the Code card that shows parse_output follows it; the
-  // line under the map's heading names it as the third place.
+  // line under the map's heading names the two ways the map draws, then points to that check.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes (strict mode), in Claude Code by checking a tool call, "
-    + "and in this runtime by checking every answer"));
+  assert.ok(ways.includes("At the provider as the model writes (strict mode), or by checking a tool call, as Claude "
+    + "Code does; this runtime also checks every answer, as the last section shows"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
   assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));
@@ -256,7 +256,7 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
   const [decoding, tool] = ways.split('class="sf-side"').slice(1);
-  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call</h4>"));
+  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call (Claude Code)</h4>"));
   for (const title of ["Constrained decoding", "Answer via a tool call"])
     assert.ok(markup.includes(`-title">${title}</h2>`), `${title} is a section below`);
   const spots = (side) => [...side.matchAll(/class="sf-spot( is-\w+)?"[^>]*>(?:<span class="sf-part[^"]*">(?:<svg[^]*?<\/svg>)?([^<]+)<\/span>)(?:<small>([^<]+)<\/small>)?/g)]
