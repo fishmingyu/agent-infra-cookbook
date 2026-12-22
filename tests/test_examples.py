@@ -414,20 +414,20 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                      'approved: order-41, by kim\n'
                      'paused: order-99 waits for a decision; attempts: order-41 1, order-99 0\n'
                      'orders recorded: order-41\n'),
-    ('22_coordination', "ada  claim_task intro: at revision 0, now 1\nada  write_draft report.md: in ada's own folder\n"
+    ('22_coordination', "lea  claim_task intro: at revision 0, now 1\nlea  write_draft report.md: in lea's own folder\n"
                         "bo   claim_task appendix: at revision 0, now 1\nbo   write_draft report.md: in bo's own folder\n"
-                        'ada  publish_task intro from report revision 0: report now at revision 1\n'
+                        'lea  publish_task intro from report revision 0: report now at revision 1\n'
                         'bo   publish_task appendix from report revision 0: refused: artifact conflict: read the '
                         'newer revision with read_artifact and merge it\n'
                         'task states: intro completed, appendix running\n'
                         'bo   read_artifact report: revision 1: Introduction: July spending by category.\n'
                         'bo   publish_task appendix from report revision 1: report now at revision 2\n'
-                        'bo   send_mail ada: mail 1 from bo\n'
+                        'bo   send_mail lea: mail 1 from bo\n'
                         'report, revision 2: Introduction: July spending by category. | Appendix: the July receipts.\n'
                         'task states: intro completed, appendix completed\nisolated drafts: True\n'
-                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'ada  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
-                        'ada  ack_mail 1: mail 1 acknowledged\nada  read_mail: nothing\n'),
+                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'lea  read_mail: mail 1 from bo: I added the appendix to revision 1.\n'
+                        'lea  ack_mail 1: mail 1 acknowledged\nlea  read_mail: nothing\n'),
     ('23_capabilities', 'Sandbox: none; every command needs approval\nRule: ada may use run_command with sh or cat\n'
                         '[1] run_command {"command": "curl example.com"}\n  permissions: refused; asked: no\n'
                         '  -> {"error": {"type": "Refused", "message": "operation exceeds the current capability"}}\n'

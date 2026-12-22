@@ -438,13 +438,15 @@ test("the three control figures are one picture that grows by a control a lesson
   const controls = ["Approval", "Permissions", "Sandbox"];
   assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => controls.filter((name) => has(id, name))),
     [["Approval"], ["Approval", "Permissions"], ["Approval", "Permissions", "Sandbox"]]);
-  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => ["User", "Application"].filter((name) => has(id, name))),
-    [["User"], ["User", "Application"], ["User", "Application"]]);
+  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => ["User", "App"].filter((name) => has(id, name))),
+    [["User"], ["User", "App"], ["User", "App"]]);
   for (const id of ["safety", "capabilities", "sandbox"]) {
     const figure = flowMarkup(id);
     for (const name of ["Loop", "Tools", "project/", "~/.ssh/"]) assert.ok(has(id, name), `${id}: ${name}`);
-    // No code name, no setting, no numbered control, no page of the web and nothing that says "you".
-    assert.ok(!/run_command|needs_approval|principal|rule\(|\(\)|Web Page/.test(figure) && !figure.includes("player-setting"), id);
+    // The tool goes by the name the model calls it, run_command, as every page names it; no other code name, no
+    // setting, no numbered control, no page of the web and nothing that says "you".
+    assert.ok(figure.includes(">run_command<"), id);
+    assert.ok(!/needs_approval|principal|rule\(|\(\)|Web Page/.test(figure) && !figure.includes("player-setting"), id);
     assert.ok(!figure.includes("flow-gate") && figure.includes("flow-timeline"), id);
     assert.deepEqual([...figure.matchAll(/class="flow-wire-name"[^>]*>([^<]+)</g)].map((match) => match[1]),
       ["tool call", "result", "write", "write"], id);

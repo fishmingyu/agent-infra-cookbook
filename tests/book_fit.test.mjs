@@ -819,9 +819,9 @@ test("the sidebar, search's results and the code card's panels fit what they hol
 });
 
 test("code in a figure's row breaks after its bracket, never inside a name", () => {
-  // Programmatic Tools' calls at 390 read "expense(" / "member="ada")", not "member="a" / "da")" (R5-03).
+  // Programmatic Tools' calls at 390 read "expense(" / "member="eli")", not "member="e" / "li")" (R5-03).
   const markup = lessonDiagramMarkup("program");
-  for (const name of ["ada", "bo", "cy"]) assert.ok(markup.includes(`expense(<wbr>member=&quot;${name}&quot;)`), name);
+  for (const name of ["eli", "bo", "cy"]) assert.ok(markup.includes(`expense(<wbr>member=&quot;${name}&quot;)`), name);
   assert.equal(codeBreaks("messages.extend(run_calls(response))"), "messages.<wbr>extend(<wbr>run_calls(<wbr>response))");
 });
 

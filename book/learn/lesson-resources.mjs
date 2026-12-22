@@ -182,8 +182,10 @@ function specimen(block) {
       ${code ? `<pre><code>${colored(code, language)}</code></pre>` : ""}
       ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
   }).join("");
+  // A specimen may open with a sentence that sets up what its parts set side by side, as a list of terms does.
   return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">
-    <h2>${emphasis(block.title)}</h2><div class="resource-parts">${parts}</div></section>`;
+    <h2>${emphasis(block.title)}</h2>${block.text ? `<p>${emphasis(block.text)}</p>` : ""}<div class="resource-parts">${
+    parts}</div></section>`;
 }
 
 // A floor plan seen from above, once per program database: the walls, the printer S and the mail room M, how many of

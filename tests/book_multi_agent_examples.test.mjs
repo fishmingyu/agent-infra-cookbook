@@ -355,19 +355,19 @@ test("the Agent Coordination figure plays examples/22_coordination.py, with the 
     [...Array(stage.frames).keys()].map(frame => ({ stage: stage.name, ...flowState("coordination", s, frame) })));
   const at = name => all.filter(state => state.stage === name).at(-1);
   const metric = (state, key) => state.metrics[key][0];
-  // Ada's draft is published as revision 1 and her task completes; Bo's, from revision 0, is refused and his task stays
+  // Lea's draft is published as revision 1 and her task completes; Bo's, from revision 0, is refused and his task stays
   // running; his merge against revision 1 is published as revision 2 and completes his task.
-  assert.match(printed, /^ada  publish_task intro from report revision 0: report now at revision 1$/m);
-  assert.deepEqual([metric(at("Publish"), "revision"), metric(at("Publish"), "ada")], ["1", "completed"]);
+  assert.match(printed, /^lea  publish_task intro from report revision 0: report now at revision 1$/m);
+  assert.deepEqual([metric(at("Publish"), "revision"), metric(at("Publish"), "lea")], ["1", "completed"]);
   assert.match(printed, /^bo   publish_task appendix from report revision 0: refused: artifact conflict/m);
   assert.match(printed, /^task states: intro completed, appendix running$/m);
   assert.deepEqual([metric(at("Old revision"), "revision"), metric(at("Old revision"), "bo")], ["1", "running, draft kept"]);
   assert.match(printed, /^bo   publish_task appendix from report revision 1: report now at revision 2$/m);
   assert.match(printed, /^task states: intro completed, appendix completed$/m);
   const last = all.at(-1);
-  assert.deepEqual([metric(last, "revision"), metric(last, "ada"), metric(last, "bo")], ["2", "completed", "completed"]);
+  assert.deepEqual([metric(last, "revision"), metric(last, "lea"), metric(last, "bo")], ["2", "completed", "completed"]);
   // Each metric a task takes is a status the board gives a task, or one with a note after it.
-  const statuses = new Set(all.flatMap(state => ["ada", "bo"].map(key => metric(state, key).split(",")[0])));
+  const statuses = new Set(all.flatMap(state => ["lea", "bo"].map(key => metric(state, key).split(",")[0])));
   assert.deepEqual([...statuses].sort(), ["completed", "running"]);
   // The report holds both sections at revision 2, as the figure's last frame does.
   assert.match(printed, /^report, revision 2: Introduction: .+ \| Appendix: .+$/m);

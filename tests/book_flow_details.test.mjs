@@ -276,9 +276,9 @@ test("a line's name stands clear of anything resting on the line: above it, or b
   const names = Object.fromEntries([...markup.matchAll(
     /class="flow-wire-name( is-below)?" data-wire="([^"]+)"[^>]*style="left:[\d.]+px;top:([\d.]+)px">/g)]
     .map(([, below, wire, top]) => [wire, { below: Boolean(below), top: Number(top) }]));
-  // Ada's submit line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's answer (y 250) is the
+  // Lea's submit line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's answer (y 250) is the
   // lower of a pair, so its name stands under it. A pill is about 27px high, so 15px clears half of it.
-  assert.deepEqual(names["ada-submit"], { below: false, top: 72 - 15 });
+  assert.deepEqual(names["lea-submit"], { below: false, top: 72 - 15 });
   assert.deepEqual(names["bo-submit"], { below: false, top: 218 - 15 });
   assert.deepEqual(names["bo-back"], { below: true, top: 250 + 15 });
 });

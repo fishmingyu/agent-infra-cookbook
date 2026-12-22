@@ -54,7 +54,7 @@ test("the proxy checks the host and adds no key: the headers it adds close the c
   assert.match(proxy, /if not domain_allowed\(host, self\.domains\):\n\s+return _reply\(client, 403/);
   const added = [...proxy.matchAll(/b"([A-Z][\w-]+): /g)].map(([, header]) => header);
   assert.deepEqual([...new Set(added)], ["Connection", "Proxy-Authorization"]);
-  assert.ok(lesson.concepts.some((concept) => /end TLS/.test(concept.text) && /which this one does not/.test(concept.text)));
+  assert.ok(lesson.concepts.some((concept) => /decrypt the request/.test(concept.text) && /which this one does not/.test(concept.text)));
 });
 
 test("bubblewrap leaves the host's files readable and filters hosts; this Docker sees only its image and has no allowlist", () => {
@@ -164,7 +164,7 @@ test("each attempt stops at the first wall that refuses or answers it, where the
   assert.deepEqual([end["p-wall-0"].status, end["c-wall-0"].status], ["Refused · 403", "No network"]);
   assert.match(OUTPUTS.bwrap.order[0], /response 403/);
   assert.match(OUTPUTS.docker.order[0], new RegExp(`Could not resolve host: ${ORDER}`));
-  // A place shows only what the attempt now running did there: the read of Kim's keys stands on bubblewrap's host
+  // A place shows only what the attempt now running did there: the read of Ada's keys stands on bubblewrap's host
   // kernel while the files are read, and is gone once the next attempt, which bubblewrap's proxy refuses, starts.
   const at = (stage) => lessonDiagramState("isolation", frames.indexOf(diagram.stages.find((item) => item.name === stage)
     .frames.at(-1))).cells;
@@ -205,17 +205,17 @@ test("a frame about bubblewrap and Docker shows nothing gVisor or a microVM answ
   assert.match(read("book/learn/figure-motion.mjs"), /if \(now && apart\) animate\(now, \[\{ opacity: 0 \}, \{ opacity: 1 \}\], half, \{ delay: delay \+ half \}\);/);
 });
 
-test("the page says which run each line comes from, and its Run meets a sandbox's wall for real", async () => {
-  const { leadSections } = await import("../book/learn/lead-ins.mjs");
-  const [opening] = leadSections("isolation");
-  // The levels this runtime has print the film's recorded outputs; the two it lacks print nothing.
-  assert.match(opening.note, /bubblewrap and Docker lines are what this runtime’s run_command returned/);
-  assert.match(opening.note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
+test("the page says which run each line comes from, and its Run meets a sandbox's wall for real", () => {
+  // The note under the figure says where its lines come from. The levels this runtime has print the film's recorded
+  // outputs; the two it lacks print nothing.
+  const { note } = lesson.resources.find((block) => block.kind === "diagram");
+  assert.match(note, /bubblewrap and Docker lines are what this runtime’s run_command returned/);
+  assert.match(note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
   for (const level of isolationLevels.filter((item) => !item.sandbox))
     for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
   // The Run tab runs the figure's first three commands in the machine's own sandbox, as the note says.
   assert.equal(lesson.example, "uv run python -m examples.70_isolation");
-  assert.match(opening.note, /Its example, on the Run tab, runs the first three commands in the sandbox your machine has/);
+  assert.match(note, /Its example, on the Run tab, runs the first three commands in the sandbox your machine has/);
 });
 
 test("every line, output and way out holds its room unseen, so nothing moves as they appear", () => {

@@ -105,7 +105,7 @@ const changing = (detail, status) => `<span class="diagram-detail">${escape(deta
   <span class="diagram-status"><span>${escape(status)}</span></span>`;
 const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
 
-// A row's code wraps where code may (codeBreaks), as `expense(` / `member="ada")`, never inside a name; prose as prose.
+// A row's code wraps where code may (codeBreaks), as `expense(` / `member="eli")`, never inside a name; prose as prose.
 const codeText = (def) => def.prose ? escape(def.title) : codeBreaks(escape(def.title));
 
 // Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;

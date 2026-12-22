@@ -74,7 +74,7 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(comparison.status, "Ends at 5");
   assert.equal(serial.status, "Ends at 7");
   const waiting = lessonDiagramState("subagents", 5).cells;
-  assert.equal(waiting["parent-wait"].status, "No reports yet");
+  assert.equal(waiting["parent-wait"].status, "No answers yet");
   assert.equal(waiting["parallel-a"].status, "Finished");
   assert.equal(waiting["parallel-compare"].status, "");
 
