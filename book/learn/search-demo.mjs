@@ -190,7 +190,8 @@ export function explain(index, question) {
   const result = search(index, question);
   const preset = QUESTIONS.find(([asked]) => asked === question.trim());
   if (!preset && !result.order.length) {
-    return index === "vectors" ? "No passage scores above 0: no passage **means** what the question means, as the table knows it."
+    return index === "vectors"
+      ? "No passage scores above 0: no passage **means** what the question means, of the ideas the embedder counts."
       : index === "bm25" ? "No passage scores above 0: no passage holds **a word** of the question."
         : "Neither ranking has a passage for it: no passage shares **a word or a meaning** with the question.";
   }
@@ -198,12 +199,13 @@ export function explain(index, question) {
   const chunk = CHUNKS[target], rank = result.ranks[target];
   if (!rank) {
     return index === "vectors"
-      ? `Vectors **cannot find** the answer: the question means ${quoted(concepts(question)) || "nothing the table knows"
-        }, and ${chunk.id} means ${quoted(concepts(chunk.text)) || "nothing the table knows"}.`
+      ? `Vectors **cannot find** the answer: the question means ${
+        quoted(concepts(question)) || "no idea the embedder counts"}, and ${chunk.id} means ${
+        quoted(concepts(chunk.text)) || "no idea the embedder counts"}.`
       : index === "bm25" ? `BM25 **cannot find** the answer: ${chunk.id} shares no word with the question.`
         : `${named(index)} **cannot find** the answer: ${chunk.id} shares no word with the question, and means ${
-          quoted(concepts(chunk.text)) || "nothing the table knows"} where the question means ${
-          quoted(concepts(question)) || "nothing it knows"}.`;
+          quoted(concepts(chunk.text)) || "no idea the embedder counts"} where the question means ${
+          quoted(concepts(question)) || "none"}.`;
   }
   const lead = `${named(index)} ranks ${preset ? `the answer, ${chunk.id},` : chunk.id} **${ordinal(rank)}**`;
   const top = result.order[0];

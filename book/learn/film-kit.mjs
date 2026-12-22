@@ -2,11 +2,13 @@
 // it never calls a provider or runs a tool, and its sizes are illustrative.
 
 // Who did each thing. The player colors a row and a bar part by its actor; an event's `tag` can rename the chip.
-// You and the model are named by the role of the messages they write, `user` and `assistant`. The loop is the app's
-// own code, so its chip reads `app`, as the rows the first films tag by hand do.
+// You and the model are named by the role of the messages they write, `user` and `assistant`. The app is the
+// reader's own code, which calls the runtime; the loop is the runtime's Loop, which sends each model request and
+// runs the calls; the runtime is the rest of its code. All three are gray: none of them writes a message.
 export const ACTORS = {
   you: "user",
-  loop: "app",
+  app: "app",
+  loop: "loop",
   model: "assistant",
   tool: "tool",
   session: "session",
@@ -17,9 +19,9 @@ export const ACTORS = {
 // A system message has one color wherever the book draws it, in a chip, a film's bar or a lead-in's bar: the gray
 // of the app's own code, which writes it. It is never the Session's violet, since the Session does not hold it.
 export const SYSTEM_ACTOR = "runtime";
-/** The actor whose color a chip or a bar's part takes: its own, or the system's for a system message, named by a
- *  chip's tag or a part's message role. */
-export const actorOf = (actor, role) => (role === "system" ? SYSTEM_ACTOR : actor);
+/** The actor whose color a row, a chip or a bar's part takes: its own, the runtime's gray for the app, or the
+ *  system's for a system message, named by a chip's tag or a part's message role. */
+export const actorOf = (actor, role) => (role === "system" || actor === "app" ? SYSTEM_ACTOR : actor);
 
 // What a row of the log is, which decides the form the player draws it in: a message you or the model wrote, a step
 // the app or the runtime takes, a tool call, an approval put to someone or answered, or a child run. An event that is
@@ -51,8 +53,8 @@ export function recorder(status) {
       phases.push({ title, takeaway, events: [] });
     },
     event(actor, label, note, extra = {}) {
-      // What the app does between messages is drawn as a gray row.
-      const base = { actor, label, note, line: null, aside: actor === "loop" };
+      // What the app or the loop does between messages is drawn as a gray row.
+      const base = { actor, label, note, line: null, aside: actor === "app" || actor === "loop" };
       phases.at(-1).events.push({ ...base, ...extra, bars: copy(), counter: status() });
     },
     // The bars as they stand now, before any event: a film that draws something first, such as a file the run

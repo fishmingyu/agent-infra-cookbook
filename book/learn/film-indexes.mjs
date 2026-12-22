@@ -109,7 +109,7 @@ const LESSONS = {
   ],
   contextual: [
     "The taxi passage is still found by its vector, now with BM25’s second rank too.",
-    "The contexts name each code’s meal or fee, and 6420 stays the only passage with its number.",
+    "The contexts name each code’s meal or fee, and only one passage holds 6420.",
     "Its context names mileage and a claim: both indexes now rank the deadline passage first.",
     "Five of five: the contexts help the passages that need their document and leave the rest as they were.",
   ],
@@ -133,13 +133,13 @@ function indexesFilm({ index = "contextual" } = {}) {
 
   f.phase("Cut the handbook", "The handbook is cut into 12 passages of one sentence, each named by its line.");
   held.push(f.segment("session", "passages", HANDBOOK.words));
-  f.event("loop", `cut handbook.md · ${HANDBOOK.chunks} passages, ${HANDBOOK.words} words`,
+  f.event("app", `cut handbook.md · ${HANDBOOK.chunks} passages, ${HANDBOOK.words} words`,
     "One passage for each sentence; the headings are left out.", { line: 0 });
 
   if (contextual) {
     f.phase("Write contexts",
       "A model writes each passage’s context once, before any question. The passages’ own text stays as it was.");
-    f.event("loop", `${HANDBOOK.chunks} requests · the handbook, then one passage`,
+    f.event("runtime", `${HANDBOOK.chunks} requests · the handbook, then one passage`,
       "Each starts with the whole handbook, too short to cache; a long one is read from the cache after the first.",
       { line: 1 });
     held.unshift(f.segment("model", "contexts", HANDBOOK.withContexts - HANDBOOK.words));

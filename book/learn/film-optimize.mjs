@@ -62,7 +62,7 @@ function optimizeFilm({ heldOut = "checked" } = {}) {
   write(0, true, "Even the starting prompt is a line, so it can be returned to.");
 
   const round = (n, failures, note, reflectNote) => {
-    f.event("loop", `reflect: the prompt + ${failures}`, reflectNote, { line: 1 });
+    f.event("runtime", `reflect: the prompt + ${failures}`, reflectNote, { line: 1 });
     f.event("model", `proposal: + ${RULES[n]}`, note, { line: 1, seen: true });
     run(search, SEARCH, PASSED[n].search, "search", {
       1: "multiply passes now. multiply-tight still runs out of turns.",

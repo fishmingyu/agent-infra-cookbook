@@ -46,12 +46,12 @@ function integrateFilm() {
   const review = (task, note) => {
     owner.length = 0;
     if (!station.length) station.push(f.segment("tool", task.name, 1));
-    f.event("loop", `review ${task.name}`, note, { line: 1 });
+    f.event("runtime", `review ${task.name}`, note, { line: 1 });
   };
   // A reviewer's answer, up to its first comma: a row of the log has room for sixty characters.
   const answers = (task, turn, note) => f.event("model", task.reviews[turn].split(",")[0], note);
-  const merge = (task, note) => f.event("loop", `git merge --no-commit ${task.name}`, note, { line: 2 });
-  const check = (task, note) => f.event("loop", `check ${task.name}`, note, { line: 3 });
+  const merge = (task, note) => f.event("runtime", `git merge --no-commit ${task.name}`, note, { line: 2 });
+  const check = (task, note) => f.event("runtime", `check ${task.name}`, note, { line: 3 });
   const merged = (task, note) => {
     station.length = 0;
     queue.push(f.segment("session", task.name, 1));
@@ -62,7 +62,7 @@ function integrateFilm() {
     station.length = 0;
     owner.push(f.segment("you", task.name, 1));
     tried += 1;
-    f.event("loop", `back to ${task.name} · try ${tried} of ${QUEUE.tries}`, note, { line: 6 });
+    f.event("runtime", `back to ${task.name} · try ${tried} of ${QUEUE.tries}`, note, { line: 6 });
   };
   const fixes = (task, note) => f.event("model", task.fixed, note);
 
@@ -95,7 +95,7 @@ function integrateFilm() {
   check(meals, "This branch, together with the two merged before it.");
   f.event("error", QUEUE.failure, "meals_total() counts the hotel breakfast, and so does lodging_total(). Each branch passed alone.",
     { line: 3, seen: true });
-  f.event("loop", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
+  f.event("runtime", "git reset --hard", "The merge is dropped. The queue’s branch still holds only merges whose check passed.", { line: 5 });
 
   f.phase("Back", "What stopped a branch is its worker’s next prompt. After the last try, Kim decides.");
   back(meals, "The queue repairs nothing itself. The check’s output goes to the session that wrote meals/.");

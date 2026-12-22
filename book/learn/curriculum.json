@@ -67,7 +67,7 @@
     {
       "id": "orchestration",
       "label": "Orchestration",
-      "description": "Run whole harnesses as workers on one job, from a program that drives them.",
+      "description": "Run harnesses, whole agents such as the Codex CLI, as workers the app drives.",
       "milestone": "A program splits a change to the July report into tasks, and coding harnesses do them, each in a checkout of its own. A merge queue brings the branches together under Kim’s check. A worker that needs her answer asks, and goes on once she has answered, and one conversation can move from one harness to another.",
       "checkpoint": "For a task given to a coding harness, say what the orchestrator may do when the turn is completed, failed, interrupted, exited or unknown, when the turn changed a file that is not the task’s, when its branch fails the check once it is merged with the others, when its worker asked a question, and when the next question goes to another harness."
     },
@@ -148,7 +148,7 @@
       "concepts": [
         {
           "title": "The project’s file",
-          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file once and joins it to the system prompt **under a heading that names it**. It holds for everyone on the project; **Saved Facts** are what the runtime keeps for one person."
+          "text": "The people on a project keep its rules in **AGENTS.md**, beside its code. The app reads the file **once** and joins it to the system prompt. It holds for everyone on the project; **Saved Facts** are what the runtime keeps for one person."
         },
         {
           "title": "Whose orders",
@@ -160,7 +160,7 @@
         "agent/runtime.py::join_project_instructions",
         "agent/loop.py::Request.chat_messages"
       ],
-      "codeAbout": "`join_project_instructions` makes one system prompt: the app’s rule, then the rules of AGENTS.md under a heading that names the file. `chat_messages` puts that prompt in front of the history for each request. Its first branch sends the app’s own system message as it was written, fields and all, while its text is unchanged.",
+      "codeAbout": "`join_project_instructions` makes one system prompt: the app’s rule, then the rules of AGENTS.md. `chat_messages` puts that prompt in front of the history for each request; if the app’s system message is unchanged, it is sent as written.",
       "codeSteps": {
         "The rules": [
           "return \"\\n\\n\".join(part for part in (system_prompt, f\"{PROJECT_HEADING}\\n{instructions}\") if part)"
@@ -208,7 +208,7 @@
       "short": "Tools & Execution",
       "summary": "The model asks for a tool call; the app runs it.",
       "minutes": 6,
-      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. The app hands the call to **Tools**, which **runs the function**, and sends the result back as a tool message.",
+      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Tools** runs the function; the app sends the result back as a **tool message**.",
       "concepts": [
         {
           "title": "One reply, several calls",
@@ -376,7 +376,7 @@
       "reading": [
         {
           "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: the loop, turn by turn",
+          "title": "Claude Agent SDK: the loop, request by request",
           "note": "How the agent loop works",
           "href": "https://code.claude.com/docs/en/agent-sdk/agent-loop"
         },
@@ -388,7 +388,7 @@
         },
         {
           "source": "LangChain",
-          "title": "LangChain: a harness around the loop",
+          "title": "LangChain: an agent built around the loop",
           "note": "Agents",
           "href": "https://docs.langchain.com/oss/python/langchain/agents"
         },
@@ -432,7 +432,7 @@
         "agent/model/response.py::_streamed",
         "agent/model/stream.py::StreamAccumulator.feed"
       ],
-      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line, a piece, which the code calls a chunk; it stops at `[DONE]`, and lines that end before it raise. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
+      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line, a piece, which the code calls a chunk, until `[DONE]`. A stream that ends before `[DONE]` raises. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
       "codeFolds": [
         [
           "finally:\nclose = getattr(lines, \"close\", None)",
@@ -572,7 +572,7 @@
         },
         {
           "kind": "diagram",
-          "note": "Only the waits are to scale: the example’s server answers at once, and the figure draws the 429 and the 503 **a second long**, and the reply and the 400 **two seconds**, so the waits stand apart."
+          "note": "Only the **waits** are to scale. The example’s server answers at once; the figure draws each answer **one or two seconds** wide so the waits stand apart."
         }
       ],
       "minutes": 8,
@@ -735,7 +735,7 @@
         "agent/context/session.py::SQLiteSession.add_items",
         "agent/context/session.py::SQLiteSession.get_log"
       ],
-      "codeAbout": "`add_items` saves a batch in one transaction, so a crash leaves all of it or none. It checks the batch first, that every call in it has its result, and `check_snapshots` checks entries a later lesson adds; a batch that fails leaves the database untouched. `get_log` reads the session’s messages back in the order they were saved, and a resumed run starts from them.",
+      "codeAbout": "`add_items` saves a batch in one transaction, so a crash leaves all of it or none. Before that, it checks that every call in the batch has its result; a batch that fails the check leaves the database untouched. `check_snapshots` serves a later lesson. `get_log` reads the session’s messages back in the order they were saved, and a resumed run starts from them.",
       "codeSteps": {
         "Save results": [
           [
@@ -1193,7 +1193,7 @@
               "read from the cache"
             ]
           ],
-          "note": "Each conversation sends six requests. The rows draw the first two or three; the third conversation starts as the first, so its rows begin at the summary request after request 4. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, and adds the instruction, so all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
+          "note": "Each question takes two requests, one that calls a tool and one that answers, so each conversation sends six. The rows draw the first two or three. The third conversation starts as the first, so its rows begin at the summary request after request 4. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, then adds the instruction: all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
         },
         {
           "kind": "specimen",
@@ -1413,7 +1413,7 @@
         "agent/ext/memory/retrieval.py::Knowledge.search",
         "agent/ext/memory/indexes.py::BM25Index.scores"
       ],
-      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, which the next lesson explains, and only the scope the app runs it for.",
+      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, which Updates & Expiry explains, and only the run’s scope: a scope, such as one user, keeps its passages apart from every other.",
       "codeSteps": {
         "Search": [
           "rows = self._db.execute(",
@@ -1736,7 +1736,7 @@
         "agent/ext/memory/retrieval.py::Knowledge._write",
         "agent/ext/memory/retrieval.py::Knowledge.search"
       ],
-      "codeAbout": "`_write` stores every save, a delete included, as a new row with the key’s next revision number, in the scope the app runs it for; the rows before it stay. `search` reads only the newest row of each key, and skips the key when that row is a delete or has expired, so an older save never comes back. The folded lines check the values first.",
+      "codeAbout": "`_write` stores every save, a delete included, as a new row with the key’s next revision number; the rows before it stay. Each row belongs to the run’s scope, such as one user, and no other scope reads it. `search` reads only the newest row of each key, and skips the key when that row is a delete or has expired, so an older save never comes back. The folded lines check the values first.",
       "codeFolds": [
         [
           "for value, limit, label in",
@@ -1790,7 +1790,7 @@
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
       ],
-      "codeAbout": "`remember` is the tool that saves a fact, with the id the forget tool takes. Each `before_request` is a hook, run on every request before it is sent: `_ShowFacts` puts the facts in front of the messages, after the system prompt, and `_FlushReminder` ends the first request past its mark with the reminder.",
+      "codeAbout": "`remember` saves a fact and returns its id, which the forget tool takes. A `before_request` hook runs on every request before it is sent: `_ShowFacts` puts the facts first, after the system prompt, and `_FlushReminder` ends the first request past its mark, `at` of the window, with the reminder.",
       "codeFolds": [
         [
           "if not isinstance(text, str) or not text.strip():",

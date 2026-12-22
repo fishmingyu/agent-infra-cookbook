@@ -108,7 +108,8 @@ test("the client waits exactly what retry-after says, then backs off from a 503,
 
 test("the note under the figure says how long it draws each attempt, as the figure and the film draw them", () => {
   const note = lesson.resources.find(block => block.kind === "diagram").note;
-  assert.match(note, /draws the 429 and the 503 \*\*a second long\*\*, and the reply and the 400 \*\*two seconds\*\*/);
+  assert.match(note, /^Only the \*\*waits\*\* are to scale\./);
+  assert.match(note, /draws each answer \*\*one or two seconds\*\* wide/);
   const drawn = ["attempt-1", "attempt-2", "attempt-3", "attempt-4"].map(id => [final[id].status, cell(id).span]);
   assert.deepEqual(drawn, [["429", 1], ["503", 1], ["200", 2], ["400", 2]]);
   assert.deepEqual([...ANSWERS, NEXT].map(answer => [String(answer.status), answer.time]), drawn);

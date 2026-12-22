@@ -57,19 +57,19 @@ function loadingFilm({ cache = "kept" } = {}) {
   if (kept) {
     f.event("session", "cache · archive: 2 tools, fingerprint matches", "An earlier run kept the list. The fingerprint is the server’s command, arguments and environment.", { line: 1 });
     show();
-    f.event("loop", "archive.wait_with(entry) · no process", "archive offers its two tools from the cache. Nothing is started for it.", { line: 2 });
+    f.event("runtime", "archive.wait_with(entry) · no process", "archive offers its two tools from the cache. Nothing is started for it.", { line: 2 });
     start("text", "catalog");
-    f.event("loop", "start text, catalog · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
+    f.event("runtime", "start text, catalog · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
   } else {
     f.event("session", "cache · no entry for archive", "Nothing to offer in its place, so archive starts with the others.", { line: 1 });
     start("text", "catalog", "archive");
-    f.event("loop", "start text, catalog, archive · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
+    f.event("runtime", "start text, catalog, archive · in parallel", "Each in a thread of its own: startup takes as long as the slowest server.", { line: 4 });
     f.event("session", "cache · put(archive) · its 2 tools", "Only a server with lazy_start has its list kept, for the next run to start without it.", { line: 4 });
   }
 
   f.phase("Split", "The text server’s tools load eagerly, in every request. catalog’s and archive’s load lazily: a search finds them.");
   offered.push(...LOADING.offered.map((name) => f.segment(name.includes("__") ? "tool" : "loop", name.replace("mcp__text__", ""), 1)));
-  f.event("loop", "split() · eager: text · lazy: the rest", "Decided once, at startup: a tool list that changes mid-conversation starts the prompt cache over.", { line: 5 });
+  f.event("runtime", "split() · eager: text · lazy: the rest", "Decided once, at startup: a tool list that changes mid-conversation starts the prompt cache over.", { line: 5 });
 
   f.phase("Search", kept
     ? "A search reads archive’s cached list. Finding a tool starts nothing."
@@ -91,8 +91,8 @@ function loadingFilm({ cache = "kept" } = {}) {
   f.event("model", "tool_calls · call_tool(find_receipt, number 41)", "The model calls the found tool through call_tool.");
   if (kept) {
     start("archive");
-    f.event("loop", "archive starts · lists its tools", "The call wakes it, once, however many calls need it at the same time.", { line: 8 });
-    f.event("loop", "find_receipt: same as the cached definition", "Name, description, schema and annotations are compared. A difference refuses the call unsent.", { line: 8 });
+    f.event("runtime", "archive starts · lists its tools", "The call wakes it, once, however many calls need it at the same time.", { line: 8 });
+    f.event("runtime", "find_receipt: same as the cached definition", "Name, description, schema and annotations are compared. A difference refuses the call unsent.", { line: 8 });
   }
   f.event("tool", `→ ${LOADING.reply}`, "The archive server’s answer, from a real process.", { ...call("find_receipt"), line: 6 });
   ask(kept ? "archive runs now, and the request still offers the same four tools." : "The same four tools, the third request in a row.");

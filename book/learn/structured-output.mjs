@@ -466,30 +466,17 @@ export function structuredOutputMarkup() {
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
-    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
-      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
-        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in
-        <code>response_format</code>. It sets <code>strict</code> only for a closed schema: every object requires all
-        its fields and allows no others. In <strong>strict mode</strong> the provider holds the model to the schema as
-        it writes, by constrained decoding, shown below. Not every model has strict mode, so
-        <code>parse_output</code> checks each answer. One that fails goes back to the model as a
-        <strong>notice</strong> that says what is wrong. A notice is an entry the runtime adds in a role of its own, and
-        it is sent as a user message. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
-      ${cookbookRun()}
-      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
-    </section>
     <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Two other places a schema is enforced</h2>
-        <p class="so-subtitle">Outside this runtime: in the model as it writes, or by Tools in a harness such as
-          Claude Code, when the answer is a tool call</p></div>
+      <div class="so-intro-heading"><h2 id="so-ways-title">Two places a schema is enforced</h2>
+        <p class="so-subtitle">In the model as it writes, when the request asks for strict mode, or by Tools, when
+          the answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
         <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
       <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
-        This runs during generation, <strong>outside the runtime</strong>.</p>
+        This runs during generation, <strong>at the provider</strong>, when the request asks for it.</p>
       ${figure("decoding")}
     </section>
     <section class="so-section" aria-labelledby="so-tool-title">
@@ -503,6 +490,19 @@ export function structuredOutputMarkup() {
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>
+    </section>
+    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
+      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
+        <p class="so-subtitle">The runtime asks for strict mode, and still checks each answer</p></div>
+      <p>Pass the schema to <code>agent.run</code> as <code>output_schema</code>, and the runtime puts it in
+        <code>response_format</code>. It sets <code>strict</code> only for a closed schema: every object requires all
+        its fields and allows no others. Not every model has <strong>strict mode</strong>, so <code>parse_output</code>
+        checks each answer.</p>
+      <p>An answer that fails goes back to the model as a <strong>notice</strong> that says what is wrong: an entry the
+        runtime adds in a role of its own, sent as a user message. In <code>examples/13_output.py</code> the scripted
+        model needs three answers:</p>
+      ${cookbookRun()}
+      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
 }

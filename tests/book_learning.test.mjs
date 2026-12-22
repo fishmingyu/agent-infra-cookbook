@@ -698,8 +698,13 @@ test("the branches figure forks a second session at an earlier message and rewin
   assert.ok(fork.at(-1).things.u3.show && fork.at(-1).things.a3.show);
   // The first session is as it was: the same four messages, and its id on the last of them.
   for (const key of ["u1", "a1", "u2", "a2", "first"]) assert.deepEqual(fork.at(-1).things[key], fork[0].things[key], key);
-  // A rewind moves the first session's id back to an earlier message. The messages after it are still there.
+  // The fork ends on what both sessions share, the first two messages. A rewind moves the first session's id back
+  // from the formal draft to an earlier message. The messages after it are still there.
+  assert.equal(fork.at(-1).caption, "Both sessions share the first two messages.");
+  assert.deepEqual(fork.at(-1).about, ["u1", "a1"]);
   const rewind = frames(1);
+  assert.equal(fork.at(-1).things.first.at[0], fork.at(-1).things.a2.at[0]);
+  assert.equal(rewind[0].things.first.at[0], rewind[0].things.a1.at[0]);
   assert.equal(rewind.at(-1).things.first.at[0], rewind[0].things.a1.at[0]);
   assert.ok(rewind.at(-1).things.u2.show && rewind.at(-1).things.a2.show);
   assert.deepEqual([rewind.at(-1).things.u2.is, rewind.at(-1).things.a2.is], ["is-faint", "is-faint"]);

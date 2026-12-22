@@ -31,12 +31,12 @@ function switchFilm() {
   Object.assign(f.bars, { record, claude: sessions.claude, codex: sessions.codex });
   const turn = (number) => ({ number, ...SWITCH[number - 1] });
   const asks = (number, note) => f.event("you", turn(number).question, note, { seen: true });
-  const cursor = (number, note) => f.event("loop", `${NAME[turn(number).to]}’s cursor: ${seen(turn(number).to, number - 1)}`,
+  const cursor = (number, note) => f.event("runtime", `${NAME[turn(number).to]}’s cursor: ${seen(turn(number).to, number - 1)}`,
     note, { line: 0 });
   const prompt = (number, note) => {
     const { carried, size } = turn(number);
     const carries = carried.length ? `${listed(carried)}, then the question` : "the question alone";
-    f.event("loop", `prompt: ${carries} · ${size} characters`, note, { line: 3 });
+    f.event("runtime", `prompt: ${carries} · ${size} characters`, note, { line: 3 });
   };
   const sends = (number, note) => {
     const { to, carried } = turn(number);
@@ -76,7 +76,7 @@ function switchFilm() {
   f.event("you", SECOND, "Kim names the harness. “That total” is in the orchestrator’s session, and in no file.", { seen: true });
   f.event("model", turn(5).question, "The orchestrator picks Codex and writes the question out for it, as its tool’s argument.");
   cursor(5, "Codex has no session. It has seen nothing of this conversation.");
-  f.event("loop", `missed: ${listed([...turn(5).cut, ...turn(5).carried])} · kept: ${listed(turn(5).carried)}`,
+  f.event("runtime", `missed: ${listed([...turn(5).cut, ...turn(5).carried])} · kept: ${listed(turn(5).carried)}`,
     `Whole turns, from the newest back, while they fit in ${LIMIT} characters. Turn 1 does not.`, { line: 2 });
   prompt(5, "The prompt says that one earlier turn was left out.");
   sends(5, "Its session starts with three turns it did not run.");

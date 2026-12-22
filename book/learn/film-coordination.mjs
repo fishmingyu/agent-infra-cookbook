@@ -54,14 +54,10 @@ function coordinationFilm({ publish = "merge" } = {}) {
   };
 
   f.phase("Claim and draft", "Identity comes from the app, not the model. Drafts with the same name live in separate directories.");
-  f.event("you", 'add("intro"), add("appendix") · revision 0', 'The app adds two pending tasks. Board(..., ["lea", "bo"]) fixed the two agents when it opened.', {
-    tag: "app",
-  });
+  f.event("app", 'add("intro"), add("appendix") · revision 0', 'The app adds two pending tasks. Board(..., ["lea", "bo"]) fixed the two agents when it opened.');
   claim("lea", "intro");
   claim("bo", "appendix");
-  f.event("you", 'artifact("report") → revision 0 · empty', "The report is empty. The app tells both agents to publish against revision 0.", {
-    tag: "app",
-  });
+  f.event("app", 'artifact("report") → revision 0 · empty', "The report is empty. The app tells both agents to publish against revision 0.");
   f.event("tool", 'write_draft("report.md") → drafts/lea/report.md', "The draft lands in Lea’s own directory. Drafts are private; only publication is shared.", {
     ...call("write_draft"),
     tag: "lea",
