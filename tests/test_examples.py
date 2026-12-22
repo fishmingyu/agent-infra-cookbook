@@ -1028,7 +1028,7 @@ def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one
     # written down.
     shown = ("run ", "diff:", "  -", "  +", "discarded", "committed", "in the workspace")
     assert [line for line in lines if line.startswith(shown) and not line.startswith("  ->")] == [
-        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Ada,travel,310",
+        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Lena,travel,310",
         "discarded: july_report.csv", "in the workspace: total,,695",
         "run 2", "in the workspace: total,,695", "diff: july_report.csv modified", "  -total,,695",
         "  +total,,1005", "committed: july_report.csv", "in the workspace: total,,1005"]

@@ -188,11 +188,16 @@ test("the tracing figure plays the example's trace: one parent, an activation un
   const names = [...body.matchAll(/<tr><th[^>]*>([^<]+)<\/th>/g)].map(([, name]) => name.replace(/ \d$/, ""));
   assert.deepEqual([...new Set(names)], [...new Set(spans.map(({ name }) => name))]);
   assert.ok(lead.figure.includes(">interrupted<") && !out.includes("interrupted"));
-  assert.deepEqual(flowStages("tracing").map((stage) => stage.name).slice(0, 2).map((name) => lead.note.includes(`**${name}**`)), [true, true]);
-  // The note says the figure's stages are the figure's, and who does what in the test: it kills the worker, and the
-  // host marks the spans interrupted, as test_tracing.py's journal.recover does.
-  assert.match(lead.note, /^The example plays the figure’s first two stages, /);
-  assert.match(lead.note, /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it left open interrupted\.$/);
+  // After the figure, and not before it, a sentence names the stages the example plays and the test the crash
+  // comes from: it kills the process, and the host marks the spans interrupted, as test_tracing.py's journal.recover
+  // does. The host and the input it queues again are said before the figure.
+  const after = leadSections("tracing").at(-1);
+  assert.ok(after && !after.title && !after.figure);
+  assert.deepEqual(flowStages("tracing").map((stage) => stage.name).slice(0, 2).map((name) => after.text.includes(`**${name}**`)), [true, true]);
+  assert.match(after.text, /^The example plays the figure’s first two stages, /);
+  assert.match(after.text, /The crash comes from tests\/test_tracing\.py, which kills a process mid-run\.$/);
+  assert.ok(!leadSections("tracing").slice(0, 3).some((section) => /figure’s first two stages/.test(section.text + (section.note ?? ""))));
+  assert.match(leadSections("tracing")[2].text, /^The \*\*host\*\* is the process that schedules children/);
   assert.match(read("tests/test_tracing.py"), /worker\.kill\(\)[\s\S]*journal\.recover\(span\['id'\], span\['revision'\], actor='host'/);
   assert.match(read("examples/36_tracing.py"),
     /tests\/test_tracing\.py kills a worker mid-run, and the host marks the spans it\s+left open interrupted\./);
@@ -264,7 +269,7 @@ test("a worker that starts again runs the reader only once the host recovers its
     run["after it runs"]]);
   // Start again opens with the host's recovery, before Worker B's span: no worker runs the input while it is active.
   const start = states.findIndex((state) => state.stage === "Start again");
-  assert.match(states[start].caption, /^The host recovers the reader’s input and queues it/);
+  assert.match(states[start].caption, /^The host queues the child’s input again/);
   assert.equal(metric(states[start], "input"), run["after recovery"]);
   assert.ok(states.findIndex((state) => state.things.act2.show) > start);
   // The rerun sends its request anew: a model.attempt span of its own under the new activation, then the request.
@@ -410,7 +415,7 @@ test("the tracing figure's journal is the one the runtime saves across the resta
   // Each step's frame: the trace drawn in the journal, how far each span stands in, and the spans saved, still open
   // and the reader's input.
   const first = (key) => states.find((state) => state.things[key].show);
-  const recovery = states.find((state) => state.caption.startsWith("The host recovers"));
+  const recovery = states.find((state) => state.caption.startsWith("The host queues"));
   const frameOf = { "parent ends": atEnd("tracing", "Save first"), "worker A stops": atEnd("tracing", "Crash"),
     "host recovers": recovery, "activation saved": first("act2"), "request saved": first("rerun"),
     response: first("rerunDone"), "reader finishes": first("act2Done"),
@@ -445,8 +450,8 @@ test("the tracing figure's journal is the one the runtime saves across the resta
   assert.ok(before.things.inActive.show && !recovery.things.inActive.show && recovery.things.inQueued.show);
   assert.deepEqual(recovery.things.inQueued.at, before.things.inActive.at);
   assert.ok(!after.hide.includes("worker-b") && !after.off.includes("reader") && !after.things.inQueued.show);
-  assert.match(after.caption, /^Worker B /);
+  assert.match(after.caption, /^Process B /);
   // The input's pill comes in as worker A stops, with the sentence that says so.
   assert.equal(first("inActive").stage, "Crash");
-  assert.match(first("inActive").caption, /^Worker A stops .*input stays active\.$/);
+  assert.match(first("inActive").caption, /^Process A stops .*input stays active\.$/);
 });

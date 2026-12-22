@@ -1,7 +1,7 @@
 import { call, recorder } from "./film-kit.mjs";
 
-// examples/59_workspace_layers.py: the July report's total leaves out Ada's 310. The file tools write to an Overlay
-// (agent/ext/workspace/overlay.py); the first run's fix deletes Ada's row and is discarded, the second corrects the total line
+// examples/59_workspace_layers.py: the July report's total leaves out Lena's 310. The file tools write to an Overlay
+// (agent/ext/workspace/overlay.py); the first run's fix deletes Lena's row and is discarded, the second corrects the total line
 // and is committed. With the setting at run_command, the second fix is a command, which writes the workspace itself.
 const CODE = [
   "tools = file_tools(workspace, layer=overlay)",
@@ -13,14 +13,14 @@ const CODE = [
 ];
 
 // The example's report and what it prints: each run's task, its edit and its answer, and the diff before the choice.
-export const REPORT = "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695\n";
+export const REPORT = "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695\n";
 export const RUNS = [
   {
     task: "The July total looks wrong. Make the report add up.",
-    edit: { old_text: "Ada,travel,310\n", new_text: "" },
+    edit: { old_text: "Lena,travel,310\n", new_text: "" },
     result: "Edited july_report.csv: from line 2, 1 line replaced by 0 lines.",
     answer: "The rows now add up to the total, 695.",
-    diff: ["-Ada,travel,310"],
+    diff: ["-Lena,travel,310"],
   },
   {
     task: "Keep every row. Correct the total line instead.",
@@ -32,7 +32,7 @@ export const RUNS = [
 ];
 export const SED = "sed -i 's/total,,695/total,,1005/' july_report.csv";
 
-// A line of the report as a bar part: "Ada 310", or "header" for the column names.
+// A line of the report as a bar part: "Lena 310", or "header" for the column names.
 const part = (line) => (line.startsWith("member") ? "header" : line.split(",").filter(Boolean).join(" "));
 
 function layersFilm({ writer = "edit_file" } = {}) {
@@ -78,7 +78,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
         ...call("run_command"),
       });
     } else {
-      const words = second ? "total,,695 → total,,1005" : "drop Ada,travel,310";
+      const words = second ? "total,,695 → total,,1005" : "drop Lena,travel,310";
       f.event("model", `tool_calls · edit_file(${words})`, second ? "One exact line, the total."
         : "It makes the rows match the total by removing a row.");
       const copy = REPORT.replace(run.edit.old_text, run.edit.new_text);
@@ -93,7 +93,7 @@ function layersFilm({ writer = "edit_file" } = {}) {
       : "The answer. Nothing in the workspace has changed yet.", { seen: true });
 
     if (!second) {
-      f.phase("Discard", "diff() shows Ada’s row gone. Kim drops the layer, and the workspace was never touched.");
+      f.phase("Discard", "diff() shows Lena’s row gone. Kim drops the layer, and the workspace was never touched.");
       f.event("loop", `diff · july_report.csv modified\n${run.diff.join("  ")}`, "Kim reads the change before anything reaches the workspace.", {
         line: 3,
         seen: true,

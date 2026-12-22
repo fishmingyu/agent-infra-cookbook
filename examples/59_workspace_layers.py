@@ -1,8 +1,8 @@
 """Phase 18, offline: an agent fixes the July report in an upper layer; the diff decides what reaches the workspace.
 
-A temporary workspace holds the July expense report, whose total leaves out Ada's 310. The file tools write to an
+A temporary workspace holds the July expense report, whose total leaves out Lena's 310. The file tools write to an
 Overlay kept outside the workspace, so the report there stays as it was until a commit. Scripted replies stand in
-for the model. In the first run it makes the report add up by deleting Ada's row: the diff shows that, and the
+for the model. In the first run it makes the report add up by deleting Lena's row: the diff shows that, and the
 layer is discarded. In the second it corrects the total line, and the layer is committed.
 """
 
@@ -14,11 +14,11 @@ from pathlib import Path
 from agent import Agent, ScriptedClient, ToolRegistry, file_tools
 from agent.ext.workspace.overlay import Overlay
 
-REPORT = "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695\n"
+REPORT = "member,category,amount\nLena,travel,310\nBo,meals,275\nOmar,software,420\ntotal,,695\n"
 RUNS = [
     ("The July total looks wrong. Make the report add up.",
      [("read_file", {"path": "july_report.csv"}),
-      ("edit_file", {"path": "july_report.csv", "old_text": "Ada,travel,310\n", "new_text": ""})],
+      ("edit_file", {"path": "july_report.csv", "old_text": "Lena,travel,310\n", "new_text": ""})],
      "The rows now add up to the total, 695."),
     ("Keep every row. Correct the total line instead.",
      [("read_file", {"path": "july_report.csv"}),

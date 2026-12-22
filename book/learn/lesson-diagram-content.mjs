@@ -768,7 +768,7 @@ export const lessonDiagrams = {
     ],
   },
   // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,
-  // which starts a reader; the reader's end wakes turn 2; a receipt that arrives during turn 2 waits and starts turn 3;
+  // which starts a reader, the child the page calls the receipt reader; the reader's end wakes turn 2; a receipt that arrives during turn 2 waits and starts turn 3;
   // the 10:00 tick starts turn 4. A column is five minutes. Runs never overlap.
   "always-on": {
     title: "The Report Assistant Wakes Four Times, One Turn at a Time",
@@ -778,7 +778,7 @@ export const lessonDiagrams = {
     columns: 14,
     ticks: ["09:00", "", "09:10", "", "09:20", "", "09:30", "", "09:40", "", "09:50", "", "10:00", "", "10:10"],
     axis: "Time",
-    rows: [row("Agent", "loop"), row("Reader", "multi"), row("Schedule"), row("Events")],
+    rows: [row("Agent", "loop"), row("Receipt Reader", "multi"), row("Schedule"), row("Events")],
     cells: [
       bar("turn-1", 0, 0, 2, "Turn 1"),
       bar("asleep-1", 0, 2, 2, "Asleep"),
@@ -798,13 +798,13 @@ export const lessonDiagrams = {
         frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with the task and a wake notice.", {
           "tick-1": state("", "ok"), "turn-1": state("Running"),
         }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
-        frame("Turn 1 starts **a reader** and ends. Nothing is due, so **the agent sleeps**.", {
+        frame("Turn 1 starts **a child, the receipt reader**, and ends. Nothing is due, so **the agent sleeps**.", {
           "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
-        }, { time: 2, during: "Turn 1 **starts a reader**." })),
+        }, { time: 2, during: "Turn 1 **starts the receipt reader**." })),
       stage("Child Done",
-        frame("At 09:20 the reader finishes. **Its event wakes the agent**, and its report comes through the inbox.", {
+        frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the inbox.", {
           reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
-        }, { time: 4, during: "The agent **sleeps** while the reader reads.", transfers: [move("reader", "turn-2", "Report")] })),
+        }, { time: 4, during: "The agent **sleeps** while the receipt reader works.", transfers: [move("reader", "turn-2", "Answer")] })),
       stage("Mid-Run Event",
         frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
           receipt: state("Waiting", "quiet"),
@@ -819,7 +819,7 @@ export const lessonDiagrams = {
         frame("At 10:00 **the next tick** wakes it, on the same session.", {
           "tick-2": state("", "ok"), "turn-4": state("Running"),
         }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
-        frame("Turn 4 finds **nothing new**. Four turns, and never two at once.", {
+        frame("A tick always runs a turn, and turn 4 finds **nothing new**. Four turns, never two at once.", {
           "turn-4": state("Nothing new", "ok"),
         }, { time: 14, during: "Turn 4 **checks for receipts**." })),
     ],

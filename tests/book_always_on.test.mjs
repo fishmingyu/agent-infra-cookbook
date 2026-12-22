@@ -175,7 +175,7 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   // The parts example 57 has, and what passes between them: what wakes the runner, the one turn it runs, and the
   // answer on_run hands the application.
   const [opening] = leadSections("always-on");
-  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "Your app"])
+  for (const name of ["Webhook, child", "Clock", "AlwaysOn", "Agent", "Session", "App"])
     assert.ok(opening.figure.includes(`${name}</span>`), name);
   for (const name of ["put()", "tick, hourly", "one turn", "wake notices", "history", "answer, on_run"])
     assert.ok(opening.figure.includes(`>${name}</small>`), name);
@@ -188,5 +188,13 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   assert.deepEqual(table.rows.map(([name]) => name.split(":")[0]),
     ["Event inbox", "Worker", "Timers", "Memory", "Permissions", "Outbox"]);
   assert.match(table.rows[0][1], new RegExp(`up to ${source.match(/max_events: int = (\d+)/)[1]}\.`));
+  // The notes name the one input a running turn hears, and say why a tick always runs a turn while a child's wake
+  // may run nothing, as the runner's docstrings do.
+  const notes = Object.fromEntries(lesson.concepts.map(({ title, text }) => [title, text]));
+  assert.match(notes["The one input a turn hears"], /the loop reads the inbox before each request/);
+  assert.match(source, /and by the loop before each request of the run/);
+  assert.match(notes["A tick always runs a turn"], /time for the scheduled check, so it \*\*always runs a turn\*\*/);
+  assert.match(source, /TICK = "It is time for the scheduled check\."/);
+  assert.match(source, /A wake with nothing to\s+tell, such as a finished child whose report the last run already read, runs nothing\./);
   assert.ok(table.footer[1].includes(ARTICLE) && lesson.reading.some(({ href }) => href === ARTICLE));
 });

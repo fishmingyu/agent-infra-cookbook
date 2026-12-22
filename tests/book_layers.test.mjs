@@ -7,6 +7,7 @@ import test from "node:test";
 import { REPORT, RUNS, SED } from "../book/learn/film-layers.mjs";
 import { events } from "../book/learn/films.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const curriculum = JSON.parse(read("book/learn/curriculum.json"));
@@ -22,9 +23,9 @@ test("the film's report, tasks, edits and answers are the example's", () => {
     for (const text of [run.task, run.answer, python(run.edit.old_text)]) assert.ok(example.includes(text), text);
     assert.ok(example.includes(`"new_text": "${python(run.edit.new_text)}"`), run.edit.new_text);
   }
-  // What each edit leaves is what the diff shows: Ada's row gone, then the total line changed.
-  assert.ok(!REPORT.replace(RUNS[0].edit.old_text, RUNS[0].edit.new_text).includes("Ada"));
-  assert.deepEqual(RUNS.map((run) => run.diff), [["-Ada,travel,310"], ["-total,,695", "+total,,1005"]]);
+  // What each edit leaves is what the diff shows: Lena's row gone, then the total line changed.
+  assert.ok(!REPORT.replace(RUNS[0].edit.old_text, RUNS[0].edit.new_text).includes("Lena"));
+  assert.deepEqual(RUNS.map((run) => run.diff), [["-Lena,travel,310"], ["-total,,695", "+total,,1005"]]);
   // The command form makes the same change as the second edit.
   const [, from, to] = SED.match(/s\/(.+?)\/(.+?)\//);
   assert.deepEqual([from, to], [RUNS[1].edit.old_text, RUNS[1].edit.new_text]);
@@ -38,7 +39,7 @@ test("with edit_file the workspace's report changes only at the commit, and the 
   assert.equal(lastLine(run[commit].bars.workspace), "total 1005");
   // The first fix leaves four lines in the copy, and the discard drops them.
   const first = run.find((e) => e.tool === "edit_file");
-  assert.deepEqual(first.bars.upper.map((s) => s.label), ["header", "Bo meals 275", "Kim software 420", "total 695"]);
+  assert.deepEqual(first.bars.upper.map((s) => s.label), ["header", "Bo meals 275", "Omar software 420", "total 695"]);
   assert.deepEqual(run[at("discard()")].bars.upper, []);
   assert.deepEqual(run[commit].bars.upper, []);
   // Each run reads the report as the workspace holds it, since the layer is empty when it starts.
@@ -69,6 +70,11 @@ test("the layer the page describes is the one agent/ext/workspace/overlay.py kee
   assert.match(overlay, /bubblewrap's --overlay option does from release 0\.11/);
   const concepts = lesson.concepts.map((concept) => concept.text).join(" ");
   assert.match(concepts, /run_command runs in the \*\*workspace itself\*\*/);
+  // The page opens on what the specimen shows and on Kim, who reads the diff, named before the specimen does; no row
+  // of the report is named after a person the book follows.
+  const [opening] = leadSections("layers");
+  assert.match(opening.text, /Kim, who reviews/);
+  assert.ok(!/^(Ada|Kim),/m.test(REPORT), REPORT);
   // The specimen shows the example's report and the second fix's diff.
   const [lower, upper, diff] = lesson.resources.find((block) => block.kind === "specimen").parts;
   assert.equal(`${lower.code}\n`, REPORT);

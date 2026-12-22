@@ -396,7 +396,7 @@ const planMode = {
     { id: "changed", label: "Files changed", start: "none" },
   ],
   parts: [
-    { id: "app", label: "Application", box: [337, 14, 120, 34], family: "yours" },
+    { id: "app", label: "App", box: [337, 14, 120, 34], family: "yours" },
     { id: "user", label: "User", box: [491, 14, 100, 34], family: "yours" },
     { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
     { id: "tools", label: "Tools", box: [316, 84, 300, 200], top: true, as: "tools" },
@@ -431,7 +431,7 @@ const planMode = {
     {
       name: "Read",
       frames: [
-        { caption: "The application starts the run in plan mode.", ...PLAN_REST,
+        { caption: "The app starts the run in plan mode.", ...PLAN_REST,
           plan: { at: [259, 31], show: true, is: "" }, build: hidden(259, 31),
           report: { at: [PLAN.file, PLAN.report], show: true, is: "" }, reportNew: hidden(PLAN.file, PLAN.report),
           planFile: hidden(PLAN.file, PLAN.plan), metrics: { mode: "plan", changed: "none" } },
@@ -472,7 +472,7 @@ const planMode = {
       frames: [
         { caption: "The user reads plan.md and approves it.", say: { show: true, is: "is-yes" },
           planFile: { is: "is-read" } },
-        { caption: "The application switches the run to build mode.", plan: { show: false },
+        { caption: "The app switches the run to build mode.", plan: { show: false },
           build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
         { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
       ],
@@ -1936,7 +1936,7 @@ const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 // stored under it, attempt 2 sends the same key, and the order system finds the first and records nothing new.
 const durable = {
   title: "Order 41 Across a Crash",
-  subtitle: "Worker A stops after the order is recorded, and Worker B finds an attempt with no result",
+  subtitle: "Process A stops after the order is recorded, and Process B finds an attempt with no result",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -1946,7 +1946,7 @@ const durable = {
     { id: "journal", label: "Last record in the journal" },
     { id: "result", label: "What the model is told" },
   ],
-  parts: holdParts("Worker", "Run Journal", "Order System"),
+  parts: holdParts("Process", "Run Journal", "Order System"),
   focus: [],
   gates: [],
   lanes: holdLanes({ save: "save", read: "read", write: "write", reply: "confirm" }),
@@ -1994,8 +1994,8 @@ const durable = {
           active: [], metrics: { journal: "attempt 1" } },
         { caption: "The order system records order 41.", write: { show: false, at: [AT.outside, AT.write] },
           first: { show: true }, active: ["write"], metrics: { orders: "1" } },
-        { caption: "Its confirmation comes back to the worker.", memo: { show: true, at: REST.tools }, active: ["reply"] },
-        { caption: "The confirmation is only in the worker’s memory.", memo: { at: REST.memory }, active: [] },
+        { caption: "Its confirmation comes back to the process.", memo: { show: true, at: REST.tools }, active: ["reply"] },
+        { caption: "The confirmation is only in the process’s memory.", memo: { at: REST.memory }, active: [] },
       ],
     },
     {
@@ -2005,7 +2005,7 @@ const durable = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "Worker A stops before it saves the result; its confirmation is lost.", about: ["worker-a"],
+        { caption: "Process A stops before it saves the result; its confirmation is lost.", about: ["worker-a"],
           memo: { show: false }, none: { show: true },
           metrics: { journal: ["attempt 1 · no result", "warn"] } },
       ],
@@ -2015,7 +2015,7 @@ const durable = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal.", about: ["worker-b"] },
+        { caption: "Process B starts on the same journal.", about: ["worker-b"] },
         { caption: "It reads an attempt with no saved result.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
           none: { show: false }, interrupted: { show: true }, active: ["save"],
@@ -2068,7 +2068,7 @@ const durable = {
 // on the pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
-  subtitle: "Worker A stops while Kim reviews it, and Worker B picks up the same call",
+  subtitle: "Process A stops while Kim reviews it, and Process B picks up the same call",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -2079,7 +2079,7 @@ const approvals = {
     { id: "orders", label: "Orders recorded", start: "0" },
   ],
   parts: [
-    ...holdParts("Worker", "Run Journal", "Order System").filter((part) => part.id !== "outside"),
+    ...holdParts("Process", "Run Journal", "Order System").filter((part) => part.id !== "outside"),
     { id: "reviewer", label: "Reviewer · Kim", box: [744, 20, 276, 132], top: true, family: "yours" },
     { id: "outside", label: "Order System", box: [744, 176, 276, 120], top: true, outside: true },
   ],
@@ -2121,13 +2121,13 @@ const approvals = {
       ],
     },
     {
-      name: "Worker stops",
+      name: "Process stops",
       tag: "problem",
       hide: BEFORE_CRASH,
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "The worker stops while the review is open, before any attempt.", about: ["worker-a"] },
+        { caption: "Process A stops while the review is open, before any attempt.", about: ["worker-a"] },
       ],
     },
     {
@@ -2135,7 +2135,7 @@ const approvals = {
       hide: AFTER_CRASH,
       // Worker B stands first; only then does it read, so nothing moves in a worker that is not there yet.
       frames: [
-        { caption: "Worker B starts on the same journal and resumes the run.", about: ["worker-b"] },
+        { caption: "Process B starts on the same journal and resumes the run.", about: ["worker-b"] },
         { caption: "It reads order 41’s decision, still pending.", read: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "So the run pauses again: it asks nobody and spends no attempt.", read: { show: false },
           paused: { show: true }, active: [] },
@@ -2148,7 +2148,7 @@ const approvals = {
         { caption: "Kim approves order 41, and the decision is saved with its call.",
           asked: { show: false }, pending: { show: false }, approved: { show: true, is: "is-landed", at: storeRow(1) },
           active: ["decide"], metrics: { pending: "0", decision: ["approved", "ok"] } },
-        { caption: "The app resumes the run, and Worker B reads the approval.", paused: { show: false },
+        { caption: "The app resumes the run, and Process B reads the approval.", paused: { show: false },
           readApproved: { show: true, at: REST.loop }, active: ["read"] },
         { caption: "The checks pass, and Tools records order 41.", readApproved: { show: false }, write: { show: true },
           active: [] },
@@ -2606,15 +2606,15 @@ const tracing = {
   metrics: [
     { id: "spans", label: "Spans saved", start: "0" },
     { id: "open", label: "Spans still open", start: "0" },
-    { id: "parent", label: "The reader’s parent", start: "—" },
-    { id: "input", label: "The reader’s input", start: "—" },
+    { id: "parent", label: "The child’s parent", start: "—" },
+    { id: "input", label: "The child’s input", start: "—" },
   ],
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
     { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
-    { id: "worker-a", label: "Worker A", box: TRACE.worker, frame: true },
-    { id: "worker-b", label: "Worker B", box: TRACE.worker, frame: true },
-    { id: "reader", label: "Reader", box: TRACE.reader, top: true, as: "multi" },
+    { id: "worker-a", label: "Process A", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Process B", box: TRACE.worker, frame: true },
+    { id: "reader", label: "Child run", box: TRACE.reader, top: true, as: "multi" },
     { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
   ],
   focus: [],
@@ -2631,8 +2631,8 @@ const tracing = {
     run: spanPill("parent.run · open"),
     runDone: spanPill(`${MARK.done}parent.run · ok`),
     // The reader's parent is a note beside the spans, drawn quieter than a span: it is not one.
-    hand: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
-    binding: `<span class="flow-pill is-there">reader’s parent: parent.run</span>`,
+    hand: `<span class="flow-pill is-there">child’s parent: parent.run</span>`,
+    binding: `<span class="flow-pill is-there">child’s parent: parent.run</span>`,
     read: `<span class="flow-pill">parent.run</span>`,
     act1: spanPill("↳ child.activation 1 · open"),
     act1Open: spanPill("↳ child.activation 1 · still open", "is-notice"),
@@ -2668,12 +2668,12 @@ const tracing = {
             act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
             replied2: IN_READER }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
-        { caption: "Before it hands work to a reader, it saves the reader’s parent.", hand: { show: true },
+        { caption: "Before it hands work to a child, it saves the child’s parent.", hand: { show: true },
           active: [] },
         { hand: { at: NOTE_ROW }, active: ["p-save"] },
-        { caption: "That note is not a span: it says where the reader’s span will go.", hand: { show: false },
+        { caption: "That note is not a span: it says where the child’s span will go.", hand: { show: false },
           binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
-        { caption: "The parent run ends, and the reader’s work waits for a worker.", run: { show: false },
+        { caption: "The parent run ends, and the child’s work waits for a process to run it.", run: { show: false },
           runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
       ],
     },
@@ -2681,9 +2681,9 @@ const tracing = {
       name: "Attempts",
       hide: BEFORE_CRASH,
       frames: [
-        { caption: "Worker A starts the reader, which reads its parent from the journal.", runDone: { is: "" },
+        { caption: "Process A starts the child, which reads its parent from the journal.", runDone: { is: "" },
           read: { show: true }, active: ["w-read"] },
-        { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
+        { caption: "The child’s span, child.activation 1, is saved under parent.run.", read: { show: false }, act1: { show: true },
           active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
         { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
           active: ["w-save"], metrics: { spans: "3", open: "2" } },
@@ -2706,7 +2706,7 @@ const tracing = {
       frames: [
         // The child journal still holds the input active, for a worker that no longer runs it. The sentence takes two
         // lines on a 390-pixel phone, as the figure's others do, so the figure keeps its height.
-        { caption: "Worker A stops before an answer is saved, and the input stays active.", replied: { show: false },
+        { caption: "Process A stops before an answer is saved, and the input stays active.", replied: { show: false },
           inActive: { show: true }, active: [], metrics: { input: ["active", "warn"] } },
         { caption: "Nothing ended the first activation, so the journal shows it still open.", act1: { show: false },
           act1Open: { show: true }, metrics: { open: ["1", "warn"] } },
@@ -2720,13 +2720,13 @@ const tracing = {
       hide: [...AFTER_CRASH, ...BEFORE_CRASH],
       off: ["reader"],
       frames: [
-        { caption: "The host recovers the reader’s input and queues it: no answer was saved.",
+        { caption: "The host queues the child’s input again, since no answer was saved.",
           inActive: { show: false }, inQueued: { show: true }, metrics: { input: "queued" }, about: ["reader"] },
-        { caption: "Worker B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
+        { caption: "Process B remembers nothing, so it reads the parent from the journal.", hide: AFTER_CRASH, off: [],
           inQueued: { show: false }, read2: { show: true }, active: ["w-read"] },
         { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
           active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
-        { caption: "The reader runs again, and its new request counts its attempts from 1.",
+        { caption: "The child runs again, and its new request counts its attempts from 1.",
           rerun: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
         { request2: { show: true }, active: ["send"] },
         // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
@@ -2735,7 +2735,7 @@ const tracing = {
           replied2: { show: true }, active: ["reply"] },
         { replied2: { show: false }, rerun: { show: false }, rerunDone: { show: true }, active: ["w-save"],
           metrics: { open: ["2", "warn"] } },
-        { caption: "The reader saves its answer and finishes, and its span ends.",
+        { caption: "The child saves its answer and finishes, and its span ends.",
           act2: { show: false }, act2Done: { show: true, is: "is-landed" }, active: ["w-save"],
           metrics: { open: ["1", "warn"], input: "completed" } },
       ],

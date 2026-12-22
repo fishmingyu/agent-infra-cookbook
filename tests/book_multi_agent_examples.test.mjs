@@ -9,6 +9,7 @@ import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
 import { HANDOFF_ANSWERS, HANDOFF_ROLES, lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { REMOTE } from "../book/learn/film-remote-agents.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
 
 const root = new URL("../", import.meta.url);
 const course = JSON.parse(readFileSync(new URL("book/learn/curriculum.json", root), "utf8"));
@@ -344,7 +345,15 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   assert.ok(approve.at(-1).things.build.show && !approve.at(-1).things.plan.show);
   // The lesson marks the example's rule at each stage the flow plays.
   const lesson = course.lessons.find((item) => item.id === "planning");
-  assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "flow"]);
+  assert.deepEqual(lesson.resources.map((block) => block.kind), ["comparison", "diagram", "terms", "flow"]);
+  // Two kinds of plan, each said before its figure: the app's list of checked steps above the table, and, between the
+  // two figures, the model's own plan.md, which the one rule keeps to itself until a person approves. The subtitle
+  // says the app checks the steps; it never says the model's plan is verified.
+  assert.match(leadSections("planning")[0].text, /\*\*tool steps\*\* fixed by the app/);
+  const twoModes = lesson.resources.find((block) => block.kind === "terms");
+  assert.match(twoModes.text, /the plan is \*\*the model’s own\*\*/);
+  assert.deepEqual(twoModes.items.map(([name]) => name), ["Plan mode", "Build mode"]);
+  assert.match(lesson.summary, /^The app checks each step/);
   for (const stage of flowStages("planning")) assert.ok(stage.name in lesson.codeSteps, stage.name);
   assert.ok(lesson.code.includes("examples/72_plan_mode.py::plan_mode"));
 });
