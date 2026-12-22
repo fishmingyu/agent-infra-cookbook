@@ -418,7 +418,7 @@ export const lessonDiagrams = {
         frame("The fresh export reaches **September 30** and passes. With both reads verified, the comparison can start.", {
           "source-a": { ...state("Verified", "ok", "Through September 30"), coverage: 1 }, compare: state("Ready"),
         }, { links: [0, 1], during: "**Checking A’s dates**" }),
-        frame("The comparison finds **$18,240 in each source** for the full quarter.", {
+        frame("The totals agree, **$18,240 in each source**, so the comparison passes its check too.", {
           compare: state("Verified", "ok", "$18,240 each"),
         }, { links: [0, 1] })),
     ],

@@ -1010,8 +1010,8 @@ const LEAD = {
             "one Session, kept between turns, so each turn reads what the last one did",
             "a store of its own: a long Session is compacted, and facts worth keeping need Saved Facts"],
           ["Permissions: what a run may do alone",
-            "the approval hook, as in any run; a turn paused for a person’s decision is finished at the next "
-              + "wake, before new events",
+            "the approval hook, as in any run; a turn paused for a person’s decision resumes at the next wake, "
+              + "before any new event is stored",
             "a credential proxy, which keeps keys out of the agent’s reach"],
           ["Outbox: what the agent sends out",
             "`on_run`, which hands the app each turn’s answer; `AlwaysOn.runs`, a list, keeps what woke each turn "
@@ -1384,8 +1384,8 @@ const LEAD = {
       {
         title: "A file in every request",
         sub: "What reading or writing a 400-line file costs",
-        text: "**Context** builds each request from the conversation, which keeps every tool call and its result. "
-          + "So a file read whole, or written back whole, goes in **every later request**.",
+        text: "**Context** builds each request from the conversation, which keeps every tool result. So a file read "
+          + "whole, or written whole in a call, goes in **every later request**.",
         figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
           { window: false, note: "10,200 tokens" }],
           ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
@@ -1483,8 +1483,8 @@ const LEAD = {
       {
         title: "A way back for files",
         sub: "Ada uses the agent; a checkpoint lets her undo what it wrote",
-        text: "A fork goes back in the conversation; a **checkpoint** goes back in the files. The app opens one when "
-          + "Ada’s message arrives, and it saves each file **before its first change**.",
+        text: "A [fork](#/lesson/branches/0) goes back to an earlier message; a **checkpoint**, to the files as they "
+          + "were. The app opens one as Ada’s message arrives, and saves each file **before its first change**.",
       },
     ],
     after: [

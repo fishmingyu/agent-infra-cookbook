@@ -535,7 +535,7 @@ const planMode = {
           metrics: { changed: ["plan.md and report_export.py", "ok"] } },
         { caption: "Tools answers that line 2 was replaced.", edited: { show: true }, reportNew: { is: "" },
           active: [] },
-        { caption: "It goes back to Loop, which saves it with its call as one batch.", ...back("edited")[0] },
+        { caption: "It goes back to Loop, which hands it to the model.", ...back("edited")[0] },
         { caption: "The model ends the run, saying reminders() is unchanged.", ...back("edited")[1],
           buildAnswer: { show: true } },
       ],
@@ -2137,13 +2137,13 @@ const durable = {
       // order it stored carry it, and the second order goes, before attempt 2 sends the same key. The journal stands
       // as the crash left it, attempt 1 with no result, until attempt 2 is saved.
       frames: [
-        { caption: "The same crash, but attempt 1 sent an operation ID, kept with order 41.", second: { show: false },
+        { caption: "Same crash, but attempt 1 sent an operation ID, a name for this write.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
           attempt2: { show: false }, none: { show: true }, active: [],
           metrics: { orders: "1", journal: ["attempt 1 · no result", "warn"] } },
         { caption: "The tool is still safe to repeat: attempt 2 sends the same operation ID.", keyed: { show: true },
           none: { show: false }, attempt2: { show: true }, metrics: { journal: "attempt 2" } },
-        { caption: "The order system finds order 41 under it and records nothing new.",
+        { caption: "The order system finds order 41 under that ID and records nothing new.",
           keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
           metrics: { orders: ["1", "ok"] } },
         { caption: "It answers with the order it already has.", known: { show: true, at: REST.tools }, active: ["reply"] },
@@ -2167,7 +2167,7 @@ const durable = {
 // pending record it settles. tests/book_multi_agent_films.test.mjs runs the example.
 const approvals = {
   title: "Order 41 Waits for Kim’s Review Through a Restart",
-  subtitle: "Process A stops while Kim reviews it, and Process B picks up the same call",
+  subtitle: "Process A stops while Kim reviews order 41, and Process B picks up the same call",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -2212,7 +2212,7 @@ const approvals = {
       hide: BEFORE_CRASH,
       frames: [
         // The batch stands in the Loop as one pill; both calls leave it together for the journal.
-        { caption: "One response asks to record orders 41 and 99; each needs Kim’s review.", ...startHidden({ call: REST.loop,
+        { caption: "One reply asks to record orders 41 and 99; each needs Kim’s review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
           paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(1),
           call99: REST.loop, pending99: storeRow(3), asked99: [AT.outside, storeRow(0)[1]] }),
@@ -3120,7 +3120,7 @@ const testloop = {
       // frames, and the time goes to the tests. The search and the read land together, one under the other.
       name: "Read what it names",
       frames: [
-        { caption: "The model finds the total the failure names, and reads lines 4 and 5.", fail: { show: false },
+        { caption: "The failure points to total(); the model finds it and reads lines 4–5.", fail: { show: false },
           search: { show: true, at: fixRow(4) }, read: { show: true, at: fixRow(5) }, l4: { is: "is-read" },
           l5: { is: "is-read" }, active: ["edit"] },
       ],
@@ -3391,8 +3391,8 @@ const checkpoints = {
         { caption: "Edit 2 breaks the export: report_export.py now holds edits 1 and 2.", tag: "problem",
           ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
-        // The copy is the way back, so the Fix tag stands from here.
-        { caption: "The copy is still the file as checkpoint 1 found it.", tag: "fix", active: [], about: ["store"] },
+        // The copy is the way back, but nothing is fixed until the restore: the Problem tag stands to the stage's end.
+        { caption: "The copy is still the file as checkpoint 1 found it.", active: [], about: ["store"] },
       ],
     },
     {

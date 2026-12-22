@@ -259,6 +259,16 @@ test("the Coding Agents, Outcomes and Evolve figures mark code at every stage th
   }
 });
 
+test("a Run tab whose example's docstring uses another lesson's words says the run in the page's own", () => {
+  // The examples call the process they stop a worker and Tracing's child a reader, as their code does; the book keeps
+  // "worker" for a process that runs a harness. Steering's docstring says "initial delivery", and the rollback that
+  // examples/50_workspace.py ends on is taught in Checkpoints, after Workspace Tools and Edit, Test, Fix.
+  for (const id of ["durable", "steering", "tracing", "workspace", "testloop"]) {
+    const about = curriculum.lessons.find((entry) => entry.id === id).exampleAbout;
+    assert.ok(about?.startsWith("Offline: ") && !/\bworker|\breader|delivery|rolled back/.test(about), id);
+  }
+});
+
 // Every phase a film plays under any of its settings, one setting changed at a time.
 const filmPhases = (id) => [{}, ...(films[id].controls ?? []).flatMap((control) =>
   control.options.map((option) => ({ [control.key]: option.value })))]
