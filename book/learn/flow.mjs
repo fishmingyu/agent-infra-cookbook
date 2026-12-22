@@ -376,7 +376,7 @@ const capabilities = {
 // the application names the run's mode, and one rule keyed by it decides each call where it arrives. In plan mode
 // the model reads the module, its edit is refused, and it writes plan.md. Ada approves the plan and the
 // application starts the next run in build mode, on the same session; nothing else in the picture changes, and the
-// same edit goes through. That run's read of plan.md is said in a caption and not drawn: the edit is the point.
+// same edit goes through, once that run has read plan.md back.
 // A call is a card of two rows, the tool and the file, narrow enough to stop inside the gate.
 const PLAN = { wait: waitAt(["permissions"]), run: 541, report: 140, plan: 228, file: 805 };
 const fileCall = (name, file) => `<div class="flow-card is-call"><span class="flow-row">${
@@ -386,7 +386,8 @@ const modeCard = (mode, writes) => `<div class="flow-card"><span class="flow-row
   mode}</span>mode</span><span class="flow-row">${writes}</span></div>`;
 const PLAN_REST = {
   read: hidden(SAFE.loop, SAFE.call), edit: hidden(SAFE.loop, SAFE.call), write: hidden(SAFE.loop, SAFE.call),
-  rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  reread: hidden(SAFE.loop, SAFE.call), rebuild: hidden(SAFE.loop, SAFE.call), lines: hidden(PLAN.run, SAFE.result),
+  planLines: hidden(PLAN.run, SAFE.result),
   refused: hidden(DOOR.permissions, SAFE.result),
   created: hidden(PLAN.run, SAFE.result), edited: hidden(PLAN.run, SAFE.result), say: hidden(DOOR.approval, SAFE.say),
 };
@@ -429,8 +430,10 @@ const planMode = {
     read: fileCall("read_file", "report_export.py"),
     edit: fileCall("edit_file", "report_export.py"),
     write: fileCall("write_file", "plan.md"),
+    reread: fileCall("read_file", "plan.md"),
     rebuild: fileCall("edit_file", "report_export.py"),
     lines: `<span class="flow-pill is-result">7 lines</span>`,
+    planLines: `<span class="flow-pill is-result">2 lines</span>`,
     refused: MOVED.refused,
     created: `<span class="flow-pill is-result">created plan.md</span>`,
     edited: `<span class="flow-pill is-result">1 line replaced</span>`,
@@ -451,7 +454,7 @@ const planMode = {
         { caption: "Seven lines come back: total() and reminders() skip the first expense.",
           read: { show: false }, lines: { show: true }, active: [] },
         { caption: "The lines pass Permissions unchanged: its rules are for calls.", ...back("lines")[0] },
-        { caption: "Loop sends them to the model: reminders() skips the first on purpose.", ...back("lines")[1] },
+        { caption: "Loop sends them on, and the model reads why reminders() skips the first.", ...back("lines")[1] },
       ],
     },
     {
@@ -494,8 +497,17 @@ const planMode = {
     {
       name: "Build",
       frames: [
-        { caption: "The model reads its plan, then asks for the same edit.", ...toGate("rebuild")[0] },
-        { caption: "Build mode allows every tool, on every file.", ...toGate("rebuild")[1] },
+        { caption: "In build mode the model first asks to read plan.md.", ...toGate("reread")[0] },
+        { caption: "Build mode allows every tool, on every file.", ...toGate("reread")[1] },
+        { caption: "Tools runs read_file, this time on plan.md.", reread: { at: [PLAN.run, SAFE.call] } },
+        { caption: "It reads the plan from the Workspace, changing nothing.", planFile: { is: "is-read" },
+          active: ["read"] },
+        { caption: "Its two lines come back: fix total(), and leave reminders() alone.", reread: { show: false },
+          planLines: { show: true }, planFile: { is: "" }, active: [] },
+        { caption: "They pass Permissions on their way back to Loop.", ...back("planLines")[0] },
+        { caption: "Loop hands the plan to the model, which asks for the edit again.", ...back("planLines")[1],
+          ...toGate("rebuild")[0] },
+        { caption: "This time Permissions lets the edit pass.", ...toGate("rebuild")[1] },
         { caption: "Tools runs edit_file, the same call that was refused.", rebuild: { at: [PLAN.run, SAFE.call] } },
         { caption: "It changes expenses[1:] to expenses on line 2.", active: ["write"] },
         { caption: "Now total() adds every expense, as the approved plan says.", rebuild: { show: false },
@@ -2076,7 +2088,7 @@ const durable = {
       // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
       // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
       frames: [
-        { caption: "Run the crash again: still safe to repeat, now with an operation ID.", second: { show: false },
+        { caption: "The crash again: record_order, safe to repeat, now has an operation ID.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
           active: [], metrics: { orders: "1" } },
         { caption: "Attempt 1 sent that ID, order-41, and the order system stored it." },
@@ -2095,8 +2107,9 @@ const durable = {
 
 // Durable approvals (agent/ext/long_running/durable.py, examples/21_approvals.py). DurableSession.begin saves every
 // call of the response's batch at once, before any runs. A call that needs a person's decision then gets that
-// decision saved as pending, and no attempt is spent. Pausing ends the run with both in the journal; the next worker
-// resumes the run, finds the same decision pending and pauses again (Paused), asking nobody. The decision is saved
+// decision saved as pending, and no attempt is spent. The run pauses: that ends it, with both in the journal, and the
+// worker exits. The next worker resumes the run, finds the same decision pending and pauses again (Paused), asking
+// nobody. The decision is saved
 // with the call it is for, and the app resumes the run once more, so the tool runs once it is approved, and the
 // second call, saved since the start, gets a decision of its own only then. Each order has two rows of the journal,
 // its call and then its decision, and order 41's result joins its decision's row. The question leaves the call it is
@@ -2158,6 +2171,9 @@ const approvals = {
         { caption: "Order 41 comes first, and its decision is saved as pending.", pending: { show: true },
           metrics: { pending: "1", decision: ["pending", "warn"] } },
         { caption: "Kim is asked to review it.", asked: { show: true, at: [AT.outside, storeRow(0)[1]] }, active: ["ask"] },
+        // Pausing is what DurableSession.claim raises (Paused): the run ends there, and the journal holds its place.
+        { caption: "The run pauses for Kim: it ends, and the journal keeps its place.", paused: { show: true },
+          active: [] },
       ],
     },
     {
@@ -2167,7 +2183,8 @@ const approvals = {
       down: ["worker-a"],
       off: ["loop", "tools"],
       frames: [
-        { caption: "Pausing ends the run, its place kept in the journal; Process A exits.", about: ["worker-a"] },
+        { caption: "Process A exits while Kim is still reviewing order 41.", about: ["worker-a"],
+          paused: { show: false } },
       ],
     },
     {
@@ -2645,8 +2662,8 @@ const budget = {
 // nothing. The crash is the one step the example does not run: tests/test_tracing.py kills a worker and recovers its
 // spans. Spans carry the runtime's names, child.activation and model.attempt; the input its statuses, queued, active
 // and completed.
-// The host, the process that schedules children, stands over the Model API: it queues the child's input again after
-// the crash and marks the span left open, and what it does stands in it on those two frames.
+// The host, the process that schedules children, stands over the Model API: it queues the child's input as the parent
+// ends, queues it again after the crash and marks the span left open, and what it does stands in it on those frames.
 const TRACE = { journal: [20, 20, 360, 300], parent: [450, 20, 260, 104], worker: [450, 144, 260, 176],
   reader: [474, 176, 212, 128], model: [800, 144, 220, 176], host: [800, 20, 220, 104] };
 // A span's row in the journal: its left edge, a step in for each span it runs under, so the trace reads as a tree
@@ -2716,6 +2733,7 @@ const tracing = {
     request2: `<span class="flow-pill">request</span>`,
     replied2: `<span class="flow-pill">response</span>`,
     // What the host does, in the host, on the frame it does it.
+    queue: `<span class="flow-pill">queue the child’s input</span>`,
     requeue: `<span class="flow-pill">queue the input again</span>`,
     mark: `<span class="flow-pill">mark activation 1</span>`,
   },
@@ -2730,16 +2748,17 @@ const tracing = {
             try1Done: spanRow(3, 2), try2: spanRow(4, 2), request: IN_MODEL, failed: IN_READER,
             replied: IN_READER, inActive: IN_READER, inQueued: IN_READER, read2: IN_READER, act2: spanRow(5, 1),
             act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
-            replied2: IN_READER, requeue: IN_HOST, mark: IN_HOST }),
+            replied2: IN_READER, queue: IN_HOST, requeue: IN_HOST, mark: IN_HOST }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
         { caption: "Before it hands work to a child, it saves the child’s parent.", hand: { show: true },
           active: [] },
-        { caption: "The note goes to the Trace Journal, a file any later process can read.", hand: { at: NOTE_ROW },
-          active: ["p-save"] },
-        { caption: "That note is not a span: it says where the child’s span will go.", hand: { show: false },
-          binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
+        { caption: "The child’s parent goes to the Trace Journal, which any process reads.", hand: { at: NOTE_ROW },
+          active: ["p-save"], metrics: { parent: "parent.run" } },
+        { caption: "It is not a span: it says where the child’s span will go.", hand: { show: false },
+          binding: { show: true }, active: [] },
         { caption: "The parent does not wait: it ends once the host queues the input.", run: { show: false },
-          runDone: { show: true, is: "is-landed" }, active: ["p-save"], metrics: { open: "0", input: "queued" } },
+          runDone: { show: true, is: "is-landed" }, queue: { show: true }, active: ["p-save"],
+          metrics: { open: "0", input: "queued" } },
       ],
     },
     {
@@ -2747,7 +2766,7 @@ const tracing = {
       hide: BEFORE_CRASH,
       frames: [
         { caption: "Process A starts the child, which reads its parent from the journal.", runDone: { is: "" },
-          read: { show: true }, active: ["w-read"] },
+          queue: { show: false }, read: { show: true }, active: ["w-read"] },
         { caption: "The child’s span is saved under parent.run, and its input is now active.", read: { show: false },
           act1: { show: true }, active: ["w-save"], metrics: { spans: "2", open: "1", input: "active" } },
         { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
@@ -2924,7 +2943,7 @@ const workspace = {
       name: "Unique",
       tag: "fix",
       frames: [
-        { caption: "It names more of line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
+        { caption: "It adds the text around it on line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
           active: ["call"] },
         { caption: "Tools finds that text once, on line 5, and writes the file.", active: ["write"] },
         { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
@@ -3034,7 +3053,7 @@ const testloop = {
       frames: [
         { caption: "Its first edit is refused: expenses[1:] is on lines 5 and 15.",
           edit1: { show: true, at: inFiles, is: "is-stopped" }, l15: { is: "is-breach" }, active: ["edit"] },
-        { caption: "The second names more of line 5, which occurs once.", edit1: { show: false }, l15: { is: "" },
+        { caption: "The second names more of line 5, text that occurs once.", edit1: { show: false }, l15: { is: "" },
           edit2: { show: true, at: inFiles }, active: ["edit"] },
         { caption: "Line 5 changes, and no other line does.", edit2: { show: false }, l5: { show: false },
           l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
@@ -3060,8 +3079,8 @@ const testloop = {
 // Commands and tests (agent/tools/shell/command.py, examples/68_commands.py). One /bin/sh process in the sandbox,
 // with empty input and no variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and
 // last 8,000 bytes, and run_command saves a stream it cuts whole in the workspace's .agent-output, in a file the cut
-// names. At the time limit its whole process group is killed, and the model is told it timed out; a call may ask for
-// up to 120 seconds. The runs are the example's: the tests, the export script and its 2,000,000 bytes of log, a search of the
+// names. At the time limit its whole process group is killed, and the model is told it timed out; the most a call may
+// ask for, 120 seconds, is said in the table above the figure. The runs are the example's: the tests, the export script and its 2,000,000 bytes of log, a search of the
 // saved log for a row from its middle, and the slow test, which takes 2 seconds, under a limit of 1 and then of 5.
 // The saved file's name is new on every run, so the figure names it <id>, as the example prints it.
 const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
@@ -3146,7 +3165,7 @@ const commands = {
           metrics: { exit: "—", kept: "—", timed: "—" } },
         { caption: "The script starts in a new shell, as every command does.", ask2: { at: inProc },
           active: ["start"] },
-        { caption: "It prints 2,000,000 bytes of log, then its total: 275, not 585.", ask2: { show: false },
+        { caption: "It prints 2,000,000 bytes of log, then a wrong total, 275, and exits 1.", ask2: { show: false },
           noisy: { show: true }, active: [] },
         { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
           result2: { show: true }, active: ["back"],
@@ -3194,7 +3213,6 @@ const commands = {
           active: ["reads"] },
         { caption: "Exit code 0 comes back.", done: { show: false }, result4: { show: true }, active: ["back"],
           metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
-        { caption: "A call may ask for up to 120 seconds; more is refused.", active: [] },
       ],
     },
   ],

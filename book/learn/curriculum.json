@@ -4429,7 +4429,7 @@
             ],
             [
               "Run journal",
-              "**Work in progress.** It saves the call first, then each **attempt**, one start of its tool, and its result."
+              "**Work in progress.** It saves the call first, then each **attempt** (one start of its tool), then the result."
             ],
             [
               "Order system",
@@ -4451,7 +4451,7 @@
             ],
             [
               "Attempt saved, result missing",
-              "**Treat it as unknown.** Repeating a write could create a duplicate."
+              "**Treat it as unknown.** Repeating could duplicate a write, so only a tool marked safe to repeat runs again."
             ],
             [
               "Result saved",
@@ -4468,7 +4468,7 @@
       "concepts": [
         {
           "title": "At most once, or at least once",
-          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**: after a restart it runs again, but only if it was marked safe when its call was saved and still is, and at most max_attempts times in all (3 by default). **Exactly once** is the order system’s to give, through the operation ID."
+          "text": "A tool not marked **safe to repeat** runs **at most once**: after a crash its effect happened once or not at all. A tool marked safe to repeat runs **at least once**. It runs again after a restart only if it was marked safe when its call was saved and still is, and never more than max_attempts times, 3 by default. **Exactly once** is the order system’s to give, through the operation ID."
         },
         {
           "title": "Your message has an ID too",
@@ -4810,7 +4810,7 @@
             ],
             [
               "The tool batch",
-              "**Finishes first.** The input joins once the batch is recorded: each call needs its result before another message.",
+              "**Finishes first.** Steering joins once the batch is recorded: no message comes between a call and its result.",
               "**Finishes.** The final answer comes before the follow-up.",
               "**Stops.** The run ends before its next call."
             ],
@@ -4923,7 +4923,7 @@
             ],
             [
               "An event: a webhook, a file watcher or a finished child",
-              "**A call to put().** One that arrives during a turn waits for the next turn."
+              "**A call to put().** One that arrives during a turn waits until that turn ends."
             ],
             [
               "Stop",
@@ -4947,7 +4947,7 @@
             [
               "Event queue: where every source sends its events",
               "**The waiting events**, in AlwaysOn. put() adds one, and a turn takes all that wait, up to 20.",
-              "**A durable table.** An event not yet stored is lost with the process, and one put twice runs twice."
+              "**A durable table.** An event still waiting in memory is lost with the process, and one put twice runs twice."
             ],
             [
               "One reader: one at a time per queue",
@@ -4982,7 +4982,7 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "An always-on agent keeps **one Session** and runs **one turn at a time**. A tick, an event or a finished child wakes it, and an event that arrives during a turn **waits for the next one**.",
+      "takeaway": "An always-on agent keeps **one Session** and runs **one turn at a time**. A tick, an event or a finished child wakes it, and an event that arrives during a turn **waits until that turn ends**.",
       "concepts": [
         {
           "title": "A child that finishes mid-turn",
@@ -5050,8 +5050,8 @@
           "href": "https://code.claude.com/docs/en/scheduled-tasks"
         },
         {
-          "source": "Codex",
-          "title": "Codex: tasks that return to a chat",
+          "source": "OpenAI",
+          "title": "OpenAI: ChatGPT tasks return to a chat",
           "note": "Scheduled tasks",
           "href": "https://learn.chatgpt.com/docs/automations?surface=app"
         },
@@ -5350,7 +5350,7 @@
         },
         {
           "title": "What stops with the command",
-          "text": "When the command exits or times out, its **process group**, the command and what it started, is killed, so a server it started stops too. A process that leaves the group with **setsid** survives, unless the sandbox ends it, as bubblewrap and Docker do."
+          "text": "When the command exits or times out, its **process group** (the command and all it started) is killed, so a server it started stops too. A process that leaves the group with **setsid** survives, unless the sandbox ends it, as bubblewrap and Docker do."
         }
       ],
       "source": "agent/tools/shell/command.py",
@@ -5548,7 +5548,7 @@
             ],
             [
               "Commit",
-              "**Writes each copy down.** It first checks that the workspace’s file has not changed since the copy."
+              "**Writes each copy down.** Each copy replaces its file in the workspace, and the layer empties."
             ]
           ]
         }
@@ -5562,7 +5562,7 @@
         },
         {
           "title": "A commit checks first",
-          "text": "If the workspace’s file changed **after the layer copied it**, the whole commit is refused, so no edit is overwritten unseen."
+          "text": "If the workspace’s file changed **after the file tools first wrote its copy**, the whole commit is refused, so no edit is overwritten unseen."
         }
       ],
       "source": "agent/ext/workspace/overlay.py",
