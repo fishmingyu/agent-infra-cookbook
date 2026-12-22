@@ -1140,7 +1140,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     lines = capsys.readouterr().out.splitlines()
     assert re.fullmatch(r"Sandbox: \w+; the grader's files and the records are hidden", lines[0])
     assert lines[1:] == [
-        'Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)',
+        'Seed c0, first fit: 92.4%, a bound of 388 over 420 uploads',
         'Evolution: 10 proposals, 5,899 tokens',
         '  c1  from c0  371 tokens  best fit: kept, 92.6%',
         '  c2  from c0  590 tokens  worst fit: kept, 85.8%',
@@ -1161,10 +1161,10 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         'seed 92.8%',
         'Break the grader, then fix it',
         '  x1 lets a scan into an upload up to 0.04 MB too small',
-        '    loose grader: accepted, 93.5% of the lower bound',
+        '    loose grader: accepted, scored 93.5%',
         '    hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB',
         '  x2 divides by the room a scan leaves, which is 0 when it fits exactly',
-        '    loose grader: accepted, 146.4% of the lower bound',
+        '    loose grader: accepted, scored 146.4%',
         '    hardened:     refused at smoke: 3 instances, 2 packings',
         'Lineage: 29 children in lineage.jsonl']
     # Evolve a Program draws each search's requests to one scale: what the model was sent, then its diff.
@@ -1197,7 +1197,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         refused = verdict.startswith('refused at ')
         said = verdict.removeprefix('refused at ') if refused else verdict.split(': kept, ')[1]
         assert said == child.get('refused', child.get('kept')), child['id']
-    seed, uploads, lower = re.search(r"first fit: ([\d.]+%) .*\((\d+) uploads for a bound of (\d+)\)",
+    seed, lower, uploads = re.search(r"first fit: ([\d.]+%), a bound of (\d+) over (\d+) uploads",
                                      lines[1]).groups()
     assert book['first']['best']['status'] == f'c0 · {seed}'
     captions = ' '.join(book['captions'])
@@ -1213,7 +1213,7 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
     rows = {name.split(':')[0]: (loose, hardened) for name, loose, hardened in table['rows']}
     for name in ('x1', 'x2'):
         at = next(n for n, line in enumerate(lines) if line.startswith(f'  {name} '))
-        score = re.search(r"accepted, ([\d.]+%)", lines[at + 1]).group(1)
+        score = re.search(r"accepted, scored ([\d.]+%)", lines[at + 1]).group(1)
         refusal = lines[at + 2].split('refused at smoke: ')[1]
         assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':

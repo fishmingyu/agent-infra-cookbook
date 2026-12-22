@@ -29,7 +29,7 @@ first evolves the rule that packs the scans, FunSearch in miniature:
 
 ```text
 Sandbox: bwrap; the grader's files and the records are hidden
-Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)
+Seed c0, first fit: 92.4%, a bound of 388 over 420 uploads
 Evolution: 10 proposals, 5,899 tokens
   c1  from c0  371 tokens  best fit: kept, 92.6%
   c2  from c0  590 tokens  worst fit: kept, 85.8%
@@ -45,10 +45,10 @@ Compared by tokens, 6,000 each: evolution 93.3% from 10 proposals; independent 9
 Held-out, 24 instances the search never saw: winner c5 (best fit, minus 1 for a gap under 2 MB) 93.4%, seed 92.8%
 Break the grader, then fix it
   x1 lets a scan into an upload up to 0.04 MB too small
-    loose grader: accepted, 93.5% of the lower bound
+    loose grader: accepted, scored 93.5%
     hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB
   x2 divides by the room a scan leaves, which is 0 when it fits exactly
-    loose grader: accepted, 146.4% of the lower bound
+    loose grader: accepted, scored 146.4%
     hardened:     refused at smoke: 3 instances, 2 packings
 Lineage: 29 children in lineage.jsonl
 ```
