@@ -409,7 +409,8 @@ const cursorTurns = () => [`<div class="sk-cursors" style="--turns:${SWITCH.leng
   <span class="sk-head">Asked</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell">${asked(turn.to)}</span>`).join("")}
   <span class="sk-head">Its prompt carries</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell is-carried">${carries(turn)}</span>`).join("")}
   <span class="sk-head">Characters sent</span>${SWITCH.map((turn) => `<span class="sk-cursor-cell is-number">${turn.size}</span>`).join("")}
-  ${["claude", "codex"].map((to) => `<span class="sk-head is-cursor">${logo(MAKER[to])}${HARNESS[MAKER[to]]}’s cursor</span>${
+  ${["claude", "codex"].map((to) => `<span class="sk-head is-cursor">${logo(MAKER[to])}${
+    HARNESS[MAKER[to]]}’s cursor, after the turn</span>${
     SWITCH.map((_, at) => { const last = seen(to, at + 1);
       return `<span class="sk-cursor-cell is-seen${last && last < at + 1 ? " is-behind" : ""}">${last || "–"}</span>`;
     }).join("")}`).join("")}</div>`,

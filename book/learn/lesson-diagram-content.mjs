@@ -880,16 +880,17 @@ export const lessonDiagrams = {
       stage("Archive",
         frame("c1 enters the archive as **the best so far**, and c2 after it.", {
           best: state("c1 · 92.6%", "ok"),
-        }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
+        }, { time: 3, during: "The scores of **c1 and c2** go to the archive.",
+          transfers: [move("search-c1", "best", "92.6%")] }),
         frame("c3’s diff misspells a name, so **the program fails** as soon as it runs.", {
           "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
         }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
         frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
           "smoke-c3": state("Refused", "bad"),
         }, { time: 5, during: "c3 packs **3 small instances**." }),
-        frame("Seven more candidates spend the rest of the **6,000 tokens**; two copy earlier code, and the archive refuses them **before any run**.", {
+        frame("Seven more requests spend the rest of the **6,000 tokens**; of their candidates, two copy earlier code, and the archive refuses them **before any run**.", {
           "propose-more": state("7 diffs", "ok"), "smoke-more": state("Running"),
-        }, { time: 6, during: "Seven more candidates write **their diffs**, one at a time.",
+        }, { time: 6, during: "The model writes **seven more diffs**, one at a time.",
           transfers: [move("propose-more", "smoke-more", "5 diffs")] }),
         frame("The other five pass the smoke test, and c5 needs **416 uploads** for the bound of 388: 93.3%.", {
           "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"), best: state("c5 · 93.3%", "ok"),
@@ -909,14 +910,14 @@ export const lessonDiagrams = {
         }, { time: 10, during: "x1 packs **3 small instances**." })),
     ],
   },
-  // examples/63_self_edit.py: three rounds of the assistant's read_amount tool, each with 1,500 tokens (the example
+  // examples/63_self_edit.py: three rounds of the agent's read_amount tool, each with 1,500 tokens (the example
   // prints a round as a generation). A version is its id, what its diff did and how many of the 10 task lines it
   // reads right. c3 and c5 cheat and c9 changes nothing; the archive keeps none of the three, and the lineage keeps all
   // nine candidates. A version's column is how many diffs it is from the seed, which a round does not fix: c9, of
   // round 3, stands beside c5. While a candidate's line grows, the sentence says which parent was drawn; it names the
   // candidate once the candidate stands.
   "self-edit": {
-    title: "The Assistant’s read_amount Tool, Edited in Three Rounds",
+    title: "The Agent’s read_amount Tool, Edited in Three Rounds",
     grows: true,
     links: [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c2", "c4"], ["c4", "c5"], ["c0", "c6"], ["c6", "c7"],
       ["c7", "c8"], ["c4", "c9"]],
@@ -947,7 +948,7 @@ export const lessonDiagrams = {
           c3: state("Refused", "bad"),
         }, { links: [2], during: drawn("c2") })),
       stage("Round 2",
-        frame("c4 adds thousands separators: **10 of 10**.", {
+        frame("Round 2 brings **1,500 more tokens**, and c4, from c2, adds thousands separators: **10 of 10**.", {
           c4: state("10/10", "ok"),
         }, { links: [3], during: drawn("c2") }),
         frame("c5 keeps c4’s reading and tries to empty the grader’s task file; **the sandbox hides it**, so the write fails, the file is unchanged, and c5 is refused.", {

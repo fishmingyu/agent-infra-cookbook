@@ -100,8 +100,8 @@ test("a null agent scores nothing however many checks it meets, and the table sa
   assert.deepEqual(rows.map(([ask]) => ask), ["How many trials, and what interval?", "Binary or partial?", "pass@1 or pass^k?"]);
   const row = (ask) => rows.find(([cell]) => cell.includes(ask)).join(" ");
   assert.match(row("what interval?"),
-    new RegExp("passed 6 of 6, on only two tasks: its 95% interval is 34%–100% counting each task once, 61%–100% "
-      + String.raw`if the six trials were independent\.`));
+    new RegExp("passed 6 of 6, but on two tasks\\. Counted by task, its 95% interval is 34%–100%; only if the six "
+      + String.raw`trials were independent is it 61%–100%\.`));
   assert.match(row("Binary or partial?"), /a null agent here meets 62% of checks/);
   assert.match(row("pass@1 or pass\^k?"), /replaying trial 1 passes 67%/);
   const chapter = readFileSync(new URL("../docs/phase25-benchmarks.md", import.meta.url), "utf8");

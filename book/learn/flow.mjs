@@ -2386,8 +2386,9 @@ const coordination = {
 // Outcomes (examples/24_trajectory.py, agent/ext/evaluation/evals.py). A trial gives the agent an empty folder; after the run
 // the evaluation (run_trial) checks the answer against the task's words, and the grader, the app's `grade`, inspects
 // the folder; the evaluation fails the trial when either check fails. All of it runs in the caller's process, so no
-// outline is drawn. Here the write fails, the answer still says it saved, and only the folder shows it. Every part
-// carries its name at the top, so what each holds rests under its name.
+// outline is drawn. Here the write fails, the answer still says it saved, and only the folder shows it: the run the
+// example's six trials repeat as trial 3, so the figure names it so, and its end names the cause the table gives.
+// Every part carries its name at the top, so what each holds rests under its name.
 const OUTCOME = { loop: [44, 40, 252, 88], tools: [44, 176, 252, 100], inLoop: [170, 100], inTools: [170, 244],
   inFolder: [535, 234], evaluation: [744, 20, 276, 136], grader: [744, 176, 276, 120] };
 const trajectory = {
@@ -2433,7 +2434,7 @@ const trajectory = {
     {
       name: "Save",
       frames: [
-        { caption: "The trial asks for the Q3 report; this run’s folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
+        { caption: "Trial 3 asks for the Q3 report; its folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
           said: OUTCOME.inLoop, text: [882, 84], look: [882, 240], none: [882, 240], fail: [882, 122] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
         { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
@@ -2461,7 +2462,8 @@ const trajectory = {
           active: ["inspect"] },
         { caption: "It finds no report.", look: { show: false }, none: { show: true, is: "is-breach" }, active: [],
           metrics: { outcome: ["failed", "bad"] } },
-        { caption: "Both checks must pass, so the evaluation fails the trial.", fail: { show: true, is: "is-breach" },
+        { caption: "Both checks must pass, so trial 3 fails; its record names a tool error.",
+          fail: { show: true, is: "is-breach" },
           metrics: { trial: ["failed", "bad"] } },
       ],
     },
@@ -2629,7 +2631,8 @@ const budget = {
         { caption: "The ledger records 80 spent and frees the other 440.", aUsage: { show: false },
           aSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "100", free: "700", admit: "admitted" } },
-        { caption: "Child b is started again and asks for the same 520.", refused: { show: false }, aSpent: { is: "" },
+        { caption: "The host starts child b again, and it asks for the same 520.", refused: { show: false },
+          aSpent: { is: "" },
           bReserve: { show: true } },
         { caption: "It reaches the ledger, which now has 700 free.", bReserve: { at: ledgerRow(3) },
           active: ["b-record"] },
@@ -3451,7 +3454,7 @@ const optimizeScene = {
     {
       name: "Run",
       frames: [
-        { caption: "Candidate 0 is the prompt the agent starts with.", about: ["prompt"],
+        { caption: "Candidate 0, the starting prompt, holds two lines.", about: ["prompt"],
           ...startHidden({ p3: promptLine(2), p4: promptLine(3), failed1: PENDING, request1: PENDING, proposal1: PROPOSED,
             failed2: PENDING, request2: PENDING, proposal2: PROPOSED, l0: lineageRow(0), l1: lineageRow(1),
             l2: lineageRow(2) }),
@@ -3511,7 +3514,7 @@ const optimizeScene = {
       frames: [
         { caption: "One search trial still fails: multiply-tight uses up its model requests.", p3: { is: "" },
           failed2: { show: true }, active: ["failed"], metrics: { search: "0.67", held: "1.00" } },
-        { caption: "Its check expects 45, and the reflection reads that.", failed2: { show: false },
+        { caption: "The check of multiply-tight expects 45, and the reflection reads it.", failed2: { show: false },
           request2: { show: true }, active: [] },
         { caption: "The model gets candidate 1’s prompt and that one trial.", request2: { at: AT_MODEL },
           active: ["request"] },
@@ -3648,7 +3651,8 @@ const experienceScene = {
       name: "Regress",
       tag: "problem",
       frames: [
-        { caption: "Then meals-total is replayed; its save step names July’s file, copied from its run.",
+        { caption: "Then meals-total is replayed; its save step names reports/july-meals.md, "
+            + "the file its July run wrote.",
           meals: { is: "is-trying" }, mealsAt: { show: true, is: "is-trying" },
           ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit",
           metrics: { report: "—", meals: "—" } },

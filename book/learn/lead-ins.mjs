@@ -1131,7 +1131,7 @@ const LEAD = {
         title: "Before and after the run",
         sub: "What is written before the run, and what is read after it",
         text: "Before each trial the **evaluation** draws the receipts’ amounts and writes the July folder from them. "
-          + "After the run, its **getter** reads every file back as JSON.",
+          + "After the run, a **getter** the app supplies reads every file back as JSON.",
       },
       {
         title: "The grader and its checks",
@@ -1151,8 +1151,8 @@ const LEAD = {
           + "met or trials passed, and whether every trial must pass.",
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
-            "The agent that reads the report passed 6 of 6, on only two tasks: its 95% interval is 34%–100% counting "
-              + "each task once, 61%–100% if the six trials were independent.",
+            "The agent that reads the report passed 6 of 6, but on two tasks. Counted by task, its 95% interval is "
+              + "34%–100%; only if the six trials were independent is it 61%–100%.",
             "Standard error about 0.11: 8 tasks × 3 trials, mean 0.46, clustered by task (Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
@@ -1235,7 +1235,7 @@ const LEAD = {
     before: [
       {
         title: "The tool and its score",
-        sub: "read_amount, one of the report assistant’s own tools",
+        sub: "read_amount, one of the agent’s own tools",
         text: "**read_amount** reads the amount on a receipt line, so “Hotel 1,234.50” gives 1234.50. A version’s "
           + "**score** is how many of the grader’s 10 lines it reads right, 4 for the seed.",
       },
@@ -1316,9 +1316,9 @@ const LEAD = {
     before: [
       {
         title: "Why a drafted skill needs a gate",
-        sub: "Skills models write for themselves can make them worse",
+        sub: "Skills that models write for themselves can make them worse",
         text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate by 16.6 points, "
-          + "and skills models wrote for themselves **lowered it** by 8.1 to 11.5 on every setup tried.",
+          + "and skills that models wrote for themselves **lowered it** by 8.1 to 11.5 on every setup tried.",
       },
     ],
   },
@@ -1343,8 +1343,8 @@ const LEAD = {
       {
         title: "One allowance for many runs",
         sub: "One file that every run on the machine opens",
-        text: "A **ledger** in a file holds one allowance for a run, its children and their compaction summaries. "
-          + "Each request is **reserved** there before it is sent.",
+        text: "A Budget counts only **its own run’s** tokens, never a child’s. To share one allowance, each run’s "
+          + "Model Client **reserves** every request in a **ledger** file.",
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],

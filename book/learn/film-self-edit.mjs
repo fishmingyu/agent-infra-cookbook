@@ -98,7 +98,7 @@ function selfEditFilm() {
 }
 
 export const film = {
-  title: "The Assistant Edits Its Own Tool",
+  title: "The Agent Edits Its Own Tool",
   source: "agent/ext/improve/evolve.py",
   bars: [
     { key: "generation", label: "tokens · this round", capacity: ALLOWANCE, unit: "token" },
