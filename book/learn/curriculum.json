@@ -4908,7 +4908,7 @@
       },
       "doc": "docs/reference/interactive-inputs.md",
       "example": "uv run python -m examples.38_interactive_inputs",
-      "exampleAbout": "Offline: while the sources are read, a steering message and a follow-up are queued, and each joins a request of its own. Before that, the example stops the run once your first message is saved, then reopens the journal and goes on: the message is neither lost nor sent twice, as “The queue is a journal” says below.",
+      "exampleAbout": "Offline: the example stops the run once your first message is saved, reopens the journal and goes on: the message is neither lost nor sent twice, as “The queue is a journal” says below. Then, while the sources are read, a steering message and a follow-up are queued, and each joins a request of its own.",
       "reading": [
         {
           "source": "Pi",
@@ -5079,6 +5079,7 @@
         "agent/ext/long_running/tracing.py::TraceJournal.admit_child",
         "agent/ext/long_running/tracing.py::TraceJournal.recover"
       ],
+      "codeAbout": "`span` saves a span before its work starts and ends it when the work does. `admit_child` saves the record naming the child’s parent, which the code calls a binding, before the child’s input is queued. `recover` marks a span left open interrupted, and runs nothing.",
       "codeSteps": {
         "Save first": [
           [
@@ -5562,6 +5563,7 @@
       ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.59_workspace_layers",
+      "exampleAbout": "Offline: the file tools write to an upper layer, and the example stands in for Kim: it prints each diff, then decides. The first fix deletes Lena’s row; it is discarded, and the workspace keeps total,,695. The second corrects the total line; it is committed, and only then does the workspace read total,,1005.",
       "reading": [
         {
           "source": "Claude Agent SDK",

@@ -99,6 +99,16 @@ test("the workspace figure's file, calls and results are the example's", skip, (
     exampleCalls(out).map(([tool]) => tool).filter((tool) => tool !== "run_command"));
 });
 
+test("what the file tools refuse is the whole PROTECTED list, said by why it is there", () => {
+  // PROTECTED is .git and every other file something outside the workspace runs, loads or writes, as files.py's
+  // docstring says; the page names .git and says the rest by that reason, not by .git alone.
+  const paths = leadSections("workspace").find((section) => section.title === "Paths stay in the workspace");
+  assert.match(paths.text, /So is a write to \.git or a file that something outside the workspace runs\.$/);
+  assert.match(read("agent/tools/shell/sandbox.py"), /PROTECTED = \("\.git", "\.codex", "\.vscode"/);
+  assert.match(read("agent/tools/files.py").replace(/\s+/g, " "),
+    /such as \.git and shell profiles, because something outside the workspace runs them/);
+});
+
 test("Edit, test, fix makes the example's six calls in its order, and passes on its exit code", skip, () => {
   const out = python(["-m", "examples.50_workspace"]);
   const made = exampleCalls(out);
@@ -304,16 +314,18 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   // The code card shows mark, save and restore, in the order the figure plays them.
   assert.deepEqual(lesson("checkpoints").code, ["agent/ext/workspace/checkpoints.py::Checkpoints.mark",
     "agent/ext/workspace/checkpoints.py::Checkpoints.save", "agent/ext/workspace/checkpoints.py::Checkpoints.restore"]);
-  // The example saves and restores one file; the page says so, and names the test that runs the figure's second
-  // edit and new file, which does.
+  // The example saves, edits and restores one file, and only one of its edits lands; the page says so, and names the
+  // test that makes the figure's second edit and new file under one checkpoint.
   const after = leadIn("checkpoints", "after").replace(/<[^>]+>/g, "");
   const saved = out.match(/^checkpoint 1: (.+) saved$/m)[1];
   assert.equal(saved, "report_export.py");
-  assert.ok(after.includes(`The example saves ${saved} before its one edit and puts it back.`), after);
-  assert.ok(after.includes("tests/test_checkpoints.py"), after);
+  assert.equal(out.match(/^ {2}-> Edited /gm).length, 1);
+  assert.ok(after.includes(`In the example, ${saved} is saved, edited once and put back after the run.`), after);
+  assert.ok(after.includes("The figure adds a second edit and a new file, as tests/test_checkpoints.py does."), after);
   const pinned = read("tests/test_checkpoints.py").split("\ndef ")
     .find((body) => body.startsWith("test_a_restore_puts_back_changed_files_and_removes_created_ones"));
   assert.equal(pinned.match(/call\("edit_file", path="export\.py"/g).length, 2);
+  assert.equal(pinned.match(/checkpoints\.mark\(/g).length, 1);
   assert.match(pinned, /call\("write_file"/);
   assert.match(pinned, /assert not \(workspace/);
 });
