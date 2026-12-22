@@ -78,7 +78,8 @@ function loopFilm({ task = "sum" } = {}) {
       ? `the first reply and its ${COUNT[results]} ${results === 1 ? "result" : "results"}`
       : `${n === 3 ? "both" : `all ${COUNT[n - 1]}`} earlier replies and their ${COUNT[results]} results`;
     f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
-      ? "The request sends the system prompt, your message and the tools on offer, add among them."
+      ? "Each pass of the loop, a turn in the code, sends one model request: here the system prompt, your message "
+        + "and the tools on offer."
       : `The same line of code as before. This time the request also carries ${carried}.`, {
       line: 1,
     });

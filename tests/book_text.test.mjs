@@ -86,7 +86,7 @@ function notTitleCase(title) {
 
 test("a figure's title is set in title case: every film, Run trace, lesson diagram, flow figure and walkthrough", async () => {
   const { flowMarkup } = await import("../book/learn/flow.mjs");
-  const { structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
+  const { answerToolMarkup, structuredOutputMarkup } = await import("../book/learn/structured-output.mjs");
   const { toolsWalkthroughMarkup } = await import("../book/learn/tools-walkthrough.mjs");
   const { timeAxisMarkup } = await import("../book/learn/time-axis.mjs");
   assert.deepEqual(notTitleCase("Two workers, one report"), ["workers,", "one", "report"]);
@@ -98,9 +98,10 @@ test("a figure's title is set in title case: every film, Run trace, lesson diagr
     ...Object.entries(films).map(([id, spec]) => [`${id} film`, spec.title]),
     ...Object.entries(lessonDiagrams).map(([id, diagram]) => [`${id} diagram`, diagram.title]),
     ...lessons.filter(({ id }) => hasFlow(id)).flatMap(({ id }) => headings(flowMarkup(id)).map((title) => [`${id} flow`, title])),
-    ...[structuredOutputMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) => headings(markup)
-      .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
-      .map((title) => ["walkthrough", title])),
+    ...[structuredOutputMarkup(), answerToolMarkup(), toolsWalkthroughMarkup(), timeAxisMarkup()].flatMap((markup) =>
+      headings(markup)
+        .filter((title) => markup.includes(`-figure">${title}`) || markup.includes(`<h2>${title}`))
+        .map((title) => ["walkthrough", title])),
   ];
   assert.ok(titles.length >= 60, titles.length);
   const wrong = titles.filter(([, title]) => notTitleCase(title.replace(/&#39;/g, "’")).length).map((pair) => pair.join(": "));

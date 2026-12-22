@@ -27,7 +27,8 @@ export const shouldRetry = (status, header) => header === "true" || header === "
   : [408, 409, 429].includes(status) || status >= 500;
 
 // examples/54_retries.py: what the API answers the July receipts request, attempt by attempt, and the loop's next
-// request. Each attempt takes `time` seconds; the jitter of the one backoff is drawn once, as 0.4.
+// request. The example's server answers at once; each attempt is drawn `time` seconds wide, as the lesson's diagram
+// draws it, so only the sleeps are to scale. The jitter of the one backoff is drawn once, as 0.4.
 export const ANSWERS = [
   { status: 429, reason: "Too Many Requests", retryAfter: 2, time: 1, error: "RateLimitError" },
   { status: 503, reason: "Service Unavailable", time: 1, error: "InternalServerError" },
@@ -40,12 +41,13 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
   let t = 0;
   let attempt = 0;
   let slept = 0; // retries the current request has spent
+  let asleep = 0; // seconds the client has slept, the only time the film measures
   const time = [];
   const attempts = [];
   const left = () => maxRetries - slept;
   const f = recorder(() => ({
     value: `t = ${t.toFixed(1)} s`,
-    label: "seconds since request #1",
+    label: "seconds, as drawn",
     detail: attempt ? `attempt ${attempt} of ${maxRetries + 1} · ${left()} ${left() === 1 ? "retry" : "retries"} left`
       : `max_retries=${maxRetries}: ${plural(maxRetries + 1, "attempt")} at most`,
   }));
@@ -60,6 +62,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
   const sleep = (delay) => {
     time.push(f.segment("runtime", "sleep", delay));
     t += delay;
+    asleep += delay;
     slept += 1;
   };
   const stop = (error, why) => {
@@ -84,10 +87,14 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
     f.phase(titles[index], takeaways[index]);
     attempt = index + 1;
     f.event("runtime", index ? `attempt ${attempt} → the same body again` : "attempt 1 → POST /chat/completions",
-      index ? "A retry sends the same request, byte for byte." : "The first try. Nothing has gone wrong yet.", { tag: "client", line: 1 });
+      index ? "A retry sends the same request, byte for byte."
+        : "The first try. On the bar only the sleeps are to scale: the example’s server answers at once.",
+      { tag: "client", line: 1 });
     answer(reply);
     if (!reply.error) {
-      f.event("model", 'tool_calls · read_receipts(month="July")', `The reply, after ${t.toFixed(1)} s. dispatch() returns it, and so does chat().`, { line: 1 });
+      f.event("model", 'tool_calls · read_receipts(month="July")',
+        `The reply, after ${asleep.toFixed(1)} s of sleep in all. dispatch() returns it, and so does chat().`,
+        { line: 1 });
       f.event("tool", "read_receipts → 3 receipts", "The loop runs the call. The two failures left nothing in the conversation.", call("read_receipts"));
       f.event("session", "commit · assistant + 1 result", "The batch is recorded whole before the next request.", { size: "+2 msgs" });
       break;

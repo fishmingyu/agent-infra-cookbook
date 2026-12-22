@@ -2,6 +2,7 @@ import { TASKS } from "./film-loop.mjs";
 import { MCP_SERVER, MCP_TOOLS, SKILL_FILES, mcpName } from "./flow.mjs";
 import { mark as partMark } from "./marks.mjs";
 import { sketchMarkup } from "./sketches.mjs";
+import { answerToolMarkup } from "./structured-output.mjs";
 import { afterFonts, emphasis } from "./text.mjs";
 
 // What a lesson says before and after its figure, without motion: the words it needs, defined once, and still
@@ -275,10 +276,15 @@ const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${esc
 // A table that sets two or more things side by side: the first row names them. One of three or more columns stacks
 // on a phone, each value under the name of its column (`data-label`), as a lesson's resource table does.
 // A value written in backticks is code, set as the lesson's text sets it.
-const table = (head, ...body) => {
+const table = (head, ...body) => sharedTable("", head, ...body);
+// The same, with the share of the table its row names take (`--name-share`, `--name-narrow`, lead-ins.css) set as a
+// lesson's resource table sets it from its longest name (tableShares, lesson-resources.mjs), for long names beside
+// values of a few words, so each name stands on one line from 1024px up.
+const sharedTable = (shares, head, ...body) => {
   const label = (index) => head.length >= 3 && head[index] ? ` data-label="${escape(head[index])}"` : "";
   const value = (cell) => escape(cell).replace(/`([^`]+)`/g, "<code>$1</code>");
-  return `<table class="sf-table${head.length >= 3 ? " is-stacking" : ""}"><thead><tr>${head.map((cell) =>
+  const style = shares ? ` style="${shares}"` : "";
+  return `<table class="sf-table${head.length >= 3 ? " is-stacking" : ""}"${style}><thead><tr>${head.map((cell) =>
     `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
     `<tr><th${label(0)}>${escape(name)}</th>${cells.map((cell, index) => `<td${label(index + 1)}>${
       head.length >= 3 ? `<span>${value(cell)}</span>` : value(cell)}</td>`).join("")}</tr>`)
@@ -361,8 +367,8 @@ const LEAD = {
       {
         title: "Tools",
         sub: "The part that holds the tool definitions and runs the calls",
-        text: "The model cannot run code, so it writes a **tool call**, a tool’s name and arguments. **Tools** finds "
-          + "the function by that name and runs it.",
+        text: "The model cannot run code, so it writes a **tool call**, which holds a tool’s name, its arguments and "
+          + "an id. **Tools** finds the function by that name and runs it.",
       },
     ],
   },
@@ -419,6 +425,12 @@ const LEAD = {
           + "second run. The chapter, under Go deeper, writes the third way out in SQL.",
       },
     ],
+  },
+  // Structured Output writes its own sections (structured-output.mjs). Claude Code's way, the answer as a tool call,
+  // is a mechanism this runtime lacks, so it stands after the Code card and the idea to keep, drawn whole by that
+  // module with the page's second figure (`panel`).
+  output: {
+    end: [{ panel: answerToolMarkup }],
   },
   // The Loop is the part most later figures stand around, so the lesson that builds it draws one pass of it, step
   // by step, beside what each step made in the lesson's example.
@@ -477,10 +489,11 @@ const LEAD = {
       },
     ],
     // What examples/06_session.py prints when its second run, "Add 3 to the previous result.", stops after the
-    // tool has answered: the scripted request after the result fails once.
+    // tool has answered: the example's scripted model fails the request after the result once, on purpose, as a
+    // dropped connection (session_chat in examples/_offline.py).
     after: [
-      { text: "examples/06_session.py asks for 2 + 3, then 3 more. The second run fails after the add tool returns "
-          + "**8**; resumed, it answers 8 in **1 model request**, not calling add again." },
+      { text: "examples/06_session.py asks for 2 + 3, then 3 more, and on purpose fails the request after add returns "
+          + "**8**. Resumed, it answers 8 in **1 model request**, not calling add again." },
     ],
   },
   branches: {
@@ -496,6 +509,8 @@ const LEAD = {
             entry("split", "Try a shorter one and keep the formal one."))}
         </div>`,
       },
+      // The figure's first step says a session points at a message; the word is set up here.
+      { text: "Every message sits in one store, and a **session** only points at the last one it holds." },
     ],
     after: [
       {
@@ -572,6 +587,25 @@ const LEAD = {
           + "the two rankings; **Contextual** does too, over passages a model added context to." },
       { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
           + "angle between two says how alike they are, 1 at most." },
+    ],
+    // What Anthropic measured is an outside result, so it stands after the code and the idea to keep, under the
+    // note on what a passage's context costs, which gives Anthropic's other number.
+    end: [
+      {
+        title: "What Anthropic measured",
+        sub: "How often the passage a question needed was missing from the top 20",
+        text: "Anthropic compared these indexes over **codebases, fiction and papers**, with each passage’s context "
+          + "written by Claude 3 Haiku.",
+        // The share a resource table of these rows takes; tests/book_tables.test.mjs checks that the two agree.
+        figure: sharedTable("--name-share: 39%; --name-narrow: 40%",
+          ["Index", "Missing from the top 20", "Fewer misses than embeddings"],
+          ["Embeddings (Vectors)", "5.7%", "the baseline"],
+          ["Contextual embeddings", "3.7%", "35%"],
+          ["Contextual embeddings and contextual BM25", "2.9%", "49%"],
+          ["Both, then a model picks the best 20 of the top 150", "1.9%", "67%"]),
+        note: "Source: Anthropic, "
+          + "[Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024.",
+      },
     ],
   },
   memory: {
@@ -1711,10 +1745,14 @@ const pictureOf = (classes, label, figure) => {
     looping ? motionControl() : ""}</div>`;
 };
 
-const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands, sketch }) => {
+const section = ({
+  title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands, sketch, panel,
+}) => {
   // A section drawn as one of the Orchestration lessons' sketches (sketches.mjs) is that sketch's section, in a
   // section of the lead-in's own, so it reads its own width as the lesson's sketches do.
   if (sketch) return `<div class="lead-section">${sketchMarkup({ figure: sketch, title, sub, text, note })}</div>`;
+  // A section a lesson's own module draws whole, with a figure of its own, as Structured Output's tool call is.
+  if (panel) return panel();
   // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
   if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
     escape(sub)}</p></div></section>`;

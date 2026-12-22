@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../book/learn/film-indexes.mjs";
 import { events } from "../book/learn/films.mjs";
-import { leadSections } from "../book/learn/lead-ins.mjs";
+import { leadIn, leadSections } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { CONCEPTS, HANDBOOK as HANDBOOK_TEXT, words } from "../book/learn/search-demo.mjs";
 import { plain } from "../book/learn/text.mjs";
@@ -218,14 +218,23 @@ test("every concept the film names is a concept of the toy embedder's table, and
 });
 
 test("Anthropic's numbers are marked as Anthropic's and linked, and the reductions follow from the rates", () => {
-  const table = resource("What Anthropic measured");
-  const rates = table.rows.map(([, rate]) => parseFloat(rate));
+  // An outside result stands after the code and the idea to keep, at the lesson's end, under the note on the
+  // context's one-time cost, which gives Anthropic's other number; nothing of it comes before the code.
+  const table = leadSections("indexes").find((section) => section.title === "What Anthropic measured");
+  const end = leadIn("indexes", "end");
+  assert.ok(end.includes("<h2>What Anthropic measured</h2>") && !leadIn("indexes", "before").includes("Anthropic"));
+  assert.ok(!lesson.resources.some((block) => block.title === "What Anthropic measured"));
+  assert.ok(!lessonResourcesMarkup(lesson).includes("Anthropic"));
+  assert.equal(lesson.concepts.at(-1).title, "Context, once");
+  const rows = [...table.figure.split("<tbody>")[1].matchAll(/<tr><th[^>]*>([^<]+)<\/th>(.*?)<\/tr>/g)]
+    .map(([, name, cells]) => [name, ...[...cells.matchAll(/<span>([^<]*)<\/span>/g)].map(([, cell]) => cell)]);
+  const rates = rows.map(([, rate]) => parseFloat(rate));
   assert.deepEqual(rates, [5.7, 3.7, 2.9, 1.9]);
-  assert.deepEqual(table.rows.slice(1).map(([, , fewer]) => fewer),
+  assert.deepEqual(rows.slice(1).map(([, , fewer]) => fewer),
     rates.slice(1).map((rate) => `${Math.round((1 - rate / rates[0]) * 100)}%`));
-  assert.ok(table.title.includes("Anthropic") && table.footer[1].startsWith("Anthropic, "));
+  assert.ok(table.title.includes("Anthropic") && table.note.startsWith("Source: Anthropic, "));
   const link = `<a href="${ARTICLE}" rel="noopener">Introducing Contextual Retrieval</a>`;
-  assert.ok(lessonResourcesMarkup(lesson).includes(link));
+  assert.ok(end.includes(link));
   assert.ok(lesson.reading.some((item) => item.href === ARTICLE && item.source === "Anthropic"));
   // The notes say what the page's tables leave out: the one-time cost here, and on Retrieval, where search starts,
   // when to send everything instead.

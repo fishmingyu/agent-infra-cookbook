@@ -233,11 +233,14 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     assert.ok(!drawn.note.includes("each question in two requests"));
     assert.deepEqual(Object.keys(compacts).slice(0, 4).map((name) => compacts[name]),
       ["request 1", "request 2", "request 3", "request 4"].map((name) => stable[name]));
+    // It names no row the figure leaves out: what the summary request repeats is said as the conversation up to the
+    // first answer, which its bar draws.
     assert.match(drawn.note, new RegExp("^The third conversation’s first four requests are the first’s, so its rows " +
-      "start where it compacts\\. Its summary request is request 4 cut after the first answer, then an instruction " +
-      "to summarize that first question and answer\\. All but the instruction comes from the cache: " +
+      "start where it compacts\\. Its summary request repeats the conversation up to the first answer, then adds an " +
+      "instruction to summarize that question and answer: all but the instruction, " +
       // The example's own count, cached of sent: "1,606 of 1,788".
-      `${compacts.summary.replace(" of ", " of its ")} tokens\\.`));
+      `${compacts.summary.replace(" of ", " of its ")} tokens, comes from the cache\\.`));
+    assert.doesNotMatch(drawn.note, /request 4/);
     // What it resends ends with the first question's answer: the next row, request 5, starts with the second question.
     const summaryParts = segmentsOf("A conversation that compacts", "Summary request").map(([, , tone]) => tone);
     assert.deepEqual(summaryParts.slice(2), ["user cached", "assistant cached", "tool cached", "assistant cached", "user"]);
@@ -251,7 +254,10 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
     // first, and how to read the rows stands apart, just above them.
     const [specimen] = lesson("caching").resources;
     assert.equal(specimen.kind, "specimen");
-    assert.match(specimen.text, /^A provider reads a request from its cache only as far as it matches an earlier one, /);
+    // The prompt cache is named where the page first leans on it, and the second section only uses the name.
+    assert.match(specimen.text, new RegExp("^A provider keeps \\*\\*the prompt cache\\*\\*, its store of what " +
+      "earlier requests began with, and reads a request from it only as far as the request matches an earlier one, "));
+    assert.ok(!drawn.text[0].includes("its store of") && drawn.text[0].includes("the prompt cache"));
     assert.match(specimen.text, /\. In examples\/55_prompt_cache\.py a report assistant helps Ada, who is preparing her /);
     assert.equal(drawn.text.length, 2);
     assert.match(drawn.text[1], /^Below, the report assistant answers the same three July questions from Ada/);
@@ -282,12 +288,16 @@ test("Sessions says what examples/06_session.py prints: a resumed run answers fr
     assert.equal(new Set(calls.map(([call]) => call)).size, 2);
     assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
     const [said] = leadSections("sessions").filter((section) => !section.title);
-    // The two questions are the example's, 2 + 3 and then 3 more; its second run fails once the add has answered.
+    // The two questions are the example's, 2 + 3 and then 3 more; its second run fails once the add has answered, a
+    // failure its scripted model stages (examples/_offline.py), which the page says is on purpose.
     assert.deepEqual(calls.map(([, a, b]) => [Number(a), Number(b)]).filter((pair, i, all) =>
       all.findIndex((other) => other.join() === pair.join()) === i), [[2, 3], [5, 3]]);
-    assert.equal(said.text, "examples/06_session.py asks for 2 + 3, then 3 more. " +
-      `The second run fails after the add tool returns **${result}**; resumed, it answers ${result} in ` +
-      `**${turns} model request**, not calling add again.`);
+    assert.match(read("examples/_offline.py"),
+      /raise APIConnectionError\("simulated failure after the tool completed"\)/);
+    assert.equal(said.text, "examples/06_session.py asks for 2 + 3, then 3 more, and on purpose fails the request " +
+      `after add returns **${result}**. Resumed, it answers ${result} in **${turns} model request**, ` +
+      "not calling add again.");
+    assert.match(lesson("sessions").exampleAbout, /on purpose, a simulated dropped connection/);
     // The code card is the store that writes each batch through, and what a resumed run reads back.
     assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",
       "agent/context/session.py::SQLiteSession.get_log"]);

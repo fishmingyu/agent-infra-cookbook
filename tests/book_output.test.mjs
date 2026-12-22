@@ -6,9 +6,10 @@ import {
   COOKBOOK_RUN, toolLayout, ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
-  FORMAT_ANSWERS, answerChecks, candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup,
-  visibleTokenChoices,
+  FORMAT_ANSWERS, answerChecks, answerToolMarkup, candidateTransition, carryWay, frameDuration, reportProblem, requestParts,
+  structuredOutputMarkup, visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
 
@@ -231,40 +232,50 @@ test("the same request under three response formats: what is JSON, and what is t
 
 test("the two ways stand side by side on the Loop's four parts, each marked where the schema is enforced", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  const end = leadIn("output", "end").replace(/\s+/g, " ");
   const ways = markup.slice(markup.indexOf('id="so-ways-title"'), markup.indexOf('id="so-decoding-title"'));
   // The map of the two ways comes right after the formats, before the two sections it is a map of, under their
-  // titles; strict mode is said to be asked for by the request and enforced by the provider. The tool call is said
-  // to be Claude Code's, not this runtime's, and its film is titled so and says it uses Claude's own message format.
-  // The runtime's own check, In this cookbook, comes straight after the provider's way, before the mechanism this
-  // runtime lacks; Claude Code's tool call is an aside after it, the last section. The line under the map's heading
-  // names the two ways by the part that does each, then says which this runtime asks for by name, the provider, and
-  // that it checks each answer itself as well.
+  // titles; strict mode is said to be asked for by the request and enforced by the provider. The line under the
+  // map's heading names the two ways by the part that does each, and says no more than the map draws: this
+  // runtime's own check, which the map has no part for, is said under In this cookbook.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
   assert.ok(ways.includes(">Where a schema is enforced</h2>"));
-  assert.ok(ways.includes("At the provider as the model writes, or in Tools when the answer comes as a tool call; "
-    + "this runtime asks the provider, then checks each answer itself</p>"));
+  assert.ok(ways.includes('class="so-subtitle">At the provider as the model writes, or in Tools when the answer comes '
+    + "as a tool call</p>"));
   assert.ok(markup.indexOf("In strict mode the provider sets invalid tokens") > markup.indexOf('id="so-decoding-title"'));
   assert.ok(markup.includes("<strong>at the provider</strong>, when the request asks for it"));
+  // The runtime's own check, In this cookbook, comes straight after the provider's way and is the page's last section
+  // before its code: an idea first, then the code. The tool call, the mechanism this runtime lacks, is Claude Code's;
+  // it stands at the lesson's end, after the Code card and the idea to keep (app.mjs places the end there), and its
+  // film is titled so and says it uses Claude's own message format.
   assert.ok(markup.indexOf('id="so-decoding-title"') < markup.indexOf('id="so-example-title"'));
-  assert.ok(markup.indexOf('id="so-example-title"') < markup.indexOf('id="so-tool-title"'));
-  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'), markup.indexOf('id="so-tool-title"'));
+  const cookbook = markup.slice(markup.indexOf('id="so-example-title"'));
   const between = markup.slice(markup.indexOf('id="so-decoding-title"'), markup.indexOf('id="so-example-title"'));
   assert.equal(between.split('class="so-section').length, 2, "In this cookbook follows Constrained decoding");
-  assert.ok(!markup.slice(markup.indexOf('id="so-tool-title"')).includes('class="so-section'),
-    "Claude Code's tool call is the last section, an aside after the runtime's own way");
+  assert.ok(!cookbook.includes('class="so-section'), "In this cookbook is the last section before the code");
+  assert.ok(!markup.includes('id="so-tool-title"') && !markup.includes("StructuredOutput"),
+    "nothing of Claude Code's tool call stands before the code");
+  const page = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  const order = ["? structuredOutputMarkup()", "${codeCardMarkup(lesson)}", "${ideaToKeep(lesson, opensOnIdea(lesson))}",
+    '${leadIn(lesson.id, "end")}'].map((part) => page.indexOf(part));
+  assert.ok(order.every((at, index) => at > 0 && (!index || at > order[index - 1])), order.join(" "));
+  assert.equal(leadIn("output", "before") + leadIn("output", "after"), "");
   assert.ok(cookbook.includes("Pass the schema to <code>agent.run</code> as <code>output_schema</code>"));
   assert.ok(cookbook.includes("sets <code>strict</code> only for a closed schema: every object requires all its fields"));
   assert.ok(cookbook.includes("Not every model has <strong>strict mode</strong>, so <code>parse_output</code>"
     + " checks each answer"));
   assert.ok(cookbook.includes("<code>parse_output</code> strips the code fence around the third answer"));
-  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'));
+  assert.equal(leadIn("output", "end"), `<div class="lead-in is-end">${answerToolMarkup()}</div>`);
+  const tooled = end.slice(end.indexOf('id="so-tool-title"'));
+  assert.ok(end.indexOf('id="so-tool-title"') > 0);
   assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
+  assert.ok(tooled.includes("takes the second way on the map above"));
   assert.ok(tooled.includes(">In Claude Code: A Total Sent as a String Goes Back for Another Try<"));
   assert.ok(tooled.includes("<code>tool_use</code> block, its arguments in <code>input</code>"));
   const [decoding, tool] = ways.split('class="sf-side"').slice(1);
-  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call (Claude Code)</h4>"));
+  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call</h4>"));
   for (const title of ["Constrained decoding", "Answer via a tool call"])
-    assert.ok(markup.includes(`-title">${title}</h2>`), `${title} is a section below`);
+    assert.ok((markup + end).includes(`-title">${title}</h2>`), `${title} is a section below`);
   const spots = (side) => [...side.matchAll(/class="sf-spot( is-\w+)?"[^>]*>(?:<span class="sf-part[^"]*">(?:<svg[^]*?<\/svg>)?([^<]+)<\/span>)(?:<small>([^<]+)<\/small>)?/g)]
     .map(([, state = "", name, does = ""]) => [name, state.trim(), does]);
   // The same four parts in the same places. The model enforces the schema in one, Tools in the other; the first
@@ -279,8 +290,10 @@ test("the two ways stand side by side on the Loop's four parts, each marked wher
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
-  const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  // The page's own sections hold the decoding figure; its end, after the code, holds the tool call's.
+  const markup = (structuredOutputMarkup() + leadIn("output", "end")).replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
+  assert.ok(markup.indexOf('data-output-figure="decoding"') < markup.indexOf('data-output-figure="tool"'));
   // Each plays on the transport every figure has: back, Play and next, the clock, and a plain track.
   assert.equal((markup.match(/data-tw="play"/g) || []).length, 2);
   // Each can be stepped by hand, one step back or one step on.
@@ -341,8 +354,12 @@ test("code in the page's running text, its notes and the run's result takes the 
   assert.equal(declarations(".so-section > p code"), keep);
   // No rule of the page's own takes the ink or the size back from a note's code.
   assert.doesNotMatch(css, /\.so-note code/);
-  // The code is in the section's own paragraphs: its text, a note, the footnote and the run's result.
-  const paragraphs = [...structuredOutputMarkup().matchAll(/<p(?: class="so-(?:note|footnote|run-result)")?>([\s\S]*?)<\/p>/g)]
+  // The code is in the sections' own paragraphs: their text, a note and the run's result, and at the lesson's end the
+  // tool call's sentence and the note under its figure, which take the same tint as every lead-in's (lead-ins.css).
+  const leads = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
+  assert.equal(leads.match(/\n\.lead-text code, \.lead-note code[^{]*\{([^}]*)\}/)[1].trim(), keep);
+  const paragraphs = [...(structuredOutputMarkup() + answerToolMarkup())
+    .matchAll(/<p(?: class="(?:so-(?:note|footnote|run-result)|lead-(?:text|note))")?>([\s\S]*?)<\/p>/g)]
     .map(([, text]) => text);
   for (const name of ["StructuredOutput", "input_schema", '"total": "125"', '"strict": false', "output_schema",
     "response_format", "parse_output", "result.output"])
