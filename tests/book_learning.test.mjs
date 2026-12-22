@@ -403,16 +403,22 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
   // A place is on one line, which is marked for as long as the place is shown; the hook acts only as itself, and
   // between the two requests of the first place the Model Client is lit twice: as it sends the request, and as the
-  // model answers.
+  // model answers; it lights again as it sends the second. Before a tool call, Tools lights as it runs the read the
+  // hook let pass.
   assert.deepEqual(stages.map((_, n) => [...new Set(frames(n).flatMap((state) => state.active))]),
     [["request"], ["call"], ["result"]]);
-  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "model", "hooks"]);
-  for (const n of [1, 2]) assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], ["hooks"]);
+  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "model", "hooks", "model"]);
+  assert.deepEqual(frames(1).map((state) => state.gate).filter(Boolean), ["hooks", "tools", "hooks"]);
+  assert.equal(frames(1).find((state) => state.gate === "tools").caption, "Tools runs the read before Loop sends the next call.");
+  assert.deepEqual([...new Set(frames(2).map((state) => state.gate).filter(Boolean))], ["hooks"]);
 
   // Before a request: the line is added at the gate, and a later request leaves the loop without it and gets it again.
   const requests = frames(0).map((state) => [state.gate, state.things.request.is]);
   assert.deepEqual(requests.filter(([gate]) => gate === "hooks"), [["hooks", "has-line"], ["hooks", "is-second has-line"]]);
   assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
+  // The place ends on the request at the loop without the line, since nothing saved it.
+  const end = frames(0).at(-1).things.request;
+  assert.deepEqual([end.show, end.is, end.at[0]], [true, "is-second", frames(0)[0].things.request.at[0]]);
   // The model's answer is what the second request carries back: the reply's two calls and their results.
   const [sent, answered] = frames(0).filter((state) => state.gate === "model");
   assert.equal(sent.caption, "Model Client sends it, and the model reads the added line.");

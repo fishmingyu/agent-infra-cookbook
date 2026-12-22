@@ -116,7 +116,13 @@ const hooks = {
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
         { caption: "It goes on to Model Client with the line, as the first did.",
           request: { at: [AHEAD, LANE.request] } },
-        { caption: "The line is never saved, so the hook adds it to every request.", request: hidden(AWAY, LANE.request) },
+        // The card fades where it stands, so the next frame's comes into sight at the loop rather than out of Model
+        // Client (flow-motion.mjs: a thing put out of sight at a place of its own comes out of there).
+        { caption: "Model Client sends it, and the model reads the line again.", request: { show: false },
+          gate: "model" },
+        // What the loop holds is the request as it was built, without the line: nothing saved it.
+        { caption: "The line is never saved, so the hook adds it to every request.",
+          request: { at: [HOME, LANE.request], show: true, is: "is-second" } },
       ],
     },
     {
@@ -131,7 +137,7 @@ const hooks = {
         { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "hooks" },
         { caption: "The read goes on to Tools: the hook gave no reason to refuse it.",
           read: { at: [AHEAD, LANE.call] } },
-        { caption: "Tools runs the read before Loop sends the next call.", read: hidden(AWAY, LANE.call) },
+        { caption: "Tools runs the read before Loop sends the next call.", read: hidden(AWAY, LANE.call), gate: "tools" },
         { caption: "Loop sends the second call.", write: { show: true } },
         { caption: "The write reaches the hook before Tools can run it.", write: { at: [GATE, LANE.call] } },
         { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },
@@ -292,8 +298,10 @@ const safety = {
       name: "Reject",
       hide: NO_WRITES,
       frames: [
-        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
-        { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
+        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS),
+          plain: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
+        // The folder the command's text names lights: the write it shows would land outside the project.
+        { caption: "Its text shows a write outside the project.", gate: "home" },
         { caption: "The call reaches Approval, inside Tools, before anything runs.",
           plain: { at: [DOOR.approval, SAFE.call] } },
         { caption: "run_command asks about every call: nothing else limits a command yet.", gate: "approval" },
@@ -768,7 +776,7 @@ const mcp = {
         { caption: "The server lists two tools, by its own names.", count: { show: true }, shout: { show: true } },
         { caption: "Both cross back to MCP Client, still under the server’s names.",
           count: { at: [SLOT.client, 166] }, shout: { at: [SLOT.client, 198] } },
-        { caption: "MCP Client puts the server’s name before each.", count: { is: "is-named" }, shout: { is: "is-named" } },
+        { caption: "MCP Client puts mcp__ and the server’s name before each.", count: { is: "is-named" }, shout: { is: "is-named" } },
         { caption: "Tools holds them beside the local tool.",
           count: { at: [SLOT.tools, ROW[1]] }, shout: { at: [SLOT.tools, ROW[2]] } },
       ],
@@ -1943,7 +1951,7 @@ const discovery = {
           use: { show: true, is: "is-new" }, metrics: { offered: "4 of 100" } },
         { caption: "The runtime unwraps call_tool and runs calendar_search, as if the model had called it by name.", active: ["held", "calendar_search", "said", "ran"],
           use: { is: "" }, ran: { show: true, is: "is-new" } },
-        { caption: "It cancels the meeting through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
+        { caption: "The model calls calendar_cancel through call_tool the same way.", active: ["said", "cancel", "offered", "caller"],
           ran: { is: "" }, cancel: { show: true, is: "is-new" } },
         { caption: "The runtime unwraps call_tool again and runs calendar_cancel.",
           active: ["held", "calendar_cancel", "said", "cancelled"], cancel: { is: "" }, cancelled: { show: true, is: "is-new" } },
@@ -2374,7 +2382,7 @@ const coordination = {
         { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },
           active: ["fetch"] },
-        { caption: "It answers Bo with that text and its revision.", latest: { at: SHEET.read }, active: ["bo-back"] },
+        { caption: "It answers Bo with revision 1, which holds the introduction.", latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo adds the appendix to revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo publishes it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },

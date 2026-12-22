@@ -2003,7 +2003,7 @@
         },
         {
           "title": "Resources and prompts",
-          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts**, request templates the app fills in. `examples/mcp_server.py`, the server `examples/11_mcp.py` starts, has one of each: a style note the model reads first, and a prompt the app fills in with the text to count, which becomes the request."
+          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts**, templates for a request. The example’s server has one of each: a style note the model reads first, and a prompt the app fills in with the text to count and sends as the request."
         },
         {
           "title": "Loaded when needed",
@@ -2171,7 +2171,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees only the programs a command names. It refuses `$( )`, backticks and `<( )`, which can start a program it never sees. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
+          "text": "Ada’s rule takes the first word of each piece of a command, between `;`, `&`, `|` and line breaks, as a program it starts. It refuses `$( )`, backticks and `<( )`, which start a program inside a piece, where no first word shows it. But sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2298,7 +2298,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written, as the note on `sh` below shows.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses `curl`; if the model rewords the upload past the rule, the **sandbox**, with no network, still stops it.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2545,7 +2545,7 @@
       "concepts": [
         {
           "title": "Where what was found is kept",
-          "text": "In this example a hook rereads what was found from the **find_tools results** in each request’s messages. A resumed Session still has them, but a new conversation, or a [compaction](#/lesson/compaction/0) that summarizes them away, means searching again. `python -m agent` keeps what was found in the catalog’s **own state** instead. That state is saved in the Session with the batch that found it, so compaction cannot drop it."
+          "text": "call_tool reaches a tool the request does not offer only if a search returned it. In this example a hook looks for those searches, the **find_tools results**, in each request’s messages. A resumed Session still has them, but a new conversation, or a [compaction](#/lesson/compaction/0) that summarizes them away, means searching again. `python -m agent` keeps what was found in the catalog’s **own state** instead. That state is saved in the Session with the batch that found it, so compaction cannot drop it."
         },
         {
           "title": "The app names the groups",
@@ -2797,11 +2797,11 @@
       "concepts": [
         {
           "title": "What a program may contain",
-          "text": "Before it runs, the runtime **refuses** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s checks, and one that needs approval is refused, unless the app gave the program a way to ask the user."
+          "text": "Before it runs, the runtime **refuses** a program that uses anything but tool calls, loops, conditions, arithmetic, plain data and the helpers len, sum and range. Each call inside still passes the run’s hooks and permission rules, and one that needs approval is refused, unless the app gave the program a way to ask the user."
         },
         {
           "title": "Call limit",
-          "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
+          "text": "If a call fails or would go past the program’s **call limit**, 50 calls by default, the program stops with an error. Writes from earlier calls still stand."
         },
         {
           "title": "Calls in parallel",
@@ -3068,7 +3068,7 @@
         {
           "kind": "context",
           "title": "What each request carries",
-          "text": "The license comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for requests, the slower read, so the httpx reader’s answer comes as a **notice**.",
+          "text": "The license comparison, done by the parent alone or by two children. A child’s request carries **its own task and its own reads**; the parent gets back **only the answers**. The parent waits only for the requests reader, the slower one, so the httpx reader’s answer comes as a **notice**.",
           "groups": [
             {
               "label": "The parent reads both licenses",
@@ -3261,7 +3261,7 @@
             [
               "Changing a child’s course",
               "**No steering mid-task**",
-              "**send_agent.** The child reads it before its next request."
+              "**send_agent.** A message the child reads before its next request."
             ]
           ]
         }
@@ -3365,7 +3365,7 @@
         {
           "kind": "specimen",
           "title": "One call, six tasks",
-          "text": "The parent calls **run_swarm** once. `clerk` is the agent each item runs as, and each clerk’s task is the template with its item in place of `{item}`. The app gives each clerk **two model requests** at most.",
+          "text": "The parent calls **run_swarm** once. For each item it starts a child from `clerk`, a subagent the app defined, with the template as its task and the item in place of `{item}`. The app gives each clerk **two model requests** at most.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",
@@ -4035,11 +4035,11 @@
         },
         {
           "title": "A message waits until it is stored",
-          "text": "The mailboxes are kept on **the Board**, with the tasks. A message leaves its mailbox only once the teammate’s Session holds it, so a store that fails **offers it again**."
+          "text": "The mailboxes are kept on **the Board**, with the tasks. A message leaves its mailbox only once the teammate’s Session holds it, so if storing it fails, the mailbox **offers it again**."
         },
         {
           "title": "Approval still asks",
-          "text": "A message **grants nothing**. A teammate’s call that needs approval waits until the user answers, asked from the lead’s run, as a subagent’s call is."
+          "text": "A message **grants nothing**. A teammate’s call that needs approval waits for the user’s answer, asked from the lead’s run as for a subagent."
         }
       ],
       "source": "agent/ext/agents/team.py",

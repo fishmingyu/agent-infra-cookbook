@@ -462,9 +462,9 @@ test("on a phone a flow figure opens on what its first frame is about, and a fra
 test("on a phone a flow figure follows what the frame is about: what sends a line, and a row that lights", () => {
   // A line drawn from where a thing appears: Hooks' reply appears in the Loop as the call line draws to Tools. The
   // view stands on the Loop as the frame begins, so the reply is seen, and goes along the line to Tools.
-  const sent = flowFocusAt("hooks", 10, 11);
-  const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 11);
-  assert.equal(flowState("hooks", hooksAt, 11 - flowTimeline("hooks").offsets[hooksAt]).caption,
+  const sent = flowFocusAt("hooks", 11, 12);
+  const hooksAt = flowTimeline("hooks").offsets.findLastIndex((offset) => offset <= 12);
+  assert.equal(flowState("hooks", hooksAt, 12 - flowTimeline("hooks").offsets[hooksAt]).caption,
     "Loop has the model’s reply: two tool calls.");
   // A line is seen to come from the part it leaves, the Loop (R7-C2).
   assert.deepEqual([sent.span, sent.last, sent.move], [[135, 790], [790, 790],

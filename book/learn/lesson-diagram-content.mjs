@@ -284,7 +284,7 @@ export const lessonDiagrams = {
         frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and **the spawn for requests is refused**.", {
           "serial-a": state("Reading"), "serial-wait": state("Spawn of requests refused", "bad"),
         }, { time: 0 }),
-        frame("The parent waits for httpx, which frees the slot at 2, then **spawns requests again**.", {
+        frame("The parent waits for httpx, which frees the slot at 2, then **spawns the requests reader again**.", {
           "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx answered", "quiet"),
         }, { time: 2, during: "**Reading httpx**" }),
         frame("At 5 the second license is ready. **The parent can compare them.**", {
@@ -294,12 +294,12 @@ export const lessonDiagrams = {
           "serial-compare": state("Ends at 7", "ok"),
         }, { time: 7, during: "**Comparing the licenses**" })),
       stage("Two children",
-        frame("With **two children**, both reads start at 0, and the parent waits for requests, the slower read.", {
+        frame("With **two children**, both reads start at 0, and the parent waits for the requests reader, the slower one.", {
           "parallel-a": state("Reading"), "parallel-b": state("Reading"),
           "parent-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
         frame("At 2 **httpx is ready**. The parent is not waiting for it, so its answer is held for the parent’s next request.", {
-          "parallel-a": state("Finished", "ok"),
+          "parallel-a": state("Ready", "ok"),
         }, { time: 2, during: "**Reading both licenses**" })),
       stage("Compare",
         frame("At 3 the parent has **both licenses**: requests’ from wait_agent, httpx’s as a notice before its next request.", {
@@ -323,7 +323,7 @@ export const lessonDiagrams = {
         frame("You write again, and **the meals answer joins that request**, after your message.", {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ answer"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Answer")] }),
-        frame("The parent **never blocked**. None of its requests ran from 2 to 4, so the meals answer waited for your message.", {
+        frame("The parent **never blocked**. It sent no model request from 2 to 4, so the meals answer waited for your message.", {
           "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
         }, { time: 6, during: "The parent **reads the answer**." })),
     ],
@@ -615,7 +615,7 @@ export const lessonDiagrams = {
           t1: state("Completed", "ok", "drafter"), t2: state("Completed", "ok", "drafter"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
       stage("Mail",
-        frame("The drafter writes to the checker, which is idle. The message **waits in the checker’s mailbox**, and the checker waits for the slot.", {
+        frame("The drafter writes to the idle checker; the message **waits in its mailbox**, and the checker waits for the slot.", {
           drafter: state("Running", "active", "send_message"), "checker-mail": state("", "active"),
           checker: state("Waiting", "quiet", ""),
         }, { transfers: [byLane("drafter", "checker-mail", "send_message")], then: ["checker"] }),
@@ -1009,7 +1009,7 @@ export const lessonDiagrams = {
         isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
       stage("The network",
-        isolationTry(curl, here, `bubblewrap’s proxy **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
+        isolationTry(curl, here, `bubblewrap lets the command reach only **rates.example.org**, through a proxy that **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
           `**curl** sends what was read to ${ORDER}.`),
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**. Whether the post leaves then depends on the network they are given.",
           "**curl** runs under gVisor and in a microVM.")),
@@ -1218,11 +1218,11 @@ export const lessonDiagrams = {
           "client-card": state("policy", "ok"), "server-card": state("Served", "ok"),
         }, { time: 1, during: "The A2A client **reads the card**.", transfers: [move("server-card", "client-card", "Agent card")] })),
       stage("Delegate",
-        frame(`You ask, “${REMOTE.question}” To the parent model the policy agent is **one more child**, so it calls spawn_agent.`, {
+        frame(`You ask, “${REMOTE.question}” To the parent model the policy agent is **one more child**, so it calls spawn_agent with the task “${REMOTE.task}”`, {
           "parent-spawn": state("Choosing"),
         }, { time: 1 }),
         // spawn_agent returns the task's id, and the parent waits on it, once the message has reached the server.
-        frame(`The A2A client sends “${REMOTE.task}” with **SendMessage**, and the server answers at once with a **task**: an id and a state, **SUBMITTED**. The parent calls **wait_agent**.`, {
+        frame(`The A2A client sends that task with **SendMessage**, and the server answers at once with a **task**: an id and a state, **SUBMITTED**. The parent calls **wait_agent**.`, {
           "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
           "parent-wait": state("Waiting", "quiet"),
         }, { time: 2, during: "The parent model **chooses spawn_agent**.",
