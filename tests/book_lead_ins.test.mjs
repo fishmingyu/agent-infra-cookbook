@@ -113,8 +113,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   // Streaming is a picture that keeps moving: pieces from the model, each going on through the Model Client to the
   // Loop as it arrives, as the text shows as it arrives; nothing joins them on the way. Tools has no place in it, and
   // no arrow is named: the motion says it. Both arrows carry the whole reply, letter for letter, and each piece comes
-  // up on the Loop's arrow 1.8 s after it set out, as it leaves the Model Client. The sentence under it says what the
-  // picture leaves out: a tool call's pieces wait in the Model Client.
+  // up on the Loop's arrow 1.8 s after it set out, as it leaves the Model Client. The sentence under it names who
+  // reads it; what the picture leaves out, a tool call's pieces waiting in the Model Client, is said over the panel
+  // that plays one.
   const stream = leadIn("stream", "before");
   for (const part of ["Loop", "Model Client"]) assert.ok(stream.includes(`</svg>${part}</span>`), part);
   assert.ok(!stream.includes("</svg>Tools</span>") && !stream.includes("<small>") && !stream.includes("sf-joined"));
@@ -124,7 +125,9 @@ test("a lesson defines the words its figure uses before the figure", () => {
   for (const lane of lanes) assert.equal(lane.map((match) => match[2]).join(""), "Hello, Ada.");
   lanes[0].forEach((match, i) => assert.equal(match[1], `--i:${i};animation-delay:${1.8 + i * 0.5}s`));
   lanes[1].forEach((match, i) => assert.equal(match[1], `--i:${i}`));
-  assert.match(leadSections("stream")[0].text, /\*\*tool call\*\*’s pieces wait in the Model Client/);
+  assert.match(leadSections("stream")[0].text, /^In this text reply to Ada, the person using the agent, each \*\*text/);
+  assert.ok(!/tool call/.test(leadSections("stream")[0].text));
+  assert.match(leadSections("stream")[2].text, /\*\*add\*\* tool call\. Its pieces wait in the Model Client/);
   // The first lesson's picture keeps moving too: a request rides one arrow there and a response rides the other
   // back, each named on itself, so no arrow carries a word.
   const trip = leadIn("request", "before");

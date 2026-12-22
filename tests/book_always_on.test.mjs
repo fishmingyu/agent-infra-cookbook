@@ -142,7 +142,7 @@ test("the film runs one turn at a time, and the receipt waits only when it arriv
   }
 });
 
-test("the lesson stands after Steering on the course, on the Interface, with a film, figure and table", () => {
+test("the lesson stands after Steering on the course, on the App, with a film, figure and table", () => {
   const ids = course.lessons.map((item) => item.id);
   assert.equal(ids[ids.indexOf("steering") + 1], "always-on");
   assert.ok(PART_LESSONS.interface.includes("always-on"));

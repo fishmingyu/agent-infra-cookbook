@@ -964,7 +964,7 @@ const sessions = {
         // What is saved later stands unseen in its Session row from the start, so it appears there and flies from
         // nowhere.
         // On a phone the figure opens on the request it names, in Context and Session, not on the parts before them.
-        { caption: "Start with the recorded user message.", about: ["user", "keptUser"],
+        { caption: "Your message is already in Session and Context.", about: ["user", "keptUser"],
           active: ["history", "store", "detailMemory", "detailStore"],
           user: contextRow(0), keptUser: sessionRow(0),
           call: hidden(790, 50), result: hidden(790, 86),
@@ -1106,7 +1106,8 @@ const branchScene = ({ x, card, rows: [first, second], under, ids: [above, betwe
           u2: { at: [x[2], first], show: true, is: "" }, a2: { at: [x[3], first], show: true, is: "" },
           u3: { at: [x[2], second], show: true }, a3: { at: [x[3], second], show: true },
           first: { at: [x[1], above], show: true }, second: { at: [x[3], below], show: true } },
-        { caption: "The messages after it stay in storage.", off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
+        { caption: "The messages after it stay in storage, but no session points at them.", off: ["later"],
+          u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
   ],
@@ -1407,7 +1408,7 @@ const retrieval = {
           noMessages: { at: [COLUMN.context, FIRST + 14], show: true },
           nothingSaved: { at: [COLUMN.memory, FIRST + 14], show: true },
           noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
-        { caption: "It is cut at its blank lines, and the headings are left out.",
+        { caption: "It is cut at its blank lines; heading lines 1, 8 and 13 are left out.",
           ...each("d", () => ({ is: "is-cut" })) },
         { caption: "Each piece is saved in Knowledge, named by the file and its lines.", active: ["memory"],
           nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },

@@ -226,7 +226,8 @@ test("Prompt Caching draws the requests examples/55_prompt_cache.py reports, cac
       assert.equal(Object.keys(requests).filter((name) => name.startsWith("request")).length, 6);
     assert.match(drawn.note, new RegExp("^Each question takes two requests, one that calls a tool and one that " +
       "answers, so each conversation sends six\\. The rows draw the first two or three\\. The third conversation " +
-      "starts as the first, so its rows begin at the summary request after request 4\\."));
+      "begins as the first, so its rows start at its summary request, sent after request 4\\. That request resends " +
+      "request 4 from its start through the messages the summary replaces, then adds the instruction"));
     assert.deepEqual(Object.keys(compacts).slice(3, 5), ["request 4", "summary"]);
     // The bracket under a request spans what it read from the cache, not the part that differs.
     assert.match(drawn.text,
@@ -255,8 +256,9 @@ test("Sessions says what examples/06_session.py prints: a resumed run answers fr
     assert.equal(new Set(calls.map(([call]) => call)).size, 2);
     assert.equal(second.match(/"id": "followup"/g).length, 1, "the resumed conversation holds one call of add");
     const [said] = leadSections("sessions").filter((section) => !section.title);
-    assert.equal(said.text, "examples/06_session.py plays this with an add tool in place of the report. " +
-      `It fails after add returns ${result}; resumed, it answers **${result}** in **${turns} model request**, ` +
+    assert.equal(said.text, "examples/06_session.py plays this with an add tool. " +
+      `Its second run is made to fail after add returns ${result}; resumed, it answers **${result}** in ` +
+      `**${turns} model request**, ` +
       "not calling add again.");
     // The code card is the store that writes each batch through, and what a resumed run reads back.
     assert.deepEqual(lesson("sessions").code, ["agent/context/session.py::SQLiteSession.add_items",

@@ -27,7 +27,7 @@ const FAMILY = { loop: "runs", context: "data", session: "data", memory: "data",
 export const part = (as, label) => `<span class="sf-part c-${FAMILY[as]}">${partMark(as, 16)}${escape(label)}</span>`;
 // The part a lesson is about, as a link to its place on the home map, which then shows where it is.
 const PART_NAME = { client: "Model Client", loop: "Loop", tools: "Tools", context: "Context", session: "Session",
-  memory: "Memory", mcp: "MCP Client", hooks: "Hooks", sandbox: "Sandbox", interface: "Interface",
+  memory: "Memory", mcp: "MCP Client", hooks: "Hooks", sandbox: "Sandbox", interface: "App",
   multi: "Multi-Agent" };
 export const partLink = (id) => `<a class="lesson-part" href="#/part/${id}" title="Show ${
   escape(PART_NAME[id])} on the map">${part(id, PART_NAME[id])}</a>`;
@@ -335,7 +335,9 @@ const LEAD = {
           ["assistant", "the model: its reply, or the tool calls it asks for"],
           ["system", "the app: the rules for the whole conversation"],
           ["tool", "the app, once it has run a tool: the result"]),
-        note: "In the figure below, the gray **app** rows are not a role: each is a step the app takes between messages, such as sending the list. [System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles.",
+        note: "[System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles. "
+          + "In the figure below, the gray **app** rows are not a role: each is a step the app takes between messages, "
+          + "such as sending the list. Set **Send history** to No to send only the last message.",
       },
     ],
   },
@@ -349,23 +351,37 @@ const LEAD = {
       },
     ],
   },
+  // The walkthrough under it says "Tools holds…" and "Tools turns it into a function call", so the part is named,
+  // and what it does set apart from what the model does, before the walkthrough plays (agent/tools/registry.py).
+  tools: {
+    before: [
+      {
+        title: "Tools",
+        sub: "The part that holds the tool definitions and runs the calls",
+        text: "The model cannot run code, so it writes a **tool call**, a tool’s name and arguments. **Tools** finds "
+          + "the function by that name and runs it.",
+      },
+    ],
+  },
   // Streaming changes what passes between the parts of lesson 04, so it is drawn on the same row of parts.
   stream: {
     before: [
       {
-        // The lesson's own title and line say what this is; the section is its picture, a reply of text alone, and
-        // what the picture leaves out: a tool call's pieces, which the accumulator keeps (agent/model/stream.py) until
-        // the response ends. The panel under it shows those.
-        bare: "Streaming: each piece of the reply goes on to the Loop as it arrives",
+        // The lesson's own title and line say what this is; the section is its picture, a reply of text alone. A tool
+        // call's pieces, which the accumulator keeps (agent/model/stream.py) until the response ends, are not drawn
+        // here: the panel under it shows them, and the third section says so.
+        bare: "Streaming: each piece of text goes on to the Loop as it arrives",
         figureFirst: true,
         figure: streaming(),
-        text: "In this text reply, each **text piece** goes on through the Model Client to the Loop as it arrives. A **tool call**’s pieces wait in the Model Client until the response ends.",
+        text: "In this text reply to Ada, the person using the agent, each **text piece** goes on through the Model "
+          + "Client to the Loop as it arrives.",
       },
       // What the panel's raw lines are, before the panel shows them.
       { text: "On the wire, a streamed response is **server-sent events** (SSE): lines that start with `data:`, each holding one JSON piece of the reply." },
       // The panel under it streams a different reply, which ends in a call of the add tool (stream-replay.mjs), so the
       // reader is told what to watch: the pane fills with the call as it arrives, but the Loop gets it only at the end.
-      { text: "Below, the reply ends in an **add** tool call. The Response pane shows what the Model Client has gathered, and the Loop gets the call only when **Tool call** reads Ready to run." },
+      { text: "Below, the reply ends in an **add** tool call. Its pieces wait in the Model Client, shown in the "
+          + "Response pane, and reach the Loop only once **Tool call** reads Ready to run." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. At its end, after its
@@ -458,7 +474,8 @@ const LEAD = {
     ],
     // What examples/06_session.py prints when its second run stops after the tool has answered.
     after: [
-      { text: "examples/06_session.py plays this with an add tool in place of the report. It fails after add returns 8; resumed, it answers **8** in **1 model request**, not calling add again." },
+      { text: "examples/06_session.py plays this with an add tool. Its second run is made to fail after add returns "
+          + "8; resumed, it answers **8** in **1 model request**, not calling add again." },
     ],
   },
   branches: {
@@ -547,7 +564,7 @@ const LEAD = {
       // One line names what each index scores, before the sections that take them in turn and the demo, which has a
       // tab for each; a second says what an embedder is, which the vectors' section and the demo lean on.
       { text: "**BM25** scores shared words, **Vectors** meaning, **Hybrid** adds their ranks, and **Contextual** "
-          + "indexes each passage with a line a model wrote." },
+          + "adds them over passages that each carry a line a model wrote." },
       { text: "For Vectors, an **embedder** turns each text into a **vector**, a list of numbers; the cosine of the "
           + "angle between two says how alike they are, 1 at most." },
     ],
@@ -1515,8 +1532,9 @@ const LEAD = {
         // What Agent.compact_while_running does with a summary made on another thread (agent/runtime.py), and what
         // agent/context/publication.py records for a durable summary job.
         title: "A summary made in the background",
-        sub: "It goes in only if the messages it read are unchanged",
-        text: "So that no one waits, a summary can be written **in the background**. It may finish after new messages arrive, and the runtime adds it only where it still **fits the session**.",
+        sub: "Written while the run goes on, and checked before it goes in",
+        text: "A summary can be written **in the background**, so no one waits. The runtime adds it only if the "
+          + "messages it read are **still there, unchanged**.",
         figure: table(["Since the summary began, the session", "The runtime"],
           ["only gained messages", "adds the summary, and sends the new messages whole"],
           ["changed or lost a message the summary read", "discards the summary"],

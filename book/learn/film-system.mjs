@@ -82,8 +82,8 @@ function systemFilm() {
     at: "project",
   });
 
-  f.phase("Request 1", "The app puts the rules at the front of the request and its message history, the list "
-    + "messages, behind it. Only the history grows.");
+  f.phase("Request 1", "The request starts with the rules; the message history, the list messages, follows. "
+    + "Only the history grows.");
   kept.push(f.segment("you", "context window?", 1, {
     message: { role: "user", content: "What is a context window?" },
   }));

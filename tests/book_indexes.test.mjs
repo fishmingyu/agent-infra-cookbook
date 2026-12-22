@@ -71,7 +71,7 @@ test("the film and the page hold what the example prints", { skip: printed === n
   for (const index of INDEXES) assert.deepEqual(HITS[index], printed.questions.map(({ hits }) => hits[index]), index);
   // The table on the page is the table the example prints, and so is the count under it.
   const table = resource("Where each index ranks the answer");
-  assert.deepEqual(table.columns.slice(1), ["BM25", "Vectors", "Hybrid", "Contextual hybrid"]);
+  assert.deepEqual(table.columns.slice(1), ["BM25", "Vectors", "Hybrid", "Contextual"]);
   assert.deepEqual(table.rows.map(([question]) => question), QUESTIONS.map(([question]) => question));
   assert.deepEqual(table.rows.map((row) => row.slice(1).map(plain)),
     printed.ranks.map((row) => row.map((rank) => ORDINAL[rank] ?? "not found")));
