@@ -793,7 +793,7 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("Tick",
-        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with its task, filing receipts, and a wake notice.", {
+        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with a wake notice and its task: filing receipts.", {
           "tick-1": state("", "ok"), "turn-1": state("Running"),
         }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
         frame("Turn 1 starts **a child, the receipt reader**, and ends. Nothing is due, so **the agent sleeps**.", {
@@ -809,7 +809,7 @@ export const lessonDiagrams = {
         }, { time: 6, during: "Turn 2 **files three receipts**." }),
         frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
           "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
-        }, { time: 8, during: "Turn 2 **files three receipts**.", transfers: [move("receipt", "turn-3", "Receipt")] })),
+        }, { time: 8, during: "The receipt **waits** while turn 2 finishes.", transfers: [move("receipt", "turn-3", "Receipt")] })),
       stage("Next Tick",
         frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
           "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),

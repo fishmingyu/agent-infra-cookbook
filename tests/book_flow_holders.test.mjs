@@ -142,7 +142,7 @@ test("the Session gets a call only with its result, which is why the journal is 
   const [session, journal] = terms.items.map(([, meaning]) => meaning);
   assert.match(session, /A call enters only with its result and whole batch/);
   // The call is saved first, before it runs, and then each attempt, which the page names as one start of its tool.
-  assert.match(journal, /It saves the call first, then each \*\*attempt\*\*, one start of its tool, and its result\./);
+  assert.match(journal, /It saves the call first, then each \*\*attempt\*\* \(one start of its tool\), then the result\./);
   const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
   assert.match(source, /Only complete batches enter conversation history\./);
   assert.match(source, /reruns only if its tool was replay-safe both at admission and now/);

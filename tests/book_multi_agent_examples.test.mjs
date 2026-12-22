@@ -311,24 +311,24 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   // The calls the figure makes, in the order they first show: "plan read_file report_export.py allowed".
   const made = [];
   states.forEach((state, n) => {
-    for (const key of ["read", "edit", "write", "rebuild"]) {
+    for (const key of ["read", "edit", "write", "reread", "rebuild"]) {
       if (!state.things[key].show || states[n - 1]?.things[key].show) continue;
       const refused = states.some((later) => later.stage === state.stage && later.things[key].is === "is-stopped");
       made.push(`${metricText(state, "mode").split(" ")[0]} ${words(key)} ${refused ? "refused" : "allowed"}`);
     }
   });
-  // The example's calls, but for build mode's read of plan.md, which a caption says and the figure does not draw: the
-  // edit is its point.
+  // Every call the example makes, build mode's read of plan.md among them.
   const ran = lines(printed).map((line) => line.match(/^(plan|build) +(\w+_file) (\S+): (allowed|refused)/))
-    .filter(Boolean).map(([, mode, tool, file, verdict]) => `${mode} ${tool} ${file} ${verdict}`)
-    .filter((call) => call !== "build read_file plan.md allowed");
+    .filter(Boolean).map(([, mode, tool, file, verdict]) => `${mode} ${tool} ${file} ${verdict}`);
   assert.deepEqual(made, ran);
   assert.match(printed, /refused: operation exceeds the current capability$/m);
   assert.equal(words("refused"), "refused");
-  // The read brings back every line of the module.
+  // The read brings back every line of the module, and build mode's read every line of the plan.
   const module = readFileSync(new URL("examples/72_plan_mode.py", root), "utf8")
     .match(/^EXPORT = '''([\s\S]*?)'''/m)[1];
   assert.equal(words("lines"), `${module.trimEnd().split("\n").length} lines`);
+  const plan = printed.split("plan.md, which the person reads and approves:\n")[1].split("\nbuild")[0];
+  assert.equal(words("planLines"), `${plan.split("\n").length} lines`);
   // The mode flips only once the plan is written and approved; the module changes only in build mode.
   const modes = ["Read", "Refuse", "Write the plan", "Approve", "Build"].map((name) => metricText(atEnd(name), "mode"));
   assert.deepEqual(modes, ["plan", "plan", "plan", "build ok", "build ok"]);
@@ -348,7 +348,7 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   assert.ok(approve.some((state) => /starts the next run in build mode, on the same Session\./.test(state.caption)));
   assert.match(readFileSync(new URL("examples/72_plan_mode.py", root), "utf8"),
     /result = agent\.run\(task, session=session, context=\{"mode": mode/);
-  assert.match(states.find((state) => state.stage === "Build").caption, /reads its plan/);
+  assert.match(states.find((state) => state.stage === "Build").caption, /first asks to read plan\.md/);
   assert.match(printed, /^build +read_file plan\.md: allowed$/m);
   // The lesson marks the example's rule at each stage the flow plays.
   const lesson = course.lessons.find((item) => item.id === "planning");

@@ -206,20 +206,22 @@ test("the tracing figure plays the example's trace: one parent, an activation un
 });
 
 test("the tracing figure draws the host its sentences name, and what it does stands in it on those frames only", () => {
-  // The host schedules children: it queues the input again after the crash and marks the span left open, so it is
-  // a process of its own in the figure, and the two frames whose sentences name it show what it does there.
+  // The host schedules children: it queues the input as the parent ends, queues it again after the crash and marks
+  // the span left open, so it is a process of its own in the figure, and the three frames whose sentences name it
+  // show what it does there.
   const figure = flowMarkup("tracing");
   assert.match(figure, /class="flow-part is-frame" data-part="host"/);
   assert.ok(figure.includes(">Host<"));
   const thing = said("tracing");
-  assert.deepEqual([thing("requeue"), thing("mark")], ["queue the input again", "mark activation 1"]);
+  assert.deepEqual([thing("queue"), thing("requeue"), thing("mark")],
+    ["queue the child’s input", "queue the input again", "mark activation 1"]);
   const run = frames("tracing");
   run.forEach((state, n) => {
-    const named = /^The host /.test(state.caption) && state.caption !== run[n - 1]?.caption;
-    const acting = (state.things.requeue.show && !run[n - 1]?.things.requeue.show)
-      || (state.things.mark.show && !run[n - 1]?.things.mark.show);
+    const named = /\bthe host /i.test(state.caption) && state.caption !== run[n - 1]?.caption;
+    const acting = ["queue", "requeue", "mark"].some((key) => state.things[key].show && !run[n - 1]?.things[key].show);
     assert.equal(acting, named, `frame ${n}: ${state.caption}`);
   });
+  assert.equal(run.filter((state) => state.things.queue.show).length, 1);
   assert.equal(run.filter((state) => state.things.requeue.show).length, 1);
   // The span note under the table says what an activation and an attempt are, which the table's rows are.
   const [, spans] = leadSections("tracing");
