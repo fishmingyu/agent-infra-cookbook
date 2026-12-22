@@ -966,7 +966,8 @@ frames for reading. Pause freezes both motion and reading time. Reduced motion s
 run trace under **Go deeper** exposes the individual events and alternative conditions.
 
 In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
-evidence can be seen, and count its reading time from that point. Keep a finished comparison on screen while the
+evidence can be seen, and count its reading time from that point. Every frame of a flow figure has a sentence of its
+own, so a step never shows the picture moving under the words of the step before (`tests/book_flow_captions.test.mjs`). Keep a finished comparison on screen while the
 second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
 subtotal, show the updated value as that item lands.
 
