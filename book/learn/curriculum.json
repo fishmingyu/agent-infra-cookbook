@@ -5673,7 +5673,7 @@
                 ],
                 [
                   "Across tasks · standard error",
-                  "**About 22 points.** The 22% average (67%, 0%, 0%) typically lies this far from that of many such tasks."
+                  "**About 22 points.** The three tasks average 22%; that typically lies this far from the average over many tasks."
                 ]
               ]
             }
@@ -5914,7 +5914,7 @@
           "items": [
             [
               "Naive grader",
-              "**In the agent’s workspace.** Its test runner writes how many tests ran and failed to results.json, which the grader reads."
+              "**In the agent’s workspace.** This grader runs the tests there and reads how many ran and failed from results.json."
             ],
             [
               "Clean grader",
@@ -6226,7 +6226,7 @@
       "group": "evaluation",
       "title": "Shared Budget",
       "short": "Shared Budget",
-      "summary": "Hold one token allowance for a run and every run it starts.",
+      "summary": "Share one token allowance between a run and every run it starts.",
       "minutes": 6,
       "takeaway": "Every run that opens the ledger, in any thread or process, **draws on one allowance**. A request whose cost is **unknown** stops new requests until the host settles it, since its real cost may be more than was reserved.",
       "concepts": [
@@ -6301,7 +6301,7 @@
       ],
       "doc": "docs/reference/shared-budget.md",
       "example": "uv run python -m examples.29_shared_budget",
-      "exampleAbout": "Offline: a parent and two child runs share one 800-token allowance. Child b is refused while child a’s tokens are held, and a stream that loses its connection stops every request until the host settles its cost.",
+      "exampleAbout": "Offline: a parent and two child runs share one 800-token allowance. Child b is refused while child a’s tokens are reserved, and a stream that loses its connection stops every request until the host settles its cost.",
       "reading": [
         {
           "source": "Claude Agent SDK",
@@ -6335,7 +6335,7 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, pass prompts and events to and from them, and keep a **log** of both on disk.",
+          "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses** as **workers**, send them prompts and read their events. A worker is one harness in a directory of its own, with a **log** of its prompts and events on disk.",
           "note": "Any harness that takes a prompt and prints its events can run in a worker."
         },
         {
@@ -6343,7 +6343,7 @@
           "figure": "harness-turn",
           "title": "Non-interactive mode",
           "sub": "A harness with no one at its terminal",
-          "text": "The orchestrator starts the harness with **one prompt**. A **turn** is one prompt and all the harness does for it; each step comes out as a **JSON event** until a final one ends it. Then the process ends, and the next turn **resumes the session** by its id.",
+          "text": "The orchestrator starts the harness with **one prompt**. A **turn** is one prompt and all the harness does for it; each step comes out as a **JSON event** until a final one ends it. Then the process ends, but the worker does not: its next turn is a new process that **resumes the session** by its id.",
           "note": "The next turn: `codex exec -s workspace-write resume 01a24f61-528d… --json -`."
         },
         {
@@ -6351,13 +6351,6 @@
           "figure": "turn-ends",
           "title": "How a turn ends",
           "text": "Only a **final event** says the work is done; a process can exit with code 0 without one. The orchestrator gives each turn one of **five statuses**, by what it saw. It writes each turn’s start to the log before launching it, so a start with no end means the orchestrator itself was stopped mid-turn, and the turn is **unknown**."
-        },
-        {
-          "kind": "sketch",
-          "figure": "drive-ways",
-          "title": "Ways to drive a harness",
-          "sub": "What each gives, and what it costs",
-          "text": "This lesson builds the first of **four ways** to drive a harness. The other three keep it running between turns, so a message can reach it **mid-turn**."
         }
       ],
       "minutes": 8,
@@ -6471,7 +6464,7 @@
       "moreExamples": [
         {
           "example": "uv run python -m examples.82_own_agent_worker",
-          "note": "The worker is the agent this book builds: two turns in one session"
+          "note": "The worker’s harness is the agent this book builds: two turns in one session"
         }
       ],
       "reading": [
@@ -6611,7 +6604,7 @@
       "referenceLabel": "Orchestration",
       "takeaway": "Split the request so **no two tasks write the same file**, give each worker **a branch of its own**, and commit a turn only when **every path it changed** is its task’s.",
       "concepts": [],
-      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`. `outside` lists the changed paths the task may not write, and `check` commits the turn only when that list is empty."
+      "codeAbout": "In `run_tasks`, `start` makes each task’s worktree with `add_worktree` and sends the first prompt. After each turn, `check` takes the paths `changed` lists, `outside` keeps those the task may not write, and the turn is committed only when none are left. The lines about asks serve a later lesson, Ask and Wake."
     },
     {
       "id": "integrate",
@@ -6637,7 +6630,7 @@
             "Then the branch is **merged** in the queue’s worktree, and Kim’s **check** runs there on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
           "after": [
-            "A branch that is stopped goes back, in the same session, to **the worker that wrote it** (the code calls it the `owner`). Its next prompt is the reviewer’s answer, the paths that conflict, or the check’s output. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
+            "A branch that is stopped goes back, in the same session, to **the worker that wrote it** (the code calls that worker the `owner`, and a branch in the queue a `Candidate`). Its next prompt is the reviewer’s answer, the paths that conflict, the paths the merge changes that its task may not write, or the check’s output. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
             "The queue keeps no list of its own. A branch whose commits are all on the `queue` branch counts as merged, so a second run tries only the rest."
           ]
         }
@@ -7139,7 +7132,7 @@
             ],
             [
               "Held-out replays",
-              "**August report and meals.** Admission, the move into skills/, runs each with and without the draft; doing worse refuses it."
+              "**August report and meals.** Each runs without the draft, then with it; if either does worse, the draft is refused."
             ],
             [
               "The reviewer: a person",

@@ -105,6 +105,8 @@ test("a child is proposed, then graded in the sandbox stage by stage, and only w
   const told = frames.findIndex((frame) => frame.caption.includes("copy earlier code"));
   assert.ok(told >= 0 && told < frames.findIndex((frame) => frame.changes["smoke-more"]?.status.endsWith("valid")));
   assert.match(frames[told].caption, new RegExp(`${["zero", "one", "two", "three"][copies]} copy earlier code`));
+  // While the five run, the smoke test's bar counts them, so it never reads as all seven running.
+  assert.equal(lessonDiagramState("evolve", told).cells["smoke-more"].status, `${more.length - copies} running`);
   // The runs are the sandbox's, the held-out run too; the search keeps the archive in its own process. x1 is
   // scripted, so it has no request on the model's row.
   const group = (name) => spec.groups.find((item) => item.name === name).rows.map((row) => spec.rows[row].name);
