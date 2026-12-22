@@ -17,7 +17,7 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
     "safety", "capabilities", "sandbox", "injection", "program", "async", "mcp-loading", "coordination", "teams",
     "remote-agents", "eval", "trajectory", "final-state", "budget", "tracing", "workspace", "testloop", "commands",
     "checkpoints", "planning", "approvals", "always-on", "layers", "experience", "evolve", "self-edit"];
-  for (const id of ["request", "loop", "stream", ...ids]) {
+  for (const id of ["request", "system", "loop", "stream", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {
       // A section that hands the reader the panel under it is a heading and its line, and no more.
@@ -63,6 +63,11 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {
+  // The system prompt is named, and kept apart from the history, before the film puts it in front of each request.
+  assert.ok(leadIn("system", "before").includes("<strong>system prompt</strong>"));
+  assert.match(leadSections("system")[0].text, /at the front of every request, kept out of the history\.$/);
+  // Search Indexes says what an embedder makes before its vectors' section and demo lean on the word.
+  assert.ok(leadIn("indexes", "before").includes("<strong>embedder</strong>"));
   // The window is what compaction is about, and no earlier lesson teaches it.
   assert.ok(leadIn("compaction", "before").includes("<strong>context window</strong>"));
   // It is counted in tokens, which the section says, with the sizes of real models under its picture.

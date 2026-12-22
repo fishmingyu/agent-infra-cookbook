@@ -160,6 +160,7 @@
         "agent/runtime.py::join_project_instructions",
         "agent/loop.py::Request.chat_messages"
       ],
+      "codeAbout": "`join_project_instructions` makes one system prompt: the app’s rule, then the rules of AGENTS.md under a heading that names the file. `chat_messages` puts that prompt in front of the history for each request. Its first branch sends the app’s own system message as it was written, fields and all, while its text is unchanged.",
       "codeSteps": {
         "The rules": [
           "return \"\\n\\n\".join(part for part in (system_prompt, f\"{PROJECT_HEADING}\\n{instructions}\") if part)"
@@ -220,6 +221,7 @@
         "agent/tools/registry.py::ToolRegistry.definitions",
         "agent/tools/registry.py::ToolRegistry._run"
       ],
+      "codeAbout": "`definition` is one tool as the request offers it, and `definitions` lists every tool’s. `_run` runs one call: it finds the tool by name, parses the arguments, calls the function and returns the result as a tool message. An unknown name, bad arguments or a failing function comes back as an error in that message, for the model to read. `approve`, `cancel`, `check` and `context` serve later lessons, in the folded lines.",
       "codeSteps": {
         "Define the tool": [
           [
@@ -306,6 +308,7 @@
       "code": [
         "agent/loop.py::Loop.run"
       ],
+      "codeAbout": "`_build` and `_send` are the outline’s `ask_model`. `_execute` is `run_calls`: it runs the calls and records the batch, the reply and all its results, before the loop goes on. The rest, such as `extension_state`, `_resume`, `_output`, `_inputs` and the checkpoint, serves later lessons.",
       "codeSteps": {
         "Request 1 · tool calls": [
           "for turn in range(1, self.max_turns + 1):",
@@ -425,7 +428,36 @@
       ],
       "source": "agent/model/stream.py",
       "code": [
-        "agent/model/stream.py::iter_sse_data"
+        "agent/model/stream.py::iter_sse_data",
+        "agent/model/response.py::_streamed",
+        "agent/model/stream.py::StreamAccumulator.feed"
+      ],
+      "codeAbout": "`iter_sse_data` reads the stream’s lines and yields the JSON of each `data:` line, a piece, which the code calls a chunk; it stops at `[DONE]`, and lines that end before it raise. `_streamed` hands each piece to `feed`, passes new text on at once, and returns the whole `Response`, tool calls included, only when the stream ends. `feed` returns new text, but only adds a tool call’s pieces to the calls it holds. Its folded lines check each piece and gather reasoning and a refusal.",
+      "codeFolds": [
+        [
+          "finally:\nclose = getattr(lines, \"close\", None)",
+          4
+        ],
+        [
+          "except (APIError, KeyboardInterrupt) as error:",
+          4
+        ],
+        [
+          "if error := data.get(\"error\"):",
+          "self.model = data.get(\"model\") or self.model"
+        ],
+        [
+          "fragment = as_object(fragment, \"tool call fragment\")",
+          "raise ExtractionError(\"expected a function tool call\")"
+        ],
+        [
+          "details = delta.get(\"reasoning_details\")",
+          "new[\"reasoning\"] = reasoning"
+        ],
+        [
+          "if refusal := refusal_text(delta):",
+          5
+        ]
       ],
       "doc": "docs/reference/agent-loop.md",
       "example": "uv run python -m examples.67_stream_pieces",
@@ -565,6 +597,13 @@
         "agent/model/client.py::_should_retry",
         "agent/model/client.py::_backoff"
       ],
+      "codeAbout": "`_with_retries` sends the request with `dispatch`. When that fails, `_should_retry` says whether another try can succeed; if it can, the client waits the delay `_backoff` gives and sends again, up to `max_retries` times. The `receipt` lines let an observer, such as a token budget, record each try. An error the observer raises, before a try or while recording it, is never retried.",
+      "codeFolds": [
+        [
+          "code = status() if status is not None else None",
+          "record_error(receipt, error, http_status=code)"
+        ]
+      ],
       "codeSteps": {
         "Retry-After": [
           [
@@ -643,6 +682,7 @@
       "code": [
         "agent/model/output.py::parse_output"
       ],
+      "codeAbout": "`parse_output` reads the answer as JSON, after stripping a code fence around it, and checks it against the schema. Its `ValueError` says what is wrong, and the Loop sends that back to the model as a notice.",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.13_output",
       "reading": [
@@ -695,6 +735,7 @@
         "agent/context/session.py::SQLiteSession.add_items",
         "agent/context/session.py::SQLiteSession.get_log"
       ],
+      "codeAbout": "`add_items` saves a batch in one transaction, so a crash leaves all of it or none. It checks the batch first, that every call in it has its result, and `check_snapshots` checks entries a later lesson adds; a batch that fails leaves the database untouched. `get_log` reads the session’s messages back in the order they were saved, and a resumed run starts from them.",
       "codeSteps": {
         "Save results": [
           [
@@ -720,13 +761,13 @@
         },
         {
           "source": "LangGraph",
-          "title": "LangGraph: a checkpoint at every step",
+          "title": "LangGraph: the state saved at every step",
           "note": "Checkpointers",
           "href": "https://docs.langchain.com/oss/python/langgraph/checkpointers"
         },
         {
           "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: recovery keeps the interrupted turn",
+          "title": "DeepSeek Harness: a crash keeps the logged steps",
           "note": "Session persistence",
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/persistence.md"
         }
@@ -756,6 +797,13 @@
       "code": [
         "agent/context/compaction.py::marker_from_summary",
         "agent/context/compaction.py::_view"
+      ],
+      "codeAbout": "`marker_from_summary` turns the model’s summary into the marker, an entry with role `compaction` that says how many of the latest messages to keep. It returns none for a summary that failed or would not shrink the request. `_view` builds what is sent: the summary as one user message, the turns the marker keeps, then everything after it. The folded lines shorten a kept turn too long to fit.",
+      "codeFolds": [
+        [
+          "if kept and not is_request(kept[0]):",
+          "kept = [_shortened(kept[0], request_tokens), *kept[1:]]"
+        ]
       ],
       "codeSteps": {
         "Compact": [
@@ -1145,7 +1193,7 @@
               "read from the cache"
             ]
           ],
-          "note": "Each conversation sends six requests. The rows draw the first ones, and the third conversation, which begins as the first does, from its compaction on. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, and adds the instruction, so all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
+          "note": "Each conversation sends six requests. The rows draw the first two or three; the third conversation starts as the first, so its rows begin at the summary request after request 4. To ask for the summary, the runtime resends the start of the last request unchanged, the part the summary will replace, and adds the instruction, so all but the instruction is read from the cache. That form is an option, `summarize_with_prefix`; without it nothing of a summary request is cached."
         },
         {
           "kind": "specimen",
@@ -1296,6 +1344,12 @@
         "agent/context/branches.py::BranchJournal.fork",
         "agent/context/branches.py::BranchSession.rewind"
       ],
+      "codeFolds": [
+        [
+          "if existing is not None:",
+          5
+        ]
+      ],
       "codeSteps": {
         "Fork": [
           [
@@ -1327,7 +1381,7 @@
         },
         {
           "source": "LangGraph",
-          "title": "LangGraph: replay or fork a checkpoint",
+          "title": "LangGraph: replay or fork a saved state",
           "note": "Use time-travel",
           "href": "https://docs.langchain.com/oss/python/langgraph/use-time-travel"
         }
@@ -1338,7 +1392,7 @@
       ],
       "project": "Try a second way to summarize the report without losing the first.",
       "referenceLabel": "API reference · Context branches",
-      "codeAbout": "In the code a session is a cursor in one journal of messages, and its head is the message it ends at, the pill the figure draws. `fork` makes a cursor with a new id whose head is the fork point. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
+      "codeAbout": "In the code a session is a cursor in one journal of messages, and its head is the message it ends at, the pill the figure draws. `fork` makes a cursor with a new id whose head is the fork point. A name already used reopens its fork, in the folded lines. `rewind` moves a head back to a recorded message; the messages after it stay in the journal."
     },
     {
       "id": "retrieval",
@@ -1359,6 +1413,7 @@
         "agent/ext/memory/retrieval.py::Knowledge.search",
         "agent/ext/memory/indexes.py::BM25Index.scores"
       ],
+      "codeAbout": "`search` reads the passages saved in Knowledge, scores them with `BM25Index.scores` and returns the best first, leaving out any that shares no word with the question. The code calls a passage a chunk, and its name, such as `handbook.md:3-4`, a key. The query reads only the newest save under each key, which the next lesson explains, and only the scope the app runs it for.",
       "codeSteps": {
         "Search": [
           "rows = self._db.execute(",
@@ -1411,9 +1466,6 @@
       "short": "Search Indexes",
       "summary": "Score a passage by its words or its meaning, and index it with its context.",
       "resources": [
-        {
-          "kind": "search"
-        },
         {
           "kind": "specimen",
           "title": "Three scores for one passage",
@@ -1472,6 +1524,9 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "search"
         },
         {
           "kind": "comparison",
@@ -1584,6 +1639,7 @@
         "agent/ext/memory/indexes.py::fuse",
         "agent/ext/memory/indexes.py::contextualize"
       ],
+      "codeAbout": "The code calls a passage a chunk. `indexed` is what an index reads of one: its context, when it has one, then its text. `BM25Index.scores` and `VectorIndex.scores` score every passage, by shared words and by cosine. `fuse` adds 1 / (60 + rank) for each ranking a passage is in, and `contextualize` asks the model for each passage’s context, one request each.",
       "codeSteps": {
         "Write contexts": [
           [
@@ -1680,6 +1736,17 @@
         "agent/ext/memory/retrieval.py::Knowledge._write",
         "agent/ext/memory/retrieval.py::Knowledge.search"
       ],
+      "codeAbout": "`_write` stores every save, a delete included, as a new row with the key’s next revision number, in the scope the app runs it for; the rows before it stay. `search` reads only the newest row of each key, and skips the key when that row is a delete or has expired, so an older save never comes back. The folded lines check the values first.",
+      "codeFolds": [
+        [
+          "for value, limit, label in",
+          "raise ValueError('expires_at has already passed')"
+        ],
+        [
+          "if not isinstance(query, str) or not query.strip() or len(query) > 1000:",
+          4
+        ]
+      ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
       "reading": [
@@ -1714,7 +1781,7 @@
       "concepts": [
         {
           "title": "Save before compaction",
-          "text": "A summary keeps what **this conversation** needs, not what a later one will. As the window nears the point where compaction starts, **one request ends with a reminder**, and the model can save a fact first."
+          "text": "A summary keeps what **this conversation** needs, not what a later one will. Compaction starts when a request would pass **80% of the window**, the default. In the figure, the first request past **60%** ends with **a reminder**, so the model can save a fact before the summary comes."
         }
       ],
       "source": "agent/ext/memory/memory.py",
@@ -1722,6 +1789,13 @@
         "agent/ext/memory/memory.py::Memory.remember",
         "agent/ext/memory/memory.py::_ShowFacts.before_request",
         "agent/ext/memory/memory.py::_FlushReminder.before_request"
+      ],
+      "codeAbout": "`remember` is the tool that saves a fact, with the id the forget tool takes. Each `before_request` is a hook, run on every request before it is sent: `_ShowFacts` puts the facts in front of the messages, after the system prompt, and `_FlushReminder` ends the first request past its mark with the reminder.",
+      "codeFolds": [
+        [
+          "if not isinstance(text, str) or not text.strip():",
+          4
+        ]
       ],
       "codeSteps": {
         "Save a fact": [
@@ -8044,8 +8118,12 @@
       "agent/model/client.py::_build_request",
       "agent/model/extract.py::extract_response"
     ],
-    "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads the reply, why the model stopped and the token counts out of the response. It also keeps reasoning, a refusal and any tool calls, which later lessons use.",
+    "codeAbout": "`_build_request` makes the HTTP request the Model Client sends. `extract_response` reads the reply, why the model stopped and the token counts out of the response. It also keeps reasoning, a refusal and any tool calls, which later lessons use. With `include_message` it returns the message itself too, for the app to add to the history.",
     "codeFolds": [
+      [
+        "if error := choice.get(\"error\"):",
+        "check_tool_calls(calls or [])"
+      ],
       [
         "except ExtractionError as error:",
         4
