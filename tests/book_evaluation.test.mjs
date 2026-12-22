@@ -254,7 +254,7 @@ test("Final State names its words before its figure, and its table and Run trace
   for (const agent of Object.values(FINAL_AGENTS)) {
     const line = out.split("\n").find((row) => row.startsWith(`  ${agent.title}: `));
     const [, over, oslo, pass, hat, met] = line.match(
-      /over-100 (\d)\/3, oslo-taxi (\d)\/3; pass@1 ([\d.]+), pass\^3 ([\d.]+); checkpoints (\d+%)$/);
+      /over-100 (\d)\/3, oslo-taxi (\d)\/3; pass@1 ([\d.]+), pass\^3 ([\d.]+); checks (\d+%)$/);
     assert.deepEqual([agent.score["over-100"], agent.score["oslo-taxi"], agent.score.pass, agent.score.hat, agent.score.met],
       [Number(over), Number(oslo), pass, hat, met], agent.title);
     const row = table.rows.find(([, a, b, rate, m]) => a === `${over} of 3` && b === `${oslo} of 3` && m === met
