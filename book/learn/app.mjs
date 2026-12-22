@@ -674,6 +674,8 @@ function render(focus = true) {
     sidebarDrawnFor = progressKey();
   }
   setMenu(false, { focus: false });
+  // A page just opened comes up from a faint copy of itself (styles.css, "Page switch").
+  if (route.id !== previous) document.querySelector("#main").classList.add("is-arriving");
   // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every
   // lesson's page, and its last row is drawn again for the reader's progress now.
   if (route.id === "request") {
@@ -1005,12 +1007,8 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// A change of page crossfades the reading column where the browser can and the reader has not asked for less
-// motion (styles.css, "Page switch"); the same page drawn again, as a part of the home map, is drawn at once.
 window.addEventListener("hashchange", () => {
-  if (!curriculum) return;
-  if (readRoute().id === route.id || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) render();
-  else document.startViewTransition(() => render());
+  if (curriculum) render();
 });
 
 try {
