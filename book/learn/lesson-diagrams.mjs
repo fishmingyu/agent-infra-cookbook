@@ -772,7 +772,12 @@ export function mountLessonDiagram(root, id) {
   document.addEventListener("visibilitychange", visibility);
 
   let resize;
+  // The observer's first call comes as it starts, at the width the scene was fitted at on mounting: only a new width
+  // fits the bars again.
+  let fittedWidth = -1;
   const refit = new ResizeObserver(() => {
+    if (canvas.clientWidth === fittedWidth) return;
+    fittedWidth = canvas.clientWidth;
     measureTight();
     bars.forEach(fit);
   });
@@ -858,6 +863,7 @@ export function mountLessonDiagram(root, id) {
   const releaseGuides = mountTimelineGuides(el);
   const releaseFoot = holdFoot(el);
   paint();
+  fittedWidth = canvas.clientWidth;
   return () => {
     clearTimeout(timer);
     clearTimeout(settling);

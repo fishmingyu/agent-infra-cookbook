@@ -660,8 +660,19 @@ function render(focus = true) {
   document.title = route.id
     ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
-  app.innerHTML =
-    header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+  const topbar = header(route.id && coursePages().find((lesson) => lesson.id === route.id));
+  const page = route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
+  // The sidebar stays drawn while the reader's progress is the same, so a switch lays out the new page alone and the
+  // sidebar keeps its scroll; only which link is current, and which stages are open, change on it.
+  const side = app.querySelector(".sidebar");
+  if (side && sidebarDrawnFor === progressKey()) {
+    app.querySelector(".topbar").outerHTML = topbar;
+    markSidebar(side);
+    app.querySelector("#main").outerHTML = page;
+  } else {
+    app.innerHTML = topbar + sidebar() + page;
+    sidebarDrawnFor = progressKey();
+  }
   setMenu(false, { focus: false });
   // The first lesson's page comes from its own template, drawn once; its facts go under its title, as on every
   // lesson's page, and its last row is drawn again for the reader's progress now.
@@ -712,6 +723,28 @@ function render(focus = true) {
     document.querySelector("#main")?.focus({ preventScroll: true });
     // A link from a lesson's part lands on that part, not at the top of the home page.
     if (!route.id && route.part) showPart(route.part);
+  }
+}
+
+// What the sidebar draws besides the route: the lessons completed, the first lesson's own mark and where progress is
+// kept.
+let sidebarDrawnFor = "";
+const progressKey = () => JSON.stringify([progress.completed, progress.introDone, storageAvailable]);
+
+// The sidebar as sidebar() would draw it for the route now: the current link, the overview link and the open stages.
+function markSidebar(side) {
+  // A stage the switch opens opens at once, so keepNavPlace measures the link where it ends up.
+  side.classList.add("is-settling");
+  requestAnimationFrame(() => requestAnimationFrame(() => side.classList.remove("is-settling")));
+  side.querySelector(".overview-link").classList.toggle("selected", !route.id);
+  const group = route.id ? coursePages().find((lesson) => lesson.id === route.id).group : null;
+  for (const stage of side.querySelectorAll("details.nav-group"))
+    stage.open = stageChoices.get(stage.dataset.stage) ?? (!group || stage.dataset.stage === group);
+  for (const link of side.querySelectorAll(".lesson-link:not(.lesson-unit)")) {
+    const current = link.getAttribute("href") === `#/lesson/${route.id}/0`;
+    link.classList.toggle("current", current);
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
 }
 
@@ -972,8 +1005,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// A change of page crossfades the reading column where the browser can and the reader has not asked for less
+// motion (styles.css, "Page switch"); the same page drawn again, as a part of the home map, is drawn at once.
 window.addEventListener("hashchange", () => {
-  if (curriculum) render();
+  if (!curriculum) return;
+  if (readRoute().id === route.id || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) render();
+  else document.startViewTransition(() => render());
 });
 
 try {

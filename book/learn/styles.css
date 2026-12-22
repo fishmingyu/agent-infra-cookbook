@@ -989,6 +989,26 @@ dialog::backdrop {
   }
 }
 
+/* A control held down takes the press wash at once and loses it on release; it neither moves nor grows. The wash is a
+   layer over the control's own fill, so a plain button, a link row and Play all darken the same way. */
+:is(button, summary, [role="tab"], .lesson-link, .overview-link, .path-row, .search-results > a, .footer-next,
+  .footer-prev, a.lesson-step, .more-list a, .lesson-crumbs a):active:not(:disabled) {
+  background-image: linear-gradient(var(--press), var(--press));
+}
+
+/* Page switch: the reading column crossfades from the page left to the page opened (app.mjs, on a change of page);
+   the top bar and the sidebar stand still and change at once. Nothing moves. */
+.topbar { view-transition-name: topbar; }
+.sidebar { view-transition-name: sidebar; }
+::view-transition-group(topbar),
+::view-transition-group(sidebar),
+::view-transition-new(topbar),
+::view-transition-new(sidebar) { animation: none; }
+::view-transition-old(topbar),
+::view-transition-old(sidebar) { display: none; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: ease-out; }
+
 /* Lesson page: one column. Text keeps a reading width; figures use the full width. */
 .lesson-main {
   padding-top: 28px;
@@ -1444,7 +1464,22 @@ details.nav-group > summary .icon {
   width: 12px;
   height: 12px;
   color: var(--faint);
-  transition: transform 0.15s;
+  transition: transform var(--motion-fade) var(--motion-ease);
+}
+/* A stage opens and closes over the fade's time where the browser can size to its content; where it cannot, or the
+   reader asks for less motion, it opens at once. A stage opened by a page switch opens at once (app.mjs), so the
+   sidebar can scroll to the current link. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    details.nav-group { interpolate-size: allow-keywords; }
+    details.nav-group::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--motion-fade) var(--motion-ease), content-visibility var(--motion-fade) allow-discrete;
+    }
+    details.nav-group[open]::details-content { block-size: auto; }
+    .sidebar.is-settling details.nav-group::details-content { transition: none; }
+  }
 }
 details.nav-group[open] > summary {
   margin-bottom: 4px;
