@@ -70,7 +70,7 @@ function evolveFilm({ search = "evolution" } = {}) {
           tag: "archive", line: 3,
         });
       } else if (child.refused) {
-        f.event("tool", `${child.id}: refused at ${child.refused}`, "Its code does not run, so the smoke test refuses it and the search split never runs.", {
+        f.event("tool", `${child.id}: refused at ${child.refused}`, "It fails as soon as it runs, so the smoke test refuses it and the search split never runs.", {
           ...call("run_command", { status: "error" }), line: 4,
         });
       } else {

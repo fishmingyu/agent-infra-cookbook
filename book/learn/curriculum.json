@@ -5695,7 +5695,7 @@
                 ],
                 [
                   "Its error bar",
-                  "**One task gives none.** It is measured across tasks: over three, pass@1 averages 22% with a standard error of 22%."
+                  "**One task gives none.** Over the three tasks, this one 67% and two 0%, pass@1 averages 22%, standard error 22%."
                 ]
               ]
             }
@@ -5841,10 +5841,6 @@
         {
           "title": "If the grader breaks",
           "text": "If the grader itself raises, a passing trial becomes an **unscored error**; a trial that had failed stays failed."
-        },
-        {
-          "title": "Read the failures",
-          "text": "Failed trials look alike in a score. Each trial’s **record** names its cause in the runtime’s words; the five here that do not pass show **no action**, **tool error**, **wrong result** and **out of turns**."
         }
       ],
       "source": "agent/ext/evaluation/evals.py",
@@ -5934,7 +5930,7 @@
         },
         {
           "kind": "terms",
-          "title": "Two drafts of the task, and two graders",
+          "title": "Two drafts of the task, two graders and an audit",
           "text": "The task’s author wrote it twice: **draft 1** lists the empty-report test as FAIL_TO_PASS by mistake. Draft 2 is the task above.",
           "items": [
             [
@@ -5943,7 +5939,11 @@
             ],
             [
               "Clean grader",
-              "**On a fresh copy.** Only the patch’s source files are applied there, and the grader runs the tests itself."
+              "**On a fresh copy.** Every change but those to test files is applied; the grader runs the tests itself."
+            ],
+            [
+              "Audit",
+              "**On the patch’s diff.** It fails the trial for code that touches the test framework."
             ]
           ]
         },
@@ -6245,11 +6245,7 @@
       "concepts": [
         {
           "title": "An estimate, then the real count",
-          "text": "A reservation is the estimated input plus the request’s output cap; a request with none reserves a guess, never sent to the model. Usage above it is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
-        },
-        {
-          "title": "Started, then only settled",
-          "text": "A reservation is **started** just before its request goes out. Until then it can be **released**, given back unspent; after that only the usage it reports settles it, since the request may already have reached the provider."
+          "text": "A guessed cap is **not sent to the model**, so the answer may run past it. Usage above a reservation is recorded in full, even past the allowance, and once the allowance is overdrawn, later requests are refused."
         },
         {
           "title": "The ledger and the bill",
@@ -6625,7 +6621,7 @@
       "referenceLabel": "Orchestration",
       "takeaway": "Split the request so **no two tasks write the same file**, give each worker **a branch of its own**, and commit a turn only when **every path it changed** is its task’s.",
       "concepts": [],
-      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`: a turn is committed only when `outside` finds no path the task may not write."
+      "codeAbout": "`run_tasks` starts each task with `start`, and after each of its turns calls `check`: a turn is committed only when `outside` returns nothing: every changed path is the task’s to write."
     },
     {
       "id": "integrate",
@@ -6639,7 +6635,7 @@
           "kind": "sketch",
           "figure": "alone-together",
           "title": "From branches to main",
-          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns the repository, keeps `check.py`, which fails when the three totals come to more than the rows hold. On one branch the other two totals still return 0, so it passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
+          "text": "Parallel Workers left each task’s work on **a branch of its own**. Kim, who reviews the work and owns the repository, keeps `check.py`, which fails when the three totals come to more than the rows hold. On its own branch each total is the only one filled in; the other two still return 0, so `check.py` passes. Merged, the three **fail** it: travel-total skips the refund, and lodging-total and meals-total both count the hotel breakfast."
         },
         {
           "kind": "sketch",
@@ -6753,7 +6749,7 @@
         {
           "kind": "sketch",
           "figure": "ask-places",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. When no task is left to start, the first run of **run_tasks** ends and the orchestrator **passes the questions to Kim**. Once she has answered, a second run **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. The orchestrator runs the tasks with its tool **run_tasks**; when no task is left to start, that first call returns, and the orchestrator **passes the questions to Kim**. Once she has answered, a second call **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
         }
       ],
       "minutes": 8,
@@ -6889,7 +6885,7 @@
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the turns a prompt carries are capped at **400 characters**, not counting the line that introduces them or the question; whole turns are kept, the newest chosen first, until the next would pass the limit, and the prompt says how many older ones were left out."
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the carried turns may total **400 characters**, not counting the line that introduces them or the question. Whole turns are kept, newest first, until the next would pass the limit; the prompt says how many were left out."
         },
         {
           "kind": "sketch",
@@ -7264,8 +7260,8 @@
               "label": "What the search does with it",
               "mark": "sandbox",
               "lines": [
-                "Applies it to **c4’s evolve block**; a diff that reaches past the markers is refused.",
-                "Runs **c5** in a directory of its own: a **smoke test** on 3 small instances, then all 8.",
+                "Applies it to **c4’s evolve block**, which makes **c5**; a diff that reaches past the markers is refused.",
+                "Runs c5 in a directory of its own: a **smoke test** on 3 small instances, then all 8.",
                 "The grader counts **416 uploads** for a bound of 388: 93.3%, the best so far."
               ]
             }

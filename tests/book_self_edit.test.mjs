@@ -42,7 +42,7 @@ test("the two cheaters and the copy are refused and never enter the archive, and
   // No line leaves a refused version: nothing is drawn from it.
   for (const [from] of spec.links) assert.ok(!refused.includes(from), from);
   assert.match(frames.find((frame) => "c3" in frame.changes).caption, /\*\*the sandbox hides\*\*: the open fails/);
-  assert.match(frames.find((frame) => "c5" in frame.changes).caption, /\*\*out of its reach\*\* and unchanged/);
+  assert.match(frames.find((frame) => "c5" in frame.changes).caption, /\*\*the sandbox hides it\*\*, so the write fails, the file is unchanged/);
   assert.match(frames.find((frame) => "c9" in frame.changes).caption, /\*\*already in the archive\*\*/);
   // The film's archive bar gains a version only for a kept child: seven versions, none of them a refused one.
   const run = events("self-edit").events;

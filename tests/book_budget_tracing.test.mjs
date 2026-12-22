@@ -82,7 +82,10 @@ test("the budget figure plays the example's ledger: its allowance, each request'
   const frozen = atEnd("budget", "Cost unknown");
   assert.equal(metric(frozen, "admit"), "stopped");
   assert.ok(Number(metric(frozen, "free")) >= number(thing("again")));
-  assert.equal(thing("frozen"), "unresolved usage");
+  // The refusal is named as the rest of the page names it, and its sentence gives the runtime's own words.
+  assert.equal(thing("frozen"), "cost unknown");
+  const refusal = run.find((state) => state.things.frozen.show);
+  assert.match(refusal.caption, /“unresolved usage”/);
   assert.match(read("agent/ext/evaluation/budget.py"), /token scope has unresolved usage; reconcile it before another request/);
   // The host's settlement leaves the totals the example prints. The host settles from the provider's records, not by
   // hand, as the example's resolve() call does, and the stage says so.
@@ -134,7 +137,10 @@ test("the budget figure starts each hold before its request goes out, and says w
   assert.ok(stopped.some((state) => state.metrics.free[1] === "warn" && /may already be spent/.test(state.caption)));
   // The lead-in names the guessed output, and the notes say the ledger reaches one machine.
   assert.ok(lesson.concepts.some((item) => item.title === "One machine" && /SQLite/.test(item.text)));
-  assert.match(read("book/learn/lead-ins.mjs"), /or a guess when the request has none/);
+  assert.match(read("book/learn/lead-ins.mjs"), /or a guessed cap when the request sets none/);
+  // The note says what the lead-in does not: the guess is the ledger's alone, as the observer's contract says.
+  assert.ok(lesson.concepts.some((item) => /guessed cap is \*\*not sent to the model\*\*/.test(item.text)));
+  assert.match(source, /The fallback is an estimate and does not set a wire cap\./);
 });
 
 test("the tracing figure plays the example's trace: one parent, an activation under it and two attempts", (t) => {
