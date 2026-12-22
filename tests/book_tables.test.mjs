@@ -29,8 +29,8 @@ test("a row's name written \"Name: detail\" parts at its first \": \" outside a 
   assert.equal(rowName("A shadow git repository: Cline"),
     'A shadow git repository<span class="cell-sep">: </span><span class="row-detail">Cline</span>');
   assert.equal(rowName("Look up contacts"), "Look up contacts");
-  const markup = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "always-on"));
-  assert.match(markup, /<th scope="row"[^>]*>Timers<span class="cell-sep">: <\/span><span class="row-detail">schedules and follow-ups<\/span><\/th>/);
+  const markup = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "isolation"));
+  assert.match(markup, /<th scope="row"[^>]*>Container<span class="cell-sep">: <\/span><span class="row-detail">Docker<\/span><\/th>/);
   // A list of sources keeps each linked name whole.
   const sources = lessonResourcesMarkup({ id: "sources", resources: [{ kind: "terms", title: "Sources", items: [
     ["[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",

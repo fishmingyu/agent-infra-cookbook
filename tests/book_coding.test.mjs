@@ -255,7 +255,7 @@ test("Commands & Tests draws the runs of examples/68_commands.py, with their lim
   // The frame that says the wrong total comes back shows it, as the line the output ends on.
   const [, last] = exported.match(/it ends: (.+)/);
   assert.equal(thing("commands", "result2end"), `first 8,000 bytes … ${file} last 8,000 bytes ends: ${last}`);
-  const total = frames("commands").find((state) => state.caption.startsWith("The wrong total, printed last"));
+  const total = frames("commands").find((state) => state.caption.startsWith("Its last line, a wrong total,"));
   assert.ok(total.things.result2end.show && !total.things.result2.show);
   assert.equal(thing("commands", "saved"), `${file.replace("<id>", " <id>")} all ${printed} bytes`);
   assert.equal(thing("commands", "ask5"), JSON.parse(search.split("\n")[0]).command);

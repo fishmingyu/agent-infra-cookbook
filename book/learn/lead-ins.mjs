@@ -841,12 +841,18 @@ const LEAD = {
   },
   // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps fixed before the
   // run (examples/18_planning.py), then, after its figure, the model's own in plan mode (the terms block before the flow).
+  // What a revision does is said before the figure's Refresh stage plays one (Plan.revise).
   planning: {
     before: [
       {
         title: "A plan of checked steps",
         text: "A plan here is a list of **tool steps** fixed by the app, each naming the steps it needs and the "
-          + "**check** its result must pass. The model asks to run a step, or to revise one.",
+          + "**check** its result must pass.",
+      },
+      {
+        title: "A revision resets what needs it",
+        text: "The model asks to run a step, or to **revise** one with new arguments. A revision resets that step, "
+          + "and every step that needs it, to **pending**.",
       },
     ],
   },
@@ -996,9 +1002,36 @@ const LEAD = {
           { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
       },
     ],
-    // After the idea to keep: how three other products wake an agent with no one at the keyboard, and what they do
-    // with a run that comes due during a turn. The reading list links each one's page.
+    // After the idea to keep: the parts Anthropic's article names, each against where it is in this runtime, with the
+    // runner's own default (max_events=20); then how three other products wake an agent with no one at the keyboard,
+    // and what they do with a run that comes due during a turn. The reading list links each one's page.
     end: [
+      {
+        title: "The parts Anthropic names",
+        sub: "A queue of events, timers, memory, permissions and an outbox",
+        text: "An article by Anthropic, "
+          + "[Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), names the "
+          + "**parts** of such an agent. The table says where each one is in this runtime, and **what it lacks**.",
+        figure: table(["The article’s part", "In this runtime", "What it lacks"],
+          ["Event queue: where every source sends its events",
+            "the events waiting in AlwaysOn: `put()` adds one, and a turn takes all that wait, up to 20",
+            "a durable table: a waiting event is lost with the process, and one put twice runs twice"],
+          ["One reader: one at a time per queue", "the turn lock: AlwaysOn runs one turn at a time",
+            "nothing: the turn lock is that one reader"],
+          ["Timers: schedules and follow-ups", "the schedule: a tick every hour by AlwaysOn’s clock",
+            "follow-ups: the agent cannot set its own next wake"],
+          ["Memory: what carries over between runs",
+            "one Session, kept between turns, so each turn reads what the last one did",
+            "a store of its own: a long Session is compacted, and facts worth keeping need Saved Facts"],
+          ["Permissions: what a run may do alone",
+            "the approval hook, as in any run; a turn paused for a person’s decision is finished at the next "
+              + "wake, before new events",
+            "a credential proxy, which keeps keys out of the agent’s reach"],
+          ["Outbox: what the agent sends out",
+            "`on_run`, which hands the app each turn’s answer; `AlwaysOn.runs`, a list, keeps what woke each turn "
+              + "and how it ended",
+            "delivery: pacing and retrying a message are the app’s"]),
+      },
       {
         title: "With no one at the keyboard",
         sub: "How three other products run an agent on a schedule",
@@ -1327,7 +1360,7 @@ const LEAD = {
         title: "Records in one process",
         sub: "What a run keeps about itself",
         text: "A run’s records stay in **its process**. A child in another process, or one restarted after a crash, "
-          + "cannot point to the run that started it, so **nothing joins** their records.",
+          + "cannot name the run that started it, so **their records cannot be linked**.",
       },
       {
         title: "Span",
@@ -1358,14 +1391,15 @@ const LEAD = {
     ],
   },
   // A tool call and its result stay in the conversation, so what a coding agent reads and writes is sent again with
-  // every later request: two ways to fix one line of a 400-line file, each read then written, on one scale.
+  // every later request: two ways to fix one line of a 400-line file, each read then written, on one scale. Context,
+  // which builds each request, is named here: the figure draws it as the part the file's lines go to.
   workspace: {
     before: [
       {
         title: "A file in every request",
         sub: "What reading or writing a 400-line file costs",
-        text: "A tool call and its result stay in the conversation, so a whole file read, or written back whole, is "
-          + "sent again with **every later request**.",
+        text: "**Context** builds each request from the conversation, which keeps every tool call and its result. "
+          + "So a file read whole, or written back whole, goes in **every later request**.",
         figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
           { window: false, note: "10,200 tokens" }],
           ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
@@ -1409,10 +1443,10 @@ const LEAD = {
           ["exit code 1", "body"]),
       },
       {
-        title: "Every run is sent again",
+        title: "Every test run is sent again",
         sub: "What two test runs add to a request",
-        text: "Each run’s output stays in **every later request**. A **quiet** test command, such as unittest -q, prints "
-          + "little more than its failures.",
+        text: "Each test run’s output stays in **every later request**. A **quiet** test command, such as unittest -q, "
+          + "prints little more than its failures.",
         figure: `${bars(["After one verbose run", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"]],
           { window: false, note: "4,400 tokens" }],
           ["After two verbose runs", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"], ["", 3000, "tool"]],
@@ -1473,7 +1507,7 @@ const LEAD = {
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",
-        text: "A file that only a **command** or **Ada** changed is not saved. A restore leaves it as it is.",
+        text: "A file changed only by a **command**, or by **Ada**, is not saved. A restore leaves it as it is.",
       },
     ],
   },
@@ -1488,8 +1522,8 @@ const LEAD = {
         text: "The July report’s total line, 695, leaves out Lena’s 310. Told to make it add up, the model "
           + "**deleted Lena’s row** to match 695, and Kim, who reviews changes, **discarded** it.",
         figure: doc("The diff Kim reads", "july_report.csv modified", ["-Lena,travel,310", "listed"]),
-        note: "edit_file wrote that change to a copy in a **layer** outside the workspace: **discard()** drops the "
-          + "copy, and the workspace’s report keeps every row.",
+        note: "edit_file wrote that change to a copy in a **layer** outside the workspace: **diff()** shows Kim the "
+          + "change, and **discard()** drops the copy, so the workspace’s report keeps every row.",
       },
     ],
     end: [
