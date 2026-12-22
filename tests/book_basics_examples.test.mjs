@@ -134,7 +134,10 @@ test("The Agent Loop's sum is example 04's run, call for call", { skip: missing 
   assert.deepEqual(card("Results"), asked[0].map((call, n) => `tool ${call} → ${results[n]}`));
   assert.deepEqual(card("Added, for request #2"),
     [`assistant tool_calls: ${first}`, ...results.slice(0, asked[0].length).map((result) => `tool ${result}`)]);
-  assert.deepEqual(card(`The answer: the reply to request #${turns.length}`), [`assistant ${conversation.at(-1).content}`]);
+  // The answer card says how far off it is, since the picture shows only the first request: two requests later.
+  assert.equal(turns.length, 3);
+  assert.deepEqual(card(`The answer, two requests later: the reply to request #${turns.length}`),
+    [`assistant ${conversation.at(-1).content}`]);
   // At the lesson's end, ReAct's text stands beside the same run as messages: the task, then every reply and result.
   const react = leadIn("loop", "end").split("<section").find((section) => section.includes("ReAct: one text"));
   const messages = react.split("This loop: messages</h4>")[1];

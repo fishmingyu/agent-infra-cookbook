@@ -224,7 +224,7 @@ export const lessonDiagrams = {
           "wait-backoff": state("≤1 s", "quiet"), "attempt-3": state(""),
         }, { time: 5, during: "The client **backs off**." })),
       stage("Reply",
-        frame("Attempt 3 gets **the reply**. The loop gets one answer and never sees the two failures.", {
+        frame("Attempt 3 gets **the reply**. The loop sees only that reply, never the two failures.", {
           "attempt-3": state("200", "ok"), "loop-request-1": state("Reply", "ok"),
         }, { time: 7, during: "The model **writes its reply**.", transfers: [move("attempt-3", "loop-request-1", "Reply")] })),
       stage("Not retried",

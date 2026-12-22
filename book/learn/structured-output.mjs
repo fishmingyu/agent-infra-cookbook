@@ -468,8 +468,8 @@ export function structuredOutputMarkup() {
     </section>
     <section class="so-section" aria-labelledby="so-ways-title">
       <div class="so-intro-heading"><h2 id="so-ways-title">Where a schema is enforced</h2>
-        <p class="so-subtitle">At the provider as the model writes (strict mode), or by checking a tool call, as
-          Claude Code does; this runtime also checks every answer, as the last section shows</p></div>
+        <p class="so-subtitle">At the provider as the model writes, or by a check after it; this runtime asks for
+          the first and always runs its own check</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
@@ -478,17 +478,6 @@ export function structuredOutputMarkup() {
       <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
         This runs during generation, <strong>at the provider</strong>, when the request asks for it.</p>
       ${figure("decoding")}
-    </section>
-    <section class="so-section" aria-labelledby="so-tool-title">
-      <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
-        <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
-      <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
-        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
-        Code checks the call. This runtime has no such tool. The figure draws Claude Code with this book’s parts, in
-        Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in <code>input</code>.</p>
-      ${figure("tool")}
-      <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
-        Tools catches it.</p>
     </section>
     <section class="so-section so-cookbook" aria-labelledby="so-example-title">
       <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
@@ -502,6 +491,17 @@ export function structuredOutputMarkup() {
         model needs three answers:</p>
       ${cookbookRun()}
       <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
+    </section>
+    <section class="so-section" aria-labelledby="so-tool-title">
+      <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
+        <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
+      <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
+        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
+        Code checks the call. This runtime has no such tool. The figure draws Claude Code with this book’s parts, in
+        Claude’s own message format: a call is a <code>tool_use</code> block, its arguments in <code>input</code>.</p>
+      ${figure("tool")}
+      <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
+        Tools catches it.</p>
     </section>
   </div>`;
 }

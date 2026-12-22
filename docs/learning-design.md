@@ -337,8 +337,10 @@ Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`, and the note under the figure says so: with strict tool calling
 the provider would constrain the input as it does an answer.
 
-The cookbook's own way, "In this cookbook", comes last, after the two other places a schema is enforced, so the
-Code card under it, `parse_output`, follows the words that explain it: `output_schema` puts the schema in
+The cookbook's own way, "In this cookbook", comes straight after constrained decoding, the provider's way it asks
+for, and before the answer-tool figure, which stands last as an aside on a mechanism this runtime does not have, in
+a second message format; so the reader meets what this runtime does first. Its words explain the Code card,
+`parse_output`: `output_schema` puts the schema in
 `response_format`, and asks for strict mode only when every object in it requires all its fields and allows no others and it uses only keywords
 `parse_output` reads; `parse_output` checks each answer, and one that fails goes back as a `notice`, which the page
 defines where it first uses it. Its rows are what `examples/13_output.py`
@@ -593,7 +595,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
 | 06 · Retries | A 429 and what the client makes of it; what is sent again and what is not | A request through a 429 and a 503 to its reply, then a second request's 400, on a time axis: the client waits as told, backs off, and passes the 400 to the loop. |
-| 10 · Prompt caching | Three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
+| 10 · Prompt caching | A system prompt with and without a clock, first, so the rows that draw the clock follow it; three conversations' requests on one scale, a bracket under each one spanning the part read from the cache, the parts in their own colors; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
 | 13 · Search indexes | How BM25, vectors and their fusion score one chunk; one chunk without and with its context; then a search the reader runs, which leans on both: any question over the handbook, under any of the four indexes, every chunk's score and what matched; where each index ranks five July answers; the rates Anthropic measured | The optional Run trace builds each index over the handbook and asks the five questions. |
 | 21 · Isolation levels | Five levels, what each shares with the machine and what it costs; where a service's key lives | First, the hotel page's order at four levels side by side: uname -r, cat ~/.aws/credentials and curl each travel out from the command and stop at the first wall that refuses or answers them. Under bubblewrap and Docker, the two this runtime has, the lines print the film's recorded outputs and the machine's kernel answers uname; gVisor answers for itself, a microVM's own kernel answers with the hypervisor behind it, and the last stage says what a way out needs at each. The optional Run trace sends the same order through Bubblewrap and Docker, with the task's own request. |
 | 23 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count; after its idea to keep, one note names Code Mode (Cloudflare's, and the Claude API's programmatic tool calling); the chapter compares them with this runtime's program in full, with CodeAct and the two reports that measured it | The data follows each approach into Context, on the page. |
