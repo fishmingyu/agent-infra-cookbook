@@ -742,7 +742,7 @@ in the configuration column. Status uses text as well as semantic color.
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
   parts that reach an outside system (`actor-tool`: Model Client, Tools, MCP Client, Sandbox), and what the
-  application supplies (`actor-you`: Interface, Hooks). A colored part has the color's mark, a pale ground and a
+  application supplies (`actor-you`: App, Hooks). A colored part has the color's mark, a pale ground and a
   soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
   before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
   lesson's tab on one row, the four colors and "completed" on the next, and on a third what a chosen stage marks:
