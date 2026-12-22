@@ -257,8 +257,14 @@ export function mountCodeCard(root) {
     const choice = event.target.closest("[data-code-runner]");
     if (choice) run(choice.dataset.codeRunner);
     const fold = event.target.closest("[data-code-fold]");
-    if (fold)
-      unfold(fold.closest(".code-snippet"), fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
+    if (fold) {
+      // The pill stays under the pointer: where the box scrolls, it scrolls by as far as the pill moved, so the lines
+      // opened stand over it rather than pushing it under the box's faded foot.
+      const snippet = fold.closest(".code-snippet"), block = snippet.querySelector(".code-block");
+      const was = fold.getBoundingClientRect().top;
+      unfold(snippet, fold.dataset.codeFold, fold.getAttribute("aria-expanded") !== "true");
+      if (block && block.scrollHeight > block.clientHeight) block.scrollTop += fold.getBoundingClientRect().top - was;
+    }
     const gap = event.target.closest("[data-code-gap]");
     if (gap) openGap(gap, gap.getAttribute("aria-expanded") !== "true");
     const copy = event.target.closest("[data-code-copy]");

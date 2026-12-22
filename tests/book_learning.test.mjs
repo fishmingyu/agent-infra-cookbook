@@ -22,10 +22,16 @@ import { hasTimeAxis } from "../book/learn/time-axis.mjs";
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
 const { MARKS } = await import("../book/learn/marks.mjs");
 
-test("search finds a lesson by its stage and by the headings it is read under, title matches first", () => {
+test("search finds a lesson by its stage and by the headings it is read under, title matches first", async () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
+  const { MAP_PARTS, lessonPart } = await import("../book/learn/engineering.mjs");
   const find = (query) => searchLessons(pages, query, (lesson) => searchFields(lesson, curriculum.groups,
-    leadSections(lesson.id))).map((lesson) => lesson.id);
+    leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)])).map((lesson) => lesson.id);
+  // A part's name finds the lessons about that part before those that only mention it: "memory", which the empty
+  // search suggests, puts Saved Facts and the other Memory lessons before Message History.
+  const memory = find("memory");
+  assert.ok(memory.indexOf("memory") < memory.indexOf("messages"), memory.join(" "));
+  assert.deepEqual(memory.slice(0, 4).sort(), ["indexes", "memory", "retrieval", "revisions"]);
   // A stage's name finds every lesson in it: "self" finds the four of Self-Improvement, not only the one named so.
   const self = curriculum.lessons.filter((lesson) => lesson.group === "self-improvement").map((lesson) => lesson.id);
   assert.equal(curriculum.groups.find((group) => group.id === "self-improvement").label, "Self-Improvement");

@@ -143,11 +143,16 @@ h4 {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
+/* The slot holds the column over the sidebar, so the crumbs stand over the page; the link is as wide as its mark and
+   words, so its press and its ring hold them alone. */
+.brand-slot {
+  display: flex;
+  min-width: calc(var(--sidebar-width) + 2px);
+}
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: calc(var(--sidebar-width) + 2px);
   font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.2;
@@ -870,7 +875,7 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
     padding: 0 22px;
     gap: 16px;
   }
-  .brand {
+  .brand-slot {
     min-width: calc(var(--sidebar-width) + 12px);
   }
   .topbar .lesson-crumbs {
@@ -888,7 +893,7 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   :root {
     --sidebar-width: 0px;
   }
-  .brand {
+  .brand-slot {
     min-width: 0;
   }
   .topbar .lesson-crumbs {
@@ -949,7 +954,6 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
     gap: 16px;
   }
   .brand {
-    min-width: 0;
     font-size: var(--text-body);
     gap: 9px;
   }
@@ -1049,6 +1053,10 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   outline-offset: 4px;
 }
 .search-button:hover { color: var(--ink); }
+/* The brand's words are already ink, so under the pointer it takes its press's shape in the hover's color. */
+.brand:hover:not(:active) {
+  background-image: linear-gradient(var(--hover), var(--hover)); box-shadow: 0 0 0 6px var(--hover);
+}
 
 /* Page switch: a page just opened comes up from a faint copy of itself over 160ms (app.mjs adds is-arriving on a
    change of page); nothing in it moves, and the top bar and the sidebar change at once. */
@@ -1101,8 +1109,10 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   .topbar .lesson-meta { display: none; }
   .lesson-title > .lesson-meta { display: flex; }
 }
-.lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
-.lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
+.lesson-part { display: flex; flex: none; border-radius: var(--radius); text-decoration: none; }
+.lesson-part > .sf-part {
+  box-sizing: border-box; height: 32px; min-height: 0; padding: 0 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans);
+}
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
 /* The lesson's part, then the lessons before and after it: two quiet square buttons as tall as the part. */
 /* The part and the buttons stand on the title's line, centered on it. */
@@ -1119,7 +1129,7 @@ span.lesson-step { color: var(--faint); border-color: var(--line); }
 .rq-heading > .lesson-head-actions { flex: none; }
 button.lesson-step { min-height: 0; padding: 0; cursor: pointer; }
 button.lesson-step:hover { background: var(--hover); }
-/* On the home map, thin gray rings spread from the part a lesson sent the reader to, and the part glows faintly. */
+/* On the home map, thin gray rings spread from the part a lesson sent the reader to; the part itself does not glow. */
 .e-ripple {
   fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0;
   transform-box: fill-box; transform-origin: center;
@@ -1129,14 +1139,8 @@ button.lesson-step:hover { background: var(--hover); }
   0% { opacity: 0.6; transform: scale(1); }
   100% { opacity: 0; transform: scale(var(--sx), var(--sy)); }
 }
-.e-block.is-found { animation: e-found 1.7s ease-out 3; }
-@keyframes e-found {
-  0%, 100% { filter: none; }
-  30% { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ink) 28%, transparent)); }
-}
 @media (prefers-reduced-motion: reduce) {
   .e-ripple { animation: none; opacity: 1; }
-  .e-block.is-found { animation: none; }
 }
 /* Each chevron travels with the crumb after it. */
 .lesson-crumbs > span {
@@ -1502,6 +1506,9 @@ details.nav-group > summary {
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
+/* A stage's heading is a control as a lesson's link is, and takes the same wash under the pointer. */
+details.nav-group > summary:hover { background: var(--hover); }
+details.nav-group > summary:hover .icon { color: var(--muted); }
 details.nav-group > summary::-webkit-details-marker {
   display: none;
 }
@@ -1587,7 +1594,7 @@ details.nav-group:not([open]) {
 @media (max-width: 420px) {
   /* The mark stays, a stop for Tab with its ring; only the name gives way. */
   .topbar:has(.lesson-crumbs) .brand > span:not(.brand-mark) { display: none; }
-  .topbar:has(.lesson-crumbs) .brand { flex: none; }
+  .topbar:has(.lesson-crumbs) :is(.brand-slot, .brand) { flex: none; }
 }
 
 .path-tier {

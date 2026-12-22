@@ -1,4 +1,4 @@
-import { lessonPart, renderRuntimeMap } from "./engineering.mjs";
+import { MAP_PARTS, lessonPart, renderRuntimeMap } from "./engineering.mjs";
 import {
   PROGRESS_IDS,
   checkpointLesson,
@@ -151,8 +151,8 @@ function readRoute() {
   return { id: null, ...(part ? { part } : {}) };
 }
 
-// Shows where a part is on the home map: the page stands on the part at once, thin rings spread from it and it
-// glows faintly, three times. Without motion a ring stands around it for a few seconds.
+// Shows where a part is on the home map: the page stands on the part at once and thin rings spread from it, three
+// times. Without motion a ring stands around it for a few seconds.
 function showPart(id) {
   const found = document.querySelector(`.runtime-map [data-component="${CSS.escape(id)}"]`);
   if (!found) return;
@@ -167,8 +167,7 @@ function showPart(id) {
     found.parentNode.append(ring);
     return ring;
   });
-  found.classList.add("is-found");
-  setTimeout(() => { for (const ring of rings) ring.remove(); found.classList.remove("is-found"); }, calm ? 3000 : 5600);
+  setTimeout(() => { for (const ring of rings) ring.remove(); }, calm ? 3000 : 5600);
 }
 
 // Where a lesson is in the course: the path, its stage and its number. It stands in the top bar, over the page's
@@ -202,10 +201,10 @@ function facts(lesson) {
 
 function header(lesson) {
   return html`<header class="topbar">
-    <a class="brand" href="#/" aria-label="The Agent Lab home"
+    <div class="brand-slot"><a class="brand" href="#/" aria-label="The Agent Lab home"
       ><span class="brand-mark" aria-hidden="true"></span>
       <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
-    >${lesson ? crumbs(lesson) + facts(lesson) : ""}
+    ></div>${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
         ${icon("search")}<span>Find a lesson</span><kbd>/</kbd>
@@ -856,10 +855,11 @@ function showMapStage(figure, stage) {
   mapTimer = setTimeout(draw, 170);
 }
 
-// A lesson is found by its title, summary and stage, then by the headings it is read under; see searchFields.
+// A lesson is found by its title and its part, then its summary and stage, then by the headings it is read under; see
+// searchFields.
 function search(query = "") {
   const matched = searchLessons(coursePages(), query,
-    (lesson) => searchFields(lesson, curriculum.groups, leadSections(lesson.id)));
+    (lesson) => searchFields(lesson, curriculum.groups, leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)]));
   const results = document.querySelector("#search-results");
   if (results)
     results.innerHTML = matched.length
