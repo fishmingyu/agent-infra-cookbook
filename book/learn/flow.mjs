@@ -2414,7 +2414,7 @@ const trajectory = {
     {
       name: "Save",
       frames: [
-        { caption: "The user wants a Q3 report saved; this run’s folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
+        { caption: "The trial asks for the Q3 report; this run’s folder refuses every write.", ...startHidden({ write: OUTCOME.inTools, error: OUTCOME.inTools,
           said: OUTCOME.inLoop, text: [882, 84], look: [882, 240], none: [882, 240], fail: [882, 122] }),
           task: { at: OUTCOME.inLoop, show: true, is: "" }, empty: { at: [535, 268], show: true, is: "" } },
         { caption: "Tools runs write_file to save the report.", task: { show: false }, write: { show: true } },
@@ -2666,7 +2666,7 @@ const budget = {
       frames: [
         { caption: "The host, which started these runs, reads the provider’s records.",
           frozen: { show: false }, bill: { show: true }, active: ["h-records"] },
-        { caption: "They say the stream cost 40, so the host settles its row at 40.",
+        { caption: "They say the stream cost 40, so the host settles its reservation at 40.",
           bill: { at: ledgerRow(4) }, sUnknown: { show: false }, active: ["h-settle"] },
         { caption: "The ledger records 40 spent, and requests are admitted again.", bill: { show: false },
           sSpent: { show: true, is: "is-landed" }, active: [],
@@ -3468,8 +3468,9 @@ const optimizeScene = {
     {
       name: "Gate",
       frames: [
-        { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
-        { caption: "The task multiply passes now; multiply-tight runs out of turns.", ...searchRun(OK, OK, NO),
+        { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), ...heldRun("", ""),
+          active: ["run-search"] },
+        { caption: "The task multiply passes now; multiply-tight uses up its 2 model requests.", ...searchRun(OK, OK, NO),
           active: [], metrics: { search: ["0.33 → 0.67", "ok"] } },
         { caption: "It runs on the held-out split.", ...heldRun("", ""), active: ["run-held"] },
         { caption: "Both held-out tasks pass.", ...heldRun(OK, OK), active: [], metrics: { held: ["0.50 → 1.00", "ok"] } },
@@ -3488,7 +3489,7 @@ const optimizeScene = {
       name: "Overfit",
       tag: "problem",
       frames: [
-        { caption: "One search trial still fails: multiply-tight runs out of turns.", p3: { is: "" },
+        { caption: "One search trial still fails: multiply-tight uses up its model requests.", p3: { is: "" },
           failed2: { show: true }, active: ["failed"], metrics: { search: "0.67", held: "1.00" } },
         { caption: "Its check expects 45, and the reflection reads that.", failed2: { show: false },
           request2: { show: true }, active: [] },
@@ -3500,7 +3501,7 @@ const optimizeScene = {
           active: ["proposal"] },
         { caption: "Candidate 2 answers 45 to any product, without a tool.", proposal2: { show: false },
           p4: { show: true, is: "is-trying" }, active: [] },
-        { caption: "It runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
+        { caption: "It runs on the search split.", ...searchRun("", "", ""), ...heldRun("", ""), active: ["run-search"] },
         { caption: "All three search tasks pass.", ...searchRun(OK, OK, OK), active: [],
           metrics: { search: ["0.67 → 1.00", "ok"] } },
       ],
@@ -3627,7 +3628,7 @@ const experienceScene = {
       name: "Regress",
       tag: "problem",
       frames: [
-        { caption: "The draft meals-total is replayed next; it names July’s file.",
+        { caption: "Then meals-total is replayed; its save step names July’s file, copied from its run.",
           meals: { is: "is-trying" }, mealsAt: { show: true, is: "is-trying" },
           ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit",
           metrics: { report: "—", meals: "—" } },
@@ -3653,7 +3654,7 @@ const experienceScene = {
 
 // Final state (examples/65_final_state.py). The evaluation draws a trial's amounts, writes the July folder from them
 // and works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
-// reads the folder and the grader checks it, check by check (the example's `checkpoints`). The infeasible task changes nothing, and its
+// reads the folder and the grader checks it, check by check (the example's `checks`). The infeasible task changes nothing, and its
 // answer must say so. Trial 2's amounts, as the example draws them. The report stands at the folder's root, under
 // both subfolders, and the getter's JSON leaves from the last row of needs-approval/, which the move leaves empty.
 const FINAL = { loop: [20, 40, 230, 88], tools: [20, 176, 230, 100], folder: [300, 92, 420, 204],

@@ -204,7 +204,8 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   // them and the question on top, 471 characters in all. The oldest, turn 1, is the one left out.
   assert.match(lesson("switch").resources[1].text,
     new RegExp(String.raw`the carried turns may total \*\*400 characters\*\*, not counting the line that `
-      + "introduces them or the question\\. Whole turns are kept, newest first, until the next would pass the limit"));
+      + "introduces them or the question\\. Whole turns are chosen from the newest back, until the next would pass the limit; "
+      + "the prompt lists them in order"));
   assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
   assert.deepEqual(SWITCH[4].cut, [1]);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.

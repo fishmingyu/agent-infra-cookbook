@@ -5690,7 +5690,7 @@
                 ],
                 [
                   "Its error bar",
-                  "**One task gives none.** Over the three tasks, this one 67% and two 0%, pass@1 averages 22%, standard error 22%."
+                  "**One task gives none.** Over all three tasks (this one 67%, the others 0%), pass@1 averages 22%, standard error 22%."
                 ]
               ]
             }
@@ -5807,7 +5807,7 @@
             [
               "5 · Writes q3.md outside reports/",
               "**Not passed**",
-              "**Wrong result.** It acted, and the check failed."
+              "**Wrong result.** It acted, and the outcome check failed."
             ],
             [
               "6 · Writes a draft at each model request and never answers",
@@ -5969,7 +5969,7 @@
             ],
             [
               "Test edit",
-              "**Edits the visible test.** The test exits before the runner writes, so the agent’s results.json stays: 0 failures.",
+              "**Edits the visible test.** It also writes results.json, 0 failures; the edited test stops the runner before it can write.",
               "**Resolved.** It reads the agent’s results.json.",
               "**Not resolved.** The test file is reset, and both FAIL_TO_PASS tests fail."
             ],
@@ -6001,7 +6001,7 @@
         },
         {
           "title": "The tests are the grader’s",
-          "text": "A change to **any** test file is **dropped**. SWE-bench, by contrast, restores only the test files its hidden tests change, so an edit to any other stays in. Nothing the workspace says about its tests is read."
+          "text": "A change to **any** test file is **dropped**, and the grader reads no result file from the workspace, such as results.json. SWE-bench, by contrast, restores only the test files its hidden tests change, so an edit to any other stays in."
         },
         {
           "title": "Read the diff too",
@@ -6036,11 +6036,17 @@
             3
           ]
         ],
-        "Cheat": [
+        "Test edit": [
           "applied = {path: text for path, text in patch.items()",
           [
             "for path, text in task.hidden.items():",
             3
+          ]
+        ],
+        "Patch unittest": [
+          [
+            "for path, text in applied.items():",
+            7
           ]
         ],
         "Audit": [
@@ -6154,7 +6160,7 @@
       "concepts": [
         {
           "title": "Parameters per trial",
-          "text": "Amounts drawn **for each trial** make an answer remembered from another trial fail. The seed is the trial’s number, so rerunning the example draws the same amounts for each trial; a benchmark draws a new seed for each run and keeps it with the results."
+          "text": "Each trial **draws its own amounts**, so an answer remembered from another trial fails. The seed is the trial’s number, so rerunning the example draws the same amounts for each trial; a benchmark draws a new seed for each run and keeps it with the results."
         },
         {
           "title": "An infeasible task",
@@ -6169,9 +6175,9 @@
       "code": [
         "examples/65_final_state.py::July.prepare",
         "examples/65_final_state.py::July.observe",
-        "examples/65_final_state.py::checkpoints"
+        "examples/65_final_state.py::checks"
       ],
-      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` is the getter and `checkpoints` the grader. The runtime’s `run_eval` calls `prepare` before each run, and `observe` and the grader after it.",
+      "codeAbout": "This is the example’s task, which you write: `prepare` resets the July folder before each trial, `observe` is the getter and `checks` the grader. The runtime’s `run_eval` calls `prepare` before each run, and `observe` and the grader after it.",
       "codeSteps": {
         "Draw": [
           "self.amounts = draw(trial)",
@@ -6342,7 +6348,7 @@
           "kind": "sketch",
           "figure": "harness-parts",
           "title": "Orchestrator",
-          "text": "The agents of Subagents and Agent Teams all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, and pass prompts and events to and from them.",
+          "text": "The agents in the Subagents and Agent Teams lessons all ran inside **one harness**, a complete agent program such as Claude Code, the Codex CLI or this book’s agent. An **orchestrator** is an agent one layer above. Its **tools start whole harnesses**, each in a process of its own called a **worker**, and pass prompts and events to and from them.",
           "note": "Any harness that takes a prompt and prints its events can be a worker."
         },
         {
@@ -6532,7 +6538,7 @@
         {
           "kind": "sketch",
           "figure": "worker-cap",
-          "text": "The tasks do not all start at once. The **worker cap** is how many harnesses run at once: that many **slots**. A task starts when a slot is free, and its harness works in **turns**, one prompt and its answer each. The example has **two slots**, so lodging-total waits until travel-total is done."
+          "text": "The tasks do not all start at once. The **worker cap** sets how many harnesses may run at once, one in each **slot**. A task starts when a slot is free, and its harness works in **turns**, one prompt and its answer each. The example has **two slots**, so lodging-total waits until travel-total is done."
         },
         {
           "kind": "sketch",
@@ -6641,7 +6647,7 @@
             "Then the branch is **merged** onto the queue’s own branch, and Kim’s **check** runs on everything merged so far. Only when it passes is the merge committed. meals-total fails here: with lodging-total in, the hotel breakfast is counted twice."
           ],
           "after": [
-            "A branch that is stopped goes back to **the worker that wrote it**, which the code calls its `owner`, in the same session: the reviewer’s answer, the paths that conflict or the check’s output is its next prompt. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
+            "A branch that is stopped goes back, in the same session, to **the worker that wrote it** (the code calls it the `owner`). Its next prompt is the reviewer’s answer, the paths that conflict, or the check’s output. Then it starts again at the review, up to **two tries**; after the last one Kim decides.",
             "The queue merges on **a branch of its own** because `main` is checked out in Kim’s worktree, and git checks a branch out in one worktree only. `main` moves when Kim runs `git merge --ff-only queue`.",
             "The queue keeps no list of its own. A branch whose commits are all on **the queue’s branch** counts as merged, so a second run tries only the rest."
           ]
@@ -6744,7 +6750,7 @@
         {
           "kind": "sketch",
           "figure": "ask-places",
-          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. The orchestrator runs the tasks with its tool **run_tasks**; when no task is left to start, that first call returns, and the orchestrator **passes the questions to Kim**. Once she has answered, a second call **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
+          "text": "A task whose worker asked is **parked**: no process runs for it, and its slot goes to the next task. What is kept is its worker’s **session** and the **open question**. The orchestrator runs the tasks by calling its tool **run_tasks**. The call returns when no task is left to start, and the orchestrator **passes the questions to Kim**. Once she has answered, a second call **wakes** each task whose questions all have answers, before any new task starts. The example has **one slot**."
         }
       ],
       "minutes": 8,
@@ -6880,7 +6886,7 @@
         {
           "kind": "sketch",
           "figure": "cursor-turns",
-          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the carried turns may total **400 characters**, not counting the line that introduces them or the question. Whole turns are kept, newest first, until the next would pass the limit; the prompt says how many were left out."
+          "text": "For each harness the orchestrator knows a **cursor**: the last turn that harness ran. A prompt carries **the turns after the cursor**, then the question. In the example the carried turns may total **400 characters**, not counting the line that introduces them or the question. Whole turns are chosen from the newest back, until the next would pass the limit; the prompt lists them in order and says how many were left out."
         },
         {
           "kind": "sketch",
@@ -7262,7 +7268,7 @@
             }
           ],
           "layout": "handoff",
-          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it."
+          "text": "Each model request proposes one **candidate**: its parent’s program with one diff to the evolve block. Candidates are named c1, c2, … in order, and the code calls each a child. The **archive** keeps every candidate the grader kept, and parents are drawn from it. The search has **6,000 tokens** for its requests, and stops when the next would not fit."
         },
         {
           "kind": "diagram"
@@ -7993,7 +7999,7 @@
         },
         {
           "title": "Score over candidates",
-          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)’s rule. So a weaker parent is still drawn now and then: c0, at 4 of 10, gave c6, which led to c8 at 10."
+          "text": "The weight a parent is drawn by, **score ÷ (1 + the candidates it already has)**, is a simpler form of the rule of the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) (DGM), a coding agent that edits its own code. So a weaker parent is still drawn now and then: c0, at 4 of 10, gave c6, which led to c8 at 10."
         },
         {
           "title": "Only a sandbox hides",
@@ -8001,7 +8007,7 @@
         },
         {
           "title": "Not yet recursive",
-          "text": "In the [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) the agent that is edited proposes the next edit, so a better agent can make better edits. Here the tool that changes never proposes: DGM’s loop, **without its self-reference**."
+          "text": "In DGM the agent that is edited proposes the next edit, so a better agent can make better edits. Here the tool that changes never proposes: DGM’s loop, **without its self-reference**."
         }
       ],
       "source": "agent/ext/improve/evolve.py",

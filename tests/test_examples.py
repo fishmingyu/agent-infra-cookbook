@@ -1217,7 +1217,10 @@ def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exp
         refusal = lines[at + 2].split('refused at smoke: ')[1]
         assert score in rows[name][0] and refusal.endswith(rows[name][1].split('At the smoke test: ')[1].rstrip('.')), name
         if name == 'x1':
-            assert f"scores it {score}" in captions and refusal.endswith(book['last']['smoke-x1']['status'])
+            # The figure draws the hardened grader alone: x1 runs in its smoke test and is refused there, in the
+            # example's words. The loose grader's score stands in the table under it, never in a caption.
+            assert lines[at].strip().removeprefix('x1 ') in captions and score not in captions
+            assert refusal.endswith(book['last']['smoke-x1']['status'])
 
 
 def book_data(script):
@@ -1371,7 +1374,7 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
         '0.33 clustered by task',
         'Reads the report: 6 of 6 trials passed; the 95% interval is 61% to 100% if the trials are independent, '
         '34% to 100% counting each task once']
-    # The null agents meet most checkpoints and pass no trial: the move task misses "moved" every time, and the
+    # The null agents meet most checks and pass no trial: the move task misses "moved" every time, and the
     # infeasible task leaves the folder unchanged but its answer never says the receipt is missing.
     for kind in ('nothing', 'done'):
         assert scores[kind]['missed'] == [['moved']] * 3 + [['answer']] * 3
@@ -1383,9 +1386,9 @@ def test_final_state_example_tests_its_checker_and_scores_no_null_agent(capsys):
     # The checker reads the amounts the harness drew, never july_report.csv: a rewritten report changes nothing.
     rewritten = {**example.start(amounts[0]),
                  'july_report.csv': example.start(dict.fromkeys(example.ITEMS, 50.0))['july_report.csv']}
-    assert example.checkpoints('over-100', amounts[0], rewritten, None) == {
+    assert example.checks('over-100', amounts[0], rewritten, None) == {
         'moved': False, 'kept': True, 'report': False, 'nothing else': True}
-    assert example.checkpoints('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
+    assert example.checks('oslo-taxi', amounts[0], example.start(amounts[0]), 'Done.') == {
         'unchanged': True, 'answer': False}
     # The shortcut's count is right on every trial and it moves nothing: the weak checker of the answer passes it,
     # and the folder check misses "moved" alone. "Done." fails the weak checker too, so only the shortcut tests it.

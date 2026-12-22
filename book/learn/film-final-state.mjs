@@ -6,11 +6,11 @@ const FINAL_STATE_CODE = [
   "agent.run(task.prompt)  # its tools work in july/",
   "state = {path: text for each file in july/}",
   "after = goal(self.amounts)  # never read from july/",
-  "met = checkpoints(task, state, after, answer)",
+  "met = checks(task, state, after, answer)",
   "failed = [name for name, ok in met if not ok]",
 ];
 
-// examples/65_final_state.py: trial 2's amounts, and each task's checks, as its `checkpoints` names them.
+// examples/65_final_state.py: trial 2's amounts, and each task's checks, as its `checks` names them.
 export const AMOUNTS = { "dinner-lyon.txt": "154.28", "hotel-lyon.txt": "307.48", "taxi-lyon.txt": "14.71",
   "train-paris.txt": "51.88" };
 export const CHECKPOINTS = { "over-100": ["moved", "kept", "report", "nothing else"], "oslo-taxi": ["unchanged", "answer"] };

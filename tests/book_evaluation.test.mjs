@@ -89,8 +89,8 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(out.includes("mean over tasks: pass@1 0.22 "));
   // It names this task's rate, 67%, beside the other two's, 0% each, which the mean is taken over.
   assert.ok(["add-nested-tight", "multiply"].every((task) => block(out, task).some((line) => line.startsWith("pass@1 0.00 "))));
-  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. Over the three tasks, this one `
-    + String.raw`67% and two 0%, pass@1 averages 22%, standard error 22%\.$`));
+  assert.match(term(scores, "Its error bar"), new RegExp(String.raw`^One task gives none\. Over all three tasks \(this one `
+    + String.raw`67%, the others 0%\), pass@1 averages 22%, standard error 22%\.$`));
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -131,7 +131,8 @@ test("Shared Budget's first section and Outcomes' Run trace carry the numbers an
   const [one] = leadSections("budget");
   // The section says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
   const thousand = Number(limit).toLocaleString("en-GB");
-  assert.ok(plain(one.text).startsWith(`examples/24_trajectory.py installs Budget(${limit}, reserve_output=${reserve}), `
+  // It names the lesson whose agent it is, so the page leans on no example by its number (R6).
+  assert.ok(plain(one.text).startsWith(`The agent of the Outcomes lesson runs with Budget(${limit}, reserve_output=${reserve}), `
     + `a hook that stops a run before any request could take it past ${thousand} tokens.`), one.text);
   // Its table adds what the example adds before the second request, and the sum is under the limit, so it is sent.
   const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
@@ -242,7 +243,7 @@ test("Final State names its words before its figure, and its table and Run trace
     lesson("final-state").concepts, leadSections("final-state"), flowMarkup("final-state").replace(/<[^>]+>/g, " "), film]);
   assert.doesNotMatch(words.replace(/`[^`]*`/g, ""), /harness|checker|[Cc]heckpoint/);
   assert.match(leadSections("final-state").find((section) => section.title === "The grader and its checks").note,
-    /the grader is the function `checkpoints`/);
+    /the grader is the function `checks`/);
   assert.ok(leadSections("final-state").every((section) => section.title && section.text));
   const out = python("examples.65_final_state");
   if (out === null) return t.skip("python3 is not installed");

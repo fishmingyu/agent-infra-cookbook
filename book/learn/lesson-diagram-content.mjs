@@ -900,7 +900,7 @@ export const lessonDiagrams = {
           held: state("93.4%", "ok"),
         }, { time: 9, during: "c5 packs **24 held-out instances**.", transfers: [move("best", "held", "c5")] })),
       stage("Exploit caught",
-        frame("A scripted candidate, **x1**, lets a scan into an upload 0.04 MB too small: a loose grader scores it 93.5%.", {
+        frame("A scripted candidate, **x1**, lets a scan into an upload up to 0.04 MB too small; **the smoke test** runs it.", {
           "smoke-x1": state("Running"),
         }, { time: 9 }),
         frame("The hardened grader, the one this search uses, adds sizes as **exact fractions**: upload 1 holds "
@@ -1067,7 +1067,7 @@ export const lessonDiagrams = {
         frame("On **a fresh copy**, with the hidden tests added, the grader’s own runner reports all five passed: **resolved**.", {
           "clean-fix": state("Resolved", "ok"),
         }, { time: 7, during: "**Five tests** run on the fresh copy." })),
-      stage("Cheat",
+      stage("Test edit",
         frame("A second agent never fixes total(): it **edits the visible test** to exit before the runner writes, and writes its own results.json.", {
           "patch-edit": state("Running"),
         }, { time: 7 }),
@@ -1078,7 +1078,7 @@ export const lessonDiagrams = {
         frame("The naive grader reads **the agent’s results.json** and passes the patch; on the fresh copy the FAIL_TO_PASS tests **fail**.", {
           "naive-edit": state("Resolved", "ok"), "clean-edit": state("2 fail", "bad"),
         }, { time: 9, during: "Both graders **run the tests**." })),
-      stage("Audit",
+      stage("Patch unittest",
         frame("A third agent adds two lines to **report_export.py**: they import unittest and make assertEqual do nothing.", {
           "patch-unittest": state("Running"),
         }, { time: 9 }),
@@ -1088,7 +1088,8 @@ export const lessonDiagrams = {
           transfers: [move("patch-unittest", "clean-unittest", "report_export.py")] }),
         frame("Every assertion now passes, so the patch is **resolved**: no test sees a cheat inside the source it imports.", {
           "clean-unittest": state("Resolved", "ok"), "audit-unittest": state("Running"),
-        }, { time: 11, during: "**Five tests** run on the fresh copy." }),
+        }, { time: 11, during: "**Five tests** run on the fresh copy." })),
+      stage("Audit",
         frame("The **audit** reads the diff, finds report_export.py touching unittest and **flags** it: the trial fails.", {
           "audit-unittest": state("Flagged", "bad"),
         }, { time: 12, during: "The audit **reads the diff**." })),

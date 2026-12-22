@@ -1080,7 +1080,7 @@ const LEAD = {
     ],
   },
   // Final State says its two tasks first. Its figure names the evaluation, the getter, the grader and its checks: each
-  // is said here first, with the example's function for the grader, `checkpoints`. OSWorld, whose words these follow,
+  // is said here first, with the example's function for the grader, `checks`. OSWorld, whose words these follow,
   // calls the grader the evaluator; the note on real computer use says so. At its end it sets three benchmarks graded
   // the same way beside it.
   "final-state": {
@@ -1102,7 +1102,7 @@ const LEAD = {
         sub: "A trial passes when every check is met",
         text: "The **grader** compares the JSON with the folder the drawn amounts should produce, one **check** at a "
           + "time: what moved, what stayed, the report, nothing else.",
-        note: "In the example the grader is the function `checkpoints`.",
+        note: "In the example the grader is the function `checks`.",
       },
     ],
     // At its end, after its idea: three questions to ask of any headline score, each answered first by this page's
@@ -1117,7 +1117,7 @@ const LEAD = {
           ["How many trials, and what interval?",
             "The agent that reads the report passed 6 of 6, on only two tasks: its 95% interval is 34%–100% counting "
               + "each task once, 61%–100% if the six trials were independent.",
-            "Standard error about 0.11: 8 tasks × 3 rollouts, mean 0.46, clustered by task (Hugging Face)."],
+            "Standard error about 0.11: 8 tasks × 3 trials, mean 0.46, clustered by task (Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
             "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
           ["pass@1 or pass^k?",
@@ -1170,8 +1170,8 @@ const LEAD = {
         sub: "Only the lines between two markers, the evolve block",
         text: "A scan goes into the open upload that **score(size, room)** rates highest. The seed rates every upload "
           + "0, so each scan takes the first upload it fits, which is **first fit**.",
-        note: "**Best fit**, the first rule the model proposes, rates highest the upload a scan leaves the least room "
-          + "in: `size - room`.",
+        note: "**Best fit**, the first rule the model proposes, scores an upload `size - room`, so a scan goes where it "
+          + "leaves the least room.",
       },
     ],
     // At its end, after its idea: AlphaEvolve's four parts, each a piece of this runtime's Search.
@@ -1182,14 +1182,14 @@ const LEAD = {
         text: "AlphaEvolve draws its loop as **four parts** around the person who writes the grader and the first "
           + "program.",
         figure: table(["AlphaEvolve’s part", "In this runtime"],
-          ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the database, with their "
+          ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the archive, with their "
             + "scores and what their runs printed"],
           ["LLMs", "`propose` writes one candidate: the first parent’s program with a SEARCH/REPLACE diff to its "
             + "evolve block"],
           ["Evaluators", "`Evaluator` and its stages run and grade it in a sandbox, stage by stage, out of the "
             + "program’s reach"],
-          ["Program database", "`Archive`, or `Elites`, keeps the parents: `Archive` every candidate the grader kept, "
-            + "AlphaEvolve’s the best of each kind"]),
+          ["Program database", "`Archive` keeps every candidate the grader kept; `Elites` (examples/71_map_elites.py) "
+            + "keeps the best of each kind, as AlphaEvolve’s does"]),
       },
     ],
   },
@@ -1293,16 +1293,16 @@ const LEAD = {
     before: [
       {
         title: "One run’s budget",
-        sub: "The check a run makes before each request",
-        text: "examples/24_trajectory.py installs **Budget(1000, reserve_output=32)**, a hook that stops a run before "
-          + "any request could take it past 1,000 tokens. It counts **that run** alone.",
+        sub: "Checked before each request, for that run alone",
+        text: "The agent of the Outcomes lesson runs with **Budget(1000, reserve_output=32)**, a hook that stops a run "
+          + "before any request could take it past 1,000 tokens.",
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],
           ["Kept for its answer, reserve_output", "32"],
           ["Together, against the limit of 1,000", "about 244: it is sent"]),
-        note: "The 40 and 8 are a fixed count the scripted replies report. After the “Saved.” response the run has "
-          + "used 48 + 48 = 96 tokens.",
+        note: "The 40 and 8 are a fixed count the scripted replies report. After the second response, “Saved.”, the "
+          + "run has used 48 + 48 = 96 tokens.",
       },
       {
         title: "One allowance for many runs",
@@ -1310,7 +1310,7 @@ const LEAD = {
         text: "A **ledger** in a file holds one allowance for a run, its children and their compaction summaries. "
           + "Each request is **reserved** there before it is sent.",
         figure: table(["", "The ledger records", "So that"],
-          ["Before a request", "its estimated input and output cap, or a guessed cap when the request sets none",
+          ["Before a request", "its estimated input plus its output cap, or a guessed cap when the request sets none",
             "two runs cannot spend the same tokens"],
           ["As it is sent", "that it started", "a request that may have run is never released, given back unspent"],
           ["After the response", "the usage it reports", "what it did not use is free again"],
