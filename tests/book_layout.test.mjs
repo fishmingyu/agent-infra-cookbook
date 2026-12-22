@@ -265,6 +265,39 @@ test("a system outside the runtime is sunken in light and a step over the card i
     assert.match(rule(read(file), selector), /background: var\(--fig-outside-fill\)/, selector);
 });
 
+test("a wait reads as the card's own ground in both themes, and a lesson diagram's pill stands clear of an accent bar", () => {
+  // A bar where nothing works takes the shades of a system outside the runtime: sunken in light, a step over the card
+  // in dark, where the sunken fill read as a hole (R5UI-6).
+  const scenes = read("scenes.css");
+  const cut = scenes.indexOf(':root[data-theme="dark"]');
+  assert.match(scenes.slice(0, cut), /--fig-wait-fill: var\(--sunken\);/);
+  assert.match(scenes.slice(cut), /--fig-wait-fill: var\(--stage\);/);
+  const diagrams = read("lesson-diagrams.css");
+  for (const selector of ['.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"])',
+    '[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"]',
+    '[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"]', ".ss-bar.is-wait"])
+    assert.match(rule(diagrams, selector), /var\(--fig-wait-fill\)/, selector);
+  assert.doesNotMatch(diagrams, /--bar-fill: var\(--sunken\)/);
+  // A pill in flight is the card's surface in a 1px accent ring, so it never melts into a bar of the accent's pale fill
+  // it crosses or lands on (R5UI-4).
+  const pill = rule(diagrams, ".diagram-transfer");
+  assert.match(pill, /border: 1px solid var\(--accent\);/);
+  assert.match(pill, /background: var\(--surface\);/);
+  assert.match(pill, /padding: 3px 6px;/);
+});
+
+test("the Code and Run card's tabs are a workbench's, a lesson's part presses, and a unit's count keeps its column", () => {
+  const styles = read("styles.css");
+  // Underlined in the accent in the card's title band, as the workbenches' tabs are, never a raised pill (R5UI-15).
+  assert.match(rule(styles, ".code-tabs"), /height: 52px;[^}]*border-bottom: 1px solid var\(--line\);[^}]*background: var\(--band\);/);
+  assert.match(rule(styles, '.code-tabs [aria-selected="true"]'), /border-bottom-color: var\(--accent\);/);
+  assert.doesNotMatch(read("stage.css"), /\.code-card \.code-tabs/);
+  // Held down, the part at the end of a lesson's heading darkens under the press wash as every control does (R5UI-10).
+  assert.match(rule(styles, ".lesson-part:active > .sf-part"), /linear-gradient\(var\(--press\), var\(--press\)\)/);
+  // A unit's row has no arrow after its count of parts, which stands in the minutes' column all the same (R5UI-11).
+  assert.match(rule(styles, ".path-unit .path-duration"), /margin-right: calc\(14px \+ 12px\);/);
+});
+
 test("on a phone a flow figure keeps what each frame acts on in view, as a schedule keeps its clock", () => {
   // Approval's user says no at the gate inside Tools: the frame keeps the gate and the answer in view.
   assert.equal(flowState("safety", 0, 4).caption, "The user reads the command and says no.");

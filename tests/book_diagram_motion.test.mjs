@@ -681,6 +681,20 @@ test("a flow figure's thing carried into a part goes as far as the part's edge a
   const hooks = flowSteps.find(({ id, plan }) => id === "hooks" && plan.things.request?.kind === "carry");
   assert.deepEqual(hooks.plan.things.request.into, [790, 40, 230, 148]);
   assert.match(read("flow-motion.mjs"), /const stop = item\.into \? carryStop\(item\.from, item\.to, /);
+  // Hooks' request and read go on from the gate and fade as they reach the part ahead: none stands a step short of it
+  // on the line, its arrowhead showing past it (AHEAD, R5UI-2).
+  const hookCarries = flowSteps.filter(({ id }) => id === "hooks")
+    .flatMap(({ plan }) => Object.values(plan.things).filter(item => item.kind === "carry"));
+  assert.ok(hookCarries.length >= 3, `${hookCarries.length} carries`);
+  for (const item of hookCarries) assert.equal(item.from[0], 397, `carried from ${item.from}`);
+  for (let at = 0; at <= flowTimeline("hooks").end; at++)
+    for (const key of ["request", "read"]) {
+      const thing = flowAt("hooks", at).things?.[key];
+      assert.ok(!thing || thing.at?.[0] !== 678 || thing.show === false, `hooks ${at} ${key} rests at AHEAD`);
+    }
+  // A carry is timed by its way to the part's edge, where it fades, so its trip keeps the speed of a straight one.
+  assert.match(read("flow-motion.mjs"),
+    /const way = item => distance\(item\.from, item\.to\) \* \(item\.into \? carryStop\(item\.from, item\.to, \[0, 0\], item\.into\) : 1\);/);
 });
 
 test("a flow figure's thing that emerges opens on its own ground, and a line two things share stays still", () => {

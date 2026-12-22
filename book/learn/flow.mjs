@@ -36,8 +36,9 @@ const message = (role) => `<span class="flow-row">${chip(role)}<i></i></span>`;
 
 // Places on the stage, in its own units (1040 by 420). The four parts are one width. A thing is always inside a
 // part, or waiting beside the far one: HOME is inside the loop, which holds what it has built or received, GATE
-// inside the hooks, AHEAD beside the far part, clear of the line's name, and AWAY inside the far part. The lines
-// come in two pairs, one to each far part.
+// inside the hooks, AHEAD beside the far part, clear of the line's name, and AWAY inside the far part. What goes on
+// to a far part is carried there unseen (`hidden(AWAY, ...)`): it travels as far as the part's edge and fades as it
+// arrives, so it never rests on the line. The lines come in two pairs, one to each far part.
 const HOME = 135, GATE = 397, AHEAD = 678, AWAY = 905;
 const LANE = { response: 80, request: 150, call: 294, result: 358 };
 const hidden = (...at) => ({ at, show: false });
@@ -102,9 +103,8 @@ const hooks = {
           write: hidden(HOME, LANE.call), read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
         { caption: "Before it is sent, the request passes the hook.", request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds a line to the system prompt.", request: { is: "has-line" }, gate: "hooks" },
-        { caption: "The request goes on to Model Client.", request: { at: [AHEAD, LANE.request] } },
-        { caption: "Model Client sends it, and the model reads the added line.", request: hidden(AWAY, LANE.request),
-          gate: "model" },
+        { caption: "The request goes on to Model Client.", request: hidden(AWAY, LANE.request) },
+        { caption: "Model Client sends it, and the model reads the added line.", gate: "model" },
         // The model answers: the reply, with its two calls, is in the loop, where the next place starts. The request
         // card goes home unseen. The next request is built again from what is stored: the line is not in it until the
         // hook adds it again.
@@ -115,10 +115,10 @@ const hooks = {
         { caption: "Like every request, it passes the hook before it is sent.", request: { at: [GATE, LANE.request] } },
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
         { caption: "It goes on to Model Client with the line, as the first did.",
-          request: { at: [AHEAD, LANE.request] } },
-        // The card fades where it stands, so the next frame's comes into sight at the loop rather than out of Model
-        // Client (flow-motion.mjs: a thing put out of sight at a place of its own comes out of there).
-        { caption: "Model Client sends it, and the model reads the line again.", request: { show: false },
+          request: hidden(AWAY, LANE.request) },
+        // The card goes home unseen, so the next frame's comes into sight at the loop rather than out of Model Client
+        // (flow-motion.mjs: a thing put out of sight at a place of its own comes out of there).
+        { caption: "Model Client sends it, and the model reads the line again.", request: hidden(HOME, LANE.request),
           gate: "model" },
         // What the loop holds is the request as it was built, without the line: nothing saved it.
         { caption: "The line is never saved, so the hook adds it to every request.",
@@ -136,8 +136,8 @@ const hooks = {
         { caption: "Loop sends the first call.", read: { show: true } },
         { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "hooks" },
         { caption: "The read goes on to Tools: the hook gave no reason to refuse it.",
-          read: { at: [AHEAD, LANE.call] } },
-        { caption: "Tools runs the read before Loop sends the next call.", read: hidden(AWAY, LANE.call), gate: "tools" },
+          read: hidden(AWAY, LANE.call) },
+        { caption: "Tools runs the read before Loop sends the next call.", gate: "tools" },
         { caption: "Loop sends the second call.", write: { show: true } },
         { caption: "The write reaches the hook before Tools can run it.", write: { at: [GATE, LANE.call] } },
         { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },

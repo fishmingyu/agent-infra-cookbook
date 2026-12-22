@@ -218,9 +218,13 @@
    held by is inherited, so measuring it restyles nothing in the scene. */
 @property --foot-hung { syntax: "*"; inherits: false; }
 @property --foot-held { syntax: "*"; inherits: false; }
+/* A held foot is painted on a layer of its own, which the card's clip does not round, so it takes the card's lower
+   corners itself: at rest at the card's foot it shows no square corner past the card's curve. */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls) {
   position: sticky; bottom: calc(-1 * var(--foot-hung, 0px)); z-index: 6;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
+:is(.walkthrough, .so-figure).is-tall > .figure-foot > :last-child { border-radius: inherit; }
 /* A control the keyboard reaches in the part that hangs, the slider or a stage's name, raises the whole foot while it
    has the focus, so the focused control is never under the screen's foot (WCAG 2.4.11). */
 :is(.walkthrough, .so-figure, .player).is-tall > :is(.figure-foot, .tw-controls):has(:focus-visible) { bottom: 0; }

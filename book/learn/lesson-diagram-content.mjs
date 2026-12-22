@@ -1242,10 +1242,15 @@ export const lessonDiagrams = {
           "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
         }, { time: 5, during: "The policy agent **reads the policy**." })),
       stage("Answer",
-        frame("GetTask sees **COMPLETED**, and wait_agent returns the artifact. **Only the answer crosses**: the policy text stays on the server.", {
-          "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
-        }, { time: 6, during: "The A2A client **polls**, 50 ms doubling to 1 s.", sequence: true,
-          transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
+        // One pill a step: the artifact reaches the A2A client, then wait_agent hands the parent its answer alone.
+        frame("GetTask sees **COMPLETED**, and the A2A client takes the artifact.", {
+          "client-poll": state("Completed", "ok"),
+        }, { time: 6, during: "The A2A client **polls**, 50 ms doubling to 1 s.",
+          transfers: [move("task-1", "client-poll", "Artifact")] }),
+        frame("wait_agent returns the answer. **The policy text stays on the server.**", {
+          "parent-wait": state("Answer", "ok"),
+        }, { time: 6, during: "wait_agent **hands the parent** what the task answered.",
+          transfers: [move("client-poll", "parent-wait", "No.")] }),
         frame("The parent answers you: **“No: the travel policy excludes the minibar.”**", {
           "parent-answer": state("Answered", "ok"),
         }, { time: 7, during: "The parent model **writes its answer**." })),
