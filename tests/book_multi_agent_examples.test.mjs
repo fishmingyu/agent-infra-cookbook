@@ -270,6 +270,15 @@ test("the Remote Agents film plays examples/75_a2a.py: the card, the remote chil
   // The figure plays the same run: the parent's answer, then a stream whose updates come back in the client's order.
   const captions = frames("remote-agents").map(frame => frame.caption);
   assert.ok(captions.some(caption => caption.includes(`**“${REMOTE.parent}”**`)));
+  // The artifact reaches the A2A client in one step and wait_agent hands the parent its answer in the next, each under
+  // a sentence of its own: one pill a step (R5UI-3).
+  const artifact = frames("remote-agents").findIndex(frame => frame.transfers.some(({ text }) => text === "Artifact"));
+  const [taken, handed] = frames("remote-agents").slice(artifact, artifact + 2);
+  assert.deepEqual(taken.transfers.map(({ from, to }) => [from, to]), [["task-1", "client-poll"]]);
+  assert.deepEqual(handed.transfers.map(({ from, to }) => [from, to]), [["client-poll", "parent-wait"]]);
+  assert.match(taken.caption, /COMPLETED/);
+  assert.match(handed.caption, /^wait_agent returns the answer\./);
+  for (const frame of [taken, handed]) assert.ok(frame.caption.replace(/\*\*/g, "").length <= 72, frame.caption);
   const updates = frames("remote-agents").flatMap(frame => frame.transfers)
     .filter(({ from, to }) => from === "task-2" && to === "client-stream").map(({ text }) => text);
   assert.deepEqual(updates, [...new Set(REMOTE.streamed.slice(1).map(([kind]) => kind))]);

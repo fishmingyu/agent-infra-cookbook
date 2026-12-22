@@ -314,6 +314,14 @@ function sidebar() {
   </aside>`;
 }
 
+// The home map as drawn for the lessons finished, kept, so a switch home draws it in a task before the rest.
+let homeMap = [];
+function runtimeMap() {
+  const done = finishedIds(), key = [...done].join();
+  if (homeMap[0] !== key) homeMap = [key, renderRuntimeMap(coursePages(), { groups: curriculum.groups, done })];
+  return homeMap[1];
+}
+
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
@@ -341,7 +349,7 @@ function home() {
           ${icon("arrow")}</a
         >
       </div>
-      ${renderRuntimeMap(coursePages(), { groups: curriculum.groups, done: finishedIds() })}
+      ${runtimeMap()}
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
@@ -668,24 +676,28 @@ function arrive(main) {
   return () => cancelAnimationFrame(frame);
 }
 
-// A page prepared out of sight (switchTo) is laid out a few blocks at a time, in order, about `room` elements a frame,
-// the others held unlaid (`data-held`, styles.css), so no one frame lays it all out, and it shows whole: every block
-// at its height, wherever the reader scrolls or jumps to as it shows. Unseen, a figure that holds what stands outside
-// it, as Structured Output's and Streaming's do, is held part by part too. Returns a function that lets in the next
-// few and says whether any was held.
-const HELD = `${BLOCKS}, #main > .lesson-body > .lesson-primary > :is(.so-lesson, .stream-replay) > *`;
-function holdBlocks(main, room = 400) {
+// A page prepared out of sight (switchTo) is laid out a few blocks at a time, in order, about `room` elements a step,
+// the others held unlaid (`data-held`, styles.css), and it shows whole: every block at its height, wherever the reader
+// scrolls or jumps to as it shows. Each step is laid out as it is let in, so the time a task takes counts it, and a
+// task lets in steps until its deadline. Unseen, a figure that holds what stands outside it, as Structured Output's and
+// Streaming's do, is held part by part too, and the home page is held by its hero's halves and its stages. Returns a
+// function that lets in steps until `deadline`, at least one, and says whether any block is still held.
+const HELD = `${BLOCKS}, #main > .lesson-body > .lesson-primary > :is(.so-lesson, .stream-replay) > *, `
+  + "#main.home-main > .hero > *, #main.home-main > .path-section > *, #main.home-main > .page-footer";
+function holdBlocks(main, room = 100) {
   const held = [...main.querySelectorAll(HELD)];
   for (const block of held) block.dataset.held = "";
-  return () => {
-    if (!held.length) return false;
-    for (let used = 0; held.length;) {
-      const size = held[0].getElementsByTagName("*").length;
-      if (used && used + size > room) break;
-      used += size;
-      held.shift().removeAttribute("data-held");
-    }
-    return true;
+  return (deadline = 0) => {
+    do {
+      for (let used = 0; held.length;) {
+        const size = held[0].getElementsByTagName("*").length;
+        if (used && used + size > room) break;
+        used += size;
+        held.shift().removeAttribute("data-held");
+      }
+      if (main.isConnected) main.getBoundingClientRect();
+    } while (held.length && performance.now() < deadline);
+    return held.length > 0;
   };
 }
 
@@ -739,15 +751,26 @@ function requestPage(main) {
   main.querySelector(".lesson-footer").outerHTML = lessonFooter(curriculum.introduction);
 }
 
-// What a switch does after each frame is painted, one part in a task of its own, so that no frame holds more than one
-// part's work. A part that returns false is not ready, and runs again after the next frame. Returns a function that
-// stops before the next part.
-function afterFrames(parts) {
+// What a switch does between painted frames: its parts in order, each in a task after a frame, as many a task as fit
+// in `budget` ms; a part lays out what it changes, so the time counts it. `FRAME` in the list waits for a painted
+// frame, so what the part before it fits as it is first laid out is fitted before the next. A part that returns false
+// is not done, and runs again, in the same task while there is time; one that returns `FRAME` runs again after a
+// frame. Each part is given the task's deadline, and whether it is the task's first. Returns a function that stops
+// before the next part.
+const FRAME = "frame";
+function afterFrames(parts, budget = 12) {
   let frame = 0, task = 0;
   const next = () => {
     frame = requestAnimationFrame(() => {
       task = setTimeout(() => {
-        if (parts[0]() !== false) parts.shift();
+        const deadline = performance.now() + budget;
+        for (let first = true; typeof parts[0] === "function"; first = false) {
+          const done = parts[0](deadline, first);
+          if (done === FRAME) break;
+          if (done !== false) parts.shift();
+          if (performance.now() >= deadline) break;
+        }
+        if (parts[0] === FRAME) parts.shift();
         if (parts.length) next();
       });
     });
@@ -760,33 +783,42 @@ function afterFrames(parts) {
 let preparing = null;
 
 // A switch from one page to another, where the sidebar stays drawn: the page the reader leaves stands as it is while
-// the next is prepared out of sight, a part a frame (afterFrames): parsed, then laid out where it will stand, at the
-// window's top (`is-staged`, styles.css), a few blocks a frame (holdBlocks) until it is whole, then its figure is
-// mounted and fitted as it is first laid out, then the rest it holds, its stills fitted to their boxes. Then it takes
-// the old page's place in one frame, with the top bar it goes with, and comes up from a faint copy of itself; nothing
-// on it moves after that. A switch made meanwhile drops it (render).
-function switchTo(page, topbar) {
+// the next is prepared out of sight (afterFrames), in tasks of about 12ms between frames: drawn and parsed, then laid
+// out where it will stand, at the window's top (`is-staged`, styles.css), a few blocks a step (holdBlocks) until it is
+// whole, then its figure is mounted, and the rest it holds, each fitted as it is first laid out. After a frame, which
+// fits them unseen, it takes the old page's place in one frame, with the top bar it goes with and the sidebar marked
+// for it, and comes up from a faint copy of itself; nothing on it moves after that. A switch made meanwhile drops it
+// (render).
+function switchTo(draw, topbar, navTop) {
   const old = app.querySelector("#main");
   const holder = document.createElement("div");
-  let main, admit, mounted = () => {};
+  let page, main, admit, laid = false, mounted = () => {};
   const stop = afterFrames([
+    () => { if (!route.id) runtimeMap(); },
+    () => { page = draw(); },
     () => {
       holder.innerHTML = page;
       main = holder.firstElementChild;
       if (route.id === "request") requestPage(main);
       admit = holdBlocks(main);
-      admit();
     },
     () => {
       main.classList.add("is-staged");
       main.style.width = `${old.getBoundingClientRect().width}px`;
       old.after(main);
+      main.getBoundingClientRect();
     },
-    () => {
-      if (admit()) return false;
+    // The figure is mounted first in a task, once every block is laid out, so no step of the page waits with it.
+    (deadline, first) => {
+      if (!laid) {
+        laid = !admit(deadline);
+        return false;
+      }
+      if (!first) return FRAME;
       mountFigure(main);
     },
     () => { mounted = mountRest(main); },
+    FRAME,
     () => {
       preparing = null;
       app.querySelector(".topbar").outerHTML = topbar;
@@ -794,6 +826,9 @@ function switchTo(page, topbar) {
       main.classList.remove("is-staged");
       main.style.width = "";
       main.classList.add("is-arriving");
+      // The sidebar marks the page it shows as the page shows, a stage it opens with it.
+      markSidebar(app.querySelector(".sidebar"));
+      keepNavPlace(navTop);
       window.scrollTo({ top: 0, behavior: "instant" });
       main.focus({ preventScroll: true });
       // A link from a lesson's part lands on that part, not at the top of the home page.
@@ -838,37 +873,37 @@ function render(focus = true, { opening = focus } = {}) {
     ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   const topbar = header(route.id && coursePages().find((lesson) => lesson.id === route.id));
-  const page = route.id === "request" ? requestMarkup
+  const page = () => route.id === "request" ? requestMarkup
     : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home();
   // The sidebar stays drawn while the reader's progress is the same, so a switch lays out the new page alone and the
-  // sidebar keeps its scroll; only which link is current, and which stages are open, change on it, at once.
+  // sidebar keeps its scroll; only which link is current, and which stages are open, change on it.
   const side = app.querySelector(".sidebar");
   const kept = side && sidebarDrawnFor === progressKey();
-  // A switch to another page prepares it out of sight while the page left stands (switchTo).
+  // A switch to another page prepares it out of sight while the page left stands, and marks the sidebar as it shows
+  // (switchTo).
   const switching = kept && focus && route.id !== previous;
-  if (kept) {
+  if (kept && !switching) {
     markSidebar(side);
-    if (!switching) {
-      app.querySelector(".topbar").outerHTML = topbar;
-      app.querySelector("#main").outerHTML = page;
-    }
-  } else {
-    app.innerHTML = topbar + sidebar() + page;
+    app.querySelector(".topbar").outerHTML = topbar;
+    app.querySelector("#main").outerHTML = page();
+  } else if (!kept) {
+    app.innerHTML = topbar + sidebar() + page();
     sidebarDrawnFor = progressKey();
   }
   setMenu(false, { focus: false });
+  // The sidebar's list of lessons fades the edge past which it holds more, so a row past its edge is never cut through
+  // its letters (R7-G1).
+  if (switching) {
+    const switched = switchTo(page, topbar, navTop);
+    const nav = watchEdges(app.querySelector(".lesson-nav"));
+    releaseStills = () => { switched(); nav(); };
+    return;
+  }
   // The sidebar keeps its place as it is first laid out, before it is painted and before its edges are marked. It is
   // measured before the page's figures, which are each fitted as they are first laid out, so it reads a page that no
   // figure has yet changed.
   const place = laidOut(app.querySelector(".lesson-nav"), () => keepNavPlace(navTop));
-  // The sidebar's list of lessons fades the edge past which it holds more, so a row past its edge is never cut through
-  // its letters (R7-G1).
   const nav = watchEdges(app.querySelector(".lesson-nav"));
-  if (switching) {
-    const switched = switchTo(page, topbar);
-    releaseStills = () => { switched(); place(); nav(); };
-    return;
-  }
   const main = app.querySelector("#main");
   // A page just opened comes up from a faint copy of itself (styles.css, "Page switch").
   if (route.id !== previous) main.classList.add("is-arriving");
@@ -894,7 +929,7 @@ const progressKey = () => JSON.stringify([progress.completed, progress.introDone
 
 // The sidebar as sidebar() would draw it for the route now: the current link, the overview link and the open stages.
 function markSidebar(side) {
-  // A stage the switch opens opens at once, so keepNavPlace measures the link where it ends up.
+  // A stage the route opens opens at once, so keepNavPlace measures the link where it ends up.
   side.classList.add("is-settling");
   requestAnimationFrame(() => requestAnimationFrame(() => side.classList.remove("is-settling")));
   side.querySelector(".overview-link").classList.toggle("selected", !route.id);
@@ -973,46 +1008,14 @@ function showMapStage(figure, stage) {
   mapTimer = setTimeout(draw, 170);
 }
 
-// A lesson is found by its title and its part, then its summary and stage, then by the headings it is read under; see
-// searchFields.
-function search(query = "") {
-  const matched = searchLessons(coursePages(), query,
-    (lesson) => searchFields(lesson, curriculum.groups, leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)]));
-  const results = document.querySelector("#search-results");
-  if (results)
-    results.innerHTML = matched.length
-      ? matched
-          .map(
-            (lesson, index) =>
-              html`<a href="#/lesson/${lesson.id}/0" data-action="search-result" role="option"
-                id="search-result-${index}" aria-selected="false" tabindex="-1"
-                ><span class="search-number">${lessonNumber(coursePages(), lesson)}</span
-                ><span class="search-words"><strong>${escape(lesson.title)}</strong
-                ><small>${summaryOf(lesson)}</small></span
-                >${icon("arrow")}</a
-              >`,
-          )
-          .join("")
-      : '<p class="search-empty">No matching lesson. Try “tools”, “memory”, or “context”.</p>';
-  // The first result stands chosen, as Enter opens it.
-  activeResult(matched.length ? 0 : -1);
-}
-
-// The result the arrow keys stand on, -1 for none. The focus stays in the field, so the reader can type on; the field
-// names the result it stands on, and the list scrolls to show it.
-function activeResult(at, { scroll = true } = {}) {
-  const field = document.querySelector("#course-search");
-  const options = [...document.querySelectorAll("#search-results [role=option]")];
-  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === at)));
-  if (!field) return;
-  if (options[at]) {
-    field.setAttribute("aria-activedescendant", options[at].id);
-    if (scroll) options[at].scrollIntoView({ block: "nearest" });
-  } else field.removeAttribute("aria-activedescendant");
-}
-
-let releaseResults = () => {};
-function openSearch() {
+// Search is drawn once, in idle time after the course loads or at the first `/`, and kept: its dialog, and a result for
+// every lesson, each built once. A search shows the results it matches, so opening search lays out only the dialog, and
+// a key typed moves results rather than building them.
+let searchResults = null;
+let searchEmpty = null;
+const searchFieldsOf = new Map();
+function searchPanel() {
+  if (searchResults) return searchDialog.querySelector("#search-results");
   searchDialog.innerHTML = html`<div class="search-dialog-head">
       <h2 id="search-title">Find your next lesson</h2>
       <button class="icon-button" data-action="close-search" aria-label="Close search">${icon("close")}</button>
@@ -1031,12 +1034,69 @@ function openSearch() {
     /></label>
     <div id="search-results" class="search-results" role="listbox" aria-label="Lessons"></div>
     <div class="search-dialog-foot">Search the learning path <kbd>esc</kbd> to close</div>`;
-  // The results fade the edge past which there are more, as every list that scrolls does (R7-G1).
-  releaseResults();
-  releaseResults = watchEdges(searchDialog.querySelector(".search-results"));
-  search("");
+  const results = searchDialog.querySelector("#search-results");
+  // The results fade the edge past which there are more, as every list that scrolls does (R7-G1). The dialog stays for
+  // the page's life, and so does what watches its edges.
+  watchEdges(results);
+  const made = document.createElement("template");
+  made.innerHTML = coursePages().map((lesson) => html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
+      role="option" id="search-result-${lesson.id}" aria-selected="false" tabindex="-1"
+      ><span class="search-number">${lessonNumber(coursePages(), lesson)}</span
+      ><span class="search-words"><strong>${escape(lesson.title)}</strong><small>${summaryOf(lesson)}</small></span
+      >${icon("arrow")}</a
+    >`).join("") + '<p class="search-empty">No matching lesson. Try “tools”, “memory”, or “context”.</p>';
+  const nodes = [...made.content.children];
+  searchEmpty = nodes.pop();
+  searchResults = new Map(coursePages().map((lesson, index) => [lesson.id, nodes[index]]));
+  results.append(...nodes);
+  activeResult(0, { scroll: false });
+  return results;
+}
+
+// A lesson is found by its title and its part, then its summary and stage, then by the headings it is read under; see
+// searchFields.
+function search(query = "") {
+  const results = searchPanel();
+  const matched = searchLessons(coursePages(), query, (lesson) => {
+    if (!searchFieldsOf.has(lesson.id)) searchFieldsOf.set(lesson.id,
+      searchFields(lesson, curriculum.groups, leadSections(lesson.id), MAP_PARTS[lessonPart(lesson)]));
+    return searchFieldsOf.get(lesson.id);
+  });
+  results.replaceChildren(...(matched.length ? matched.map((lesson) => searchResults.get(lesson.id)) : [searchEmpty]));
+  // The first result stands chosen, as Enter opens it, at the top of the list.
+  activeResult(matched.length ? 0 : -1, { scroll: false });
+  results.scrollTop = 0;
+}
+
+// The result the arrow keys stand on, -1 for none. The focus stays in the field, so the reader can type on; the field
+// names the result it stands on, and the list scrolls to show it.
+function activeResult(at, { scroll = true } = {}) {
+  const field = document.querySelector("#course-search");
+  const options = [...document.querySelectorAll("#search-results [role=option]")];
+  options.forEach((option, index) => {
+    const chosen = String(index === at);
+    if (option.getAttribute("aria-selected") !== chosen) option.setAttribute("aria-selected", chosen);
+  });
+  if (!field) return;
+  if (options[at]) {
+    field.setAttribute("aria-activedescendant", options[at].id);
+    if (scroll) options[at].scrollIntoView({ block: "nearest" });
+  } else field.removeAttribute("aria-activedescendant");
+}
+
+// Search opens on every lesson, the first chosen at the top of the list: what was typed before is cleared, and a list
+// already whole is only put back at its top.
+function openSearch() {
+  const results = searchPanel();
+  const field = searchDialog.querySelector("#course-search");
+  if (field.value) {
+    field.value = "";
+    search("");
+  } else activeResult(0, { scroll: false });
   searchDialog.showModal();
-  searchDialog.querySelector("input").focus();
+  // A closed dialog is not laid out, so the list is put back at its top once it shows.
+  results.scrollTop = 0;
+  field.focus();
 }
 
 document.addEventListener("click", (event) => {
@@ -1231,6 +1291,7 @@ try {
   // A page opened anew starts at its top; one reloaded, or reached back or forward, may be put back where it was.
   render(false, { opening: performance.getEntriesByType("navigation")[0]?.type === "navigate" });
   (window.requestIdleCallback ?? setTimeout)(askFallbacks);
+  (window.requestIdleCallback ?? setTimeout)(searchPanel);
 } catch (error) {
   app.innerHTML = html`<main id="main" class="boot">
     <h1>The workbench could not open.</h1>

@@ -577,6 +577,11 @@ kbd {
   color: var(--faint);
   margin-top: 4px;
 }
+/* A unit's row has no arrow, so its count of parts stands where a lesson's minutes do: one arrow and its gap short of
+   the row's end, in the same column. */
+.path-unit .path-duration {
+  margin-right: calc(14px + 12px);
+}
 .page-footer {
   display: flex;
   justify-content: space-between;
@@ -800,6 +805,9 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   padding: 9px 11px;
   font-size: var(--text-sm);
   line-height: 1.4;
+  /* A result past the list's edge is not laid out until it comes near it, so search opens on the few that show. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 58px;
 }
 .search-number { flex: none; width: 2.6em; font: 400 var(--text-xs) / 1.4 var(--mono); color: var(--faint); }
 .search-words { flex: 1; min-width: 0; }
@@ -1064,12 +1072,13 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
 }
 
 /* Page switch: a page just opened comes up from a faint copy of itself over 160ms (app.mjs adds is-arriving on a
-   change of page); nothing in it moves. The sidebar marks the lesson chosen at once, and the top bar changes with the
-   page. Until then the page is prepared out of sight (switchTo, app.mjs): laid out where it will stand, at the top of
-   the window, out of the page's flow, unseen and under the page being left, which takes every press. Opacity,
-   stacking and a clip that shows none of it keep it so: `visibility` would not, since a figure's own rules show what
-   they hold, and removing `pointer-events` or `aria-hidden` as it shows would restyle every node it holds. Clipped
-   whole, it covers nothing the page left draws, which is drawn as it was, to the letter, until the page shows. */
+   change of page); nothing in it moves. The sidebar marks the lesson chosen, and the top bar changes, with the page,
+   in its frame. Until then the page is prepared out of sight (switchTo, app.mjs): laid out where it will stand, at
+   the top of the window, out of the page's flow, unseen and under the page being left, which takes every press.
+   Opacity, stacking and a clip that shows none of it keep it so: `visibility` would not, since a figure's own rules
+   show what they hold, and removing `pointer-events` or `aria-hidden` as it shows would restyle every node it holds.
+   Clipped whole, it covers nothing the page left draws, which is drawn as it was, to the letter, until the page
+   shows. */
 @keyframes page-arrive { from { opacity: 0.4; } }
 .main.is-arriving { animation: page-arrive 160ms ease-out; }
 .main.is-staged {
@@ -1135,6 +1144,8 @@ dialog[open], dialog[open]::backdrop { animation: dialog-in 120ms ease-out; }
   font: 600 var(--text-sm) / 1.2 var(--sans);
 }
 .lesson-part:hover > .sf-part { background-image: linear-gradient(var(--hover), var(--hover)); }
+/* Held down it darkens a step more under the press wash, as every control does, and lets it go when released. */
+.lesson-part:active > .sf-part { background-image: linear-gradient(var(--press), var(--press)); }
 /* The part and the buttons stand on the title's line, centered on it. */
 .lesson-head-actions {
   display: flex; flex: none; align-items: center; gap: 6px; min-height: calc(var(--text-2xl) * 1.2);
@@ -1770,13 +1781,25 @@ li {
   border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
   outline: 1px solid transparent;
 }
-.code-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+/* Its two tabs stand in the card's title band, drawn as the workbenches' tabs are (request.css): words in `faint`, the
+   chosen one in `ink` over a 2px accent line laid on the band's hairline. A tab is as tall as the band, so its ring
+   stands 2px inside its top and bottom, where the card's clip cannot cut it, and 6px clear of its words at its
+   sides. */
+.code-tabs {
+  display: flex; gap: 24px; height: 52px; padding: 0 20px;
+  border-bottom: 1px solid var(--line); background: var(--band);
+}
 .code-tabs [role="tab"] {
-  min-height: 0; margin-bottom: -1px; padding: 12px 10px 10px; border: 0; border-bottom: 2px solid transparent;
-  border-radius: 0; background: none; color: var(--muted); font: 600 var(--text-sm) / 1.2 var(--sans); cursor: pointer;
+  position: relative; min-height: 0; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; background: none; color: var(--faint); font: 400 var(--text-sm) / 1.5 var(--sans); cursor: pointer;
 }
 .code-tabs [role="tab"]:hover { color: var(--ink); background: none; }
 .code-tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.code-tabs [role="tab"]:focus-visible { outline: none; }
+.code-tabs [role="tab"]:focus-visible::after {
+  content: ""; position: absolute; inset: 2px -6px; border: 2px solid var(--accent); border-radius: var(--radius-sm);
+  pointer-events: none;
+}
 .code-panels { display: grid; }
 .code-panel { min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
 .code-panel[aria-hidden="true"] { display: none; }

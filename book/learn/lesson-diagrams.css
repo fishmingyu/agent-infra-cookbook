@@ -213,7 +213,7 @@
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
 .schedule-bar[data-cell="request-2"] { padding-inline: 2px; }
-.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"]) { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+.schedule-bar:is([data-cell="parent-wait"], [data-cell="serial-wait"]) { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 [data-lesson-diagram="async"] .schedule-group .schedule-bar,
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"]) {
   --bar-fill: var(--fig-tool-pale);
@@ -350,7 +350,7 @@
   --bar-active: var(--fig-tool-active);
   --bar-ink: var(--fig-tool);
 }
-[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 /* On a phone a second is some 35px: a one-second bar holds "Wait" over "≤1 s", or "429", with a pixel or two left. */
 @container (max-width: 560px) {
   [data-lesson-diagram="retries"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
@@ -388,7 +388,7 @@
    tools' color as a child is in Subagents, and what wakes it in your color, as what you typed is in Steering: a tick
    or an event is a short bar, and an event that waits for a turn is its name over a thin dashed line. */
 [data-lesson-diagram="always-on"] .diagram-schedule { --name-width: 132px; }
-[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--fig-wait-fill); --bar-ink: var(--muted); }
 [data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"] {
   --bar-fill: var(--fig-tool-pale);
   --bar-active: var(--fig-tool-active);
@@ -886,13 +886,15 @@
 .diagram-tip.active { fill: var(--accent); }
 .diagram-motions { z-index: 3; overflow: hidden; }
 /* A pill on its way stands over the scene on its own ground with a soft shadow, as a flow figure's message does in
-   flight (figure-motion.mjs, FLYING). */
+   flight (figure-motion.mjs, FLYING). Its ground is the card's surface inside a 1px accent ring, as a flow figure's
+   pill is, so it reads on a bar of the accent's pale fill as on the card; its padding gives the ring its pixel. */
 .diagram-transfer {
   position: absolute;
   width: max-content;
-  padding: 4px 7px;
+  padding: 3px 6px;
+  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
-  background: var(--accent-pale);
+  background: var(--surface);
   color: var(--accent-ink);
   font: 600 var(--text-xs) / 1.4 var(--sans);
   box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.28);
@@ -1043,7 +1045,7 @@
 .ss-bar.is-error { background: var(--danger-pale); color: var(--danger); }
 .ss-bar.is-error > span { background: var(--danger-pale); color: var(--danger); }
 .ss-lane.is-parent .ss-bar { top: 4px; }
-.ss-bar.is-wait { background: var(--sunken); color: var(--muted); }
+.ss-bar.is-wait { background: var(--fig-wait-fill); color: var(--muted); }
 .ss-bar.is-answer { background: var(--accent-pale); color: var(--accent-ink); }
 @media (forced-colors: active) { .ss-bar { border-color: CanvasText; } .ss-bar > span { border: 1px solid CanvasText; } }
 .swarm-slots .flow-foot { padding: 12px 22px 18px; }

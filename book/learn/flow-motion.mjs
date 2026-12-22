@@ -128,9 +128,9 @@ export function planFlowMotion(before, after, { boxes, lanes, mirrors = {}, star
     return source !== undefined && changed.has(source) && !landsIn.has(source);
   }) ? MOTION.fade : 0;
   // Every trip of a frame takes one time, set by its longest (travelFor), so what sets off together lands together and
-  // a long trip is never a flash.
-  const duration = travelFor(Math.max(0, ...moving.map(([, item]) => distance(item.from, item.to)),
-    ...lit.map(laneLength)));
+  // a long trip is never a flash. A thing carried into a part goes only as far as the part's edge, so that is its way.
+  const way = item => distance(item.from, item.to) * (item.into ? carryStop(item.from, item.to, [0, 0], item.into) : 1);
+  const duration = travelFor(Math.max(0, ...moving.map(([, item]) => way(item)), ...lit.map(laneLength)));
   // Things that leave one place together set off a little apart, so each is seen.
   const left = [];
   for (const [, item] of moving) {

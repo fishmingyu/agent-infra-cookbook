@@ -79,7 +79,11 @@ test("a figure taller than the screen keeps its sentence and transport in view, 
   // The sentence and the controls stand as one, so as a tall figure comes into view the controls never cover it: a
   // lesson diagram's, a flow's and a walkthrough's, a film's transport (R6-02) and Structured Output's caption over
   // its transport (R6-01), each card clipping without scrolling so its foot can hold.
-  assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\) \{\n {2}position: sticky; bottom: calc\(-1 \* var\(--foot-hung, 0px\)\); z-index: 6;\n\}/);
+  assert.match(css, /:is\(\.walkthrough, \.so-figure, \.player\)\.is-tall > :is\(\.figure-foot, \.tw-controls\) \{\n {2}position: sticky; bottom: calc\(-1 \* var\(--foot-hung, 0px\)\); z-index: 6;\n/);
+  // The held foot is painted on a layer of its own, which the card's clip does not round: it and the band it ends on
+  // take the card's lower corners, so at rest no square corner stands past the card's curve.
+  assert.match(css, /z-index: 6;\n {2}border-radius: 0 0 var\(--radius-card\) var\(--radius-card\);\n\}/);
+  assert.match(css, /:is\(\.walkthrough, \.so-figure\)\.is-tall > \.figure-foot > :last-child \{ border-radius: inherit; \}/);
   assert.match(css, /:is\(\.walkthrough, \.so-figure\)\.is-tall > \.figure-foot \{ background: var\(--surface\); \}/);
   // Structured Output's caption holds its sentence over its transport, one foot, so as the figure comes into view
   // from below the two never stand over each other (the layout smoke's R6-01 overlap).
@@ -828,7 +832,18 @@ test("the sidebar, search's results and the code card's panels fit what they hol
   // letters ("Saved Facts", "Tracing", R7-G1).
   const app = read("app.mjs");
   assert.match(app, /const nav = watchEdges\(app\.querySelector\("\.lesson-nav"\)\);/);
-  assert.match(app, /releaseResults = watchEdges\(searchDialog\.querySelector\("\.search-results"\)\);/);
+  assert.match(app, /const results = searchDialog\.querySelector\("#search-results"\);[\s\S]{0,200}watchEdges\(results\);/);
+  // Search is drawn once, in idle time, a result for every lesson, and kept: opening it on the whole list puts the
+  // list back at its top and builds nothing, a key typed moves results, and one past the list's edge is not laid out
+  // (the dialog was drawn anew at every `/`, a 53-70ms frame at 1x, R5UI-8).
+  assert.match(app, /\(window\.requestIdleCallback \?\? setTimeout\)\(searchPanel\);/);
+  assert.match(app, /function searchPanel\(\) \{\n\s+if \(searchResults\) return searchDialog\.querySelector\("#search-results"\);/);
+  assert.match(app, /results\.replaceChildren\(\.\.\.\(matched\.length \? matched\.map\(\(lesson\) => searchResults\.get\(lesson\.id\)\) : \[searchEmpty\]\)\);/);
+  const opening = app.slice(app.indexOf("function openSearch("), app.indexOf("searchDialog.showModal();"));
+  assert.match(opening, /if \(field\.value\) \{\n\s+field\.value = "";\n\s+search\(""\);\n\s+\} else activeResult\(0, \{ scroll: false \}\);/);
+  assert.doesNotMatch(opening, /innerHTML/);
+  assert.match(app, /searchDialog\.showModal\(\);\n.*\n\s+results\.scrollTop = 0;/);
+  assert.match(read("styles.css"), /\.search-results > a \{[^}]*content-visibility: auto;\n\s+contain-intrinsic-block-size: auto 58px;/);
   // At every width each of the code card's panels takes its own height, so the Run tab leaves no empty band under it,
   // and the code's box finds its marks on its return.
   const styles = read("styles.css");
@@ -954,10 +969,11 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   const styles = read("styles.css");
   assert.match(styles, raw(String.raw`\[data-arriving\] \{\n {2}content-visibility: auto;\n {2}`,
     String.raw`contain-intrinsic-block-size: auto 600px;\n {2}overflow-clip-margin: 24px;\n\}`));
-  // The sidebar keeps its place before any figure is fitted, so it reads a page no figure has changed.
+  // The sidebar keeps its place before any figure is fitted, so it reads a page no figure has changed; on a switch it
+  // keeps it as the page shows, once it is marked for it (switchTo).
   const render = app.slice(app.indexOf("function render("));
-  assert.ok(render.indexOf("const place = laidOut(") < render.indexOf("switchTo(page, topbar)"));
   assert.ok(render.indexOf("const place = laidOut(") < render.indexOf("mountFigure(main)"));
+  assert.ok(render.indexOf("switchTo(page, topbar, navTop)") < render.indexOf("const place = laidOut("));
   // A figure measures itself as it is first laid out: a lesson diagram, a flow's stage, its foot and guides, Agent
   // Swarm's slots, the code card's box and every faded edge. None reads the page as it is mounted.
   const edges = read("edges.mjs");
@@ -983,25 +999,35 @@ test("a lesson's page opens on its first screen, and each figure is fitted as it
   assert.match(text, /probe\.textContent = "\\u21b3";/);
 });
 
-test("a switch to another page prepares it out of sight, a part a frame, and shows it whole in one", () => {
-  // The page left stands as it is while the next is parsed, laid out at the window's top under it, unseen, a few of
-  // its blocks a frame until it is whole, then has its figure mounted, then the rest it holds, each part after a frame
-  // of its own, so a still fitted to its box moves nothing as the page shows. At 4x CPU the longest frame of a switch
-  // was 205ms (Agent Swarm), with the page drawn and mounted in one task.
+test("a switch to another page prepares it out of sight, in short tasks, and shows it whole in one frame", () => {
+  // The page left stands as it is while the next is drawn, parsed, laid out at the window's top under it, unseen, a few
+  // of its blocks a step until it is whole, then has its figure mounted, then the rest it holds, and shows a frame
+  // after, so a still fitted to its box as it is first laid out moves nothing as the page shows. Parts run in tasks of
+  // about 12ms between frames, each laying out what it changes so the time counts it, and the figure is mounted first
+  // in a task of its own. At 4x CPU the longest frame of a switch was 205ms (Agent Swarm), with the page drawn and
+  // mounted in one task, then 120ms (home) with a part a frame; at 1x the page showed a median 106ms after the click
+  // with a part a frame, and 90ms in short tasks. The sidebar is marked, and a stage it opens opens, in the swap's
+  // frame, so nothing in it moves while the page left stands.
   const [app, styles] = [read("app.mjs"), read("styles.css")];
   const raw = (...parts) => new RegExp(parts.join(""));
   assert.match(app, /const switching = kept && focus && route\.id !== previous;/);
-  assert.match(app, /task = setTimeout\(\(\) => \{\n(?:.*\n)*?\s+if \(parts\[0\]\(\) !== false\) parts\.shift\(\);/);
+  assert.match(app, /function afterFrames\(parts, budget = 12\) \{/);
+  assert.match(app, /const deadline = performance\.now\(\) \+ budget;\n\s+for \(let first = true; typeof parts\[0\] === "function"; first = false\) \{\n\s+const done = parts\[0\]\(deadline, first\);\n\s+if \(done === FRAME\) break;\n\s+if \(done !== false\) parts\.shift\(\);\n\s+if \(performance\.now\(\) >= deadline\) break;/);
+  assert.match(app, /if \(parts\[0\] === FRAME\) parts\.shift\(\);/);
   const switching = app.slice(app.indexOf("function switchTo("), app.indexOf("function release("));
-  const order = ["holder.innerHTML = page;", "admit = holdBlocks(main);", "admit();",
-    'main.classList.add("is-staged");', "old.after(main);", "if (admit()) return false;", "mountFigure(main);",
-    "() => { mounted = mountRest(main); },", "preparing = null;", 'app.querySelector(".topbar").outerHTML = topbar;',
+  const order = ["page = draw();", "holder.innerHTML = page;", "admit = holdBlocks(main);",
+    'main.classList.add("is-staged");', "old.after(main);", "main.getBoundingClientRect();",
+    "laid = !admit(deadline);", "if (!first) return FRAME;", "mountFigure(main);",
+    "() => { mounted = mountRest(main); },", "FRAME,", "preparing = null;", 'app.querySelector(".topbar").outerHTML = topbar;',
     "old.remove();",
     'main.classList.remove("is-staged");', 'main.classList.add("is-arriving");',
+    'markSidebar(app.querySelector(".sidebar"));', "keepNavPlace(navTop);",
     'window.scrollTo({ top: 0, behavior: "instant" });', "main.focus({ preventScroll: true });"];
-  for (const [at, step] of order.entries()) {
-    assert.ok(switching.includes(step), step);
-    if (at) assert.ok(switching.indexOf(order[at - 1]) < switching.indexOf(step), step);
+  let at = 0;
+  for (const step of order) {
+    at = switching.indexOf(step, at);
+    assert.ok(at >= 0, step);
+    at += step.length;
   }
   // A switch made meanwhile drops the page being prepared, and the page left cannot complete the next lesson.
   assert.match(app, /function release\(\) \{\n\s+preparing\?\.\(\);\n\s+preparing = null;/);
@@ -1015,11 +1041,19 @@ test("a switch to another page prepares it out of sight, a part a frame, and sho
   assert.match(styles, /z-index: -1;\n {2}opacity: 0;\n {2}clip-path: inset\(0 0 100% 0\);\n\}/);
   assert.match(styles, /\[data-held\] \{ content-visibility: hidden; \}/);
   assert.match(app,
-    /function holdBlocks\(main, room = 400\) \{\n\s+const held = \[\.\.\.main\.querySelectorAll\(HELD\)\];/);
-  // Unseen, Structured Output's and Streaming's figures are held part by part too.
+    /function holdBlocks\(main, room = 100\) \{\n\s+const held = \[\.\.\.main\.querySelectorAll\(HELD\)\];/);
+  // Unseen, Structured Output's and Streaming's figures are held part by part too, and so is the home page, which was
+  // laid out whole in one frame (78ms at 4x).
   assert.match(app, raw(String.raw`const HELD = \`\$\{BLOCKS\}, #main > \.lesson-body > \.lesson-primary > `,
-    String.raw`:is\(\.so-lesson, \.stream-replay\) > \*\`;`));
+    String.raw`:is\(\.so-lesson, \.stream-replay\) > \*, \`\n\s+\+ "#main\.home-main > \.hero > \*, `,
+    String.raw`#main\.home-main > \.path-section > \*, #main\.home-main > \.page-footer";`));
   assert.match(app, /if \(used && used \+ size > room\) break;/);
+  // Each step is laid out in the task that lets it in, and a task lets in steps until its deadline.
+  assert.match(app, /if \(main\.isConnected\) main\.getBoundingClientRect\(\);\n\s+\} while \(held\.length && performance\.now\(\) < deadline\);/);
+  // The home map is drawn in a task of its own, and kept for the lessons finished.
+  assert.match(switching, /\(\) => \{ if \(!route\.id\) runtimeMap\(\); \},\n\s+\(\) => \{ page = draw\(\); \},/);
+  // A page drawn where the sidebar is drawn anew, or drawn again in place, marks the sidebar at once.
+  assert.match(app, /if \(kept && !switching\) \{\n\s+markSidebar\(side\);/);
   // The lengths an edge's fade is drawn with are the box's own, so marking a box that scrolls restyles nothing in it.
   for (const name of ["--fade-in", "--fade-out", "--more-above", "--more-below", "--more-left", "--more-right"])
     assert.match(styles, new RegExp(`@property ${name} \\{ syntax: "\\*"; inherits: false; \\}`), name);
