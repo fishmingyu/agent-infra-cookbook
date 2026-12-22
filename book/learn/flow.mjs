@@ -395,6 +395,9 @@ const PLAN_REST = {
   planLines: hidden(PLAN.run, SAFE.result),
   refused: hidden(DOOR.permissions, SAFE.result),
   created: hidden(PLAN.run, SAFE.result), edited: hidden(PLAN.run, SAFE.result), say: hidden(DOOR.approval, SAFE.say),
+  // Each run's answer, a pill in the model's color as in testloop's figure. Loop is too narrow for its words, so it
+  // stands on Loop's top edge, from Loop's left side.
+  planAnswer: hidden(129, 102), buildAnswer: hidden(145, 102),
 };
 // A call comes from the loop to wait before the gate; a result goes back past it to the loop.
 const toGate = (key) => [{ [key]: { at: [PLAN.wait, SAFE.call], show: true, is: "" } },
@@ -443,6 +446,8 @@ const planMode = {
     created: `<span class="flow-pill is-result">created plan.md</span>`,
     edited: `<span class="flow-pill is-result">1 line replaced</span>`,
     say: MOVED.say,
+    planAnswer: `<span class="flow-pill">“The plan is in plan.md.”</span>`,
+    buildAnswer: `<span class="flow-pill">“… reminders() is unchanged.”</span>`,
   },
   stages: [
     {
@@ -483,10 +488,11 @@ const planMode = {
         { caption: "It writes plan.md into the Workspace.", active: ["write"] },
         { caption: "The plan lands as plan.md: fix total(), and leave reminders() alone.", write: { show: false },
           planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
-        { caption: "Tools answers “Created plan.md: 2 lines.”", created: { show: true }, planFile: { is: "" },
+        { caption: "Tools answers that it created plan.md.", created: { show: true }, planFile: { is: "" },
           active: [] },
         { caption: "The result goes back to Loop, which hands it to the model.", ...back("created")[0] },
-        { caption: "The model ends the run with “The plan is in plan.md.”", ...back("created")[1] },
+        { caption: "The model ends the run with “The plan is in plan.md.”", ...back("created")[1],
+          planAnswer: { show: true } },
       ],
     },
     {
@@ -495,7 +501,8 @@ const planMode = {
         { caption: "Ada reads plan.md and approves it.", say: { show: true, is: "is-yes" },
           planFile: { is: "is-read" } },
         { caption: "The app starts the next run in build mode, on the same Session.", plan: { show: false },
-          build: { show: true }, planFile: { is: "" }, metrics: { mode: ["build", "ok"] } },
+          build: { show: true }, planFile: { is: "" }, planAnswer: { show: false },
+          metrics: { mode: ["build", "ok"] } },
         { caption: "The loop, the tools and the rule stay as they were.", say: { show: false }, gate: "permissions" },
       ],
     },
@@ -521,7 +528,8 @@ const planMode = {
         { caption: "Tools answers that line 2 was replaced.", edited: { show: true }, reportNew: { is: "" },
           active: [] },
         { caption: "It goes back to Loop, which saves it with its call as one batch.", ...back("edited")[0] },
-        { caption: "The model ends the run, saying reminders() is unchanged.", ...back("edited")[1] },
+        { caption: "The model ends the run, saying reminders() is unchanged.", ...back("edited")[1],
+          buildAnswer: { show: true } },
       ],
     },
   ],
@@ -2117,12 +2125,15 @@ const durable = {
       tag: "fix",
       hide: AFTER_CRASH,
       // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
-      // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
+      // order it stored carry it, and the second order goes, before attempt 2 sends the same key. The journal stands
+      // as the crash left it, attempt 1 with no result, until attempt 2 is saved.
       frames: [
         { caption: "The same crash, but attempt 1 sent an operation ID, kept with order 41.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
-          active: [], metrics: { orders: "1" } },
-        { caption: "The tool is still safe to repeat: attempt 2 sends the same operation ID.", keyed: { show: true } },
+          attempt2: { show: false }, none: { show: true }, active: [],
+          metrics: { orders: "1", journal: ["attempt 1 · no result", "warn"] } },
+        { caption: "The tool is still safe to repeat: attempt 2 sends the same operation ID.", keyed: { show: true },
+          none: { show: false }, attempt2: { show: true }, metrics: { journal: "attempt 2" } },
         { caption: "The order system finds order 41 under it and records nothing new.",
           keyed: { show: false, at: [AT.outside, AT.write] }, firstKeyed: { is: "is-landed" }, active: ["write"],
           metrics: { orders: ["1", "ok"] } },
@@ -2203,7 +2214,7 @@ const approvals = {
           metrics: { pending: "1", decision: ["pending", "warn"] } },
         { caption: "Kim is asked to review it.", asked: { show: true, at: [AT.outside, storeRow(0)[1]] }, active: ["ask"] },
         // Pausing is what DurableSession.claim raises (Paused): the run ends there, and the journal holds its place.
-        { caption: "The run stops to wait for Kim, and the journal keeps its place.", paused: { show: true },
+        { caption: "The run pauses to wait for Kim, and the journal keeps its place.", paused: { show: true },
           active: [] },
       ],
     },
@@ -2225,7 +2236,7 @@ const approvals = {
       frames: [
         { caption: "Process B starts on the same journal and resumes the run.", about: ["worker-b"] },
         { caption: "It reads order 41’s decision, still pending.", read: { show: true, at: REST.loop }, active: ["read"] },
-        { caption: "So the run stops to wait again, and Kim is not asked a second time.", read: { show: false },
+        { caption: "So the run pauses again, and Kim is not asked a second time.", read: { show: false },
           paused: { show: true }, active: [] },
       ],
     },
@@ -2259,7 +2270,7 @@ const approvals = {
           active: ["save"], metrics: { pending: "1" } },
         // As with order 41, the question rests in the Reviewer, and the run pauses on it.
         { caption: "Kim is asked to review order 99.", asked99: { show: true }, active: ["ask"] },
-        { caption: "The run stops again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
+        { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
       ],
     },
   ],
@@ -2985,7 +2996,9 @@ const workspace = {
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
         { caption: "Tools looks for that text in report_export.py before it writes.", active: ["read"] },
-        { caption: "That text is on line 5 and on line 15, so nothing is written.",
+        // Line 15 is reminders(), whose docstring says it lists the expenses after the first: it is meant to skip one,
+        // as the fix's frame says once line 5 alone has changed.
+        { caption: "That text is also on line 15, in reminders(), so nothing is written.",
           askEdit: { is: "is-stopped" }, l15: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
         { caption: "Instead, edit_file returns an error as the call’s result.", askEdit: { show: false },
           twice: { show: true }, l15: { is: "" } },
@@ -3000,8 +3013,8 @@ const workspace = {
         { caption: "It widens old_text with more of line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
           active: ["call"] },
         { caption: "Tools finds that text once, on line 5, and writes the file.", active: ["write"] },
-        { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
-          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+        { caption: "Line 5 changes; line 15 stays: reminders() skips the first on purpose.", askEdit2: { show: false },
+          l5: { show: false }, l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
         { caption: "Tools returns where the edit landed.", edited: { show: true }, active: [] },
         { caption: "The model is told which lines changed: from line 5, 1 line.", edited: { at: ctxRow(5) },
           l5new: { is: "" }, active: ["result"] },

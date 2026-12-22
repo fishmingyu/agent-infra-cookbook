@@ -214,7 +214,8 @@ test("the lesson opens on the parts of an always-on agent, and sets the article'
   const midTurn = notes["A child that finishes mid-turn"];
   assert.match(midTurn, /since the loop reads the agent’s inbox before each request/);
   assert.match(source, /and by the loop before each request of the run/);
-  assert.match(midTurn, /Its event still arrives afterward, but the inbox is empty by then, so AlwaysOn \*\*starts no turn\*\*\./);
+  assert.match(midTurn,
+    /Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn \*\*starts no turn\*\*\./);
   assert.match(midTurn, /A tick \*\*always runs one\*\*, since it says it is time for the scheduled check\./);
   assert.match(source, /TICK = "It is time for the scheduled check\."/);
   assert.match(source, /A wake with nothing to\s+tell, such as a finished child whose report the last run already read, runs nothing\./);

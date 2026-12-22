@@ -1474,7 +1474,7 @@ const LEAD = {
         title: "Long output, saved whole",
         sub: "Where the middle of a long log goes",
         text: "When the app turns on **save_output**, as the example does, a stream that is cut is also **saved "
-          + "whole**. A **marker** left where its middle was cut names the file.",
+          + "whole**, up to 10 MB. A **marker** left where its middle was cut names the file.",
       },
     ],
   },
@@ -1516,13 +1516,15 @@ const LEAD = {
       {
         title: "Other ways to keep changes apart",
         sub: "What each one covers, and who uses it",
-        text: "Checkpoints and layers cover **the file tools** only. A shadow repository, a worktree or a machine "
-          + "snapshot also covers **commands**.",
+        text: "This runtime’s checkpoints and layer cover **the file tools** only. A shadow repository, a worktree, "
+          + "a layer under every process or a machine snapshot also covers **commands**.",
         figure: table(["Way", "Who uses it", "What it covers"],
           ["Copy each file before it changes", "checkpoints here, Claude Code",
             "the file tools’ changes; a file only a command changed is not saved"],
-          ["An upper layer", "this lesson, overlayfs, container images, AgentFS",
+          ["An upper layer the file tools write", "this lesson",
             "the file tools’ changes, shown as a diff first; commands see the workspace"],
+          ["An upper layer under every process", "overlayfs, container images, AgentFS",
+            "every write, a command’s too; the lower layer stays as it was"],
           ["A shadow git repository", "Cline", "every file, saved after each tool use, a command’s changes too"],
           ["A worktree for each session", "Claude Code, Codex, Cursor",
             "a whole checkout, commands included; its dependencies and .env must be set up"],

@@ -339,11 +339,27 @@ test("Plans & Verification's plan mode flow plays examples/72_plan_mode.py, call
   assert.equal(metricText(atEnd("Write the plan"), "changed"), "plan.md");
   assert.equal(metricText(atEnd("Build"), "changed"), "plan.md and report_export.py ok");
   assert.match(printed, /^total\(\) now: return sum\(expense\["amount"\] for expense in expenses\)$/m);
+  // Each run ends on its answer, drawn as a pill in the frame that says so: the example's words, the second's from
+  // its end. The plan run's answer goes once the next run starts.
+  const answers = Object.fromEntries(lines(printed).map((line) => line.match(/^(plan|build) +answer: (.+)$/))
+    .filter(Boolean).map(([, mode, text]) => [mode, text]));
+  assert.equal(words("planAnswer"), `“${answers.plan}”`);
+  assert.ok(answers.build.endsWith(words("buildAnswer").replace(/^“… /, "").replace(/”$/, "")));
+  for (const [name, key] of [["Write the plan", "planAnswer"], ["Build", "buildAnswer"]]) {
+    const ended = atEnd(name);
+    assert.match(ended.caption, /^The model ends the run/);
+    assert.ok(ended.things[key].show && !states[states.indexOf(ended) - 1].things[key].show, name);
+  }
+  assert.ok(!atEnd("Approve").things.planAnswer.show);
+  // Tools' answer to write_file, as files.py words it, is the pill and the sentence of the same frame.
+  const created = states.find((state) => state.things.created.show);
+  assert.equal(words("created"), "created plan.md");
+  assert.match(created.caption, /that it created plan\.md\./);
   // Approving changes the mode and nothing else: every call, result and file stands as it stood.
   const approve = states.filter((state) => state.stage === "Approve");
   const before = states[states.indexOf(approve[0]) - 1];
   const kept = (state) => Object.fromEntries(Object.entries(state.things)
-    .filter(([key]) => !["plan", "build", "say", "planFile"].includes(key))
+    .filter(([key]) => !["plan", "build", "say", "planFile", "planAnswer"].includes(key))
     .map(([key, { at, show }]) => [key, [at, show]]));
   for (const state of approve) assert.deepEqual(kept(state), kept(before));
   assert.ok(approve.at(-1).things.build.show && !approve.at(-1).things.plan.show);

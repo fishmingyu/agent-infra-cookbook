@@ -111,6 +111,11 @@ test("after the idea to keep, the other ways name who uses each and what it cove
   // saved, by checkpoints here or in Claude Code.
   assert.match(way("before it changes")[2], /only a command changed is not saved/);
   assert.match(way("upper layer")[2], /commands see the workspace/);
+  // overlayfs, container images and AgentFS (a FUSE or NFS mount) sit under every process, so a command's writes
+  // land in their upper layer too; only this lesson's layer is one the file tools alone write.
+  assert.equal(way("upper layer")[1], "this lesson");
+  assert.match(way("under every process")[1], /overlayfs, container images, AgentFS/);
+  assert.match(way("under every process")[2], /a command’s too/);
   assert.match(way("worktree")[2], /commands included/);
   assert.match(others.text, /also covers \*\*commands\*\*/);
   const markup = lessonResourcesMarkup(lesson);

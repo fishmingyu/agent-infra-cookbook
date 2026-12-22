@@ -375,8 +375,9 @@ test("on a phone what is wider than the view keeps its start in view, and the na
     assert.ok(shows(followLeft(onPhone(focus), { ...PHONE, left: 144 }), 400, 430 + 84), caption);
   }
   assert.deepEqual(flowFocusAt("memory", 4, 5, rows).last, [430, 990]);
-  // Workspace's refused edit names line 5 and line 15: the view keeps line 15 and the file's name whole (R3-C8).
-  assert.equal(flowState("workspace", 2, 2).caption, "That text is on line 5 and on line 15, so nothing is written.");
+  // Workspace's refused edit names line 15, in reminders(): the view keeps line 15 and the file's name whole (R3-C8).
+  assert.equal(flowState("workspace", 2, 2).caption,
+    "That text is also on line 15, in reminders(), so nothing is written.");
   const refused = flowFocusAt("workspace", 10, 11, { l15: 180, askEdit: 200 });
   assert.ok(shows(followLeft(onPhone(refused), { ...PHONE, left: 115 }) ?? 115, 20, 245));
 });
