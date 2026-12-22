@@ -4483,7 +4483,7 @@
         },
         {
           "title": "Your message has an ID too",
-          "text": "The app gives each message a **message ID** (request_id in the code), and the journal admits it once: the example submits the same message twice, and it runs once. The **operation ID** does the same for one write, in the order system."
+          "text": "The app gives each message a **message ID** (request_id in the code), and the journal stores it once: the example submits the same message twice, and it runs once. The **operation ID** does the same for one write, in the order system."
         }
       ],
       "source": "agent/ext/long_running/durable.py",
@@ -4951,7 +4951,7 @@
       "concepts": [
         {
           "title": "A child that finishes mid-turn",
-          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still wakes the agent afterward, finds nothing new and **runs no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
+          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still arrives afterward, but the inbox is empty by then, so AlwaysOn **starts no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
         },
         {
           "title": "Kept in memory",

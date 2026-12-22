@@ -1480,7 +1480,7 @@ const LEAD = {
         figure: table(["", "By default", "So that"],
           ["Time limit", "10 seconds; a call may ask for up to 120, and more is refused", "a hung test cannot hold the run"],
           ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
-          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print OPENROUTER_API_KEY"],
+          ["Variables", "none whose name contains KEY, SECRET or TOKEN", "a test cannot print OPENROUTER_API_KEY"],
           ["Input", "empty", "nothing waits for someone to type"]),
         note: "The variable rule reads **names** only. A password in DATABASE_URL, or a key in a file such as .env, "
           + "still reaches the command. A sandbox keeps a file from it when the file is named in **deny_read**, as in "
