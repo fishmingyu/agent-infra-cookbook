@@ -61,8 +61,8 @@ function steeringFilm({ mode = "steering" } = {}) {
   });
 
   f.phase("Type while it works", steering
-    ? "Request 1 asks for two calls. While read_a runs you steer and queue a follow-up; both wait."
-    : "Request 1 asks for two calls. While read_a runs you queue two follow-ups; both wait.");
+    ? "The reply to request 1 has two calls. While read_a runs you steer and queue a follow-up; both wait."
+    : "The reply to request 1 has two calls. While read_a runs you queue two follow-ups; both wait.");
   ask(ASK, "The input in history starts the run; no other is selected before this request.");
   add("model", "calls", 40, { pending: true });
   f.event("model", "tool_calls · read_a, read_b", "Two calls in one reply: one batch, run in order.", { line: 3 });

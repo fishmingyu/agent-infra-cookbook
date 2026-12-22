@@ -739,10 +739,10 @@ export const lessonDiagrams = {
     ],
     stages: [
       stage("While It Works",
-        frame("You ask the assistant to read **both July expense sources**.", {
+        frame("You ask the agent to read **both July expense sources**.", {
           "request-1": state("Choosing calls"),
         }, { time: 0 }),
-        frame("Request 1 asks for **read_a and read_b**, which run as one batch.", {
+        frame("The reply to request 1 calls **read_a and read_b**, which run as one batch.", {
           "request-1": state("2 calls", "ok"), "read-a": state("Running"),
         }, { time: 2, during: "The model **chooses its calls**." }),
         frame("While read_a runs you steer, and **your message waits**.", {
@@ -759,14 +759,14 @@ export const lessonDiagrams = {
           "read-a": state("Recorded", "ok"), "read-b": state("Recorded", "ok"), steer: state("Delivered", "ok"),
           "request-2": state("+ steering"),
         }, { time: 7, during: "**read_b** reads source B.", transfers: [move("steer", "request-2", "Keep the answer brief")] }),
-        frame("Request 2 ends in **a final answer**, kept brief as you asked.", {
+        frame("The reply to request 2 is **a final answer**, kept brief as you asked.", {
           "request-2": state("Answered", "ok"),
         }, { time: 10, during: "The model **writes its answer**." })),
       stage("Follow-Up",
         frame("No steering waits, so **the follow-up** gets a request of its own.", {
           follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
         }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
-        frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
+        frame("The reply to request 3 answers the follow-up; with **nothing queued**, the run ends.", {
           "request-3": state("Summary", "ok"),
         }, { time: 13, during: "The model **summarizes its answer**." })),
     ],

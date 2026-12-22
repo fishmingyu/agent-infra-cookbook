@@ -675,7 +675,7 @@ not place before the lesson and would take for the whole of it.
 | Outcomes | Grade actual outcomes, and read each failed trial's cause in its record |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
 | Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and the model answers once a run exits with 0 |
-| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output; all of a long output in a file the cut names |
+| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output; all of a long output in a file the marker at the cut names |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One run's budget first, with the Outcomes example's numbers; then one allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
 | Tracing | A span is saved before its work, under its parent; a restarted process joins the same trace |

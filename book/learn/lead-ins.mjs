@@ -970,8 +970,8 @@ const LEAD = {
       {
         title: "With no one at the keyboard",
         sub: "How three other products run an agent on a schedule",
-        text: "Each wakes an agent **on a schedule** and keeps **one conversation**. They differ on a run that comes due "
-          + "**during a turn**.",
+        text: "Each wakes an agent **on a schedule** and can keep **one conversation** across runs. They differ on a run "
+          + "that comes due **during a turn**.",
         figure: table(["", "Wakes it", "Conversation", "Due during a turn"],
           ["This runtime", "ticks, and events from `put()` or a finished child", "one Session, kept between turns",
             "waits until the turn ends"],
@@ -1295,20 +1295,22 @@ const LEAD = {
         title: "Records in one process",
         sub: "What a run keeps about itself",
         text: "A run’s records stay in **its process**. A child in another process, or one restarted after a crash, "
-          + "has no link to its parent run, so one task’s records **cannot be joined**.",
+          + "cannot point to the run that started it, so **nothing joins** their records.",
       },
       {
         title: "Span",
         sub: "One record for each piece of work",
-        text: "A **span** records a piece of work, the span it runs **under** and how it ended; one task’s spans form a **trace**. Each is saved **before** its work starts, so a crash leaves it open.",
+        // The table's two kinds of span are named in the sentence above it, so the reader meets them before its rows.
+        text: "A **span** records a piece of work, the span it runs **under** and how it ended. Here a "
+          + "**child.activation** is a child’s run in one process, a **model.attempt** one try at a request.",
         // An activation's number is the book's; an attempt's is the span's own, counted from 1 for each request, so
         // the rerun's request is attempt 1 again (agent/ext/long_running/tracing.py, TraceObserver.new_series).
         figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
-        note: "A **child.activation** is one run of a child in one process; a **model.attempt** is one try at one "
-          + "model request.",
+        note: "One task’s spans form a **trace**. Each span is saved **before** its work starts, so a crash leaves it "
+          + "open.",
       },
       // The figure's host recovers the child's input before a new process runs it: both words are said here first.
       {
@@ -1323,14 +1325,15 @@ const LEAD = {
       { text: "The example plays the figure’s first two stages, **Save first** and **Attempts**. The crash comes from tests/test_tracing.py, which kills a process mid-run." },
     ],
   },
-  // A tool result stays in the conversation, so what a coding agent reads and writes is sent again with every
-  // later request: two ways to fix one line of a 400-line file, each read then written, on one scale.
+  // A tool call and its result stay in the conversation, so what a coding agent reads and writes is sent again with
+  // every later request: two ways to fix one line of a 400-line file, each read then written, on one scale.
   workspace: {
     before: [
       {
         title: "A file in every request",
         sub: "What reading or writing a 400-line file costs",
-        text: "A tool result stays in the conversation, so it goes with **every later request**. A whole file read once is sent again each time.",
+        text: "A tool call and its result stay in the conversation, so a whole file read, or written back whole, is "
+          + "sent again with **every later request**.",
         figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
           { window: false, note: "10,200 tokens" }],
           ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
@@ -1347,7 +1350,8 @@ const LEAD = {
       {
         title: "Edit by exact text",
         sub: "The model names what to replace",
-        text: "**edit_file** takes the text to replace and the new text. The old text must occur **exactly once**, or nothing changes.",
+        text: "**edit_file** takes old_text, the text to replace, and new_text. The old text must occur **exactly once**, "
+          + "or nothing changes.",
         figure: toolCard("Tools", "edit_file", "Replace text that occurs exactly once in a file.",
           ["path", "old_text", "new_text"]),
       },
@@ -1390,8 +1394,12 @@ const LEAD = {
     after: [
       // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
       // callback, standing in for a person, lets the test command alone run and nothing enforces the read-only policy.
-      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without one, the app approves "
-          + "**only the test command**, and nothing keeps that command from writing files." },
+      {
+        title: "Where the tests run",
+        sub: "A sandbox keeps the workspace read-only to them",
+        text: "The example runs the tests in **bubblewrap** on Linux or **Seatbelt** on macOS. Without either, the app "
+          + "approves **only the test command**, and nothing keeps it from writing files.",
+      },
     ],
   },
   commands: {
@@ -1408,6 +1416,13 @@ const LEAD = {
         note: "The variable rule reads **names** only. A password in DATABASE_URL, or a key in a file such as .env, "
           + "still reaches the command. A sandbox keeps a file from it when the file is named in **deny_read**, as in "
           + "[Isolation Levels](#/lesson/isolation/0).",
+      },
+      // The figure's second stage draws the marker in what comes back, and its third the file it names.
+      {
+        title: "Long output, saved whole",
+        sub: "Where the middle of a long log goes",
+        text: "When the app turns on **save_output**, as the example does, a stream that is cut is also **saved "
+          + "whole**. A **marker** left where its middle was cut names the file.",
       },
     ],
   },
@@ -1441,8 +1456,8 @@ const LEAD = {
         text: "The July report’s total line, 695, leaves out Lena’s 310. Told to make it add up, the model "
           + "**deleted Lena’s row** to match 695, and Kim, who reviews changes, **discarded** it.",
         figure: doc("The diff Kim reads", "july_report.csv modified", ["-Lena,travel,310", "listed"]),
-        note: "edit_file wrote that change to a copy outside the workspace: **discard()** drops the copy, and the "
-          + "workspace’s report keeps every row.",
+        note: "edit_file wrote that change to a copy in a **layer** outside the workspace: **discard()** drops the "
+          + "copy, and the workspace’s report keeps every row.",
       },
     ],
     end: [

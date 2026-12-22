@@ -482,7 +482,7 @@ const planMode = {
           planFile: { show: true, is: "is-landed" }, metrics: { changed: "plan.md" } },
         { caption: "Tools answers “Created plan.md: 2 lines.”", created: { show: true }, planFile: { is: "" },
           active: [] },
-        { caption: "Loop sends no request until this result reaches it.", ...back("created")[0] },
+        { caption: "The result goes back to Loop, which hands it to the model.", ...back("created")[0] },
         { caption: "The model ends the run with “The plan is in plan.md.”", ...back("created")[1] },
       ],
     },
@@ -2082,7 +2082,7 @@ const durable = {
       tag: "problem",
       hide: AFTER_CRASH,
       frames: [
-        { caption: "Had the app marked record_order safe to repeat, it would run attempt 2.", unknown: { show: false },
+        { caption: "Suppose the app had marked record_order safe to repeat: attempt 2 runs.", unknown: { show: false },
           interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
           metrics: { journal: "attempt 2", result: "—" } },
         { caption: "The order system records a second order 41.", again: { show: false, at: [AT.outside, AT.write] },
@@ -2096,7 +2096,7 @@ const durable = {
       // The same crash run again with the key the example's call carries from attempt 1: the journal's call and the
       // order it stored carry it, and the second order goes, before attempt 2 sends the same key.
       frames: [
-        { caption: "The crash again: record_order, safe to repeat, now has an operation ID.", second: { show: false },
+        { caption: "The crash again, now with an operation ID: a key the order system keeps.", second: { show: false },
           call: { show: false }, callKeyed: { show: true }, first: { show: false }, firstKeyed: { show: true },
           active: [], metrics: { orders: "1" } },
         { caption: "Attempt 1 sent that ID, order-41, and the order system stored it." },
@@ -2162,6 +2162,7 @@ const approvals = {
     result41: `<span class="flow-pill is-entry">${MARK.done}41: approved, result saved</span>`,
     call99: record("record_order(99)"),
     pending99: record("99: decision pending", "is-missing"),
+    asked99: `<span class="flow-pill is-there">order 99 to review</span>`,
   },
   stages: [
     {
@@ -2172,7 +2173,7 @@ const approvals = {
         { caption: "One response asks to record orders 41 and 99; each needs Kim’s review.", ...startHidden({ call: REST.loop,
           pending: storeRow(1), approved: [AT.outside, storeRow(1)[1]], asked: storeRow(0), read: storeRow(1),
           paused: REST.loop, readApproved: storeRow(1), write: REST.tools, order: [AT.outside, 248], confirmed: [AT.outside, AT.reply], result41: storeRow(1),
-          call99: REST.loop, pending99: storeRow(3) }),
+          call99: REST.loop, pending99: storeRow(3), asked99: [AT.outside, storeRow(0)[1]] }),
           batch: { at: REST.loop, show: true, is: "" } },
         { caption: "Both calls are saved in the journal at once, before either runs.", batch: { show: false },
           call: { show: true, at: storeRow(0) }, call99: { show: true, at: storeRow(2) }, active: ["save"] },
@@ -2232,8 +2233,11 @@ const approvals = {
       frames: [
         { caption: "The run goes on to order 99, saved with order 41 from the start.", call99: { is: "is-read" },
           active: [] },
-        { caption: "Only now is its decision saved, pending, and the run pauses again.", call99: { is: "" },
-          pending99: { show: true }, paused: { show: true }, active: ["save"], metrics: { pending: "1" } },
+        { caption: "Only now is its decision saved as pending.", call99: { is: "" }, pending99: { show: true },
+          active: ["save"], metrics: { pending: "1" } },
+        // As with order 41, the question rests in the Reviewer, and the run pauses on it.
+        { caption: "Kim is asked to review order 99.", asked99: { show: true }, active: ["ask"] },
+        { caption: "The run pauses again, and order 99 waits for Kim.", paused: { show: true }, active: [] },
       ],
     },
   ],
@@ -2770,7 +2774,7 @@ const tracing = {
             act2Done: spanRow(5, 1), rerun: spanRow(6, 2), rerunDone: spanRow(6, 2), request2: IN_MODEL,
             replied2: IN_READER, queue: IN_HOST, requeue: IN_HOST, mark: IN_HOST }),
           run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
-        { caption: "Before it hands work to a child, it saves the child’s parent.", hand: { show: true },
+        { caption: "Before it hands a child work, it names its span as the child’s parent.", hand: { show: true },
           active: [] },
         { caption: "The child’s parent goes to the Trace Journal, which any process reads.", hand: { at: NOTE_ROW },
           active: ["p-save"], metrics: { parent: "parent.run" } },
@@ -2832,7 +2836,7 @@ const tracing = {
           active: ["w-save"], metrics: { spans: "5", open: ["2", "warn"], input: "active" } },
         { caption: "The child runs again, and its new request counts its attempts from 1.",
           rerun: { show: true }, active: ["w-save"], metrics: { spans: "6", open: ["3", "warn"] } },
-        { caption: "Process B sends it; a crash from here on would leave its span open.", request2: { show: true },
+        { caption: "Only then, with its span saved, does Process B send the request.", request2: { show: true },
           active: ["send"] },
         // The response, then its span's end, one frame each as the first attempt's error and its span are, so a
         // phone goes from the reader to the journal.
@@ -2963,7 +2967,7 @@ const workspace = {
       name: "Unique",
       tag: "fix",
       frames: [
-        { caption: "It adds the text around it on line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
+        { caption: "It widens old_text with more of line 5: “for expense in expenses[1:])”.", askEdit2: { show: true },
           active: ["call"] },
         { caption: "Tools finds that text once, on line 5, and writes the file.", active: ["write"] },
         { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
@@ -3007,8 +3011,9 @@ const testloop = {
   focus: [],
   gates: [],
   lanes: [
-    { x: 130, from: 120, to: 176 },
-    { x: 190, from: 176, to: 120 },
+    // A call goes down from Loop to Tools, and a result back up, on the lines the frames that carry them light.
+    { id: "to-tools", x: 130, from: 120, to: 176 },
+    { id: "to-loop", x: 190, from: 176, to: 120 },
     { id: "edit", label: "search, read, edit", y: 186, from: 300, to: 744, nameAt: 310 },
     { id: "run", label: "run", y: 240, from: 300, to: 380 },
     { id: "out", label: "exit code", y: 276, from: 380, to: 300 },
@@ -3042,14 +3047,16 @@ const testloop = {
           ...Object.fromEntries([["l4", fixRow(0)], ["l5", fixRow(1)], ["l15", fixRow(2)], ["tests", fixRow(3)]]
             .map(([key, at]) => [key, { at, show: true, is: "" }])),
           run1: { at: atLoop, show: true, is: "" } },
-        { caption: "Loop hands the call to Tools, which runs commands in the sandbox.", run1: { at: atTools } },
+        { caption: "Loop hands the call to Tools, which runs commands in the sandbox.", run1: { at: atTools },
+          active: ["to-tools"] },
         { caption: "The tests run in the sandbox and import the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },
         { caption: "One test fails: the total is 275, not 585.", running: { show: false }, tag: "problem",
           fail: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
         { caption: "Tools gets exit code 1 and what the tests printed.", fail: { at: atTools, is: "" },
           active: ["out"] },
-        { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atLoop }, active: [] },
+        { caption: "The failure goes back to the model as the tool’s result.", fail: { at: atLoop },
+          active: ["to-loop"] },
       ],
     },
     {
@@ -3088,7 +3095,9 @@ const testloop = {
           running: { show: true }, active: ["run", "reads"] },
         { caption: "The test that failed now passes: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
           active: [], metrics: { runs: "2", exit: ["0", "ok"] } },
-        { caption: "Exit code 0 goes back to the model as the tool’s result.", pass: { at: atLoop }, active: ["out"] },
+        { caption: "Tools gets exit code 0 and what the tests printed.", pass: { at: atTools }, active: ["out"] },
+        { caption: "Exit code 0 goes back to the model as the tool’s result.", pass: { at: atLoop },
+          active: ["to-loop"] },
         { caption: "Once a run passes, the model answers.", pass: { show: false }, answer: { show: true },
           active: [] },
       ],
@@ -3147,6 +3156,9 @@ const commands = {
     ask2: command("python3 -B export_log.py"),
     noisy: wsPill("2,000,000 bytes of log"),
     result2: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes"),
+    // The same output, with the line it ends on, which holds the wrong total the sentence points to.
+    result2end: fileCard("is-result", "first 8,000 bytes", "… .agent-output/&lt;id&gt;.stdout", "last 8,000 bytes",
+      "ends: total 275, not 585."),
     saved: fileCard("is-file", ".agent-output/", "&lt;id&gt;.stdout", "all 2,000,000 bytes"),
     ask5: command("grep -n -w 50000", ".agent-output/&lt;id&gt;.stdout"),
     hit: wsPill("row 50000, on line 50001"),
@@ -3166,7 +3178,7 @@ const commands = {
         { caption: "The model asks to run the tests.",
           ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, ask2: inTools,
             noisy: inProc,
-            result2: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
+            result2: gotBack, result2end: gotBack, saved: [925, 190], ask5: inTools, hit: inProc, result5: gotBack, ask3: inTools,
             slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc, result4: gotBack }),
           ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
         { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
@@ -3187,18 +3199,19 @@ const commands = {
           active: ["start"] },
         { caption: "It prints 2,000,000 bytes of log, then a wrong total, 275, and exits 1.", ask2: { show: false },
           noisy: { show: true }, active: [] },
-        { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
+        { caption: "Each stream keeps its first and last 8,000 bytes, with a marker between.", noisy: { show: false },
           result2: { show: true }, active: ["back"],
           metrics: { exit: ["1", "bad"], kept: ["16,000 of 2,000,000 bytes", "warn"], timed: "no" } },
-        { caption: "The wrong total, printed last, is in what comes back.", active: [] },
+        { caption: "The wrong total, printed last, is in what comes back.", result2: { show: false },
+          result2end: { show: true }, active: [] },
       ],
     },
     {
       name: "Saved whole",
       frames: [
-        { caption: "The example saves all 2,000,000 bytes in a file, and the cut names it.", saved: { show: true },
+        { caption: "All 2,000,000 bytes are saved in the file the marker names.", saved: { show: true },
           active: [] },
-        { caption: "The model searches that file for a row from the middle.", result2: { show: false },
+        { caption: "The model searches that file for a row from the middle.", result2end: { show: false },
           ask5: { show: true }, active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
         { caption: "The log is in the workspace, so grep in the sandbox can read it.", ask5: { at: inProc },
           active: ["start"] },
@@ -3326,7 +3339,8 @@ const checkpoints = {
           active: ["write"] },
         { caption: "Edit 2 breaks the export, and the tests fail.", tag: "problem", ask2: { show: false }, edit1: { show: false },
           edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
-        { caption: "The copy is still the file as checkpoint 1 found it.", active: [], about: ["store"] },
+        // The copy is the way back, so the Fix tag stands from here.
+        { caption: "The copy is still the file as checkpoint 1 found it.", tag: "fix", active: [], about: ["store"] },
       ],
     },
     {
