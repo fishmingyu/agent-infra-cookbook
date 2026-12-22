@@ -11,6 +11,7 @@ import { leadSections, map } from "../book/learn/lead-ins.mjs";
 import { cellsFocus, clockFocus, leastUnit } from "../book/learn/lesson-diagrams.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 import { everySetting, namedInBar, unnamedInBar } from "../book/learn/player.mjs";
+import { emphasis } from "../book/learn/text.mjs";
 import { LEAST_ZOOM, PHONE_QUERY, stageZoom } from "../book/learn/timeline.mjs";
 
 const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
@@ -238,9 +239,10 @@ test("code in a lesson's words is set alike everywhere: in its notes, its resour
   assert.match(rule(read("lesson-resources.css"),
     ":is(.resource-terms, .resource-table, .resource-part p, .resource-note, .resource-context > p) code"), inline);
   assert.match(rule(read("lead-ins.css"), ".lead-text code, .lead-note code, .sf-table code"), inline);
-  // Evaluation's lost connection names the report's mark as code, which these rules set.
+  // Evaluation's lost connection, a note under its idea, names the report's mark as code, which these rules set.
   const lesson = (id) => course.lessons.find((item) => item.id === id);
-  assert.match(lessonResourcesMarkup(lesson("eval")), /<dd>[^<]*(?:<[^>]+>[^<]*)*the report prints a hyphen, <code>-<\/code>/);
+  const lost = lesson("eval").concepts.find((item) => item.title === "A lost connection");
+  assert.match(emphasis(lost.text), /the report prints a hyphen, <code>-<\/code>/);
 });
 
 test("a system outside the runtime is sunken in light and a step over the card in dark", () => {

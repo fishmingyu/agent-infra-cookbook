@@ -19,7 +19,7 @@ export const REQUESTS = {
   independent: [[255, 39], [255, 39], [255, 49], [255, 50], [255, 39], [255, 49], [255, 39], [255, 39], [255, 49],
     [255, 39], [255, 50], [255, 48], [255, 49], [255, 49], [255, 39], [255, 49], [255, 49], [255, 48], [255, 49]],
 };
-// The evolution's children, as the example prints them: parent, rule, and what the grader said.
+// The evolution's candidates (the code's children), as the example prints them: parent, rule, and what the grader said.
 export const CHILDREN = [
   { id: "c1", from: "c0", rule: "best fit", kept: "92.6%" },
   { id: "c2", from: "c0", rule: "worst fit", kept: "85.8%" },
@@ -49,7 +49,7 @@ function evolveFilm({ search = "evolution" } = {}) {
     spent += sent + diff;
   };
 
-  f.phase("The seed", "The seed is graded like every child: first fit uses 420 uploads for a bound of 388.");
+  f.phase("The seed", "The seed is graded like every candidate: first fit uses 420 uploads for a bound of 388.");
   f.event("you", "Pack July’s scans into as few 10 MB uploads as possible.", "The program’s rule decides which open upload each scan goes to.", { seen: true });
   f.event("tool", "c0 in the sandbox: valid, then 92.4%", "Three small instances, then eight. The grader counts the uploads from what c0 printed.", {
     ...call("run_command"), line: 4,

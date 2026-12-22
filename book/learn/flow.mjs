@@ -2564,12 +2564,12 @@ const budget = {
         { caption: "So the 360 shown as available may already be spent.", metrics: { free: ["360", "warn"] } },
         { caption: "The parent asks for 120, which would fit, and is refused.", again: { show: true } },
         { again: { at: ledgerRow(5) }, active: ["p-record"] },
-        { caption: "Nothing is admitted until someone settles the unknown cost.", again: { show: false },
+        { caption: "Nothing is admitted until the host settles the unknown cost.", again: { show: false },
           frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
       ],
     },
     {
-      name: "Settle by hand",
+      name: "The host settles",
       tag: "fix",
       frames: [
         { caption: "The host reads the provider’s records: the stream cost 40.", frozen: { show: false },
@@ -3392,8 +3392,9 @@ const optimizeScene = {
         { caption: "The held-out split fell, so candidate 2 is rejected.", p4: { is: NO } },
         { caption: "It is still written to the lineage, as rejected.", l2: { show: true, is: NO }, active: ["write"],
           metrics: { lineage: "3 lines" } },
-        { caption: "Candidate 1 is returned, and the example makes it the agent’s prompt.", p4: { show: false },
-          active: [], metrics: { prompt: ["candidate 1", "ok"] } },
+        { caption: "Candidate 1 is returned with its scores, and the example makes it the agent’s prompt.",
+          p4: { show: false }, p3: { is: OK }, ...searchRun(OK, OK, NO), ...heldRun(OK, OK), active: [],
+          metrics: { prompt: ["candidate 1", "ok"], search: "0.67", held: "1.00" } },
       ],
     },
   ],
@@ -3490,7 +3491,7 @@ const experienceScene = {
     {
       name: "Approve",
       frames: [
-        { caption: "No held-out task did worse, so the reviewer is asked to approve the call.", ask: { show: true },
+        { caption: "No held-out task did worse, so the reviewer is asked to approve admit_skill.", ask: { show: true },
           active: ["ask"], gate: "admit" },
         { caption: "The reviewer reads the skill’s text and approves.", ask: { show: false },
           say: { show: true, is: "is-yes" }, active: ["answer"] },
@@ -3634,7 +3635,8 @@ const finalState = {
     {
       name: "Check",
       frames: [
-        { caption: "Both receipts over 100 moved, and the other two stayed.", active: [], c1: { show: true, is: OK },
+        { caption: "The grader checks the JSON: both receipts over 100 moved, the other two stayed.", active: [],
+          c1: { show: true, is: OK },
           c2: { show: true, is: OK }, metrics: { checks: "2 of 4" } },
         { caption: "The report is unchanged and no other file appeared: the trial passes.", c3: { show: true, is: OK },
           c4: { show: true, is: OK }, metrics: { checks: ["4 of 4", "ok"], result: ["passed", "ok"] } },

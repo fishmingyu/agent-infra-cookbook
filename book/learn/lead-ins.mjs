@@ -1030,10 +1030,32 @@ const LEAD = {
         sub: "A trial passes when every check is met",
         text: "The **grader** sets the JSON against the folder the drawn amounts call for, one **check** at a "
           + "time: what moved, what stayed, the report, nothing else.",
-        note: "OSWorld, which grades a computer the same way, calls the two its getter and its evaluator.",
+        note: "In the example the grader is the function `checkpoints`. OSWorld, which grades a computer the same way, "
+          + "has a getter too and calls its grader the evaluator.",
       },
     ],
+    // At its end, after its idea: three questions to ask of any headline score, each answered first by this page's
+    // own numbers, then as the sources report it. The chapter keeps the rest.
     end: [
+      {
+        title: "Before you trust a headline score",
+        sub: "Three questions, answered first by this page’s numbers",
+        text: "A headline score hides **how it was counted**. Ask how many trials it rests on, whether it counts checks "
+          + "met or trials passed, and whether every try must pass.",
+        figure: table(["Ask", "Why", "As the sources report it"],
+          ["How many trials, and what interval?",
+            "Count each task once: six of six passed on two tasks, 34%–100% by task, 61%–100% if trials were "
+              + "independent.",
+            "Standard error about 0.11: 8 tasks × 3 rollouts, mean 0.46, clustered by task (Hugging Face)."],
+          ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
+            "44.33% binary, 77.67% partial: Claude Opus 5, top of Snorkel’s OSWorld 2.0 board."],
+          ["pass@1 or pass^k?",
+            "pass^k needs all k: replaying trial 1 passes 67%, and never three in a row on over-100.",
+            "Introduced by τ-bench, to measure reliability over multiple trials."]),
+        note: "Sources: [Hugging Face](https://huggingface.co/blog/agentic-evals), "
+          + "[Snorkel’s OSWorld 2.0 board](https://snorkel.ai/leaderboard/os-world-2-0/) and "
+          + "[τ-bench](https://arxiv.org/abs/2406.12045).",
+      },
       {
         title: "Benchmarks graded by final state",
         sub: "Three of them, as their sources report them",
@@ -1066,8 +1088,8 @@ const LEAD = {
       {
         title: "The task and its score",
         sub: "July’s receipt scans in as few 10 MB uploads as possible",
-        text: "The program puts each scan into an upload that holds at most 10 MB. Its **score** is the **lower bound**, "
-          + "the total size over 10 MB rounded up, divided by the uploads it used.",
+        text: "The program puts each scan into an upload of at most 10 MB. Its **score** is the **lower bound**, the "
+          + "total size divided by 10 MB and rounded up, divided by the uploads it used.",
         figure: table(["For 8 instances of 120 scans", "Uploads", "Score"],
           ["The lower bound: no packing uses fewer", "388", "100%"],
           ["First fit, the seed", "420", "388 ÷ 420 = 92.4%"]),
@@ -1091,16 +1113,16 @@ const LEAD = {
         figure: table(["AlphaEvolve’s part", "In this runtime"],
           ["Prompt sampler", "`prompt(parents)` builds each request: the parents drawn from the database, with their "
             + "scores and what their runs printed"],
-          ["LLMs", "`propose` writes one child, a SEARCH/REPLACE diff to the first parent’s evolve block"],
+          ["LLMs", "`propose` writes one candidate, a SEARCH/REPLACE diff to the first parent’s evolve block"],
           ["Evaluators", "`Evaluator` and its stages run and grade it in a sandbox, stage by stage, out of the "
             + "program’s reach"],
-          ["Program database", "`Archive`, or `Elites`, keeps the parents: `Archive` every child the grader kept, "
+          ["Program database", "`Archive`, or `Elites`, keeps the parents: `Archive` every candidate the grader kept, "
             + "AlphaEvolve’s the best of each kind"]),
       },
     ],
   },
-  // An Agent That Edits Itself names the tool that changes, what scores it and the generations its children run in,
-  // before its first diff. examples/63_self_edit.py gives each generation 1,500 tokens.
+  // An Agent That Edits Itself names the tool that changes, what scores it and the rounds its candidates run in,
+  // before its first diff. examples/63_self_edit.py gives each round, which it prints as a generation, 1,500 tokens.
   "self-edit": {
     before: [
       {
@@ -1110,10 +1132,11 @@ const LEAD = {
           + "**score** is how many of the grader’s 10 lines it reads right, 4 for the seed.",
       },
       {
-        title: "Children, in three generations",
-        sub: "The figure plays them a generation at a time",
-        text: "A **child** is a new version of the tool, one model request’s diff to a copy of its parent. The search "
-          + "runs **three generations** of children, each with 1,500 tokens to spend.",
+        title: "Candidates, in three rounds",
+        sub: "The figure plays them a round at a time",
+        text: "A **candidate** is a new version of the tool, one model request’s diff to a copy of its parent. The "
+          + "search runs **three rounds** of 1,500 tokens each.",
+        note: "The code calls a candidate a child, and the example prints each round as a generation.",
       },
     ],
     // At its end, after its idea: what the published claims of recursive self-improvement rest on.
@@ -1145,6 +1168,31 @@ const LEAD = {
       },
     ],
   },
+  // Optimize the Prompt, at its end, after its idea: two other loops that keep a prompt change, set beside this one.
+  optimize: {
+    end: [
+      {
+        title: "How others keep a prompt change",
+        sub: "Two published loops, set beside this one",
+        text: "Claude Code’s skill-creator and OpenAI’s self-evolving agent cookbook also **gate a rewrite on scores**, "
+          + "each with its own rule for what is kept.",
+        figure: table(["", "What changes", "What decides", "What is kept"],
+          ["This runtime", "The system prompt",
+            "Both splits: the search split rises and the held-out split does not fall",
+            "Every candidate, kept or not, in the lineage"],
+          ["Claude Code’s skill-creator", "A skill’s description",
+            "A 60/40 split: each query runs 3 times, for at most 5 rounds",
+            "The best held-out description, chosen by test score to avoid overfitting"],
+          ["OpenAI’s self-evolving agent cookbook", "The agent’s prompt",
+            "Four graders: 75% of them pass, or their mean reaches 0.85, within 3 tries",
+            "Each prompt version: `revert_to_version` rolls back to one"]),
+        note: "Sources: [skill-creator](https://github.com/anthropics/skills/blob/"
+          + "b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md) and [the self-evolving agents "
+          + "cookbook](https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/"
+          + "autonomous_agent_retraining).",
+      },
+    ],
+  },
   // Skills From Experience opens on the reason it gates a draft: SkillsBench found self-written skills made agents
   // worse. The table of what keeps a bad skill out then stands before the figure that plays it.
   experience: {
@@ -1165,8 +1213,8 @@ const LEAD = {
       {
         title: "One run’s budget",
         sub: "The check a run makes before each request",
-        text: "In the Outcomes example, **Budget(1000, reserve_output=32)** is a hook that stops a run before any "
-          + "request that could take it past 1,000 tokens. It counts **that run** alone.",
+        text: "examples/24_trajectory.py installs **Budget(1000, reserve_output=32)**, a hook that stops a run before "
+          + "any request could take it past 1,000 tokens. It counts **that run** alone.",
         figure: table(["Before the second request", "Tokens"],
           ["Reported by the first request, 40 in and 8 out", "48"],
           ["The second request, as the runtime estimates its messages and tools", "about 164"],
@@ -1177,7 +1225,7 @@ const LEAD = {
       },
       {
         title: "One allowance for many runs",
-        sub: "A ledger that no process holds",
+        sub: "One file that every run on the machine opens",
         text: "A **ledger** in a file holds one allowance for a run, its children and their compaction summaries. "
           + "Each request is **reserved** there before it is sent.",
         figure: table(["", "The ledger records", "So that"],

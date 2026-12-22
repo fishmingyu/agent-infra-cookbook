@@ -148,13 +148,12 @@ test("every summary is one plain sentence with its stop, short enough for one li
 // A list of terms is written the same way, each meaning a cell. A table of counts, ranks or rates (Search Indexes',
 // Evaluation's trials, Final State's five agents) is not worded: its bold marks the best value or the verdict.
 const WORDED = {
-  "final-state": ["Before you trust a headline score"],
-  resolved: ["Four agents, two graders"],
+  resolved: ["Two drafts of the task, and two graders", "Four agents, two graders"],
   evolve: ["A loose grader, and the hardened one"],
   isolation: ["What each level shares with the host"],
   subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
-  optimize: ["What may change, and what decides", "How others keep a prompt change"],
+  optimize: ["What may change, and what decides"],
   swarm: ["Subagents or a swarm"],
   retries: ["What the client sends again"],
   durable: ["What each place knows after a crash", "What the next process can do"],
@@ -167,7 +166,7 @@ const WORDED = {
   "always-on": ["What wakes the agent, and what stops it"],
   layers: ["The words of a layer"],
   eval: ["What the scores tell you"],
-  trajectory: ["What counts as a save", "Six trials of one task, told apart by their records"],
+  trajectory: ["What counts as a save, and what is kept", "Six trials of one task, told apart by their records"],
   experience: ["What keeps a bad skill out"],
 };
 

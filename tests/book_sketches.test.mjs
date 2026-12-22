@@ -200,7 +200,7 @@ test("the six turns, what each prompt carried and each harness's cursor are the 
   // The limit holds the earlier turns alone: turn 5 carries three of them under it, and the line that introduces
   // them and the question on top, 471 characters in all. The oldest, turn 1, is the one left out.
   assert.match(lesson("switch").resources[1].text,
-    /the earlier turns a prompt carries may total \*\*400 characters\*\*: whole turns are kept from the newest back/);
+    /the earlier turns a prompt carries may total \*\*400 characters\*\*, besides the line that introduces them and the question: whole turns are kept from the newest back/);
   assert.ok(SWITCH[4].size > 400 && SWITCH[4].carried.length === 3);
   assert.deepEqual(SWITCH[4].cut, [1]);
   // The three prompts drawn are turns 2, 5 and 6, with the words the runtime puts around the turns it carries.
