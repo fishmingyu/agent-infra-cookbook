@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
-import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
+import { flowMarkup, flowMotionPlan, flowStages, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { carryStop } from "../book/learn/flow-motion.mjs";
 import {
@@ -125,7 +125,7 @@ test("a pill opens over its source and lands at its target's edge, beside words,
   assert.ok(meet(pill, target, 6), `${lands}`);
 });
 
-test("a pill by right angles goes round another's place by the gaps, and lands on its target's facing edge", () => {
+test("a pill by right angles goes round another's place by the gaps, and lands inside its target's facing edge", () => {
   const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
   // Its own column on the left, the target in the column on the right, and a third place standing between them.
   const places = [{ left: 0, top: 0, right: 180, bottom: 400 }, { left: 420, top: 0, right: 600, bottom: 400 }];
@@ -134,7 +134,8 @@ test("a pill by right angles goes round another's place by the gaps, and lands o
   const way = routeAround([90, 40], { box: target, edge: "top", ideal: [510, 200], home: 1 }, size,
     { places, others: [wall], bounds });
   assert.deepEqual(way[0], [90, 40]);
-  assert.equal(way.at(-1)[1], 200);
+  // Inside the row, 2px in from its top, never on the seam between it and the row over it.
+  assert.equal(way.at(-1)[1], 200 + size.height / 2 + 2);
   for (let i = 1; i < way.length; i++) {
     const [[x0, y0], [x1, y1]] = [way[i - 1], way[i]];
     assert.ok(x0 === x1 || y0 === y1, `a slanted leg: ${way[i - 1]} → ${way[i]}`);
@@ -147,7 +148,81 @@ test("a pill by right angles goes round another's place by the gaps, and lands o
   const row = { box: { left: 0, top: 100, right: 180, bottom: 120 }, toll: 60 };
   const through = routeAround([90, 40], { box: { left: 0, top: 200, right: 180, bottom: 240 }, edge: "top",
     ideal: [90, 200], home: 0 }, size, { words: [row], places: [places[0]], bounds: { ...bounds, right: 180 } });
-  assert.equal(through.at(-1)[1], 200);
+  assert.equal(through.at(-1)[1], 212);
+});
+
+test("a pill by right angles lands inside its row: the target, or the row round a target too short to hold it", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  // A one-line answer 16px tall in a Reply row 36px tall whose top is the seam under the row over it, as Handoffs'
+  // answer is: it lands inside the Reply row, not across the seam.
+  const reply = { left: 150, top: 207, right: 580, bottom: 223 }, row = { left: 0, top: 200, right: 600, bottom: 236 };
+  const into = routeAround([300, 40], { box: reply, row, edge: "top", ideal: [300, reply.top] }, size, { bounds });
+  assert.equal(into.at(-1)[1], row.top + size.height / 2 + 2);
+  // Where no spot inside the row stands 6px off the words on screen as it lands, and one on its edge does, it lands on
+  // the edge.
+  const under = { left: 0, top: 226, right: 600, bottom: 234 };
+  const edge = routeAround([300, 40], { box: reply, row, edge: "top", ideal: [300, reply.top] }, size,
+    { bounds, lands: [under] });
+  assert.equal(edge.at(-1)[1], reply.top);
+  // It lands in what shows of the scene, where the view glides as the frame begins.
+  const view = { left: 400, top: 0, right: 600, bottom: 400 };
+  const shown = routeAround([500, 380], { box: row, edge: "bottom", ideal: [300, row.bottom], view }, size, { bounds });
+  assert.ok(shown.at(-1)[0] - size.width / 2 >= view.left, JSON.stringify(shown));
+  // From below, as Agent Teams' pills come up from the lane, it lands 2px over the row's bottom.
+  const up = routeAround([300, 380], { box: row, edge: "bottom", ideal: [300, row.bottom] }, size, { bounds });
+  assert.equal(up.at(-1)[1], row.bottom - size.height / 2 - 2);
+  // The page reads that row round a short target for a pill that goes by right angles.
+  assert.match(read("lesson-diagram-motion.mjs"), new RegExp(String.raw`while \(row\.parentElement !== scene && `
+    + String.raw`row\.getBoundingClientRect\(\)\.height < height \+ 4\) row = row\.parentElement;`));
+});
+
+test("a hop too short to be followed as travel opens where the pill lands and fades there, wherever it is", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  const pill = (a, b, start, end) => ({ depart: 0, travel: 812, size, a, b, bounds, lines: [], was: [], changed: [],
+    moments: {}, start, end });
+  // Two rows that touch, one over the other, as Subagents' answer goes from the child's bar into the parent's: the
+  // way inside each is shorter than 40px, so the pill stands at its landing from the start, and no keyframe moves it.
+  const lower = { left: 0, top: 50, right: 300, bottom: 80, width: 300, height: 30 };
+  const upper = { left: 0, top: 20, right: 300, bottom: 50, width: 300, height: 30 };
+  const hop = planTransfer(pill(lower, upper, [150, 62], [150, 38]));
+  assert.equal(hop.length, 2);
+  assert.deepEqual(hop[0], hop[1]);
+  const { keyframes } = flight(hop, bounds, 1);
+  assert.ok(keyframes.every(frame => frame.transform === "translate(-50%, -50%) translate(0px, 0px)"), keyframes);
+  // It still opens from its middle out, holds whole, and fades as it lands.
+  assert.deepEqual(keyframes.map(frame => frame.opacity), [1, 1, 1, 0]);
+  assert.equal(keyframes[0].clipPath, "inset(0 50% round 999px)");
+  // A way of 40px or more travels.
+  const far = { left: 0, top: 120, right: 300, bottom: 150, width: 300, height: 30 };
+  const trip = planTransfer(pill(far, upper, [150, 132], [150, 38]));
+  assert.ok(trip[0][1] - trip.at(-1)[1] >= 40, JSON.stringify(trip));
+  // Every pill the page drew follows the one rule: a way that moves is 40px long or more.
+  for (const scene of recorded.scenes) for (const { points } of scene.pills) {
+    const length = points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i][0], y - points[i][1]), 0);
+    assert.ok(length === 0 || length >= 40, `${scene.lesson} ${scene.width}: ${JSON.stringify(points)}`);
+  }
+});
+
+test("where the view glides as a frame begins, a pill opens and lands in what will show of the scene", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: -300, top: 0, right: 600, bottom: 400 };
+  // A bar whose words the glide pins at the left fade, where they stand over the bar's middle: the pill opens off
+  // them, inside the view, never in the part of the bar the view has scrolled past.
+  const a = { left: -200, top: 200, right: 300, bottom: 250, width: 500, height: 50 };
+  const b = { left: -200, top: 100, right: 300, bottom: 150, width: 500, height: 50 };
+  const words = { box: { left: 40, top: 205, right: 140, bottom: 222 }, cell: "a", node: 1, mine: true, target: false,
+    home: false };
+  const view = { left: 28, top: 0, right: 330, bottom: 400 };
+  const way = planTransfer({ depart: 0, travel: 812, size, a, b, bounds, view, lines: [words], was: [words],
+    changed: [], moments: {}, start: [50, 215], end: [50, 135] });
+  for (const [x] of [way[0], way.at(-1)]) assert.ok(x - size.width / 2 >= view.left, JSON.stringify(way));
+  assert.ok(!meet(pillAt(way[0], size), words.box, 6), JSON.stringify(way));
+  // The page says where each glide goes, a schedule's (follow) and a scene of places' (followCells), and plans its
+  // pills with every box in a block pinned to the view's edge where the glide will leave it.
+  const page = read("lesson-diagrams.mjs");
+  assert.match(page, /if \(!instant\) glideTo = Math\.max\(0, Math\.min\(scroller\.scrollWidth/);
+  assert.match(page, /if \(!instant\) glideTo = target;/);
+  assert.match(page, /mountDiagramMotion\(canvas, cellNodes, settleReducedMotion, ahead\)/);
+  assert.match(read("lesson-diagram-motion.mjs"), /const a = at\(source, anchor\(from, fromAnchor\)\), b = at\(target,/);
 });
 
 test("a pill at rest stands 6px off the words beside it where it can, and picks the side whose way is clear", () => {
@@ -267,7 +342,7 @@ test("a page with a lesson diagram plans a made-up scene in idle time, by the wa
   const [straight, column, lane] = pills.map(planTransfer);
   assert.ok(straight.length > 2, JSON.stringify(straight));
   assert.ok(lane.length > 3, JSON.stringify(lane));
-  assert.deepEqual(column.at(-1), [column.at(-1)[0], pills[1].b.top]);
+  assert.deepEqual(column.at(-1), [column.at(-1)[0], pills[1].b.top + pills[1].size.height / 2 + 2]);
   const player = read("lesson-diagram-motion.mjs");
   assert.match(player, /if \(!reduced\.matches\) rehearse\(\);/);
   assert.match(player, /const idle = globalThis\.requestIdleCallback \?\? /);
@@ -711,6 +786,30 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const batchAt = offsets("memory")[1] - 1;
   const batch = flowMotionPlan("memory", batchAt - 1, batchAt);
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
+});
+
+test("what lands beside a part's name stands 6px clear of it: the revision Bo reads, under his name", () => {
+  // A part's name stands 6px under its top on its mark's 24px tile, and a pill is 26px tall (book_flow_holders): the
+  // revision the Board hands Bo rests 7px under the tile and 8px over the draft he kept, so it stands 6px off his name
+  // on the page as on a phone.
+  const figure = flowMarkup("coordination").replace(/\s+/g, " ");
+  const top = Number(figure.match(/data-part="bo"[^>]*?style="left:\d+px;top:(\d+)px/)[1]);
+  const states = flowStages("coordination").flatMap((stage, s) =>
+    [...Array(stage.frames).keys()].map(frame => flowState("coordination", s, frame)));
+  const answered = states.find(state => state.active.includes("bo-back") && state.things.latest.show);
+  const [, y] = answered.things.latest.at, [, draft] = answered.things.boDraft.at;
+  assert.ok(y - 13 >= top + 6 + 24 + 6, `${y - 13 - (top + 30)}px under Bo's name`);
+  assert.ok(draft - 13 - (y + 13) >= 6, `${draft - 13 - (y + 13)}px over the draft`);
+});
+
+test("Planning's comparison keeps its name and status still while its detail comes and goes", () => {
+  // The name and the status stand at the top of the box and the detail under them, so a refusal fading out is never
+  // laid under the name re-centering over it; the box holds a refusal on two lines, as on a phone.
+  assert.match(rule(".plan-comparison"), /align-content: start;/);
+  assert.match(rule(".plan-comparison .diagram-detail"), /order: 1;/);
+  const markup = lessonDiagramMarkup("planning");
+  const compare = markup.slice(markup.indexOf('data-cell="compare"'));
+  assert.ok(compare.indexOf("diagram-name") < compare.indexOf("diagram-status"));
 });
 
 test("a flow figure's thing carried into a part goes as far as the part's edge and fades there", () => {
