@@ -746,7 +746,7 @@ const LEAD = {
       {
         title: "Permissions",
         sub: "What a run may do, set by the app",
-        text: "The app keeps a rule for each user, naming the tools they may call and checking each call’s arguments. A run’s **permissions** are the rule of **the user it is for**.",
+        text: "The app keeps a rule for each user, such as Ada, naming the tools they may call and checking each call’s arguments. A run’s **permissions** are the rule of **its user**.",
         figure: table(["", "Approval", "Permissions"],
           ["Who decides", "the user, reading the call", "the app’s rule for the run’s user"],
           ["When", "as a call arrives, if its tool asks", "on every call, before approval"]),
@@ -758,7 +758,7 @@ const LEAD = {
       {
         title: "Sandbox",
         sub: "A boundary around the running command",
-        text: "Approval and permissions read the call. A **sandbox** bounds the command as it runs, kept by the operating system through **bubblewrap** (Linux), **Seatbelt** (macOS) or **Docker**.",
+        text: "Approval and permissions read the call. A **sandbox** bounds the command as it runs; the operating system enforces it, through **bubblewrap** (Linux), **Seatbelt** (macOS) or **Docker**.",
       },
       {
         // command_tool in agent/tools/shell/command.py: needs_approval = not sandbox.isolated or policy.network.
@@ -774,7 +774,7 @@ const LEAD = {
         sub: "Hooks and permissions check first, approval next, the sandbox last",
         text: "They differ in **who decides** and **what they look at**.",
         figure: table(["", "Decided by", "When", "Looks at"],
-          ["Hook", "your code", "before a call, and on its result after", "the call and its result"],
+          ["Hook", "your code", "before a call; after it, it can change the result", "the call and its result"],
           ["Permissions", "the app’s rule", "before a call starts", "the call’s arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
@@ -794,7 +794,8 @@ const LEAD = {
         text: "A sandbox shares part of **the machine** it runs on, often its **kernel**, which answers each **system call**: a program’s request to read a file or open a connection.",
       },
       {
-        title: "Four levels, each sharing less",
+        title: "Four levels on your machine",
+        sub: "Each shares less with it than the one before",
         text: "A **process sandbox** and a **container** share the machine’s kernel. A **user-space kernel**, gVisor, answers system calls itself.",
       },
       // The fourth level, and the one word the figure's microVM column and the table lean on.
@@ -969,7 +970,7 @@ const LEAD = {
       {
         title: "Agent2Agent",
         sub: "One agent hands a task to another over HTTP",
-        text: "**A2A** (Agent2Agent) is an open protocol for one agent to hand a task to another over HTTP. Each agent publishes an **agent card** saying what it does and where to send tasks.",
+        text: "**A2A** (Agent2Agent) is an open protocol for that. Each agent publishes an **agent card** saying what it does and where to send tasks.",
       },
       {
         // The two sides the figure names, by the classes of agent/ext/agents/a2a.py that are them.

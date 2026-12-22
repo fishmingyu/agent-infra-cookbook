@@ -87,9 +87,8 @@ test("cause before effect: a transfer leaves once its source has changed and lan
   assert.ok(moves > 25, moves);
 });
 
-test("what a pill causes besides its target waits for it: Swarm's parent, MCP's cached list, A2A's spawn", () => {
+test("what a pill causes besides its target waits for it: Swarm's parent, A2A's spawn", () => {
   for (const [id, caption, key] of [["swarm", "Every clerk has stopped", "parent-wait"],
-    ["mcp-loading", "The model calls **find_receipt(41)**", "lazy-cached"],
     ["remote-agents", "The A2A client sends the parent’s question", "parent-spawn"],
     ["remote-agents", "The A2A client sends the parent’s question", "parent-wait"]]) {
     const step = steps.find(each => each.id === id && each.after.caption.startsWith(caption));

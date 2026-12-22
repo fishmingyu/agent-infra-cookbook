@@ -155,6 +155,8 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
   const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
   assert.deepEqual(requests.map(({ id }) => states[woken - 1].cells[id].tone !== "idle"), [true, true, false]);
   assert.deepEqual(states[woken].transfers.map(({ from, to }) => [from, to]), [["request-2", "lazy-start"]]);
+  // The wake shows only on the bar where archive starts: the cached list, at 0, still names what it offered.
+  assert.ok(states.every((state) => state.cells["lazy-cached"].status === archived.join(", ")));
   // Each choice is a group of eager rows over a lazy one; the start group has a row for each server the example
   // starts at startup.
   const { rows, groups } = lessonDiagrams["mcp-loading"];
@@ -248,10 +250,14 @@ test("Tool Search: the figure holds, offers, finds and calls what examples/69_to
       ?? key.replace(/_offered$/, ""));
   assert.deepEqual(rows, offered);
   // The caption names the three by the names the example prints, the search tool too, and says the first is one of
-  // the hundred the runtime holds, as the figure's count of definitions read says.
+  // the hundred the runtime holds. The figure counts its definition as read only once the model answers that
+  // request, and the three found once it answers the next.
   assert.equal(state.caption, `The request offers ${offered[0]}, one of the hundred, and ${offered.slice(1, -1).join(", ")} `
     + `and ${offered.at(-1)}, which reach the rest.`);
-  assert.equal(state.metrics.offered[0], `1 of ${total}`);
+  assert.equal(state.metrics.offered[0], `0 of ${total}`);
+  assert.equal(flowState("discovery", 1, 0).metrics.offered[0], `1 of ${total}`);
+  assert.equal(flowState("discovery", 1, 3).metrics.offered[0], `1 of ${total}`);
+  assert.equal(flowState("discovery", 2, 1).metrics.offered[0], `${1 + found.length} of ${total}`);
   // The two controls are described in the runtime's own words: each row is the start of the description, cut after
   // a sentence or a clause and marked so.
   const controls = JSON.parse(pythonCode("import json; from agent.ext.scale.skills import CALL_TOOL, Catalog; " +

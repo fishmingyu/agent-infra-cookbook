@@ -402,10 +402,11 @@ test("the hooks figure sets three places side by side, and shows what the hook d
     assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
   assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
   // A place is on one line, which is marked for as long as the place is shown; the hook acts only as itself, and
-  // between the two requests of the first place the Model Client answers, once.
+  // between the two requests of the first place the Model Client is lit twice: as it sends the request, and as the
+  // model answers.
   assert.deepEqual(stages.map((_, n) => [...new Set(frames(n).flatMap((state) => state.active))]),
     [["request"], ["call"], ["result"]]);
-  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "hooks"]);
+  assert.deepEqual(frames(0).map((state) => state.gate).filter(Boolean), ["hooks", "model", "model", "hooks"]);
   for (const n of [1, 2]) assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], ["hooks"]);
 
   // Before a request: the line is added at the gate, and a later request leaves the loop without it and gets it again.
@@ -413,7 +414,9 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.deepEqual(requests.filter(([gate]) => gate === "hooks"), [["hooks", "has-line"], ["hooks", "is-second has-line"]]);
   assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
   // The model's answer is what the second request carries back: the reply's two calls and their results.
-  const answered = frames(0).find((state) => state.gate === "model");
+  const [sent, answered] = frames(0).filter((state) => state.gate === "model");
+  assert.equal(sent.caption, "Model Client sends it, and the model reads the added line.");
+  assert.ok(!sent.things.request.show, "the request is inside Model Client, which lights in its place");
   assert.equal(answered.caption, "The model replies with two tool calls.");
   assert.deepEqual(answered.things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const later = flowMarkup("hooks").match(/<span class="flow-row flow-later">(.*?)<\/span><\/div>/s)[1];
@@ -513,9 +516,10 @@ test("the approval figure refuses one command, lets one through, and shows what 
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
   // Why this call is put to the user: no sandbox confines the command, so run_command asks about every call. The
-  // sandbox is two lessons on, so the sentence says a later lesson adds it.
+  // sandbox is two lessons on, so the sentence says none bounds it yet.
   assert.ok(refuse.some((state) => state.things.rejected.show));
-  assert.ok(refuse.some((state) => /^Without the sandbox a later lesson adds, run_command asks each time\./.test(state.caption)));
+  assert.ok(refuse.some((state) =>
+    /^run_command asks about every call here: no sandbox bounds it yet\./.test(state.caption)));
   // The rejection goes back into the Loop and stays there, in sight, as the model is told.
   const told = refuse.at(-1).things.rejected, loop = box("loop");
   assert.ok(told.show && told.at[0] > loop[0] && told.at[0] < loop[0] + loop[2], "the Loop holds the rejection");
@@ -599,7 +603,8 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   assert.equal(frames(1)[renamed].things.call.at[0], 629);
   assert.equal(frames(1)[renamed - 1].things.call.at[0], 629);
   assert.match(frames(1)[renamed].caption, /the server knows it as word_count/);
-  assert.deepEqual(xs(frames(1), "result"), [789, 629, 186]);
+  // The count comes back the same way and rests in the Loop, which now has it.
+  assert.deepEqual(xs(frames(1), "result"), [789, 629, 186, 79]);
   // What a server changes later is a sentence after the figure, not a third stage.
   assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
