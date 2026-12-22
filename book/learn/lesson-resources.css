@@ -162,6 +162,13 @@
   gap: 24px;
 }
 .resource-pair .resource-terms dl > div { grid-template-columns: minmax(80px, 34%) minmax(0, 1fr); gap: 20px; }
+/* Beside a table with column names, a list of terms starts at the table's first row: its top rule stands level with
+   the rule under the names, and the two halves' rows start on one line. */
+@container (min-width: 711px) {
+  .resource-pair:has(thead) > .resource-terms .lead-figure {
+    margin-top: calc(var(--text-sm) * 1.55 + 10px); border-top-color: var(--line-strong);
+  }
+}
 .resource-replay > summary { width: fit-content; color: var(--accent-ink); cursor: pointer; }
 .resource-replay[open] > summary { margin-bottom: 12px; }
 

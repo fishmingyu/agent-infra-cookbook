@@ -211,7 +211,6 @@ export function playerMarkup(id, { trace = false } = {}) {
     <div class="player-body">
       <div class="player-log-box">
         <ol class="player-log" data-log tabindex="0" aria-label="Events in this run">${logMarkup(run, at, trace)}</ol>
-        <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
         <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre data-scroll-name="${escape(codeName(spec))}"><code>${codeMarkup(view?.code || run.code)}</code></pre>${sourceLink(spec)}</div>
@@ -372,7 +371,6 @@ export function mountPlayer(root) {
     }
     log.classList.toggle("is-preview", preview);
     log.inert = where.at < 0;
-    el.querySelector(".player-start").hidden = where.at >= 0;
     const current = log.querySelector(`.player-row[data-at="${where.at}"]`);
     // Where the log goes to show the current row, so that the page can follow the row to where it will stand.
     let logBy = 0;

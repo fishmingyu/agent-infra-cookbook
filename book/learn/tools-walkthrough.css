@@ -82,11 +82,12 @@
    A narrow page scrolls the stage sideways rather than shrinking it. */
 .flow { margin-top: 16px; }
 .flow-viewport { overflow-x: auto; padding: 24px 20px; }
-/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it. */
-.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
-.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 28px), transparent); }
+/* A stage that scrolls inside its card, as on a phone, fades at an edge past which there is more of it, over 44px, so
+   a part the edge cuts fades out before its letters do; what a frame acts on stands 48 in (followLeft), clear of it. */
+.flow-viewport[data-more="right"] { mask-image: linear-gradient(to right, black calc(100% - 44px), transparent); }
+.flow-viewport[data-more="left"] { mask-image: linear-gradient(to left, black calc(100% - 44px), transparent); }
 .flow-viewport[data-more="left right"] {
-  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, black 44px, black calc(100% - 44px), transparent);
 }
 .flow-stage { position: relative; margin: 0 auto; }
 .flow-lines { position: absolute; inset: 0; }
@@ -402,9 +403,9 @@
 .flow-part.is-store.is-active .flow-store-shape path { stroke: var(--accent); fill: var(--accent-pale); }
 .flow[data-flow="sessions"] .flow-line { height: 32px; padding: 6px 10px; gap: 12px; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex: 0 0 76px; text-align: center; }
+/* The part a message on its way comes from stands at the message's end, inside it, clear of every part's outline. */
 .flow-origin {
-  display: none; position: absolute; right: calc(100% + 8px); top: 50%;
-  transform: translateY(-50%); text-align: right; white-space: nowrap;
+  display: none; order: 1; margin-left: auto; padding-left: 8px; white-space: nowrap;
   font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink);
 }
 .is-response .flow-origin { display: block; }
@@ -682,7 +683,7 @@
 /* Its left edge holds those names, so only its right edge fades. */
 .flow-viewport:has(.flow-part.is-side)[data-more="left"] { mask-image: none; }
 .flow-viewport:has(.flow-part.is-side)[data-more="left right"] {
-  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 44px), transparent);
 }
 .flow-part.is-side:not([class*="c-"]) ~ .flow-part.is-side::before {
   content: ""; position: absolute; inset: -15px 0 auto; border-top: 1px solid var(--line);
