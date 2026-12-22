@@ -266,7 +266,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
-  assert.equal(run.at(-1).caption, "The other 96 tools were never sent.");
+  assert.equal(run.at(-1).caption, "The model read 4 of the 100 definitions, run_command and the three found; 96 were never sent.");
   // The figure ends in the rows of its lists, so a line stands over the step's sentence.
   assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });
@@ -276,7 +276,7 @@ test("a line's name stands clear of anything resting on the line: above it, or b
   const names = Object.fromEntries([...markup.matchAll(
     /class="flow-wire-name( is-below)?" data-wire="([^"]+)"[^>]*style="left:[\d.]+px;top:([\d.]+)px">/g)]
     .map(([, below, wire, top]) => [wire, { below: Boolean(below), top: Number(top) }]));
-  // Lea's submit line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's answer (y 250) is the
+  // Lea's call line (y 72) is the upper of its pair; the line back (y 104) is unnamed. Bo's answer (y 250) is the
   // lower of a pair, so its name stands under it. A pill is about 27px high, so 15px clears half of it.
   assert.deepEqual(names["lea-submit"], { below: false, top: 72 - 15 });
   assert.deepEqual(names["bo-submit"], { below: false, top: 218 - 15 });

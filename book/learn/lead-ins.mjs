@@ -762,6 +762,11 @@ const LEAD = {
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
       },
+      // After the table, a limit of the sandbox the figure does not draw: where a command's temporary files go.
+      {
+        title: "Temporary files still land",
+        text: "bubblewrap gives each command a **fresh /tmp**, and Docker the container’s own. Seatbelt lets it write the machine’s **/tmp and $TMPDIR**, where macOS tools keep files.",
+      },
     ],
   },
   // What a system call is, and the four levels the figure sets side by side, each said before it plays; the fifth,
@@ -773,7 +778,11 @@ const LEAD = {
       },
       {
         title: "Four levels, each sharing less",
-        text: "A **process sandbox** and a **container** share the machine’s kernel. A **user-space kernel**, gVisor, answers system calls itself; a **microVM**, a virtual machine, has its own kernel.",
+        text: "A **process sandbox** and a **container** share the machine’s kernel. A **user-space kernel**, gVisor, answers system calls itself.",
+      },
+      // The fourth level, and the one word the figure's microVM column and the table lean on.
+      {
+        text: "A **microVM** is a small virtual machine with its own kernel; it shares only the **hypervisor**, the layer that runs it.",
       },
     ],
   },
@@ -862,10 +871,11 @@ const LEAD = {
           ["Where it runs", "in the agent’s process", "a V8 isolate in a Worker", "Anthropic’s container"],
           ["What comes back", "the result and the call count", "what the code logs", "what the code prints"],
           ["When a call fails", "earlier calls stand", "they stand, unless rolled back", "they stand"]),
-        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024. With programmatic tool calling, "
-          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) measured complex research tasks falling "
-          + "from 43,588 tokens to 27,297; with Code Mode, [Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) offers "
-          + "its whole API, over 2,500 endpoints, in about 1,000 tokens instead of 1.17 million. "
+        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024. "
+          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) measured complex research tasks with "
+          + "programmatic tool calling: 27,297 tokens, down from 43,588. "
+          + "[Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) offers its whole API, over 2,500 endpoints, "
+          + "through Code Mode in about 1,000 tokens, against 1.17 million without it. "
           + "The chapter, under Go deeper, compares the three in full.",
       },
     ],
@@ -943,6 +953,11 @@ const LEAD = {
         title: "Agent2Agent",
         sub: "One agent hands a task to another over HTTP",
         text: "**A2A** (Agent2Agent) is an open protocol for one agent to hand a task to another over HTTP. Each agent publishes an **agent card** saying what it does and where to send tasks.",
+      },
+      {
+        // The two sides the figure names, by the classes of agent/ext/agents/a2a.py that are them.
+        title: "One class on each side",
+        text: "Here the **A2A client** is `RemoteAgent`, which the parent spawns like any child, and the **A2A server** is `A2AServer`, which serves the policy agent.",
       },
     ],
   },

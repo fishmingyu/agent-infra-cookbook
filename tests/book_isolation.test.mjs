@@ -56,7 +56,8 @@ test("the proxy checks the host and adds no key: the headers it adds close the c
   assert.match(proxy, /if not domain_allowed\(host, self\.domains\):\n\s+return _reply\(client, 403/);
   const added = [...proxy.matchAll(/b"([A-Z][\w-]+): /g)].map(([, header]) => header);
   assert.deepEqual([...new Set(added)], ["Connection", "Proxy-Authorization"]);
-  assert.ok(lesson.concepts.some((concept) => /decrypt the request/.test(concept.text) && /which this one does not/.test(concept.text)));
+  assert.ok(lesson.concepts.some((concept) => /decrypt the request/.test(concept.text)
+    && /This runtime’s proxy \*\*does not decrypt\*\*, so over HTTPS it cannot add a key\./.test(concept.text)));
 });
 
 test("bubblewrap leaves the host's files readable and filters hosts; this Docker sees only its image and has no allowlist", () => {

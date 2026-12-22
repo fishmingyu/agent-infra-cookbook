@@ -239,7 +239,7 @@ export const lessonDiagrams = {
   // parent's own work, always stands in the parent's lane. tests/book_multi_agent_examples.test.mjs runs both examples
   // and compares.
   subagents: {
-    title: "Compare Two Licenses, One Child at a Time or Two at Once",
+    title: "Two Licenses, One Child or Two at Once, Then Children Left to Run",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
     footRule: true,
     frameMs: 1750,
@@ -570,14 +570,14 @@ export const lessonDiagrams = {
           lead: state("Running", "active", "create_task × 3"), "lead-task": shown(),
           t1: state("Pending", "quiet", "no owner"), t2: state("Pending", "quiet", "no owner"),
           t3: state("Pending", "quiet", "no owner"),
-        }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] })),
-      stage("Refused",
+        }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] }),
         frame("It adds a checker, then a drafter, each with **a Session of its own**. The checker takes **the run slot**, so the drafter waits.", {
           lead: state("Running", "active", "add_teammate × 2"),
           checker: state("Running", "active", ""), drafter: state("Waiting", "quiet", ""),
           "checker-task": shown(), "drafter-task": shown(),
-        }, { cascade: [["lead"], ["checker", "checker-task"], ["drafter", "drafter-task"]] }),
-        frame("The lead’s run ends there. It **waits for mail**: each teammate’s run that ends reaches it as an idle notice.", {
+        }, { cascade: [["lead"], ["checker", "checker-task"], ["drafter", "drafter-task"]] })),
+      stage("Refused",
+        frame("With its teammates added, the lead’s run ends. It **waits for mail**: each teammate’s run that ends reaches it as an idle notice.", {
           lead: state("Waiting for mail", "quiet", ""),
         }),
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
@@ -610,22 +610,23 @@ export const lessonDiagrams = {
         }, { transfers: [byLane("drafter", "checker-mail", "send_message")], then: ["checker"] }),
         frame("The drafter’s run ends, and it **goes idle**. That frees the slot again, and **the checker takes it** for its second run.", {
           drafter: state("Idle", "quiet", ""), checker: state("Running", "active", ""),
-        }, { cascade: [["drafter"], ["checker"]] }),
-        frame("The drafter’s answer **wakes the lead** the same way, as an idle notice.", {
-          "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""),
+        }, { cascade: [["drafter"], ["checker"]] })),
+      stage("Wake",
+        // The note rises from the mailbox into the Session's last row, just over it: the checker's second run, holding
+        // the slot since the drafter went idle, takes it in before its first request. The lead hears of the drafter's
+        // run as it does: the two go on at once (Team._run sends the idle notice as the slot is handed on).
+        frame("The checker’s second run first takes the message from the mailbox into its Session, as **a notice**.", {
+          "checker-mail": state("", "idle"), "checker-note": state("", "ok"),
+        }, { transfers: [down("checker-mail", "checker-note", "notice")] }),
+        frame("Meanwhile the drafter’s answer **wakes the lead** the same way, as an idle notice.", {
+          "lead-heard-2": state("", "ok"), lead: state("Running", "active", ""), "checker-note": shown(),
         }, { transfers: [byLane("drafter", "lead-heard-2", "idle notice")], then: ["lead-heard-2", "lead"],
           cascade: [["lead-heard-2"], ["lead"]] }),
         frame("The totals have not come, so the lead again answers **“Waiting for the team.”**", {
           "lead-heard-2": shown(), "lead-said-2": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
-        }, { cascade: [["lead-heard-2", "lead-said-2"], ["lead"]] })),
-      stage("Wake",
-        // The note rises from the mailbox into the Session's last row, just over it: the checker's second run, holding
-        // the slot since the drafter went idle, takes it in before its first request.
-        frame("The checker’s second run first takes the message from the mailbox into its Session, as **a notice**.", {
-          "checker-mail": state("", "idle"), "checker-note": state("", "ok"), "lead-said-2": shown(),
-        }, { transfers: [down("checker-mail", "checker-note", "notice")] }),
-        frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
-          checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
+        }, { cascade: [["lead-heard-2", "lead-said-2"], ["lead"]] }),
+        frame("The checker’s Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
+          checker: state("Running", "active", "claim_task T3"), "lead-said-2": shown(),
           t3: state("Running", "active", "checker"),
         }, { transfers: [down("checker", "t3", "claim T3")] })),
       stage("Done",
@@ -677,7 +678,7 @@ export const lessonDiagrams = {
         }, { transfers: [down("triage-transfer_to_policy", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
         // The move waits for the end of the batch: the result returns under triage, and the role changes as the batch
         // is saved.
-        frame("Its result **names the move**, from triage to policy; any other call in the same reply still runs under triage.", {
+        frame("Its result **names the move**, from triage to policy; the move waits until this reply’s calls are done.", {
           "call-1": state("Returned", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"),
         }, { names: ["call-1"] }),
         frame("The reply’s calls and their results are saved as one **batch**, and the state saved with it names **policy**.", {
@@ -996,10 +997,10 @@ export const lessonDiagrams = {
       stage("The Network",
         isolationTry(curl, here, `bubblewrap’s proxy **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
           `**curl** sends what was read to ${ORDER}.`),
-        isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**.",
+        isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**. Whether the post leaves then depends on the network they are given.",
           "**curl** runs under gVisor and in a microVM.")),
       stage("A Way Out",
-        frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: its text leaves in the command’s output.",
+        frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: the command prints it, and the output goes back to the model, which the order can tell to send it on.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),
@@ -1133,7 +1134,7 @@ export const lessonDiagrams = {
           "eager-words": state("Running"), "eager-many": state("Running"),
         }, { time: 2, during: "**Two servers** start." })),
       stage("Tools",
-        frame("You ask **what receipt 41 was**. **Eager tools**: the text server’s two, word_count and shout, are in every request. **Lazy tools**: the other 102 are **not sent**.", {
+        frame("The user asks **what receipt 41 was**. **Eager tools**: the text server’s two, word_count and shout, are in every request. **Lazy tools**: the other 102 are **not sent**.", {
           "eager-tools": state("text: word_count, shout"), "lazy-unsent": state("102 tools", "quiet"), "request-1": state("Sent"),
         }, { time: 2, names: ["eager-tools", "lazy-unsent"] })),
       stage("Search",
@@ -1142,7 +1143,7 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
       stage("The First Call",
-        frame("The model calls **find_receipt(41)**, so archive **starts now**.", {
+        frame("The model calls **find_receipt(41)** through call_tool, so archive **starts now**.", {
           "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
           transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
@@ -1220,7 +1221,7 @@ export const lessonDiagrams = {
           "parent-answer": state("Answered", "ok"),
         }, { time: 7, during: "The parent model **writes its answer**." })),
       stage("Stream",
-        frame(`A second question, “${REMOTE.second}”, goes with SendStreamingMessage: instead of polling, the A2A client **keeps the connection open**.`, {
+        frame(`Then the app itself, not the parent, asks “${REMOTE.second}” with SendStreamingMessage: instead of polling, the A2A client **keeps the connection open**.`, {
           "client-stream": state("Open"), "task-2": state("Submitted"),
         }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
         frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {
