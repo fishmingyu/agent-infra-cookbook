@@ -78,7 +78,7 @@ test("a worker and the one that replaces it share a place, so one of them is dra
     frames(id).forEach((state, n) => {
       const drawn = ["worker-a", "worker-b"].filter((part) => !state.hide.includes(part));
       // In Tracing the place stands empty while the host recovers the input, which no worker runs (R10-E2).
-      const host = id === "tracing" && state.caption.startsWith("The host recovers");
+      const host = id === "tracing" && state.caption.startsWith("The host queues");
       assert.equal(drawn.length, host ? 0 : 1, `${id} frame ${n}: ${drawn.join(", ")}`);
     });
   }
@@ -90,7 +90,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
   const [x, , w] = box(figure, "worker-a");
   for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
-  assert.ok(figure.includes(">Worker A<") && figure.includes(">Worker B<"));
+  assert.ok(figure.includes(">Process A<") && figure.includes(">Process B<"));
   assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
   // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
   assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));
@@ -128,6 +128,16 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
 
+test("the Session gets a call only with its result, which is why the journal is what a new process reads", () => {
+  const terms = lesson("durable").resources.find((block) => block.title === "Where the order is recorded");
+  const [session, journal] = terms.items.map(([, meaning]) => meaning);
+  assert.match(session, /A call enters only with its result, once the batch ends/);
+  assert.match(journal, /Each call is saved before it runs/);
+  const source = readFileSync(new URL("../agent/ext/long_running/durable.py", import.meta.url), "utf8");
+  assert.match(source, /Only complete batches enter conversation history\./);
+  assert.match(source, /reruns only if its tool was replay-safe both at admission and now/);
+});
+
 test("the keyed replay carries the operation ID from attempt 1, as examples/16_durable.py's call does", () => {
   // The example's model calls record_order once, with its key, so the first write stores the order under it.
   const offline = readFileSync(new URL("../examples/_offline.py", import.meta.url), "utf8");
@@ -155,7 +165,7 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
 
 test("a pending decision outlives the worker and binds to the call it is for", () => {
   const run = frames("approvals");
-  const stopped = atEnd("approvals", "Worker stops");
+  const stopped = atEnd("approvals", "Process stops");
   const resumed = atEnd("approvals", "Resume");
   for (const state of [stopped, resumed]) {
     assert.ok(state.things.pending.show && state.things.call.show, state.stage);

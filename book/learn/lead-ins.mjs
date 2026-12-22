@@ -861,19 +861,40 @@ const LEAD = {
       },
     ],
   },
+  // Plans & Verification sets two kinds of plan side by side: first the app's, a list of tool steps fixed before the
+  // run (examples/18_planning.py), then, after its figure, the model's own in plan mode (the terms block before the flow).
+  planning: {
+    before: [
+      {
+        title: "A plan of checked steps",
+        text: "A plan here is a list of **tool steps** fixed by the app, each naming the steps it needs and the "
+          + "**check** its result must pass. The model asks to run a step, or to revise one.",
+      },
+    ],
+  },
+  // Durable Approvals' reviewer, named before the figure that draws her: the call waits for her decision in the journal.
+  approvals: {
+    before: [
+      {
+        title: "A call that waits for a person",
+        sub: "Kim reviews each order before it is recorded",
+        text: "Recording an order needs **Kim’s approval**, which may come after the process that asked **has "
+          + "stopped**. So the call and its pending decision are saved in the run journal.",
+      },
+    ],
+  },
   // An always-on agent as the parts of examples/57: a webhook or a finished child puts an event and the clock ticks,
-  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes to the application. The
+  // AlwaysOn holds what waits and runs one turn at a time, the agent works on one Session, and each turn's answer goes to the app. The
   // parts are those of Anthropic's "Building always-on agents"; the table under the figure says where each is here.
   "always-on": {
     before: [
       {
         title: "What an always-on agent is made of",
-        sub: "Three things wake it, one turn runs, and the answer goes to your app",
-        text: "Nothing runs until something wakes it: a **webhook** or a **finished child** puts an event, or **the "
-          + "clock** reaches the hourly tick. **AlwaysOn** keeps what waits and runs the **agent** one turn at a time on "
-          + "one **Session**. Each turn’s answer goes to **your app** through on_run.",
+        sub: "Three things wake it, one turn runs, and the answer goes to the app",
+        text: "Nothing runs until a **webhook**, a **finished child** or the hourly tick wakes it. Then **AlwaysOn** "
+          + "runs one **turn**, a run of the agent from that wake to its answer, on one Session.",
         figure: map([[0, 1, outside("Webhook, child")], [1, 0, outside("Clock")], [1, 1, part("interface", "AlwaysOn")],
-          [2, 0, outside("Your app")], [2, 1, part("loop", "Agent")], [3, 1, part("session", "Session")]],
+          [2, 0, outside("App")], [2, 1, part("loop", "Agent")], [3, 1, part("session", "Session")]],
         [{ from: [0, 1], to: [1, 1], there: "put()" }, { from: [1, 0], to: [1, 1], there: "tick, hourly" },
           { from: [1, 1], to: [2, 1], there: "one turn" }, { from: [2, 1], to: [3, 1], there: "wake notices", back: "history" },
           { from: [2, 1], to: [2, 0], there: "answer, on_run" }], { gap: 96 }),
@@ -940,13 +961,13 @@ const LEAD = {
     ],
   },
   // A run's audit and request records stay in its process. A span is saved first, under the span it runs in, so
-  // a child in another process, or a worker after a crash, still finds where its work belongs.
+  // a child in another process, or a process started again after a crash, still finds where its work belongs.
   tracing: {
     before: [
       {
         title: "Records in one process",
         sub: "What a run keeps about itself",
-        text: "A run’s audit and request records describe **one process**. A child in another process, or a worker after a crash, has **no memory** of its caller.",
+        text: "A run’s records describe **one process**. A child run in another process, or a process started again after a crash, has **no memory** of who called it.",
       },
       {
         title: "Span",
@@ -958,9 +979,18 @@ const LEAD = {
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
-        // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills a worker.
-        note: "The example plays the figure’s first two stages, **Save first** and **Attempts**. tests/test_tracing.py kills a worker mid-run, and the host marks the spans it left open interrupted.",
       },
+      // The figure's host recovers the child's input before a new process runs it: both words are said here first.
+      {
+        title: "The host and a child’s input",
+        sub: "Who decides that stopped work runs again",
+        text: "The **host** is the process that schedules children: it keeps each child’s **input**, the task it was sent, and after a crash decides whether that input runs again.",
+      },
+    ],
+    after: [
+      // examples/36_tracing.py prints one activation, which ends ok; tests/test_tracing.py kills the process running
+      // the child, and the host marks the spans it left open interrupted.
+      { text: "The example plays the figure’s first two stages, **Save first** and **Attempts**. The crash comes from tests/test_tracing.py, which kills a process mid-run." },
     ],
   },
   // A tool result stays in the conversation, so what a coding agent reads and writes is sent again with every
@@ -970,7 +1000,7 @@ const LEAD = {
       {
         title: "A file in every request",
         sub: "What reading or writing a 400-line file costs",
-        text: "A tool result stays in the conversation, so it goes with **every later request**. A whole file read once is sent again on each turn.",
+        text: "A tool result stays in the conversation, so it goes with **every later request**. A whole file read once is sent again each time.",
         figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
           { window: false, note: "10,200 tokens" }],
           ["Then write it all back", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"],
@@ -1026,7 +1056,7 @@ const LEAD = {
     after: [
       // examples/50_workspace.py's default is --sandbox auto: bubblewrap or Seatbelt, else none, where its approve
       // callback lets the test command alone run and nothing enforces the read-only policy.
-      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without either it runs them **as they are**, and the test command it approves could write any file." },
+      { text: "The example runs the tests **read-only** in bubblewrap or Seatbelt. Without either they run **as they are**, and the one command you approve could write any file." },
     ],
   },
   commands: {
@@ -1050,16 +1080,27 @@ const LEAD = {
     before: [
       {
         title: "A way back for files",
-        text: "A fork starts again from an earlier message. A **checkpoint** keeps each file as it was when a message arrived, so its **changes can be undone**.",
+        text: "A fork goes back in the conversation; a **checkpoint** goes back in the files. It opens when your message arrives and saves each file **before its first change**, as it was then.",
       },
     ],
     after: [
       // What examples/50_workspace.py prints, and the test that makes the figure's second edit and new file.
-      { text: "The example saves **report_export.py** before its one edit and puts it back. tests/test_checkpoints.py makes the figure’s second edit and its new file." },
+      { text: "The example saves **report_export.py** before its one edit and puts it back. The figure’s second edit and notes.md are those of tests/test_checkpoints.py." },
       {
         title: "Only what the file tools change",
         sub: "What a checkpoint does not see",
         text: "A file that only a **command** or **you** changed is not saved. A restore leaves it as it is.",
+      },
+    ],
+  },
+  // Workspace Layers opens on what examples/59_workspace_layers.py's second run leaves: the fix in a copy, the
+  // workspace's report as it was, and the diff its reviewer reads first, who is named here before the specimen does.
+  layers: {
+    before: [
+      {
+        title: "A change that waits for review",
+        text: "The report’s total leaves out Lena’s 310, and **edit_file** wrote the fix to a copy outside the "
+          + "workspace. Kim, who reviews the repository’s changes, reads **the diff** first.",
       },
     ],
   },

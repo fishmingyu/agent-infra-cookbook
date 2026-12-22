@@ -184,7 +184,7 @@ messages in Context and in Session. And where a lesson is
 about a failure and what prevents it, the failure is played first, tagged
 *Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
 repeats a write without a key and then with one, Durable approvals stops a
-worker while a review is open, and Agent coordination refuses a draft from an
+process while a review is open, and Agent coordination refuses a draft from an
 older revision before Bo starts again. The rest play the mechanism working as
 designed. Its isometric drawing, its narration beside every step and its single
 form for every lesson are left out: the book is flat, its figures carry no
@@ -193,7 +193,7 @@ to scale says more than any architecture.
 
 A figure about who holds state draws each holder where it stands. A process is
 a dashed outline with what runs in it inside: the app in Sessions, the agent and
-the server in Model Context Protocol, and the worker in Durable execution and
+the server in Model Context Protocol, and the process that runs the Loop and Tools in Durable execution and
 Durable approvals. A store or a system outside the runtime stands outside it.
 Outcomes has no outline: a trial and its grader run in the caller's process. When the process exits, its outline turns red and
 what ran in it fades; the journal, the order system, the Session and the report
@@ -507,8 +507,8 @@ Each lesson then exposes the relevant mechanism:
   Session store and the report stand outside it.
 - Resume: a lifetime diagram of the external effect, process memory, durable
   storage and a resumed run on one time axis, cut by the process exit.
-- Durable execution: the worker's process, the run journal and the order system
-  side by side; the crash takes only the process and its memory, the next worker
+- Durable execution: the process, the run journal and the order system
+  side by side; the crash takes only the process and its memory, the next process
   saves the call's result as an unknown effect and repeats nothing, and a tool
   marked safe to repeat runs attempt 2, which records a second order without a
   key the order system keeps and none with one.
@@ -534,7 +534,7 @@ Each lesson then exposes the relevant mechanism:
 - Retrieval: saved passages, the search that returns two of them, and the request they enter.
 - Programs: a bounded data plane where intermediate results stay out of the model's context,
   shown on the page and not under a disclosure.
-- Approvals: the worker's process, the run journal, the reviewer and the order system across a
+- Approvals: the process, the run journal, the reviewer and the order system across a
   restart, with the decision saved with one exact call and its result saved before a second call.
 - Steering: the model, the tools and what you typed, on one time axis; a steering message waits on a
   dashed line until the tool batch is recorded and joins the next request, and a follow-up waits for the
@@ -613,12 +613,12 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 27 · Handoffs | Three requests of one conversation on one scale, and subagent, handoff and team set side by side | The optional film hands the question from triage to policy, and refuses a second transfer in the same reply. |
 | 28 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
 | 29 · Agent teams | The lead, the drafter, the checker and the Board's task list, each member with its mailbox and Session | A message waits in the busy checker's mailbox until its next request; the lead's mailbox gets the drafter's idle notice. |
-| 30 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. Then a flow figure: in plan mode an edit is refused and plan.md written; approval flips the mode to build, and the same edit passes. |
+| 30 · Plans & verification | The app's plan: a list of tool steps, each with the steps it needs and its check, then the inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. Then the model's own plan: plan mode and build mode as terms, and a flow figure: in plan mode an edit is refused and plan.md written; approval flips the mode to build, and the same edit passes. |
 | 31 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
-| 32 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 32 · Durable approvals | Kim, the reviewer, and why her decision outlives the process that asked; the action, arguments and pending decision for one review | A flow figure: a new process resumes the same review. A second call gets its own decision. |
 | 33 · Steering | Three requests on one scale and where a steering input and a follow-up sit in them; steering, follow-up and interrupt side by side | Two inputs typed while the sources are read: the steering joins the next request once the batch is recorded, and the follow-up waits for the answer. |
-| 34 · Always-on agents | What wakes the agent; how other harnesses run an agent with no one at the keyboard | A time axis: a tick, a finished reader, a receipt that arrives during a turn and waits, and the next tick wake four turns, never two at once. |
-| 40 · Workspace layers | The report, its copy in the upper layer and the diff; lower layer, upper layer, whiteout and commit; nine ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
+| 34 · Always-on agents | What wakes the agent; how other harnesses run an agent with no one at the keyboard | A time axis: a tick, a finished receipt reader, a receipt that arrives during a turn and waits, and the next tick wake four turns, never two at once. |
+| 40 · Workspace layers | The report, its copy in the upper layer and the diff; lower layer, upper layer, whiteout and commit; six ways to keep an agent's changes apart | The optional Run trace discards a wrong fix and commits the right one; with run_command the change bypasses the layer. |
 | 41 · Evaluation | The task, its three trial outcomes and the scored denominator, a lost connection left unscored, and why one task gives no error bar | The optional film changes the third trial to a connection error or an exhausted budget. |
 | 42 · Outcomes | A clean starting folder, the grading rule, six trials, five not passed, told apart by their records, and the token budget's check before a request, with the example's numbers | A flow figure: the answer passes its text check before the grader inspects the folder. |
 | 43 · Resolved | A task as an instance: the issue, the snapshot and the hidden tests; four agents and what each grader made of them; five coding benchmarks, how each grades and what went wrong | A time axis: the task checked before its trials, a patch graded on a fresh copy, a cheat that a grader in the workspace passes and the clean one fails, and one only an audit of the diff catches. |
@@ -688,7 +688,7 @@ not place before the lesson and would take for the whole of it.
 | Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output; all of a long output in a file the cut names |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
-| Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
+| Tracing | A span is saved before its work, under its parent; a restarted process joins the same trace |
 
 ## Keep the teaching model honest
 
