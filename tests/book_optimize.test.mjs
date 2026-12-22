@@ -132,5 +132,5 @@ test("the figure's scores and its last frame are what examples/60_optimize_promp
   // figure's last frame says.
   const [, best] = out.match(/^prompt now: candidate (\d+)$/m);
   assert.equal(metric(frames.at(-1), "prompt"), `candidate ${best} ok`);
-  assert.equal(frames.at(-1).caption, `Candidate ${best} is returned with its scores, and the example makes it the agent’s prompt.`);
+  assert.equal(frames.at(-1).caption, `Candidate ${best} comes back with its scores; the example makes it the prompt.`);
 });

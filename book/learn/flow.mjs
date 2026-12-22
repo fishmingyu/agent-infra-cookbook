@@ -3434,7 +3434,7 @@ const optimizeScene = {
         { caption: "The held-out split fell, so candidate 2 is rejected.", p4: { is: NO } },
         { caption: "It is still written to the lineage, as rejected.", l2: { show: true, is: NO }, active: ["write"],
           metrics: { lineage: "3 lines" } },
-        { caption: "Candidate 1 is returned with its scores, and the example makes it the agent’s prompt.",
+        { caption: "Candidate 1 comes back with its scores; the example makes it the prompt.",
           p4: { show: false }, p3: { is: OK }, ...searchRun(OK, OK, NO), ...heldRun(OK, OK), active: [],
           metrics: { prompt: ["candidate 1", "ok"], search: "0.67", held: "1.00" } },
       ],
@@ -3678,7 +3678,7 @@ const finalState = {
     {
       name: "Check",
       frames: [
-        { caption: "The grader checks the JSON: both receipts over 100 moved, the other two stayed.", active: [],
+        { caption: "The grader checks the JSON: both over 100 moved, the other two stayed.", active: [],
           c1: { show: true, is: OK },
           c2: { show: true, is: OK }, metrics: { checks: "2 of 4" } },
         { caption: "The report is unchanged and no other file appeared: the trial passes.", c3: { show: true, is: OK },
