@@ -196,7 +196,7 @@ function resource(block, id) {
       return specimen(block);
     case "comparison":
       return comparison(block);
-    // A list of terms may open with a paragraph that says what they have in common, as Code Mode's sources do. A term
+    // A list of terms may open with a paragraph that says what they have in common, as Durable Execution's do. A term
     // is a row's name and its meaning a value: "Name: detail" and a leading bold span part as they do in a table.
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>

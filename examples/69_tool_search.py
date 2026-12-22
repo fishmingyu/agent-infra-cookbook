@@ -1,6 +1,6 @@
 """Phase 9, offline: hold a hundred tools, offer three, and cancel a meeting with two a search finds.
 
-Every request offers bash, find_tools and call_tool, and the system prompt names the groups of the rest. A search
+Every request offers run_command, find_tools and call_tool, and the system prompt names the groups of the rest. A search
 for "calendar" returns three definitions; the model calls two of them through call_tool, and the tools it never
 finds are never sent. Scripted replies stand in for the model, and each tool answers at once.
 """
@@ -20,7 +20,7 @@ def tool(name, description, reply='', **parameters):
     return Tool(name, description, {'type': 'object', 'properties': properties}, lambda **arguments: reply)
 
 
-NAMED = [tool('bash', 'Run a shell command.'),
+NAMED = [tool('run_command', 'Run a shell command.'),
          tool('calendar_cancel', 'Cancel a calendar event.', 'cancelled', event_id='string', notify='boolean'),
          tool('calendar_create', 'Create a calendar event.'),
          tool('calendar_search', 'Search calendar events.', EVENTS, query='string'),
@@ -33,7 +33,7 @@ VERBS = ['add', 'archive', 'copy', 'delete', 'export', 'list', 'move', 'rename',
 tools = NAMED + [tool(f'{group}_{verb}', f'{verb.capitalize()} {group} items.') for group in MORE for verb in VERBS]
 groups = {'calendar': 'Search, create and cancel events.', 'expenses': 'File and check expense reports.',
           'travel': 'Book and change trips.', **{group: '' for group in MORE}}
-catalog = Catalog(tools, always=['bash'], groups=groups)
+catalog = Catalog(tools, always=['run_command'], groups=groups)
 requests = []
 script = sequence_chat([[('find_tools', {'query': 'calendar'})],
                         [('call_tool', {'name': 'calendar_search', 'arguments': {'query': 'design review'}})],

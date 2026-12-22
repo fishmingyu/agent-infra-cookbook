@@ -826,24 +826,24 @@ test("code in a figure's row breaks after its bracket, never inside a name", () 
 });
 
 test("a picture that keeps moving plays its cycles on the screen, then rests, and its control pauses it", () => {
-  // WCAG 2.2.2: the MCP opener's two streams, Talk to an LLM's round trip and Streaming's pieces stop (R5-05).
+  // WCAG 2.2.2: Talk to an LLM's round trip and Streaming's pieces stop (R5-05).
   assert.equal(LOOP_CYCLES, 3);
   assert.equal(loopPlay([{ duration: 7600, delay: 0 }, { duration: 7600, delay: 600 }]), 3 * 7600 + 600);
   assert.equal(loopPlay([]), 0);
   const css = read("lead-ins.css");
   // The `animation` shorthand sets the play state back to running, so a hold weaker than the rule that sets it
-  // paused nothing: the MCP Client's streams (`.sf-flowline .sf-run.is-out`, 0,3,0) kept cycling under Pause (R7-01).
-  // The hold outranks every such rule, whatever its selector.
+  // paused nothing: the MCP Client's streams, a picture since cut, kept cycling under Pause (R7-01). The hold
+  // outranks every such rule, whatever its selector.
   assert.match(css, /\.lead-figure:is\(\[data-motion="paused"\], \[data-motion="held"\]\) \* \{ animation-play-state: paused !important; \}/);
   const shorthands = [...css.matchAll(/([^{}]+)\{[^{}]*\banimation:\s*(?!none)[^;}]+/g)].map((m) => m[1].trim());
-  assert.ok(shorthands.some((selector) => selector.includes(".sf-flowline .sf-run.is-out")), shorthands.join(" | "));
+  assert.ok(shorthands.length, "the stylesheet moves its pictures with the shorthand");
   assert.doesNotMatch(css.replace(/animation-play-state: paused !important;/, ""), /animation-play-state/);
-  // Three cycles are still 22.8s of the MCP opener: each moving picture has a control in its card's corner that
+  // Three cycles of a moving picture can still last 20s and more: each has a control in its card's corner that
   // pauses it and plays it on (R6-10), and a picture with a control in it is a group, so the control stays in reach.
-  for (const id of ["request", "stream", "mcp"]) {
+  for (const id of ["request", "stream"]) {
     const markup = leadIn(id, "before") + leadIn(id, "after");
     const loops = [...markup.matchAll(/<div class="lead-figure[^"]*" role="(\w+)"[^>]*>/g)].filter((m) =>
-      /sf-(trip|stream|flowline)/.test(markup.slice(m.index, markup.indexOf("</section>", m.index))));
+      /sf-(trip|stream)/.test(markup.slice(m.index, markup.indexOf("</section>", m.index))));
     assert.ok(loops.length && loops.every((m) => m[1] === "group"), id);
     assert.equal((markup.match(/<button type="button" class="lead-motion" data-lead-motion aria-pressed="false"/g) ?? []).length,
       loops.length, id);

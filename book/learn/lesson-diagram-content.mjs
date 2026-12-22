@@ -276,7 +276,7 @@ export const lessonDiagrams = {
         frame("With **max_running = 1**, one child runs at a time: httpx takes the only slot, and the spawn for requests is refused.", {
           "serial-a": state("Reading"), "serial-wait": state("No answers yet", "quiet"),
         }, { time: 0 }),
-        frame("The httpx read frees the slot at 2. **Only then can requests start.**", {
+        frame("The parent waits for httpx, which frees the slot at 2, then **spawns requests again**.", {
           "serial-a": state("Ready", "ok"), "serial-b": state("Reading"), "serial-wait": state("httpx answered", "quiet"),
         }, { time: 2, during: "**Reading httpx**" }),
         frame("At 5 the second license is ready. **The parent can compare them.**", {
@@ -303,7 +303,7 @@ export const lessonDiagrams = {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
       stage("Without Waiting",
-        frame("spawn_agent returns at once, and this parent **never calls wait_agent**: it starts readers for travel and meals, and tells you so.", {
+        frame("A new task: you ask for the July **travel and meals** totals. spawn_agent returns at once, and this parent **never calls wait_agent**: it starts a reader for each and tells you so.", {
           "talk-answer": state("Answering"), "talk-a": state("Reading"), "talk-b": state("Reading"),
         }, { time: 0 }),
         frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
@@ -312,7 +312,7 @@ export const lessonDiagrams = {
         frame("The meals reader finishes while the parent is idle. **Its answer waits** for the parent’s next request.", {
           "talk-b": state("210.00 EUR", "ok"), "talk-report": state("Queued", "quiet"),
         }, { time: 3, during: "**The meals reader** reads its receipts." }),
-        frame("You write again, about the hotel invoice. **The answer joins that request**, after your message.", {
+        frame("You write again, to correct the hotel invoice. **The meals answer joins that request**, after your message.", {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ answer"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Answer")] }),
         frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the answer waited for your message.", {
@@ -352,7 +352,7 @@ export const lessonDiagrams = {
           travel: state("898.20 EUR", "ok"), training: state("Reading"),
         }, { time: 3, during: "**Three clerks** read their receipts." })),
       stage("One Clerk Fails",
-        frame("The hardware scans are unreadable, and its clerk runs out of turns. **Its row is an error**; office takes the slot.", {
+        frame("The hardware scans are unreadable, and its clerk reaches its limit of two model requests. **Its row is an error**; office takes the slot.", {
           hardware: state("Unreadable", "bad"), office: state("Reading"),
         }, { time: 4, during: "The hardware clerk reads **its scans** again." }),
         frame("Software and office finish by 6. The failure **stopped no other clerk**.", {
@@ -365,7 +365,7 @@ export const lessonDiagrams = {
         frame("Every clerk has stopped, so the parent gets **one table of six rows**, in item order.", {
           "parent-wait": state("6 rows", "ok"), "parent-join": state("Reading"),
         }, { time: SWARM.table, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
-        frame("Five totals and one error. Elapsed time follows **the longest lane**; cost is all 12 clerk requests and the parent’s 2.", {
+        frame("Five totals and one error. Elapsed time follows **the busiest slot**; cost is all 12 clerk requests and the parent’s 2.", {
           "parent-join": state("5 of 6 totals", "ok"),
         }, { time: SWARM.answer, during: "The parent **reads the table**." })),
     ],
@@ -505,7 +505,7 @@ export const lessonDiagrams = {
       stage("Overlap",
         frame("The sheet finishes at 5, and **request 3 starts with it**. The page and style are still running.", {
           sheet: state("Delivered", "ok"), "request-3": state("Sheet"),
-        }, { time: 5, during: "Follow **the sheet**.", transfers: [move("sheet", "request-3", "Sheet")] }),
+        }, { time: 5, during: "**The sheet** joins request 3.", transfers: [move("sheet", "request-3", "Sheet")] }),
         frame("Style finishes at 6, while request 3 runs. That request’s input is fixed, so **style waits**.", {
           style: state("Ready · queued", "quiet"), "style-wait": state(""),
         }, { time: 6 }),
@@ -515,17 +515,17 @@ export const lessonDiagrams = {
       stage("Next Requests",
         frame("**Style enters request 4**. With no page yet, the model **waits** again.", {
           style: state("Delivered", "ok"), "request-4": state("Style"),
-        }, { time: 8, during: "Follow **the style**.", transfers: [
+        }, { time: 8, during: "**Style** joins request 4.", transfers: [
           { ...move("style", "request-4", "Style"), fromAnchor: "style-wait" },
         ] }),
         frame("The page finishes at 10 and **enters request 5**. The contact lookup is still running.", {
           "request-4": state("Waits", "ok"), "request-4-wait": state(""),
           page: state("Delivered", "ok"), "request-5": state("Page"),
-        }, { time: 10, during: "Follow **the page**.", transfers: [move("page", "request-5", "Page")] }),
+        }, { time: 10, during: "**The page** joins request 5.", transfers: [move("page", "request-5", "Page")] }),
         frame("The contacts finish at 11, while request 5 runs, so they **wait for request 6**.", {
           contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""),
         }, { time: 11 }),
-        frame("With the page in its input, request 5 **asks for the PDF**.", {
+        frame("With the page in its input, request 5 **asks for the PDF**. Once it and the contacts are in, request 7 prepares the announcement.", {
           "request-5": state("PDF", "ok"),
         }, { time: 12 })),
     ],
@@ -563,14 +563,15 @@ export const lessonDiagrams = {
       task("t3", "T3", "Check the report totals", "needs T1, T2"),
     ],
     // One pill at most travels in a step, and it carries the step's one call: parallel calls are one pill ("claim T1,
-    // T2 at revision 0"). A call that only makes something appear, as add_teammate does, shows on its caller, and what
-    // it makes fades in a stagger later. What a pill causes changes as it lands (`then`, `cascade`), never before.
+    // T2"). A task shows its owner, not the revision a claim names, which this lesson does not need. A call that only
+    // makes something appear, as add_teammate does, shows on its caller, and what it makes fades in a stagger later.
+    // What a pill causes changes as it lands (`then`, `cascade`), never before.
     stages: [
       stage("Tasks",
         frame("The lead creates **three tasks** on the Board. T3 needs T1 and T2, so no one can claim it yet.", {
           lead: state("Running", "active", "create_task × 3"), "lead-task": shown(),
-          t1: state("Pending", "quiet", "revision 0"), t2: state("Pending", "quiet", "revision 0"),
-          t3: state("Pending", "quiet", "revision 0"),
+          t1: state("Pending", "quiet", "no owner"), t2: state("Pending", "quiet", "no owner"),
+          t3: state("Pending", "quiet", "no owner"),
         }, { transfers: [down("lead", "t1", "create_task × 3")], cascade: [["t1"], ["t2"], ["t3"]] })),
       stage("Refused",
         frame("It adds a checker, then a drafter, each with **a Session of its own**. With max_running = 1 **the drafter waits** for the run slot.", {
@@ -583,7 +584,7 @@ export const lessonDiagrams = {
         }),
         frame("The checker tries to claim T3. **The Board refuses**, since T1 and T2 are not completed, and the error enters the checker’s Session.", {
           checker: state("Running", "active", "claim_task T3"), "checker-refused": shown(),
-        }, { transfers: [down("checker", "t3", "claim T3 at revision 0")], then: ["checker-refused"] }),
+        }, { transfers: [down("checker", "t3", "claim T3")], then: ["checker-refused"] }),
         // The slot passes as the checker's run ends: the drafter starts in the same frame, before the lead hears.
         frame("With nothing it can do, the checker answers and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
           checker: state("Idle", "quiet", ""), drafter: state("Running", "active", ""),
@@ -596,13 +597,13 @@ export const lessonDiagrams = {
           "lead-heard-1": shown(), "lead-said-1": state("", "ok"), lead: state("Waiting for mail", "quiet", ""),
         }, { cascade: [["lead-heard-1", "lead-said-1"], ["lead"]] })),
       stage("Drafts",
-        frame("The drafter claims **T1 and T2** at task revision 0, and the Board records it as owner at task revision 1.", {
+        frame("The drafter claims **T1 and T2**, and the Board records it as **their owner**.", {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
-          t1: state("Running", "active", "drafter · revision 1"), t2: state("Running", "active", "drafter · revision 1"),
-        }, { transfers: [down("drafter", "t1", "claim T1, T2 at revision 0")], cascade: [["t1"], ["t2"]] }),
+          t1: state("Running", "active", "drafter"), t2: state("Running", "active", "drafter"),
+        }, { transfers: [down("drafter", "t1", "claim T1, T2")], cascade: [["t1"], ["t2"]] }),
         frame("It reads the expenses and publishes **both sections**. Each task completes in the same transaction as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
-          t1: state("Completed", "ok", "drafter · revision 2"), t2: state("Completed", "ok", "drafter · revision 2"),
+          t1: state("Completed", "ok", "drafter"), t2: state("Completed", "ok", "drafter"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
       stage("Mail",
         frame("The drafter writes to the checker, which is idle. The message **waits in the checker’s mailbox**, and the checker waits for the slot.", {
@@ -627,12 +628,12 @@ export const lessonDiagrams = {
         }, { transfers: [down("checker-mail", "checker-note", "notice")] }),
         frame("That Session still holds its task and the refusal. T1 and T2 are completed now, so **its claim of T3 succeeds**.", {
           checker: state("Running", "active", "claim_task T3"), "checker-note": shown(),
-          t3: state("Running", "active", "checker · revision 1"),
-        }, { transfers: [down("checker", "t3", "claim T3 at revision 0")] })),
+          t3: state("Running", "active", "checker"),
+        }, { transfers: [down("checker", "t3", "claim T3")] })),
       stage("Done",
         frame("The checker publishes the totals, **840 + 210 = 1050**, and T3 completes in the same transaction.", {
           checker: state("Running", "active", "publish_task T3"),
-          t3: state("Completed", "ok", "checker · revision 2"),
+          t3: state("Completed", "ok", "checker"),
         }, { transfers: [down("checker", "t3", "publish T3")] }),
         frame("The checker goes idle, and its notice wakes the lead with **Totals check: 1050**.", {
           checker: state("Idle", "quiet", ""), "lead-heard-3": state("", "ok"), lead: state("Running", "active", ""),
@@ -985,7 +986,7 @@ export const lessonDiagrams = {
       stage("The Files",
         isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Ada’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
-        isolationTry(cat, elsewhere, "The read is a system call too: it goes **to gVisor**, or **to the microVM’s own kernel**, first.",
+        isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
       stage("The Network",
         isolationTry(curl, here, `bubblewrap’s proxy **refuses ${ORDER} by name**. Docker’s network is off, so **the name does not even resolve**.`,
@@ -1105,23 +1106,23 @@ export const lessonDiagrams = {
       bar("request-1", 0, 2, 1, "Request 1"),
       bar("request-2", 0, 3, 1, "Request 2"),
       bar("request-3", 0, 5, 1, "Request 3"),
-      // Each server is named by its tools, as examples/74's expenses, catalog and archive offer them.
-      bar("eager-words", 1, 0, 6, "Server of word_count, shout"),
-      bar("eager-many", 2, 0, 6, "Server of 100 tools"),
-      // find_receipt's server waits on a thin dashed line until a call needs it.
-      { ...bar("lazy-cached", 3, 0, 4, "Server of find_receipt: not started"), waiting: true },
-      bar("lazy-start", 3, 4, 2, "Server of find_receipt starts"),
+      // Each server is named as examples/74 names it, with what it offers: expenses, catalog and archive.
+      bar("eager-words", 1, 0, 6, "expenses: word_count, shout"),
+      bar("eager-many", 2, 0, 6, "catalog: 100 tools"),
+      // archive waits on a thin dashed line until a call needs it.
+      { ...bar("lazy-cached", 3, 0, 4, "archive: not started"), waiting: true },
+      bar("lazy-start", 3, 4, 2, "archive starts"),
       bar("eager-tools", 4, 2, 4, "In every request"),
       { ...bar("lazy-unsent", 5, 2, 1, "Not sent"), waiting: true },
       bar("lazy-found", 5, 3, 3, "Found by the search"),
     ],
     stages: [
       stage("Start",
-        frame("**Eager start**: two servers start at startup, together. **Lazy start**: the server of find_receipt sets lazy_start, so it does not start; it offers its cached list.", {
+        frame("**Eager start**: two servers, expenses and catalog, start at startup, together. **Lazy start**: archive sets lazy_start, so it does not start; it offers its cached list.", {
           "eager-words": state("Starting"), "eager-many": state("Starting"),
           "lazy-cached": state("find_receipt, list_receipts", "quiet"),
         }, { time: 0, names: ["eager-words", "lazy-cached"] }),
-        frame("Startup lasts as long as **the slowest server**, the one with 100 tools. The server of find_receipt adds nothing to it.", {
+        frame("Startup lasts as long as **the slowest server**, catalog with its 100 tools. Waiting, archive adds nothing to it.", {
           "eager-words": state("Running"), "eager-many": state("Running"),
         }, { time: 2, during: "**Two servers** start." })),
       stage("Tools",
@@ -1134,13 +1135,13 @@ export const lessonDiagrams = {
         }, { time: 3, during: "The model **asks for a search**.",
           transfers: [move("lazy-cached", "request-2", "find_receipt")] })),
       stage("The First Call",
-        frame("The model calls **find_receipt(41)**, so the server of find_receipt **starts now**.", {
+        frame("The model calls **find_receipt(41)**, so archive **starts now**.", {
           "request-2": state("find_receipt(41)", "ok"), "lazy-cached": state("Woken", "quiet"), "lazy-start": state("Starting"),
         }, { time: 4, during: "The model **calls find_receipt**.",
           transfers: [move("request-2", "lazy-start", "find_receipt(41)")] }),
-        frame("The server lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
+        frame("Once started, archive lists find_receipt **as the cached list did**, so the call goes through. Its answer joins request 3.", {
           "lazy-start": state("Same as cached", "ok"), "request-3": state("+ Receipt 41"),
-        }, { time: 5, during: "The server **starts and lists its tools**.",
+        }, { time: 5, during: "Now archive **starts and lists its tools**.",
           transfers: [move("lazy-start", "request-3", "Receipt 41")] }),
         frame("Request 3 answers. Eager paid **up front**: two servers ran, and neither was called. Lazy paid **when needed**: one search, one start.", {
           "request-3": state("Answered", "ok"), "eager-words": state("Never called", "quiet"),
@@ -1197,7 +1198,7 @@ export const lessonDiagrams = {
         frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
           "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
         }, { time: 3, during: "The server **starts the task**." }),
-        frame("Its answer becomes the task’s **artifact**, and the task is **COMPLETED**. The policy text **stays in its Session**.", {
+        frame("Its answer becomes the task’s **artifact**, A2A’s word for a task’s output, and the task is **COMPLETED**. The policy text **stays in its Session**.", {
           "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
         }, { time: 5, during: "The policy agent **reads the policy**." })),
       stage("Answer",

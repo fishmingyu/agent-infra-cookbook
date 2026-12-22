@@ -254,7 +254,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   const found = first(run, (state) => state.things.found.show);
   const use = first(run, (state) => state.things.use.show);
   // The request offers the few tools most tasks need, the search tool and call_tool, and names the groups.
-  const list = ["bash_offered", "caller", "finder"];
+  const list = ["caller", "finder", "run_command_offered"];
   assert.deepEqual(offered(run[search]), list);
   assert.ok(run[search].things.groups.show);
   assert.ok(search < found && found < use);
@@ -263,7 +263,7 @@ test("the tool search figure offers the same tools throughout and calls what a s
   assert.deepEqual(offered(run[use]), list);
   assert.ok(run.at(-1).things.ran.show && run[use].caption.includes("call_tool"));
   // Every held tool stays where it was: offering one copies it, and the rest were never sent.
-  for (const key of ["calendar_cancel", "bash", "travel_change"]) {
+  for (const key of ["calendar_cancel", "run_command", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
   assert.equal(run.at(-1).caption, "The other 96 tools were never sent.");

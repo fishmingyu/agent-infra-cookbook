@@ -79,8 +79,8 @@ sandbox. Research had tried the idea first: CodeAct, in February 2024, had the m
 writing Python that an interpreter ran, and fed the result back as its next observation.
 Anthropic described the same idea for MCP servers in November 2025, and the Claude
 API offers it as programmatic tool calling. `run_program` is a small version of the same
-idea, whose limit is a checked language. The book's Programmatic Tools lesson shows the same
-table.
+idea, whose limit is a checked language. The book's Programmatic Tools lesson ends on a shorter form
+of this table, after its idea to keep.
 
 | | This runtime | Code Mode (Cloudflare; Anthropic's MCP files) | Programmatic tool calling (Claude API) |
 | --- | --- | --- | --- |

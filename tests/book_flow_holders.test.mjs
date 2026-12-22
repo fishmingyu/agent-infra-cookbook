@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
+import { leadIn } from "../book/learn/lead-ins.mjs";
 import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
@@ -234,11 +235,12 @@ test("a lesson with resources shows its flow figure in place of a diagram; subag
   // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
-  // The figure says what a table beside it would: one call at a time against one program. The page's one table sets the
-  // program beside Code Mode, which the figure does not draw.
-  const tables = lesson("program").resources.filter((block) => block.kind === "comparison");
-  assert.deepEqual(tables.map((block) => block.title), ["This runtime’s program beside Code Mode"]);
-  assert.equal(program.split("resource-table").length - 1, 1);
+  // The figure says what a table beside it would: one call at a time against one program, and the page sets no table
+  // between it and the code. Its one table, at the lesson's end, sets the program beside Code Mode, which the figure
+  // does not draw.
+  assert.ok(!lesson("program").resources.some((block) => block.kind === "comparison"));
+  assert.equal(program.split("resource-table").length - 1, 0);
+  assert.equal(leadIn("program", "end").split("<table").length - 1, 1);
   // Subagents: the parent's request, alone or with two children, on one scale and with no window.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));

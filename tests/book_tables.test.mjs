@@ -31,9 +31,12 @@ test("a row's name written \"Name: detail\" parts at its first \": \" outside a 
   assert.equal(rowName("Look up contacts"), "Look up contacts");
   const markup = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "layers"));
   assert.match(markup, /<th scope="row"[^>]*>A shadow git repository<span class="cell-sep">: <\/span><span class="row-detail">Cline<\/span><\/th>/);
-  // Code Mode's sources keep their linked names whole.
-  const program = lessonResourcesMarkup(course.lessons.find((lesson) => lesson.id === "program"));
-  assert.match(program, /<dt><a href="https:\/\/blog\.cloudflare\.com\/code-mode-mcp\/" rel="noopener">Cloudflare: an entire API in two tools<\/a>, Feb 2026<\/dt>/);
+  // A list of sources keeps each linked name whole.
+  const sources = lessonResourcesMarkup({ id: "sources", resources: [{ kind: "terms", title: "Sources", items: [
+    ["[Cloudflare: an entire API in two tools](https://blog.cloudflare.com/code-mode-mcp/), Feb 2026",
+      "**About 1,000 tokens.** That covers over 2,500 endpoints."]] }] });
+  assert.ok(sources.includes('<dt><a href="https://blog.cloudflare.com/code-mode-mcp/" rel="noopener">'
+    + "Cloudflare: an entire API in two tools</a>, Feb 2026</dt>"));
 });
 
 test("a cell that opens with a bold span answers first: the span is its lead, the rest its detail", () => {
