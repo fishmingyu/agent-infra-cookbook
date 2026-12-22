@@ -764,7 +764,7 @@ export const lessonDiagrams = {
         }, { time: 3, during: "**read_a** reads source A." }),
         frame("You also queue **a follow-up**, which waits as well.", {
           follow: state("Queued", "quiet"),
-        }, { time: 4, during: "**read_a** reads source A." })),
+        }, { time: 4, during: "**read_a** still runs." })),
       stage("Next request",
         frame("read_a is done but **the batch is not**: read_b runs, and nothing interrupts it.", {
           "read-a": state("Done", "ok"), "read-b": state("Running"),
@@ -772,7 +772,8 @@ export const lessonDiagrams = {
         frame("The batch is recorded, so **the steering joins request 2**; the follow-up still waits.", {
           "read-a": state("Recorded", "ok"), "read-b": state("Recorded", "ok"), steer: state("Delivered", "ok"),
           "request-2": state("+ steering"),
-        }, { time: 7, during: "**read_b** reads source B.", transfers: [move("steer", "request-2", "Keep the answer brief")] }),
+        }, { time: 7, during: "The steering **waits until read_b ends the batch**.",
+          transfers: [move("steer", "request-2", "Keep the answer brief")] }),
         frame("The reply to request 2 is **a final answer**, kept brief as you asked.", {
           "request-2": state("Answered", "ok"),
         }, { time: 10, during: "The model **writes its answer**." })),
@@ -822,21 +823,24 @@ export const lessonDiagrams = {
       stage("Child done",
         frame("At 09:20 the receipt reader finishes. **Its event wakes the agent**, and its answer comes through the agent’s inbox.", {
           reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
-        }, { time: 4, during: "The agent **sleeps** while the receipt reader works.", transfers: [move("reader", "turn-2", "Answer")] })),
+        }, { time: 4, during: "The agent **sleeps until the receipt reader finishes**.",
+          transfers: [move("reader", "turn-2", "Answer")] })),
       stage("Mid-turn event",
         frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
           receipt: state("Waiting", "quiet"),
         }, { time: 6, during: "Turn 2 **files three receipts**." }),
         frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
           "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
-        }, { time: 8, during: "The receipt **waits** while turn 2 finishes.", transfers: [move("receipt", "turn-3", "Receipt")] })),
+        }, { time: 8, during: "The receipt **waits until turn 2 finishes**.",
+          transfers: [move("receipt", "turn-3", "Receipt")] })),
       stage("Next tick",
         frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
           "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
         }, { time: 10, during: "Turn 3 **files the receipt**." }),
         frame("At 10:00 **the next tick** wakes it, on the same Session.", {
           "tick-2": state("", "ok"), "turn-4": state("Running"),
-        }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
+        }, { time: 12, during: "The agent **sleeps until the next tick**.",
+          transfers: [move("tick-2", "turn-4", "Tick")] }),
         frame("A tick always runs a turn, and turn 4 finds **nothing new**. Four turns, never two at once.", {
           "turn-4": state("Nothing new", "ok"),
         }, { time: 14, during: "Turn 4 **checks for receipts**." })),

@@ -1382,8 +1382,8 @@ const LEAD = {
           ["child.activation 1", "parent.run", "interrupted"], ["model.attempt 1", "child.activation 1", "error"],
           ["model.attempt 2", "child.activation 1", "response"], ["child.activation 2", "parent.run", "ok"],
           ["model.attempt 1", "child.activation 2", "response"]),
-        note: "One task’s spans form a **trace**. Each span is saved in the **trace journal**, a SQLite file another "
-          + "process can open, **before** its work starts, so a crash leaves it open.",
+        note: "One task’s spans form a **trace**, kept in the **trace journal**: a SQLite file another process can "
+          + "open. Each span is saved there **before** its work starts, so a crash leaves the span open.",
       },
       // The figure's host recovers the child's input before a new process runs it: both words are said here first.
       {

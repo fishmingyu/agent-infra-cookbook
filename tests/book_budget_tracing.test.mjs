@@ -239,8 +239,8 @@ test("the tracing figure draws the host its sentences name, and what it does sta
   // a crash leaves.
   const [, spans] = leadSections("tracing");
   assert.match(spans.text, /Here a \*\*child\.activation\*\* is a child’s run in one process, a \*\*model\.attempt\*\* one try at a request\.$/);
-  assert.match(spans.note, /saved in the \*\*trace journal\*\*, a SQLite file another process can open, /);
-  assert.match(spans.note, /\*\*before\*\* its work starts, so a crash leaves it open\.$/);
+  assert.match(spans.note, /kept in the \*\*trace journal\*\*: a SQLite file another process can open\. /);
+  assert.match(spans.note, /Each span is saved there \*\*before\*\* its work starts, so a crash leaves the span open\.$/);
   assert.match(read("agent/ext/long_running/tracing.py"), /db = sqlite3\.connect\(self\.path, timeout=10\)/);
 });
 
@@ -298,8 +298,8 @@ test("a worker that starts again runs the reader only once the host recovers its
   if (out === null) return t.skip("python3 is not installed");
   const run = JSON.parse(out.trim().split("\n").at(-1));
   // A new worker cannot run an input still active: its activation is blocked until the host recovers the input,
-  // which queues it again, since no answer was saved and the reader is replay-safe. The rerun is attempt 2, and it
-  // sends its request anew.
+  // which queues it again, since no answer was saved, the reader is replay-safe and it has attempts left. The rerun
+  // is attempt 2, and it sends its request anew.
   assert.deepEqual(run, { admitted: "queued", "worker A exit": 9, "after crash": "active",
     "activation before recovery": "blocked", "after recovery": "queued", "activation after recovery": ["completed", 2],
     "while it runs": ["active"], "after it runs": "completed" });
@@ -309,8 +309,11 @@ test("a worker that starts again runs the reader only once the host recovers its
   assert.deepEqual(inputs, ["—", run.admitted, run["after crash"], run["after recovery"], ...run["while it runs"],
     run["after it runs"]]);
   // Start again opens with the host's recovery, before Worker B's span: no worker runs the input while it is active.
+  // Its sentence gives recover's reason to queue it again: the reader is replay-safe and under max_attempts (its runs
+  // left); a lost input that is not would become uncertain instead.
   const start = states.findIndex((state) => state.stage === "Start again");
-  assert.match(states[start].caption, /^The host queues the child’s input again/);
+  assert.match(states[start].caption, /^The host queues the input again: it is safe to repeat and has runs left\.$/);
+  assert.match(read("agent/ext/scheduling/children.py"), /and item\['replay_safe'\] and item\['attempts'\] < self\.max_attempts/);
   assert.equal(metric(states[start], "input"), run["after recovery"]);
   assert.ok(states.findIndex((state) => state.things.act2.show) > start);
   // The rerun sends its request anew: a model.attempt span of its own under the new activation, then the request.
