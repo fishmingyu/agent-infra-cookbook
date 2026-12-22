@@ -567,30 +567,26 @@ test("Programmatic Tools: the Run trace sends the program the figure shows and t
   for (const mode of ["program", "calls"]) assert.equal(events("program", { mode }).events.at(-1).label, answer, mode);
 });
 
-test("Programmatic Tools: Code Mode waits until after the idea; the chapter sets it beside this program", () => {
+test("Programmatic Tools: Code Mode is one note after the idea; the chapter sets it beside this program", () => {
   const program = lesson("program");
-  // The page plays its figure and goes on to the code; Code Mode, an idea from elsewhere, waits until after the idea
-  // to keep, in a section of its own at the lesson's end.
+  // The page plays its figure and goes on to the code; Code Mode, an idea from elsewhere, is one note under the idea
+  // to keep, which names it and the API's programmatic tool calling and leaves the comparison to the chapter. No
+  // section of its own stands before the figure or after the idea.
   assert.deepEqual(program.resources.map((block) => block.kind), ["diagram"]);
-  const [mode] = leadSections("program").filter((section) => section.title === "Code Mode");
-  assert.ok(leadIn("program", "end").includes("<h2>Code Mode</h2>"));
-  assert.ok(!leadIn("program", "before").includes("Code Mode"));
-  assert.match(mode.text,
-    /^Cloudflare calls it \*\*Code Mode\*\*, and the Claude API \*\*programmatic tool calling\*\*\./);
-  // A short table sets the three side by side, as the chapter's longer one does, and says what this runtime does.
-  const heads = [...mode.figure.matchAll(/<th>([^<]*)<\/th>/g)].map((match) => match[1]);
-  assert.deepEqual(heads.slice(0, 4), ["", "This runtime", "Code Mode", "Programmatic tool calling"]);
-  assert.deepEqual(heads.slice(4), ["The model writes", "What limits it", "Where it runs", "What comes back",
-    "When a call fails"]);
+  assert.ok(!leadSections("program").some((section) => section.title === "Code Mode"));
+  assert.ok(!leadIn("program", "before").includes("Code Mode") && !leadIn("program", "end").includes("Code Mode"));
+  const mode = program.concepts.find((item) => item.title === "Code Mode");
+  assert.equal(program.concepts.at(-1), mode);
+  assert.match(mode.text, /^Cloudflare’s \*\*Code Mode\*\* and the Claude API’s \*\*programmatic tool calling\*\* run /);
+  assert.match(mode.text, /the chapter, under Go deeper, compares the three\.$/);
+  // The chapter's table says what this runtime does, as program.py does it: in the agent's process, with no sandbox,
+  // returning the result and the call count.
   const code = read("agent/ext/scale/program.py");
-  assert.ok(code.includes("not an operating-system sandbox") && mode.figure.includes("in the agent’s process"));
+  assert.ok(code.includes("not an operating-system sandbox"));
   assert.match(code, /return \{'result': state\.values\['result'\], 'calls': state\.calls\}/);
-  assert.ok(mode.figure.includes("the result and the call count") && mode.figure.includes("earlier calls stand"));
-  // Its note links the three sources that tried and measured the idea; the chapter has them all, and more.
+  // The sources that tried and measured the idea are the chapter's, which Go deeper links; the chapter has them all.
   const SOURCES = ["https://arxiv.org/abs/2402.01030", "https://www.anthropic.com/research/advanced-tool-use",
     "https://blog.cloudflare.com/code-mode-mcp/"];
-  const end = leadIn("program", "end");
-  for (const href of SOURCES) assert.ok(end.includes(`<a href="${href}" rel="noopener">`), href);
   // What none of them fits is the lesson's idea to keep: a model that must judge each result calls one tool at a time.
   assert.ok(program.takeaway.includes("**judge each result**"));
   assert.ok(plain(program.takeaway).includes("call one tool at a time"));
@@ -600,7 +596,7 @@ test("Programmatic Tools: Code Mode waits until after the idea; the chapter sets
     ["Cloudflare", "Claude API", "DeepSeek Harness", "Pi", "LangChain Deep Agents"]);
   assert.deepEqual(program.reading.slice(0, 2).map(({ href }) => href), ["https://blog.cloudflare.com/code-mode/",
     "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"]);
-  // The chapter holds the full comparison, with every source the page cites and the Cloudflare SDK's rollback. Its
+  // The chapter holds the full comparison, with the sources that tried and measured it and the Cloudflare SDK's rollback. Its
   // runtime column says what program.py does: the helpers it allows, that it checks the whole program first and
   // counts instructions, calls and bytes, what run returns, and no sandbox; and nowhere does a failure undo the calls
   // before it.
@@ -617,7 +613,8 @@ test("Programmatic Tools: Code Mode waits until after the idea; the chapter sets
   for (const budget of ["max_steps", "max_calls", "MAX_CREATED"]) assert.ok(code.includes(budget), budget);
   assert.match(rows["What limits it"][0],
     /checks the whole program before it runs and counts its instructions, calls and bytes/);
-  assert.match(rows["Where it runs"][0], /no operating-system sandbox/);
+  assert.match(rows["Where it runs"][0], /^In the agent's process, .*no operating-system sandbox/);
+  assert.equal(rows["What returns to the context"][0], '`{"result": ..., "calls": n}`');
   const failed = rows["Earlier calls, when one fails"];
   assert.ok(failed.every((cell) => cell.startsWith("Stand")), failed.join(" | "));
   assert.match(chapter, /None of the three fits a task where the model must judge each result/);

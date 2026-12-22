@@ -260,14 +260,16 @@ test("a lesson with resources shows its flow figure in place of a diagram; subag
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
   // The figure says what a table beside it would: one call at a time against one program, and the page sets no table
-  // between it and the code. Its one table, at the lesson's end, sets the program beside Code Mode, which the figure
-  // does not draw.
+  // between it and the code, nor after it: the chapter, under Go deeper, sets the program beside Code Mode, which the
+  // figure does not draw.
   assert.ok(!lesson("program").resources.some((block) => block.kind === "comparison"));
   assert.equal(program.split("resource-table").length - 1, 0);
-  assert.equal(leadIn("program", "end").split("<table").length - 1, 1);
-  // Subagents: the parent's request, alone or with two children, on one scale and with no window.
+  assert.equal(leadIn("program", "end").split("<table").length - 1, 0);
+  // Subagents: the parent's request, alone or with two children, on one scale and with no window, after the figure
+  // that plays them, so the reader knows which reader the parent waits for.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
-  const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));
+  assert.ok(subagents.indexOf("data-lesson-diagram") < subagents.indexOf('class="resource-context"'));
+  const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf('class="resource-comparison"'));
   assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");

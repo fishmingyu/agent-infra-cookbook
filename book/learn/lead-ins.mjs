@@ -637,7 +637,7 @@ const LEAD = {
       {
         title: "Skill",
         sub: "A folder: a file of instructions, and any files it bundles",
-        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; a file beside it, such as a script, is read only when `SKILL.md` points to it. Open each to see.",
+        text: "`SKILL.md` opens with the skill’s **name** and **one line** on what it is for; a script beside it is read only when the model asks, as `SKILL.md` tells it to. Open each to see.",
         // A skill may bundle files, as expenses does a script; the tree draws one, which the example's skills lack.
         figure: `<div class="sf-compare has-tree">
           ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
@@ -873,8 +873,8 @@ const LEAD = {
     ],
   },
   // Tool programs (agent/ext/scale/program.py): what a program saves is said before the figure plays it, and the one
-  // tool the model sends it to is named. Code Mode, the same idea in a full language, waits until after the idea to
-  // keep; docs/phase12-programmatic.md compares the three in full, from the sources the note links.
+  // tool the model sends it to is named. Code Mode, the same idea in a full language, is one note after the idea to
+  // keep; docs/phase12-programmatic.md compares the three in full, with the sources that tried and measured it.
   program: {
     before: [
       {
@@ -886,25 +886,6 @@ const LEAD = {
         title: "One tool runs the program",
         sub: "The model writes it as an argument",
         text: "The model sends its program to one tool, **run_program**. The runtime checks the whole program first, and only what it sets as `result`, with **the count of calls**, comes back.",
-      },
-    ],
-    end: [
-      {
-        title: "Code Mode",
-        sub: "The same idea in a full language, run in a sandbox",
-        text: "Cloudflare calls it **Code Mode**, and the Claude API **programmatic tool calling**. The model writes TypeScript or Python, and a **sandbox** limits it, not the language.",
-        figure: table(["", "This runtime", "Code Mode", "Programmatic tool calling"],
-          ["The model writes", "a small Python subset", "TypeScript", "Python"],
-          ["What limits it", "the checked language", "an isolate with no Internet", "a container with no Internet"],
-          ["Where it runs", "in the agent’s process", "a V8 isolate in a Worker", "Anthropic’s container"],
-          ["What comes back", "the result and the call count", "what the code logs", "what the code prints"],
-          ["When a call fails", "earlier calls stand", "they stand, unless rolled back", "they stand"]),
-        note: "[CodeAct](https://arxiv.org/abs/2402.01030) tried the idea first, in 2024. "
-          + "[Anthropic](https://www.anthropic.com/research/advanced-tool-use) measured complex research tasks with "
-          + "programmatic tool calling: 27,297 tokens, down from 43,588. "
-          + "[Cloudflare](https://blog.cloudflare.com/code-mode-mcp/) offers its whole API, over 2,500 endpoints, "
-          + "through Code Mode in about 1,000 tokens, against 1.17 million without it. "
-          + "The chapter, under Go deeper, compares the three in full.",
       },
     ],
   },
@@ -949,7 +930,7 @@ const LEAD = {
       {
         title: "The Board checks each write",
         sub: "A shared database of tasks, their owners and the report",
-        text: "The **Board** records who has claimed each task and which revision the report is at. It takes only a write made from the current revision, a check called **compare-and-set**.",
+        text: "The **Board** tracks task owners and numbers each accepted write of the report, its **revision**. It takes only a write made from the current one, a check called **compare-and-set**.",
       },
     ],
   },

@@ -412,6 +412,11 @@ test("the Handoffs figure plays examples/52_handoffs.py: each role's section and
     status && (index === 0 || status !== all[index - 1][0]));
   assert.deepEqual(asked, requests.map(([n, role, messages]) =>
     [`Request ${n}`, `${role}’s section and tools · ${messages} messages`]));
+  // The bars before the figure are its first three requests, each with the role and the messages the example prints.
+  const bars = course.lessons.find(item => item.id === "handoffs").resources.find(block => block.kind === "context")
+    .groups[0].rows;
+  assert.deepEqual(bars.map(([name, segments, note]) => [name, segments[1][0], note]),
+    requests.slice(0, 3).map(([n, role, messages]) => [`Request ${n} · ${role}`, role, `${messages} messages`]));
   // Each call the example makes travels as one pill from the role that made it, in order; the two answers too.
   const calls = printed.filter(line => /^ +calls /.test(line)).map(line => line.trim().slice("calls ".length));
   const pills = steps.flatMap(step => step.transfers).filter(move => move.text !== "answer");

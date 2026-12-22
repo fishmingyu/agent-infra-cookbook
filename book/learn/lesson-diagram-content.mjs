@@ -140,6 +140,13 @@ const isolationTry = (attempt, levels, caption, during) => {
     for (const level of isolationLevels.filter(level => !levels.includes(level)))
       for (const place of [...level.walls.map((_, index) => `${level.id}-wall-${index}`), `${level.id}-kernel`])
         changes[place] = state("", "quiet");
+  // While gVisor and a microVM run it, where bubblewrap and Docker stopped the same attempt keeps its word unlit, so
+  // only the levels now running stand out.
+  else
+    for (const level of here) {
+      const stop = isolationStop(level, attempt);
+      changes[stop] = state(stop.endsWith("-kernel") ? attempt.reaches : level.refuses[attempt.id], "quiet");
+    }
   return frame(caption, changes, { during, transfers, then });
 };
 const [uname, cat, curl] = isolationAttempts;
@@ -245,7 +252,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: 7,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7"],
-    axis: "Time Units",
+    axis: "Time (illustrative)",
     rows: [
       row("Readers"),
       row("httpx Reader"),
@@ -331,7 +338,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: SWARM.answer,
     ticks: Array.from({ length: SWARM.answer + 1 }, (_, tick) => String(tick)),
-    axis: "Time Units",
+    axis: "Time (illustrative)",
     rows: [row("Parent", "loop"), row("Slot 1"), row("Slot 2"), row("Slot 3")],
     cells: [
       bar("parent-wait", 0, 0, SWARM.table, "Waiting for the table"),
@@ -485,11 +492,12 @@ export const lessonDiagrams = {
         const [start, end] = ASYNC_RUN.tasks[tool];
         return bar(id, index + 1, start, end - start, title);
       }),
-      // A result done while a request is out waits on a dashed line until the next request takes it.
+      // A result done while a request is out waits on a dashed line until the next request takes it. The line has no
+      // name: it reads Queued only from the frame that queues the result.
       ...[["style", "read_style"], ["contacts", "fetch_contacts"]].map(([id, tool]) => {
         const end = ASYNC_RUN.tasks[tool][1];
         const taken = ASYNC_RUN.requests.find((request) => request.inbox.includes(tool)).at[0];
-        return { ...bar(`${id}-wait`, ASYNC_ROWS.findIndex((item) => item[0] === id) + 1, end, taken - end, "Queued"),
+        return { ...bar(`${id}-wait`, ASYNC_ROWS.findIndex((item) => item[0] === id) + 1, end, taken - end, ""),
           waiting: true };
       }),
     ],
@@ -501,7 +509,7 @@ export const lessonDiagrams = {
         frame("Each read returns **a task ID** at once, so request 2 goes out while all three run.", {
           "request-1": state("Sent", "ok"), "request-2": state("3 IDs"),
           page: state("Running"), sheet: state("Running"), style: state("Running"),
-        }, { time: 3 }),
+        }, { time: 3, during: "The model **chooses the reads**." }),
         frame("Nothing has finished, so the model calls **wait_tasks**, which returns when **any one** read is done.", {
           "request-2": state("Waits", "ok"), "request-2-wait": state(""),
         }, { time: 4 })),
@@ -510,14 +518,14 @@ export const lessonDiagrams = {
           sheet: state("Delivered", "ok"), "request-3": state("Sheet"),
         }, { time: 5, during: "**The sheet** joins request 3.", transfers: [move("sheet", "request-3", "Sheet")] }),
         frame("Style finishes at 6, after request 3 was sent, so **style waits for request 4**.", {
-          style: state("Ready · queued", "quiet"), "style-wait": state(""),
+          style: state("Ready", "quiet"), "style-wait": state("Queued"),
         }, { time: 6 }),
         frame("Request 3 asks for **contacts from the sheet**, and the lookup starts while **the page is still being read**.", {
           "request-3": state("Contacts", "ok"), contacts: state("Running"),
         }, { time: 8 })),
       stage("Next requests",
         frame("**Style enters request 4**. With no page yet, the model **waits** again.", {
-          style: state("Delivered", "ok"), "request-4": state("Style"),
+          style: state("Delivered", "ok"), "style-wait": state("", "quiet"), "request-4": state("Style"),
         }, { time: 8, during: "**Style** joins request 4.", transfers: [
           { ...move("style", "request-4", "Style"), fromAnchor: "style-wait" },
         ] }),
@@ -526,7 +534,7 @@ export const lessonDiagrams = {
           page: state("Delivered", "ok"), "request-5": state("Page"),
         }, { time: 10, during: "**The page** joins request 5.", transfers: [move("page", "request-5", "Page")] }),
         frame("Request 5, with the page, **asks for the PDF**. The contacts finish at 11, while it runs, so they **wait for the next request**.", {
-          contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""), "request-5": state("PDF", "ok"),
+          contacts: state("Ready", "quiet"), "contacts-wait": state("Queued"), "request-5": state("PDF", "ok"),
         }, { time: 12 })),
     ],
   },
@@ -536,7 +544,8 @@ export const lessonDiagrams = {
   // checker's second run on the same Session, which claims and publishes T3. A slot passes to the teammate waiting for
   // it in the frame its run ends, as Team._next does, and the lead's runs take none. Each run that ends reaches the lead
   // as an idle notice, through the lead's mailbox into its Session, and wakes the lead: twice it has nothing to do and
-  // answers "Waiting for the team.", as the example prints; the third brings the shutdowns.
+  // answers "Waiting for the team.", as the example prints; the third brings the shutdowns, then the answer the
+  // example's result opens with, "July report ready.", which stands on the lead.
   // tests/book_multi_agent_examples.test.mjs runs the example and compares.
   teams: {
     title: "The July Report, Drafted and Checked by a Team",
@@ -601,7 +610,7 @@ export const lessonDiagrams = {
           drafter: state("Running", "active", "claim_task × 2"), "lead-said-1": shown(),
           t1: state("Running", "active", "drafter"), t2: state("Running", "active", "drafter"),
         }, { transfers: [down("drafter", "t1", "claim T1, T2")], cascade: [["t1"], ["t2"]] }),
-        frame("It reads the expenses and publishes **both sections**. Each task completes in the same transaction as its section.", {
+        frame("It publishes **both sections**: travel 840 and meals 210. Each task completes in the same transaction as its section.", {
           drafter: state("Running", "active", "publish_task × 2"),
           t1: state("Completed", "ok", "drafter"), t2: state("Completed", "ok", "drafter"),
         }, { transfers: [down("drafter", "t1", "publish T1, T2")], cascade: [["t1"], ["t2"]] })),
@@ -644,8 +653,10 @@ export const lessonDiagrams = {
           lead: state("Running", "active", "shutdown_teammate × 2"), "lead-heard-3": shown(),
           checker: state("Stopped", "quiet", ""), drafter: state("Stopped", "quiet", ""),
         }, { cascade: [["lead", "lead-heard-3"], ["checker"], ["drafter"]] }),
-        frame("Then it answers: **the July report is ready**.", {
-          lead: state("Answered", "ok", "shutdown_teammate × 2"),
+        // The answer stands on the lead, not in a row of its own: a seventh row would push the lanes 29px down, past
+        // the room a 360x780 phone has for a member and the lane (tests/book_fit.test.mjs).
+        frame("Then it answers **“July report ready.”**", {
+          lead: state("Answered", "ok", "July report ready."),
         })),
     ],
   },
@@ -993,7 +1004,7 @@ export const lessonDiagrams = {
         isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the machine’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
       stage("The files",
-        isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**.",
+        isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. Docker sees only its image and the workspace, which hold **no ~/.aws/credentials**. There ~ is /, so the error reads //.aws.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
@@ -1112,7 +1123,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: 6,
     ticks: ["0", "1", "2", "3", "4", "5", "6"],
-    axis: "Time Units",
+    axis: "Time (illustrative)",
     rows: [row("Model"), row("Eager"), row("Eager"), row("Lazy"), row("Eager"), row("Lazy")],
     groups: [0, { name: "When It Starts", part: "mcp", rows: [1, 2, 3] },
       { name: "When Its Tools Are Sent", part: "tools", rows: [4, 5] }],
@@ -1181,7 +1192,7 @@ export const lessonDiagrams = {
     frameMs: 1750,
     columns: 9,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
-    axis: "Time Units",
+    axis: "Time (illustrative)",
     rows: [row("Parent"), row("A2A Client"), row("A2A Server"), row("Its Session")],
     groups: [{ name: "Your Process", part: "multi", rows: [0, 1] }, { name: "Policy Agent", part: "multi", rows: [2, 3] }],
     cells: [
@@ -1211,21 +1222,21 @@ export const lessonDiagrams = {
           "parent-spawn": state("Choosing"),
         }, { time: 1 }),
         // spawn_agent returns the task's id, and the parent waits on it, once the message has reached the server.
-        frame(`The A2A client sends the parent’s question, “${REMOTE.task}”, as a **message**, with SendMessage. The server answers at once with a **task**: an id and a state, **SUBMITTED**.`, {
+        frame(`The A2A client sends “${REMOTE.task}” with **SendMessage**, and the server answers at once with a **task**: an id and a state, **SUBMITTED**. The parent calls **wait_agent**.`, {
           "parent-spawn": state("agent-1", "ok"), "client-send": state("Sent", "ok"), "task-1": state("Submitted"),
           "parent-wait": state("Waiting", "quiet"),
         }, { time: 2, during: "The parent model **chooses spawn_agent**.",
           transfers: [move("client-send", "task-1", "Is the minibar reimbursable?")],
           then: ["parent-spawn", "parent-wait"] })),
       stage("On the server",
-        frame("The task is **WORKING**: the policy agent runs on its own Session and calls read_policy there.", {
+        frame("The task is **WORKING**: the policy agent calls read_policy in its own Session, while the A2A client polls with **GetTask**.", {
           "task-1": state("Working"), "session-1": state("Running"), "client-poll": state("Working", "quiet"),
         }, { time: 3, during: "The server **starts the task**." }),
-        frame("Its answer becomes the task’s **artifact**, A2A’s word for a task’s output, and the task is **COMPLETED**. The policy text **stays in its Session**.", {
+        frame("Its answer becomes the task’s **artifact**, A2A’s word for a task’s output, and the task is **COMPLETED**.", {
           "task-1": state("Completed", "ok"), "session-1": state("Policy text", "quiet"),
         }, { time: 5, during: "The policy agent **reads the policy**." })),
       stage("Answer",
-        frame("The A2A client asks GetTask with the task’s id until it sees COMPLETED. **Only the artifact crosses**, and wait_agent returns it.", {
+        frame("GetTask sees **COMPLETED**, and wait_agent returns the artifact. **Only the answer crosses**: the policy text stays on the server.", {
           "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
         }, { time: 6, during: "The A2A client **polls**, 50 ms doubling to 1 s.", sequence: true,
           transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
@@ -1233,7 +1244,7 @@ export const lessonDiagrams = {
           "parent-answer": state("Answered", "ok"),
         }, { time: 7, during: "The parent model **writes its answer**." })),
       stage("Stream",
-        frame(`To show streaming, which wait_agent does not use, the app then asks “${REMOTE.second}” itself, with SendStreamingMessage: the A2A client **keeps the connection open** instead of polling.`, {
+        frame(`wait_agent only polls. To show streaming, the app then asks a second question itself, with **SendStreamingMessage**, which **keeps the connection open**.`, {
           "client-stream": state("Open"), "task-2": state("Submitted"),
         }, { time: 7, transfers: [move("client-stream", "task-2", "A taxi to the airport?")] }),
         frame("Each change of the task comes back **as it happens**: WORKING, then a status that names the tool call.", {

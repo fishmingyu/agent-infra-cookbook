@@ -116,7 +116,7 @@ const hooks = {
         { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
         { caption: "It goes on to Model Client with the line, as the first did.",
           request: { at: [AHEAD, LANE.request] } },
-        { caption: "Each request carries the line, and Session never stores it.", request: hidden(AWAY, LANE.request) },
+        { caption: "The line is never saved, so the hook adds it to every request.", request: hidden(AWAY, LANE.request) },
       ],
     },
     {
@@ -143,13 +143,13 @@ const hooks = {
       name: "After a tool call",
       does: "Change the result",
       frames: [
-        { caption: "Tools runs the read.", active: ["result"],
+        { caption: "Back to the read: Tools has run it.", active: ["result"],
           request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true }, write: hidden(HOME, LANE.call),
           read: hidden(AWAY, LANE.call), result: { ...hidden(AWAY, LANE.result), is: "" } },
-        { caption: "The result holds a secret.", result: { at: [AHEAD, LANE.result], show: true } },
+        { caption: "Its result holds a secret.", result: { at: [AHEAD, LANE.result], show: true } },
         { caption: "The result passes the hook on its way back to Loop.", result: { at: [GATE, LANE.result] } },
         { caption: "The hook masks the secret.", result: { is: "is-masked" }, gate: "hooks" },
-        { caption: "Loop records it masked: the key reaches neither the model nor Session.",
+        { caption: "Loop records it masked: the key is neither saved nor sent to the model.",
           result: { at: [HOME, LANE.result] } },
       ],
     },
@@ -296,7 +296,7 @@ const safety = {
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { caption: "The call reaches Approval, inside Tools, before anything runs.",
           plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "run_command asks about every call here: no sandbox bounds it yet.", gate: "approval" },
+        { caption: "run_command asks about every call: nothing else limits a command yet.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the call is rejected.", plain: { is: "is-stopped" },
@@ -339,9 +339,10 @@ const capabilities = {
       name: "Set permissions",
       hide: NO_WRITES,
       frames: [
-        { caption: "The app starts a run and knows which user it is for.", ...atRest(BOTH, PERMISSION_THINGS),
-          rule: hidden(DOOR.permissions, 31) },
-        { caption: "Its rule for Ada, the user: run_command may start only sh and cat.", rule: { at: [259, 31], show: true } },
+        // The app lights as it starts the run: it is the part that knows the run's user.
+        { caption: "The app starts a run for its user, Ada.", ...atRest(BOTH, PERMISSION_THINGS),
+          rule: hidden(DOOR.permissions, 31), gate: "app" },
+        { caption: "Its rule for Ada: run_command may start only sh and cat.", rule: { at: [259, 31], show: true } },
         { caption: "Permissions checks every call against that, before anyone is asked.", gate: "permissions" },
       ],
     },
@@ -786,10 +787,12 @@ const mcp = {
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
         { caption: "MCP Client drops the server’s name: the server knows it as word_count.", active: [],
           call: { is: "" } },
-        { caption: "MCP Client sends it over stdio or HTTP to the server’s process.", call: hidden(SLOT.server, WIRE.call),
-          gate: "server" },
-        { caption: "The server counts four words in “the quick brown fox”.", result: { at: [SLOT.out, WIRE.result], show: true } },
-        { caption: "MCP Client passes the count back.", result: { at: [SLOT.client, WIRE.result] } },
+        // As tools/list did: the call crosses to the server's process on the wire, then the server, which has it, lights
+        // and its count appears there, then crosses back.
+        { caption: "MCP Client sends it over stdio or HTTP to the server’s process.", call: { at: [SLOT.out, WIRE.call] } },
+        { caption: "The server counts four words in “the quick brown fox”.", call: hidden(SLOT.server, WIRE.call),
+          result: { at: [SLOT.server, WIRE.result], show: true }, gate: "server" },
+        { caption: "The count crosses back to MCP Client.", result: { at: [SLOT.client, WIRE.result] } },
         { caption: "Tools hands the count back to Loop.", result: { at: [SLOT.back, WIRE.result] } },
         // The count rests in the Loop, which now has it.
         { caption: "Loop gets “4”, as it would from any local tool.", result: { at: [79, WIRE.result] } },
@@ -2366,7 +2369,7 @@ const coordination = {
       frames: [
         // A reply with no tool call ends a run: Bo's model answers after the refusal, and the app starts a new run,
         // whose task asks Bo to add the appendix to the newer report (examples/22_coordination.py).
-        { caption: "Bo replies with no call, so his run ends; the app starts one to merge.", refused: { show: false },
+        { caption: "Bo’s run ends: his reply has no call. The app starts a new run to merge.", refused: { show: false },
           active: ["new-run"] },
         { caption: "Bo calls read_artifact, the Board’s tool that reads the report.", active: ["bo-submit"] },
         { caption: "The Board reads revision 1 of the report.", latest: { show: true, at: SHEET.check },

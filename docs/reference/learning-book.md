@@ -248,7 +248,7 @@ two to six words what is worth reading there, a `note` that is the page's own ti
 repository is linked at the commit that was read, and a GitHub-hosted project takes the GitHub mark; a post
 cannot be pinned, so its link is the post; a test checks the form, not that the page
 still exists. A lesson that cites more pages than that names the rest in its resources, each a link whose words say what the
-page holds, as Resolved's benchmark table names its sources; Programmatic Tools links Code Mode's three in the note of its last section, and its chapter names all seven. The `project` sentence is kept in the data and no longer shown on the lesson page.
+page holds, as Resolved's benchmark table names its sources; Programmatic Tools names Code Mode in one note and leaves its sources to its chapter, which names all seven. The `project` sentence is kept in the data and no longer shown on the lesson page.
 
 The marks in `logo-*.svg` (Claude, OpenAI, Pi, DeepSeek, OpenCode, LangChain, LangGraph, Cloudflare) are the
 single-path icons of Simple Icons 16.38.0, which licenses its files CC0-1.0. `logo-huggingface.svg` is a
