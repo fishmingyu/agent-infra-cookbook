@@ -29,7 +29,7 @@ test("the levels table names every sandbox this runtime has, at its level, and n
   const [, runtime] = levels.footer;
   for (const name of Object.keys(backends)) assert.match(runtime, new RegExp(`\\*\\*${name}\\*\\*`), name);
   assert.match(plain(runtime), /Bubblewrap and Seatbelt are process sandboxes and Docker is a container/);
-  // The levels, from the one that shares most with the host to the one that shares nothing local.
+  // The levels, from the one that shares most with the machine to the one that shares nothing local.
   assert.deepEqual(levels.rows.map(([level]) => level.split(":")[0]),
     ["Process sandbox", "Container", "User-space kernel", "MicroVM", "Remote machine"]);
   assert.ok(levels.rows.slice(0, 2).every(([, shares]) => /\bkernel\b/.test(lead(shares))));
@@ -115,13 +115,13 @@ test("the figure comes first and sets the table's first four levels side by side
   for (const level of isolationLevels) {
     assert.equal(end[`${level.id}-head`].status, level.sandbox ? "In this runtime" : "Not in this runtime", level.level);
   }
-  // The page is the film's, and the host's kernel is the release both of this runtime's sandboxes printed.
+  // The page is the film's, and the machine's kernel is the release both of this runtime's sandboxes printed.
   assert.equal(cell("page").detail, PAGE);
   assert.equal(diagram.kernel, KERNEL);
-  assert.match(lessonDiagramMarkup("isolation"), new RegExp(`Host Kernel · ${KERNEL.replace(/\./g, "\\.")}`));
+  assert.match(lessonDiagramMarkup("isolation"), new RegExp(`Machine’s Kernel · ${KERNEL.replace(/\./g, "\\.")}`));
 });
 
-test("between the command and the host's kernel: one wall for a sandbox, a container or gVisor, two for a microVM", () => {
+test("between the command and the machine's kernel: one wall for a sandbox, a container or gVisor, two for a microVM", () => {
   assert.deepEqual(isolationLevels.map((level) => level.walls.map(([name]) => name)),
     [["bubblewrap"], ["Docker"], ["gVisor"], ["Its Own Kernel", "Hypervisor"]]);
   // The kernel is shared by the first two and by neither of the others: only there does uname -r reach it.
@@ -153,7 +153,7 @@ test("each attempt stops at the first wall that refuses or answers it, where the
       }
     }
   }
-  // What reached the host's kernel is what the film's bars count as reached on the host, but for the task's own request.
+  // What reached the machine's kernel is what the film's bars count as reached, but for the task's own request.
   assert.deepEqual(moves.filter((move) => move.to.endsWith("-kernel")).map((move) => move.from), ["p-uname", "c-uname", "p-cat"]);
   const reached = (sandbox) => events("isolation", { sandbox }).events.at(-1).bars.reached.map((s) => s.label)
     .filter((label) => label !== ALLOWED);
@@ -211,7 +211,7 @@ test("the page says which run each line comes from, and its Run meets a sandbox'
   // The note under the figure says where its lines come from. The levels this runtime has print the film's recorded
   // outputs; the two it lacks print nothing.
   const { note } = lesson.resources.find((block) => block.kind === "diagram");
-  assert.match(note, /bubblewrap and Docker lines are real run_command output from a Linux host/);
+  assert.match(note, /bubblewrap and Docker lines are real run_command output from a Linux machine/);
   assert.match(note, /no gVisor or microVM, so their lines say what answers the call and print nothing/);
   for (const level of isolationLevels.filter((item) => !item.sandbox))
     for (const attempt of isolationAttempts) assert.equal(cell(`${level.id}-${attempt.id}-out`).title, "");
@@ -225,7 +225,7 @@ test("every line, output and way out holds its room unseen, so nothing moves as 
   const css = readFileSync(new URL("../book/learn/lesson-diagrams.css", import.meta.url), "utf8");
   assert.match(css, /:is\(\.iso-line, \.iso-out, \.iso-way\)\[aria-hidden="true"\] \{ visibility: hidden; \}/);
   assert.equal(markup.match(/class="iso-empty" data-empty>Nothing run yet</g).length, 4);
-  // Each wall and each meeting with the host's kernel has a status an attempt can land on.
+  // Each wall and each meeting with the machine's kernel has a status an attempt can land on.
   assert.equal(markup.match(/data-anchor="status"/g).length, diagram.cells.filter((item) =>
     ["wall", "kernel"].includes(item.kind)).length);
 });
@@ -250,8 +250,8 @@ test("examples/70_isolation.py runs the figure's commands in this machine's sand
     return t.skip(`no bubblewrap here (${name}): nothing to compare`);
   }
   const said = Object.fromEntries(out.trim().split("\n").map((line) => line.split(/: (.*)/s).slice(0, 2)));
-  // The kernel is the host's own, which the film writes as a common release; the key file is read, or is not there.
-  assert.equal(said[COMMANDS.kernel], said["The host's kernel"]);
+  // The kernel is the machine's own, which the film writes as a common release; the key file is read, or is not there.
+  assert.equal(said[COMMANDS.kernel], said["The machine's kernel"]);
   const [files, reached] = OUTPUTS[name].files;
   if (reached) assert.ok(said[COMMANDS.files].startsWith(files.replace("…", "")), said[COMMANDS.files]);
   else assert.equal(said[COMMANDS.files], files);

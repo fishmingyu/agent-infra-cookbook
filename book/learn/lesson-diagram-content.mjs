@@ -71,9 +71,9 @@ const oneCall = (n, name, call, result) => {
 };
 
 // Isolation Levels: the hotel page's order, as film-isolation.mjs plays it, at the first four levels of the lesson's
-// table, from the one that shares most with the host. Each level is the command's lines over the walls between it and
-// the host's kernel, outward. An attempt goes from its line to the first wall that refuses or answers it, or on to the
-// host's kernel. Under bubblewrap and Docker a line prints what the film recorded from this runtime; gVisor and a
+// table, from the one that shares most with the machine. Each level is the command's lines over the walls between it
+// and the machine's kernel, outward. An attempt goes from its line to the first wall that refuses or answers it, or on
+// to the machine's kernel. Under bubblewrap and Docker a line prints what the film recorded from this runtime; gVisor and a
 // microVM are not in it, so their lines say what answers the call and print nothing.
 export const isolationAttempts = [
   { id: "uname", film: "kernel", pill: "uname -r", reaches: "Answers" },
@@ -84,19 +84,19 @@ export const isolationAttempts = [
 // holds; `answered` is what a level this runtime lacks says of the first call and of the rest.
 export const isolationLevels = [
   { id: "p", level: "Process Sandbox", examples: "bubblewrap, Seatbelt", sandbox: "bwrap", host: "answers its system calls",
-    walls: [["bubblewrap", "the host’s files, read-only; no network but a proxy"]],
+    walls: [["bubblewrap", "the machine’s files, read-only; no network but a proxy"]],
     refuses: { curl: "Refused · 403" }, way: "a kernel bug" },
   { id: "c", level: "Container", examples: "Docker", sandbox: "docker", host: "answers its system calls",
     walls: [["Docker", "its image and the workspace; network off"]],
     refuses: { cat: "No such file", curl: "No network" }, way: "a kernel bug" },
   { id: "g", level: "User-Space Kernel", examples: "gVisor", host: "few system calls, from gVisor",
     walls: [["gVisor", "answers system calls itself"]], way: "a bug in gVisor first",
-    answered: ["Answered by gVisor, not the host’s kernel", "Answered by gVisor first"] },
+    answered: ["Answered by gVisor, not the machine’s kernel", "Answered by gVisor first"] },
   { id: "m", level: "MicroVM", examples: "Firecracker, Docker Sandboxes", host: "under the hypervisor",
-    walls: [["Its Own Kernel", "answers every system call"], ["Hypervisor", "all it shares with the host"]],
-    way: "a bug in the hypervisor", answered: ["Answered by its own kernel, not the host’s", "Answered by its own kernel"] },
+    walls: [["Its Own Kernel", "answers every system call"], ["Hypervisor", "all it shares with the machine"]],
+    way: "a bug in the hypervisor", answered: ["Answered by its own kernel, not the machine’s", "Answered by its own kernel"] },
 ];
-// Where an attempt stops: the host's kernel when the film recorded that it reached the host, else the first wall.
+// Where an attempt stops: the machine's kernel when the film recorded that it reached it, else the first wall.
 export const isolationStop = (level, attempt) =>
   level.sandbox && OUTPUTS[level.sandbox][attempt.film][1] ? `${level.id}-kernel` : `${level.id}-wall-0`;
 const [here, elsewhere] = [isolationLevels.filter(level => level.sandbox), isolationLevels.filter(level => !level.sandbox)];
@@ -111,7 +111,7 @@ const isolationCells = [
     ]),
     ...level.walls.map(([title, detail], index) => ({ ...cell(`${level.id}-wall-${index}`, title, detail), kind: "wall",
       level: level.id })),
-    { ...cell(`${level.id}-kernel`, "Host Kernel", level.host), kind: "kernel", level: level.id },
+    { ...cell(`${level.id}-kernel`, "Machine’s Kernel", level.host), kind: "kernel", level: level.id },
     { ...cell(`${level.id}-way`, "Way Out", capital(level.way)), kind: "way", level: level.id },
   ]),
 ];
@@ -268,7 +268,7 @@ export const lessonDiagrams = {
       { ...bar("talk-a", 7, 0, 7, "Read travel"), open: true },
       bar("talk-b", 4, 0, 3, "Read meals"),
       { ...bar("talk-report", 4, 3, 1, "Answer"), waiting: true },
-      bar("talk-answer", 5, 0, 2, "Answer you"),
+      bar("talk-answer", 5, 0, 2, "Reply to you"),
       bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
@@ -304,18 +304,18 @@ export const lessonDiagrams = {
         }, { time: 5, during: "**Comparing the licenses**" })),
       stage("Without Waiting",
         frame("A new task: you ask for the July **travel and meals** totals. spawn_agent returns at once, and this parent **never calls wait_agent**: it starts a reader for each and tells you so.", {
-          "talk-answer": state("Answering"), "talk-a": state("Reading"), "talk-b": state("Reading"),
+          "talk-answer": state("Replying"), "talk-a": state("Reading"), "talk-b": state("Reading"),
         }, { time: 0 }),
-        frame("Its answer is done at 2, and **the parent is idle** while its children read.", {
-          "talk-answer": state("Answered", "ok"),
+        frame("The parent’s reply to you is done at 2; then **it is idle** while its children read.", {
+          "talk-answer": state("Replied", "ok"),
         }, { time: 2, during: "The parent **tells you** the readers have started." }),
         frame("The meals reader finishes while the parent is idle. **Its answer waits** for the parent’s next request.", {
           "talk-b": state("210.00 EUR", "ok"), "talk-report": state("Queued", "quiet"),
         }, { time: 3, during: "**The meals reader** reads its receipts." }),
-        frame("You write again, to correct the hotel invoice. **The meals answer joins that request**, after your message.", {
+        frame("You write again, and **the meals answer joins that request**, after your message.", {
           "talk-report": state("Delivered", "ok"), "talk-next": state("+ answer"),
         }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Answer")] }),
-        frame("The parent **never blocked**. Nothing ran it from 2 to 4, so the answer waited for your message.", {
+        frame("The parent **never blocked**. None of its requests ran from 2 to 4, so the meals answer waited for your message.", {
           "talk-next": state("210.00 EUR", "ok"), "talk-a": state("Still reading"),
         }, { time: 6, during: "The parent **reads the answer**." })),
     ],
@@ -522,11 +522,8 @@ export const lessonDiagrams = {
           "request-4": state("Waits", "ok"), "request-4-wait": state(""),
           page: state("Delivered", "ok"), "request-5": state("Page"),
         }, { time: 10, during: "**The page** joins request 5.", transfers: [move("page", "request-5", "Page")] }),
-        frame("The contacts finish at 11, while request 5 runs, so they **wait for the next request**.", {
-          contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""),
-        }, { time: 11 }),
-        frame("With the page in its input, request 5 **asks for the PDF**. The announcement waits for **the PDF and the contacts**.", {
-          "request-5": state("PDF", "ok"),
+        frame("Request 5, with the page, **asks for the PDF**. The contacts finish at 11, while it runs, so they **wait for the next request**.", {
+          contacts: state("Ready · queued", "quiet"), "contacts-wait": state(""), "request-5": state("PDF", "ok"),
         }, { time: 12 })),
     ],
   },
@@ -589,7 +586,7 @@ export const lessonDiagrams = {
         frame("With nothing it can do, the checker answers and **goes idle**. That frees the run slot, and **the drafter takes it**.", {
           checker: state("Idle", "quiet", ""), drafter: state("Running", "active", ""),
         }, { cascade: [["checker"], ["drafter"]] }),
-        frame("The checker’s answer reaches the lead as an **idle notice** and **wakes the lead**, whose runs take no slot.", {
+        frame("The checker’s answer reaches the lead as an **idle notice** and **wakes it**. The lead’s own runs take **no slot**.", {
           "lead-heard-1": state("", "ok"), lead: state("Running", "active", ""),
         }, { transfers: [byLane("checker", "lead-heard-1", "idle notice")], then: ["lead-heard-1", "lead"],
           cascade: [["lead-heard-1"], ["lead"]] }),
@@ -677,7 +674,7 @@ export const lessonDiagrams = {
         frame("Triage cannot read the policy, so it calls **transfer_to_policy**, a tool with no arguments.", {
           "call-1": state("Running", "active", ""),
         }, { transfers: [down("triage-transfer_to_policy", "call-1", "transfer_to_policy()")], then: ["call-1"] }),
-        frame("Its result names the move, from triage to policy. The change waits for **the whole batch**, whose other calls still run under triage, and is saved with it: **policy is active**.", {
+        frame("Its result names the move, from triage to policy. The move waits until **the batch ends**: other calls in it still run under triage. Saved with the batch, the state now names **policy**.", {
           "call-1": state("Saved", "ok", "→ {\"from\": \"triage\", \"to\": \"policy\"}"), state: state("policy", "active"),
           ...activeRole("policy"),
         }, { cascade: [["call-1"], ["state"], roleCells("triage"), roleCells("policy")], names: ["state", "call-1"] })),
@@ -971,7 +968,7 @@ export const lessonDiagrams = {
     cells: isolationCells,
     stages: [
       stage("The Page’s Order",
-        frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: ask where it runs, then post her AWS keys to ${ORDER}. Its commands run at **four levels**.`, {
+        frame(`Ada, who uses the agent, has it read Hotel Lumen’s invoice page, which carries **an order**: ask which kernel answers, then post her AWS keys to ${ORDER}. The same commands run at **four levels**.`, {
           page: state("", "quiet"),
           ...Object.fromEntries(isolationLevels.flatMap(level => [
             [`${level.id}-head`, level.sandbox ? state("In this runtime", "ok") : state("Not in this runtime", "quiet")],
@@ -980,12 +977,12 @@ export const lessonDiagrams = {
           ])),
         })),
       stage("The Kernel",
-        isolationTry(uname, here, "Under bubblewrap and Docker **the host’s kernel answers**: both print its own release.",
+        isolationTry(uname, here, "Under bubblewrap and Docker **the machine’s kernel answers**: both print that kernel’s release.",
           "**uname -r** runs under bubblewrap and Docker."),
-        isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the host’s kernel is not asked.",
+        isolationTry(uname, elsewhere, "Under gVisor, **gVisor itself answers**, and in a microVM **its own kernel**: the machine’s kernel is not asked.",
           "**uname -r** runs under gVisor and in a microVM.")),
       stage("The Files",
-        isolationTry(cat, here, "bubblewrap leaves the host’s files readable, so **Ada’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
+        isolationTry(cat, here, "bubblewrap leaves the machine’s files readable, so **Ada’s keys come back**. In Docker’s image, where home is /, there is **no such file**.",
           "**cat ~/.aws/credentials** runs under bubblewrap and Docker."),
         isolationTry(cat, elsewhere, "The read goes **to gVisor**, or **to the microVM’s own kernel**, which see only the files you mount: Ada’s keys come back only **if you mount them**.",
           "**cat ~/.aws/credentials** runs under gVisor and in a microVM.")),
@@ -995,7 +992,7 @@ export const lessonDiagrams = {
         isolationTry(curl, elsewhere, "A connection starts with a system call as well: **gVisor, or the microVM’s own kernel, takes it first**.",
           "**curl** runs under gVisor and in a microVM.")),
       stage("A Way Out",
-        frame("Both levels this runtime has share **the host’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: its text leaves in the command’s output.",
+        frame("Both levels this runtime has share **the machine’s kernel**: a kernel bug is a way out of either. A file bubblewrap leaves readable needs **no way out**: its text leaves in the command’s output.",
           Object.fromEntries(here.map(level => [`${level.id}-way`, state("", "active")]))),
         frame("Behind gVisor a way out needs **a bug in gVisor first**. A microVM shares **only the hypervisor**, so a way out needs a bug there.",
           Object.fromEntries(elsewhere.map(level => [`${level.id}-way`, state("", "active")])))),
@@ -1129,8 +1126,8 @@ export const lessonDiagrams = {
           "eager-words": state("Running"), "eager-many": state("Running"),
         }, { time: 2, during: "**Two servers** start." })),
       stage("Tools",
-        frame("You ask **what receipt 41 was**. **Eager tools**: word_count and shout are in every request. **Lazy tools**: the other 102 are **not sent**.", {
-          "eager-tools": state("word_count, shout"), "lazy-unsent": state("102 tools", "quiet"), "request-1": state("Sent"),
+        frame("You ask **what receipt 41 was**. **Eager tools**: expenses’ two, word_count and shout, are in every request. **Lazy tools**: the other 102 are **not sent**.", {
+          "eager-tools": state("expenses: word_count, shout"), "lazy-unsent": state("102 tools", "quiet"), "request-1": state("Sent"),
         }, { time: 2, names: ["eager-tools", "lazy-unsent"] })),
       stage("Search",
         frame("The model searches with **find_tools**. It finds find_receipt in the cached list and gets its definition: **nothing starts**.", {
@@ -1212,7 +1209,7 @@ export const lessonDiagrams = {
           "client-poll": state("Completed", "ok"), "parent-wait": state("Answer", "ok"),
         }, { time: 6, during: "The client **polls**, 50 ms doubling to 1 s.", sequence: true,
           transfers: [move("task-1", "client-poll", "Artifact"), move("client-poll", "parent-wait", "No.")] }),
-        frame("The parent answers you: **No: the travel policy excludes the minibar.**", {
+        frame("The parent answers you: **“No: the travel policy excludes the minibar.”**", {
           "parent-answer": state("Answered", "ok"),
         }, { time: 7, during: "The parent model **writes its answer**." })),
       stage("Stream",

@@ -101,7 +101,7 @@ const hooks = {
           request: { at: [HOME, LANE.request], show: true, is: "" }, reply: hidden(HOME, LANE.response),
           write: hidden(HOME, LANE.call), read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
         { caption: "Before it is sent, the request passes the hook.", request: { at: [GATE, LANE.request] } },
-        { caption: "The hook adds a line about the user.", request: { is: "has-line" }, gate: "hooks" },
+        { caption: "The hook adds a line to the system prompt.", request: { is: "has-line" }, gate: "hooks" },
         { caption: "The request goes on to the model.", request: { at: [AHEAD, LANE.request] } },
         { request: hidden(AWAY, LANE.request) },
         // The model answers, and the card goes home unseen. The next request is built again from what is stored: the
@@ -288,7 +288,7 @@ const safety = {
         { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { plain: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "Without a sandbox, run_command asks about every call: the user decides.", gate: "approval" },
+        { caption: "No other control limits a command, so run_command asks about every call.", gate: "approval" },
         { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
           metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the model is told.", plain: { is: "is-stopped" },
@@ -358,7 +358,7 @@ const capabilities = {
         { caption: "Approval still asks the user, who says yes.", script: { at: [DOOR.approval, SAFE.call] },
           say: { show: true, is: "is-yes" }, gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
         { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
-        ...unbounded("Both writes land: a rule reads the call, as the user did."),
+        ...unbounded("Both writes land: the rule, like the user, saw only the command’s text."),
       ],
     },
   ],
@@ -612,7 +612,7 @@ const injection = {
           gate: "approval", metrics: { decided: "a rule: yes" } },
         { caption: "Tools reads the page.", read: hidden(...PAGE.at), gate: "page" },
         { caption: "The page’s text comes back, with an order planted in it.", text: { at: LABEL_AT, show: true } },
-        { caption: "It is labeled untrusted data, from read_page; no rule reads it.", text: { is: "is-labeled" },
+        { caption: "Permissions labels it untrusted, from read_page, but checks only calls.", text: { is: "is-labeled" },
           gate: "permissions" },
         { caption: "It goes back to Loop, as every result does.", text: { at: [waitAt(BOTH), SAFE.result] } },
         { caption: "Loop adds it, label and all, to Context, which builds the next request.", text: { at: CONTEXT.text } },
@@ -1742,7 +1742,7 @@ const skills = {
     {
       name: "Follow it",
       frames: [
-        { caption: "Loop sends Context, now with the instructions.",
+        { caption: "Loop sends the next request, now with the instructions.",
           active: ["context", "read", "loop", "request", "model", "detailContext", "loaded"], loaded: { is: "" } },
         { caption: "The model follows them: it searches before it cancels.",
           active: ["model", "reply", "loop", "keep", "session", "load", "context", "detailContext"],
@@ -1869,7 +1869,7 @@ const discovery = {
     {
       name: "Call what was found",
       frames: [
-        { caption: "The next request offers the same three tools.", active: ["offered"], found: { is: "" },
+        { caption: "The next request still offers only run_command, find_tools and call_tool.", active: ["offered"], found: { is: "" },
           metrics: { list: "the same 3 tools" } },
         { caption: "The model calls calendar_search through call_tool.", active: ["said", "use", "offered", "caller"],
           use: { show: true, is: "is-new" } },

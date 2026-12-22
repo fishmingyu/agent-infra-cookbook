@@ -1847,7 +1847,7 @@
       "concepts": [
         {
           "title": "Tools can load the same way",
-          "text": "Many tools can be held while every request offers the same few: a search returns the definitions of the others, and the model calls them through call_tool. [Tool Search](#/lesson/discovery/0) shows how."
+          "text": "An agent can have many tools while each request offers only a few: a search returns the definitions of the others, and the model calls them through call_tool. [Tool Search](#/lesson/discovery/0) shows how."
         },
         {
           "title": "A skill is read, not run",
@@ -1926,7 +1926,7 @@
         },
         {
           "title": "Resources and prompts",
-          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the user to pick and fill in. The server in `examples/11_mcp.py` has one of each: a style note, which its model reads before it calls a tool, and a prompt that, filled in, is the request."
+          "text": "A server offers more than tools: **resources** to read, which the model reaches through `read_mcp_resource`, and **prompts** for the user to pick and fill in. The server in `examples/11_mcp.py` has one of each: a style note the model reads first, and a prompt the user fills in to make the request."
         },
         {
           "title": "Loaded when needed",
@@ -2088,7 +2088,7 @@
         },
         {
           "title": "A rule reads the command’s text",
-          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which can start a program the rule never sees. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, as `sh setup.sh` does."
+          "text": "Ada’s rule sees the programs a command names, and refuses `$( )`, backticks and `<( )`, which can start a program the rule never sees. sh is a program she may run, and it runs what it is given: `sh -c \"curl …\"` passes, though `curl` alone was refused."
         },
         {
           "title": "Allowed calls go on to approval",
@@ -2163,7 +2163,7 @@
       "concepts": [
         {
           "title": "Temporary files still land",
-          "text": "bubblewrap gives each command a **fresh /tmp**, gone when it ends, and Docker the container’s own. Seatbelt lets it write the host’s **/tmp and $TMPDIR**, as Codex does, since macOS tools keep their files there."
+          "text": "bubblewrap gives each command a **fresh /tmp**, gone when it ends, and Docker the container’s own. Seatbelt lets it write the machine’s **/tmp and $TMPDIR**, as Codex does, since macOS tools keep their files there."
         }
       ],
       "doc": "docs/phase5-safety.md",
@@ -2220,7 +2220,7 @@
       "short": "Prompt Injection",
       "summary": "A tool’s result can carry instructions, and the model may follow them.",
       "minutes": 7,
-      "takeaway": "The **label** tells the model where text came from, and stops nothing. What stops the page’s call **never reads the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written.",
+      "takeaway": "The **label** tells the model where text came from, and stops nothing. The controls that stop the page’s call **never read the page**: Ada’s rule refuses the upload as it is written, and the **sandbox**, with no network, stops it however it is written.",
       "concepts": [
         {
           "title": "Say where text came from",
@@ -2303,14 +2303,14 @@
       "resources": [
         {
           "kind": "diagram",
-          "note": "The bubblewrap and Docker lines are real run_command output from a Linux host. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing; this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox, with a stand-in key file."
+          "note": "The bubblewrap and Docker lines are real run_command output from a Linux machine. This runtime has no gVisor or microVM, so their lines say what answers the call and print nothing; this lesson’s example, on the Run tab, reruns the commands in your machine’s sandbox, with a stand-in key file."
         },
         {
           "kind": "comparison",
-          "title": "What each level shares with the host",
+          "title": "What each level shares with the machine",
           "columns": [
             "Level",
-            "Shares with the host, and so a way out",
+            "Shares with the machine, and so a way out",
             "What it costs"
           ],
           "rows": [
@@ -2357,7 +2357,7 @@
               ]
             },
             {
-              "label": "On the host, in a proxy",
+              "label": "Outside the sandbox, in a proxy",
               "lines": [
                 "The command sends its request **without a key**.",
                 "The proxy adds it for **rates.example.org** alone; the command never sees it."
@@ -2375,7 +2375,7 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "A sandbox is as strong as what it **shares with the host**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**, a remote machine **nothing** of yours. A key the command never holds is one it cannot leak.",
+      "takeaway": "A sandbox is as strong as what it **shares with the machine**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**, a remote machine **nothing** of yours. A key the command never holds is one it cannot leak.",
       "concepts": [
         {
           "title": "Allowed domains still carry data",
@@ -2387,7 +2387,7 @@
         },
         {
           "title": "Hide what stays readable",
-          "text": "bubblewrap and Seatbelt leave the host’s files **readable**: name a home directory’s keys in **deny_read**, or use Docker, which sees only its image and the workspace."
+          "text": "bubblewrap and Seatbelt leave the machine’s files **readable**: name a home directory’s keys in **deny_read**, or use Docker, which sees only its image and the workspace."
         }
       ],
       "source": "agent/tools/shell/sandbox.py",
@@ -2438,7 +2438,7 @@
         "sandbox",
         "injection"
       ],
-      "project": "Run the July report’s commands where Ada’s AWS keys are out of reach, and keep the rates service’s key on the host.",
+      "project": "Run the July report’s commands where Ada’s AWS keys are out of reach, and keep the rates service’s key outside the sandbox.",
       "referenceLabel": "Sandbox and safety"
     },
     {
@@ -2551,7 +2551,7 @@
         {
           "kind": "context",
           "title": "What each request’s tool definitions take",
-          "text": "Every request sends its tools’ definitions again. All 104 tools of the three servers, 2 + 100 + 2, take 8,602 tokens; word_count and shout, with find_tools and call_tool to search for the rest, take 387.",
+          "text": "Every request sends its tools’ definitions again. All 104 tools of the three servers, 2 + 100 + 2, take 8,602 tokens; expenses’ two, word_count and shout, with find_tools and call_tool to search for the rest, take 387.",
           "groups": [
             {
               "label": "Every tool in every request",
@@ -2560,7 +2560,7 @@
                   "Each request",
                   [
                     [
-                      "word_count, shout",
+                      "expenses: word_count, shout",
                       160,
                       "listed"
                     ],
@@ -2599,7 +2599,7 @@
           "legend": [
             [
               "listed",
-              "word_count, shout"
+              "expenses: word_count, shout"
             ],
             [
               "system",
@@ -2723,6 +2723,12 @@
       "source": "agent/ext/scale/program.py",
       "code": [
         "agent/ext/scale/program.py::ProgramTools.run"
+      ],
+      "codeFolds": [
+        [
+          "if isinstance(node, ast.Call):",
+          24
+        ]
       ],
       "codeSteps": {
         "One Program": [
@@ -2936,13 +2942,13 @@
               "mark": "loop"
             },
             {
-              "label": "First child’s new Session",
+              "label": "httpx reader’s new Session",
               "lines": [
                 "Read the **httpx license** and return its name."
               ]
             },
             {
-              "label": "Second child’s new Session",
+              "label": "requests reader’s new Session",
               "lines": [
                 "Read the **requests license** and return its name."
               ]
@@ -3046,7 +3052,7 @@
                   "1,730 tokens"
                 ],
                 [
-                  "First child’s request",
+                  "httpx reader’s request",
                   [
                     [
                       "",
@@ -3072,7 +3078,7 @@
                   "1,660 tokens"
                 ],
                 [
-                  "Second child’s request",
+                  "requests reader’s request",
                   [
                     [
                       "",
@@ -3271,6 +3277,7 @@
         {
           "kind": "specimen",
           "title": "One call, six tasks",
+          "text": "The parent calls **run_swarm** once. `clerk` is the kind of child each item gets, and each clerk’s task is the template with its item in place of `{item}`.",
           "parts": [
             {
               "label": "The parent’s run_swarm call",
@@ -3817,27 +3824,6 @@
       "resources": [
         {
           "kind": "flow"
-        },
-        {
-          "kind": "comparison",
-          "title": "Bo’s task after each submission",
-          "columns": [
-            "Bo’s submission",
-            "Shared report",
-            "Bo’s task"
-          ],
-          "rows": [
-            [
-              "Appendix based on the **empty report**",
-              "**Revision 1.** It holds Lea’s introduction; Bo’s write is refused.",
-              "**Still running.** Bo keeps the task and the draft."
-            ],
-            [
-              "Appendix merged with the **introduction**",
-              "**Revision 2.** It holds both sections.",
-              "**Completed.** The Board marks it with the write, in one transaction."
-            ]
-          ]
         }
       ],
       "minutes": 10,
@@ -4124,7 +4110,7 @@
             [
               "State between calls",
               "**Its Session**, while the parent keeps it",
-              "**A context**: a later task with the same contextId continues its Session",
+              "**A context**: a later task with the same contextId, A2A’s id for a conversation, continues its Session",
               "**None**, unless the server keeps some"
             ]
           ]

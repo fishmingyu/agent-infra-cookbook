@@ -251,9 +251,9 @@ function versionTree(_id, spec, _cell, item) {
 // Code breaks after a slash or an underscore, where a path or a name parts, before it breaks inside a word.
 const breakable = text => escape(text).replace(/([/_])/g, "$1<wbr>");
 
-// Isolation Levels: four levels side by side, from the one that shares most with the host, under the page whose order
-// they run. Each level is the command's lines over the walls between it and the host's kernel, outward; the host's
-// kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
+// Isolation Levels: four levels side by side, from the one that shares most with the machine, under the page whose
+// order they run. Each level is the command's lines over the walls between it and the machine's kernel, outward; the
+// machine's kernel runs along the foot, under all four, and what a way out needs stands under it. Like the places of Agent Teams,
 // nothing joins them: an attempt travels from its line to where it stops. Every line, output and way out holds its
 // room unseen until its frame, so nothing moves as they appear.
 function isolationScene(_id, spec, _cell, item) {
@@ -294,7 +294,7 @@ function isolationScene(_id, spec, _cell, item) {
   return `<div class="diagram-isolation">
     ${place(page, "iso-page", `${name(page.title)}<span class="iso-what">${escape(page.what)}</span>`)}
     <div class="iso-levels">
-      <div class="iso-host"><span>Host Kernel · ${escape(spec.kernel)}</span></div>
+      <div class="iso-host"><span>Machine’s Kernel · ${escape(spec.kernel)}</span></div>
       ${of("head").map(level).join("")}
     </div>
   </div>`;

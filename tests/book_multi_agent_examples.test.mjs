@@ -164,7 +164,7 @@ test("the Agent Teams figure and trace hand a freed run slot on at once, as exam
   }
   // The frame where the lead wakes while a teammate runs says the lead's runs take no slot.
   const woke = all.find(frame => frame.changes["lead-heard-1"]?.tone === "ok");
-  assert.match(woke.caption, /whose runs take no slot/);
+  assert.match(woke.caption, /The lead’s own runs take \*\*no slot\*\*\./);
   // The Run trace plays the same order: each slot is taken right after the run that freed it ends, before the lead's
   // wake, and the trace says the lead takes none.
   const trace = events("teams").events;
@@ -266,7 +266,7 @@ test("the Remote Agents film plays examples/75_a2a.py: the card, the remote chil
   assert.match(cancelled.events.at(-1).label, /cancelled$/);
   // The figure plays the same run: the parent's answer, then a stream whose updates come back in the client's order.
   const captions = frames("remote-agents").map(frame => frame.caption);
-  assert.ok(captions.some(caption => caption.includes(`**${REMOTE.parent}**`)));
+  assert.ok(captions.some(caption => caption.includes(`**“${REMOTE.parent}”**`)));
   const updates = frames("remote-agents").flatMap(frame => frame.transfers)
     .filter(({ from, to }) => from === "task-2" && to === "client-stream").map(({ text }) => text);
   assert.deepEqual(updates, [...new Set(REMOTE.streamed.slice(1).map(([kind]) => kind))]);

@@ -148,8 +148,8 @@ test("MCP Loading: the film plays examples/74_mcp_loading.py's second run, and w
     .split("\n\n")[0].matchAll(/\{"name": "(\w+)"/g)].map((match) => match[1]);
   assert.equal(archived.length, Number(said("archive waits, offering").split(" ")[0]));
   assert.equal(states[0].cells["lazy-cached"].status, archived.join(", "));
-  assert.equal(states.at(-1).cells["eager-tools"].status,
-    LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).map((name) => name.replace("mcp__expenses__", "")).join(", "));
+  assert.equal(states.at(-1).cells["eager-tools"].status, `expenses: ${
+    LOADING.offered.filter((name) => name.startsWith("mcp__expenses__")).map((name) => name.replace("mcp__expenses__", "")).join(", ")}`);
   const requests = lessonDiagrams["mcp-loading"].cells.filter((cell) => cell.id.startsWith("request-"));
   assert.equal(requests.length, LOADING.waiting.length);
   const woken = states.findIndex((state) => state.cells["lazy-start"].tone !== "idle");
@@ -317,11 +317,16 @@ test("Skills: Context lists each skill as the catalog writes it, and every pictu
     assert.ok(figure.includes(skillLine(file)), skillLine(file));
     assert.ok(figure.includes(`${file[3]} lines`), file[0]);
   }
-  // The file a reader opens before the figure shows its first lines and how many more it has: the figure's total.
+  // The file a reader opens before the figure shows its first lines, its frontmatter's two rules among them, and
+  // how many more it has: the lines shown and the lines left add up to the figure's total, as the example writes it.
   const opened = leadSections("skills")[0].figure;
   for (const [name, , lines, total] of SKILL_FILES) {
-    const [, more] = opened.slice(opened.lastIndexOf(`${name}/SKILL.md`)).match(/… (\d+) more lines/);
-    assert.equal(3 + lines.length + Number(more), total, name);
+    const file = opened.slice(opened.lastIndexOf(`${name}/SKILL.md`)).split("</div>")[0];
+    const [, more] = file.match(/… (\d+) more lines/);
+    const shown = [...file.matchAll(/<span(?: class="is-(?:listed|body)")?>([^<]*)<\/span>/g)].map((match) => match[1]);
+    assert.deepEqual(shown.slice(0, 4), ["---", `name: ${name}`, shown[2], "---"], name);
+    assert.equal(shown.length, 4 + lines.length, name);
+    assert.equal(shown.length + Number(more), total, name);
   }
   // The text that enters Context when the model reads the calendar skill opens as the file's instructions do.
   const stages = flowStages("skills");

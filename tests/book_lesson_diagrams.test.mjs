@@ -19,8 +19,9 @@ test("lessons with resources render their readings and diagrams", () => {
       "final-state", "harness", "workers", "integrate", "ask", "switch", "optimize", "experience", "evolve", "self-edit"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
-    // A lesson whose figure says it all has nothing static beside it.
-    if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
+    // A lesson whose figure, a diagram or a flow, says it all has nothing static beside it.
+    if (lesson.resources.some(block => !["diagram", "flow"].includes(block.kind)))
+      assert.match(markup, /<table|<dl>|class="resource-(?:specimen|sketch)"/);
     // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points. A
     // lesson told as one text, as Parallel Workers is, ends on the paragraph alone.
     if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
@@ -106,7 +107,7 @@ test("a parent that does not wait answers you while its child reads, and the rep
   assert.deepEqual(diagram.stages.map(stage => stage.name), ["One at a Time", "Two Children", "Compare", "Without Waiting"]);
   // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
   assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
-  const answering = states.find(state => state.cells["talk-answer"].status === "Answering");
+  const answering = states.find(state => state.cells["talk-answer"].status === "Replying");
   assert.equal(answering.cells["talk-b"].status, "Reading");
   // The report waits on its line from the child's end to the parent's next request, which takes it.
   assert.ok(cell("talk-report").waiting);

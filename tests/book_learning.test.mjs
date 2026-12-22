@@ -388,7 +388,7 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   for (const stage of [1, 2]) assert.deepEqual(flowState("hooks", stage, 0).things.reply, { at: [135, 80], show: true, is: "", set: {} });
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("hooks", stage, frame));
   const acts = (stage) => frames(stage).filter((state) => state.gate === "hooks").map((state) => state.caption);
-  assert.deepEqual(acts(0), ["The hook adds a line about the user.", "The hook adds the line again."]);
+  assert.deepEqual(acts(0), ["The hook adds a line to the system prompt.", "The hook adds the line again."]);
   assert.deepEqual(acts(1), ["The hook lets the read pass.", "The hook blocks the write."]);
   assert.deepEqual(acts(2), ["The hook masks the secret."]);
   // Every part of the runtime carries its mark and the color of its class on the home map.
@@ -505,9 +505,9 @@ test("the approval figure refuses one command, lets one through, and shows what 
   // The command whose text shows the harm is refused inside the gate, never starts, and the model is told.
   assert.deepEqual(refuse.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no"]);
   assert.ok(refuse.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] < gate[0] + gate[2]));
-  // Why this call is put to the user: with no sandbox, run_command asks about every call.
+  // Why this call is put to the user: nothing else confines the command, so run_command asks about every call.
   assert.ok(refuse.some((state) => state.things.rejected.show));
-  assert.ok(refuse.some((state) => /^Without a sandbox, run_command asks about every call/.test(state.caption)));
+  assert.ok(refuse.some((state) => /^No other control limits a command, so run_command asks about every call/.test(state.caption)));
   // The one whose text hides it is let through and starts, with no sandbox in this lesson's picture: both its
   // writes land, the one outside the project too.
   assert.deepEqual(allow.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-yes"]);

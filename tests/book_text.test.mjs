@@ -150,7 +150,7 @@ test("every summary is one plain sentence with its stop, short enough for one li
 const WORDED = {
   resolved: ["Two drafts of the task, and two graders", "Four agents, two graders"],
   evolve: ["A loose grader, and the hardened one"],
-  isolation: ["What each level shares with the host"],
+  isolation: ["What each level shares with the machine"],
   subagents: ["Where each history is kept", "Anthropic’s research lead and this runtime"],
   async: ["Inputs for the announcement", "Receipt and result", "Three ways to run the reads"],
   optimize: ["What may change, and what decides"],
@@ -159,7 +159,6 @@ const WORDED = {
   durable: ["What each place knows after a crash", "What the next process can do"],
   caching: ["What a change costs"],
   handoffs: ["Subagent or handoff"],
-  coordination: ["Bo’s task after each submission"],
   teams: ["Subagent or teammate"],
   planning: ["The plan for July–September", "Plan mode lets the model write only its plan"],
   steering: ["Steering, follow-up and interrupt"],
