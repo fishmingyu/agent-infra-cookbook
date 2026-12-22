@@ -63,7 +63,9 @@ function formatsMarkup() {
 }
 
 // The two ways the lesson shows, on the four parts of the Loop's lesson in its places: where the schema is held
-// to. The model does it as it generates; or Tools does it to a call, and an error goes back for another try.
+// to. The model does it as it generates; or, in a harness that offers the answer as a tool, as Claude Code does,
+// Tools does it to a call, and an error goes back for another try. This runtime does neither itself: parse_output
+// checks the answer after it arrives.
 const WAY_LINKS = [{ from: [0, 0], to: [0, 1], there: "request", back: "response" }, { from: [0, 1], to: [1, 1], back: "" }];
 const way = (tools, model, links = []) => map([[0, 0, part("loop", "Loop")], [1, 0, ...tools],
   [0, 1, part("client", "Model Client")], [1, 1, ...model]], [...links, ...WAY_LINKS]);
@@ -158,9 +160,9 @@ export const TOOL_ERROR = {
 };
 export const TOOL_RETRY_REQUEST = { messages: [REPORT_REQUEST.messages[0], badMessage, TOOL_ERROR] };
 
-// The second figure plays on the parts of the runtime: where each stands, as the left and top of its box, and which
-// of them talk. One box rides the arrows from part to part as the steps go. At full width the parts stand in two rows;
-// a narrower figure closes up its columns while the widest box still rests on a line between two parts, and narrower
+// The second figure plays on the parts every harness has, here Claude Code's, which this runtime's lessons name the
+// same way: where each stands, as the left and top of its box, and which of them talk. One box rides the arrows from
+// part to part as the steps go. At full width the parts stand in two rows; a narrower figure closes up its columns while the widest box still rests on a line between two parts, and narrower
 // still the parts stand in three rows of two. Where even then a line is shorter than the box, the box travels as a
 // dot: a name is shown whole or not at all.
 const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["client", "model"]];
@@ -463,38 +465,40 @@ export function structuredOutputMarkup() {
       <p class="so-note">Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p>
     </section>
-    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
-      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
-        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
-      <p><code>output_schema</code> puts the schema in <code>response_format</code>, and asks for strict mode only
-        when the schema allows it: every object requires all its fields and allows no others, and it uses only
-        keywords the check reads. Strict mode is the provider’s, and not every model has it, so
-        <code>parse_output</code> checks each answer. One that fails goes back to the model as a
-        <strong>notice</strong>, an entry the runtime adds in a role of its own and sends as a user message, that says
-        what is wrong. In <code>examples/13_output.py</code> the scripted model needs three answers:</p>
-      ${cookbookRun()}
-      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
-    </section>
     <section class="so-section" aria-labelledby="so-ways-title">
-      <div class="so-intro-heading"><h2 id="so-ways-title">Where else the schema is enforced</h2>
-        <p class="so-subtitle">Inside the model as it generates, or by Tools when the answer is a tool call</p></div>
+      <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
+        <p class="so-subtitle">Inside the model as it generates, or, in a harness such as Claude Code, by Tools when the
+          answer is a tool call</p></div>
       ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
-        <p class="so-subtitle">How the model makes its output match this schema</p></div>
-      <p>The provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
+        <p class="so-subtitle">How strict mode makes the answer match the schema</p></div>
+      <p>In strict mode the provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
         This runs during generation, <strong>outside the runtime</strong>.</p>
       ${figure("decoding")}
     </section>
     <section class="so-section" aria-labelledby="so-tool-title">
       <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
-        <p class="so-subtitle">The same schema, as a tool’s input</p></div>
+        <p class="so-subtitle">Claude Code’s way: the same schema, as a tool’s input</p></div>
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
-        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it.</p>
+        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it, and Claude
+        Code checks the call. This runtime has no such tool: the next section shows how it checks an answer.</p>
       ${figure("tool")}
       <p class="so-footnote">With <code>"strict": false</code> the model may send a wrong type, as it does here, and
         Tools catches it.</p>
+    </section>
+    <section class="so-section so-cookbook" aria-labelledby="so-example-title">
+      <div class="so-intro-heading"><h2 id="so-example-title">In this cookbook</h2>
+        <p class="so-subtitle">The runtime checks each answer and sends a wrong one back</p></div>
+      <p><code>output_schema</code> puts the schema in <code>response_format</code>. Strict mode needs a closed schema,
+        whose every object requires all its fields and allows no others, so <code>output_schema</code> asks for it only
+        then. Strict mode is the provider’s, and not every model has it, so <code>parse_output</code> checks each
+        answer. One that fails goes back to the model as a <strong>notice</strong>, an entry the runtime adds in a role
+        of its own and sends as a user message, saying what is wrong. In <code>examples/13_output.py</code> the
+        scripted model needs three answers:</p>
+      ${cookbookRun()}
+      <p class="so-note">A schema checks only the form. Check the values against the source data.</p>
     </section>
   </div>`;
 }

@@ -173,9 +173,14 @@ function mapLayout(parts, links, gap) {
   return { width, height, spots: parts.map(([c, r]) => [c * dx, r * CELL.dy]), names: names.join(""),
     svg: `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${lines.join("")}"/></svg>` };
 }
-// Streaming, as a picture that keeps moving: the model sends one small piece after another, the Model Client
-// joins them as they arrive, and the Loop gets the reply whole. The pieces are the reply of lesson 02.
+// Streaming, as a picture that keeps moving: the model sends one small piece after another, and each text piece goes
+// on through the Model Client to the Loop as it arrives, as agent/model/response.py yields it, so the app can show it
+// at once. The pieces are the reply of lesson 02.
 const PIECES = ["Hel", "lo", ",", " Ada", "."];
+// A piece crosses its first arrow in 1.8 s of the 4.2 s cycle (lead-ins.css), and comes up on the Loop's arrow as it
+// leaves the Model Client: the same motion, later by that much. Its `--i` still places it when the picture is still.
+const pieces = (later = 0) => PIECES.map((piece, i) => `<code class="sf-box sf-piece" style="--i:${i}${
+  later ? `;animation-delay:${later + i * 0.5}s` : ""}">${escape(piece)}</code>`).join("");
 // An arrow between two parts of a picture that keeps moving, and what rides it. It points left, or right for
 // `there`. What rides it comes out from under the part it leaves and goes in under the part it reaches. On a phone the
 // arrow stands upright, pointing down for `there` and up otherwise (lead-ins.css).
@@ -188,11 +193,10 @@ const roundTrip = (left, right, there, back) => `<div class="sf-trip">${left}
   ${lane(`<span class="sf-box sf-back">${escape(back)}</span>`)}${right}</div>`;
 const streaming = () => `<div class="sf-stream">
   ${part("loop", "Loop")}
-  ${lane()}
+  ${lane(pieces(1.8))}
   ${part("client", "Model Client")}
-  ${lane(PIECES.map((piece, i) => `<code class="sf-box sf-piece" style="--i:${i}">${escape(piece)}</code>`).join(""))}
+  ${lane(pieces())}
   ${outside("Model")}
-  <code class="sf-box sf-joined">${PIECES.map((piece, i) => `<i class="sf-seg-${i}">${escape(piece)}</i>`).join("")}</code>
 </div>`;
 // The Agent Loop as examples/04_agent_loop runs it: the steps of Loop.run down the Loop, each joined by a dashed
 // line to what it made on the first pass, and the line back up to ask again. The one check, whether the reply asks
@@ -389,18 +393,6 @@ export const requestBars = (groups, keys = []) => {
     keys.length ? legend(...keys) : ""}`;
 };
 
-// Three writes that a second run leaves alone, to an orders table keyed by its order number: what the Retries
-// lesson's last section shows, and what tests/book_retries.test.mjs runs twice against SQLite. `second` is the row
-// count the second run reports.
-export const STATE_WRITES = [
-  { way: "Absolute value", sql: "UPDATE orders SET status = 'paid' WHERE order_no = 41",
-    then: "writes the same value", second: 1 },
-  { way: "Guarded change", sql: "UPDATE orders SET status = 'paid' WHERE order_no = 41 AND status = 'pending'",
-    then: "matches 0 rows", second: 0 },
-  { way: "Natural key", sql: "INSERT INTO orders VALUES (41, 'pending') ON CONFLICT (order_no) DO NOTHING",
-    then: "finds the row and inserts nothing", second: 0 },
-];
-
 const LEAD = {
   // The first lesson's page is the workbench itself, so its one still section stands above it: the two parts the
   // rest of the book builds on.
@@ -426,20 +418,41 @@ const LEAD = {
       { title: "Try It", sub: "Compose a request, send it, and read the response", hands: true },
     ],
   },
+  // The film's rows are tagged with the role of the message they are, and its gray rows with the app, so the roles
+  // are said before it plays: who writes each, and the one tag that is not a role.
+  messages: {
+    before: [
+      {
+        title: "Every message has a role",
+        sub: "The role says who wrote it: you, the model or the app",
+        figure: table(["Role", "Written by"], ["user", "you: what you ask"],
+          ["assistant", "the model: its reply, or the tool calls it asks for"],
+          ["system", "the app: the rules for the whole conversation"],
+          ["tool", "the app, once it has run a tool: the result"]),
+        note: "The film’s gray **app** rows are not a role: each is a step the app takes between messages, such as sending the list. [System Prompt](#/lesson/system/0) and [Tools & Execution](#/lesson/tools/0) show the last two roles.",
+      },
+    ],
+  },
   // Streaming changes what passes between the parts of lesson 04, so it is drawn on the same row of parts.
   stream: {
     before: [
       {
-        // The lesson's own title and line say what this is; the section is its picture alone.
-        bare: "Streaming: the parts the pieces pass",
+        // The lesson's own title and line say what this is; the section is its picture and what the picture leaves
+        // out: a tool call's pieces, which the accumulator keeps (agent/model/stream.py) until the response ends.
+        bare: "Streaming: each piece of the reply goes on to the Loop as it arrives",
         figureFirst: true,
         figure: streaming(),
+        text: "Each **text piece** goes on through the Model Client to the Loop as it arrives. A **tool call**’s pieces wait in the Model Client until the response ends.",
       },
+      // The panel under it streams a different reply, a call of the add tool (stream-replay.mjs), so the reader is told
+      // what to watch.
+      { text: "Below, the request offers an **add** tool and the reply is a call to it: **Tool call** reads Arriving until the last piece, then Ready to run." },
     ],
   },
   // The client sends a model request again because a second one changes nothing outside. At its end, after its
   // idea, the lesson says why that holds for a model request and not for a write, and the three ways to make a write
-  // safe to repeat; docs/phase1-model.md has the sources.
+  // safe to repeat; docs/phase1-model.md has the sources, and the third way's three forms in SQL, which
+  // tests/book_retries.test.mjs runs.
   retries: {
     end: [
       {
@@ -463,17 +476,8 @@ const LEAD = {
           ["Dedupe table", "the ID of each request it ran, saved with the work", "finds the ID and runs nothing"],
           ["State", "nothing: the write itself is idempotent", "leaves the state as it was"]),
         note: "Stripe keeps each key’s first result, 500 errors included, for at least 24 hours. "
-          + "[Durable Execution](#/lesson/durable/0) keeps a table: its journal admits each request ID once.",
-      },
-      {
-        title: "Writes a repeat leaves alone",
-        sub: "The third way, three forms of it on an orders table",
-        text: "With no record to check, the write holds the guard itself: an **absolute value**, a **guarded change** "
-          + "or a **natural key** that the input decides.",
-        figure: table(["Way", "For example", "The second time"],
-          ...STATE_WRITES.map(({ way, sql, then }) => [way, `\`${sql}\``, then])),
-        note: "An absolute value repeats safely but blindly: a late copy would set a refunded order back to paid, "
-          + "where the guard matches 0 rows.",
+          + "[Durable Execution](#/lesson/durable/0) keeps such a table: a task sent again under an ID it has seen does "
+          + "not run twice. The chapter, under Go deeper, writes the third way out in SQL.",
       },
     ],
   },
@@ -489,8 +493,8 @@ const LEAD = {
       },
     ],
     // Where the loop comes from, once the lesson has said what the loop is: ReAct's text, then chain of thought,
-    // which reasoning models now do unasked, then what that leaves the runtime. docs/phase3-agent-loop.md gives the
-    // sources.
+    // which reasoning models now do unasked. What that leaves the runtime, where the thinking arrives, what it costs
+    // and what goes back, is the chapter's: docs/phase3-agent-loop.md, which gives the sources.
     end: [
       {
         title: "ReAct",
@@ -510,18 +514,7 @@ const LEAD = {
           ${rows("Now: thought out unasked", row("user", TASKS.sum.ask), entry("reasoning", "2 + 3 = 5, 4 + 5 = 9, 5 + 9 = 14"),
             row("assistant", "(2 + 3) + (4 + 5) = 14."))}
         </div>`,
-        note: "Reinforcement learning taught OpenAI’s o1 (2024) and DeepSeek-R1 (2025) to think first, so OpenAI now calls a step-by-step prompt unnecessary.",
-      },
-      {
-        title: "Reasoning in this runtime",
-        sub: "What the model’s own steps leave to the runtime",
-        text: "The model picks its steps. The runtime **keeps** what it thought, **pays** for it and **sends it back**.",
-        figure: table(["Reasoning", "In this runtime"],
-          ["Arrives", "in a field of its own, apart from the answer, and the run’s result keeps it"],
-          ["Costs", "output tokens, from the same cap as the answer"],
-          ["Goes back", "untouched, inside the reply the next request repeats: some providers seal it and refuse a changed copy"],
-          ["Is set", "by the app, as an effort or a budget in the request; the steps are the model’s"]),
-        note: "Some models think again after each tool result, before their next call: ReAct’s Thought, now inside the model.",
+        note: "Reinforcement learning taught OpenAI’s o1 (2024) and DeepSeek-R1 (2025) to think first, so OpenAI now calls a step-by-step prompt unnecessary. Some models think again after each tool result: ReAct’s Thought, now inside the model.",
       },
     ],
   },
@@ -603,7 +596,7 @@ const LEAD = {
         sub: "How the search scores a passage",
         text: "The search is **BM25** over an **inverted index**, which lists for each word the passages that hold it. [Search Indexes](#/lesson/indexes/0) scores by meaning and context too.",
         figure: table(["A passage’s score", "BM25"],
-          ["Rises with", "each word of the question it holds, less for every repeat"],
+          ["Rises with", "each word of the question it holds; each repeat of a word adds less than the last"],
           ["Rises more for", "a rare word: one that few passages hold"],
           ["Falls with", "its length, against the average passage"],
           ["Is 0 for “holidays”", "since no passage holds the word, though one is about paid leave"]),
@@ -616,7 +609,7 @@ const LEAD = {
       {
         title: "Search index",
         sub: "What a search reads before any question",
-        text: "A **search index** holds a document’s **passages**, as [Retrieval](#/lesson/retrieval/0) saves them, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
+        text: "A **search index** holds a document’s **passages**, here the July expense handbook cut into its 12 sentences, and gives each one a **score** for a question.",
         figure: sides(
           ["The document, each answer marked", doc("handbook.md", "# Travel", "Book trains in standard class.",
             ["Taxis are covered when no train runs.", "listed"],
@@ -652,20 +645,22 @@ const LEAD = {
       {
         title: "Memory has a cost",
         sub: "Why it stays short",
-        text: "Every saved fact is sent with **every request**, and one that stops being true has to be **removed**.",
+        text: "Every saved fact is sent with **every request**. One that stops being true goes on being sent until the model calls the **forget** tool with its id.",
       },
     ],
   },
   revisions: {
     before: [
       {
+        // The newer wish was said in another conversation, which no later one carries: only the saved entry is found.
         title: "Entries go stale",
         sub: "Why a saved entry needs a way out",
-        text: "A model that still finds an old entry will **follow it**.",
+        text: "Last week you asked for Rust examples, in a conversation the next one does not carry. A model that still finds the old entry will **follow it**.",
         figure: `<div class="sf-compare is-rows">
           ${held("memory", "Knowledge", rows("Saved last month", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
-          ${rows("Today", row("user", "From now on, show Rust."), mark("assistant", "Here is a Python example…", "bad"))}
+          ${rows("A new conversation, today", row("user", "How do I read a file?"),
+            mark("assistant", "Here is a Python example…", "bad"))}
         </div>`,
       },
       {
@@ -681,7 +676,7 @@ const LEAD = {
         // of a key, and skips the key when that save is deleted or expired.
         title: "Nothing older comes back",
         sub: "Why a delete is one more save",
-        text: "If a delete removed the newest save, the older **“Report due Friday.”** would be found again. So a delete is **a new save** that hides the key, as an expired newest save does.",
+        text: "The key **deadline** was saved with Friday, then with Monday. If a delete removed the Monday save, Friday would be found again, so a delete is **a new save** that hides the key.",
       },
     ],
   },
@@ -1273,10 +1268,11 @@ const LEAD = {
       },
       {
         title: "Compaction",
-        sub: "A summary is sent in place of old turns",
-        text: "In **compaction**, Context has the model summarize the oldest turns, and Session stores the summary as one entry, a **marker**, after them. **Session still holds every message.**",
+        sub: "A summary is sent in place of the oldest turns",
+        text: "A **turn** is a message of yours and all that answers it. In **compaction**, Context has the model summarize the oldest, and Session stores the summary after them.",
+        note: "Session stores the summary as one entry, a **marker**. **Session still holds every message.**",
         figure: sides(
-          ["Every turn", map([[0, 0, part("context", "Context")], [1, 0, part("client", "Model Client")], [0, 1, part("session", "Session")]],
+          ["Every request", map([[0, 0, part("context", "Context")], [1, 0, part("client", "Model Client")], [0, 1, part("session", "Session")]],
             [{ from: [0, 1], to: [0, 0], there: "messages" }, { from: [0, 0], to: [1, 0], there: "request" }])],
           ["Near the window", map([[0, 0, part("context", "Context")], [1, 0, part("client", "Model Client")], [0, 1, part("session", "Session")]],
             [{ from: [0, 0], to: [1, 0], there: "old turns", back: "summary" },
@@ -1285,7 +1281,7 @@ const LEAD = {
     ],
     after: [
       // What examples/07_observe.py prints after it compacts a short run.
-      { text: "Run examples/07_observe: the session holds **7 entries**, then **8** once compacted, and the model is sent **1 message**, the summary." },
+      { text: "Run examples/07_observe.py: the session holds **7 entries**, then **8** once compacted, and the model is sent **1 message**, the summary." },
       {
         // The first turn of the figure, and a summary written as the runtime asks for one: goals, results, what is
         // left to do.
@@ -1296,7 +1292,7 @@ const LEAD = {
             row("assistant", "Tool call: read_receipts(travel)"), row("tool", "9 receipts, line by line", "9,000 tokens"),
             row("assistant", "Travel came to 1,416.40 EUR over 9 receipts."))}
           ${arrow("summarized")}
-          ${rows("What the next request carries instead", entry("goal", "Kim’s July expense report"),
+          ${rows("What the next request carries instead", entry("goal", "the July expense report"),
             entry("found", "Travel: 1,416.40 EUR over 9 receipts"), entry("next", "the other categories"))}
         </div>`,
         note: "Compaction loses detail: a later question about one receipt needs the receipts read again.",
@@ -1304,14 +1300,14 @@ const LEAD = {
       {
         // What Agent.compact_while_running does with a summary made on another thread (agent/runtime.py), and what
         // agent/context/publication.py records for a durable summary job.
-        title: "Compaction and publication",
-        sub: "When the summary is made in the background",
-        text: "A summary can be written **in the background**, so no one waits for it. By then the session may have moved on, and **publication** decides whether its marker still goes in.",
-        figure: table(["Since the summary began, the session", "Publication"],
-          ["only gained messages", "adds the marker after them, and sends them whole"],
+        title: "A summary made in the background",
+        sub: "It goes in only if the messages it read are unchanged",
+        text: "So that no one waits, a summary can be written **in the background**. It may finish after new messages arrive, and the runtime adds it only where it still **fits the session**.",
+        figure: table(["Since the summary began, the session", "The runtime"],
+          ["only gained messages", "adds the summary, and sends the new messages whole"],
           ["changed or lost a message the summary read", "discards the summary"],
           ["stored another summary", "discards this one, since the newer one already stands"]),
-        note: "The CLI publishes this way when it compacts while running. examples/44_compaction_jobs.py also stores a record of each publication with its marker, so a restart never adds the marker twice.",
+        note: "`python -m agent` works this way when it compacts while running. examples/44_compaction_jobs.py also saves a receipt with each summary it adds, so a restart never adds one twice.",
       },
     ],
   },

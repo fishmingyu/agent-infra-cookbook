@@ -105,7 +105,7 @@ has the mark. Its part is the one the home map hangs the lesson's number on,
 from one table in `engineering.mjs` that the map and the pages both read; a
 lesson the map does not number stands with the first lesson of its unit. For
 compaction Session, Context and the Model Client twice, side by side: once
-for every turn, once for what passes between them when a request nears the
+for every request, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
@@ -113,9 +113,9 @@ not trusted, the four controls that can stop a call set side by side. A question
 beside the lesson's own waits until its idea to keep has been said, at the
 lesson's end: where the loop comes from (ReAct's parsed text beside the film's
 messages, then chain of thought asked for in a prompt beside a model that reasons
-unasked, and what that reasoning leaves the runtime to do), and why a request sent
-again may run twice (the three ways to make a write safe to repeat, and writes a
-second run leaves alone). A word is
+unasked; what that reasoning leaves the runtime to do is the chapter's), and why a
+request sent again may run twice (the three ways to make a write safe to repeat;
+the chapter writes the third out in SQL). A word is
 used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
@@ -655,7 +655,7 @@ not place before the lesson and would take for the whole of it.
 | Lesson | What the lesson makes visible |
 | --- | --- |
 | Message History | Only included messages provide conversation evidence |
-| System Prompt | General instructions apply across turns; a new user question does not replace them |
+| System Prompt | General instructions hold in every request; a new user question does not replace them |
 | Tools & Execution | A structured proposal is separate from handler execution |
 | The Agent Loop | Tool results feed another request; the final turn cannot execute pending calls |
 | Streaming | Display fragments do not establish a validated response or a completed effect |

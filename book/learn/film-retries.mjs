@@ -73,7 +73,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
   const titles = ["Attempt 1: 429", "Attempt 2: 503", "Attempt 3: the reply"];
   const takeaways = [
     maxRetries > 0
-      ? "retry-after is 120 s or less, so the client waits exactly what it says, with no jitter."
+      ? "retry-after is 120 s or less, so the client waits exactly what it says."
       : "With max_retries=0 no failure is sent again, not even one whose server named a wait.",
     maxRetries > 1
       ? "No retry-after, so the client backs off: 0.5 s doubled per retry, to 8 s, less up to a quarter at random."
@@ -106,7 +106,7 @@ function retriesFilm({ maxRetries = DEFAULT_MAX_RETRIES } = {}) {
     const delay = backoff(index, reply.retryAfter, DRAW);
     sleep(delay);
     f.event("runtime", `sleep ${delay.toFixed(1)} s · retry ${index + 1} of ${maxRetries}`, reply.retryAfter
-      ? "The server’s number, since it is 120 s or less. No jitter is taken off it."
+      ? "The server’s number, since it is 120 s or less, waited whole: nothing is taken off at random."
       : `The second retry: 0.5 s doubled once is 1 s, less up to a quarter. This run drew ${delay.toFixed(1)} s.`, {
       tag: "client", line: 6,
     });

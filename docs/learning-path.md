@@ -14,7 +14,7 @@ the counts on this page against it. There are two kinds of lesson:
   enough to understand an agent with a stored session, a managed context, extensions, controlled effects that an
   injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in
   a workspace, outcome checks and a benchmark task graded out of the agent's reach, and changes the agent proposes to
-  its own prompt and to a program that a fixed evaluator must accept.
+  its own prompt and to a program that a fixed grader must accept.
 - **Optional deep dives:** 33 lessons, marked with an asterisk in the book and "Deep dive" in the table below. A
   reader may skip any of them.
 

@@ -94,10 +94,10 @@ const registered = (tool) => {
 };
 const stages = [
   {
-    // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
-    // or under them. Every definition is laid unseen under the one shown, so picking another moves nothing. On a
-    // phone the held foot says a sentence at every stage, this one's `said` (toolsWalkthroughMarkup).
-    name: "Define the tool", title: "", note: "", said: "Tools holds a **definition** for each function it can run.",
+    // The two panes show it: the functions and what Tools holds for them, and the definition of one; the line over
+    // them says what they show, as every stage's does. Every definition is laid unseen under the one shown, so
+    // picking another moves nothing. On a phone the held foot says the same sentence (toolsWalkthroughMarkup).
+    name: "Define the tool", title: "Tools holds a **definition** for each function it can run.", note: "",
     panes: (result, tool) => registered(tool) + pane("Tool definition", `<div class="tw-definitions">${
       [tool, ...Object.keys(DEFINITIONS).filter((name) => name !== tool)].map((name, index) =>
         `<div${index ? ' class="is-unseen" aria-hidden="true"' : ""}>${json(DEFINITIONS[name], definitionBoxes, marker(name))}</div>`)
@@ -116,7 +116,7 @@ const stages = [
     // followStage). The stage's title stands in the held foot there, so it is always in view.
     name: "Receive a call", title: "The model **names a tool**. **Tools** turns it into a **function call**.",
     effect: ".tw-focus-line, .tw-binding, .tw-waiting, .tw-note",
-    note: "**Nothing has added the numbers yet.** The next stage runs the registered Python handler with a=2 and b=3.",
+    note: "**Nothing has added the numbers yet.** The next stage runs the add function with a=2 and b=3.",
     // The lines ToolRegistry._run runs for a call, as the code card under the figure marks them.
     panes: () => pane("Model response · assistant", json({ role: "assistant", content: null, tool_calls: [CALL] }), "model") +
       pane("Tools · resolve and call", code([
@@ -161,7 +161,7 @@ export function toolsStep(index, tool = "add") {
   const result = index === 3 ? executeCall() : null;
   const shown = TOOLS.some(([name]) => name === tool) ? tool : "add"; // `steps.map(toolsStep)` passes an index here
   return { name: current.name, title: current.title, note: current.note, effect: current.effect, result,
-    said: current.title || current.said, panes: current.panes(result, shown) };
+    said: current.title, panes: current.panes(result, shown) };
 }
 
 // The four stages follow one another, so they play on the shared timeline, one frame each: Play runs them to the

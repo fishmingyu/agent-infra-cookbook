@@ -1,6 +1,6 @@
 import { plural, recorder } from "./film-kit.mjs";
 
-// examples/66_message_history.py, lines 32 to 46, without the lines that print: both turns, each to its append.
+// examples/66_message_history.py, lines 32 to 46, without the lines that print: both requests, each to its append.
 const MESSAGES_CODE = [
   'messages = [{"role": "user", "content": INTRO}]',
   "raw = client.chat(messages, model=MODEL)",
@@ -30,7 +30,7 @@ function messagesFilm({ history = true } = {}) {
   const send = (messages) => request.splice(0, request.length, ...messages.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);
 
-  f.phase("Turn 1", "The app sends its list and the model answers from it, keeping no record. The app must keep the reply itself.");
+  f.phase("Request 1", "The app sends its list and the model answers from it, keeping no record. The app must keep the reply itself.");
   kept.push(f.segment("you", "My name is Ada.", 1));
   f.event("you", '"My name is Ada."', 'You type the first message. The app keeps it in its list, messages, with role "user".', {
     size: "+1 msg",
@@ -39,7 +39,7 @@ function messagesFilm({ history = true } = {}) {
   });
   send(kept);
   requests = 1;
-  f.event("runtime", "chat(messages) · 1 message", "One request. Everything the model reads this turn is inside it.", {
+  f.event("runtime", "chat(messages) · 1 message", "One request. Everything the model reads is inside it.", {
     ...APP,
     line: 1,
   });
@@ -56,7 +56,7 @@ function messagesFilm({ history = true } = {}) {
   });
 
   f.phase(
-    "Turn 2 · the request",
+    "Request 2",
     history
       ? "The app appends your question and sends its whole list. The fact about Ada travels as messages[0]."
       : "The app still holds both earlier messages, but this request carries only your question.",
@@ -88,7 +88,7 @@ function messagesFilm({ history = true } = {}) {
   }
 
   f.phase(
-    "Turn 2 · the answer",
+    "Request 2 · the answer",
     history
       ? "The model finds the name in the request it was sent. The conversation is the list the app keeps and resends."
       : "The model answered correctly from what it was sent. The bug is the line that built the request.",
@@ -107,7 +107,7 @@ function messagesFilm({ history = true } = {}) {
     "runtime",
     'messages.append(r["message"]) · 4 msgs',
     history
-      ? "The list grows by one exchange per turn. The next request will carry all 4 messages, plus the new one."
+      ? "The list grows by two messages per request: yours and the reply. The next request will carry all 4, plus the new one."
       : "The app’s list is complete and correct. It just was not sent.",
     { ...APP, size: "+1 msg", line: 8 },
   );

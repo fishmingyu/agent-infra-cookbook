@@ -68,9 +68,9 @@ function systemFilm() {
   const record = (actor, label, note, { at = null, ...extra } = {}) =>
     f.event(actor, label, note, { ...extra, view: inspect(at) });
 
-  f.phase("The rules", "The app sets a general instruction. The rules the project’s people keep in its AGENTS.md "
-    + "file join it in the same system message.");
-  record("runtime", 'system = "Answer in one sentence."', "This rule guides replies across turns. Each request carries it as a system message.", {
+  f.phase("The rules", "The app sets one rule. A second comes from AGENTS.md, a file of rules kept in the repository "
+    + "the agent works in.");
+  record("runtime", 'system = "Answer in one sentence."', "This rule guides every reply. Each request carries it as a system message.", {
     ...APP,
     line: 0,
     at: "rule",
@@ -85,7 +85,7 @@ function systemFilm() {
     at: "project",
   });
 
-  f.phase("Turn 1", "The app puts the rules at the front of the request and the session behind it. Only the session grows.");
+  f.phase("Request 1", "The app puts the rules at the front of the request and the session behind it. Only the session grows.");
   kept.push(f.segment("you", "context window?", 1, {
     message: { role: "user", content: "What is a context window?" },
   }));
@@ -114,7 +114,7 @@ function systemFilm() {
     line: 8,
   });
 
-  f.phase("Turn 2 · the request", "The model kept nothing, the rules included. The app builds the request again: "
+  f.phase("Request 2", "The model kept nothing, the rules included. The app builds the request again: "
     + "the same rules in front, the longer session behind it.");
   // Nothing of the first request is left, as in the film before this one: the next is built when chat() sends it.
   request.length = 0;
@@ -136,7 +136,7 @@ function systemFilm() {
     at: 0,
   });
 
-  f.phase("Turn 2 · the answer", "The rules hold because this request carried them. The model did not remember them.");
+  f.phase("Request 2 · the answer", "The rules hold because this request carried them. The model did not remember them.");
   kept.push(f.segment("model", "Token: a piece …", 1, {
     pending: true,
     message: { role: "assistant", content: "Token: a piece of a word." },

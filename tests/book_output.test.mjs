@@ -181,7 +181,7 @@ test("a bad input is marked, rejected and returned as a matching tool result bef
   assert.ok(!/Harness|data-tool-check|so-tool-result/.test(toolCallMarkup(rejected)));
 });
 
-test("the tool figure plays on the runtime's parts: one box rides from part to part", () => {
+test("the tool figure plays on Claude Code's parts, where the answer is a tool call: one box rides along them", () => {
   const [send, , inspect, rejected, retry, accepted] = TOOL_FRAMES;
   // The stage has the five parts, and each step's box starts under the part the last one ended under.
   for (const part of ["Interface", "Loop", "Tools", "Model Client"])
@@ -232,8 +232,14 @@ test("the same request under three response formats: what is JSON, and what is t
 test("the two ways stand side by side on the Loop's four parts, each marked where the schema is enforced", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   const ways = markup.slice(markup.indexOf('id="so-ways-title"'), markup.indexOf('id="so-decoding-title"'));
-  // It comes after the formats and before the two sections it is a map of, under their titles.
+  // It comes after the formats and before the two sections it is a map of, under their titles; the runtime's own
+  // check, In this cookbook, comes after both, so strict mode is explained before the runtime asks for it, and the
+  // tool call is said to be Claude Code's, not this runtime's.
   assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
+  assert.ok(markup.indexOf('id="so-example-title"') > markup.indexOf('id="so-tool-title"'));
+  assert.ok(markup.indexOf("Strict mode needs a closed schema") > markup.indexOf("In strict mode the provider"));
+  const tooled = markup.slice(markup.indexOf('id="so-tool-title"'), markup.indexOf('id="so-example-title"'));
+  assert.ok(tooled.includes("Claude Code’s way") && tooled.includes("This runtime has no such tool"));
   const [decoding, tool] = ways.split('class="sf-side"').slice(1);
   assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call</h4>"));
   for (const title of ["Constrained decoding", "Answer via a tool call"])
