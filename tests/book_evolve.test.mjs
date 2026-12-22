@@ -5,6 +5,8 @@ import { ALLOWANCE, CHILDREN, REQUESTS } from "../book/learn/film-evolve.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
 import { lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
 import { events } from "../book/learn/films.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
+import { plain } from "../book/learn/text.mjs";
 
 const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = course.lessons.find((item) => item.id === "evolve");
@@ -14,6 +16,37 @@ const frames = spec.stages.flatMap((stage) => stage.frames);
 const at = (words) => lessonDiagramState("evolve", frames.findIndex((frame) => frame.caption.includes(words))).cells;
 const end = lessonDiagramState("evolve", Infinity).cells;
 const total = (pairs) => pairs.reduce((sum, [sent, diff]) => sum + sent + diff, 0);
+
+test("the page says what is evolved and how it is scored before anything is evolved", () => {
+  // The task and its score, then the rule the model may change: the figure's first sentence names first fit, and
+  // the specimen the evolve block, both said here first.
+  const [task, rule] = leadSections("evolve");
+  assert.deepEqual([task.title, rule.title], ["The task and its score", "The rule the model may change"]);
+  assert.match(task.text, /10 MB/);
+  assert.match(task.text, /\*\*score\*\* is the \*\*lower bound\*\*, the total size over 10 MB rounded up, divided by the uploads it used/);
+  assert.match(rule.sub, /the evolve block/);
+  assert.match(rule.text, /\*\*first fit\*\*/);
+  assert.match(frames[0].caption, /\*\*first fit\*\*/);
+  // The score is the bound over the uploads, never the other way: the seed's 388 over 420 is the archive's first
+  // 92.4%, and c5's 388 over 416 the specimen's 93.3%.
+  const cells = [...task.figure.matchAll(/<tr><th[^>]*>([^<]+)<\/th><td[^>]*><span>([^<]+)<\/span><\/td><td[^>]*><span>([^<]+)<\/span>/g)]
+    .map((match) => match.slice(1));
+  const [[, bound], [seed, uploads, score]] = cells;
+  assert.equal(seed, "First fit, the seed");
+  const share = (over, under) => `${(Math.round(over / under * 1000) / 10).toFixed(1)}%`;
+  assert.equal(score, `${bound} ÷ ${uploads} = ${share(bound, uploads)}`);
+  assert.equal(frames.map((_, index) => lessonDiagramState("evolve", index).cells.best.status)[0], `c0 · ${share(bound, uploads)}`);
+  const specimen = block("specimen").parts.flatMap((part) => part.lines ?? []).map(plain).join(" ");
+  const [, used, over, best] = specimen.match(/counts (\d+) uploads for a bound of (\d+): ([\d.]+%)/);
+  assert.equal(over, bound);
+  assert.equal(best, share(over, used));
+  // One problem: the page keeps to the scans, and MAP-Elites' route past a wall stays in its own example.
+  assert.ok(!JSON.stringify(lesson.resources).includes("mail room"));
+  assert.ok(lesson.moreExamples.some((item) => item.example.endsWith("examples.71_map_elites")));
+  // The grader the subtitle names comes right after the figure.
+  const at = lesson.resources.findIndex((item) => item.kind === "diagram");
+  assert.equal(lesson.resources[at + 1].title, "The grader one writes first, and the one that holds");
+});
 
 test("a child is proposed, then graded in the sandbox stage by stage, and only what the grader scores is kept", () => {
   assert.deepEqual(spec.stages.map((stage) => stage.name), ["Propose", "Evaluate", "Archive", "Held-Out", "Exploit Caught"]);
@@ -44,11 +77,11 @@ test("a child is proposed, then graded in the sandbox stage by stage, and only w
   const told = frames.findIndex((frame) => frame.caption.includes("copy earlier code"));
   assert.ok(told >= 0 && told < frames.findIndex((frame) => frame.changes["smoke-more"]?.status.endsWith("valid")));
   assert.match(frames[told].caption, new RegExp(`${["zero", "one", "two", "three"][copies]} copy earlier code`));
-  // The runs are the sandbox's, the held-out run too; the harness keeps the archive. x1 is scripted, so it has no
-  // request on the model's row.
+  // The runs are the sandbox's, the held-out run too; the search keeps the archive in its own process. x1 is
+  // scripted, so it has no request on the model's row.
   const group = (name) => spec.groups.find((item) => item.name === name).rows.map((row) => spec.rows[row].name);
   assert.deepEqual(group("Sandbox"), ["Smoke Test", "Search Split", "Held-Out"]);
-  assert.deepEqual(group("Harness"), ["Archive"]);
+  assert.deepEqual(group("Search"), ["Archive"]);
   const x1 = spec.cells.filter((cell) => cell.title === "x1").map((cell) => spec.rows[cell.row].name);
   assert.deepEqual(x1, ["Smoke Test"]);
 });

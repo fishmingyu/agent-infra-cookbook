@@ -271,7 +271,7 @@ const askWays = () => `<div class="sk-ways-in">
     node("reach", partMark("mcp", 16), "MCP server", "started by the harness, outside its sandbox"),
     [["gain", "**The model finds it in its tool list.** Nothing in the prompt has to name it."],
       ["cost", "**The harness may hold the call** until someone approves it."],
-      ["cost", "**A request lists the tool**, asked or not, unless the harness finds its tools by search."]])}
+      ["cost", "**Its definition is sent with every request**, used or not, unless the harness loads tools by search."]])}
   ${way("As a program", `python ask.py --to kim "…"`,
     node("reach", icon("terminal"), "Shell", "the model’s own, inside the sandbox"),
     [["gain", "**Only a command line to hand over**, in the prompt or in a skill."],

@@ -1,6 +1,6 @@
 // The Evaluation stage shows what its examples print. Each lesson's tables, specimens, figure and Run trace are
 // checked here against the example run for real: examples/09_eval.py for Evaluation, 24_trajectory.py for
-// Outcomes, 64_resolved.py for Resolved and 65_final_state.py for Final State.
+// Outcomes and for Shared Budget's first section, 64_resolved.py for Resolved and 65_final_state.py for Final State.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -45,6 +45,9 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   const command = lesson("eval").example.split(" ");
   const out = python(...command.slice(command.indexOf("-m") + 1));
   if (out === null) return t.skip("python3 is not installed");
+  // The page says the example runs three tasks, and follows add-nested, before it names the other two.
+  assert.equal(out.split("\n").filter((line) => / v1 {2}max_turns \d+$/.test(line)).length, 3);
+  assert.match(leadSections("eval")[0].text, /The example runs three tasks; this page follows \*\*add-nested\*\*\./);
   const nested = block(out, "add-nested");
   assert.ok(nested.includes("passed 2 failed 1 budget_exceeded 0 error 0"), nested.join("\n"));
   assert.ok(nested.includes("pass@1 0.67 pass@3 1.00 pass^3 0.00"));
@@ -65,18 +68,19 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(multiply.includes("pass@1 0.00 pass@3 - pass^3 -"));
   assert.ok(multiply.some((line) => line.startsWith("trial 3: error: APIConnectionError")));
   // The term names the trial it loses; its meaning, that two scored trials are too few for pass@3.
-  const lostTerm = "A lost connection: the multiply task’s trial 3";
+  const lostTerm = "A lost connection: trial 3 of multiply";
   assert.match(term(scores, lostTerm), /^Not scored\. Two scored trials are too few for pass@3: the report prints a hyphen/);
   // What the page says the report prints for pass@3 is what it prints, character for character, and named, so the
   // lone character cannot read as a dash.
   const printed = scores.items.find(([key]) => key === lostTerm)[1].match(/the report prints a hyphen, `([^`]+)`/)[1];
   assert.equal(printed, "-");
   assert.ok(multiply.find((line) => line.startsWith("pass@1 ")).includes(`pass@3 ${printed} `), printed);
-  // The notes: the tight task allows two requests and every one of its trials runs out.
+  // The notes: the tight task allows two model requests and every one of its trials runs out of turns.
   const tight = block(out, "add-nested-tight");
   assert.ok(tight[0].endsWith("max_turns 2") && tight.includes("passed 0 failed 0 budget_exceeded 3 error 0"));
   const notes = Object.fromEntries(lesson("eval").concepts.map(({ title, text }) => [title, plain(text)]));
-  assert.match(notes["A run at its limit"], /add-nested-tight allows two requests. Each of its three trials runs out/);
+  assert.match(notes["A run at its limit"],
+    /^add-nested-tight is the same sum with two model requests allowed\. All three of its trials run out of turns/);
   assert.match(nested.find((line) => line.startsWith("requests ")), /prompt tokens \? completion tokens \?/);
   assert.match(notes["Run cost"], /tokens print as \?/);
   // The Run trace plays the same task; by default its third trial passes, as the example's does, and it closes on
@@ -102,7 +106,7 @@ test("Evaluation's tables, notes and Run trace say what the offline eval prints"
   assert.ok(!lost.some((e) => /–/.test(e.label + e.note)), "no en dash stands for the report's mark");
 });
 
-test("Outcomes' budget specimen and Run trace carry the numbers and the tool the example prints", (t) => {
+test("Shared Budget's first section and Outcomes' Run trace carry the numbers and the tool the example prints", (t) => {
   const out = python("examples.24_trajectory");
   if (out === null) return t.skip("python3 is not installed");
   const [, spent, size, reserve, total, limit] = out.match(
@@ -111,15 +115,32 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   const source = readFileSync(new URL("examples/24_trajectory.py", root), "utf8");
   const budget = source.match(/Budget\((\d+), reserve_output=(\d+)\)/);
   assert.deepEqual([budget[1], budget[2]], [limit, reserve]);
-  const specimen = resource("trajectory", "The token budget before the second request");
-  const lines = specimen.parts.flatMap((part) => part.lines.map(plain));
-  // The specimen says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
-  assert.equal(lines[0], `It runs under Budget(${limit}, reserve_output=${reserve}), a hook that stops a run `
-    + `before any request that could take it past ${Number(limit).toLocaleString("en-GB")} tokens.`);
-  // Trial 6's "Budget exceeded", just above it, is the turn limit, and its row says so (R5-E2).
+  // The budget's check is Shared Budget's, which opens on it; Outcomes keeps to the outcome and the record.
+  assert.ok(!lesson("trajectory").resources.some((block) => /budget/i.test(block.title ?? "")));
+  assert.ok(!lesson("trajectory").concepts.some((concept) => /budget/i.test(concept.title + concept.text)));
+  const [one] = leadSections("budget");
+  // The section says what the Budget hook does where it first names it, before any of its numbers (R5-E2).
+  const thousand = Number(limit).toLocaleString("en-GB");
+  assert.ok(plain(one.text).startsWith(`In the Outcomes example, Budget(${limit}, reserve_output=${reserve}) is a hook `
+    + `that stops a run before any request that could take it past ${thousand} tokens.`), one.text);
+  // Its table adds what the example adds before the second request, and the sum is under the limit, so it is sent.
+  const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
+  assert.equal(Number(given) + Number(taken), usage[0]);
+  assert.equal(Number(spent), usage[0]);
+  assert.ok(Number(total) < Number(limit));
+  const cells = [...one.figure.matchAll(/<tr><th>([^<]*)<\/th><td>([^<]*)<\/td><\/tr>/g)].map(([, name, value]) => [name, value]);
+  assert.deepEqual(cells, [[`Reported by the first request, ${given} in and ${taken} out`, spent],
+    ["The second request, as the runtime estimates its messages and tools", `about ${size}`],
+    ["Kept for its answer, reserve_output", reserve], [`Together, against the limit of ${thousand}`, `about ${total}: it is sent`]]);
+  assert.ok(one.note.includes(`fixed count the scripted replies report`));
+  assert.ok(one.note.includes(`${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens`), one.note);
+  // Trial 6 used every model request its max_turns allows: in the score it is one more not passed, and its record
+  // names it out of turns, the runtime's word for a run its turn limit stopped (R5-E2).
   const trials = resource("trajectory", "Six trials of one task, told apart by their records");
+  assert.deepEqual(trials.rows.map((row) => plain(row[1])), ["Passed", ...Array(5).fill("Not passed")]);
+  const turns = source.match(/EvalTask\('save', 1, [^\n]*max_turns=(\d+)\)/)[1];
   const sixth = trials.rows.find(([trial]) => trial.startsWith("6 "));
-  assert.deepEqual(sixth.slice(1).map(plain), ["Budget exceeded", "Out of turns. It reached the run’s turn limit."]);
+  assert.equal(plain(sixth[2]), `Out of turns. It used all ${turns} model requests its max_turns allows.`);
   assert.match(out, /^trial 6: budget_exceeded, out of turns$/m);
   // Each failed trial's record leads with the cause the example prints for it, in the runtime's words.
   const causes = Object.fromEntries([...out.matchAll(/^trial (\d): \w+, ([a-z ]+)/gm)].map(([, at, cause]) => [at, cause]));
@@ -130,14 +151,6 @@ test("Outcomes' budget specimen and Run trace carry the numbers and the tool the
   assert.deepEqual(events("trajectory", {}).code.slice(0, 2),
     [`budget = ${hook}`, "agent = Agent(hooks=[budget, Trace()])"]);
   assert.equal(films.trajectory.bars.find((bar) => bar.key === "budget").label, "budget · tokens counted");
-  // The 40 in and 8 out are what the scripted replies report every time; the input is the runtime's own estimate.
-  const [, given, taken] = source.match(/usage=\{'prompt_tokens': (\d+), 'completion_tokens': (\d+)\}/);
-  assert.equal(Number(given) + Number(taken), usage[0]);
-  assert.ok(lines.includes(`Its first request reported ${usage[0]} tokens: ${given} in, ${taken} out, a fixed count the scripted replies report.`));
-  assert.ok(lines.includes(`${spent} reported + about ${size} input + ${reserve} reserved for output = about ${total} tokens.`));
-  assert.ok(lines.includes(`${size} is the runtime’s own estimate of the whole request: its messages and tool definitions.`));
-  assert.ok(lines.includes(`The provider reports ${usage[1]} tokens for it.`));
-  assert.ok(lines.includes(`Reported usage is now ${usage[0]} + ${usage[1]} = ${usage[0] + usage[1]} tokens.`));
   // The Run trace's two budget checks, the second with the example's numbers, and the usage it settles on.
   const run = events("trajectory", {}).events;
   assert.deepEqual(run.filter((e) => e.tag === "Budget").map((e) => e.label).at(-1),
@@ -203,9 +216,16 @@ test("Resolved's specimen, table and Run trace grade each agent as the example d
 });
 
 test("Final State names its words before its figure, and its table and Run trace score each agent as the example does", (t) => {
-  // The harness, the getter, the evaluator and its checkpoints are said before the figure that draws them.
+  // The evaluation, the getter, the grader and its checks are said before the figure that draws them, and the page
+  // calls each by one name: no harness, checker or checkpoint for them.
   const before = leadIn("final-state", "before");
-  for (const word of ["harness", "getter", "evaluator", "checkpoint"]) assert.ok(before.includes(`<strong>${word}</strong>`), word);
+  for (const word of ["evaluation", "getter", "grader", "check"]) assert.ok(before.includes(`<strong>${word}</strong>`), word);
+  // The headline-score checklist's "agent harness" is a complete agent program, as the book uses the word.
+  const film = ["nothing", "done", "shortcut", "replay", "reader"].flatMap((agent) => events("final-state", { agent })
+    .events.flatMap((e) => [e.label, e.note, e.tag ?? ""]));
+  const words = JSON.stringify([resource("final-state", "Five agents, three trials of each task"), lesson("final-state").takeaway,
+    lesson("final-state").concepts, leadSections("final-state"), flowMarkup("final-state").replace(/<[^>]+>/g, " "), film]);
+  assert.doesNotMatch(words, /harness|checker|[Cc]heckpoint/);
   assert.ok(leadSections("final-state").every((section) => section.title && section.text));
   const out = python("examples.65_final_state");
   if (out === null) return t.skip("python3 is not installed");
@@ -234,7 +254,7 @@ test("Final State names its words before its figure, and its table and Run trace
     + `is ${range} if the trials are independent, ${range} counting each task once$`, "m"));
   const trust = resource("final-state", "Before you trust a headline score").rows
     .find(([ask]) => plain(ask) === "How many trials, and what interval?");
-  assert.ok(plain(trust[1]).endsWith(`6 of 6 passed: at ${level}, ${independent} over trials, ${clustered} over tasks.`),
+  assert.ok(plain(trust[1]).endsWith(`Six of six passed; ${level} interval: ${clustered} by task, ${independent} by trial.`),
     trust[1]);
   // The table colors its verdict, the share of trials passed.
   assert.equal(table.toneColumn, "Trials passed");

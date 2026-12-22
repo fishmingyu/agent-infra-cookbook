@@ -923,13 +923,14 @@ const LEAD = {
     ],
   },
   // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
-  // runs whose outcome passes the task's check.
+  // runs whose outcome passes the task's check. examples/09_eval.py runs three tasks; the page follows add-nested.
   eval: {
     before: [
       {
         title: "An evaluation runs from outside",
         sub: "One task, run in fresh sessions and checked",
-        text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the passes.",
+        text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the "
+          + "passes. The example runs three tasks; this page follows **add-nested**.",
         figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Interface")], [2, 0, outside("Report")],
           [1, 1, part("session", "Fresh Session ×3")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
@@ -937,45 +938,101 @@ const LEAD = {
       },
     ],
   },
-  // Final State's figure names the harness, the getter, the evaluator and its checkpoints: each is said here first.
+  // Final State's figure names the evaluation, the getter, the grader and its checks: each is said here first.
+  // OSWorld, whose words these follow, calls the grader the evaluator; the example's function is `checkpoints`.
   "final-state": {
     before: [
       {
-        title: "The harness and the getter",
+        title: "Before and after the run",
         sub: "What is written before the run, and what is read after it",
-        text: "Before each trial the **harness** draws the amounts and writes the July folder from them. After the "
+        text: "Before each trial the **evaluation** draws the amounts and writes the July folder from them. After the "
           + "run, its **getter** reads every file back as JSON.",
       },
       {
-        title: "The evaluator and its checkpoints",
-        sub: "A trial passes when every checkpoint is met",
-        text: "The **evaluator** sets the JSON against the folder the drawn amounts call for, one **checkpoint** at a "
+        title: "The grader and its checks",
+        sub: "A trial passes when every check is met",
+        text: "The **grader** sets the JSON against the folder the drawn amounts call for, one **check** at a "
           + "time: what moved, what stayed, the report, nothing else.",
-        note: "A checkpoint here is a graded condition, not a saved copy as in [Checkpoints](#/lesson/checkpoints/0). The "
-          + "film calls the evaluator the checker.",
+        note: "OSWorld, which grades a computer the same way, calls the two its getter and its evaluator.",
       },
     ],
   },
-  // The budget Outcomes checks belongs to one run in one process. A ledger in a file holds an allowance that a
-  // run, its children and its summaries draw on together.
+  // Evolve a Program's task, said before anything is evolved: examples/62_evolve_program.py packs the July receipt
+  // scans into 10 MB uploads, and its grader scores a rule by the lower bound over the uploads it used, 388 of 420
+  // for the seed. The rule is one function in the evolve block, and the seed's rates every upload alike.
+  evolve: {
+    before: [
+      {
+        title: "The task and its score",
+        sub: "July’s receipt scans in as few 10 MB uploads as possible",
+        text: "The program puts each scan into an upload that holds at most 10 MB. Its **score** is the **lower bound**, "
+          + "the total size over 10 MB rounded up, divided by the uploads it used.",
+        figure: table(["For 8 instances of 120 scans", "Uploads", "Score"],
+          ["The lower bound: no packing uses fewer", "388", "100%"],
+          ["First fit, the seed", "420", "388 ÷ 420 = 92.4%"]),
+      },
+      {
+        title: "The rule the model may change",
+        sub: "Only the lines between two markers, the evolve block",
+        text: "A scan goes into the open upload that **score(size, room)** rates highest. The seed rates every upload "
+          + "0, so each scan takes the first upload it fits, which is **first fit**.",
+        note: "**Best fit**, the rule c1 tries, rates highest the upload a scan leaves the least room in: `size - room`.",
+      },
+    ],
+  },
+  // An Agent That Edits Itself names the tool that changes and what scores it before its first diff.
+  "self-edit": {
+    before: [
+      {
+        title: "The tool and its score",
+        sub: "read_amount, one of the report assistant’s own tools",
+        text: "**read_amount** reads the amount on a receipt line, so “Hotel 1,234.50” gives 1234.50. A version’s "
+          + "**score** is how many of the grader’s 10 lines it reads right, 4 for the seed.",
+      },
+    ],
+  },
+  // Skills From Experience opens on the reason it gates a draft: SkillsBench found self-written skills made agents
+  // worse. The table of what keeps a bad skill out then stands before the figure that plays it.
+  experience: {
+    before: [
+      {
+        title: "Why a drafted skill needs a gate",
+        sub: "Skills models write for themselves can make them worse",
+        text: "In [SkillsBench](https://arxiv.org/abs/2602.12670v4), curated skills raised the pass rate by 16.6 points, "
+          + "and skills models wrote for themselves **lowered it** by 8.1 to 11.5 on every setup tried.",
+      },
+    ],
+  },
+  // The budget of one run in one process, with the numbers examples/24_trajectory.py prints before its second
+  // request. A ledger in a file holds an allowance that a run, its children and its compaction summaries draw on
+  // together.
   budget: {
     before: [
       {
         title: "One run’s budget",
-        sub: "The check from the Outcomes lesson",
-        text: "Before each request, a run adds what it has **spent**, the next request and room for the answer. Only **that run** is counted.",
+        sub: "The check a run makes before each request",
+        text: "In the Outcomes example, **Budget(1000, reserve_output=32)** is a hook that stops a run before any "
+          + "request that could take it past 1,000 tokens. It counts **that run** alone.",
+        figure: table(["Before the second request", "Tokens"],
+          ["Reported by the first request, 40 in and 8 out", "48"],
+          ["The second request, as the runtime estimates its messages and tools", "about 164"],
+          ["Kept for its answer, reserve_output", "32"],
+          ["Together, against the limit of 1,000", "about 244: it is sent"]),
+        note: "The 40 and 8 are a fixed count the scripted replies report. After the “Saved.” response the run has "
+          + "used 48 + 48 = 96 tokens.",
       },
       {
         title: "One allowance for many runs",
         sub: "A ledger that no process holds",
-        text: "A **ledger** in a file holds one allowance for a run, its children and its summaries. Each request is **reserved** there before it is sent.",
+        text: "A **ledger** in a file holds one allowance for a run, its children and their compaction summaries. "
+          + "Each request is **reserved** there before it is sent.",
         figure: table(["", "The ledger records", "So that"],
           ["Before a request", "its estimated input and output cap, or a guess when the request has none",
             "two runs cannot spend the same tokens"],
           ["As it is sent", "that it started", "a request that may have run is never released"],
           ["After the response", "the usage it reports", "what it did not use is free again"],
           ["No complete usage comes back", "that its cost is unknown",
-            "nothing starts until the host, the code that runs the job, settles it"]),
+            "nothing starts until the host, the process that starts the runs, settles it"]),
       },
     ],
   },

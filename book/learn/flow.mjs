@@ -3506,9 +3506,9 @@ const experienceScene = {
   ],
 };
 
-// Final state (examples/65_final_state.py). The harness draws a trial's amounts, writes the July folder from them and
-// works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
-// reads the folder and the evaluator checks it, checkpoint by checkpoint. The infeasible task changes nothing, and its
+// Final state (examples/65_final_state.py). The evaluation draws a trial's amounts, writes the July folder from them
+// and works out the folder the task should leave; the agent acts on the folder through Tools; after the run the getter
+// reads the folder and the grader checks it, check by check (the example's `checkpoints`). The infeasible task changes nothing, and its
 // answer must say so. Trial 2's amounts, as the example draws them. The report stands at the folder's root, under
 // both subfolders, and the getter's JSON leaves from the last row of needs-approval/, which the move leaves empty.
 const FINAL = { loop: [20, 40, 230, 88], tools: [20, 176, 230, 100], folder: [300, 92, 420, 204],
@@ -3530,14 +3530,14 @@ const finalState = {
   metrics: [
     { id: "task", label: "Task", start: "over-100" },
     { id: "trial", label: "Trial", start: "2 of 3" },
-    { id: "checks", label: "Checkpoints met", start: "—" },
+    { id: "checks", label: "Checks met", start: "—" },
     { id: "result", label: "Trial result", start: "—" },
   ],
   parts: [
     { id: "loop", label: "Loop", box: FINAL.loop, top: true, as: "loop" },
     { id: "tools", label: "Tools", box: FINAL.tools, top: true, as: "tools" },
     { id: "folder", label: "july/", box: FINAL.folder, top: true, outside: true },
-    { id: "harness", label: "Harness", box: FINAL.harness, top: true, family: "yours" },
+    { id: "harness", label: "Evaluation", box: FINAL.harness, top: true, family: "yours" },
   ],
   focus: [],
   gates: [],
@@ -3575,7 +3575,7 @@ const finalState = {
     {
       name: "Draw",
       frames: [
-        { caption: "Trial 2 draws its own amounts, and the harness keeps them.", about: ["harness"],
+        { caption: "Trial 2 draws its own amounts, and the evaluation keeps them.", about: ["harness"],
           ...startHidden({ headR: [FOLDER.receipts, FOLDER.head], headA: [FOLDER.approval, FOLDER.head],
             ...Object.fromEntries(RECEIPTS.map(([name], n) => [name, receiptAt(n)])), report: FOLDER.report,
             expect: HARNESS.expect, expect2: HARNESS.expect, task1: AT_LOOP, task2: AT_LOOP, read: AT_TOOLS,
@@ -3606,7 +3606,7 @@ const finalState = {
       name: "Get",
       frames: [
         { caption: "After the run, the getter reads every file in the folder.", active: [], json: { show: true } },
-        { caption: "The folder reaches the harness as JSON, whatever the agent said.", json: { at: HARNESS.json },
+        { caption: "The folder reaches the evaluation as JSON, whatever the agent said.", json: { at: HARNESS.json },
           active: ["state"] },
       ],
     },
