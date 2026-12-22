@@ -10,7 +10,10 @@ import test from "node:test";
 import { LANDS, MOTION as SHARED } from "../book/learn/figure-motion.mjs";
 import { flowMotionPlan, flowState, flowTimeline, hasFlow } from "../book/learn/flow.mjs";
 import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
-import { FRAME_MS, MOTION, motionPlan, routeAround, spotAt, unitMs } from "../book/learn/lesson-diagram-motion.mjs";
+import { carryStop } from "../book/learn/flow-motion.mjs";
+import {
+  FRAME_MS, MOTION, motionPlan, restsAt, routeAround, spotAt, unitMs, wayBetween,
+} from "../book/learn/lesson-diagram-motion.mjs";
 import { holdFor, lessonDiagramMarkup, lessonDiagramState, sentencePlan } from "../book/learn/lesson-diagrams.mjs";
 import { timelineFrame } from "../book/learn/timeline.mjs";
 
@@ -144,6 +147,79 @@ test("a pill by right angles goes round another's place by the gaps, and lands o
   const through = routeAround([90, 40], { box: { left: 0, top: 200, right: 180, bottom: 240 }, edge: "top",
     ideal: [90, 200], home: 0 }, size, { words: [row], places: [places[0]], bounds: { ...bounds, right: 180 } });
   assert.equal(through.at(-1)[1], 200);
+});
+
+test("a pill at rest stands 6px off the words beside it where it can, and picks the side whose way is clear", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: -400, top: -400, right: 800, bottom: 800 };
+  // A status at a bar's right end, as Subagents' Delivered: where the bar has no room, the pill opens off one of its
+  // sides 6px clear of the status, never touching it.
+  const bar = { left: 0, top: 0, right: 80, bottom: 40 }, status = { left: 20, top: 22, right: 76, bottom: 38 };
+  const rests = restsAt([40, 20], bar, size, [[[status], 6], [[status], 2]], bounds);
+  assert.ok(rests.length > 1 && rests.every(rest => !meet(pillAt(rest.spot, size), status, rest.tier ? 2 : 6)));
+  for (const tier of [0, 1]) {
+    const sides = rests.filter(rest => rest.tier === tier).map(rest => rest.side);
+    assert.equal(new Set(sides).size, sides.length, `one spot to a side: ${sides}`);
+  }
+  // A bar that has just started is 2px wide and its name runs on past it: there is still a spot above the name.
+  const started = { left: 100, top: 100, right: 102, bottom: 150 };
+  const name = { left: 104, top: 102, right: 147, bottom: 119 };
+  const around = restsAt([100, 125], started, size, [[[name], 6]], bounds);
+  const above = ({ spot }) => pillAt(spot, size).bottom <= name.top - 6 && pillAt(spot, size).right > name.left;
+  assert.ok(around.some(above), JSON.stringify(around));
+  // Of the spots it may open and land at, the pair whose straight way is clear, though it stands farther from the
+  // ideal: a line stands across the nearer way.
+  const line = { left: 100, top: -20, right: 200, bottom: 40 };
+  const way = wayBetween([{ spot: [0, 0], tier: 0, cost: 0 }, { spot: [0, 100], tier: 0, cost: 50 }],
+    [{ spot: [300, 0], tier: 0, cost: 0 }, { spot: [300, 100], tier: 0, cost: 0 }], size, [line]);
+  assert.deepEqual(way, { points: [[0, 100], [300, 100]], clear: true });
+});
+
+test("by right angles a pill sets out from its cheapest spot, leans into the next edge, crosses at a row's end", () => {
+  const size = { width: 60, height: 20 }, bounds = { left: 0, top: 0, right: 600, bottom: 400 };
+  const own = { left: 200, top: 0, right: 400, bottom: 400 }, next = { left: 400, top: 0, right: 600, bottom: 400 };
+  const target = { left: 0, top: 360, right: 600, bottom: 400 };
+  // Its own column is full of a line too long to pass; the next column's rows start at 460, so the way down is the
+  // edge of its own column and of the next, never deeper into the next than half the pill.
+  const line = { box: { left: 210, top: 100, right: 392, bottom: 120 }, toll: 400 };
+  const rows = [{ left: 460, top: 90, right: 600, bottom: 130 }];
+  const way = routeAround([[[300, 40], 0]], { box: target, edge: "top", ideal: [300, 360], home: -1 }, size,
+    { words: [line], places: [own], beside: [next], others: rows, bounds: { ...bounds, left: 200 } });
+  for (let i = 1; i < way.length; i++) {
+    const [[x0, y0], [x1, y1]] = [way[i - 1], way[i]];
+    for (let share = 0; share <= 1; share += 0.05) {
+      const at = [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share], pill = pillAt(at, size);
+      assert.ok(!meet(pill, line.box), `over the line: ${way}`);
+      assert.ok(at[0] <= own.right + size.width / 2, `deep in the next column: ${way}`);
+    }
+  }
+  assert.ok(way.some(([x]) => x > own.right), `${way}`);
+  // Of two spots it may set out from, the one whose way is cheaper, though it costs more to set out from.
+  const two = routeAround([[[300, 40], 0], [[100, 40], 50]], { box: target, edge: "top", ideal: [100, 360] }, size,
+    { words: [{ box: { left: 150, top: 100, right: 450, bottom: 120 }, toll: 400 }], bounds });
+  assert.deepEqual(two[0], [100, 40]);
+  // With no way round, it crosses a row at its end, against the wall that stands there, hiding as little as it can.
+  const row = { box: { left: 210, top: 100, right: 380, bottom: 120 }, toll: 400 };
+  const wall = { left: 404, top: 90, right: 600, bottom: 130 };
+  const through = routeAround([300, 40], { box: target, edge: "top", ideal: [300, 360], home: -1 }, size,
+    { words: [row], places: [own], others: [wall], bounds });
+  const hidden = Math.max(...through.slice(1).flatMap((point, i) => {
+    const [[x0, y0], [x1, y1]] = [through[i], point];
+    return Array.from({ length: 21 }, (_, n) => pillAt([x0 + (x1 - x0) * n / 20, y0 + (y1 - y0) * n / 20], size))
+      .filter(pill => meet(pill, row.box))
+      .map(pill => Math.min(pill.right, row.box.right) - Math.max(pill.left, row.box.left));
+  }));
+  assert.ok(hidden <= 380 - (408 - 60) + 1, `hides ${hidden}px of the row: ${through}`);
+  // A line costs little to cross only while the pill still meets the spot it opened at, over that line: farther on
+  // it goes round it, and lands at the cheapest of its spots.
+  const far = { box: { left: 250, top: 120, right: 350, bottom: 140 }, toll: 400, leaves: [[300, 40]] };
+  const round = routeAround([300, 40], { at: [[[300, 250], 0], [[300, 300], 20]] }, size, { words: [far], bounds });
+  assert.deepEqual(round.at(-1), [300, 250]);
+  for (let i = 1; i < round.length; i++) {
+    const [[x0, y0], [x1, y1]] = [round[i - 1], round[i]];
+    for (let share = 0; share <= 1; share += 0.05) {
+      assert.ok(!meet(pillAt([x0 + (x1 - x0) * share, y0 + (y1 - y0) * share], size), far.box), `${round}`);
+    }
+  }
 });
 
 test("in a figure that grows, a new end's line is drawn from its parent and the end stands as the line reaches it", () => {
@@ -583,6 +659,28 @@ test("cause before effect in a flow figure: the source changes, the thing travel
   const batchAt = offsets("memory")[1] - 1;
   const batch = flowMotionPlan("memory", batchAt - 1, batchAt);
   for (const key of ["call", "result"]) assert.equal(batch.things[key].moment, batch.lanes.load.land, key);
+});
+
+test("a flow figure's thing carried into a part goes as far as the part's edge and fades there", () => {
+  // The share of its way at which its box meets the part: none where it touches it already, all where it never does.
+  assert.equal(carryStop([678, 150], [905, 150], [222, 63], [790, 40, 230, 148]), 1 / 227);
+  assert.equal(carryStop([100, 100], [300, 100], [40, 20], [250, 50, 100, 100]), 0.65);
+  assert.equal(carryStop([100, 100], [300, 100], [40, 20], [150, 300, 100, 100]), 1);
+  let carries = 0;
+  for (const { id, from, to, plan } of flowSteps) {
+    for (const [key, item] of Object.entries(plan.things)) {
+      if (item.kind !== "carry" || !item.into) continue;
+      carries++;
+      const [left, top, width, height] = item.into, holds = ([x, y]) => x >= left - 1 && x <= left + width + 1
+        && y >= top - 1 && y <= top + height + 1;
+      assert.ok(holds(item.to) && !holds(item.from), `${id} ${from}→${to} ${key}`);
+    }
+  }
+  assert.ok(carries >= 10, `${carries} carries`);
+  // Hooks' request card stops at Model Client's edge, where the line meets it, never over the part's name.
+  const hooks = flowSteps.find(({ id, plan }) => id === "hooks" && plan.things.request?.kind === "carry");
+  assert.deepEqual(hooks.plan.things.request.into, [790, 40, 230, 148]);
+  assert.match(read("flow-motion.mjs"), /const stop = item\.into \? carryStop\(item\.from, item\.to, /);
 });
 
 test("a flow figure's thing that emerges opens on its own ground, and a line two things share stays still", () => {
