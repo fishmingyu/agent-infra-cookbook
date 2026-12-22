@@ -311,7 +311,7 @@ const scenes = {
   "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
-      ${name("Quarter Coverage", "tools")}
+      ${name("The Two Reads", "tools")}
       ${cell("source-a", { variant: "plan-source", coverage: true })}${cell("source-b", { variant: "plan-source", coverage: true })}
     </div>
     ${cell("compare", { variant: "plan-comparison" })}

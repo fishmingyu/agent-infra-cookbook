@@ -4512,6 +4512,7 @@
       },
       "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
+      "exampleAbout": "Offline: a process stops right after its write lands, and a new process reopens the journal and recovers the call, once with record_order not safe to repeat and once with it safe. Then the same message is submitted again, and nothing new runs.",
       "reading": [
         {
           "source": "Pi",
@@ -4550,6 +4551,7 @@
         {
           "kind": "specimen",
           "title": "Request for review",
+          "text": "**What Kim is shown** while order 41 waits for her decision.",
           "parts": [
             {
               "label": "Action",
@@ -4887,6 +4889,7 @@
       },
       "doc": "docs/reference/interactive-inputs.md",
       "example": "uv run python -m examples.38_interactive_inputs",
+      "exampleAbout": "Offline: the run stops once your first message is in the conversation, before any request, and starts again from what was saved. While the sources are read, a steering message and a follow-up are queued, and each joins a request of its own.",
       "reading": [
         {
           "source": "Pi",
@@ -4949,7 +4952,7 @@
       "concepts": [
         {
           "title": "A child that finishes mid-turn",
-          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn **starts no turn**. A tick **always runs one**, since it says it is time for the scheduled check."
+          "text": "A child that finishes during a turn is **heard by that turn**, since the loop reads the agent’s inbox before each request. Its event still waits for that turn to end, but by then the inbox is empty, so AlwaysOn **starts no turn**. A tick **always runs a turn**, since its notice has text: “It is time for the scheduled check.”"
         },
         {
           "title": "Kept in memory",
@@ -5090,6 +5093,7 @@
       ],
       "doc": "docs/reference/tracing.md",
       "example": "uv run python -m examples.36_tracing",
+      "exampleAbout": "Offline: a child started in a new process finds its parent in the trace journal, and its retried request is two spans side by side under it. tests/test_tracing.py kills the process running the child, and the host marks the spans it left open interrupted.",
       "reading": [
         {
           "source": "Claude Code",
@@ -5198,6 +5202,7 @@
       ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
+      "exampleAbout": "Offline: a coding agent searches for total(), reads two lines and fixes it with edit_file; its first edit is refused. It runs the tests too, and the app puts the file back at the end: later lessons show both.",
       "reading": [
         {
           "source": "Claude API",
@@ -5229,8 +5234,8 @@
       "takeaway": "Run the **tests** before changing anything, and after each change. A failure is **evidence**: read what it names, change one thing, run them again. Answer only after **a test run that passes**.",
       "concepts": [
         {
-          "title": "The exit code decides",
-          "text": "A test run passes when its exit code is 0. Output that looks right, or a model that says it is done, proves nothing."
+          "title": "Exit code 0 is the pass",
+          "text": "Output that looks right, or a model that says it is done, proves nothing. A test run passes only when its exit code is 0."
         },
         {
           "title": "The model decides when",
@@ -5276,6 +5281,7 @@
       },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
+      "exampleAbout": "Offline: a coding agent runs the tests before and after its fix to total(), and answers once they pass. The app then puts the file back from checkpoint 1, as the Checkpoints lesson explains.",
       "reading": [
         {
           "source": "Claude Code",
@@ -5309,7 +5315,7 @@
       "concepts": [
         {
           "title": "The saved output is read-only",
-          "text": "The CLI turns on **save_output** too. A stream longer than 16,000 bytes is saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
+          "text": "This book’s own agent, `python -m agent`, turns on **save_output** too. A stream longer than 16,000 bytes is saved, up to 10 MB, in the workspace’s **.agent-output**, which keeps the newest 20 files. Commands can read them but **not change them**: bubblewrap and Docker mount the folder read-only, and Seatbelt refuses writes there."
         },
         {
           "title": "What stops with the command",
@@ -5492,7 +5498,7 @@
             ],
             [
               "Commit",
-              "**Writes each copy down.** Each copy replaces its file in the workspace, and the layer empties."
+              "**Writes the workspace.** Each copy replaces its file there, and the layer empties."
             ]
           ]
         },
@@ -5517,7 +5523,7 @@
         }
       ],
       "minutes": 7,
-      "takeaway": "The file tools write to an **upper layer** outside the workspace, and a read takes the layer’s copy if there is one, else the workspace’s file. The workspace stays as it was: **diff()** shows what would change, **commit()** writes it down and **discard()** drops it.",
+      "takeaway": "The file tools write to an **upper layer** outside the workspace, and a read takes the layer’s copy if there is one, else the workspace’s file. The workspace stays as it was: **diff()** shows what would change, **commit()** writes it into the workspace and **discard()** drops it.",
       "concepts": [
         {
           "title": "Commands write the workspace",

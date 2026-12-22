@@ -44,10 +44,10 @@ test("the figures of state holders say each step in one sentence, and mark a pro
     assert.deepEqual(tags(id), ["problem", "fix"], id);
   }
   // In Checkpoints a second change to the file adds no copy, as it should: the problem starts at the edit that breaks
-  // the export, and the copy still as checkpoint 1 found it is the way back, its fix.
+  // the export and stands while the copy, still as checkpoint 1 found it, is shown; the fix is the restore.
   assert.deepEqual(tags("checkpoints"), ["fix"]);
   const broken = frames("checkpoints").filter((state) => state.stage === "A broken edit");
-  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "fix"]);
+  assert.deepEqual(broken.map((state) => state.tag), ["", "", "problem", "problem"]);
   assert.match(broken[2].caption, /^Edit 2 breaks the export/);
   // In Edit, test, fix running the tests first is the habit taught: its stage is tagged a problem only from the
   // failure the run finds.
@@ -165,12 +165,13 @@ test("the keyed replay carries the operation ID from attempt 1, as examples/16_d
   }
   const sent = replay.findIndex((state) => state.things.keyed.show);
   assert.ok(sent > 0, "the key is on the call before attempt 2 sends it");
-  // The replay's first frame says what the ID is, kept with the order, before attempt 2 runs and sends it.
-  assert.match(replay[0].caption, /attempt 1 sent an operation ID, kept with order 41\.$/);
+  // The replay's first frame says what the ID is, a name for the one write, which the order system shows kept with
+  // the order, before attempt 2 runs and sends it.
+  assert.match(replay[0].caption, /attempt 1 sent an operation ID, a name for this write\.$/);
   assert.equal(sent, 1);
   assert.match(replay[sent].caption, /^The tool is still safe to repeat: attempt 2 sends the same operation ID\.$/);
   const found = replay.find((state) => state.things.firstKeyed.is === "is-landed");
-  assert.match(found.caption, /^The order system finds order 41 under it/);
+  assert.match(found.caption, /^The order system finds order 41 under that ID/);
   // Before the replay no call carries a key, so the unkeyed repeat is the problem the key fixes.
   for (const state of frames("durable").filter((state) => state.stage !== "Repeat, with an ID"))
     assert.ok(!state.things.callKeyed.show && !state.things.firstKeyed.show, state.caption);

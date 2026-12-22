@@ -180,7 +180,9 @@ error handling, argument checks and lookups their figures do not teach the same 
 Edit, Test, Fix, the provider's cache Prompt Caching stands in for or the task Final State grades, says what it is in
 `codeAbout`, which the Code tab shows over the code and the copied Markdown
 keeps; the copied Markdown also lists a note's rows. The build adds `exampleAbout`, without a leading phase number, the first paragraph of
-the example's docstring, unless the question gives its own where its command's flags change the run (Sandbox), which
+the example's docstring, unless the question gives its own where its command's flags change the run (Sandbox) or
+where the docstring says what the page does not: a word the book uses otherwise (Durable Execution's worker), or a
+step a later lesson teaches (the rollback that ends the run of Edit, Test, Fix), which
 the Run tab shows with each span in backticks set as code on one line, so every command and flag stands in backticks, and writes `llms.txt` at the root: the questions by
 stage, each with its line, its chapter and its code, as llmstxt.org lays an
 index out. The code a question shows is versioned with the modules.

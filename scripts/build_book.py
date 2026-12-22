@@ -170,7 +170,8 @@ def with_code(course: dict) -> dict:
                     lesson["folds"] = code_folds(lesson["codeFolds"], lesson["snippets"], lesson.get("steps", {}))
             except (OSError, SyntaxError, ValueError) as error:
                 failures.append(f"learning question {lesson['id']}: {error}")
-        # A lesson whose command's flags change what the example does says that run in its own `exampleAbout`.
+        # A lesson whose command's flags change what the example does, or whose page would not use its docstring's
+        # words, says that run in its own `exampleAbout`.
         if "example" in lesson and "exampleAbout" not in lesson:
             module = re.search(r"-m (examples\.\w+)", lesson["example"])[1]
             path = ROOT / (module.replace(".", "/") + ".py")

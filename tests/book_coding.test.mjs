@@ -292,7 +292,10 @@ test("Checkpoints opens checkpoint 1, saves report_export.py before its edit and
   assert.ok(flowMarkup("checkpoints").includes(">Checkpoint 1<"));
   // Nothing opens a checkpoint by itself: the app calls mark() as the message arrives, as the example does.
   assert.match(read("examples/50_workspace.py"), /checkpoints\.mark\(task\)/);
-  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""), /The app opens one when Ada’s message arrives/);
+  assert.match(leadIn("checkpoints", "before").replace(/<[^>]+>/g, ""), /The app opens one as Ada’s message arrives/);
+  // The fork it is set beside is the one Branches teaches, linked where it is named.
+  assert.match(leadIn("checkpoints", "before"),
+    /<a href="#\/lesson\/branches\/0">fork<\/a> goes back to an earlier message/);
   assert.match(frames("checkpoints")[0].caption, /, and the app opens checkpoint 1\.$/);
   assert.equal(thing("checkpoints", "copy"), "report_export.py · copy");
   const restored = atEnd("checkpoints", "Restore");
