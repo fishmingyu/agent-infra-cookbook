@@ -388,13 +388,13 @@ export const lessonDiagrams = {
     stages: [
       stage("Source records",
         frame("Both sources must cover **July through September** before their totals can be compared.", {
-          compare: state("Waiting for inputs", "quiet"),
+          compare: state("Waiting for both reads", "quiet"),
         })),
       stage("Date checks",
         frame("A’s read runs without error, but its export stops on **August 31**, so **its check fails**.", {
           "source-a": { ...state("Check failed", "bad", "Through August 31"), coverage: 2 / 3 },
         }, { during: "**Checking A’s dates**" }),
-        frame("B reaches **September 30** and passes. Only one input is verified.", {
+        frame("B reaches **September 30** and passes. Only one of the two reads is verified.", {
           "source-b": { ...state("Verified", "ok", "Through September 30"), coverage: 1 },
           compare: state("Waiting for Source A", "quiet"),
         }, { links: [1], during: "**Checking B’s dates**" })),
@@ -408,7 +408,7 @@ export const lessonDiagrams = {
           compare: state("Waiting for Source A", "quiet", ""),
         }, { links: [1], during: "**Revising A**" })),
       stage("Comparison",
-        frame("The fresh export reaches **September 30** and passes. With both inputs verified, the comparison can start.", {
+        frame("The fresh export reaches **September 30** and passes. With both reads verified, the comparison can start.", {
           "source-a": { ...state("Verified", "ok", "Through September 30"), coverage: 1 }, compare: state("Ready"),
         }, { links: [0, 1], during: "**Checking A’s dates**" }),
         frame("The comparison finds **$18,240 in each source** for the full quarter.", {

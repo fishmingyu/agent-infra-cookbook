@@ -4426,7 +4426,7 @@
           "items": [
             [
               "Session",
-              "**The conversation.** A call enters only with its result and whole batch: a crash mid-batch leaves nothing."
+              "**The conversation.** A reply’s calls are saved here once all have results, so a crash midway leaves none."
             ],
             [
               "Run journal",
@@ -4448,7 +4448,7 @@
           "rows": [
             [
               "Call saved, no attempt",
-              "**Make the first attempt.** The call is checked against the permissions in force now."
+              "**Make the first attempt.** The call is checked against the current permissions, not those in force when it was saved."
             ],
             [
               "Attempt saved, result missing",
@@ -4791,7 +4791,7 @@
         },
         {
           "kind": "diagram",
-          "note": "A third input, an **interrupt**, stops the run instead. The table sets the three side by side, with how Claude Code and Codex offer each."
+          "note": "A third input, an **interrupt**, cancels the run instead. The table sets the three side by side, with how Claude Code and Codex offer each."
         },
         {
           "kind": "comparison",
@@ -4839,7 +4839,7 @@
         },
         {
           "title": "The queue is a journal",
-          "text": "Each input is **stored once under its id**, so a restart neither loses it nor delivers it twice. A cancelled run stops before its next call or request, and what you queued **stays** for the next run."
+          "text": "Each input is **stored once under the id the app gives it**, so a restart neither loses it nor delivers it twice. A cancelled run stops before its next call or request, and what you queued **stays** for the next run."
         },
         {
           "title": "Pi’s two queues",
@@ -4933,53 +4933,7 @@
           ]
         },
         {
-          "kind": "diagram",
-          "note": "An article by Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), names the parts of such an agent: a **queue of events** read one at a time, timers, memory, permissions and an outbox. The table says where each one is in this runtime."
-        },
-        {
-          "kind": "comparison",
-          "title": "The article’s parts, in this runtime",
-          "columns": [
-            "Part: in the article",
-            "In this runtime",
-            "What it lacks"
-          ],
-          "rows": [
-            [
-              "Event queue: where every source sends its events",
-              "**The waiting events**, in AlwaysOn. put() adds one, and a turn takes all that wait, up to 20.",
-              "**A durable table.** An event still waiting in memory is lost with the process, and one put twice runs twice."
-            ],
-            [
-              "One reader: one at a time per queue",
-              "**serve() and step()**: one turn at a time, under one lock.",
-              "**Nothing**: the turn lock is that one reader."
-            ],
-            [
-              "Timers: schedules and follow-ups",
-              "**The schedule**: a tick every hour by AlwaysOn’s clock.",
-              "**Follow-ups.** The agent cannot set its own next wake."
-            ],
-            [
-              "Memory: what carries over between runs",
-              "**One Session**, kept between turns, so each turn reads what the last one did.",
-              "**A store of its own.** A long Session is compacted; facts worth keeping need [Saved Facts](#/lesson/memory/0)."
-            ],
-            [
-              "Permissions: what a run may do alone",
-              "**approve**, as in any run. A turn paused for a person’s decision is finished at the next wake, before new events.",
-              "**A credential proxy**, which keeps keys out of the agent’s reach."
-            ],
-            [
-              "Outbox: what the agent sends out",
-              "**on_run(record)**: the app gets each turn’s answer, and `runs` keeps what woke each turn and how it ended.",
-              "**Delivery.** Pacing and retrying a message are the app’s."
-            ]
-          ],
-          "footer": [
-            "Source",
-            "Anthropic, [Building always-on agents](https://claude.com/resources/articles/building-always-on-agents), 2026: a queue of events and its one reader, timers, memory, permissions and an outbox"
-          ]
+          "kind": "diagram"
         }
       ],
       "minutes": 7,
@@ -5264,15 +5218,15 @@
       "short": "Edit, Test, Fix",
       "summary": "Run the tests before and after each change, and treat a failure as evidence.",
       "minutes": 7,
-      "takeaway": "Run the **tests** before changing anything, and after each change. A failure is **evidence**: read what it names, change one thing, run them again. Answer only after **a run that passes**.",
+      "takeaway": "Run the **tests** before changing anything, and after each change. A failure is **evidence**: read what it names, change one thing, run them again. Answer only after **a test run that passes**.",
       "concepts": [
         {
           "title": "The exit code decides",
-          "text": "A run passes when its exit code is 0. Output that looks right, or a model that says it is done, proves nothing."
+          "text": "A test run passes when its exit code is 0. Output that looks right, or a model that says it is done, proves nothing."
         },
         {
           "title": "The model decides when",
-          "text": "Nothing in the loop waits for a run that passes: the model chooses when to answer. The example’s model reads the **last exit code** first."
+          "text": "Nothing in the loop waits for a test run that passes: the model chooses when to answer. The example’s model reads the **last exit code** first."
         }
       ],
       "source": "agent/tools/shell/command.py",
