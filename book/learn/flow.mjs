@@ -2498,16 +2498,16 @@ const trajectory = {
   ],
 };
 
-// Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger that no
-// run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and marked
-// started just before it goes out (Reservation.start): from then on it cannot be released, and only the usage it
-// reports settles it and frees the rest. The first request shows that step on its own; the later ones take it as
-// their request goes out. Child b is refused while child a's 520 is reserved, and admitted once child a has settled. The
-// parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 was an estimate, not a
-// ceiling, so the ledger admits nothing more until the host settles it from the provider's own records. The host, the
-// process that started the runs (the example's resolve(..., actor='host')), stands under them: a line brings it the
-// provider's records from the Model API's side, and another takes the cost it settles to the ledger. Every number is
-// the example's.
+// Shared budget (agent/ext/evaluation/budget.py, examples/29_shared_budget.py). One 800-token allowance in a ledger
+// that no run holds. A request is reserved there, at its estimated input plus its output cap, before it is sent, and
+// marked started just before it goes out (Reservation.start): from then on it cannot be given back as unspent, and only
+// a known cost settles it and frees the rest. The first request shows that step on its own; the later ones take it as
+// their request goes out. Child b is refused while child a's 520 is reserved, and admitted once child a has settled.
+// The parent's stream loses its connection after 30 tokens, so its cost is unknown; its 120 rests on an estimated
+// input, so it is no ceiling, and the ledger admits nothing more until the host settles it from the provider's own
+// records. The host, the process that started the runs (the example's resolve(..., actor='host')), stands under them: a
+// line brings it the provider's records from the Model API's side, and another takes the cost it settles to the ledger.
+// Every number is the example's.
 const LEDGER = { ledger: [20, 20, 290, 384], parent: [420, 20, 230, 84], a: [420, 120, 230, 84],
   b: [420, 220, 230, 84], host: [420, 320, 230, 84], model: [790, 20, 230, 384] };
 // Where a thing rests in a run and in the Model API, under the part's name, and a row of the ledger.
@@ -2615,7 +2615,7 @@ const budget = {
           pStart: { show: true }, active: [] },
         { caption: "The mark is saved in the ledger’s file, so even a crash keeps it.", pStart: { at: ledgerRow(1) },
           pHeld: { show: false }, active: ["p-record"] },
-        { caption: "Now it cannot be released: only the usage it reports settles it.", pStart: { show: false },
+        { caption: "Now the 120 is not given back as unspent; only a known cost settles it.", pStart: { show: false },
           pActive: { show: true, is: "is-landed" }, active: [] },
         { caption: "Only then does the request go out.", pActive: { is: "" }, pRequest: { show: true },
           active: ["p-send"] },
@@ -2701,7 +2701,7 @@ const budget = {
           sUnknown: { show: true }, active: [], metrics: { admit: ["stopped", "bad"] } },
         // Why the ledger stops although 360 read as available: what a request reserves is its estimated input and its
         // output cap, and the input can be estimated short, so the reservation is no bound on what the stream cost.
-        { caption: "The 120 is an estimate, not a ceiling: the stream may cost more." },
+        { caption: "The 20 in was only estimated, so the stream may have cost more than 120." },
         { caption: "So the 360 shown as available may already be spent.", metrics: { free: ["360", "warn"] } },
         { caption: "The parent’s next request asks for 120, which would fit.", again: { show: true } },
         { caption: "The ledger checks for an unknown cost before it counts what is free.",

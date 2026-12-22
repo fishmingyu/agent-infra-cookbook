@@ -1122,7 +1122,7 @@ const LEAD = {
       {
         title: "Before and after the run",
         sub: "What is written before the run, and what is read after it",
-        text: "Before each trial the **evaluation** draws the receipts’ amounts and writes the July folder from them. "
+        text: "Before each trial the **evaluation** draws the receipts’ amounts at random and writes the July folder. "
           + "After the run, a **getter** the app supplies reads every file back as JSON.",
       },
       {
@@ -1144,7 +1144,8 @@ const LEAD = {
         figure: table(["Ask", "Why", "As the sources report it"],
           ["How many trials, and what interval?",
             "The agent that reads the report passed 6 of 6, but on only two tasks. Taking the tasks as the sample, its "
-              + "95% interval is 34%–100%; treating the six trials as independent gives 61%–100%.",
+              + "95% interval, the pass rates these results leave plausible, is 34%–100%; treating the six trials as "
+              + "independent gives 61%–100%.",
             "A mean of 0.46 over 8 tasks × 3 trials has a standard error of about 0.11, clustered by task "
               + "(Hugging Face)."],
           ["Binary or partial?", "Partial credit flatters: a null agent here meets 62% of checks and passes nothing.",
@@ -1160,8 +1161,8 @@ const LEAD = {
       {
         title: "Benchmarks graded by final state",
         sub: "Three of them, as their sources report them",
-        text: "OSWorld, τ-bench and AndroidWorld grade **the state a run leaves**, as this lesson does. A grader that "
-          + "reads the state can still be fooled, or guarded against it.",
+        text: "Each grades **the state a run leaves**, as this lesson does. Such a grader can still be fooled; the "
+          + "last column says how two were, and what guards the third.",
         figure: table(["Benchmark", "The state, and its check", "What went wrong"],
           ["OSWorld, 2024: 369 tasks in an Ubuntu VM",
             "an evaluator script reads the VM’s final state; 30 tasks that cannot be done expect FAIL",
@@ -1169,7 +1170,7 @@ const LEAD = {
           ["τ-bench, 2024: a simulated user and database tools",
             "the database must match an annotated goal, and each listed output appear in a reply",
             "goals proved wrong: the HAL leaderboard keeps only 26 of 50 airline tasks, and an empty reply passes "
-              + "the 38% that cannot be done"],
+              + "the 38% of airline tasks that cannot be done"],
           ["AndroidWorld, 2024: 116 app tasks",
             "success-check code reads the device’s state; each task’s parameters are random",
             "none reported: random parameters keep a memorized answer from passing"]),

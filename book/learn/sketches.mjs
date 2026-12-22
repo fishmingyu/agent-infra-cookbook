@@ -85,7 +85,8 @@ const harnessParts = () => `<div class="sk-parts">
 // left out.
 const event = (kind, carried = "") => (kind === "…" ? `<li class="is-more">…</li>`
   : `<li><small>${kind}</small><span>${carried}</span></li>`);
-// The start of the thread id of the real Codex turn the picture shows (docs/phase27-orchestration.md).
+// The start of the thread id of the real Codex turn the picture shows (docs/phase27-orchestration.md). Codex calls it
+// a thread id; harness.py, and the page, call it the session id, so the picture names it so where it first shows.
 const SESSION_ID = "01a24f61-528d…";
 const SESSION = `<mark>${SESSION_ID}</mark>`;
 // The two turns examples/76_drive_harness.py starts with: the prompt and the command the Codex adapter makes for it,
@@ -94,7 +95,7 @@ const SESSION = `<mark>${SESSION_ID}</mark>`;
 const ARGS = "-s workspace-write";
 export const TURNS = [
   { prompt: "Add a travel total to report.py.", command: `codex exec ${ARGS} --json -`, events: [
-    ["thread.started", SESSION],
+    ["thread.started", `the session id ${SESSION}`],
     ["agent_message", "“I’ll check how report.py calculates totals, then add the travel total and run the project tests.”"],
     ["…"], ["file_change", "<code>report.py</code>"], ["…"],
     ["command_execution", "<code>.venv/bin/python -m pytest -q</code>"],
@@ -280,7 +281,7 @@ const askWays = () => `<div class="sk-ways-in">
   ${way("As a program", `python ask.py --to kim "…"`,
     node("reach", icon("terminal"), "Shell", "the model’s own, inside the sandbox"),
     [["gain", "**Only a command line to hand over**, in the prompt or in a skill."],
-      ["gain", "Put in a skill, **the command costs one line** of each request until the model opens that skill."],
+      ["gain", "Put in a skill, **the command costs only one line** of each request until the model opens that skill."],
       ["cost", "**The sandbox must let the shell write** the orchestrator’s file."]])}
   <div class="sk-one-file">${icon("file")}<span class="sk-name"><b>The file of asks</b><small>one line for an ask, whichever way it came</small></span>
     <code>${[`{"ask": "${ASKED.id}",`, `"to": "${ASKED.to}",`, `"question": "Which currency…?"}`].map((field) =>

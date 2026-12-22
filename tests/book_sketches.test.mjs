@@ -61,7 +61,10 @@ test("a turn's five endings are the driver's statuses, and the turns' pictures a
   const command = turn.match(/<code>((?:<span class="cmd-word">[^<]+<\/span> ?)+)<\/code>/)?.[1] ?? "";
   assert.equal(command.replace(/<[^>]+>/g, ""), "codex exec -s workspace-write --json -");
   assert.equal(command.match(/class="cmd-word"/g)?.length, 6);
-  assert.match(turn, /<small>thread\.started<\/small><span><mark>01a24f61-528d…<\/mark><\/span>/);
+  // The id the first event carries is named the session id, as harness.py names what `thread.started` carries.
+  assert.match(turn, /<small>thread\.started<\/small><span>the session id <mark>01a24f61-528d…<\/mark><\/span>/);
+  assert.match(readFileSync(new URL("../agent/ext/orchestration/harness.py", import.meta.url), "utf8"),
+    /`thread\.started` carries the session id/);
   // The next turn resumes the session by the id the first one reported, in the note under the picture.
   assert.ok(section.note.includes("`codex exec -s workspace-write resume 01a24f61-528d… --json -`"));
   assert.ok(TURNS[1].command.includes("codex exec -s workspace-write resume <mark>01a24f61-528d…</mark> --json -"));
