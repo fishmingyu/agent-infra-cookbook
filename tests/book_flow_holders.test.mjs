@@ -267,10 +267,16 @@ test("a lesson with resources shows its flow figure in place of a diagram; subag
   assert.equal(program.split("resource-table").length - 1, 0);
   assert.equal(leadIn("program", "end").split("<table").length - 1, 0);
   // Subagents: the parent's request, alone or with two children, on one scale and with no window, after the figure
-  // that plays them, so the reader knows which reader the parent waits for.
+  // that plays them, so the reader knows which reader the parent waits for. It is the last resource before the code:
+  // Anthropic's research system, set beside this runtime, stands at the lesson's end, after its idea, and names
+  // send_agent, as the notes do.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   assert.ok(subagents.indexOf("data-lesson-diagram") < subagents.indexOf('class="resource-context"'));
-  const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf('class="resource-comparison"'));
+  assert.equal(lesson("subagents").resources.at(-1).kind, "context");
+  const context = subagents.slice(subagents.indexOf('class="resource-context"'));
+  const research = leadIn("subagents", "end");
+  assert.ok(research.includes("<table") && research.includes("send_agent") && !leadIn("subagents", "before"));
+  assert.ok(lesson("subagents").concepts.some(({ text }) => text.includes("send_agent")));
   assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
   assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
   const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");

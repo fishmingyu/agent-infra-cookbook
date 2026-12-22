@@ -286,6 +286,13 @@ test("the Remote Agents film plays examples/75_a2a.py: the card, the remote chil
   const last = lessonDiagramState("remote-agents", frames("remote-agents").length - 1).cells;
   assert.equal(last["session-1"].status, "Policy text");
   assert.ok(!["parent-spawn", "parent-wait", "parent-answer"].some(key => last[key].status === "Policy text"));
+  // Every call the A2A client makes stands at the lesson's end, after its idea: the four the figure plays, and
+  // CancelTask, which it does not. The waits between GetTask calls are RemoteAgent's.
+  const calls = leadSections("remote-agents").find(section => section.title === "A2A, call by call");
+  assert.ok(calls.figure.includes("CancelTask") && calls.text.includes("**CancelTask**"));
+  assert.match(readFileSync(new URL("agent/ext/agents/a2a.py", root), "utf8"), /^POLL = \(0\.05, 1\.0\)/m);
+  assert.ok(calls.figure.includes("after 50 ms, then twice as long each time, up to a second"));
+  assert.ok(!course.lessons.find(item => item.id === "remote-agents").resources.some(block => block.title === calls.title));
 });
 
 test("the Plans & Verification figure plays examples/18_planning.py: A fails, the comparison is refused, B stands", skip, () => {
